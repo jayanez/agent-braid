@@ -1,0 +1,105 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1357",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1357.json",
+    "sha256": "a3dcccf5f889f79de00d1b026d734a8d1623a202497b97992b9e00bc4c124e67"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1357/statement.md",
+      "sha256": "5355eb3293a98391332a489151ebde8b9881b8dd80b9df09efff3f8ff3b3c3e3"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1357/tests.patch",
+      "sha256": "4b9bb30db3f8befae464b951f7db9d178a4877bcc572e208993250802d773b60"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1357/reference-solution.patch",
+      "sha256": "5d758abf6d0ce6fb8c9e44691d28eeb279cbd92032aaec4cc97609960b7f5b3b"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "ec51a51032bd8dc5b15c95f1e86bd55cec802049",
+    "failToPass": 1,
+    "passToPass": 23
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:46:40Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1357.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_spec072_heldout.py",
+      "repo/scripts/spec072_heldout.py",
+      "repo/scripts/spec069_native_runs.py",
+      "repo/agent_braid/lightning_arm.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the task rules, record, statement, both patches, every listed test body, and the initial implementation exercised by the failing test. Compared the sole reference hunk with the oracle and checked the repository license. The review was read-only; tests were not executed.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement describes the desired location of candidate-arm copies without prescribing the replacement path. tests.patch identifies where the mocked base build is written, but does not disclose the reference destination or carry a fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "CandidatePathTests.test_a_candidate_arm_does_not_copy_onto_the_base_build_directory pins successful A1 construction, a returned plugin path distinct from the base, packaged candidate skill text, and preservation of the base skill. It catches the initial copytree destination collision. It does not assert that the returned plugin is outside the entire base build directory, that other plugin files were copied, or that A2 behaves likewise. The 23 pass-to-pass tests cover arm resolution, freezes, statistics, execution and evidence, regression cases, the fake pipeline, and build cleanliness; the execution tests substitute their own build functions, so they do not guard the actual A0 build_plugin branch."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The only reference hunk changes the non-A0 destination in scripts/spec072_heldout.py from work/candidate to work/arm-candidate. The failing CandidatePathTests test fails without that hunk because candidate_plugin calls copytree with the already-existing build root as destination. The sibling destination preserves the base and lets candidate_plugin copy the marketplace and install the packaged skill. There are no ungraded reference hunks."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The failing test identifies build_plugin and supplies a realistic base path. scripts/spec069_native_runs.py shows that build_candidate writes work/candidate, and agent_braid/lightning_arm.py shows candidate_plugin copies the marketplace to its destination. A competent agent can select a separate destination without knowing the reference path."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The sole fail-to-pass test accepts any returned path unequal to base with the expected skill text and unchanged base skill. An implementation could fabricate a minimal plugin, omit other marketplace files, or place the result elsewhere inside the base build directory and still satisfy those assertions. A1 is the only candidate label tested through build_plugin; A2 and the real A0 branch are not checked there. Restoring tests prevents test edits or skips from being a durable bypass."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "The single reported behaviour—copy held-out candidate arms outside the base build directory—matches the reference's shared non-A0 branch. The statement does not mandate the particular destination name. The oracle verifies a narrower version of the behaviour, as noted separately."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and the repository's own material. repo/LICENSE assigns executable code and tests AGPL-3.0-only and documentation CC-BY-SA-4.0; the changed test has an AGPL-3.0-only SPDX header. No third-party addition is apparent in either patch."
+    }
+  },
+  "commonObservations": [
+    "The statement lists one behaviour, and the fail-to-pass test exercises its central collision and base-preservation case, though it does not fully enforce the stated directory boundary or copy completeness.",
+    "All 24 oracle IDs were inspected: the added CandidatePathTests body is in tests.patch and all 23 pass-to-pass bodies are in repo/tests/test_spec072_heldout.py."
+  ],
+  "verdict": "accept",
+  "reasons": [],
+  "rawOutputSha256": "7cfa5a5f85079a07c1c6c18802161087df4042365d2348154b2e8127ee35de4c",
+  "executionAuthorization": false
+}

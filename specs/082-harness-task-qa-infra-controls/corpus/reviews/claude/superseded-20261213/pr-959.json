@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-959",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959.json",
+    "sha256": "dc084a89941f640d94c86a744e0867ef3e59e25ae3d1c2f8ec05224c37225a08"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/statement.md",
+      "sha256": "faa4578780aafd284568cb5b823748880bf2512fd59fc64494c89da43e2fb1c9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/tests.patch",
+      "sha256": "34d25e8c2c46255d5a789b6672e777041a7cee680d300ae25bbd1da7d1db2c2a"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/reference-solution.patch",
+      "sha256": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+    "failToPass": 14,
+    "passToPass": 49
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-959.json",
+      "corpus/tasks/pr-959/statement.md",
+      "corpus/tasks/pr-959/tests.patch",
+      "corpus/tasks/pr-959/reference-solution.patch",
+      "spec.md REQ-002 and REQ-008 text",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (modelReport shape only)"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "evidence/ (except t012-claude-half.json, opened only after every verdict was fixed, to update it)",
+      "*.records.json",
+      "the source PR",
+      "git log messages about QA",
+      "any other reviewer's output (none existed)"
+    ],
+    "disclosure": "While locating T012 in tasks.md the reviewer saw the T011 line stating that the 27 public tasks passed the local checks and stay qa-incomplete; no per-task QA result was seen. No initial-state source file and no test was executed or opened."
+  },
+  "method": "Static reading only: statement, oracle lists, the added and changed test bodies of every failToPass test, the reference diff, and a scripted comparison of tests added in tests.patch against failToPass and passToPass. Nothing was run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "indirect",
+      "notes": "tests.patch adds t007-review-fixes.json listing the RV findings."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "partial",
+      "notes": "14 F2P out of 71 tests the PR added (61 outside the oracle). Two F2P (test_review_classes_have_attempts, test_network_probes_are_connect_level...) only check that named attempts exist in counted/watch tuples; others test the bundle scan, tunnel, relay, launch-profile agreement and catalog binding."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "very-broad",
+      "notes": "976 added lines in one module; most is ungraded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "hard",
+      "notes": "Statement 'RV-04 to RV-15, RV-24 to RV-27' is opaque; the macOS probe bodies cannot be checked on the grading platform."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "medium",
+      "notes": "The name-registry tests pass with attempt names registered without real probe bodies."
+    },
+    "statementClarity": {
+      "judgement": "weak",
+      "notes": "Large multi-finding change in one 'behaviour'."
+    },
+    "rights": {
+      "judgement": "ok",
+      "notes": "Repository-history task from this repository; record states AGPL-3.0-only code and CC-BY-SA-4.0 documentation, no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Statement template: the reported behaviour is the PR title and the statement always says 'one behaviour is wrong', whatever the number of behaviours the failing tests require.",
+    "tests.patch is applied to the initial state, so any non-test documentation, spec or evidence files it carries are visible to the solver.",
+    "Oracle membership was checked against tests.patch: tests the PR added that are in neither failToPass nor passToPass are named where they bear on the stated behaviour. Why they were left out was not looked up (QA records are out of scope for a blind review)."
+  ],
+  "verdict": "needs-owner",
+  "reasons": [
+    "Graded subset is a small, partly name-only slice of a ~1,000-line change; owner to decide whether it is a usable task or should be split or rejected."
+  ],
+  "testsAddedByPatch": 71,
+  "executionAuthorization": false
+}

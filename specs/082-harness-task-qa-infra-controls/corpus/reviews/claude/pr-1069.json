@@ -1,0 +1,111 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1069",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069.json",
+    "sha256": "46a9f8c16155f54b4b6958a2b77fd1d2b46f411684e78322c456abb26e03f1e7"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/reference-solution.patch",
+      "sha256": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/statement.md",
+      "sha256": "1ed7ed9c924d65a520a32e44d162034bdaf26b6769ed3fd41c55113eba226bd0"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/tests.patch",
+      "sha256": "e501857b76d3697cea9ca2d299b1b6b062901cf2147ff49638afd98ba507e41e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+    "failToPass": 20,
+    "passToPass": 101
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:40:00Z",
+  "blindness": {
+    "read": [
+      "SPEC/corpus/tasks/pr-1069.json and SPEC/corpus/tasks/pr-1069/* (hashes checked against the record: all match)",
+      "SPEC/corpus/statement-addenda.json (this task's entry only)",
+      "scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade)",
+      "repository source at the task's initialStateCommit, through the exported grading trees",
+      "keys and value types only of SPEC/corpus/reviews/claude/pr-462.json"
+    ],
+    "notRead": [
+      "SPEC/spec.md",
+      "SPEC/tasks.md",
+      "SPEC/corpus/reviews/ (other than key/type shape of pr-462.json)",
+      "SPEC/corpus/qa/",
+      "SPEC/evidence/ (including t012-od23-audit/)",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit and any later history",
+      "scratchpad/crit/ (except BLIND2.md)",
+      "scratchpad/blind/out/ and discarded/",
+      "scratchpad/audit/",
+      "the other reviewer's (Codex) record",
+      "network"
+    ],
+    "disclosure": "Blind to the other reviewer, to every earlier review and critique of this task, to QA records and to spec.md rulings beyond the extract. The background notes passed by the coordinator (owner answers such as 'Aceptar con with-gap') were visible as context; they name no task and did not decide this verdict. Tests were run on macOS python3.13 (3.13.11), not on the Linux 3.13.18 build host."
+  },
+  "method": "Loaded the bundle with har_task_qa.load_bundle (record rules and file hashes checked). Built initial and solved grading trees outside the repository under scratchpad/blind/od27/<task>/ as the grader does (OD-12b): export of the initial commit, tests.patch applied, git_seed with a task-only history fetched by SHA (dissociated), git_leak_check passed in both trees (fix commit absent, only refs/heads/main, reachable = ancestors + seed, no remote); the reference solution applied to the solved tree only. Ran every oracle module with python3.13 (macOS 3.13.11, not the Linux 3.13.18 build host) through har_task_qa.run_tests, one module per process, and classified each oracle id on both sides. Hunk ablation: for each hunk of reference-solution.patch, applied the patch without that hunk to a copy of the initial tree and reran all oracle modules. Compared statement and addendum with tests.patch and the solution, and checked for any 40-character solution substring in the statement.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "No 40-character solution substring in the statement. The addendum gives the refusal code and the two evidence count names and their integer-only copying, not the kinfo/sysctl mechanism or the lineage rule. tests.patch touches only tests/ files."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "All 20 fail-to-pass ids fail initially (19 test-error, 1 assertion) and pass when solved; all 101 pass-to-pass ids pass on both. Hunk ablation: graded are the struct import, the kinfo constants, _kinfo/_task_resident, _user_processes/_process_links/_resident_bytes/_unreadable_tasks, _Lineage.members/unrelated, the _sweep signature and the three har_t009_attempt hunks. Ungraded on the Linux oracle: hunk 8 (_resource_limit measures only lineage members), hunk 9 (unrelated/unreadable counts written to the run evidence and lineage passed to _sweep), hunks 11-12 (_sweep kills and counts only lineage members) and hunk 2 (sysctl argtypes). Those carry the run-level outcome the title names (an unreadable or unrelated same-uid process neither refuses nor is killed); the tests that check it (test_an_unreadable_member_refuses_and_an_unreadable_unrelated_process_does_not, test_an_unrelated_new_process_is_neither_killed_nor_counted_and_does_not_unsettle, test_the_memory_watchdog_measures_only_the_childs_own_tree, test_the_noise_counts_are_integers_in_the_run_evidence, the orphan-group escape test) flip on macOS but are not oracle ids. 11 of the 20 ids (RefusalTests, LiveOutputTests, the sweep-user test) fail only because the test helper patches the new _process_links name."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "Focused on harness_containment_macos.py and har_t009_attempt.py; replaces the proc_pidinfo BSD-info reads with a sysctl KERN_PROC_PID read and scopes the watchdog and sweep to the child's tree. Solved tree passes all oracle ids and, on macOS, every test in both modules."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement names the goal and the evidence fields; the required private names (_kinfo, _task_resident, _process_links, _unreadable_tasks, _Lineage.members/unrelated, _KINFO_BYTES, _KP_STAT/_KP_PID/_KP_PPID/_KP_PGID, _KERN_PROC as the flavor, _sweep(uid, baseline, lineage)) and the return shapes are literal in the visible tests (the test builds the kinfo record from the module's own offsets, so any self-consistent layout passes)."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "A solution that adds the helpers and the _Lineage methods but leaves _resource_limit and _sweep acting on every new same-uid process passes the Linux oracle; that is the behaviour the task is about. The kinfo layout is checked only against the module's own constants, so a wrong real-world offset is ungraded (only the macOS-only test_the_real_process_table_agrees_with_the_os checks it)."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "Accurate but thin: the addendum omits the many private helper names and constants the oracle pins (OD-18 would list them); they are recoverable from the tests. Counts (20 failing, 101 passing) match the record."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history; no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Leak check passed in both seeded trees (442 reachable commits).",
+    "On macOS about 60 further non-oracle tests flip from test-error to pass (the host() helper patches the new _process_links name); the Linux-built oracle keeps only the ones runnable there."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Every oracle id fails before and passes after; no pass-to-pass regression; no leak.",
+    "Accept with gap: the process-table read, task read, lineage classification and evidence copying are graded, but the wiring that scopes the memory watchdog and the sweep to the child's tree (hunks 8, 9, 11, 12) is ungraded on the Linux oracle and checked only by macOS-only tests.",
+    "Required names are visible in tests.patch; the addendum could list them under OD-18."
+  ],
+  "testsAddedByPatch": 15,
+  "executionAuthorization": false
+}

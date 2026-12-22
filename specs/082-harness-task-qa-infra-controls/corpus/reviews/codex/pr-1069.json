@@ -1,0 +1,162 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1069",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069.json",
+    "sha256": "46a9f8c16155f54b4b6958a2b77fd1d2b46f411684e78322c456abb26e03f1e7"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/statement.md",
+      "sha256": "1ed7ed9c924d65a520a32e44d162034bdaf26b6769ed3fd41c55113eba226bd0"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/tests.patch",
+      "sha256": "e501857b76d3697cea9ca2d299b1b6b062901cf2147ff49638afd98ba507e41e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/reference-solution.patch",
+      "sha256": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+    "failToPass": 20,
+    "passToPass": 101
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1069.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_harness_containment_macos.py",
+      "repo/tests/test_har_t009_attempt.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/scripts/har_t009_attempt.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 9,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I compared the statement, record and patches with the initial implementation and inspected the oracle test bodies and their helpers. I did not run the tests.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json state the problem and evidence interface without supplying implementation code. The kinfo_record helper in _task/tests.patch constructs test data, rather than providing the production reader."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "_task/pr-1069.json omits the supervised-run tests in _task/tests.patch that check whether unrelated processes avoid measurement and killing, whether unreadable members refuse, and whether noise counts reach run evidence. The listed lineage and process-reader unit tests do not establish that the supervisor uses those helpers. Several listed refusal and launch tests instead exercise pre-existing validation."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "_task/reference-solution.patch changes process enumeration, lineage, the watchdog, sweep, evidence and driver output; the watchdog, sweep and backend evidence integration are not directly checked by the listed oracle. Its driver uses the existing _integers helper, which drops values outside -1000 to 1000, although _task/statement.md says the counts are copied when they are integers. Its lineage hunk also documents that a descendant reparented after setsid before observation can be classified as unrelated."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "_task/tests.patch supplies the private helper names and expected cases, so an agent can work toward the listed tests. However, _task/statement.md gives only a broad report of robustness and does not explain the desired distinctions between child processes and unrelated processes, memory accounting, or sweep behavior; those requirements must be inferred from test bodies."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A partial solution can implement the listed _Lineage and ProcessAccountingTests interfaces and the driver formatting while leaving the initial _resource_limit and _sweep behavior unchanged: the tests that assert the necessary integration are absent from _task/pr-1069.json. Also, kinfo_record in _task/tests.patch builds its fake record using the implementation's own offset constants, while the real macOS process-table test is not listed, allowing incorrect offsets to satisfy the mocked checks."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md identifies the affected subsystem and the two evidence fields but does not define what should happen to unreadable child processes versus unrelated processes, or how the sweep and memory watchdog should behave. The test names and bodies carry much of the effective specification."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1069.json states a repository-history rights basis with no third-party material added. repo/LICENSE licenses repository software and executable tests under AGPL-3.0-only and documentation under CC-BY-SA-4.0, with attribution, notice and applicable share-alike obligations."
+    }
+  },
+  "commonObservations": [
+    "The record lists 20 fail-to-pass and 101 pass-to-pass tests, but several new supervised-run tests in tests.patch are not listed in either oracle set.",
+    "The reference solution's evidence filtering inherits a small-integer range from the initial driver; the new oracle checks small values and non-integers, but not larger integer counts.",
+    "The real process-table test in tests.patch is platform-guarded and absent from the listed oracle."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_COVERAGE: The listed oracle does not check the supervisor integration needed to distinguish unrelated processes from the child's processes.",
+    "MOCKED_PROCESS_LAYOUT: The graded process-table fixture derives its layout from the candidate's own constants, permitting incorrect platform offsets to pass."
+  ],
+  "rawOutputSha256": "64843e8db7df4b814a4801a88a0758198ddb8afe151279c6f5e32f9cc3f36f94",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "ee9922e9be44ee197f2ea3c552b81684b4695dac4e9940192f0562eaa2b1b0d1",
+    "promptSha256": "06b3b9fddeaa96ccd250eb16a3929f41af1c7a8862bd1e1562bd498b97d128d7",
+    "seedCommit": "d4b878fd6d7f20cfc1a7e0706aefc6b7ea40cacd",
+    "treeDigest": "843911edf8d11b652d5ef3b85aa43b63e5988317f3f131a76a36269827443ea6",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 442
+    },
+    "startedAt": "2026-12-16T14:22:24Z",
+    "finishedAt": "2026-12-16T14:23:24Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

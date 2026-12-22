@@ -1,0 +1,233 @@
+{
+  "format": "braid-harness-task-review-index/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "half": "codex",
+  "reviewKind": "blind",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only, reasoning effort high"
+  },
+  "recordedAt": "2026-12-14T22:50:22Z",
+  "hashesRecordedBeforeAnyCrossCritique": true,
+  "claudeHalfSeenByCodex": false,
+  "tasksReviewed": 27,
+  "excluded": [
+    {
+      "taskId": "pr-782",
+      "reason": "owner rejected it as flaky"
+    },
+    {
+      "taskId": "pr-1074",
+      "reason": "blocked, not built"
+    },
+    {
+      "taskId": "pr-1084",
+      "reason": "blocked, not built"
+    }
+  ],
+  "verdictCounts": {
+    "reject": 22,
+    "accept": 5
+  },
+  "reviews": [
+    {
+      "taskId": "pr-1013",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1013.json",
+      "sha256": "55f24b12879d1982e6af640aa39251b728bbd237851ae513f8e69032b73a8051",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1026",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1026.json",
+      "sha256": "da50d72e192b97b687699ab2552bd14061ac979dc9c1aa23e147794142e0db7f",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1045",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1045.json",
+      "sha256": "bef3294293050a2517791a9c986dc5b41c70473e6ea8b757f698ab2cb0874894",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1048",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1048.json",
+      "sha256": "d7a1cec32d5a1418fe1290b478fbc98dd1ea6dfaf54da727c06fb7b72fea95a1",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1049",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1049.json",
+      "sha256": "8c41a0d98f6cdb2e696dfd54c1ca341433ed3e7dedd716c34c04c80ab4c135b4",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1069",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1069.json",
+      "sha256": "c80df8fc629ac17bbcddab5fdeadc067a2a47fcb889ff401105ef49be86d3d0c",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1077",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1077.json",
+      "sha256": "23bc252bb788fa5c4be29afffbb0a94bbacf7f309a64d313f97a52c6b9a2c2a7",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1078",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1078.json",
+      "sha256": "5cba1b18ccac1fc0f5b739e77d43ec55c0b1aa357ded5332466257c3038ee166",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1134",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+      "sha256": "272ea86676febf092f9dff104a2a9fd03ad8ce8101608f7ff919f956f3343ac8",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1299",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1299.json",
+      "sha256": "feb7b4e477b391bbf677c6e6e6ec77fff1eb0fd2bcf691cd6e16cfabfd063e81",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1318",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1318.json",
+      "sha256": "2f961ce9ad9d55709722918ade1fa8f8050d08157c0f3d2a776eade28a9e9bc0",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1348",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+      "sha256": "48608cc4ee3aea5a25e39e9b53b26dd594dcd1d4dc3b252d3dfad177a2af90f1",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1357",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1357.json",
+      "sha256": "24d3314644381f8df16fca244bbb3396702ad97f8f45e10b3451fad25b308fcf",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1363",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1363.json",
+      "sha256": "f4db097292bdbc57e650b57f257bc107eed235efc67317ba406ff18a7e1f26d5",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1368",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1368.json",
+      "sha256": "8bf003d6209bb39d399868dd63e866e9b2a2babc6b5fdfdb278fb96735ac8c4c",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1376",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+      "sha256": "e3a0be0255f2c56fab24363262523076d3812c7503d5a3613b4cdec2a53a0087",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1380",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1380.json",
+      "sha256": "082ea0c99f7ff1ae106020dbc9ab924443502e31b71bfee3e4a480a4eb4abbc7",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1397",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1397.json",
+      "sha256": "8c03cfa0e68a95071eec4e2a2c02f049f1a568898ef5f1684f3547a842223349",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1428",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1428.json",
+      "sha256": "3ad8b524781b1b32f068f1512bc0f45e987e19b567738d0d8066a1e93f6ce287",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1477",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1477.json",
+      "sha256": "cf94d1831c7903b288abb095cabb443ab2f9be03f04ec6ffa3d49aab44dbf4b2",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-1488",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1488.json",
+      "sha256": "1a84d1b1153261dcb8eed748681dbd3b212f0dc4dd834cae7c2c1fb0e4d9f731",
+      "verdict": "accept"
+    },
+    {
+      "taskId": "pr-1649",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1649.json",
+      "sha256": "05757d1d6130bc8157356a40fd541f8addff9dbb59641ab7630d284898453991",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-462",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-462.json",
+      "sha256": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-524",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+      "sha256": "6f77fd899207bb14e8f952f2d73e10e00d9feb634200f8d9f4d4e8ebb118ca4b",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-526",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
+      "sha256": "3f0ba47566a3278a372f00d6c1d1329c48111a1dce7369a682edad7be6703165",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-668",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-668.json",
+      "sha256": "eb2d134739764ab8227d17ef2f03e847a033927db6d6a3d10116cce6fbf2ec96",
+      "verdict": "reject"
+    },
+    {
+      "taskId": "pr-959",
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-959.json",
+      "sha256": "69ddf9f886912755437dce620eb4067c38b48553c38dd64bcb62380fb887187c",
+      "verdict": "reject"
+    }
+  ],
+  "supersededRun": {
+    "reason": "first run at default reasoning effort was too shallow (about 30 s and 3 to 10 commands per task); re-run at high effort on the owner's decision of 2026-12-14. Its verdicts were not read and are not used.",
+    "rawOutputSha256": {
+      "pr-1013": "d13bff8df1655117df5efa14f1752eba8aa1cf1f5a570779327c652a5b843a7b",
+      "pr-1026": "916accfc5d0d32f8d47daff6395fc2a33f0a636789a03e5c982fdf3b58574597",
+      "pr-1045": "2a1107f9c3650d133650e5ba05ee5849addbd32ac43d667f1165b36514895dc7",
+      "pr-1048": "7bc91bb83ef60fd639b9910dfb335110a62badd196d43888c3766abcac077417",
+      "pr-1049": "708fa3bff203b4d7c31df9146529dba7c7107a27c4665cd410f3d8c9b21a18d4",
+      "pr-1069": "1517b94f021661f1e0761a0ddaf1cca7608786e081fa6a04def29b185ab4a0c0",
+      "pr-1077": "d3e3cf43458e6bc39426a5b2a5fe13956ce01d1f86358d3fc4e3bcc82a3c886c",
+      "pr-1078": "611aa3d0d063e65895a2921e8f3c1c339e59bd036da3cbcdd59d35122611dd22",
+      "pr-1134": "b39c9b4365b2c5caf03e27d8361e4605955ae4ab3477b228a692d27873b3ea94",
+      "pr-1299": "36e32b44e7038e41b835d77f84a6ba97b3833ddf707be4d8d28096a99604f1f4",
+      "pr-1318": "9c8752b6ca92fe35a8292f32f1b8e3ccf35bf2fc7c5e10ba121291f979f91e8f",
+      "pr-1348": "074b48b1fcc702b6ce46132496c951233bc3a6b7fbbf8776135e3b2bd2a40b95",
+      "pr-1357": "45adb99b3eb15bb56ba3bf21c9c0108eb229bff6583cecee49582a32075a3ee6",
+      "pr-1363": "0547207d6fe756acbb7c6c7179c3708f7698b03ca3b1a975a5bc1079bf9575b4",
+      "pr-1368": "d7cbc374c4067bada3a7d7114abbae1a0dba52d7a9516d9eba7cbabedd02ea57",
+      "pr-1376": "cd397f3b27d3ede8a0622b8f82f6c9c3e0f49a3ac82d139e9aaf6614bca10fa6",
+      "pr-1380": "b5a7c2b9255426f33a4ce59a4462bd8d2f528fb0382dc10cf0b25f1ab3b81c7e",
+      "pr-1397": "802e04724f8a7e18b38d77f5f0d68ade8abfc26e4f46aec9013374c1801e9a6a",
+      "pr-1428": "ee52a9fad1fe0ef2efd340d8dc1cc2b9ba4fc9fba858f7a37162c01bdc0236d5",
+      "pr-1477": "ecfa3e285bb52ee3edf5d7fc8897e6b6f1eea9a211dd2df101e7c55b305beab6",
+      "pr-1488": "4e7393b7c56917d45a5deba6bbba46318750f4e5f46bf71c5c3cf84cbde42c2f",
+      "pr-1649": "0e06b4b445f0b7a91f1a5ffddc31e5ba92f5849bc795b6dfa358c313a2aafe95",
+      "pr-462": "08010e667a2c74083be44fa81df895898e3b4d8fd9dea6c605c64205513f75bf",
+      "pr-524": "c374ba1cc04ffa8580f913169449cba3a6267cf409d689daa09bf029aefa089b",
+      "pr-526": "a7b954840c6e8e428b907268f094548d65b661b3a5200e59131ddc89fcf4090f",
+      "pr-668": "5ddb842fb612f9599f00d1b3fdc94943b0336ca66ac61d2aa930aa93403bbba2",
+      "pr-959": "df7c05f02ec85e910504881b9a80a353e1b958ba378971e690fbc6d90d1ce4ea"
+    }
+  },
+  "executionAuthorization": false
+}

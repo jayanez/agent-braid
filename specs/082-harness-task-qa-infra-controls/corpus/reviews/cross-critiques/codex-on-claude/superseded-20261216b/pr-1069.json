@@ -1,0 +1,123 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1069",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1069.json",
+    "sha256": "454e8ff012a220c65bcae31f126ecfcec379165c2b084cd0a3ec9b90a67351c8"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1069.json",
+    "sha256": "c80df8fc629ac17bbcddab5fdeadc067a2a47fcb889ff401105ef49be86d3d0c"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; it contains the title and test IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives the reported behavior and failing IDs without reference code. The broader supplied tests do disclose approach details: _task/tests.patch:65-93 and 215-217 describe lineage and task-independent classification."
+    },
+    {
+      "claim": "Process-accounting and lineage tests discriminate requested behavior, but the supervised-run tests for unrelated and unreadable processes are outside the recorded oracle.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:122-145, 163-184 and 251-314 define these checks; _task/pr-1069.json lists the helper and lineage IDs but omits both named supervised-run IDs."
+    },
+    {
+      "claim": "The supervised-run leaver tests fail on both sides on Claude's Linux host.",
+      "classification": "unverifiable",
+      "evidence": "The report describes a scratch execution, but its per-test results are not supplied. The patch confirms the tests exist, not their execution outcomes. The task record states executionAuthorization is false."
+    },
+    {
+      "claim": "Six RefusalTests IDs fail before the fix because host() patches the absent _process_links name.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:38-57 changes host() to patch _process_links; repo/tests/test_harness_containment_macos.py:165-175 uses mock.patch.object without create=True. The six IDs appear in _task/pr-1069.json."
+    },
+    {
+      "claim": "The reference solution is minimal and correct and reproduces the oracle.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch changes only agent_braid/harness_containment_macos.py and scripts/har_t009_attempt.py, and its changes are coherent with the helper tests. Neither minimality nor production correctness follows from that scope; the reported scratch results cannot be independently checked from supplied artifacts, and the real Darwin ABI is not independently established."
+    },
+    {
+      "claim": "The tests expose the _kinfo and _process_links return shapes, including reused-PID handling.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:251-255 asserts the four-element _kinfo result and (None, None) for a reused PID."
+    },
+    {
+      "claim": "The fake kinfo records use the implementation's layout constants, so self-consistent wrong offsets can pass the mock tests; the real-table test is Darwin-only.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:203-212 builds records using mac._KINFO_BYTES and mac._KP_*; lines 272-279 skip the real-table test off Darwin. That real-table test is absent from both oracle lists in _task/pr-1069.json."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state.",
+      "classification": "policy",
+      "evidence": "The tests expose helper names, shapes and examples (_task/tests.patch:251-314), but _task/statement.md does not explain the operational lineage, cleanup or evidence rules. Whether test-passing solvability is sufficient despite those omissions is an acceptance-bar judgment."
+    },
+    {
+      "claim": "Wrong Darwin offsets are an unchecked ABI weakness rather than a test bypass.",
+      "classification": "policy",
+      "evidence": "The self-referential fake and omitted real-table oracle test substantiate the unchecked ABI (_task/tests.patch:203-212, 272-279; _task/pr-1069.json). Whether a self-consistent incorrect implementation should be called a bypass is a judgment about the test bar."
+    },
+    {
+      "claim": "The statement omits noise counts and lineage rules pinned by tests, but its title-only form follows the construction rules.",
+      "classification": "policy",
+      "evidence": "_task/statement.md contains only the title-like reported behavior and IDs; _task/tests.patch:154-184 pins noise and lineage examples. rules.md prescribes the title and commit-message behaviors. The source commit message itself was not independently verified here."
+    },
+    {
+      "claim": "The patches contain repository software and tests covered by the stated rights basis, with no third-party material added.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1069.json records repository-history provenance and the rights basis; repo/LICENSE:9-20 covers executable artifacts. Both patch headers identify repository code or test paths; no third-party addition is apparent in the patches."
+    },
+    {
+      "claim": "The scratch run reproduced all 20 fail-to-pass and 101 pass-to-pass outcomes, with 83 other collected IDs; 58 errors and 18 failures remained outside the oracle.",
+      "classification": "unverifiable",
+      "evidence": "These are execution-specific counts reported in _reviews/claude.json; no run log or per-test results are supplied. _task/pr-1069.json records the 20 and 101 oracle IDs but does not independently establish the observed outcomes."
+    },
+    {
+      "claim": "Sixteen of the 20 fail-to-pass IDs are test errors on missing names, including the six incidental RefusalTests.",
+      "classification": "unverifiable",
+      "evidence": "The missing-name mechanism is visible for the host() helper in _task/tests.patch:38-57, and rules.md counts test-code exceptions. The complete 16-of-20 breakdown depends on the unsupplied execution results."
+    },
+    {
+      "claim": "The oracle's omission of the supervised-run behavior and the incidental failures are compatible with accepting the task.",
+      "classification": "policy",
+      "evidence": "The omissions and helper dependency are supported by _task/pr-1069.json and _task/tests.patch:38-57, 122-158. policy.md OD-13 makes ungraded-hunk measurement descriptive and not a rejection reason by itself; OD-12a accepts another task with a direct regression gap. Neither ruling establishes production correctness."
+    },
+    {
+      "claim": "The patch added 16 tests.",
+      "classification": "unverifiable",
+      "evidence": "_task/tests.patch has 15 added test-method declarations, while class renaming also changes IDs for existing test methods. The report does not define whether its count means added declarations, new collected IDs, or semantically new tests."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a scratch-run comparison: all recorded oracle IDs matched their expected pre/post outcomes, with 83 collected IDs outside the oracle. The run and its detailed failure counts could not be independently verified from supplied results."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The recorded oracle exercises process-accounting helpers, lineage examples and driver noise serialization, although several failures are incidental.",
+    "The absence of graded supervised-run behavior and an independent Darwin ABI check is material and should be recorded. Under OD-13 those coverage gaps do not independently reject the task; OD-12a also establishes acceptance of a task with a direct regression gap.",
+    "The earlier Codex rejection gave the coverage and statement omissions more weight than the supplied owner rulings support. The reference's production correctness and Claude's reported execution remain unverified."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-1069.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/tests/test_harness_containment_macos.py"
+  ],
+  "recordedAt": "2026-12-14T22:58:05Z",
+  "rawOutputSha256": "6ec43c00aca823256c73378118571fa894f8d8a2ebd6d011af983a6b81bba9ba",
+  "executionAuthorization": false
+}

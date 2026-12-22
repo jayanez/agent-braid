@@ -1,0 +1,175 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-524",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py (first run of that script)"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+    "sha256": "f5a24fcb9637c60352c77f99b17c11c06138d69343d196d14741ba068fb2a749"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+    "sha256": "fd803a552bc7211ba2b7f5e48045f8bf30c271b7be0ae725948f7d2e0ae697ec"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+  "claims": [
+    {
+      "claim": "The task is repository-history, repair, holdout, with the stated initial commit and an oracle of 12 fail-to-pass and 30 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-524.json:20-23, 35-37, 67-71, 94-95. The task-record and three artifact hashes also match the review's values."
+    },
+    {
+      "claim": "The patch adds 12 tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:59-64 adds the cancellation test module; repo/tests/test_tracking_cancellations.py:56-173 contains 12 test methods. Eleven are fail-to-pass and one is pass-to-pass in _task/pr-524.json:25-35,67."
+    },
+    {
+      "claim": "The statement gives the two reported behaviors and test IDs without providing solution code.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:3-26 states the behaviors and failing IDs; it contains no implementation."
+    },
+    {
+      "claim": "The retained data files repeat only shapes and values already constructed by the test module, and their prose merely restates the statement.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:23-44 includes actual T007 hashes, provenance, references, authorization and acceptance fields absent from repo/tests/test_tracking_cancellations.py:25-42. The statement at _task/statement.md:6-9 does not contain all that provenance. The files do, however, expose the same core schema and cancellation values shown by the tests."
+    },
+    {
+      "claim": "The fixtures reveal no validation logic beyond the behavioral examples in the tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:1-44 contains data and a binding, while the tests specify examples at repo/tests/test_tracking_cancellations.py:25-42,69-102,114-124. The validator's implementation is in _task/reference-solution.patch:9-44."
+    },
+    {
+      "claim": "Both data files were correctly retained under OD-15.",
+      "classification": "verified-true",
+      "evidence": "policy.md:107-122 explicitly identifies both pr-524 files as retained fixtures. Their binding and content are in _task/tests.patch:1-44; repo/tests/test_tracking_cancellations.py:104-112 and repo/tests/test_github_tracking.py:21-40 exercise the real inventory."
+    },
+    {
+      "claim": "The statement and fixtures do not leak the solution.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:6-9 and _task/tests.patch:1-44 provide the goal and concrete fixture data, but do not contain the validator in _task/reference-solution.patch:9-44. Whether their additional provenance and examples constitute an unacceptable leak depends on the acceptance bar; no copied solution line is apparent in the data."
+    },
+    {
+      "claim": "The oracle discriminates the central cancellation behavior, including the distinction between cancelled and completed tasks.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_tracking_cancellations.py:56-62,104-112,127-149 checks noncompletion, the real T007 distinction, not_planned planning and application, repair, and drift refusal. _task/pr-524.json:23-35 includes those tests in the oracle."
+    },
+    {
+      "claim": "Seven specified reference hunks are graded and the new-issue state_reason and source-summary hunks are ungraded, as established by the reported individual ablations.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:51,59 reports the runs, but their logs and scratch trees are not in the supplied evidence. The two identified changes exist at _task/reference-solution.patch:128-135,176-184. The visible tests support the reported coverage gap, but I did not independently run the ablations."
+    },
+    {
+      "claim": "The size cap, taskLineSha256 format check, and missing-or-duplicate State basis review branch lack direct tests.",
+      "classification": "verified-true",
+      "evidence": "The branches appear at _task/reference-solution.patch:28-29,41-42,117-123. The oracle's cancellation tests in repo/tests/test_tracking_cancellations.py:56-173 check other invalid records and a normal basis update, but do not directly exercise those branches."
+    },
+    {
+      "claim": "The reference solution changes one file in nine hunks and implements the requested behavior.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:1-5,50,58,98,128,138,155,164,176 contains one file and nine hunks. Its inventory and state handling correspond to the assertions in repo/tests/test_tracking_cancellations.py:56-62,104-112,127-149."
+    },
+    {
+      "claim": "All 12 fail-to-pass tests fail initially, all 30 pass-to-pass tests pass initially, and all 42 pass on the solved tree.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:51 reports these results; _task/pr-524.json:23-68 lists the IDs but does not contain execution results. I did not run the tests or independently reconstruct the solved tree."
+    },
+    {
+      "claim": "The task is solvable from the visible fixtures, tests, and initial implementation without a hidden constant.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_tracking_cancellations.py:13,25-42,56-62,127-134 exposes the called functions, binding shape, record values and expected operations. The initial implementation is present in repo/scripts/sync_github_tracking.py."
+    },
+    {
+      "claim": "The task is clear and its statement satisfies the interface-details construction rule.",
+      "classification": "false",
+      "evidence": "_task/addendum.json:1-4 is empty and _task/statement.md:6-26 omits pinned values including agent-braid-task-cancellation-v1 and not_planned, which appear in repo/tests/test_tracking_cancellations.py:27-30,127-134. rules.md:46-50 and policy.md:140-144 require pinned interface constants in the addendum. Claude explicitly rates clarity as passing but does not address this requirement."
+    },
+    {
+      "claim": "Refusal tests accept broad exceptions, but positive cases constrain overly broad refusal.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_tracking_cancellations.py:56-62,69-102 has a positive cancellation case and refusal cases accepting ValueError, or ValueError/OSError. The real-inventory positive case is at lines 104-112."
+    },
+    {
+      "claim": "There is no hard-coding route to the real-repository tests short of implementing the binding.",
+      "classification": "unverifiable",
+      "evidence": "The real-inventory assertions in repo/tests/test_tracking_cancellations.py:104-112 constrain outputs but do not prove the absence of fixture-specific implementations. The review reports no route found, not an exhaustive proof."
+    },
+    {
+      "claim": "The historical fix is absent from every scratch tree and the review followed its stated blind and execution procedure.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:33-51,85 records the reviewer's procedure and result, but the scratch trees and independent run logs are not supplied. The present task record identifies the initial and fix commits at _task/pr-524.json:20,72-76."
+    },
+    {
+      "claim": "The task material has a repository-history rights basis and may be used under the repository licenses.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-524.json:89 states the rights basis and no added third-party material. repo/LICENSE:9-20,25-36,57-70 specifies the license split and attribution obligations. The underlying authorship assertion is recorded in the task record, rather than independently proven by these files."
+    },
+    {
+      "claim": "The two reported ungraded hunks are peripheral enough for acceptance.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch:128-135,176-184 contains the new-issue operation and source-summary changes. policy.md:95-103 accepts tasks whose oracle discriminates central behavior while recording gaps; the reported ablation results themselves are not independently verified here."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported hunk-level ablation: the new-issue state_reason hunk is ungraded, in addition to the source-summary gap already noted by Codex. The reported ablation was not independently reproduced (_reviews/claude.json:51,59; _task/reference-solution.patch:128-135).",
+    "Claude identified missing direct tests for the 16384-byte cap, taskLineSha256 format validation, and the missing-or-duplicate State basis review branch (_reviews/claude.json:59; _task/reference-solution.patch:28-29,41-42,117-123)."
+  ],
+  "recommendedDisposition": "reject",
+  "reasons": [
+    "The oracle checks the central cancellation behavior, so the reported coverage gaps alone would warrant a with-gap classification under OD-14, not rejection.",
+    "The task nevertheless violates the binding uniform addendum rule: the addendum is empty even though the oracle pins interface constants. Rebuild the task with the required details before acceptance (_task/addendum.json:1-4; repo/tests/test_tracking_cancellations.py:27-30,127-134; policy.md:140-144).",
+    "Claude review SHA-256: f5a24fcb9637c60352c77f99b17c11c06138d69343d196d14741ba068fb2a749. Codex review SHA-256: fd803a552bc7211ba2b7f5e48045f8bf30c271b7be0ae725948f7d2e0ae697ec."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-524.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_tracking_cancellations.py",
+    "repo/tests/test_github_tracking.py",
+    "repo/docs/development/github-tracking.json",
+    "repo/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json",
+    "repo/scripts/sync_github_tracking.py",
+    "repo/LICENSE"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T09:39:04Z",
+  "rawOutputSha256": "8bfac1a49e6b0a48b01628298452f44ed166861c884d10fa5977e2316532a3f1",
+  "runEvidence": {
+    "startedAt": "2026-12-16T09:28:50Z",
+    "promptSha256": "3ae1916cfd5a1d9da746bdd15d3b7f18be111dd3a01d86985b8d5b6924854b76",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 185
+      },
+      "seedCommit": "ab9b1ae92a9eb1ce0eaa4bb933db42593337e7b6",
+      "treeDigest": "f519938ae0fd84358f888b48645b1e1ba79728ec3462bf7c5a96b223af0a13e3"
+    },
+    "commandAudit": {
+      "commands": 9,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-20261216/pr-524/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

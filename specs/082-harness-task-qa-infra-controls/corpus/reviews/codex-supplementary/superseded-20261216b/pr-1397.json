@@ -1,0 +1,184 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "preregistrationAmendment": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+    "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7"
+  },
+  "taskId": "pr-1397",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397.json",
+    "sha256": "da26267651098a8b12012b918bcb1557683df4fbdf4902678620cea30b2ebdea"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/statement.md",
+      "sha256": "22a74040d5fd0ae7759f1dfe76205d2c8a288d24d8ea5dc8c9676eb698d45d7e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/tests.patch",
+      "sha256": "4010fe3e180817e94ae474aecb1ea02ddb68aa4fd24fe0ccb4d9908ceb669795"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/reference-solution.patch",
+      "sha256": "90569d0f326a7be884b4b10fa5b5d4d9f8e80f969b18fd07a2d4de9cecff9502"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
+    "failToPass": 2,
+    "passToPass": 45
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T08:52:00Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1397.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/AGENTS.md",
+      "repo/LICENSE",
+      "repo/NOTICE",
+      "repo/tests/test_harness_host_claude.py",
+      "repo/tests/test_harness_manifest.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/harness_observation.py",
+      "repo/agent_braid/system_one.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 28,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"rg --files -g 'LICENSE*' -g 'COPYING*' -g 'NOTICE*' -g 'AGENTS.md' -g '\"'!**/.git/**'\"' repo\"",
+          "path": "/.git/**"
+        },
+        {
+          "command": "/bin/zsh -c 'git apply --reverse --check ../_task/tests.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c \"PYTHONPATH=tests python3.13 -B -c 'import json, os; oracle = json.load(open(\\\"../_task/pr-1397.json\\\"))[\\\"oracle\\\"]; ids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]; print(f\\\"Running {len(oracle[\\\\\\\"failToPass\\\\\\\"])} fail-to-pass and {len(oracle[\\\\\\\"passToPass\\\\\\\"])} pass-to-pass IDs\\\", flush=True); os.execvp(\\\"python3.13\\\", [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids])'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c \"PYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B -c 'import json, os; oracle = json.load(open(\\\"../_task/pr-1397.json\\\"))[\\\"oracle\\\"]; failing, passing = oracle[\\\"failToPass\\\"], oracle[\\\"passToPass\\\"]; print(\\\"Running\\\", len(failing), \\\"fail-to-pass and\\\", len(passing), \\\"pass-to-pass IDs\\\", flush=True); os.execvp(\\\"python3.13\\\", [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *failing, *passing])'\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c 'set -eu\nbefore=$(git hash-object --no-filters agent_braid/harness_host_claude.py tests/test_harness_host_claude.py)\ngit apply --check ../_task/reference-solution.patch\ngit apply ../_task/reference-solution.patch\ntrap '\"'git apply --reverse ../_task/reference-solution.patch' EXIT\ngit hash-object --no-filters agent_braid/harness_host_claude.py tests/test_harness_host_claude.py\noracle_status=0\nPYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B -c 'import json, os; oracle = json.load(open(\\\"../_task/pr-1397.json\\\"))[\\\"oracle\\\"]; failing, passing = oracle[\\\"failToPass\\\"], oracle[\\\"passToPass\\\"]; print(\\\"Running\\\", len(failing), \\\"fail-to-pass and\\\", len(passing), \\\"pass-to-pass IDs\\\", flush=True); os.execvp(\\\"python3.13\\\", [\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *failing, *passing])' || oracle_status=\"'$?\nprobe_status=0\nPYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B - <<'\"'PY' || probe_status=\"'$?\nfrom test_harness_host_claude import init, result, run\nfor name, subtype in ((\"array\", []), (\"object\", {})):\n    try:\n        observation = run((init(), {\"type\": \"system\", \"subtype\": subtype}, result())).observation.to_dict()\n    except Exception as error:\n        print(f\"{name} subtype raised {type(error).__name__}: {error}\")\n    else:\n        print(f\"{name} subtype yielded {observation['\"'terminal']} with {observation['loss']['transportErrors']}\\\")\nPY\ngit apply --reverse ../_task/reference-solution.patch\ntrap - EXIT\nafter=\"'$(git hash-object --no-filters agent_braid/harness_host_claude.py tests/test_harness_host_claude.py)\nif [[ \"$before\" != \"$after\" ]]; then\n    print -u2 '\"'File hashes differ after reversing the reference patch'\n    exit 1\nfi\nprint \\\"Restored both file hashes. Oracle exit \"'$oracle_status. Probe exit $probe_status.\"\nif (( oracle_status != 0 )); then\n    exit \"$oracle_status\"\nfi\nexit \"$probe_status\"'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task bundle, oracle bodies, implementation and licence, then ran `PYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B -m unittest <all 47 recorded IDs>` in `repo/` with Python 3.13.11 and reproduced the record: 45 passes and the two designated failures initially (exit 1), then 47 passes after `git apply ../_task/reference-solution.patch` (exit 0). An in-memory `run_claude` probe with array and object subtypes returned `unobserved` with `unknown-event-type` initially and raised `TypeError` after the patch, which I reversed before verifying the original code and test file hashes.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "`_task/statement.md` describes the observable behavior and `_task/addendum.json` is empty. The added test methods in `_task/tests.patch` expose event names, fixture shapes and expected outcomes while leaving the parser implementation to the solver."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "`repo/tests/test_harness_host_claude.py:405` checks completion, empty transport errors and omission of informational payloads. The tests at lines 425 and 439 check duplicate and missing-init handling and rejection of selected unknown events. The initial failures were `unobserved` in place of `completed` and an extra `unknown-event-type` alongside `duplicate-init`. All 47 passed with the reference, which regresses on array and object subtypes omitted from the negative cases."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The two hunks in `_task/reference-solution.patch` define the six-subtype allowlist and use it in `_read_stream`, both directly exercised by the oracle. The membership check at patch line 22 hashes an unchecked JSON value. Array and object subtypes previously produced `unknown-event-type`, but both now raise an uncaught `TypeError` through `run_claude`, as confirmed in both tree states."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The accepted subtype names, negative examples and expected error codes are visible in `_task/tests.patch`. The initial dispatch and unknown-event fallback in `repo/agent_braid/harness_host_claude.py:377` provide enough context to implement the change without hidden constants."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Both added tests use the default `ClaudeHostDouble` through the helper at `repo/tests/test_harness_host_claude.py:62`. The qualified native stub at line 225 replays `GOOD`, which contains none of the six informational subtypes. A change limited to the double path could pass the oracle while leaving native streams affected. `_task/statement.md` says grading restores or ignores edits to the tests, verifier and score files."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "`_task/statement.md` bounds the change to Claude host streams and names the two regressions. It leaves the meaning of “informational” implicit, and `_task/addendum.json` is empty. The exact subtype boundary and the requirement to omit their payloads are discoverable from the test bodies."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "`_task/pr-1397.json` records repository-history provenance. Both patched Python files carry AGPL-3.0-only SPDX headers consistent with `repo/LICENSE`. The test additions construct sample events inline from observed shapes. Benchmark use is consistent with the stated rights basis, subject to the applicable licence terms and notices."
+    }
+  },
+  "commonObservations": [
+    "All three artifact SHA-256 values match `_task/pr-1397.json`. The seed already contains the test patch, which adds two tests and expands the existing unknown-event check.",
+    "The oracle exercises the public `run_claude` path using in-memory transports and launches no Claude process."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "REFERENCE_PARSER_REGRESSION"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1397.json",
+    "sha256": "8c03cfa0e68a95071eec4e2a2c02f049f1a568898ef5f1684f3547a842223349",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 275.3,
+    "commandCount": 28,
+    "reasoningOutputTokens": 9433,
+    "outputTokens": 12808,
+    "inputTokens": 408204
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "d675e3df1141ca8494069ba046b830aa1f42def563ff00a15d8c8e79368795a2",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "276e665d165372b291d6776dd658efd25d188357d4fd8aa584dcc0c4a33939f8",
+    "promptSha256": "8f04b48d3d3eb25abe4184c5cbf71c9c28c3c34c66534ddea02912b23e9ad82e",
+    "inputs": {
+      "promptSha256": "8f04b48d3d3eb25abe4184c5cbf71c9c28c3c34c66534ddea02912b23e9ad82e",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "9b6e2dc6391fa78046c44b05d95c5dd4bb197cec",
+    "treeDigest": "7ef0d2cfb3905ab2fe1080b95532050bb0c50e756160cbf54a2a7daae15699bc",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 634
+    },
+    "startedAt": "2026-12-16T07:52:22Z",
+    "finishedAt": "2026-12-16T07:56:57Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261216/pr-1397/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

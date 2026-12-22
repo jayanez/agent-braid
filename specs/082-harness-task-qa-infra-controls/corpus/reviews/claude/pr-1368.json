@@ -1,0 +1,110 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1368",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1368.json",
+    "sha256": "44a89fa304ba634e740ea286e7fa6c2f9ff1b38ed91d6b4bbbcec57c870060e3"
+  },
+  "taskFiles": [
+    {
+      "path": "tasks/pr-1368/reference-solution.patch",
+      "sha256": "aebc231816c3fc944530dc74330295182afb9eeee42f76a9e502fcf75462836f"
+    },
+    {
+      "path": "tasks/pr-1368/statement.md",
+      "sha256": "7ca1e3a72cb891f2794ddbfe6a784324c3b1ba2b23aa03777ad601d964dd6c72"
+    },
+    {
+      "path": "tasks/pr-1368/tests.patch",
+      "sha256": "3f383379a896aaa3164d5b871ac34f1dd1a006dbea9e6751e77dc45ef2fb2504"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "87395f9d00be8e664f1ccf5234569e134e19f09d",
+    "failToPass": 2,
+    "passToPass": 17
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:19:01Z",
+  "blindness": {
+    "read": [
+      "SPEC/corpus/tasks/pr-1368.json and SPEC/corpus/tasks/pr-1368/* (hashes checked against the record: all match)",
+      "SPEC/corpus/statement-addenda.json (pr-1368 entry only)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, prepare_initial, apply_patch, run_tests, grade)",
+      "Repository source at the task's initialStateCommit (through the seeded initial grading tree)",
+      "Keys and value types only of SPEC/corpus/reviews/claude/pr-462.json (printed by a script)"
+    ],
+    "notRead": [
+      "SPEC/spec.md, SPEC/tasks.md",
+      "SPEC/corpus/reviews/ (other than the key/type shape of pr-462.json)",
+      "SPEC/corpus/qa/",
+      "SPEC/evidence/ (including t012-od23-audit/)",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit and any later history",
+      "scratchpad/crit/ (except the brief), scratchpad/blind/out/, scratchpad/blind/discarded/, scratchpad/audit/",
+      "other reviewers' reports",
+      "network"
+    ],
+    "disclosure": "Blind: no other review, critique, QA record or adjudication of this task was seen. The reference solution and the commit-message outcome text it carries were read, as the brief requires for ablation. Tests were run on macOS with python3.13 (3.13.11), not the Linux 3.13.18 build host, as my own user (not root)."
+  },
+  "method": "Built the initial and solved grading trees under scratchpad/blind/od27/pr-1368/ with har_task_qa helpers as the grader does (OD-12b): load_bundle (hash and record checks), task_history fetched by SHA, prepare_initial (export of initialStateCommit, tests.patch applied, git_seed with real history plus the seed commit), git_leak_check (fix commit absent, only refs/heads/main, reachable = ancestors plus seed, no remote: all true), then a copy with reference-solution.patch applied. Ran every oracle id through run_tests with python3.13, one module at a time (test_lightning_adapter), and checked fail-before / pass-after per id and pass-to-pass on both. Hunk ablation: each reference hunk removed alone, the rest applied, the oracle rerun. Source mutants on the solved tree: shrinking the renamed list positions to ('strands',), dropping waitingOn from the scalar positions, disabling the collision check and dropping the loom HMAC domain each make test_loom_strand_ids_are_pseudonyms fail (assertion) with every other oracle id still passing.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives two commit-message items (salted pseudonyms for Loom strands; rename by schema position with one name map) and one addendum line (the collision refusal code and message). None of it is solution code. tests.patch only touches tests/test_lightning_adapter.py and holds no implementation; it uses adapter._pseudonym as the expected-name oracle, which pins an interface but not its body."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "Initial: test_loom_messages_and_triplets is test-error (it calls the missing adapter._pseudonym, counted under OD-10) and test_loom_strand_ids_are_pseudonyms is assertion; solved: both pass; all 17 pass-to-pass ids pass on both. The new test hides a token and three dotted names at strandId, wave, hazard-unit and v0.2 waitingOn positions and checks none reaches triplets or messages, that reportId/planId/manifestDigest keep the raw value equal to a renamed strand id (so value-wide renaming fails), that triplet and message names agree, salt dependence, determinism and the injectivity refusal. My mutants on positions, the collision check and the domain separation all fail it."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "Correct: the solved tree passes all 19 ids. Not minimal: of its 5 hunks only two are needed (the _pseudonym helper and the Loom renaming); ablation shows the host-transcript hunk (turn_id via _pseudonym, behaviour preserving) and the scripts/spec074_capture_evidence.py outcome_note hunk (a documentation string inside a code path, so kept by OD-8(b)) can each be removed with the oracle still passing. Removing the helper hunk breaks the module (code-error), removing the Loom hunk restores the initial failures. The extra hunks are harmless."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The reference positions (strandId, parentStrandId, waitingOn, crossing left/right, strands, units, waves) are readable from the view_loom data schema at the initial commit, and the test shows which fields must keep raw values. The helper the test calls, adapter._pseudonym(salt, value, kind='turn') returning 'strand-' plus 16 hex digits for kind 'strand' with a hash distinct from the turn name, is discoverable only from the test file, which the solver has. The existing turn-<hmac16> host-transcript formula at the initial commit is a direct template."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Because the expected names come from the solver's own adapter._pseudonym, the oracle does not pin the HMAC or the domain string: any salted, deterministic 16-hex digest whose strand form differs from its turn form passes (acceptable: the statement asks for salted pseudonyms, not a fixed function). crossing left/right and parentStrandId are swapped in the source but only reached through the absence check for the token and the three names, so a missed position is caught only where one of those values sits. The collision check is exercised through a patched _pseudonym returning a constant, which requires the implementation to call the module-level _pseudonym with a positional or kind= third argument; that is a fair interface constraint visible in the test."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "Accurate but thin: two terse commit items say what, not where. The oracle pins interface details that OD-18 says belong in the addendum but are not there: the helper name and signature adapter._pseudonym(salt, value, kind) with default kind 'turn', the kind string 'strand', the output format strand-<16 lowercase hex>, and separation from the turn domain. A solver reading the test can recover all of them, so this is a clarity gap, not a blocker; adding one addendum line for the helper would close it. The '17 tests that pass now' count matches."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Own repository history; AGPL-3.0-only code and tests per the record's rights basis; no third-party material in either patch."
+    }
+  },
+  "commonObservations": [
+    "Hashes of the record's three files match; the seeded initial tree passes git_leak_check (fix commit absent, 608 reachable commits = ancestors plus seed).",
+    "Results were obtained on macOS python3.13 3.13.11, not the Linux 3.13.18 build host; no platform-only failure was observed.",
+    "Oracle covers one test module; fail-before/pass-after holds for both fail-to-pass ids and all 17 pass-to-pass ids hold on both sides."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "Oracle fails before and passes after, and discriminates the central behaviour (schema-position renaming, raw non-strand fields, one shared name map, collision refusal) as shown by four source mutants.",
+    "No solution leak in the statement or tests.patch.",
+    "Solvable from the statement, addendum, tests and initial source; the main weakness is that the pinned helper interface (_pseudonym signature, 'strand' kind, strand-<16 hex> format) is stated only by the test, not by an addendum line as OD-18 asks; recommend adding it.",
+    "Reference is correct but carries two non-essential hunks (host-transcript refactor and an evidence-script note)."
+  ],
+  "testsAddedByPatch": 1,
+  "executionAuthorization": false
+}

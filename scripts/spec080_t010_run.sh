@@ -10,11 +10,24 @@
 #   scripts/spec080_t010_run.sh run DRIVER-ARGS...     build + check + the measured run (10 x 3 per host)
 #
 # DRIVER-ARGS are passed to scripts/spec080_heldout_runs.py --real, for example
-#   --keys-from-keychain --model claude-code=<id> --model codex=<id> --model opencode=anthropic/<id>
+#   --keys-from-keychain --auth token --model claude-code=claude-sonnet-5-5 --model codex=gpt-6.2-sol \
+#   --model opencode=claude-agent/claude-sonnet-5-5 --opencode-bin "<OpenCode 2.6 or newer CLI>" \
+#   --codex-bin "$(command -v codex)"
+# (--codex-bin: the driver's default Codex is ChatGPT.app's bundled build, which is not the verified 0.170.0; the dry run
+# below runs the chosen binary with --version, prints its path and version before the yes line, and refuses any other
+# version before a host starts. `check` uses the codex found on PATH, if any.)
+# (--auth token: Claude Code and OpenCode, through its Claude Agent provider, use the subscription OAuth token from the
+# keychain and no API key; Codex keeps its API key. The OpenCode on PATH may predate the Claude Agent provider (2.1.4 has
+# none): OpenCode.app bundles one that has it, under "$HOME/Library/Application Support/rune-opencode.stable/cli/<version>/opencode-cli".)
+#
+# Codex code-mode cells are parsed with the vendored Acorn (scripts/vendor/acorn, ADR 0048) under node 18 or newer, which
+# must be on PATH; the dry run in `check` verifies the parser file, its version and a benign and a bypass cell.
 #
 # Everything the command creates lives under one `mktemp -d` root that the EXIT trap removes (a clone of this
-# checkout at HEAD, the uv cache and uv-managed CPython 3.12, the build, TMPDIR and the raw transcripts). The only
-# files written outside it are the measured evidence files of `run`, in this checkout's evidence directory.
+# checkout at HEAD, the uv cache and uv-managed CPython 3.12, the build and TMPDIR). The only files written outside
+# it are the measured evidence files of `run`, in this checkout's evidence directory, and the probe's private lab
+# directory: $HOME/.agent-braid-lab/spec080-t010/probe-*, mode 0700, outside the repository and never committed.
+# The probe keeps there its redacted transcripts and stderr and its result JSONs; `run` keeps no transcripts.
 # probe and run read the owner's yes line from the terminal (/dev/tty) before any host starts. Stop a run with
 # Ctrl-C (it reaches the whole process group); a signal sent to this script alone waits for the current step.
 #
@@ -45,6 +58,14 @@ EVIDENCE=$REPO/specs/080-harness-skill-every-host/evidence
 REAL_HOME=$HOME
 command -v uv >/dev/null || stop "uv is not on PATH"
 command -v git >/dev/null || stop "git is not on PATH"
+command -v node >/dev/null || stop "node is not on PATH (the Codex cell parser runs under node)"
+NODE_VERSION=$(node --version) || stop "node --version failed"
+case "$NODE_VERSION" in
+  v[0-9].*|v1[0-7].*) stop "node 18 or newer is required (found $NODE_VERSION)" ;;
+  v[0-9]*) ;;
+  *) stop "unexpected node version output: $NODE_VERSION" ;;
+esac
+printf 'node: %s\n' "$NODE_VERSION" >&2
 [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || stop "the frozen plan builds the macos-arm64 runtime only"
 [ -z "$(git -C "$REPO" status --porcelain)" ] || stop "the checkout is not clean; commit or remove local changes first"
 COMMIT=$(git -C "$REPO" rev-parse HEAD)
@@ -78,6 +99,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 WORK=$(cd "$WORK" && pwd -P)
+export SPEC080_WORK_ROOT="$WORK"
 printf 'temp root: %s\n' "$WORK" >&2
 
 mkdir -p "$WORK/tmp" "$WORK/home" "$WORK/build"
@@ -89,6 +111,25 @@ PY=(uv run --no-project --isolated --python 3.12)
 SRC=$WORK/src
 OUT=$WORK/build/marketplace
 PLUGIN=$OUT/plugins/agent-braid
+
+# BEGIN make_probe_lab
+# The probe keeps its redacted transcripts and stderr in a private directory under the owner's home, never in the
+# repository and never under $WORK (the EXIT trap removes only $WORK). Sets LAB.
+make_probe_lab() {
+  local parent=$HOME/.agent-braid-lab/spec080-t010 real_repo
+  # Only directories this script creates get mode 0700; an existing $HOME/.agent-braid-lab keeps its mode.
+  [ -d "$HOME/.agent-braid-lab" ] || mkdir -m 0700 "$HOME/.agent-braid-lab" || stop "cannot create the lab root"
+  [ -d "$parent" ] || mkdir -m 0700 "$parent" || stop "cannot create $parent"
+  LAB=$(mktemp -d "$parent/probe-XXXXXX") || stop "cannot create the probe lab directory"
+  chmod 0700 "$LAB"
+  LAB=$(cd "$LAB" && pwd -P)
+  real_repo=$(cd "$REPO" && pwd -P)
+  case "$LAB/" in
+    "$real_repo"/*) rmdir "$LAB"; stop "the probe lab directory would be inside the repository" ;;
+  esac
+  mkdir -m 0700 "$LAB/transcripts" "$LAB/probe"
+}
+# END make_probe_lab
 
 step() {  # step NAME CMD...: a failure before any host exits 7 with the step's name and status
   local name=$1 status=0
@@ -108,7 +149,20 @@ step build build
 # The build ran with a temporary HOME, so its own builder-path check did not cover the real one; check it here.
 found=0; LC_ALL=C grep -rqF -- "$REAL_HOME" "$OUT" || found=$?
 [ "$found" -eq 1 ] || stop "the build names the builder's home directory, or the check could not read it"
-step "dry run" driver --dry-run --plugin-dir "$PLUGIN"
+# The Codex binary the dry run verifies is the one the real run will use: --codex-bin of the owner's arguments, else (check) PATH.
+CODEX_ARGS=()
+if [ "$MODE" = check ]; then
+  codex_path=$(command -v codex || true)
+  [ -z "$codex_path" ] || CODEX_ARGS=(--codex-bin "$codex_path")
+else
+  prev=
+  for arg in "$@"; do
+    [ "$prev" != --codex-bin ] || CODEX_ARGS=(--codex-bin "$arg")
+    case "$arg" in --codex-bin=*) CODEX_ARGS=(--codex-bin "${arg#--codex-bin=}") ;; esac
+    prev=$arg
+  done
+fi
+step "dry run" driver --dry-run --plugin-dir "$PLUGIN" ${CODEX_ARGS[@]+"${CODEX_ARGS[@]}"}
 step "fake-host self-test" driver --fake-hosts --output-dir "$WORK/fake"
 printf 'check: dry run and fake-host pipeline passed\n' >&2
 [ "$MODE" != check ] || exit 0
@@ -129,9 +183,17 @@ exec 3<&-
 
 code=0
 if [ "$MODE" = probe ]; then
+  make_probe_lab
+  printf 'probe lab directory: %s\n' "$LAB" >&2
   results=$WORK/probe
   driver --real --plugin-dir "$PLUGIN" --limit-prompts 1 --repetitions 1 --output-dir "$results" \
-    --transcripts-dir "$WORK/transcripts" "$@" || code=$?
+    --transcripts-dir "$LAB/transcripts" "$@" || code=$?
+  for f in "$results"/heldout-*-probe.json; do
+    [ -e "$f" ] || continue
+    (cd "$SRC" && "${PY[@]}" -- python -c 'import sys; from pathlib import Path; from scripts.spec080_heldout_runs import scrub_copy; scrub_copy(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), [Path(sys.argv[4])])' \
+      "$f" "$LAB/probe/$(basename "$f")" "$REAL_HOME" "$WORK") || printf 'could not copy %s into the lab\n' "$f" >&2
+  done
+  printf 'probe lab directory: %s\n' "$LAB" >&2
 else
   results=$EVIDENCE
   driver --real --plugin-dir "$PLUGIN" --output-dir "$results" --transcripts-dir "$WORK/transcripts" "$@" || code=$?

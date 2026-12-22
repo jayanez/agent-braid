@@ -1,0 +1,57 @@
+{
+  "baseCommit": "f00f1256",
+  "criterion": {
+    "boundAttemptDefinition": "a real attempt whose record carries the candidate hash and the attempt times",
+    "contentFields": {
+      "required": 0
+    },
+    "decisionRule": {
+      "ifH1Holds": "full adoption",
+      "otherwise": "not adopted"
+    },
+    "hypothesis": "H1 of SPEC-086: a metadata-only mapping keeps candidate identity, outcome class and infrastructure-error separation with zero content fields, measured on real records",
+    "identityRetention": {
+      "over": "bound attempts",
+      "required": "100 %"
+    },
+    "measuredOn": "the committed redacted records, never on raw captures",
+    "minimumBoundAttempts": 20,
+    "negativeResult": "a miss is reported, never adjusted or tuned away; fewer than 20 bound attempts is inconclusive, not a pass",
+    "outcomeClassRetention": {
+      "over": "bound attempts",
+      "required": "100 %"
+    },
+    "source": "native laboratory runs after the SPEC-065 re-qualification, captured by an owner-run script and redacted to metadata only"
+  },
+  "criterionBlockSha256": {
+    "canonicalization": "json.dumps(criterion, sort_keys=True, separators=(',', ':'), ensure_ascii=False) encoded as UTF-8",
+    "sha256": "0d4ca8f2cf4b5f2a162b1e43118e30a8a220fdf0a7e4e880d535465e5ad80b73"
+  },
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-h1-registration/v0.1",
+  "limits": [
+    "This registers a criterion; it measures nothing. No real record exists yet, so H1 on real records is untested.",
+    "The capture and metadata-only redaction script is separate work and is not part of this registration.",
+    "A hash binds the bytes of the criterion block and of the script at registration time, not authenticity; the owner actor is self-asserted.",
+    "The registration authorizes no native run, activation or promotion; executionAuthorization stays false."
+  ],
+  "measurementCommand": {
+    "invocation": "python3 scripts/har_otel_h1.py --root <repository root holding the committed redacted records>",
+    "note": "At registration the script reads the SPEC-048/049 scopes and the SPEC-080/072 supplement only. Where the redacted real records are committed must be read by this invocation; if that needs a change to the script, the change and the new script hash are recorded in a dated amendment, and this registration's criterion block and hash stay as registered.",
+    "reads": "git ls-tree HEAD records of the repository named by --root; read-only, offline, prints one JSON report with executionAuthorization false",
+    "script": "scripts/har_otel_h1.py",
+    "scriptSha256AtRegistration": "8877455db6fa84b17dbb7937340cf2fcd1a01be7c00e92b68ef08ebfd2d7bc5e"
+  },
+  "ownerRecord": {
+    "answers": [
+      "Posponer con medición preregistrada (Recomendado)",
+      "20 intentos, 100 % de retención (Recomendado)",
+      "Corridas del laboratorio nativo tras recualificar SPEC-065 (Recomendado)"
+    ],
+    "path": "specs/086-harness-otel-telemetry/evidence/owner-decisions-20261213.md"
+  },
+  "registeredBefore": "any real-record capture exists; no capture, run or measurement has happened",
+  "spec": "SPEC-086",
+  "task": "T015"
+}

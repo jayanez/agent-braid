@@ -1,0 +1,103 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1376",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376.json",
+    "sha256": "ca1dec224c244ff358170b4bff7631509b71d241e83732e62dab4d657ccc0778"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/statement.md",
+      "sha256": "5523280e07b7630031791b62ced57c065ffd6ce3c34c94a77cbf3b18d70ab6db"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/tests.patch",
+      "sha256": "1461419c05e7f533226e06c3dc81b026e3c969d8e500d102ffb4ee7b70cc3caa"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1376/reference-solution.patch",
+      "sha256": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+    "failToPass": 4,
+    "passToPass": 26
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T13:41:53Z",
+  "blindness": {
+    "read": [
+      "corpus/tasks/pr-1376.json",
+      "corpus/tasks/pr-1376/statement.md",
+      "corpus/tasks/pr-1376/tests.patch",
+      "corpus/tasks/pr-1376/reference-solution.patch",
+      "spec.md REQ-002 and REQ-008 text",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (modelReport shape only)"
+    ],
+    "notRead": [
+      "corpus/qa/",
+      "evidence/ (except t012-claude-half.json, opened only after every verdict was fixed, to update it)",
+      "*.records.json",
+      "the source PR",
+      "git log messages about QA",
+      "any other reviewer's output (none existed)"
+    ],
+    "disclosure": "While locating T012 in tasks.md the reviewer saw the T011 line stating that the 27 public tasks passed the local checks and stay qa-incomplete; no per-task QA result was seen. No initial-state source file and no test was executed or opened."
+  },
+  "method": "Static reading only: statement, oracle lists, the added and changed test bodies of every failToPass test, the reference diff, and a scripted comparison of tests added in tests.patch against failToPass and passToPass. Nothing was run.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "no",
+      "notes": "Contract text says 'HMAC-SHA256 ... in a domain per kind' without the domain bytes."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "over-fitted",
+      "notes": "test_each_name_kind_has_its_own_hmac_domain pins exact outputs ('turn-73b0fdd9133ea441', 'attempt-5d939b3f983ed637', 'episode-888cda5fdc908872') that depend on the reference's undocumented domain strings b'turn\\0', b'rollout\\0', b'system-one\\0' (and it changes the existing turn domain from b''). A correct domain-separated design with other tags fails."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "yes",
+      "notes": "46 lines; plausible."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "guess-only",
+      "notes": "Passing requires guessing or brute-forcing the exact domain byte strings; nothing in the statement, tests or shipped docs gives them."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "n/a",
+      "notes": ""
+    },
+    "statementClarity": {
+      "judgement": "ok",
+      "notes": ""
+    },
+    "rights": {
+      "judgement": "ok",
+      "notes": "Repository-history task from this repository; record states AGPL-3.0-only code and CC-BY-SA-4.0 documentation, no third-party material added."
+    }
+  },
+  "commonObservations": [
+    "Statement template: the reported behaviour is the PR title and the statement always says 'one behaviour is wrong', whatever the number of behaviours the failing tests require.",
+    "tests.patch is applied to the initial state, so any non-test documentation, spec or evidence files it carries are visible to the solver.",
+    "Oracle membership was checked against tests.patch: tests the PR added that are in neither failToPass nor passToPass are named where they bear on the stated behaviour. Why they were left out was not looked up (QA records are out of scope for a blind review)."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "F2P pins implementation-chosen constants that the task never specifies; not fairly solvable from the statement and initial state. Rebuild without the pinned hashes or document the domains."
+  ],
+  "testsAddedByPatch": 6,
+  "executionAuthorization": false
+}

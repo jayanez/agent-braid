@@ -1,0 +1,355 @@
+{
+  "cases": [
+    {
+      "id": "c01",
+      "request": "Review my database migration for locking risk and rollback safety",
+      "skillNames": null
+    },
+    {
+      "id": "c02",
+      "request": "Is this schema migration safe to run with a backfill",
+      "skillNames": null
+    },
+    {
+      "id": "c03",
+      "request": "Design a new API endpoint with pagination and validation",
+      "skillNames": null
+    },
+    {
+      "id": "c04",
+      "request": "Audit this web page for keyboard navigation and screen reader labels",
+      "skillNames": null
+    },
+    {
+      "id": "c05",
+      "request": "Draft release notes grouped by feature and fix",
+      "skillNames": null
+    },
+    {
+      "id": "c06",
+      "request": "Find why an intermittent test fails because of ordering and shared state",
+      "skillNames": null
+    },
+    {
+      "id": "c07",
+      "request": "Plan the upgrade of this dependency and read the changelog",
+      "skillNames": null
+    },
+    {
+      "id": "c08",
+      "request": "Write a postmortem with a timeline and root cause",
+      "skillNames": null
+    },
+    {
+      "id": "c09",
+      "request": "Build a log query to find errors for a service in the last hour",
+      "skillNames": null
+    },
+    {
+      "id": "c10",
+      "request": "Review a migration",
+      "skillNames": null
+    },
+    {
+      "id": "c11",
+      "request": "hello",
+      "skillNames": null
+    },
+    {
+      "id": "c12",
+      "request": "",
+      "skillNames": null
+    },
+    {
+      "id": "c13",
+      "request": "Tell me a joke about penguins",
+      "skillNames": null
+    },
+    {
+      "id": "c14",
+      "request": "Make my page easier to use",
+      "skillNames": null
+    },
+    {
+      "id": "c15",
+      "request": "database",
+      "skillNames": null
+    },
+    {
+      "id": "c16",
+      "request": "Review the API endpoint migration",
+      "skillNames": null
+    },
+    {
+      "id": "c17",
+      "request": "Write release notes and a postmortem timeline",
+      "skillNames": null
+    },
+    {
+      "id": "c18",
+      "request": "Upgrade tests",
+      "skillNames": null
+    },
+    {
+      "id": "c19",
+      "request": "Review database migration rollback",
+      "skillNames": [
+        "database-migration-review"
+      ]
+    },
+    {
+      "id": "c20",
+      "request": "Review database migration rollback",
+      "skillNames": []
+    },
+    {
+      "id": "c21",
+      "request": "Fix the failing test",
+      "skillNames": [
+        "flaky-test-triage",
+        "dependency-upgrade"
+      ]
+    },
+    {
+      "id": "c22",
+      "request": "Test the dependency changelog",
+      "skillNames": [
+        "flaky-test-triage",
+        "dependency-upgrade"
+      ]
+    },
+    {
+      "id": "c23",
+      "request": "Review the migration rollback plan and the test suite upgrade",
+      "skillNames": null
+    },
+    {
+      "id": "c24",
+      "request": "Des\u00e9ign an API endpoint with error codes",
+      "skillNames": null
+    }
+  ],
+  "constants": {
+    "floor": "10/1",
+    "margin": "3/1",
+    "minTerms": 2
+  },
+  "counts": {
+    "abstained": 12,
+    "admitted": 12,
+    "byReason": {
+      "below-floor": 3,
+      "near-tie": 2,
+      "no-skills": 1,
+      "too-few-terms": 6
+    }
+  },
+  "expected": [
+    {
+      "id": "c01",
+      "outcome": "admitted",
+      "runnerUp": "0/1",
+      "score": "564960/11921",
+      "skill": "database-migration-review"
+    },
+    {
+      "id": "c02",
+      "outcome": "admitted",
+      "runnerUp": "528/85",
+      "score": "234432/11921",
+      "skill": "database-migration-review"
+    },
+    {
+      "id": "c03",
+      "outcome": "admitted",
+      "runnerUp": "0/1",
+      "score": "147/4",
+      "skill": "api-endpoint-design"
+    },
+    {
+      "id": "c04",
+      "outcome": "admitted",
+      "runnerUp": "0/1",
+      "score": "201/4",
+      "skill": "frontend-accessibility-audit"
+    },
+    {
+      "id": "c05",
+      "outcome": "admitted",
+      "runnerUp": "0/1",
+      "score": "468864/11921",
+      "skill": "release-notes-writer"
+    },
+    {
+      "id": "c06",
+      "outcome": "admitted",
+      "runnerUp": "1584/425",
+      "score": "1879152/59605",
+      "skill": "flaky-test-triage"
+    },
+    {
+      "id": "c07",
+      "outcome": "admitted",
+      "runnerUp": "0/1",
+      "score": "75504/2125",
+      "skill": "dependency-upgrade"
+    },
+    {
+      "id": "c08",
+      "outcome": "admitted",
+      "runnerUp": "1584/455",
+      "score": "398112/12505",
+      "skill": "incident-postmortem"
+    },
+    {
+      "id": "c09",
+      "outcome": "admitted",
+      "runnerUp": "1584/455",
+      "score": "381/10",
+      "skill": "log-query-helper"
+    },
+    {
+      "id": "c10",
+      "outcome": "admitted",
+      "runnerUp": "0/1",
+      "score": "2112/131",
+      "skill": "database-migration-review"
+    },
+    {
+      "id": "c11",
+      "outcome": "abstained",
+      "reason": "too-few-terms",
+      "runnerUp": "0/1",
+      "score": "0/1"
+    },
+    {
+      "id": "c12",
+      "outcome": "abstained",
+      "reason": "too-few-terms",
+      "runnerUp": "0/1",
+      "score": "0/1"
+    },
+    {
+      "id": "c13",
+      "outcome": "abstained",
+      "reason": "too-few-terms",
+      "runnerUp": "0/1",
+      "score": "0/1"
+    },
+    {
+      "id": "c14",
+      "outcome": "abstained",
+      "reason": "too-few-terms",
+      "runnerUp": "0/1",
+      "score": "6/1"
+    },
+    {
+      "id": "c15",
+      "outcome": "abstained",
+      "reason": "too-few-terms",
+      "runnerUp": "0/1",
+      "score": "1056/131"
+    },
+    {
+      "id": "c16",
+      "outcome": "abstained",
+      "reason": "near-tie",
+      "runnerUp": "2112/131",
+      "score": "33/2"
+    },
+    {
+      "id": "c17",
+      "outcome": "admitted",
+      "runnerUp": "2112/131",
+      "score": "53856/2501",
+      "skill": "incident-postmortem"
+    },
+    {
+      "id": "c18",
+      "outcome": "abstained",
+      "reason": "too-few-terms",
+      "runnerUp": "0/1",
+      "score": "1056/125"
+    },
+    {
+      "id": "c19",
+      "outcome": "abstained",
+      "reason": "below-floor",
+      "runnerUp": "0/1",
+      "score": "41/6"
+    },
+    {
+      "id": "c20",
+      "outcome": "abstained",
+      "reason": "no-skills",
+      "runnerUp": "0/1",
+      "score": "0/1"
+    },
+    {
+      "id": "c21",
+      "outcome": "abstained",
+      "reason": "below-floor",
+      "runnerUp": "528/425",
+      "score": "211376/59605"
+    },
+    {
+      "id": "c22",
+      "outcome": "abstained",
+      "reason": "below-floor",
+      "runnerUp": "1056/655",
+      "score": "13024/2125"
+    },
+    {
+      "id": "c23",
+      "outcome": "abstained",
+      "reason": "near-tie",
+      "runnerUp": "261360/11921",
+      "score": "52272/2125"
+    },
+    {
+      "id": "c24",
+      "outcome": "admitted",
+      "runnerUp": "0/1",
+      "score": "57/2",
+      "skill": "api-endpoint-design"
+    }
+  ],
+  "format": "braid-harness-skill-admission-corpus/v0.1",
+  "inputsSha256": "510b6c502f06186242a0a6bdfbba1715e668e8db3efdf3244e2e3c7ed8077ca0",
+  "note": "Regression pin only; not a measure of admission accuracy.",
+  "skills": [
+    {
+      "description": "Review a database schema migration for locking risk, backfill order and rollback safety.",
+      "name": "database-migration-review"
+    },
+    {
+      "description": "Design an HTTP API endpoint with request validation, error codes and pagination.",
+      "name": "api-endpoint-design"
+    },
+    {
+      "description": "Audit a web page for keyboard navigation, contrast and screen reader labels.",
+      "name": "frontend-accessibility-audit"
+    },
+    {
+      "description": "Draft release notes from merged changes grouped by feature, fix and breaking change.",
+      "name": "release-notes-writer"
+    },
+    {
+      "description": "Find the cause of an intermittent failing test by isolating timing, ordering and shared state.",
+      "name": "flaky-test-triage"
+    },
+    {
+      "description": "Plan a dependency version upgrade, read the changelog and run the test suite.",
+      "name": "dependency-upgrade"
+    },
+    {
+      "description": "Write a blameless postmortem with timeline, root cause and follow up actions.",
+      "name": "incident-postmortem"
+    },
+    {
+      "description": "Build a structured log query to find errors for a service in a time window.",
+      "name": "log-query-helper"
+    }
+  ],
+  "synthetic": true
+}

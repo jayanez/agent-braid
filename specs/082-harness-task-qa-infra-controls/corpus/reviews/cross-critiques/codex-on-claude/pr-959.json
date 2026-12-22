@@ -1,0 +1,154 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-959",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-959.json",
+    "sha256": "7d349015762b24d484b7153f6f5c7f4bec49db13d77c7821a551c5d543666d8a"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-959.json",
+    "sha256": "aa3dc669294541d77de0e87bcda588224c2c5703f61c029f6b563f1b3626a8e9"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "8bddc8766b9dd60bec935d9cbe1a44012dc02c95",
+  "claims": [
+    {
+      "claim": "The task is repository-history, in the repair stratum and discovery partition, with 107 fail-to-pass and 49 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-959.json:20-23, :132, :184-190 and :208; the oracle arrays contain 107 and 49 IDs respectively."
+    },
+    {
+      "claim": "The recorded task and artifact hashes match the local files.",
+      "classification": "verified-true",
+      "evidence": "SHA-256 calculations match _reviews/claude.json:7-22 and _task/pr-959.json:5-16 for _task/pr-959.json, _task/statement.md, _task/tests.patch and _task/reference-solution.patch."
+    },
+    {
+      "claim": "The statement and addendum provide interface details without solution code; tests.patch changes only one test file, and the cited review document is in the starting tree.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:3-18 and _task/addendum.json:3-12 provide names and contracts; _task/tests.patch:1 identifies its only changed path. The referenced review items are described in repo/specs/065-native-claude-containment/evidence/probe-catalog-review.md:114 and :403. A complete absence of every possible semantic leak is a matter of review judgment."
+    },
+    {
+      "claim": "All 107 fail-to-pass tests fail initially and pass with the reference, and all 49 pass-to-pass tests pass on both trees.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-959.json:22-23 and :132 record the oracle lists, and _reviews/claude.json:68 and :100 report the macOS run. The run artifacts are not available in the permitted files and the tests were not rerun."
+    },
+    {
+      "claim": "Removing 40 of 48 reference hunks individually causes an oracle failure; the other eight are the listed hunks.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch contains 48 diff hunks, and examples of the listed changes appear at :1171 and :1703-1709. _reviews/claude.json:68 and :76 report the ablation, but its results are not independently available and were not reproduced."
+    },
+    {
+      "claim": "The eight undetected hunks are all live-helper-only or cosmetic, and the rest cannot be reached by unit tests.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch:1166-1173 changes the callable parse_helper_output logic, and :1703-1709 adds a catalog hash check to verify_bundle. Those branches can in principle be exercised by unit tests; they are neither confined to a live helper nor merely cosmetic."
+    },
+    {
+      "claim": "The enforcing-proxy test is absent from the oracle despite being added without a skip guard; it passed after the reference on macOS, perhaps because of a Linux-specific exclusion.",
+      "classification": "unverifiable",
+      "evidence": "_task/tests.patch:906-911 adds the test without a skip guard, and the ID is absent from the oracle arrays in _task/pr-959.json:22-181. The reported macOS result and the proposed Linux explanation cannot be established from those files; the explanation is explicitly conjectural."
+    },
+    {
+      "claim": "The reference changes one source file and has 48 hunks and approximately 1,750 patch lines, covering the review fixes rather than an unrelated change.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:1 identifies the sole changed path; the patch has 48 hunks and extends beyond line 1709. Its launch, proxy, catalog, credential and bundle changes correspond to the task scope in _task/statement.md:6-18. Whether every change is minimal is a review judgment."
+    },
+    {
+      "claim": "The reference solution is correct and the oracle adequately guards the stated behavior.",
+      "classification": "false",
+      "evidence": "_task/statement.md:18 requires an unreadable credential source to abort. _task/reference-solution.patch:1666-1671 catches OSError and silently continues. _task/tests.patch:877-903 checks readable and missing files, then substitutes a callback that raises, leaving the actual reader's permission-error behavior untested. policy.md:127-133 records this reference defect."
+    },
+    {
+      "claim": "The task is very large but solvable from the visible tests, addendum and in-tree review; the statement does not give the review document's path.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:6 names the review items without a path; _task/tests.patch:1 and _task/reference-solution.patch:1 show substantial test and implementation changes, and repo/specs/065-native-claude-containment/evidence/probe-catalog-review.md:114 and :403 describe examples. Whether the size and discovery burden are acceptable depends on the acceptance bar."
+    },
+    {
+      "claim": "The oracle calls two names introduced by the reference, client_hello and _CALL_SITE, that are omitted from the addendum.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:383-386 and :958-959 call the names; _task/reference-solution.patch:72 and :1182 introduce them. They do not appear in _task/addendum.json:3-12. policy.md:140-145 states that the addendum rule applies to every task whose oracle pins an interface constant."
+    },
+    {
+      "claim": "The tests exercise meaningful runner, arena, judge and bundle outcomes using doubles, with no identified simple hard-coding route.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:369-386 and :877-903 demonstrate concrete behavioral checks, while the actual credential reader gap is shown by _task/reference-solution.patch:1666-1671. The absence of a hard-coding route is not exhaustively provable, and the significance of coverage gaps depends on policy.md:95-103."
+    },
+    {
+      "claim": "The rights basis permits use of the task material, and the task adds no third-party material.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-959.json:203 states the repository-history rights basis and absence of added third-party material. repo/LICENSE:9-20 and :25-28, :61-63 specify AGPL-3.0-only for executable material and CC-BY-SA-4.0 for documentation, subject to their terms. The no-third-party assertion is verified as the task record's statement, not as an independent provenance audit."
+    },
+    {
+      "claim": "The seeded-tree leak check passed and the reviewer ran the tests and ablation using the described setup.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68 reports the setup and results, but the cited scratch trees and run logs are not among the permitted task files."
+    },
+    {
+      "claim": "The task should be accepted despite its size and omitted interface names.",
+      "classification": "policy",
+      "evidence": "policy.md:95-103 accepts tasks whose oracle discriminates central behavior despite gaps, and :127-133 explicitly keeps pr-959 with a reference-defect gap. However, policy.md:140-145 requires pinned interface details in the addendum; _task/tests.patch:386 and :959 show two omitted names."
+    }
+  ],
+  "codexReviewMissed": [
+    "The oracle directly calls client_hello and _CALL_SITE, but neither name is in the required-interface addendum (_task/tests.patch:383-386, :958-959; _task/addendum.json:3-12).",
+    "The initial tree contains a detailed review document explaining the named RV items, although the statement does not give its path (repo/specs/065-native-claude-containment/evidence/probe-catalog-review.md:114, :403; _task/statement.md:6).",
+    "An added enforcing-proxy test is absent from the oracle (_task/tests.patch:906-911; _task/pr-959.json:22-181). Claude's reported macOS outcome and proposed platform explanation remain unverified.",
+    "Claude reported a 48-hunk ablation with eight undetected hunks (_reviews/claude.json:68, :76); the hunk count is confirmed, but the ablation results were not independently reproduced."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The earlier Codex rejection for the credential-reader defect is superseded by the explicit OD-16 ruling to keep pr-959 and record it as with-gap: reference-defect.",
+    "The oracle also pins client_hello and _CALL_SITE, which are missing from the addendum. OD-18 applies the addendum rule uniformly, but the supplied policy does not expressly decide the disposition of this separately identified omission in the retained pr-959 task.",
+    "Claude's blanket characterization of the eight reported ungraded hunks as unreachable by unit tests is refuted; the reported ablation itself remains unverified."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-959.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/tests/test_harness_qualification_probes.py",
+    "repo/specs/065-native-claude-containment/evidence/probe-catalog-review.md"
+  ],
+  "ownerQuestion": "Should pr-959's addendum be amended and the task rebuilt to include the oracle-pinned client_hello and _CALL_SITE names under OD-18 before acceptance?",
+  "recommendation": "Add the two pinned names and rebuild the task, then accept it with the OD-16 with-gap: reference-defect label. Preserve the historical reference patch and record the credential-reader defect and the unverified reported ablation separately.",
+  "recordedAt": "2026-12-16T14:47:28Z",
+  "rawOutputSha256": "3bdb55e854a0a5987bca80d3666c07571eb0b9ed6b40febbbf1476b0548e89eb",
+  "runEvidence": {
+    "startedAt": "2026-12-16T14:37:08Z",
+    "promptSha256": "7fbbeb8c11a97f18a1cf5991f36a7f65cb23f440ff59641637a969a356594918",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 374
+      },
+      "seedCommit": "f7f2debaab2250c8e00eeb39eaf3f60a7ce74e2c",
+      "treeDigest": "c36f57bb81b185420a72c83f70860b8b472995d4eb4ea8fa16011d20944c5f1b"
+    },
+    "commandAudit": {
+      "commands": 6,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-od27/pr-959/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

@@ -1,0 +1,112 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1048",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json",
+    "sha256": "6043df32b9e7a53b1744f0780f57cdcd13d4894206729711d35b490af690dd17"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1048.json",
+    "sha256": "d7a1cec32d5a1418fe1290b478fbc98dd1ea6dfaf54da727c06fb7b72fea95a1"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; tests.patch contains tests with invented credentials.",
+      "classification": "policy",
+      "evidence": "_task/statement.md gives the reported behaviour and test IDs without a long solution excerpt. _task/tests.patch:352 labels credential values invented, but lines 350 and 365–406 also contain first-run narrative and a pre-fix failure description. rules.md excludes evidence files from patches; whether those test comments cross the acceptance bar is a judgment."
+    },
+    {
+      "claim": "Both named behaviours and the attempt-1 reproduction have oracle coverage, with no unrelated test ID.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md lists self-check, scan-report and attempt-1 reproduction IDs. Their assertions appear in _task/tests.patch:29–321 and 373–590. The reproduction cases address the attempt named in the reported behaviour."
+    },
+    {
+      "claim": "All 31 fail-to-pass tests and all 256 pass-to-pass tests reproduced the oracle exactly; four collected IDs were outside both lists, including the two host-dependent failures.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1048.json lists 31 fail-to-pass and 256 pass-to-pass IDs. Claude's scratch-run results and host conditions are not available for independent inspection, and this cross-critique did not execute the tests."
+    },
+    {
+      "claim": "The reference solution is confined to two files and reproduces the oracle.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch has only agent_braid/harness_qualification_probes.py and scripts/har_t009_attempt.py diff headers. Exact oracle reproduction is a runtime claim not independently verified here."
+    },
+    {
+      "claim": "The reference solution is correct.",
+      "classification": "false",
+      "evidence": "_task/reference-solution.patch:136–154 returns line-local findings whenever any exist, omitting a different listed literal spanning lines in the same file. Lines 368–380 and 429–434 also copy arbitrary finding dictionaries from any caught exception's detail into the report. These qualify Claude's correctness judgment; their weight under the task acceptance bar is separate."
+    },
+    {
+      "claim": "The task is solvable from the tests without a hidden constant, though its statement is thin and the test patch is large.",
+      "classification": "policy",
+      "evidence": "_task/statement.md supplies the title and IDs, while _task/tests.patch adds 574 lines and specifies examples for stages, reports, bounds and token rules, including lines 207–321 and 432–590. Whether these examples give sufficient general specification is a judgment about the acceptance bar."
+    },
+    {
+      "claim": "The test inputs vary and the redaction helper checks every three- and four-character substring of the selected values.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:470–477 implements the substring checks; lines 479–507 and 529–541 exercise several inputs. The substring checks apply where assertRedacted is called, not universally to every case."
+    },
+    {
+      "claim": "Exploitable test weaknesses merit a pass.",
+      "classification": "policy",
+      "evidence": "The redaction assertions are meaningful, but _task/tests.patch:509–517 tests a multiline literal separately from line-local findings, and lines 59–120 do not test foreign exception scan detail. The reference passes the claimed oracle despite the two gaps described above; OD-13 makes ungraded coverage descriptive and not a rejection reason by itself."
+    },
+    {
+      "claim": "The statement accurately reflects the reported behaviour and its thinness is a consequence of the construction.",
+      "classification": "policy",
+      "evidence": "_task/statement.md provides the one-line behaviour plus IDs; rules.md says statements use the change title and commit-message behaviours. The supplied files do not independently establish the full commit message or the effect of the separately cited OD-8(c), so the construction and adequacy judgments cannot be fully confirmed here."
+    },
+    {
+      "claim": "The task has repository-history provenance and adds no third-party material.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1048.json records repository-history provenance and the stated rights basis. _task/tests.patch:365–370 identifies examples as real macOS service names; the record's blanket assertion that no third-party material was added is not independently established by the files inspected."
+    },
+    {
+      "claim": "The added tests spell out the report fields, refusal allowance and hashed bundle-safe names; the pass-to-pass set guards the two modules.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:207–218, 432–457 and 479–590 contain representative assertions. _task/pr-1048.json lists the pass-to-pass IDs under test_har_t009_attempt and test_harness_qualification_probes."
+    },
+    {
+      "claim": "The patch adds 34 tests.",
+      "classification": "verified-true",
+      "evidence": "Counting added test method definitions in _task/tests.patch yields 34."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The tests cover the named behaviours and expose the required examples. The reference and oracle have the reporting gaps identified above; policy.md OD-13 says ungraded portions are descriptive and do not reject a task by themselves. Acceptance is a bar judgment, not a fact established solely by the test counts."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a scratch run with exact pre/post oracle agreement and identified four collected IDs outside the oracle, including two host-dependent failures. This execution report was not independently verified in this cross-critique.",
+    "Claude counted 34 test methods added by the patch; the earlier Codex review did not report that count."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The stated behaviours have substantial oracle coverage, and the task exposes the tested interfaces through its test patch.",
+    "The mixed multiline finding omission and foreign-detail copying are real reference and coverage gaps. Under OD-13, an ungraded gap is descriptive and is not by itself a rejection reason.",
+    "The earlier Codex review's test-comment concern identifies real narrative, but rules.md excludes evidence paths from the patches and does not explicitly prohibit such comments inside test files."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-1048.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch"
+  ],
+  "recordedAt": "2026-12-14T22:57:51Z",
+  "rawOutputSha256": "0a252d4767fa94d90434f7d0c6cf576bed4e43801c070cb7477688d4c0efd32e",
+  "executionAuthorization": false
+}

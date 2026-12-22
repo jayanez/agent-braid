@@ -1,0 +1,21 @@
+{
+  "taskId": "pr-1013",
+  "candidates": [
+    {
+      "value": "cookie_name",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Attribute of ViewServer read by the oracle test as self.server.cookie_name; statement only paraphrases 'per-instance cookie'; initial tree has a module constant COOKIE_NAME instead.",
+      "mutant": {
+        "edit": "view_serve.py: cookie_name -> session_cookie",
+        "failingIds": [
+          "test_view_serve.CredentialTests.test_requests_without_or_with_wrong_credentials_get_404"
+        ]
+      }
+    }
+  ],
+  "proposedAddendum": [
+    "Each `ViewServer` names its session cookie `braid_view_<port>`, where `<port>` is its bound port, and exposes that name as the attribute `cookie_name`."
+  ],
+  "note": "One candidate, pinned. Not a candidate but also pinned and covered by the same line: the cookie name format braid_view_<port> (mutant braid_view-<port> fails test_view_serve.CredentialTests.test_open_code_is_exchanged_once_for_a_strict_http_only_cookie). Only test_view_serve was rerun for the mutants (test_view_tail is unaffected by view_serve)."
+}

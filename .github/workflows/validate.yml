@@ -75,6 +75,14 @@ jobs:
           python3 -m pip install --no-deps --editable .
           agent-braid --help
 
+      # SPEC-085 T009: a pull request that touches a pointer journal must append exactly one record
+      # chained to the base tip, with its gates re-evaluated against the base. A no-op otherwise.
+      - name: Check pointer journal changes (no-op without one)
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          POINTER_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/har_pointer_check.py --base "$POINTER_BASE" --head HEAD
+
       - name: Check whitespace
         shell: bash
         run: |
@@ -112,6 +120,12 @@ jobs:
       - name: Install test dependencies
         run: python3 -m pip install -r requirements-dev.txt
 
+      # SPEC-080 T010 (ADR 0048): Codex code-mode cells are parsed with the vendored Acorn under node.
+      - name: Set up Node 22 (Codex cell parser)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
       - name: Restore reviewed public candidate history
         run: python3 scripts/restore_public_spec_history.py
 
@@ -127,6 +141,7 @@ jobs:
       - name: Run this shard of the complete bounded and negative test suite
         env:
           AGENT_BRAID_REQUIRE_BUILD_TESTS: "1"
+          AGENT_BRAID_REQUIRE_NODE: "1"
         run: python3 -m scripts.test_shards --run --shard ${{ matrix.shard }} --total 6
 
       - name: Validate optional MCP SDK in an isolated tooling environment

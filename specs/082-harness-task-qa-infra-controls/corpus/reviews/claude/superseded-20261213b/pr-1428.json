@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1428",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428.json",
+    "sha256": "dfcd9908e3320f9f8d6b4b13827813c770ee27eec3636a01de87fe346118ff59"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/statement.md",
+      "sha256": "0f7d9afa67d4fc50d48381b7cb4ab64c9f3be87c40728ccce8bae7fa9e6151ce"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/tests.patch",
+      "sha256": "d0efb00306cb60a2e36b7ec57df703410632d1b750f9c3190172a4b40f721d87"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/reference-solution.patch",
+      "sha256": "3c61bd58061c48115931e204c97457dc30ef3ff22a1f77bf9ce9e3ba906b3a08"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "252d89795d4ae67ba4028126aac121b911e7ed37",
+    "failToPass": 1,
+    "passToPass": 18
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T15:57:45Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1428/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8, OD-9)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (review section and modelReport)",
+      "repository source at 252d89795d4ae67ba4028126aac121b911e7ed37 (git show, git grep)",
+      "per-test results of my own runs of the touched test modules on scratch trees built from the initial commit plus the task patches (outside the repository)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/pr-462.json, once, structure only: key names, types and the reviewer and format metadata, to copy the review shape; no verdict, judgement or notes text was printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/index.json, once, structure only: key names, types, format, spec, task and half values, to copy the index shape; no verdict was printed"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "the verdicts, judgements and findings of corpus/reviews/claude/superseded-20261213/",
+      "any Codex review or cross-critique",
+      "the body of the head commit message (only its one-line subject appeared in git log)",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind to every other review. The head commit subject line, seen in git log output, names owner rulings on pr-1049, pr-782 and pr-1428 without their content; spec.md OD-8 records the pr-1049 readmission and the pr-782 rejection. The two superseded files were opened only to copy their JSON shape. Test runs were on Linux as root, not the pinned host."
+  },
+  "method": "Read the task record, statement.md, tests.patch and reference-solution.patch; read spec.md REQ-002, REQ-008, OD-8 and OD-9 and the review shape in schemas/0.3.0-experimental/harness-task-qa.schema.json; read the repository source at the task's initialStateCommit with git show and git grep. To check oracle fit, built two scratch trees outside the repository from git archive of initialStateCommit (one with tests.patch applied, one with tests.patch and reference-solution.patch applied) and ran every test module the tests.patch touches in both, comparing per-test status with the recorded failToPass and passToPass ids. The runs were on Linux as root, not on the pinned host, so tests that fail or error identically on both trees here (macOS-only containment, ownership and sandbox tests) were disregarded. Judged (a) expressibility, (b) oracle fit, (c) leakage, (d) exploitability and (e) statement accuracy; the verdict is accept, reject with a reason code, or needs-owner with a question and a recommended answer.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement states the number 6, which is the requested behaviour."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "1 failToPass. The behaviour is a constant, so the test does discriminate a no-op, but the tests that show the cap in use (unitsRemaining 6, exhaustion at 6, cap across labels) are excluded only because the reference breaks admission. The statement's '18 tests that pass now' understates the tests that pass on the initial tree."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "Not consistent with the task tree: FOUNDER_DECISIONS_SHA256 is set to the hash of a file absent from the task, so dry-run admission refuses with record drift. A solution that changes only MAX_UNITS is better than the reference."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Trivially solvable without the hash."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Setting the constant is the behaviour; nothing to exploit, but the oracle cannot tell a correct solution from the reference that breaks admission."
+    },
+    "statementClarity": {
+      "judgement": "pass",
+      "notes": "Accurate."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history under the recorded rights basis (AGPL-3.0-only code and tests, CC-BY-SA-4.0 documentation); the patches add no third-party material."
+    }
+  },
+  "commonObservations": [
+    "Construction checks passed: tests.patch touches only tests/ paths (and, for pr-526, one specs/.../fixtures/ file), the reference touches only code paths, and no docs, specs or evidence narrative is in either patch.",
+    "Observed classification: a test that errors on the initial state with the exception raised in the test's own frame (AttributeError, KeyError, IndexError or TypeError from a name, key or keyword the fix adds, or an import error of a module the fix adds) is not counted failing, so it is in neither failToPass nor passToPass even when it passes on the solved state. An exception raised inside the code under test is counted. Several tasks lose their most direct behaviour tests, and sometimes whole passToPass modules, this way.",
+    "The statement's count of 'tests that pass now' is the passToPass count, not every test that passes on the initial state with tests.patch applied."
+  ],
+  "verdict": "needs-owner",
+  "reasons": [
+    "needs-owner question: the reference solution changes MAX_UNITS to 6 and also FOUNDER_DECISIONS_SHA256 to the hash of a new founder-decisions file that the fix commit added under specs/048-.../evidence/, a path OD-8 drops. In the task tree the new hash no longer matches the file, so the reference breaks tests that pass on the initial state (in my run six: test_the_pinned_founder_record_parses_to_claude_authorized_and_codex_refused, test_the_driver_names_the_2026_11_17_records, three CohortLedgerTests and test_an_exhausted_cohort_refuses_before_any_prompt), and the modified tests that exercise the cap of 6 (unitsRemaining 6, exhaustion at 6, cap across labels) cannot pass with it because admission refuses. OD-8(a) then leaves those tests out of both lists, and the oracle is 1 failToPass (MAX_UNITS == 6 and the --units default) plus 18 passToPass. Should the task be rebuilt with the hash line removed from the reference (or the evidence file kept as a fixture), so the cap-dependent tests join failToPass and the record tests join passToPass, or be accepted as built? Recommended answer: do not accept as built; rebuild with the FOUNDER_DECISIONS_SHA256 change dropped from the reference (it is a hidden constant tied to a dropped evidence path), which keeps the parent-plus-patches rule except for that one line and yields about 5 failToPass; if the rule cannot bend, reject the task."
+  ],
+  "testsAddedByPatch": 0,
+  "executionAuthorization": false
+}

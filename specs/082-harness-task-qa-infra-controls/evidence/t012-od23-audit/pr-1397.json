@@ -1,0 +1,85 @@
+{
+  "taskId": "pr-1397",
+  "candidates": [
+    {
+      "value": "hook_progress",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "System event subtype the solver's stream reader must name exactly as informational (ignored); any other subtype must stay unknown-event-type (pass-to-pass oracle), so an allow-all for system events does not pass.",
+      "mutant": {
+        "edit": "agent_braid/harness_host_claude.py: \"hook_progress\" -> \"hook_progress_x\"",
+        "failingIds": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      }
+    },
+    {
+      "value": "hook_started",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "System event subtype the solver's stream reader must name exactly as informational (ignored); any other subtype must stay unknown-event-type (pass-to-pass oracle), so an allow-all for system events does not pass.",
+      "mutant": {
+        "edit": "agent_braid/harness_host_claude.py: \"hook_started\" -> \"hook_started_x\"",
+        "failingIds": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      }
+    },
+    {
+      "value": "post_turn_summary",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "System event subtype the solver's stream reader must name exactly as informational (ignored); any other subtype must stay unknown-event-type (pass-to-pass oracle), so an allow-all for system events does not pass.",
+      "mutant": {
+        "edit": "agent_braid/harness_host_claude.py: \"post_turn_summary\" -> \"post_turn_summary_x\"",
+        "failingIds": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      }
+    },
+    {
+      "value": "task_summary",
+      "kind": "literal",
+      "pinned": true,
+      "reason": "System event subtype the solver's stream reader must name exactly as informational (ignored); any other subtype must stay unknown-event-type (pass-to-pass oracle), so an allow-all for system events does not pass.",
+      "mutant": {
+        "edit": "agent_braid/harness_host_claude.py: \"task_summary\" -> \"task_summary_x\"",
+        "failingIds": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      }
+    },
+    {
+      "value": "hook_progress",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal (the identifier regex also matched it); covered by the literal's mutant.",
+      "mutant": null
+    },
+    {
+      "value": "hook_started",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal (the identifier regex also matched it); covered by the literal's mutant.",
+      "mutant": null
+    },
+    {
+      "value": "post_turn_summary",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal (the identifier regex also matched it); covered by the literal's mutant.",
+      "mutant": null
+    },
+    {
+      "value": "task_summary",
+      "kind": "name",
+      "pinned": true,
+      "reason": "Same token as the literal (the identifier regex also matched it); covered by the literal's mutant.",
+      "mutant": null
+    }
+  ],
+  "proposedAddendum": [
+    "The informational Claude stream events are those with `type` `system` and `subtype` exactly one of `hook_started`, `hook_progress`, `hook_response`, `task_summary`, `thinking_tokens` and `post_turn_summary`; any other system subtype (or a missing, null or differently cased one) remains `unknown-event-type`."
+  ],
+  "note": "One mutant per subtype (all fail the same fail-to-pass id). The pass-to-pass id `test_a_different_init_version_is_drift_and_other_unknown_types_stay_unobserved` requires `api_retry`, a missing subtype and `Hook_Started` to stay unknown, which is why the exact set is pinned. `hook_response` and `thinking_tokens` were not candidates (they occur in the initial tree) but are part of the same pinned set, so the line names all six."
+}

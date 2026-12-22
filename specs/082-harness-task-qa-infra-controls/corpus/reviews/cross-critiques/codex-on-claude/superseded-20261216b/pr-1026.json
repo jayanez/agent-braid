@@ -1,0 +1,135 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1026",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1026.json",
+    "sha256": "3436161cf44352108b56d67eda9aad19b4f4dbd929631192335f05e65fca9c43"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1026.json",
+    "sha256": "da50d72e192b97b687699ab2552bd14061ac979dc9c1aa23e147794142e0db7f"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the reference solution.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives two broad labels and eight test IDs; it contains no reference implementation."
+    },
+    {
+      "claim": "The eight fail-to-pass IDs test the listed bundle, gap, tracking and import-boundary behaviors.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:70-83 and 121-168 contain the corresponding assertions. The listed-directory-or-link test has a confounding fixture, however, so it does not independently establish both refusals."
+    },
+    {
+      "claim": "All eight fail-to-pass tests are discriminating and pin the listed behaviors.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:29 adds unlisted notes.txt to the shared fixture; lines 74-78 expect it to be absent in the directory-or-link test. Excluding notes.txt alone can make that test pass without independently rejecting the listed directory or link."
+    },
+    {
+      "claim": "The entire test_view_serve module is excluded from the oracle after its initial import fails, including 93 post-fix tests and the added deadline and module-boundary tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:231 imports view_ingest and view_roots, which are added by _task/reference-solution.patch:334 and 388. _task/pr-1026.json lists no test_view_serve IDs; policy.md:8-10 confirms the collection failure and count. The added boundary and deadline tests appear at _task/tests.patch:270-287 and 302-343."
+    },
+    {
+      "claim": "The missing direct server regression guard warrants an owner decision.",
+      "classification": "policy",
+      "evidence": "policy.md OD-12a already accepts pr-1026 and records this exact gap; OD-13 makes ungraded-hunk measurement descriptive."
+    },
+    {
+      "claim": "The reference solution is correct because all oracle IDs pass.",
+      "classification": "unverifiable",
+      "evidence": "Claude reports a successful scratch run, but its per-test results are not supplied. This read-only task does not authorize executing the tests."
+    },
+    {
+      "claim": "The reference includes server splitting, request deadlines and path and tail changes beyond the recorded oracle.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:334, 365, 388, 455, 522 and 586 show the extractions, deadline reader and tail changes; _task/pr-1026.json contains no server-module test IDs."
+    },
+    {
+      "claim": "The breadth of ungraded reference work is a concern about minimality.",
+      "classification": "policy",
+      "evidence": "policy.md OD-13 makes the ungraded fraction descriptive and says it does not by itself reject a task. No hunk-level ablation results were supplied here."
+    },
+    {
+      "claim": "The recorded tests expose the interfaces and expected values needed to solve their failures.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:70-83 specifies load_bundle and BUNDLE_FILES; lines 121-168 specify the closed-strand gap, max_strands=3 and the subprocess import boundary. The source bundle filenames are visible under repo/integrations/agent-braid-view/web."
+    },
+    {
+      "claim": "A solution can leave test_view_serve unimportable or regress server behavior while passing the recorded oracle.",
+      "classification": "verified-true",
+      "evidence": "The oracle in _task/pr-1026.json has no test_view_serve IDs. For example, the deadline tests at _task/tests.patch:302-343 are excluded, while the initial server uses per-socket timeout handling in repo/agent_braid/view_serve.py:492 and reads the body at line 673."
+    },
+    {
+      "claim": "The vague statement labels are a concern, but their construction is not itself a task defect.",
+      "classification": "policy",
+      "evidence": "_task/statement.md provides labels rather than detailed behavioral descriptions. rules.md:42-44 describes the prescribed statement form; how much clarity is required remains a review-bar judgment."
+    },
+    {
+      "claim": "The task is repository-history material covered by the repository's software license, with no third-party material added by the patches.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1026.json records repository-history provenance and the rights basis; repo/LICENSE:9-23 and 62-63 covers software and tests. The patches change first-party agent_braid and tests paths, and newly created files carry AGPL-3.0-only headers."
+    },
+    {
+      "claim": "The scratch run reproduced all 8 fail-to-pass and 98 pass-to-pass outcomes exactly, with 94 collected IDs outside the lists, including one skip.",
+      "classification": "unverifiable",
+      "evidence": "The report states these execution results, but the per-test run output is not available for inspection and execution was not authorized."
+    },
+    {
+      "claim": "CLI ServeTests and hook HttpTests exercise the real server end to end.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:57-65 shows HTTP requests and server state checks in ServeTests; repo/tests/test_view_hooks.py:307-359 contains server-backed HttpTests. Their IDs are recorded in _task/pr-1026.json."
+    },
+    {
+      "claim": "A solution that breaks the server will still fail pass-to-pass tests.",
+      "classification": "false",
+      "evidence": "The end-to-end tests guard several server behaviors, but not every possible regression. In particular, the deadline tests at _task/tests.patch:302-343 are excluded from the oracle, so a deadline regression can escape those tests."
+    },
+    {
+      "claim": "The patch added 18 tests.",
+      "classification": "unverifiable",
+      "evidence": "_task/tests.patch contains 15 added test method definitions, including a renamed replacement and a split test. The review does not explain how its count of 18 was calculated."
+    },
+    {
+      "claim": "Accept the task and record the coverage limitation.",
+      "classification": "policy",
+      "evidence": "policy.md OD-12a explicitly accepts pr-1026 with the direct server regression gap recorded."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a scratch-run comparison showing exact agreement with the 8 fail-to-pass and 98 pass-to-pass lists, plus 94 collected IDs outside them. The execution details cannot be independently verified from the supplied files."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "OD-12a explicitly accepts this task with the 93-test server-module exclusion recorded.",
+    "OD-13 treats ungraded reference-hunk measurement as descriptive. The recorded oracle still exercises the bundle and hook changes and several end-to-end server paths, although its coverage has material limits.",
+    "The earlier Codex rejection reasons based on the excluded server module, broad statement labels and untested tracking default do not override the supplied owner ruling."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-1026.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/view_serve.py",
+    "repo/tests/test_view_cli.py",
+    "repo/tests/test_view_hooks.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T22:57:06Z",
+  "rawOutputSha256": "ed26b981c7801963c9aab9b5da822c4687806febbf204025712d29f5dd6351de",
+  "executionAuthorization": false
+}

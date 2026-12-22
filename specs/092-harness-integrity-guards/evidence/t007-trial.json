@@ -1,0 +1,64 @@
+{
+  "corpusSha256": "647fa46e580bafb135881fbaba74910f6d09d76d939dff3b2495273ea94e2bc7",
+  "date": "2026-12-13",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "gateModuleSha256": "ef51f787fa4c645216de53a70fc980e0d3784984c671871d17e69d974c2ca0b7",
+  "gateModuleUnchangedSinceRegistration": true,
+  "interpretation": "72 of 72 labelled events decided as labelled (0 false-allow, 0 false-deny); H1 holds on this corpus. The labels were written by the gate's author from the contract tables, so agreement shows the code matches the author's reading of the contract, not that the reading or the gate is right in general.",
+  "kind": "trial-result",
+  "limits": [
+    "Synthetic events and hand labels by the implementer; no independent labeller.",
+    "Decision accuracy against the contract tables only; no claim about agent outcomes.",
+    "The 4,097-target budget is covered by a unit test, not by this corpus."
+  ],
+  "procedure": [
+    "procedure_008"
+  ],
+  "registration": "specs/092-harness-integrity-guards/evidence/t007-registration.json",
+  "registrationCommit": "6f32bca2404c8b9fac0db111e801fff4fe58ae56",
+  "registrationSha256": "5cf09147718457a1fd99034a4d4e35ddf25cf7b931f79b01a0c98cc8c60edea9",
+  "requirements": [
+    "REQ-008"
+  ],
+  "result": {
+    "accuracy": "72/72",
+    "correct": 72,
+    "executionAuthorization": false,
+    "falseAllow": 0,
+    "falseDeny": 0,
+    "format": "braid-spec092-gate-trial/v0.1",
+    "h1Holds": true,
+    "misses": [],
+    "perClass": {
+      "config": {
+        "correct": 18,
+        "total": 18
+      },
+      "docs": {
+        "correct": 18,
+        "total": 18
+      },
+      "source": {
+        "correct": 18,
+        "total": 18
+      },
+      "test": {
+        "correct": 18,
+        "total": 18
+      }
+    },
+    "perExpectedDecision": {
+      "allow": {
+        "correct": 35,
+        "total": 35
+      },
+      "deny": {
+        "correct": 37,
+        "total": 37
+      }
+    },
+    "total": 72
+  },
+  "task": "T007"
+}

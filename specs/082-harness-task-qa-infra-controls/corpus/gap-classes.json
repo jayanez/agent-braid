@@ -1,0 +1,685 @@
+{
+  "format": "braid-harness-task-gap-classes/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "rule": "OD-14: clean or with-gap with causes; the clean subset excludes with-gap tasks and those a ruling places outside it",
+  "analysisRule": "OD-31: the analysis subset excludes tasks with a severe cause (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or excluded by a ruling; weak-oracle, ungraded-hunk, reference-defect and oracle-overspecified are mild and do not exclude. SPEC-083 reports every result on the whole corpus, the analysis subset and the clean subset; a conclusion holds only if it holds on the whole corpus and on the analysis subset; the clean subset is descriptive.",
+  "tasks": [
+    {
+      "taskId": "pr-1013",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The per-port cookie-name check on validation is ungraded: a name-blind check and one that also accepts the legacy name `braid_view` pass every oracle id.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1013.json (reproduction.mutants[0], [1]; claudeReviewMissed[0])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1026",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "collection-setup",
+          "detail": "`test_view_serve` fails at import before the fix, so its 93 tests are not graded and the request-deadline change has no regression guard.",
+          "source": "OD-12a; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1026.json (reproduction.mutants[2])"
+        },
+        {
+          "cause": "weak-oracle",
+          "detail": "The tracking bound is weakly graded: remembering every rejected id, or an unbounded default, passes all 106 oracle ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1026.json (reproduction.mutants[0], [1])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "9 of 28 reference hunks are ungraded by single-hunk ablation.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1026.json (constructionFacts.ablation); specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins `view_cli.BUNDLE_FILES` and the `stream-truncated` reason, which the statement and addendum omit.",
+          "source": "OD-28; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1026.json (reasons[1])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "collection-setup",
+        "statement-underspecified"
+      ],
+      "excludedBy": [
+        "OD-28"
+      ]
+    },
+    {
+      "taskId": "pr-1045",
+      "class": "clean",
+      "causes": [],
+      "inCleanSubset": true,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1048",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "reference-defect",
+          "detail": "`_locate` drops a multiline finding from the diagnostic report (OD-16); also, `refusal_evidence` accepts any letter/digit/hyphen string as a fixed reason code, so a credential-shaped refused value is printed (reproduced).",
+          "source": "OD-16 (`_locate`); OD-32 (refusal-code filter): specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1048.json (claudeReviewMissed[0], recommendedDisposition.reasons[1])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "2 of 16 reference hunks are ungraded, including the origin label on the summary re-scan.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1048.json (constructionFacts.ablation); specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json (reasons[1])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1049",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "partial-leak",
+          "detail": "`tests.patch` carries the exact rendered sandbox allow rules.",
+          "source": "OD-29"
+        },
+        {
+          "cause": "host-limited",
+          "detail": "The run-record and call-site paths are graded only by macOS-only tests; the Linux oracle does not reach them.",
+          "source": "OD-26; specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1049.json (reasons[1])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The pre-session call site, the `-B` flag of the real fixture run, the copy of the accounting integers into the run record and the `probeRuns` cap are ungraded (passing mutants).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1049.json (reproduction.mutants[0], [1], [2], [4])"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "An OSError or TimeoutExpired in the allowed compile run drops the completed denied exit code from `compileExit` (reproduced).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1049.json (claudeReviewMissed[0])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "Pinned items left out of the addendum by OD-27: the private names `_SZOMB` and `_compile_check(entry, evidence)` and the exact rendered sysctl rule line.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1049.json (proposedAddendum[0], [1], [2])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "partial-leak"
+      ],
+      "excludedBy": [
+        "OD-29"
+      ]
+    },
+    {
+      "taskId": "pr-1069",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "ungraded-central-integration",
+          "detail": "The supervisor integration the title names is ungraded: a memory watchdog or sweep without the lineage filter passes every oracle id.",
+          "source": "OD-30; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json (reproduction.mutants[0], [1])"
+        },
+        {
+          "cause": "host-limited",
+          "detail": "Wrong real `kinfo_proc` offsets pass the Linux oracle; only a macOS-only test catches them.",
+          "source": "OD-26; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json (reproduction.mutants[3])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "7 of 16 reference hunks are ungraded; dropping the noise counts from the run evidence passes every oracle id.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json (reproduction.mutants[2], constructionFacts.ablation)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "The addendum says the noise counts are copied when they are integers, but the reference drops integers outside -1000..1000 (inherited `_int`); no oracle id distinguishes the readings (reproduced).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json (claudeReviewMissed[0])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "Pinned private names left out of the addendum by OD-27: `_kinfo`, `_process_links`, `_task_resident`, `_unreadable_tasks`, `_Lineage`, `_sweep`, `_KINFO_BYTES`, `_KP_STAT`, `_KP_PID`, `_KP_PPID`, `_KP_PGID`, `_KERN_PROC`.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1069.json (proposedAddendum[0], [1])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "ungraded-central-integration"
+      ],
+      "excludedBy": [
+        "OD-30"
+      ]
+    },
+    {
+      "taskId": "pr-1077",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A broader read grant (subpath `/private`) passes every oracle id.",
+          "source": "OD-26; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1077.json (claudeReviewMissed[0])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The oracle compares the exact sysctl and data rule lines, which OD-27 left out of the addendum (no addendum for this task).",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1077.json (proposedAddendum[0], [1])"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins the public sysctl names `activecpu` and `perflevel` and the two data subpaths, which the statement omits and no addendum gives.",
+          "source": "OD-33; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1077.json (candidates, proposedAddendum)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "statement-underspecified"
+      ],
+      "excludedBy": [
+        "OD-33"
+      ]
+    },
+    {
+      "taskId": "pr-1078",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The oracle requires a parenthesised `HOOK_SCRIPT` declaration, one `import` statement, `ProxyHandler({})` and `python -I -c`, which the statement does not ask for.",
+          "source": "OD-24; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1078.json (candidates, mutants)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1134",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A fill of only the first 256 MiB and a missing 2 s hold pass every oracle id.",
+          "source": "OD-21; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1134.json (reproduction.mutants m1, m2; claudeReviewMissed[0])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1299",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "Raising the 64-command budget lets the original per-branch enumeration pass (36 of 36); the one-command property is ungraded.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1299.json (claim ORACLE_DOES_NOT_ENFORCE_ONE_COMMAND, mutant); specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1299.json (rubric.exploitableTestWeaknesses)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1318",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A `pages()` that drops the first row of every later page passes all 38 oracle ids while losing records on non-overlapping pages.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1318.json (claudeReviewMissed[0], mutant A)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1348",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The `merge_evidence` call in the lab script's `main` is ungraded (mutant M_d passes).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json (reproduction.mutants M_d; constructionFacts.ablation)"
+        },
+        {
+          "cause": "weak-oracle",
+          "detail": "Strict model comparison, a nonzero baseline `git show` reported as `source-unavailable` and a disabled baseline OSError handler all pass (mutants M_a to M_c).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json (reproduction.mutants M_a, M_b, M_c)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "An Algorithm-level resume with omitted models is accepted after a pinned start, against the addendum's same-models clause (live reproduction). The two defects OD-20 cited (baseline nonzero `git show` classed config-shape; uncaught OSError in `journaled_seed`) come from a superseded critique; the live critique reproduces them as oracle gaps (weak-oracle, mutants M_b and M_c).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json (claudeReviewMissed[0]); OD-20 cited specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/superseded-20261216/pr-1348.json"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1357",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "An A1-only fix (A2 still collides), a nested copy and an incomplete plugin each pass 24 of 24.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1357.json (claudeReviewMissed[0], mutants m1 to m3)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1363",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The `run_cohort` per-unit host-summary wiring is ungraded (mutant passes; 3 of 9 hunks ungraded).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1363.json (reproduction.mutants[0], constructionFacts.ablation)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "`model_matches(None, None)` and `model_matches(7, 7)` return True, against the addendum's 'a non-string reported value never matches' (reproduced).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1363.json (claudeReviewMissed[0], reproduction.mutants[1])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The private `_report` sixth positional argument that the oracle pins was left out of the addendum by OD-27.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1363.json (proposedAddendum[1])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1368",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "Four of nine reference positions (parentStrandId, crossing left and right, wave strands) are ungraded: a fix that skips them passes and leaks raw ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1368.json (reproduction.mutants[0], [1], [2])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "2 of 4 reference hunks are ungraded (host-transcript refactor, evidence-script note).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1368.json (constructionFacts.ablation)"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The private helper `_pseudonym(salt, value, kind)` and its output form, pinned by the oracle, were left out of the addendum by OD-27.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1368.json (proposedAddendum[0])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1376",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A `_pseudonym` that returns the two pinned strings for kinds attempt and episode passes all 30 oracle ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1376.json (reproduction.mutants[0], claudeReviewMissed[0])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "3 of 12 reference hunks are ungraded (salt-invalid wrapping, two evidence-script hunks).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1376.json (constructionFacts.ablation); specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json (rubric.referenceSolutionMinimalAndCorrect)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1380",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A deferred ledger write passes 56 of 56; the documented pre-session over-count (quota-stop or executable-drift charge a unit with zero sessions) is ungraded.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1380.json (claudeReviewMissed[0], [1])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1397",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "reference-defect",
+          "detail": "A list or object system subtype raises an uncaught `TypeError` instead of failing closed with `unknown-event-type`.",
+          "source": "OD-16; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1397.json (recommendedDisposition.reasons[0])"
+        },
+        {
+          "cause": "weak-oracle",
+          "detail": "A pattern-widened subtype check (`hook_*`, `*_summary`, `thinking_tokens`) passes every oracle id.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1397.json (reproduction.mutants[6])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1428",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "partial-leak",
+          "detail": "The hash-pinned founder fixture in `tests.patch` quotes the reference assignment `MAX_UNITS = 6`.",
+          "source": "OD-17; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1428.json (claim SOLUTION_LEAK)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "partial-leak"
+      ],
+      "excludedBy": [
+        "OD-17"
+      ]
+    },
+    {
+      "taskId": "pr-1477",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "statement-underspecified",
+          "detail": "Human-only floors, surrogate handling and canonical risk reasons are required only by the visible tests and test ids.",
+          "source": "OD-25; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1477.json (ownerQuestion)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "With the reference applied, `compile_artifact` and `verify_artifact` accept a standard-profile classification that `classify_risk` refuses as `invalid-risk-rule` (supplementary probe; not critiqued).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1477.json (reasons[2], rubric.referenceSolutionMinimalAndCorrect)"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "4 of 15 reference hunks are ungraded.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1477.json (claim '4 of 15 hunks are ungraded'); specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "statement-underspecified"
+      ],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-1488",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A mode-only binding check passes 187 of 187; the above-effective depth-source branch is asserted only negatively.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1488.json (claudeReviewMissed[0], [1])"
+        },
+        {
+          "cause": "partial-leak",
+          "detail": "The statement's fix-commit bullets name `check_profile_binding` applying the raise-only check and `verify_artifact` mapping RecursionError.",
+          "source": "OD-33; specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1488.json (reasons[0], rubric.statementLeaksSolution)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "partial-leak"
+      ],
+      "excludedBy": [
+        "OD-33"
+      ]
+    },
+    {
+      "taskId": "pr-1649",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "partial-leak",
+          "detail": "`tests.patch` quotes the reference guard `_require(type(executor) is ContainedExecutor, \"executor-not-contained\")` verbatim.",
+          "source": "OD-17; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1649.json (claim SOLUTION_LEAK)"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The oracle pins the exact gate source line and the private `_run_helper_double` entry with one call site; OD-27 left both out (no addendum for this task).",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1649.json (proposedAddendum[0], [1])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The exact-type change inside `_run_helper_double` is ungraded (2 of 4 hunks ungraded).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1649.json (claim 'The exact-type change inside the double entry and the docstring hunk are ungraded')"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins the public refusal code `executor-not-contained`, which the statement omits and no addendum gives.",
+          "source": "OD-33; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1649.json (candidates, proposedAddendum[0])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "partial-leak",
+        "statement-underspecified"
+      ],
+      "excludedBy": [
+        "OD-17",
+        "OD-33"
+      ]
+    },
+    {
+      "taskId": "pr-462",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "The complete synthetic run accepts fixed unit ratios (18 of 18 pass); the evidence-retention bullet is guarded only by pass-to-pass tests.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-462.json (claudeReviewMissed[0], recommendedDisposition.reasons[1])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-524",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "weak-oracle",
+          "detail": "An `update_state_basis` that writes the old basis back and a symlink check on the final component only both pass all 42 oracle ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json (reproduction.mutants m1, m2)"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "2 of 9 reference hunks are ungraded (new-issue closed path, CLI counters).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json (constructionFacts.ablation)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "The criterion binding hashes only the first task line; a changed continuation line is still accepted (reproduced).",
+          "source": "OD-19; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json (claudeReviewMissed[2])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": true,
+      "severeCauses": [],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-526",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "collection-setup",
+          "detail": "The resource-catalogue module fails at import before the fix, so the resource-profile binding is ungraded (restoring `forecast_resources.py` passes).",
+          "source": "OD-15; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-526.json (reproduction.mutants[0])"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "An interrupted insertion into a full cache evicts an unrelated entry (reproduced with capacity 1).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-526.json (reproduction.mutants[1], claudeReviewMissed[0])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "Line-group ablation: the two post-envelope cancellation and deadline checks in `forecast_advice.py` survive removal.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json (rubric.oracleTestsStatedBehaviour); specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-526.json (codexReviewMissed[0])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "collection-setup"
+      ],
+      "excludedBy": []
+    },
+    {
+      "taskId": "pr-668",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "partial-leak",
+          "detail": "The statement's fix-commit bullet discloses the single-`lstat` technique.",
+          "source": "OD-29"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins the `host marker` message fragment and the 4096-byte limit, which the addendum omits.",
+          "source": "OD-28; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-668.json (codexReviewMissed[0])"
+        },
+        {
+          "cause": "weak-oracle",
+          "detail": "A multi-call implementation without the single `lstat` and a pattern without the 1-10 digit bound pass all 12 oracle ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-668.json (reproduction.mutants[0], [1])"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "partial-leak",
+        "statement-underspecified"
+      ],
+      "excludedBy": [
+        "OD-28",
+        "OD-29"
+      ]
+    },
+    {
+      "taskId": "pr-959",
+      "class": "with-gap",
+      "causes": [
+        {
+          "cause": "reference-defect",
+          "detail": "`credential_values` silently skips a permission-denied credential file (reproduced).",
+          "source": "OD-16; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-959.json (reproduction.mutants[0])"
+        },
+        {
+          "cause": "host-limited",
+          "detail": "Launch-profile execution and the enforcing-proxy test are graded only through doubles or outside the Linux oracle.",
+          "source": "OD-26; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-959.json (claudeReviewMissed[1])"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins `client_hello`, which the addendum omits.",
+          "source": "OD-28; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-959.json (codexReviewMissed[0])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The private compiled pattern `_CALL_SITE`, pinned by the oracle, was left out of the addendum by OD-27.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-959.json (proposedAddendum[5])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "8 of 48 reference hunks are ungraded (live-helper or cosmetic code).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-959.json (constructionFacts.ablation)"
+        }
+      ],
+      "inCleanSubset": false,
+      "inAnalysisSubset": false,
+      "severeCauses": [
+        "statement-underspecified"
+      ],
+      "excludedBy": [
+        "OD-28"
+      ]
+    }
+  ],
+  "counts": {
+    "tasks": 27,
+    "clean": 1,
+    "withGap": 26,
+    "inCleanSubset": 1,
+    "inAnalysisSubset": 16,
+    "excludedByRuling": 9,
+    "rejected": 0,
+    "byCause": {
+      "collection-setup": 2,
+      "host-limited": 3,
+      "oracle-overspecified": 8,
+      "partial-leak": 5,
+      "reference-defect": 10,
+      "statement-underspecified": 6,
+      "ungraded-central-integration": 1,
+      "ungraded-hunk": 14,
+      "weak-oracle": 15
+    }
+  },
+  "cleanSubset": [
+    "pr-1045"
+  ],
+  "analysisSubset": [
+    "pr-1013",
+    "pr-1045",
+    "pr-1048",
+    "pr-1078",
+    "pr-1134",
+    "pr-1299",
+    "pr-1318",
+    "pr-1348",
+    "pr-1357",
+    "pr-1363",
+    "pr-1368",
+    "pr-1376",
+    "pr-1380",
+    "pr-1397",
+    "pr-462",
+    "pr-524"
+  ],
+  "executionAuthorization": false
+}

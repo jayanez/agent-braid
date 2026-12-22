@@ -1,0 +1,148 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1477",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1477.json",
+    "sha256": "cf94d1831c7903b288abb095cabb443ab2f9be03f04ec6ffa3d49aab44dbf4b2",
+    "verdict": "reject",
+    "reasons": [
+      "STATEMENT_UNDERSPECIFIED",
+      "ORACLE_EXCEEDS_STATEMENT"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1477.json",
+    "sha256": "1ee70e33f3b5dccf6b98250249ef8a2b0970dfa7dbb5c37d4dbde0e65f7fbcb2",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "05b53f3ed8b9d2cf4adcd4d883299abf7dd1aa59",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 683,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 683,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_assurance_receipts",
+      "test_harness_assurance_risk"
+    ],
+    "oracle": {
+      "failToPass": 42,
+      "passToPass": 49,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/067-assurance-profiles/contracts/assurance-profile.md",
+      "specs/067-assurance-profiles/evidence/t009.json",
+      "specs/067-assurance-profiles/evidence/t011.json",
+      "specs/067-assurance-profiles/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 15,
+      "counts": {
+        "graded": 9,
+        "graded-by-import": 2,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 4
+      },
+      "ungradedFraction": 0.2667,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_assurance_receipts.py",
+          "new": "4,13",
+          "old": "4,9"
+        },
+        {
+          "file": "agent_braid/harness_assurance_risk.py",
+          "new": "6,10",
+          "old": "6,7"
+        },
+        {
+          "file": "agent_braid/harness_assurance_risk.py",
+          "new": "124,9",
+          "old": "92,23"
+        },
+        {
+          "file": "agent_braid/harness_assurance_risk.py",
+          "new": "180,8",
+          "old": "144,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_EXCEEDS_STATEMENT (fact): most of the 42 fail-to-pass ids are pre-existing receipt tests failing only on new keyword arguments.",
+      "classification": "verified-true",
+      "evidence": "Initial tree: 34 of 42 are 'test-error', e.g. TypeError: verify_receipt() got an unexpected keyword argument 'profile' (VerifyReceiptTests); OD-10 counts them. The Claude blind review said the same."
+    },
+    {
+      "claim": "ORACLE_EXCEEDS_STATEMENT / STATEMENT_UNDERSPECIFIED (weight): reject.",
+      "classification": "policy",
+      "evidence": "Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task. The bare C67 ids are the commit body's bullets."
+    },
+    {
+      "claim": "Lone-surrogate, human-only floor and canonical R3 reason requirements are unstated.",
+      "classification": "verified-true",
+      "evidence": "Visible in the fail-to-pass test names; graded behaviour, OD-8(c) statement form."
+    },
+    {
+      "claim": "tests.patch comments narrate the mechanism (RecursionError handler, review evidence file).",
+      "classification": "policy",
+      "evidence": "No rule bars comments in test files."
+    },
+    {
+      "claim": "4 of 15 hunks are ungraded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation pr-1477. OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    }
+  ],
+  "claudeReviewMissed": [],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Facts agreed; the about 8 behavioural fail-to-pass tests discriminate the binding.",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

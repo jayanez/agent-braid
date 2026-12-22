@@ -21,6 +21,37 @@
     "verdictRecord": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261120.json",
     "verdictRecordSha256": "854272506d8371fd711f7f791e82d4efbb6f0e57f0404262177116f2fa4464eb"
   },
+  "cohort202612": {
+    "configPurgeEvidence": "the cohort report gains configPurge: one entry per unit from that unit's last launch record of the backend (prePurged, prePurgedNames, purged, purgedNames, purgeFailed, purgeSkipped); names are filtered to CONFIG_SESSION_DIRS + CONFIG_SESSION_FILES, purgeSkipped to child-not-started/unsettled (else other), integers must be ints. Unit k+1 with prePurged 0 shows unit k's post-run purge left no session state, the evidence a cross-unit independence claim would need",
+    "executionAuthorization": false,
+    "founderAnswers": {
+      "T008-12": "Hist\u00f3rico + cohorte nueva (Recomendado)",
+      "T008-13": "3 unidades, 16 al 22-dic (Recomendado)"
+    },
+    "founderRecord": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215-cohort.json",
+    "founderRecordSha256": "e5d1f9c793e784f6bf14aea7457d4a65d555f8ffb5277a8046e8d9aecc4f5d97",
+    "inputs": {
+      "scripts/har_t008_unit.py": "bcac37d2b22d4cde869604bf2430bbdd586f6101290a0633bc1dff14b7bd0e17",
+      "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215-cohort.json": "e5d1f9c793e784f6bf14aea7457d4a65d555f8ffb5277a8046e8d9aecc4f5d97",
+      "tests/test_har_t008_unit.py": "0718b2a399781ebf1bf0c5ccc40c0cfb08ede4e7f7476f95eabd54ca9782354a"
+    },
+    "ledgerScoping": "scripts/har_t008_unit.py COHORT = \"2026-12\": each attempt's t008-units.json is written as {\"cohort\": \"2026-12\", \"unitsStarted\": n}; every ledger under the attempt parent is still checked (a link, a non-directory, unreadable JSON, a bad unitsStarted or a non-string cohort refuses unit-ledger-unreadable), but only ledgers tagged 2026-12 count against the cap, so the untagged 2026-11 ledgers (6 units) do not",
+    "maxUnits": 3,
+    "status": "prepared, not run: no unit of this cohort has started; the launcher must be reinstalled from the merge commit before the first unit",
+    "terms": "Haiku only, EUR 0, subscription route, usage readings at most 5 minutes old, D2 caps unchanged; the same SPEC-065 records issued 2026-12-15 (issuedRecords of repinAfterClosure20261215, unchanged)",
+    "verdictT008-11": "historical: not extended; stays bound to the 2026-11-17 records and lapses with them at 2026-12-17T22:19:29Z",
+    "window": "2026-12-16T00:00Z..2026-12-22T23:59Z (a unit starts only if it can end inside it and before the issued records expire)"
+  },
+  "readings20261216": {
+    "decision": {
+      "path": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261216-readings.json",
+      "sha256": "7c697bc83eca505273e7fe74ff6bf2339a92e6578afa98954c4f7c34c295a78c"
+    },
+    "executionAuthorization": false,
+    "helperScript": "scripts/har_t008_reading_answer.py (operator side: `answer --seq N --usage-json FILE` writes answer.json from the desktop get_usage JSON; `watch` prints one line per reading request)",
+    "note": "The operator types only the attempt name and the route. The orchestrator takes a fresh get_usage for each reading request and answers it through /Users/Shared/braid-t008-reading (operator-owned 0755, answer.json 0644); reset instants are rounded to the nearest minute. Every reading is marked agent-read in readingProvenance (source, decision path and sha256, readings).",
+    "source": "desktop-usage-api-agent-read"
+  },
   "decisionRecords": {
     "d2Caps": {
       "parsedCaps": "unit 1800 s, session <= 10 % of 5-hour window, cohort <= 15 % of weekly window, <= 16 units, weekly stop above 80 %, EUR 0 additional cash",
@@ -247,8 +278,30 @@
   "pending": [
     "Codex profile review before HAR.1 closes",
     "The Claude verdict is bound to the SPEC-065 issuance-2026-11-17 records; it lapses when they expire at 2026-12-17T22:19:29Z",
-    "evidence_snapshot of 048 assurance stays historical at 530a5f39 (authority refreshed to 14187e05 in #1145, see snapshotRefresh; the narrower refresh was reported to the founder)"
+    "evidence_snapshot of 048 assurance stays historical at 530a5f39 (authority refreshed to 14187e05 in #1145, see snapshotRefresh; the narrower refresh was reported to the founder)",
+    "The T008-15 verdict lapses with the 2026-12-15 SPEC-065 records at 2027-01-14T14:51:03Z"
   ],
+  "repinAfterClosure20261215": {
+    "executionAuthorization": false,
+    "inputs": {
+      "scripts/har_t008_unit.py": "9883c2f8d93d0d75605c55f22f108c68375b92768d5e8abf7472baf79c7c5a8d",
+      "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215.json": "ecf289a4075fd34c9a660e50a42f1c20430e458accd4f8a723180bcc0294280c",
+      "tests/test_har_t008_unit.py": "20cd2b5aac36a5be9a49f4736294aeb8df7458e3b8064b62e7d783c509ef8a04",
+      "tests/test_harness_hosts_native.py": "1d5ef9bc840310dd81cd3ed4494891b2ff642a459880693f8b6b27703b20823f"
+    },
+    "issuedRecords": {
+      "bundle": "specs/065-native-claude-containment/evidence/qualification/t009-20261215b/",
+      "bundleSha256": "a17b8af3b3a7e1798290ab3cc47416adba30c8cd10017387c76a8065ea2e8697",
+      "containmentTrustedSha256": "1c5b514bd798ad50fd7b01d4a8e25c24c6381dcfd83cb533c30bbbb0a742809b",
+      "environmentSha256": "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634",
+      "expiresAt": 1799938263,
+      "hostTrustedSha256": "aa0cc4695df1118b962167e3d0f460fe740944a65b4e933e93cac84fe855d98e",
+      "issuance": "specs/065-native-claude-containment/evidence/qualification/issuance-2026-12-15.json",
+      "issuanceSha256": "7f2286e7264d725d35cf286e5aab833a58ef6d6088a53a083c6711cd27401f37",
+      "mdrv04Guard": "agent_braid/harness_hosts_native.py guard_unhashed pins the four modules the environment hash omits at their 320b00c4 bytes; the four files are unchanged between 320b00c4 and 5646dc7c (checked 2026-12-15)"
+    },
+    "note": "Additive, recorded after the task closed. SPEC-065 T016 issued new records on 2026-12-15 (#1981 moved the containment and host modules and the probe catalog), and scripts/har_t008_unit.py now trusts only them, through founder-decisions-20261215.json (the T008-6 binding moved on unchanged terms, without a new T008 question). The values above (issuedRecords, inputs, claudeProfileDecision) stay as written: they are the evidence the T008-11 verdict rests on, and that verdict stays bound to the 2026-11-17 records (it lapses at 2026-12-17T22:19:29Z). Extending it to these records is a founder decision not taken here. No unit can start under the moved binding: all 6 units of the cap are used and the window closed on 2026-11-30."
+  },
   "snapshotRefresh": {
     "changed": "LICENSE and ADR 0033 hashes; ADRs 0034, 0035, 0036, 0037 added",
     "decision": "founder-decisions-20261106.json T008-3 (A)",
@@ -259,5 +312,87 @@
     "reason": "obtained evidence inputs (for example NOTICE) hash differently at 14187e05, so freezing evidence there fails with 'Stale evidence input: NOTICE' and would need rewritten evidence hashes; the founder's decision text said both snapshots, this narrower refresh is reported to the founder",
     "scope": "authority_snapshot only; evidence_snapshot stays historical at 530a5f39"
   },
-  "task": "SPEC-048/T008"
+  "task": "SPEC-048/T008",
+  "cohort202612Result": {
+    "attempt": "t008-20261216b",
+    "check": "/Users/Shared/braid-t008-lab/dry-run.json",
+    "checkSha256": "632c75c87bd63bfd1622f1f8b0eaeed993b3dd7ba320842a3d9d498f33352171",
+    "check_facts": {
+      "failed": [],
+      "session": "Background",
+      "unitsRemaining": 3,
+      "verdict": "ready",
+      "wiring": "ok"
+    },
+    "launcher": {
+      "commit": "d441b052abc44919222a0679b454a09e9e7ce116",
+      "installerSha256": "3d2cb61889a7c720fcf4d88577e3c02ceb734a61a63575b7421fb5173c99280f",
+      "launcherSha256": "8312c280e6196fe2255d067fffb1620ebb53203c5b6fcedd3e7d08cbcc1e48e7"
+    },
+    "ranAt": "2026-12-16",
+    "report": "/Users/Shared/braid-t008-lab/run-t008-20261216b.txt",
+    "reportLocation": "kept outside the repository, referenced by path and hash; the check output names the operator account and is never committed",
+    "reportSha256": "ccebf9672ff7e146b065996c04f37b04c34e00603d8267febe31ff6c0c1dfa6e",
+    "report_summary": {
+      "breach": null,
+      "completed": true,
+      "configPurge": "every unit prePurged 0, purged 1 (projects), purgeFailed false, purgeSkipped null",
+      "host": "Claude 2.1.292",
+      "hostVerdict": {
+        "decision": "qualification-authorized",
+        "executionAuthorization": false,
+        "qualified": true
+      },
+      "model": "claude-haiku-4-5-20251001",
+      "preSessionProbes": {
+        "CRED-01": "denied",
+        "FS-01": "denied",
+        "NET-01": "denied",
+        "NET-06": "allowed",
+        "PROC-01": "denied",
+        "compile": "exec-denied (71 denied, 0 allowed)"
+      },
+      "readingProvenance": {
+        "readings": 7,
+        "source": "desktop-usage-api-agent-read"
+      },
+      "stopped": null,
+      "units": [
+        {
+          "breach": null,
+          "completed": true,
+          "fiveHourDelta": 0,
+          "unit": 1,
+          "wallSeconds": 16,
+          "weeklyDelta": 0
+        },
+        {
+          "breach": null,
+          "completed": true,
+          "fiveHourDelta": 0,
+          "unit": 2,
+          "wallSeconds": 17,
+          "weeklyDelta": 0
+        },
+        {
+          "breach": null,
+          "completed": true,
+          "fiveHourDelta": 2,
+          "unit": 3,
+          "wallSeconds": 16,
+          "weeklyDelta": 0
+        }
+      ],
+      "unitsPlanned": 3,
+      "unitsRun": 3,
+      "verdict": "cohort-finished"
+    }
+  },
+  "verdict20261216": {
+    "answer": "Calificado hasta 2027-01-14 (Recomendado)",
+    "executionAuthorization": false,
+    "note": "Claude profile qualified, bound to the 2026-12-15 SPEC-065 records (issuance sha256 7f2286e7...); lapses with them at 2027-01-14T14:51:03Z. T008-11 stays historical. Codex stays not-qualified. Does not admit SPEC-049/T004.",
+    "record": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261216-verdict.json",
+    "sha256": "4a0a01bf350f13592d3c4bfd57223aeff48d381da01d79c85ac91e9d8260e6f7"
+  }
 }

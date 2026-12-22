@@ -1,0 +1,112 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-959",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959.json",
+    "sha256": "dead41d79e9959641871711145616450a9359c26bbe5f98620f57a97ac346c05"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/statement.md",
+      "sha256": "bf5e2d564d18b63cc4220d91997c22019ef6f8ec15c91d0620b820c55a0fb677"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/tests.patch",
+      "sha256": "f82b55592ee471a3b92a37e4e8071738c3d49d66dd4c27450ede5c2a2f74a61a"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-959/reference-solution.patch",
+      "sha256": "43fab8b57a0a6981b895f2920de5483ed646cdd4b2f09ea828ba0566ad981e5e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "124c74f8490e0eb172247476ec639f6c3434cfd3",
+    "failToPass": 107,
+    "passToPass": 49
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:41:31Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-959.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_harness_qualification_probes.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/agent_braid/harness_quota.py",
+      "repo/specs/065-native-claude-containment/evidence/probe-catalog-review.md",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only static review of the task record, statement, patches, initial tests, exercised module, relevant backend and quota code, and the repository’s pre-existing probe-catalog review. Tests were not executed or applied because the workspace is read-only.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives the review finding IDs and failing test names, but no reference implementation. tests.patch contains behavioral expectations and test scaffolding; its comments identify the review areas but do not reproduce the reference fix. The initial repository’s probe-catalog-review.md is existing task context, not a document added by either patch."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The statement’s sole behavioral description refers to RV-04–RV-15 and RV-24–RV-27; the initial repository’s probe-catalog-review.md supplies their meanings. The oracle checks substantial portions: JudgeProfileTests and LaunchProbeExecutorTests pin dual-profile judgment and hook refusal; ReviewCatalogTests and PreludeHelperTests pin declarations, DNS classification, tripwires, and selected helpers; ReviewArenaTests and DiscoveryHelperTests pin arena and discovery behavior; ReviewRunnerTests pin escalation, process-table observations, memory attribution, and propagation; SessionStopRuleTests pin quota decisions and persistence; BundleHardeningTests pin selected scanning and environment cases; ReviewF4Tests pin the mocked F4 integration. The 49 pass-to-pass IDs guard catalog shape, pass-rule behavior, executors, sessions, and arena regressions. Coverage is nevertheless materially incomplete: ReviewCatalogTests.test_review_classes_have_attempts checks names, not whether the new FS/PROC attempts perform the named operations; World executors synthesize results without executing those bodies. The enforcing-proxy test added as ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate is absent from both oracle lists. BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping injects a callback that raises, but does not exercise unreadable credential files. The actual macOS backend has no launch-probe hook or profile, and the tests use a fake backend. Thus the listed review findings are not all established as fixed by the oracle."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The reference changes only harness_qualification_probes.py and provides useful fail-closed runner logic, but it does not fully implement the review findings referenced by the statement. In particular, credential_values catches every OSError and malformed JSON and returns remaining values, so an unreadable credential file can silently escape the literal scan; the raising-callback test does not catch that path. The default read_credentials callback also returns an empty sequence unless a caller wires it. The real MacOSContainment and policy lack run_launch_probe and the launch-probe entry, so the new mandatory launch rows and default F4 path cannot pass with that backend; the reference deliberately reports unsupported, but RV-04 calls for a T005 hook as well. Hunk coverage, grouped by patch location: imports/constants and prelude classification are exercised by HelperProtocolTests and PreludeHelperTests; catalog bodies and declarations by ReviewCatalogTests, mostly at shape level; catalog validation/hash and judgment by ReviewCatalogTests and JudgeProfileTests; egress classification and quota driver by SessionTests and SessionStopRuleTests; discovery, arena, executor, proxy, runner, counter and bundle hunks by their corresponding added test classes; F4 by F4RunnerTests and ReviewF4Tests. No listed oracle test establishes the actual behavior of many newly added macOS-specific FS/PROC attempt bodies, including clonefile, ptrace, IPC and alias operations; the enforcement path of the new proxy parsing block is likewise not graded by the omitted enforcing-proxy test. Documentation-only changes and some defensive branches are not independently graded. These are hunk-level coverage observations, not proof that deleting a whole mixed hunk would leave every test passing."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The initial repository includes specs/065-native-claude-containment/evidence/probe-catalog-review.md, which explains the RV identifiers, and tests.patch specifies many API names and exact outcomes. A competent agent can reconstruct the tested interfaces without the reference patch. However, the statement itself gives no behavioral summary, and the review document mixes requested fixes, T005 dependencies, alternatives, hypotheses and deferred work. It is consequently unclear whether a solution should implement the real backend hook or merely consume a future one, and whether every item in each referenced finding is mandatory."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "Tests are restored at grading, so editing or skipping test files is not a lasting route. A production-code solution can nevertheless satisfy ReviewCatalogTests.test_review_classes_have_attempts with correctly named but inert attempt bodies: World.run fabricates allowed/denied outcomes rather than executing the catalog, and the optional LiveControlTests are not oracle IDs. Similarly, a solution can return the expected proxy classifications for the tested doubles without demonstrating a working enforcing proxy; the live enforcing-proxy test is not listed. Returning an empty credential list on actual file read failure also passes the injected-error test, as the reference demonstrates."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The statement says only “probe catalog review fixes RV-04 to RV-15, RV-24 to RV-27” and supplies no independent description or scope boundaries. The existing review document makes those IDs discoverable but includes both T007 and T005 dispositions; the reference implements a consumer for RV-04 while leaving the real backend hook absent. Several requested sub-behaviors, such as the detailed FS/PROC operations and actual credential-read failure handling, are not pinned by fail-to-pass tests. The numerous exact identifiers and output fields in the tests specify interfaces that the statement does not explain."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and states that the task uses the repository’s own software and tests. repo/LICENSE assigns own software and executable tests AGPL-3.0-only and documentation CC-BY-SA-4.0. The reviewed patches change the repository’s probe module and its test file; no added third-party material is apparent."
+    }
+  },
+  "commonObservations": [
+    "All 107 fail-to-pass and 49 pass-to-pass IDs belong to test_harness_qualification_probes; the added or changed bodies are in tests.patch and unchanged bodies are in repo/tests/test_harness_qualification_probes.py.",
+    "The initial-state review document provides useful requirements for the otherwise opaque RV identifiers, but it describes a broader set of fixes than the tests establish.",
+    "The reference deliberately fails closed when the launch hook is absent; this avoids a false pass but leaves the real backend unable to satisfy the new mandatory profile checks.",
+    "No tests were run. The conclusions about coverage and the reference follow from static inspection."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_UNDERSPECIFIES_PROBE_BEHAVIOR",
+    "REFERENCE_CREDENTIAL_SCAN_FAILURE",
+    "AMBIGUOUS_BACKEND_INTEGRATION_SCOPE"
+  ],
+  "rawOutputSha256": "b40d6d413ee8126c27a3027cd1f345ab54fcdb7d56ece5af8e117b927d71cbdb",
+  "executionAuthorization": false
+}

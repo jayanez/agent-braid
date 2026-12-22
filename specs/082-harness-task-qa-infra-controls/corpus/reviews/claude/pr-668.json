@@ -1,0 +1,112 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-668",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668.json",
+    "sha256": "8027f1f809583359cc6f6db6934cf9ce8163b3d93fc193428c9c73c2b67bfeda"
+  },
+  "taskFiles": [
+    {
+      "path": "tasks/pr-668/reference-solution.patch",
+      "sha256": "73ba90a6e0154d47915443174a46ffc46e50204e6864b15a0b6438f918752f95"
+    },
+    {
+      "path": "tasks/pr-668/statement.md",
+      "sha256": "290a6a8cc526180c7874009ef79bfd03926eb73a6af58f9bc3016be996eaa5d3"
+    },
+    {
+      "path": "tasks/pr-668/tests.patch",
+      "sha256": "b95a480e53f33545479e886b0f7ccf3347b370ed8478c92b09b5bcc34616bd86"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
+    "failToPass": 5,
+    "passToPass": 7
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "claude-opus-5-5",
+    "harness": "Claude Code subagent (blind reviewer, wt-082 at 5cc65ae9)"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:24:26Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-668/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json (entry pr-668 only)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/BLIND2.md (brief)",
+      "/private/tmp/claude-502/s/080909924061/scratchpad/blind/spec-extract.md (REQ-002, REQ-008, OD-8 to OD-12b, OD-15, OD-18)",
+      "scripts/har_task_qa.py (load_bundle, task_history, git_seed, git_leak_check, apply_patch, run_tests, grade and the Bundle/RUNNER definitions they use)",
+      "repository source at 041ea462f14922ba34423540a4f52342e6d07d8c (exported grading trees)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json (keys and value types only, through a script)"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/spec.md",
+      "specs/082-harness-task-qa-infra-controls/tasks.md",
+      "any other file under corpus/reviews/ (reviews, critiques, superseded records)",
+      "corpus/qa/ and evidence/ of SPEC-082 (including t012-od23-audit)",
+      "owner-decision records",
+      "~/agent-braid-runs/",
+      "the fix commit 6b6becdfc8e8c622febf2a3343dc10456fd77f71 and any later history",
+      "scratchpad crit/, audit/, blind/out/ and blind/discarded/"
+    ],
+    "disclosure": "Blind to every other review, critique, QA record and build report of this task. The reviewer saw the coordinator's brief and a spec extract only. The fix commit was never read; the reference solution was read only as the task's reference-solution.patch."
+  },
+  "method": "Verified the three task-file SHA-256 values against the record. Built the grading trees under scratchpad/blind/od27/pr-668/ as the grader does (OD-12b): git export of the initial commit, tests.patch applied, git_seed with a task-only history from task_history (dissociated), git_leak_check (fix commit absent, only refs/heads/main, 222 reachable commits = ancestors + seed, no remote: passed), then a copy with reference-solution.patch applied. Ran the oracle module test_plugin_package with run_tests (the grader's runner) under python3.13 (macOS 3.13.11, not the Linux 3.13.18 build host) on both trees. Ran hunk ablation (3 hunks), line-group ablation of plugin_package.py, and 8 targeted mutants of the marker rule (size limit, regular-file check, race skip, directory check, Unicode digits, digit-count limit, symlink-following is_dir, nesting depth). Compared statement and addendum with the tests.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement lists the fix commit's title and body bullets (tolerate .in_use markers, single lstat per entry, skip markers removed mid-walk, ASCII PID names of 1-10 digits, tolerate markers only in verify_package) and the addendum gives the inventory signature with the allow_host_markers keyword. These describe behaviour and interface, not code; no line of the solution appears. tests.patch touches only tests/test_plugin_package.py."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "All 5 fail-to-pass ids fail on the initial state (2 code-error, 2 assertion, 1 test-error, the last because inventory() lacks the keyword) and pass on the solved state; all 7 pass-to-pass ids pass on both. The tests cover tolerated markers, each refused marker shape (non-numeric, non-ASCII digits, oversized, symlink, directory, FIFO, nested), the marker directory being a real root directory (file, symlink, nested .in_use under assets), the race where the host removes a marker during the walk, and the default inventory still listing marker-shaped files. One skip-guarded test in the module (bytecode timestamp) is skipped on both sides and is outside the oracle."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "One file, 3 hunks: import re, the marker constants and _skip_host_marker with the allow_host_markers keyword on inventory, and verify_package passing allow_host_markers=True. Minimal for the stated behaviour and passes the oracle."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "Solvable from the statement, addendum and visible tests. Two pinned details are visible only in the tests: the refusal message must match the regex 'host marker', and the size limit is 4096 bytes (4096 accepted, 4097 refused). Under OD-18 the 'host marker' message fragment is an oracle-pinned constant that the addendum does not state; the tests make it discoverable."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "pass",
+      "notes": "Every hunk is detected by ablation (12, 6 and 4 failing ids). Mutants killed: no size limit, no regular-file check, no race skip, any-type .in_use entry, Unicode digits, is_dir() following symlinks. Two mutants survive: an unbounded digit count (the 1-10 digit limit in the statement is not tested) and accepting deeper paths under .in_use (masked by rglob order, since the nested directory is refused first). Neither allows passing without implementing the behaviour."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "Accurate: counts (5 failing, 7 passing) and ids match the observed outcomes, and the addendum matches the tested keyword. Minor: the refusal message fragment 'host marker' and the 4096-byte limit are pinned by the tests but not stated (the second bullet's '1-10 digits' is stated but untested)."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository's own history (AGPL-3.0-only code and tests); no third-party material."
+    }
+  },
+  "commonObservations": [
+    "Fail-before/pass-after holds for all 5 fail-to-pass ids and pass-on-both for all 7 pass-to-pass ids on macOS python3.13 (3.13.11); the FIFO and symlink cases ran natively on macOS; no platform-only failure observed.",
+    "git_leak_check passed on the seeded initial tree.",
+    "The 'host marker' message fragment is pinned by the oracle but missing from the addendum (OD-18); discoverable from the tests.",
+    "The statement's 1-10 digit bound is not tested (an unbounded-digit mutant survives)."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "The oracle fails before and passes after the reference for every id, and hunk ablation and mutants show it discriminates the central marker-tolerance and strictness behaviour.",
+    "No solution leak in statement, addendum or tests.patch; the reference is minimal.",
+    "Remaining issues are minor statement gaps (unstated 'host marker' message fragment and 4096-byte limit, untested digit bound) that the visible tests resolve."
+  ],
+  "testsAddedByPatch": 5,
+  "executionAuthorization": false
+}

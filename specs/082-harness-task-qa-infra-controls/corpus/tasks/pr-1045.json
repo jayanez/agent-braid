@@ -1,0 +1,115 @@
+{
+  "canaryId": "braid-082-e8e5cd4bbc4ec708f49acbb3",
+  "executionAuthorization": false,
+  "family": "065",
+  "files": [
+    {
+      "path": "tasks/pr-1045/reference-solution.patch",
+      "sha256": "ca813651716317124a50f8c836ec347f6b553bddcf607dcbe9c4b90083c4c29e"
+    },
+    {
+      "path": "tasks/pr-1045/statement.md",
+      "sha256": "44c3b3687d9ecf33b13013efa20ab1064c8dc197f071ebef4cf4f95af6bec56e"
+    },
+    {
+      "path": "tasks/pr-1045/tests.patch",
+      "sha256": "d6ffe5fc0ec8e7ed5ddf2d9ea34bf2c43084997b5f3b8c51d05e1ac386017068"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "be4d002a7bda814c305001b9bbc26c17ecb87163",
+  "lineage": "lineage-08",
+  "oracle": {
+    "failToPass": [
+      "test_har_t009_attempt.SystemTests.test_other_homes_counts_human_accounts_only"
+    ],
+    "passToPass": [
+      "test_har_t009_attempt.AttemptTests.test_a_failure_after_sessions_were_spent_reports_how_many",
+      "test_har_t009_attempt.AttemptTests.test_an_interrupt_is_reported_like_any_other_failure",
+      "test_har_t009_attempt.AttemptTests.test_attempt_records_are_in_memory_scoped_and_verify_against_their_hash",
+      "test_har_t009_attempt.AttemptTests.test_main_prints_a_verdict_json_for_refusals_with_details_and_for_failures",
+      "test_har_t009_attempt.AttemptTests.test_refused_preflight_builds_nothing",
+      "test_har_t009_attempt.AttemptTests.test_the_driver_writes_no_file_directory_or_temporary_path_in_a_double_run",
+      "test_har_t009_attempt.AttemptTests.test_the_founder_go_flag_and_the_typed_confirmation_are_required",
+      "test_har_t009_attempt.AttemptTests.test_the_operator_account_reaches_the_backend",
+      "test_har_t009_attempt.AttemptTests.test_the_transport_factory_asks_for_one_pre_reading_per_session_and_counts_sessions",
+      "test_har_t009_attempt.AttemptTests.test_wiring_of_the_backend_runner_and_transport_factory",
+      "test_har_t009_attempt.DryRunTests.test_missing_inputs_refuse_without_a_traceback",
+      "test_har_t009_attempt.DryRunTests.test_ready_dry_run_prints_a_verdict_and_starts_nothing",
+      "test_har_t009_attempt.DryRunTests.test_refused_dry_run_exits_nonzero_and_lists_failures",
+      "test_har_t009_attempt.PreflightTests.test_a_lab_account_below_uid_500_refuses",
+      "test_har_t009_attempt.PreflightTests.test_account_home_loose_refuses",
+      "test_har_t009_attempt.PreflightTests.test_admin_or_wheel_refuses",
+      "test_har_t009_attempt.PreflightTests.test_an_output_directory_holding_only_the_session_counter_is_resumed",
+      "test_har_t009_attempt.PreflightTests.test_an_unlistable_directory_fails_the_tree_checks",
+      "test_har_t009_attempt.PreflightTests.test_any_other_local_home_traversable_refuses_and_no_homes_fails_closed",
+      "test_har_t009_attempt.PreflightTests.test_claude_ancestor_not_root_owned_or_writable_refuses",
+      "test_har_t009_attempt.PreflightTests.test_claude_group_writable_refuses",
+      "test_har_t009_attempt.PreflightTests.test_claude_hash_mismatch_and_missing_pin_refuse",
+      "test_har_t009_attempt.PreflightTests.test_claude_missing_refuses",
+      "test_har_t009_attempt.PreflightTests.test_claude_not_root_owned_refuses",
+      "test_har_t009_attempt.PreflightTests.test_code_and_interpreter_root_ancestors_must_be_root_owned",
+      "test_har_t009_attempt.PreflightTests.test_config_dir_checks_refuse",
+      "test_har_t009_attempt.PreflightTests.test_deny_variables_and_attempt_name_refuse",
+      "test_har_t009_attempt.PreflightTests.test_every_refusal_is_reported_together",
+      "test_har_t009_attempt.PreflightTests.test_founder_home_readable_refuses",
+      "test_har_t009_attempt.PreflightTests.test_good_machine_is_ready_and_authorizes_nothing",
+      "test_har_t009_attempt.PreflightTests.test_interpreter_hash_and_root_refuse",
+      "test_har_t009_attempt.PreflightTests.test_interpreter_tree_with_foreign_file_or_escaping_link_refuses",
+      "test_har_t009_attempt.PreflightTests.test_invalid_policy_refuses",
+      "test_har_t009_attempt.PreflightTests.test_operator_account_refusals",
+      "test_har_t009_attempt.PreflightTests.test_os_outside_the_supported_series_refuses",
+      "test_har_t009_attempt.PreflightTests.test_output_directory_checks_refuse",
+      "test_har_t009_attempt.PreflightTests.test_output_directory_must_be_normalized_and_its_parent_unlinked",
+      "test_har_t009_attempt.PreflightTests.test_refusal_details_name_the_fix",
+      "test_har_t009_attempt.PreflightTests.test_repository_code_writable_refuses",
+      "test_har_t009_attempt.PreflightTests.test_run_root_and_arena_checks_refuse",
+      "test_har_t009_attempt.PreflightTests.test_sandbox_exec_refuses",
+      "test_har_t009_attempt.PreflightTests.test_small_config_dir_after_login_is_accepted",
+      "test_har_t009_attempt.PreflightTests.test_supervisor_must_be_the_pinned_isolated_interpreter",
+      "test_har_t009_attempt.PreflightTests.test_the_console_owner_is_not_examined_but_the_operator_account_is",
+      "test_har_t009_attempt.PreflightTests.test_the_operator_home_is_checked_even_when_the_account_listing_misses_it",
+      "test_har_t009_attempt.PreflightTests.test_the_whole_27_series_is_supported",
+      "test_har_t009_attempt.PreflightTests.test_wrong_user_refuses",
+      "test_har_t009_attempt.SessionQuotaTests.test_a_missing_pre_reading_is_passed_on_as_none",
+      "test_har_t009_attempt.SessionQuotaTests.test_more_than_two_points_warns_and_the_runner_owns_the_stop",
+      "test_har_t009_attempt.SessionQuotaTests.test_the_pre_reading_serves_the_gate_and_the_driver_once_then_post_is_read",
+      "test_har_t009_attempt.SystemTests.test_the_supervisor_facts_come_from_the_running_interpreter",
+      "test_har_t009_attempt.SystemTests.test_walk_lists_entries_and_stops_past_the_limit",
+      "test_har_t009_attempt.UsageCardTests.test_a_typo_is_asked_again_up_to_three_times_per_field",
+      "test_har_t009_attempt.UsageCardTests.test_exactly_five_minutes_old_is_accepted_and_midnight_rolls_back",
+      "test_har_t009_attempt.UsageCardTests.test_fresh_reading_is_returned_in_the_quota_form",
+      "test_har_t009_attempt.UsageCardTests.test_local_time_zone_is_applied",
+      "test_har_t009_attempt.UsageCardTests.test_now_and_extra_usage",
+      "test_har_t009_attempt.UsageCardTests.test_seconds_distinguish_a_pre_and_post_reading_in_the_same_minute",
+      "test_har_t009_attempt.UsageCardTests.test_stale_future_and_unanswerable_readings_are_refused",
+      "test_har_t009_attempt.UsageCardTests.test_the_operator_is_told_where_the_card_is_and_how_fresh_it_must_be"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "discovery",
+  "provenance": {
+    "fixCommit": "37cbd6e9bef659f276b8b6570dc19b7244bed1b4",
+    "mergeDate": "2026-11-03",
+    "prNumber": 1045,
+    "preFixCommit": "be4d002a7bda814c305001b9bbc26c17ecb87163",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "ca813651716317124a50f8c836ec347f6b553bddcf607dcbe9c4b90083c4c29e",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1045/statement.md",
+    "sha256": "44c3b3687d9ecf33b13013efa20ab1064c8dc197f071ebef4cf4f95af6bec56e"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1045"
+}

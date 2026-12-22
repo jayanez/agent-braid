@@ -27,6 +27,20 @@ this format does not fix it.
 
 No other key is allowed. An empty journal is valid: every label is empty.
 
+## Repository layout (T009)
+
+The owner script keeps one journal per scope at `harness-pointers/<scope>.json` (a `:` in the
+scope is written `+`) and, for each record, a move inputs file at
+`harness-pointers/moves/<scope>/<seq>.json` (canonical JSON,
+`braid-harness-pointer-move-inputs/v0.1`: the SPEC-049 T003 registration, the SPEC-083
+registration and report with the acknowledgement the script built from the typed count, and the
+same-scope T013 registry). The record's `evidence` cites the inputs file and the SPEC-082 corpus
+manifest (`specs/082-harness-task-qa-infra-controls/corpus/manifest.json`) by SHA-256. The
+required CI check (`scripts/har_pointer_check.py`) re-applies the move to the base journal
+through every gate and requires the result to equal the head journal byte for byte. Only the new
+record's inputs file may be added under `harness-pointers/`. The save's `.lock` file is ignored by
+Git. This layout is a convention of the script and the check, not a change to the format above.
+
 ## Labels
 
 The label set is closed: `experimental`, `candidate`, `adopted`. A label is empty

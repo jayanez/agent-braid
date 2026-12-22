@@ -1,0 +1,217 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1363",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1363.json",
+    "sha256": "c1c2ae49f664e991c0abd2ac241af76671af925b0db4a47d6602a8b60a1eda28",
+    "verdict": "reject",
+    "reasons": [
+      "REFERENCE_DEFECT: The reference returns true for a non-string reported model when both arguments are None, contrary to the stated interface.",
+      "ORACLE_GAP: The oracle does not verify that actual cohort runs populate their per-unit host summaries."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1363.json",
+    "sha256": "9aa0b38fd004cad8ad299ea4382954ac7ab19a7ddce984407f32e0ffbb524d89",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record, statement, statement addendum (corpus/statement-addenda.json), tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json (including rebuild20261216od27) and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. Each oracle module (and every test module tests.patch touches) was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and the merged results graded with har_task_qa.grade. Factual claims were checked by single-edit mutants of the solved tree graded the same way and by throwaway reproductions; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14/OD-16/OD-17), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "47df4d8bdec6fb74a1d43e7e9c75c90c1e431ef6",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 604,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 604,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_har_t008_unit",
+      "test_harness_host_claude",
+      "test_harness_transport_claude"
+    ],
+    "oracle": {
+      "failToPass": 21,
+      "passToPass": 78,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0,
+    "initialFailToPassClasses": "assertion 16, test-error 5",
+    "mutants": [
+      {
+        "edit": "scripts/har_t008_unit.py run_cohort: drop the summaries.append of host_summary(outcome.result, MODEL) per unit (reports always carry hostRuns [])",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "agent_braid/harness_host_claude.py model_matches: return False for any non-string reported value before the equality test",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      }
+    ],
+    "throwawayReproductions": [
+      {
+        "what": "solved tree: agent_braid.harness_host_claude.model_matches called directly",
+        "result": "model_matches(None, None) -> True; model_matches(7, 7) -> True; model_matches('haiku', None) -> False"
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/048-harness-variant-laboratory/tasks.md",
+      "specs/065-native-claude-containment/assurance.json",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "statementAddendum": "3 lines in corpus/statement-addenda.json (OD-27 public-interface addendum): model_matches(requested, reported) with 'a non-string reported value never matches'; host_summary's signature and exact key set and the report's hostRuns; rate_limit_event as a known, unexported event type",
+    "od27": "rebuilt by the build (rebuild20261216od27.rebuiltByBuild); statement only, oracle and patches byte-identical",
+    "inventoryFailToPass": 16,
+    "failToPassOnlyObservedCount": 5,
+    "ablation": {
+      "hunks": 9,
+      "counts": {
+        "graded": 6,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 3
+      },
+      "ungradedFraction": 0.3333,
+      "ungradedHunks": [
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "47,7",
+          "old": "47,6"
+        },
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "253,7",
+          "old": "236,7"
+        },
+        {
+          "file": "scripts/har_t008_unit.py",
+          "new": "271,7",
+          "old": "254,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "REFERENCE_DEFECT (fact): the reference model_matches returns True for a non-string reported value when it equals the requested value, e.g. model_matches(None, None).",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch model_matches tests reported == requested before the type check. Throwaway reproduction on the solved tree: model_matches(None, None) -> True and model_matches(7, 7) -> True. The addendum says a non-string reported value never matches."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (fact): no oracle test covers it.",
+      "classification": "verified-true",
+      "evidence": "tests/test_harness_host_claude.py:433-437 test_non_string_reported_model_never_matches uses requested 'haiku' and 'claude-test' only. Mutant strictmatch (reject non-string reported first) also passes all 99 ids, so the oracle accepts both readings."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (weight): reject.",
+      "classification": "policy",
+      "evidence": "Equality only fires when requested is itself a non-string, outside the declared signature (requested: str). No caller reaches it observably: _terminal calls model_matches only when request.model is not None (a string), and host_summary with requested_model None maps a True result to hostModel = reported = None, the same value as the False branch. Under OD-16 a defect of the historical fix that no oracle test covers is recorded in the adjudication and labelled with-gap: reference-defect; the addendum could say 'for a string requested model'. Not grounds for reject."
+    },
+    {
+      "claim": "ORACLE_GAP (fact): the oracle does not verify that real cohort runs collect their per-unit host summaries into hostRuns.",
+      "classification": "verified-true",
+      "evidence": "Mutant nosummaries (run_cohort never appends a summary): all 99 ids pass. test_transport_errors_are_listed_and_the_report_carries_the_runs (tests/test_har_t008_unit.py:100-106) passes a prebuilt [{'unit': 1}] to _report. t009-ablation pr-1363: 3 of 9 hunks ungraded (MODEL constant, summaries initialisation, model=MODEL in run_cohort)."
+    },
+    {
+      "claim": "ORACLE_GAP (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-13/OD-14: the central behaviour (a haiku alias accepted only against its resolved claude-haiku-<n>[-<n>...] id, exact equality otherwise, no model-drift for a resolved id) is discriminated by the ClaudeHostTests ids, host_summary's fields by the HostSummaryTests ids, rate_limit_event and _report's hostRuns key by one id each; t009-ablation pr-1363 grades 6 of 9 hunks. The run_cohort wiring needs a native cohort run; it gives a with-gap label (ungraded-hunk), not a reject."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour concern: test_transport_errors_are_listed_and_the_report_carries_the_runs passes a prebuilt list to _report and does not check run_cohort.",
+      "classification": "verified-true",
+      "evidence": "tests/test_har_t008_unit.py:104-106; mutant nosummaries passes."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour concern: the oracle misses model_matches(None, None).",
+      "classification": "verified-true",
+      "evidence": "As for REFERENCE_DEFECT; mutant strictmatch passes too."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect fail: model_matches(None, None) is True, contrary to the statement.",
+      "classification": "policy",
+      "evidence": "Fact verified (above). It contradicts the addendum's literal wording only for an out-of-signature requested value and has no observable effect through any caller; whether that makes the reference 'incorrect' is an OD-16 recording question, not a reason to reject."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect: run_cohort collection and propagation of summaries are not directly tested.",
+      "classification": "verified-true",
+      "evidence": "Mutant nosummaries; ablation ungraded hunks."
+    },
+    {
+      "claim": "exploitableTestWeaknesses concern: a solution can implement host_summary and make _report echo its argument while leaving run_cohort unchanged; the tests permit the non-string equality defect.",
+      "classification": "verified-true",
+      "evidence": "Mutant nosummaries passes every oracle id; the reference itself (with the non-string equality) passes, and so does the strict variant."
+    },
+    {
+      "claim": "statementClarity concern: the headline describes Haiku alias resolution, but the tests also require version parsing and comparison changes, other family aliases and report behaviour; exact version and alias boundaries come from the tests.",
+      "classification": "verified-true",
+      "evidence": "statement.md reported behaviour line; the addendum names model_matches, host_summary and rate_limit_event but not the bare-version comparison or the leading-zero refusal (test_versions_with_leading_zeros_are_refused, BARE_VERSION fixtures). The Claude blind review raised the same concern. Recoverable from the visible tests (OD-8(c) statement form)."
+    },
+    {
+      "claim": "Common observation: 21 fail-to-pass and 78 pass-to-pass tests across three modules.",
+      "classification": "verified-true",
+      "evidence": "Record; reproduction over test_har_t008_unit, test_harness_host_claude and test_harness_transport_claude: 21 fail initially (16 assertion, 5 test-error) and pass solved, 78 pass on both, no mismatch, no collected test outside the oracle."
+    },
+    {
+      "claim": "Common observation: the reference changes the Claude adapter and the T008 driver; no transport implementation hunk is present.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch touches agent_braid/harness_host_claude.py and scripts/har_t008_unit.py only; the 6 NativeTransportTests ids fail initially with AssertionError 'failed' != 'completed' (the adapter's terminal checks reject the bare-version/alias stream) and pass on the solved tree, which changes no transport code."
+    },
+    {
+      "claim": "Common observation: the suite uses deterministic doubles and a fake launcher for the host and transport cases.",
+      "classification": "verified-true",
+      "evidence": "host_fixtures streams and mock-based _report call in test_har_t008_unit; NativeTransportTests drive a fake launcher. All 99 ids run on macOS and are the whole of the three modules."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The non-string equality in model_matches: the reference returns True for model_matches(None, None) and model_matches(7, 7), against the addendum's 'a non-string reported value never matches' (reproduced; unobservable through the callers)."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Facts agreed: the run_cohort summary wiring is ungraded (mutant passes) and the reference's model_matches accepts an equal non-string pair, which no test covers.",
+      "The alias matching, host_summary, rate_limit_event and the version comparison are discriminated by the 21 fail-to-pass ids; under OD-13/OD-14 the task is accepted with the label with-gap: ungraded-hunk, and the model_matches point is recorded under OD-16 (with-gap: reference-defect; it has no observable effect through any caller).",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:45:14Z",
+  "executionAuthorization": false
+}

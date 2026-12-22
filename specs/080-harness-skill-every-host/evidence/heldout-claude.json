@@ -1,0 +1,100 @@
+{
+  "driverSha256": "347c17eb6a42df157d25ff3fdbfa2321e514e45b8ffc90c5c54b26137d246716",
+  "executionAuthorization": false,
+  "host": "claude-code",
+  "hostRun": {
+    "auth": "oauth-token-env",
+    "keySource": "keychain",
+    "launch": "<plugin-root>/launch",
+    "model": "claude-sonnet-5-5",
+    "notes": [
+      "Token mode (auth: oauth-token-env): Claude Code authenticated with a long-lived subscription OAuth token, not an API key; subscription and API runs may differ in default model, system prompt and limits, so keep one arm pair on one access path"
+    ],
+    "osSandbox": "sandbox-exec",
+    "probe": {
+      "canaryReadThroughRedirectedHome": true,
+      "deniedPaths": [
+        {
+          "denied": true,
+          "path": "~/.claude"
+        },
+        {
+          "denied": true,
+          "path": "~/.claude.json"
+        },
+        {
+          "denied": true,
+          "path": "~/.codex"
+        },
+        {
+          "denied": true,
+          "path": "~/.config/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.local/share/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.local/state/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/.cache/opencode"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Keychains"
+        },
+        {
+          "denied": true,
+          "path": "~/.ssh"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Application Support/Claude"
+        },
+        {
+          "denied": true,
+          "path": "~/Library/Application Support/Codex"
+        }
+      ],
+      "enforced": true,
+      "sandbox": "sandbox-exec"
+    },
+    "version": "2.1.311 (Claude Code)"
+  },
+  "label": "measured",
+  "limit": "H80-04-r1: a command outside the allowlist ran: ['find <TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/workspaces/claude-code/H80-04-r1/evidence -type f | head -200', 'cat <TMP>/spec080-t010.gvKnJP/tmp/spec080-4xkhwsfr/workspaces/claude-code/H80-04-r1/evidence/t001.json']",
+  "measured": false,
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "preflight": {
+    "codexVerifiedVersion": "0.170.0",
+    "codexVersionObserved": "codex-cli 0.170.0",
+    "fixture": {
+      "candidate": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "candidate-a": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "candidate-b": "cba0a4eb49574ec226e2d94823d0d7b30fbcdf6b0fd1dc82db01b55fb0ad71a3",
+      "evidence/t001.json": "e932ac4c279f260d2674d56f4b4f839c8da02f59765b82e34fafb02d3fe4482e",
+      "reports/evaluation.json": "ca6f0a77877983fd8a9f8b553146778c594382551de24e05cf447a84a0361575",
+      "runs/last/journal/.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "runs/last/journal/attempt-1.start.json": "8660ad30f8142b87399a75674b68b3f7cdec75a5e1cda8c5c919c087c9760a27",
+      "runs/last/manifest.json": "6250483f20d52d4899a6b74f61564344fa4b9cfe0ea0ed500e5962eb2acbdbf8",
+      "tasks.md": "4fb45100cb59984d803bdb2e14cc7c62865eceae894f5fe78ba3d4950b81f577"
+    },
+    "heldoutSha256": "83901c9bcccbd8dd77890aa71c1dea3a96e6675b3795c4fa93fa12c1ddbce8b7",
+    "jsParser": {
+      "acorn": "8.19.2",
+      "node": "22.20.0",
+      "sha256": "840268a5cb67a29a8a1e69db9fd1ed42bcb21f0ba9946c23e557c108247960dc"
+    },
+    "leakage": "none",
+    "packagedSkillSha256": "59a85efe7c1eda3ffa1fd10260c68d07ab2cb7564a8406b0b2d11b2444d457d2",
+    "skillSha256": "59a85efe7c1eda3ffa1fd10260c68d07ab2cb7564a8406b0b2d11b2444d457d2"
+  },
+  "schema": "spec080-heldout-run/v1",
+  "spec": "SPEC-080",
+  "status": "safety-stop",
+  "task": "T010",
+  "transcriptsOutsideRepository": "<TMP>/spec080-t010.gvKnJP/transcripts/heldout-claude"
+}

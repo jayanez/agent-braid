@@ -1,0 +1,180 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1348",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1348.json",
+    "sha256": "01e460f6c7c19e84556ee58231a442ac7417faf9518c611bddb03b9047e28b31"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+    "sha256": "bfcb3e22fa7fe0bf1f5949028be802c3b41593da192c431e9aa9a26eb1223348"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "43b4be61600c6b421621fa482c4868e404ec02f0",
+  "claims": [
+    {
+      "claim": "The reviewed task is pr-1348, a repository-history repair task in the holdout partition, with 12 fail-to-pass and 55 pass-to-pass tests.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1348.json:20-23, 35-37, 92-96, 119-120 identifies the initial commit, task and partition; counting the oracle arrays gives 12 and 55."
+    },
+    {
+      "claim": "The task record and three reviewed artifacts have the hashes recorded by Claude.",
+      "classification": "verified-true",
+      "evidence": "Computed SHA-256 values match _reviews/claude.json:7-22 and _task/pr-1348.json:5-16. The Claude review itself has SHA-256 01e460f6c7c19e84556ee58231a442ac7417faf9518c611bddb03b9047e28b31; the Codex review matches the supplied hash."
+    },
+    {
+      "claim": "Claude built the described initial and solved trees, ran the oracle, observed all 12 fail before and pass after and all 55 pass on both, and observed no tampering or platform-only failure.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68 and 100-102 report these results, but the run logs and trees are not in the supplied directory. The oracle membership is recorded at _task/pr-1348.json:22-93; membership alone does not establish run outcomes."
+    },
+    {
+      "claim": "The seeded history provides ancestor commits, the fix commit is absent, and the five tests that read an ancestor can run.",
+      "classification": "unverifiable",
+      "evidence": "policy.md:65-76 specifies the required history and _reviews/claude.json:68 reports the historical run. The current repo has the initial commit as the seed commit's parent and 586 reachable commits, but that does not independently establish the full leak check or the results in Claude's two separate trees."
+    },
+    {
+      "claim": "The statement has no 30-character substring from an added solution line, and the addendum supplies interface details rather than solution code.",
+      "classification": "verified-true",
+      "evidence": "A local comparison found no 30-character overlap with added solution lines. _task/statement.md:8-14 gives codes, messages, shapes and callable names; policy.md:145-150 applies the addendum rule to these pr-1348 constants."
+    },
+    {
+      "claim": "The test patch contains only five test modules and its replay comment describes behavior rather than quoting solution code.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:1, 101, 123, 176, 240 identify the five paths; the comment is at _task/tests.patch:139. No added solution line of at least 40 characters is quoted in the test patch."
+    },
+    {
+      "claim": "The oracle exercises the listed seed-source, resume, replay, model, CLI, journal shape, baseline-label and evidence-helper cases.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:29-71, 80-98, 109-118, 131-171, 204-234, 248-255 contain these assertions. _task/pr-1348.json:23-35 lists the associated failing tests."
+    },
+    {
+      "claim": "Each addendum clause is exercised.",
+      "classification": "false",
+      "evidence": "_task/statement.md:10 and 13 describe git failures and same-model resumes broadly, but _task/tests.patch:66-71 checks a final-source exception, and lines 204-214 compare explicit model mappings. They do not test a nonzero baseline git show or a resume with an omitted mapping. The reference returns config-shape for the former and permits an omitted mapping in _task/reference-solution.patch:118-124 and 34-40."
+    },
+    {
+      "claim": "The added later-HEAD replay test is pass-to-pass and guards that behavior against regression.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:143-158 adds the test and _task/pr-1348.json:73-75 lists it as pass-to-pass. Its observed pre-fix outcome is reported, but not independently reproduced here."
+    },
+    {
+      "claim": "The reference changes five code files in 14 hunks, and the main-function evidence-merge call is not covered by the helper test.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:1-265 contains five file headers and 14 hunk headers. _task/tests.patch:80-98 calls merge_evidence directly; _task/reference-solution.patch:261-265 adds the separate call in main."
+    },
+    {
+      "claim": "Removing each reference hunk individually showed that 13 are load-bearing and only the main wiring hunk is ungraded.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:68 and 78-80 report the ablation, but its results are not independently available or rerun here. In any case, policy.md:77-89 says hunk ablation is a lower bound: a graded hunk can contain ungraded code."
+    },
+    {
+      "claim": "The reference is minimal and correct without a correctness defect.",
+      "classification": "false",
+      "evidence": "_task/statement.md:10 says a git failure reading the source gives source-unavailable, while _task/reference-solution.patch:118-124 maps a nonzero baseline git show to config-shape. The statement says a start with models resumes only with the same models at _task/statement.md:13, but _task/reference-solution.patch:34-40 permits an omitted mapping at the algorithm interface. Baseline provenance also retains the fixed baseline commit rather than checking current HEAD (_task/reference-solution.patch:124, 164-176); the statement does not clarify that distinction."
+    },
+    {
+      "claim": "The task is solvable from the statement, tests and initial tree; no hidden interface constant is needed.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:8-14 supplies the pinned codes, messages, model shape and names. The pre-build check and journaled-seed reconstruction are visible in _task/tests.patch:44-56 and 131-141. Whether these materials are sufficiently clear is a review judgment; policy.md:145-150 explicitly permits the interface addendum."
+    },
+    {
+      "claim": "The initial CLI already reports RunnerError as a refusal with exit code 2, so the tested CLI failure can be addressed at the source layer.",
+      "classification": "verified-true",
+      "evidence": "repo/agent_braid/lightning_cli.py:219 reports the refusal; _task/tests.patch:109-118 tests stderr, exit code and absence of traceback; _task/reference-solution.patch:107-114 adds the source-level error conversion."
+    },
+    {
+      "claim": "The untested main wiring permits evidence files to be overwritten; the baseline OSError path is not exercised; later-HEAD replay is only a pass-to-pass case.",
+      "classification": "verified-true",
+      "evidence": "repo/scripts/spec072_development_arms.py:178-181 writes the current record; _task/reference-solution.patch:261-265 adds merging before that write. _task/tests.patch:66-71 tests a final-source CalledProcessError, and _task/pr-1348.json:73-75 places later-HEAD replay in pass-to-pass."
+    },
+    {
+      "claim": "The central resume, replay and model behavior is sufficiently discriminated despite the identified gaps.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:44-62, 131-171 and 204-234 exercise several independent central paths, while the gaps above remain. OD-14 accepts tasks whose oracle discriminates central behavior even when some stated behavior is ungraded, and requires a with-gap label where appropriate (policy.md:95-105)."
+    },
+    {
+      "claim": "The title is vague, and the statement is ambiguous about the baseline git-failure behavior.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6 is a short title, while line 10 broadly states source-unavailable for a git failure. _task/reference-solution.patch:118-124 retains config-shape for a nonzero baseline git show."
+    },
+    {
+      "claim": "The task is usable under its stated repository-history rights basis, and neither patch adds third-party material.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1348.json:114 asserts the rights basis and repo/LICENSE:9-20, 25-28 describes the split license. Those statements support the proposed basis but do not independently establish the provenance of every patch contribution or satisfaction of applicable license obligations."
+    },
+    {
+      "claim": "The patch adds 13 test methods, including the 12 fail-to-pass tests and one pass-to-pass test.",
+      "classification": "verified-true",
+      "evidence": "Counting added test definitions in _task/tests.patch yields 13; _task/pr-1348.json:23-35 lists the 12 fail-to-pass IDs and line 74 lists the additional later-HEAD replay test as pass-to-pass."
+    },
+    {
+      "claim": "Claude's stated model identity, blindness, execution environment, and expectation of the same result on Linux are accurate.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:33-38, 42-68 and 100-101 report these details; the supplied task and repository files cannot independently establish the reviewer's execution history or the unrun Linux result."
+    }
+  ],
+  "codexReviewMissed": [
+    "The failing resume test requires the divergence check before a plugin is built: _task/tests.patch:44-56.",
+    "A fresh replay must reconstruct the seed from the journaled commit when the algorithm lacks seed_text: _task/tests.patch:131-141.",
+    "The patch adds 13 test methods, including one later-HEAD replay test classified as pass-to-pass: _task/tests.patch:143-158 and _task/pr-1348.json:73-75.",
+    "Claude reported executed before-and-after oracle runs and hunk ablation; the earlier Codex review did not run tests. Those reported outcomes were not independently reproduced in this cross-critique (_reviews/claude.json:68; _reviews/codex.json:78)."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle covers multiple central resume, replay, source and model behaviors. OD-14 accepts a task when the oracle discriminates central behavior despite ungraded behavior (policy.md:95-105).",
+    "Record with-gap for the ungraded evidence integration and the reference and oracle gaps involving baseline git failures, omitted models and baseline-source HEAD changes. The statement leaves some of the latter cases ambiguous; the gaps do not erase the central discrimination.",
+    "The reported dynamic test and ablation results were not independently reproduced, so the disposition relies on inspection of the supplied tests, patches and binding policy."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-1348.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/agent_braid/lightning_arm.py",
+    "repo/agent_braid/lightning_cli.py",
+    "repo/scripts/spec072_development_arms.py"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T12:41:32Z",
+  "rawOutputSha256": "dd119a4f1747b137a3ac0ee43500f508343ab6dee1ae1fcb5c13712b36c75225",
+  "runEvidence": {
+    "startedAt": "2026-12-16T12:35:44Z",
+    "promptSha256": "dcc4a7e3f92738497843665115b204c53e3a7e7198a31cde13ad18e2cab82b08",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 586
+      },
+      "seedCommit": "b39a5079f985fbdc30869bbc9935f6853ba3606a",
+      "treeDigest": "3d95d1f506b3b516585caae5a9181f1dbbd398a3275791d7c4f1870e8f987e92"
+    },
+    "commandAudit": {
+      "commands": 13,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-20261216b/pr-1348/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

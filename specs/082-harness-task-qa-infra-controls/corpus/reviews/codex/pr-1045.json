@@ -1,0 +1,107 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1045",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1045.json",
+    "sha256": "f7f4d44161d2b6e25f7a561fa76cb20579d96817f9a7a03c35714659d2f5c1f5"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1045/statement.md",
+      "sha256": "44c3b3687d9ecf33b13013efa20ab1064c8dc197f071ebef4cf4f95af6bec56e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1045/tests.patch",
+      "sha256": "d6ffe5fc0ec8e7ed5ddf2d9ea34bf2c43084997b5f3b8c51d05e1ac386017068"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1045/reference-solution.patch",
+      "sha256": "ca813651716317124a50f8c836ec347f6b553bddcf607dcbe9c4b90083c4c29e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "be4d002a7bda814c305001b9bbc26c17ecb87163",
+    "failToPass": 1,
+    "passToPass": 60
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:43:07Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1045.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t009_attempt.py",
+      "repo/scripts/har_t009_attempt.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the rules, task record, statement, both patches, every listed oracle test body, and the relevant initial implementation and UID constant. Compared each reference hunk with the oracle without modifying or executing the repository.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives the desired outcome without implementation code. The added test's docstring explains the macOS nobody UID and its fixture, but does not disclose the reference's UID-range predicate."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The sole fail-to-pass test, SystemTests.test_other_homes_counts_human_accounts_only, pins exclusion of root UID 0, _spotlight UID 89, unsigned nobody UID 4294967294, and the requested account, while retaining two ordinary accounts. It forces os.stat to fail, so it never exercises the console-user branch. That branch can add a non-human account, contrary to the statement's unqualified 'only human accounts'. The test also does not establish the reference's upper UID boundary. The 60 listed pass-to-pass tests were read in tests/test_har_t009_attempt.py; they cover broad existing driver behavior, but the preflight tests override other_homes with FakeSystem and do not close these gaps. No fail-to-pass test is unrelated."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The single hunk in scripts/har_t009_attempt.py changes the enumeration predicate and its docstring. Its upper bound removes the fixture's unsigned nobody account and is a small fix for that reported case. However, the unchanged console branch can still add a non-human, non-root console account, so the reference does not guarantee the statement's literal 'only human accounts' behavior. The test grades exclusion of UID 4294967294 but does not distinguish the chosen 2**31 boundary from many other bounds or a special case. Replacing literal 500 with _mac._MIN_HUMAN_UID is not independently graded, and the docstring changes are not graded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The failing test identifies the function, example accounts, and problematic unsigned nobody UID; the initial repository supplies the lower human UID constant. A competent agent can pass the oracle. The statement and test do not specify the reference's upper boundary or clarify whether the separately added console user is an exception, so the full intended behavior cannot be determined uniquely."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A production-code change that excludes only UID 4294967294, the name nobody, or /var/empty from the enumerated entries passes the sole new test without implementing the reference's general upper UID bound. The untested console branch may still return system-account homes. Restoring tests prevents test edits or skips from being a durable bypass, but does not address these behavioral gaps."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The sole stated behavior says the founder-home check counts only human accounts, while the reference retains an unconditional non-root console-user exception. Neither the statement nor addendum defines human-account boundaries or that exception. The test name is an appropriate identifier rather than an excessive implementation prescription, but the expected scope is materially ambiguous."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and the repository's own material. LICENSE assigns software and tests AGPL-3.0-only; the affected source and test files carry AGPL-3.0-only SPDX headers. The patches introduce no apparent third-party material."
+    }
+  },
+  "commonObservations": [
+    "The only reference hunk's executable predicate is partially graded by SystemTests.test_other_homes_counts_human_accounts_only; its exact upper boundary and use of the shared lower-bound constant are not independently graded. Its documentation changes have no oracle.",
+    "The existing pass-to-pass SystemTests.test_the_supervisor_facts_come_from_the_running_interpreter checks only that other_homes returns a list; preflight tests use FakeSystem.other_homes."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_TOO_THIN",
+    "STATEMENT_REFERENCE_MISMATCH"
+  ],
+  "rawOutputSha256": "8c41d381bdf634634fdf8f1b441680b56d2d93def4e64ad0a667633905a3cef3",
+  "executionAuthorization": false
+}

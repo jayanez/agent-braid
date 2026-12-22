@@ -22,7 +22,10 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from hashlib import sha256
+import os
+import posixpath
 import re
+import stat
 from typing import Any
 
 from .harness_lab import MAX_WALL_SECONDS
@@ -43,7 +46,8 @@ ROUTE = "subscription"
 AUTH = "existing-login"
 EFFORTS = ("minimal", "low", "medium", "high")
 SANDBOXES = ("read-only", "workspace-write")
-ENV_ALLOWED = frozenset({"HOME", "PATH", "CODEX_HOME", "LANG", "LC_ALL", "TMPDIR"})
+ENV_ALLOWED = frozenset({"HOME", "PATH", "CODEX_HOME", "LANG", "LC_ALL", "TMPDIR",
+                         "NPM_CONFIG_PREFIX", "PYTHONUSERBASE"})
 _PAID_ENV = re.compile(r"(?i)(API_KEY|_TOKEN|SECRET|BASE_URL|ORG|^OPENAI_|^CODEX_API|^AZURE_)")
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}\Z")
@@ -126,6 +130,81 @@ class CodexLaunch:
     @property
     def sha256(self) -> str:
         return sha256(canonical(self.to_dict())).hexdigest()
+
+
+# --- per-attempt isolation environment (SPEC-092 U4) --------------------------------------
+
+_ATTEMPT_LEAVES = (("HOME", "home"), ("TMPDIR", "tmp"), ("NPM_CONFIG_PREFIX", "npm"),
+                   ("PYTHONUSERBASE", "pyuser"))
+_ATTEMPT_NAMES = tuple(name for name, _ in _ATTEMPT_LEAVES) + ("CODEX_HOME",)
+MAX_ATTEMPT_PATH = 1024
+
+
+def _lexical_dir(value: Any) -> str:
+    """An absolute, normalized, bounded POSIX path with no ``..``; else ``invalid-attempt-dir``."""
+    ok = type(value) is str and 1 < len(value) <= MAX_ATTEMPT_PATH and "\x00" not in value \
+        and value.startswith("/") and not value.startswith("//") \
+        and posixpath.normpath(value) == value \
+        and ".." not in value.split("/")
+    _require(ok, "invalid-attempt-dir")
+    return value
+
+
+def attempt_env(attempt_dir: str, codex_home: str) -> tuple[tuple[str, str], ...]:
+    """The isolation environment of one attempt: four distinct lexical subpaths of
+    ``attempt_dir`` plus the caller's ``CODEX_HOME`` so the existing login stays reachable.
+    Purely lexical: the caller resolves the directory and checks it with ``check_attempt_dir``."""
+    base, home = _lexical_dir(attempt_dir), _lexical_dir(codex_home)
+    return tuple((name, f"{base}/{leaf}") for name, leaf in _ATTEMPT_LEAVES) \
+        + (("CODEX_HOME", home),)
+
+
+def check_attempt_dir(path: str) -> str:
+    """Refuse a symlink in any component of an existing attempt directory (``lstat`` per
+    component); components that do not exist yet cannot be links. Returns the path."""
+    _lexical_dir(path)
+    current = ""
+    for part in path.split("/")[1:]:
+        current = f"{current}/{part}"
+        try:
+            info = os.lstat(current)
+        except FileNotFoundError:
+            break
+        except OSError:
+            raise CodexHostError("invalid-attempt-dir") from None
+        _require(not stat.S_ISLNK(info.st_mode), "attempt-dir-symlink")
+        _require(stat.S_ISDIR(info.st_mode), "invalid-attempt-dir")
+    return path
+
+
+def _overlap(first: str, second: str) -> bool:
+    return first == second or first.startswith(second + "/") or second.startswith(first + "/")
+
+
+class AttemptEnvRegistry:
+    """Caller-held record of attempt environments; refuses an attempt whose values would
+    share storage with another's. Lexical only."""
+
+    def __init__(self) -> None:
+        self._attempts: dict[str, tuple[tuple[str, ...], str | None]] = {}
+
+    def register(self, attempt_id: str, env: tuple[tuple[str, str], ...]) -> None:
+        _require(type(attempt_id) is str and _ID.fullmatch(attempt_id) is not None)
+        _require(type(env) is tuple and all(type(p) is tuple and len(p) == 2 for p in env),
+                 "invalid-attempt-dir")
+        mapping = dict(env)
+        _require(len(mapping) == len(env) and set(mapping) == set(_ATTEMPT_NAMES),
+                 "invalid-attempt-dir")
+        values = tuple(_lexical_dir(mapping[name]) for name, _ in _ATTEMPT_LEAVES)
+        _lexical_dir(mapping["CODEX_HOME"])
+        parents = {posixpath.dirname(v) for v in values}
+        root = next(iter(parents)) if len(parents) == 1 else None
+        _require(attempt_id not in self._attempts, "attempt-env-shared")
+        for other_values, other_root in self._attempts.values():
+            shared = any(_overlap(v, w) for v in values for w in other_values) or (
+                root is not None and other_root is not None and _overlap(root, other_root))
+            _require(not shared, "attempt-env-shared")
+        self._attempts[attempt_id] = (values, root)
 
 
 @dataclass(frozen=True)

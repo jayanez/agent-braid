@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1069",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069.json",
+    "sha256": "9b062d8339cb4cdeb0909723b854327546d1ea0ccf566808baa2cf1ba1ee1fb5"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/reference-solution.patch",
+      "sha256": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/statement.md",
+      "sha256": "076ffb5f55675e144c4e864baeb4ed7d3e669b3cfdc20df3b94cc358f0bd8d91"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/tests.patch",
+      "sha256": "e501857b76d3697cea9ca2d299b1b6b062901cf2147ff49638afd98ba507e41e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+    "failToPass": 20,
+    "passToPass": 101
+  },
+  "reviewer": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Opus 5.5 (claude-opus-5-5) as stated by the runtime; no finer snapshot string is exposed to the reviewer",
+    "harness": "Claude Code subagent (Claude Agent SDK), read-only review of the task files"
+  },
+  "date": "2026-12-13",
+  "recordedAt": "2026-12-13T17:26:22Z",
+  "blindness": {
+    "read": [
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069.json",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/statement.md",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/tests.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/reference-solution.patch",
+      "specs/082-harness-task-qa-infra-controls/corpus/statement-addenda.json",
+      "specs/082-harness-task-qa-infra-controls/spec.md (REQ-002, REQ-008, OD-8 to OD-11)",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json (whole file; review section and modelReport)",
+      "repository source at 62fb958f1595fd42f3d4a679d672189ea049b1b3 (git show, git archive)",
+      "per-test results of my own runs of the task's test modules on scratch trees outside the repository: git archive of the initial commit plus tests.patch, and that tree plus reference-solution.patch (Python 3.13, Linux, run as root, no .git directory in the tree)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-462.json, once, structure only: key names and types, plus the metadata values format, spec, task, reviewKind, reviewer, date, recordedAt, taskRecord, taskFiles, taskFacts, testsAddedByPatch and the blindness lists; its verdict, reasons, rubric judgements and notes and commonObservations were not printed",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213b/index.json, once, structure only (keys, types and scalar metadata); its per-task verdicts were not printed, but its aggregate verdictCounts values were displayed by my shape script",
+      "specs/082-harness-task-qa-infra-controls/tasks.md lines 100 to 160 (T009 to T013 status text), read once while locating the T012 definition; it says pr-1428 was kept with 1 fail-to-pass test under the earlier build and that the blind review decides"
+    ],
+    "notRead": [
+      "specs/082-harness-task-qa-infra-controls/corpus/qa/",
+      "specs/082-*/evidence/ (build reports, owner-decision records, QA evidence)",
+      "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/superseded-20261213/ and superseded-20261213b/ (other than the index structure above)",
+      "the verdicts, judgements and findings of the 10 current reviews in specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/ (only their verdict field was read later, for the index, after all 17 reviews were written)",
+      "any Codex review or cross-critique",
+      "specs/082-harness-task-qa-infra-controls/corpus/inventory.json, manifest.json and contamination.json"
+    ],
+    "disclosure": "Blind review: written before reading any other reviewer's report on these tasks and without the QA evidence. Deviations from the read list are recorded above (pr-462 metadata values, the superseded index's aggregate counts, a tasks.md excerpt, and for some tasks a file list of the fix commit)."
+  },
+  "method": "Read the task record, statement, tests.patch and reference solution; checked every name, constant and string the fail-to-pass tests need against the tests themselves and the initial-commit source (git show); rebuilt the initial tree plus tests.patch and that tree plus the reference outside the repository and ran every test module the patch touches or the oracle names with a unittest result collector, comparing each test's pre and post outcome with failToPass and passToPass; then judged expressibility, oracle fit, leakage, exploitability and statement accuracy.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "Title and test ids only."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "ProcessAccountingTests and the three lineage tests discriminate the requested behaviour. The behaviours most directly named by the title in a run (an unrelated new process is neither killed nor counted; an unreadable member refuses while an unreadable unrelated one does not) live in SupervisedRunTests leaver tests that fail on both sides on this Linux host and are not graded. Six RefusalTests ids are fail-to-pass only through the `host()` helper's patch of `_process_links`."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "harness_containment_macos.py and the driver only; reproduces the oracle."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "`_kinfo` returns `(start_us, ppid, pgid, stat)` and `_process_links` returns `(None, None)` for a reused pid: both shown by the tests; the record offsets `_KINFO_BYTES`, `_KP_*` and `_KERN_PROC` are read back from the module by the fake, so any self-consistent layout passes on Linux; the darwin-only real-table test is skip-guarded."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "Because the fake builds the kinfo record from the module's own offsets, wrong offsets would pass on the grading host and fail only on macOS; not a test bypass, but the ABI is unchecked."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "\"process accounting robust to unreadable same-uid processes\" is accurate but does not mention the noise counts or the lineage rules the tests pin. Statement form (OD-8 c): the reported behaviours are the fix commit's title and bullets, so the tests, not the statement, carry the specification; this is by construction, not a task defect."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "Repository-history task from this repository's own AGPL-3.0-only code and tests; no third-party material added by the patches."
+    }
+  },
+  "commonObservations": [
+    "My scratch run reproduced the oracle exactly: all 20 fail-to-pass ids fail before and pass after (4 by assertion, 16 by test-error), all 101 pass-to-pass ids pass on both sides; 0 mismatches; 83 collected ids sit outside both lists.",
+    "58 ids that error before the fix (missing `_process_links`) still fail or raise after it on this Linux root host and are outside the oracle, as are 18 that fail on both sides (macOS-only supervision and proxy tests)."
+  ],
+  "verdict": "accept",
+  "reasons": [
+    "accept: the kinfo, task-read and resident-bytes tests and the lineage tests pin the new process-accounting rules with byte-level fakes whose layout constants the tests take from the module; 16 of the 20 fail-to-pass ids are test-errors on missing names (`_kinfo`, `_process_links`, `_task_resident`, `_unreadable_tasks`), and the six RefusalTests ids among them fail only because the shared `host()` helper now patches `_process_links` (OD-10 counts them; they do require that name); the leaver tests that need a real supervised run are outside the oracle on Linux."
+  ],
+  "testsAddedByPatch": 16,
+  "executionAuthorization": false
+}

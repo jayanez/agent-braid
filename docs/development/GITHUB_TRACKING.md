@@ -26,6 +26,12 @@ it does not establish scientific validity or grant human or founder approval.
   `cancelled-partial-infeasible` decision, owner provenance and the hash of the
   unchanged original unchecked task line. Missing/drifted/symlinked decisions,
   unknown tasks and overlaps with checked tasks/completed overrides refuse.
+  A record may also carry an optional `criterionSha256` (64 lowercase hex): the
+  SHA-256 of the task line and its raw continuation lines joined by `\n`. When
+  present, a changed continuation line refuses with `cancelled criterion
+  changed`; a malformed value refuses as `invalid full-criterion binding`.
+  Records without it bind only the first task line (`taskLineSha256`); existing
+  records are unchanged and their binding still covers the first line only.
   This validates source consistency; hashes cannot authenticate a human decision.
   The planner binds `state_reason=not_planned`, including a reason-only repair
   for an already closed issue. It updates only the State-basis annotation while

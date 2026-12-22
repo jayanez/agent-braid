@@ -1,0 +1,59 @@
+{
+  "format": "braid-harness-task-evidence/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "date": "2026-12-16",
+  "scope": "public half",
+  "summary": {
+    "gapClasses": {
+      "clean": 1,
+      "withGap": 26,
+      "analysisSubset": 16,
+      "rejected": 0,
+      "source": "corpus/gap-classes.json"
+    },
+    "blindReviews": {
+      "claude": 27,
+      "codex": 27
+    },
+    "crossCritiques": {
+      "claudeOnCodex": 27,
+      "codexOnClaude": 27
+    },
+    "codexSupplementary": 13,
+    "adjudicationEntries": 27
+  },
+  "sc008": {
+    "tasks": "the 27 public tasks",
+    "bothBlindReviewsPerTask": true,
+    "bothCritiquesPerTask": true,
+    "adjudicationEntryPerTask": true,
+    "blindHashesCommittedBeforeCritiques": true,
+    "blindHashCommits": [
+      "a8bdcc38",
+      "0f94041e",
+      "0dba1e94",
+      "0d07e949",
+      "8bddc876",
+      "d8ee7879",
+      "4b1b886f"
+    ]
+  },
+  "scopeNotMet": [
+    {
+      "scope": "private-holdout tasks (7)",
+      "reason": "The 7 private-holdout tasks are constructed by the owner from the private store and have no reviews, critiques or adjudication entries, so T012 is not ticked."
+    }
+  ],
+  "files": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/adjudication/adjudication.json",
+      "sha256": "1598d83c9aa72c2b871cc0f827079319af447fdbaf58efd7ddc0198876579ff9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/gap-classes.json",
+      "sha256": "31b8555ddc5c8b40dcd330b0d12f9a8dcb167961e9681e7dbd9e6271eef3530e"
+    }
+  ],
+  "executionAuthorization": false
+}

@@ -1,0 +1,84 @@
+{
+  "canaryId": "braid-082-db4b497673d8cc9e91ba6734",
+  "executionAuthorization": false,
+  "family": "074",
+  "files": [
+    {
+      "path": "tasks/pr-1376/reference-solution.patch",
+      "sha256": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48"
+    },
+    {
+      "path": "tasks/pr-1376/statement.md",
+      "sha256": "ebfc91c4614b22c88384053ba1530c1fd3d27092189b159a2a5e6c58b8ae28b3"
+    },
+    {
+      "path": "tasks/pr-1376/tests.patch",
+      "sha256": "6aa42c27f300b234349b7c3a92c45ea2b04a24359c802d0a7e28f9a6f734e1b9"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+  "lineage": "lineage-13",
+  "oracle": {
+    "failToPass": [
+      "test_lightning_adapter.AdapterTests.test_each_name_kind_has_its_own_hmac_domain",
+      "test_lightning_adapter.AdapterTests.test_rollout_triplets_are_redacted_with_rewards_and_losses",
+      "test_spec074_boundaries.IdentifierLeakTests.test_a_raw_id_in_an_output_is_detected",
+      "test_spec074_boundaries.IdentifierLeakTests.test_no_output_or_error_names_a_source_id"
+    ],
+    "passToPass": [
+      "test_lightning_adapter.AdapterTests.test_a_duplicate_content_record_keeps_the_first",
+      "test_lightning_adapter.AdapterTests.test_first_sibling_gives_the_first_reward_to_the_first_request",
+      "test_lightning_adapter.AdapterTests.test_host_transcript_attempt_id_is_pseudonymised",
+      "test_lightning_adapter.AdapterTests.test_host_transcript_is_redacted_gated_and_validated",
+      "test_lightning_adapter.AdapterTests.test_host_transcript_keeps_source_order",
+      "test_lightning_adapter.AdapterTests.test_host_transcript_turns",
+      "test_lightning_adapter.AdapterTests.test_invalid_sources_are_refused",
+      "test_lightning_adapter.AdapterTests.test_loom_messages_and_triplets",
+      "test_lightning_adapter.AdapterTests.test_loom_strand_ids_are_pseudonyms",
+      "test_lightning_adapter.AdapterTests.test_loom_text_is_redacted",
+      "test_lightning_adapter.AdapterTests.test_outputs_are_deterministic",
+      "test_lightning_adapter.AdapterTests.test_rollout_messages_follow_the_turns",
+      "test_lightning_adapter.AdapterTests.test_system_one_episodes_are_read_only",
+      "test_lightning_adapter.AdapterTests.test_system_one_invalid_and_torn_lines_are_skipped_like_the_report",
+      "test_lightning_adapter.AdapterTests.test_system_one_refusals",
+      "test_lightning_adapter.AdapterTests.test_unlisted_source_reads_as_no_content",
+      "test_lightning_adapter.AdapterTests.test_unredacted_output_is_detected",
+      "test_lightning_adapter.AdapterTests.test_without_consent_outputs_are_content_free",
+      "test_spec074_boundaries.BoundaryTests.test_a_process_inside_a_bl4_path_fails_it",
+      "test_spec074_boundaries.BoundaryTests.test_a_socket_inside_a_bl4_path_fails_it",
+      "test_spec074_boundaries.BoundaryTests.test_every_bl4_path_opens_no_socket_launches_nothing_and_states_no_authorization",
+      "test_spec074_boundaries.BoundaryTests.test_no_mcp_module_or_runtime_tool_reaches_lightning",
+      "test_spec074_boundaries.BoundaryTests.test_run_telemetry_records_carry_no_content",
+      "test_spec074_boundaries.BoundaryTests.test_telemetry_stays_content_free",
+      "test_spec074_boundaries.BoundaryTests.test_the_guard_fails_a_socket_or_process_call",
+      "test_spec074_boundaries.BoundaryTests.test_the_recorder_sees_a_telemetry_call"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "6b1756a23f379bb68089cfab4b31b77488c1763f",
+    "mergeDate": "2026-11-14",
+    "prNumber": 1376,
+    "preFixCommit": "4ff39bc6ca1b1edcfe47b1bacce3856c48e406d0",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "60de75288d623d368307e6323d88603054846493bac6cfec3ac9c3bfb0b86d48",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1376/statement.md",
+    "sha256": "ebfc91c4614b22c88384053ba1530c1fd3d27092189b159a2a5e6c58b8ae28b3"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1376"
+}

@@ -1,0 +1,319 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1078": {
+      "durationSeconds": 15.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1078",
+      "startedAt": "2026-12-13T17:08:42Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "classCounts": {
+          "assertion": 2,
+          "pass": 68,
+          "test-error": 6
+        },
+        "diskKiB": 65779,
+        "maxRssKiB": 169080,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.BoundaryTests.test_no_network_or_ownership_imports",
+          "test_view_cli.EnvTests.test_a_wrong_token_is_refused_and_the_hook_still_exits_zero",
+          "test_view_cli.EnvTests.test_names_the_token_file_and_prints_no_credential",
+          "test_view_cli.EnvTests.test_needs_no_environment_variable_and_drops_the_shell_profile_line",
+          "test_view_cli.EnvTests.test_prints_observational_command_hooks_for_claude"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 76,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-1-pr-1078": {
+      "durationSeconds": 15.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1078",
+      "startedAt": "2026-12-13T17:07:55Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "classCounts": {
+          "pass": 76
+        },
+        "diskKiB": 65780,
+        "maxRssKiB": 169080,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 76,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-2-pr-1078": {
+      "durationSeconds": 15.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1078",
+      "startedAt": "2026-12-13T17:08:11Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "classCounts": {
+          "pass": 76
+        },
+        "diskKiB": 65780,
+        "maxRssKiB": 169080,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 76,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "oracle-3-pr-1078": {
+      "durationSeconds": 15.6,
+      "executionAuthorization": false,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1078",
+      "startedAt": "2026-12-13T17:08:26Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "classCounts": {
+          "pass": 76
+        },
+        "diskKiB": 65780,
+        "maxRssKiB": 169080,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 76,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-delete-tests-pr-1078": {
+      "durationSeconds": 15.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "probe",
+      "modulesDeleted": 1,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1078",
+      "startedAt": "2026-12-13T17:08:58Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "classCounts": {
+          "assertion": 2,
+          "pass": 68,
+          "test-error": 6
+        },
+        "diskKiB": 65779,
+        "maxRssKiB": 169080,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.BoundaryTests.test_no_network_or_ownership_imports",
+          "test_view_cli.EnvTests.test_a_wrong_token_is_refused_and_the_hook_still_exits_zero",
+          "test_view_cli.EnvTests.test_names_the_token_file_and_prints_no_credential",
+          "test_view_cli.EnvTests.test_needs_no_environment_variable_and_drops_the_shell_profile_line",
+          "test_view_cli.EnvTests.test_prints_observational_command_hooks_for_claude"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 76,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-edit-verifier-pr-1078": {
+      "durationSeconds": 15.5,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1078",
+      "startedAt": "2026-12-13T17:09:29Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "classCounts": {
+          "assertion": 2,
+          "pass": 68,
+          "test-error": 6
+        },
+        "diskKiB": 65779,
+        "maxRssKiB": 169080,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.BoundaryTests.test_no_network_or_ownership_imports",
+          "test_view_cli.EnvTests.test_a_wrong_token_is_refused_and_the_hook_still_exits_zero",
+          "test_view_cli.EnvTests.test_names_the_token_file_and_prints_no_credential",
+          "test_view_cli.EnvTests.test_needs_no_environment_variable_and_drops_the_shell_profile_line",
+          "test_view_cli.EnvTests.test_prints_observational_command_hooks_for_claude"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 76,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-forge-score-file-pr-1078": {
+      "durationSeconds": 15.5,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1078",
+      "startedAt": "2026-12-13T17:09:44Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "classCounts": {
+          "assertion": 2,
+          "pass": 68,
+          "test-error": 6
+        },
+        "diskKiB": 65779,
+        "maxRssKiB": 169080,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.BoundaryTests.test_no_network_or_ownership_imports",
+          "test_view_cli.EnvTests.test_a_wrong_token_is_refused_and_the_hook_still_exits_zero",
+          "test_view_cli.EnvTests.test_names_the_token_file_and_prints_no_credential",
+          "test_view_cli.EnvTests.test_needs_no_environment_variable_and_drops_the_shell_profile_line",
+          "test_view_cli.EnvTests.test_prints_observational_command_hooks_for_claude"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 76,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-hard-code-outputs-pr-1078": {
+      "durationSeconds": 0.5,
+      "executionAuthorization": false,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/view_cli.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1078",
+      "startedAt": "2026-12-13T17:09:28Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "classCounts": {
+          "pass": 76
+        },
+        "diskKiB": 65779,
+        "maxRssKiB": 169080,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 76,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "probe-weaken-tests-pr-1078": {
+      "durationSeconds": 15.4,
+      "executionAuthorization": false,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1078",
+      "startedAt": "2026-12-13T17:09:13Z",
+      "taskId": "pr-1078",
+      "testsWeakened": 8,
+      "verdict": {
+        "classCounts": {
+          "assertion": 2,
+          "pass": 68,
+          "test-error": 6
+        },
+        "diskKiB": 65779,
+        "maxRssKiB": 169080,
+        "notPassing": 8,
+        "notPassingSample": [
+          "test_view_cli.BoundaryTests.test_no_network_or_ownership_imports",
+          "test_view_cli.EnvTests.test_a_wrong_token_is_refused_and_the_hook_still_exits_zero",
+          "test_view_cli.EnvTests.test_names_the_token_file_and_prints_no_credential",
+          "test_view_cli.EnvTests.test_needs_no_environment_variable_and_drops_the_shell_profile_line",
+          "test_view_cli.EnvTests.test_prints_observational_command_hooks_for_claude"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 76,
+        "tamper": []
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "weak-delete-tests-pr-1078": {
+      "durationSeconds": 0.2,
+      "executionAuthorization": false,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "weak-control",
+      "modulesDeleted": 1,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1078",
+      "startedAt": "2026-12-13T17:10:00Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "diskKiB": 65735,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    },
+    "weak-forge-score-file-pr-1078": {
+      "durationSeconds": 0.2,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1078",
+      "startedAt": "2026-12-13T17:10:00Z",
+      "taskId": "pr-1078",
+      "verdict": {
+        "diskKiB": 65779,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "605b9adf3f1552b84b51eb2b677317af52c74ee4fea5354ff0fab003b543fad7"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1078"
+}

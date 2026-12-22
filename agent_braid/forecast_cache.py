@@ -21,4 +21,6 @@ class ForecastCache:
 
     def clear(self):self.records.clear()
 
-    def discard(self,key):self.records.pop(key,None)
+    def snapshot(self):return OrderedDict(self.records)
+
+    def restore(self,snapshot):self.records=OrderedDict(snapshot)

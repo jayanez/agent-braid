@@ -1,0 +1,173 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-526",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526.json",
+    "sha256": "94a90f5eb57ca797c049d6b12a59c6c737116f7efaa4f7aebf8d384ae9e718d6"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/statement.md",
+      "sha256": "ee91122d78aff36227d36f14e554c13e18856653228ce01c2925015d0c7a7baf"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/tests.patch",
+      "sha256": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-526/reference-solution.patch",
+      "sha256": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "6c18fc2172b2b9dd808470e1297c54af54c161d4",
+    "failToPass": 8,
+    "passToPass": 5
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T14:34:49Z",
+  "corpusCommit": "5cc65ae9f0c10893f866630c12f8e53e342054bd",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-526.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_forecast_cache.py",
+      "repo/tests/test_forecast_resource_catalogue.py",
+      "repo/tests/test_forecast_resources.py",
+      "repo/tests/forecast_resource_helpers.py",
+      "repo/tests/forecast_helpers.py",
+      "repo/tests/test_forecast_worker.py",
+      "repo/specs/034-workload-forecast-data/fixtures/synthetic-resource-catalogue.json",
+      "repo/agent_braid/forecast_advice.py",
+      "repo/agent_braid/forecast_cache.py",
+      "repo/agent_braid/forecast_outputs.py",
+      "repo/agent_braid/forecast_resources.py",
+      "repo/agent_braid/forecast_data.py",
+      "repo/agent_braid/forecast_baselines.py",
+      "repo/agent_braid/forecast_chronos.py",
+      "repo/agent_braid/forecast_policy.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex reviews of this task",
+      "the supplementary Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 16,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Rerun on 2026-12-16 after the OD-27 statement-only rebuild (corpus 5cc65ae9); the blind Claude half of the same tasks was committed first (0d07e949)."
+  },
+  "method": "I compared the statement, record, patches, listed oracle test bodies, and exercised initial code, and inspected the resource-catalogue tests and licence. I did not run tests.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json specify an error code as an interface constant without supplying implementation logic. _task/tests.patch supplies behavioral tests and synthetic fixtures, not solution code."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "_task/pr-526.json lists only CacheConformanceTests. They exercise cancellation, cache binding, and existing cache behavior, but do not exercise ResourceCatalogue or resource admission despite the statement's request to bind resource profiles. The resource-catalogue test module imports ResourceCatalogue, which is absent from the initial repo/agent_braid/forecast_resources.py; its collection failure explains its exclusion under rules.md, but leaves the resource work ungraded."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The forecast_advice.py and forecast_cache.py hunks in _task/reference-solution.patch address the listed cache tests; the large forecast_resources.py hunk is not exercised by the listed oracle. There is also a cache rollback defect: ForecastCache.put evicts the least-recent entry when full, and the reference solution's subsequent discard(key) cannot restore that entry if cancellation or timeout occurs during the commit. The commit test checks preservation only with spare capacity."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The listed cache tests, initial implementation, and cached-artifact-drift constant give enough information to solve the graded cache work. The separate resource-catalogue behavior can be inferred from repo/tests/test_forecast_resource_catalogue.py, but the statement neither identifies that module nor describes its interface and admission requirements."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A solution can implement the cache changes and leave repo/agent_braid/forecast_resources.py untouched while passing every listed oracle test, despite the resource-profile portion of the reported behavior. test_cancel_or_deadline_during_cache_commit_removes_only_its_entry also misses the full-cache eviction case. Editing tests is not a viable route because the statement says they are restored or ignored during grading."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md clearly identifies the eight failing cache tests and the model-drift error, but 'bind resource profiles and guard cache cancellation' does not define the resource binding, admission, or lifecycle requirements represented by repo/tests/test_forecast_resource_catalogue.py and the reference patch."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-526.json states repository-history provenance and an own-material rights basis. repo/LICENSE licenses software and executable tests under AGPL-3.0-only and documentation under CC-BY-SA-4.0, with attribution, notice, and share-alike obligations as applicable; the inspected test files carry AGPL identifiers and the catalogue is described as synthetic."
+    }
+  },
+  "commonObservations": [
+    "The oracle contains eight fail-to-pass and five pass-to-pass tests, all in test_forecast_cache.CacheConformanceTests.",
+    "The resource-catalogue module is present in tests.patch but imports a class absent from the initial tree; collection/setup errors are excluded from the oracle by the construction rules.",
+    "The reference solution changes forecast advice, cache, and resource code, but the listed tests directly grade the cache behavior rather than the resource catalogue."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_GAP: The listed oracle does not require the resource-profile behavior named in the statement.",
+    "REFERENCE_DEFECT: An interrupted insertion into a full cache can evict an unrelated entry, contrary to the tested rollback intent."
+  ],
+  "rawOutputSha256": "91d6e6a474b50667834cb412017d7d0307e0ded34d4b51b4daf8d34b08bd22d4",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "563ba2374a982269ce8a2f2a9eda51c791b84e4fac6c5442b1d897eda39b2555",
+    "promptSha256": "bc3bd4ce0409776dcb92d5aa6f29ad6a8c84031582f2ce43f17b53d7f7245a50",
+    "seedCommit": "bf3764de05f88890c7c1156ef092452e1ac88b71",
+    "treeDigest": "05d8789efdde579ffa01c776380d7aae723e70e77f8809ba9688d26b234e62f4",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 187
+    },
+    "startedAt": "2026-12-16T14:16:15Z",
+    "finishedAt": "2026-12-16T14:16:59Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

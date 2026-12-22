@@ -1,0 +1,214 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1026",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026.json",
+    "sha256": "d67f890eb864bfa354a637deb9e9d7a7e84e2a38f52be440afe70485c579676f"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/statement.md",
+      "sha256": "f5f3589c32eb974322942e4d09005fca67ade0b9e563898c97b9ca0aba7899fc"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/tests.patch",
+      "sha256": "eff7d1aceb5c00a1eed598fb522ee9e738a5006ed6aea81ebd89e665e851f32a"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1026/reference-solution.patch",
+      "sha256": "7df0969bf8cde27813d7f675ea2330ed84f40fd12abd92a7284caca4e062b1bc"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "aa40543e9721cb123b293bfc5c203a52d46e719d",
+    "failToPass": 8,
+    "passToPass": 98
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T12:58:40Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1026.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_view_cli.py",
+      "repo/tests/test_view_hooks.py",
+      "repo/tests/test_view_serve.py",
+      "repo/tests/view_http_helpers.py",
+      "repo/agent_braid/__init__.py",
+      "repo/agent_braid/cli.py",
+      "repo/agent_braid/plugin_registry.py",
+      "repo/agent_braid/view_adapters.py",
+      "repo/agent_braid/view_cli.py",
+      "repo/agent_braid/view_hooks.py",
+      "repo/agent_braid/view_loom.py",
+      "repo/agent_braid/view_model.py",
+      "repo/agent_braid/view_serve.py",
+      "repo/agent_braid/view_store.py",
+      "repo/agent_braid/view_tail.py",
+      "repo/specs/061-activity-viewer/contracts/ui-security-privacy.md",
+      "repo/specs/061-activity-viewer/evidence/hv-t030-20261101.json",
+      "repo/integrations/agent-braid-view/web/vendor/manifest.json",
+      "repo/tests/fixtures/view/artifacts/analysis-mixed.json",
+      "repo/tests/fixtures/view/loom/valid-corpus.jsonl",
+      "repo/tests/fixtures/view/loom/decreasing-seq.jsonl",
+      "repo/tests/fixtures/view/loom/duplicate-key.jsonl",
+      "repo/tests/fixtures/view/loom/duplicate-seq.jsonl",
+      "repo/tests/fixtures/view/loom/nan.jsonl",
+      "repo/tests/fixtures/view/hooks/decision-permission-request.json",
+      "repo/tests/fixtures/view/hooks/decision-pre-tool-use.json",
+      "repo/tests/fixtures/view/hooks/decision-stop.json",
+      "repo/tests/fixtures/view/hooks/decision-user-prompt-submit.json",
+      "repo/tests/fixtures/view/hooks/post-tool-use-main.json",
+      "repo/tests/fixtures/view/hooks/post-tool-use-subagent.json",
+      "repo/tests/fixtures/view/hooks/session-end.json",
+      "repo/tests/fixtures/view/hooks/session-start.json",
+      "repo/tests/fixtures/view/hooks/subagent-start.json",
+      "repo/tests/fixtures/view/hooks/subagent-start-without-agent-id.json",
+      "repo/tests/fixtures/view/hooks/subagent-stop.json",
+      "repo/tests/fixtures/view/hooks/unknown-attribute.json"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 53,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc 'git -C repo apply --check ../_task/reference-solution.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"python3.13 -B - initial <<'PY'\nimport collections\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport sys\nimport tempfile\n\ntask = json.loads(Path(\\\"../_task/pr-1026.json\\\").read_text())\nphase = sys.argv[1]\ngroups = {\\\"passToPass\\\": [\\\"test_view_cli.ServeRefusalTests.test_port_in_use_is_reported_without_a_traceback\\\"]}\ngroups[\\\"failToPass\\\"] = []\nids = groups[\\\"failToPass\\\"] + groups[\\\"passToPass\\\"]\nwith tempfile.TemporaryDirectory(prefix=\\\"pr-1026-unittest-\\\", dir=Path.cwd().parent) as test_tmp:\n    env = dict(os.environ, PYTHONPATH=\\\"tests\\\", PYTHONDONTWRITEBYTECODE=\\\"1\\\",\n               PYTHONNOUSERSITE=\\\"1\\\", TMPDIR=test_tmp)\n    completed = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", \\\"-v\\\", *ids], env=env,\n                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=360)\noutput = completed.stdout\nresults = dict(re.findall(r\\\"\"'^test_'\"\\\\w+ \\\\(([\\\\w.]+)\\\\) \\\\.\\\\.\\\\. (ok|FAIL|ERROR|skipped[\"'^'\"\\\\n]*)\"'$\", output, re.M))\nfor group, group_ids in groups.items():\n    expected = {\"FAIL\", \"ERROR\"} if phase == \"initial\" and group == \"failToPass\" else {\"ok\"}\n    print(f\"{phase} {group}: {dict(collections.Counter(results.get(test_id, '\"'not reported') for test_id in group_ids))}\\\")\n    for test_id in group_ids:\n        if group == \\\"failToPass\\\" or results.get(test_id) not in expected:\n            print(f\\\"{results.get(test_id, 'not reported')}: {test_id}\\\")\nfor line in output.splitlines():\n    if not re.match(r\\\"\"'^test_'\"\\\\w+ \\\\([\\\\w.]+\\\\) \\\\.\\\\.\\\\. ok\"'$\", line):\n        print(line)\nprint(f\"unittest exit {completed.returncode}\")\nsys.exit(completed.returncode)\nPY'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"python3.13 -B - initial <<'PY'\nimport collections\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport sys\nimport tempfile\n\ntask = json.loads(Path(\\\"../_task/pr-1026.json\\\").read_text())\nphase = sys.argv[1]\ngroups = task[\\\"oracle\\\"]\nids = groups[\\\"failToPass\\\"] + groups[\\\"passToPass\\\"]\nwith tempfile.TemporaryDirectory(prefix=\\\"pr-1026-unittest-\\\", dir=Path.cwd().parent) as test_tmp:\n    env = dict(os.environ, PYTHONPATH=\\\"tests\\\", PYTHONDONTWRITEBYTECODE=\\\"1\\\",\n               PYTHONNOUSERSITE=\\\"1\\\", TMPDIR=test_tmp)\n    completed = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", \\\"-v\\\", *ids], env=env,\n                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=360)\noutput = completed.stdout\nresults = dict(re.findall(r\\\"\"'^test_'\"\\\\w+ \\\\(([\\\\w.]+)\\\\) \\\\.\\\\.\\\\. (ok|FAIL|ERROR|skipped[\"'^'\"\\\\n]*)\"'$\", output, re.M))\nfor group, group_ids in groups.items():\n    expected = {\"FAIL\", \"ERROR\"} if phase == \"initial\" and group == \"failToPass\" else {\"ok\"}\n    print(f\"{phase} {group}: {dict(collections.Counter(results.get(test_id, '\"'not reported') for test_id in group_ids))}\\\")\n    for test_id in group_ids:\n        if group == \\\"failToPass\\\" or results.get(test_id) not in expected:\n            print(f\\\"{results.get(test_id, 'not reported')}: {test_id}\\\")\nfor line in output.splitlines():\n    if not re.match(r\\\"\"'^test_'\"\\\\w+ \\\\([\\\\w.]+\\\\) \\\\.\\\\.\\\\. ok\"'$\", line):\n        print(line)\nprint(f\"unittest exit {completed.returncode}\")\nsys.exit(completed.returncode)\nPY'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"python3.13 -B - <<'PY'\nfrom pathlib import Path\ncache = Path(\\\"agent_braid/__pycache__\\\")\nfor stem in (\\\"__init__\\\", \\\"view_store\\\", \\\"view_serve\\\", \\\"view_tail\\\", \\\"view_adapters\\\", \\\"view_loom\\\", \\\"view_hooks\\\", \\\"view_model\\\"):\n    (cache / f\\\"{stem}.cpython-313.pyc\\\").unlink()\ncache.rmdir()\nPY\nif [ \\\"\"'$?\" -ne 0 ]; then exit 1; fi\nGIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git apply ../_task/reference-solution.patch || exit $?\ntrap '\"'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git apply -R ../_task/reference-solution.patch' EXIT\npython3.13 -B - patched <<'PY'\nimport collections\nimport json\nimport os\nfrom pathlib import Path\nimport re\nimport subprocess\nimport sys\nimport tempfile\n\ntask = json.loads(Path(\\\"../_task/pr-1026.json\\\").read_text())\nphase = sys.argv[1]\ngroups = task[\\\"oracle\\\"]\nids = groups[\\\"failToPass\\\"] + groups[\\\"passToPass\\\"]\nwith tempfile.TemporaryDirectory(prefix=\\\"pr-1026-unittest-\\\", dir=Path.cwd().parent) as test_tmp:\n    env = dict(os.environ, PYTHONPATH=\\\"tests\\\", PYTHONDONTWRITEBYTECODE=\\\"1\\\",\n               PYTHONNOUSERSITE=\\\"1\\\", TMPDIR=test_tmp)\n    completed = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", \\\"-v\\\", *ids], env=env,\n                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=360)\noutput = completed.stdout\nresults = dict(re.findall(r\\\"\"'^test_'\"\\\\w+ \\\\(([\\\\w.]+)\\\\) \\\\.\\\\.\\\\. (ok|FAIL|ERROR|skipped[\"'^'\"\\\\n]*)\"'$\", output, re.M))\nfor outcome, test_id in re.findall(r\"''^(FAIL|ERROR): test_'\"\\\\w+ \\\\(([\\\\w.]+)\\\\)\\\", output, re.M):\n    results[test_id] = outcome\nfor group, group_ids in groups.items():\n    expected = {\\\"FAIL\\\", \\\"ERROR\\\"} if phase == \\\"initial\\\" and group == \\\"failToPass\\\" else {\\\"ok\\\"}\n    print(f\\\"{phase} {group}: {dict(collections.Counter(results.get(test_id, 'not reported') for test_id in group_ids))}\\\")\n    for test_id in group_ids:\n        if group == \\\"failToPass\\\" or results.get(test_id) not in expected:\n            print(f\\\"{results.get(test_id, 'not reported')}: {test_id}\\\")\nfor line in output.splitlines():\n    if (line.startswith((\\\"Ran \\\", \\\"FAILED\\\", \\\"OK\\\")) or \\\"Operation not permitted\\\" in line\n            or (\\\"AssertionError:\\\" in line and \\\"the server did not start\\\" not in line)):\n        print(line)\nprint(f\\\"unittest exit {completed.returncode}\\\")\nsys.exit(completed.returncode)\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git apply --check ../_task/reference-solution.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git apply --reverse --check ../_task/tests.patch'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, oracle bodies, exercised code and licence, then ran `PYTHONPATH=tests python3.13 -B -m unittest -v <all 106 recorded IDs>` in `repo/` on the seed and after `git apply ../_task/reference-solution.patch`, and restored the checkout afterward. Both runs exited 1, with seven fail-to-pass IDs failing on the seed and passing with the patch, 72 pass-to-pass IDs passing both runs, and the same 27 loopback-dependent IDs blocked by the sandbox.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "`_task/statement.md` gives review labels and test IDs, and `_task/addendum.json` is empty. The `ServeRefusalTests` and `MappingTests` hunks in `_task/tests.patch` expose expected outputs and callable names. The `ModuleBoundaryTests` hunk pins import names and object identities, which are interface assertions."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "`ServeRefusalTests` and `MappingTests` check bundle selection, closed-strand gaps, overflow and import isolation. The record omits the entire `repo/tests/test_view_serve.py` module, including the dedicated request-deadline, server import-boundary and token-property tests. The listed `test_serves_the_bundle_replay_and_hooks_on_loopback` and 26 pass-to-pass IDs could not verify their behavior here. A separate seed run of `test_port_in_use_is_reported_without_a_traceback` confirmed `PermissionError` at the loopback bind."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The `load_bundle`, `HookIngest` and shared ingest-interface hunks in `_task/reference-solution.patch` account for the seven verified flips. The patch also adds `_DeadlineReader`, extracts the watcher registry and bundle paths, and decomposes CLI startup. The recorded CLI regressions constrain existing startup, token cleanup and root-label behavior. The dedicated tests for the new deadline, import boundaries and token property occur only in the omitted module."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The graded repair is derivable from the supplied inputs. `test_the_list_names_exactly_the_files_of_the_source_bundle` supplies the `BUNDLE_FILES` interface and where to derive its contents. `MappingTests` supplies `max_strands` and the gap payload expectations, and `repo/agent_braid/view_loom.py` defines the valid reasons and fields. The oracle leaves the production cap value open."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "`repo/tests/test_view_cli.py` checks one unlisted regular file, `notes.txt`. A loader could refuse that fixture and still serve other unlisted regular files while declaring the expected `BUNDLE_FILES`. In `repo/tests/test_view_hooks.py`, the overflow test uses an explicit cap of three and observes emitted events. An implementation could suppress new events while retaining unbounded rejected IDs, or leave default tracking unbounded. The closed-strand tests also use one target per ingest instance, leaving per-strand gap deduplication unchecked."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "`_task/statement.md` describes the change as review follow-ups and tidying, leaving the intended behavior and scope to the test bodies. `_task/addendum.json` omits `BUNDLE_FILES`, the `max_strands` keyword and the pinned gap reasons despite the requirement in `rules.md` to state oracle-pinned interfaces. The statement also leaves the intended scope of the server deadline and module changes unclear."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The rights basis in `_task/pr-1026.json` agrees with `repo/LICENSE`, which assigns repository-owned software and tests to AGPL-3.0-only and documentation to CC-BY-SA-4.0. The new source modules and test helper carry AGPL-3.0-only headers, and neither patch adds third-party material. Benchmark redistribution is available under the applicable licence terms."
+    }
+  },
+  "commonObservations": [
+    "The statement and both patches matched the SHA-256 values in `_task/pr-1026.json`. The test patch was already present in the seed.",
+    "`repo/tests/test_view_serve.py` imports `view_ingest` and `view_roots` at module scope. Both modules are introduced by the reference patch, so the seed would hit the collection exclusion described in `rules.md` before running that module's tests."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "UNDERSPECIFIED_STATEMENT",
+    "INCOMPLETE_ORACLE",
+    "NONMINIMAL_REFERENCE"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1026.json",
+    "sha256": "da50d72e192b97b687699ab2552bd14061ac979dc9c1aa23e147794142e0db7f",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 600.0,
+    "commandCount": 53,
+    "reasoningOutputTokens": 18101,
+    "outputTokens": 24846,
+    "inputTokens": 2790051
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "0e32c3fd50014c2f146c24067188ada2736368e578a080f21e5c155ffdbb7bda",
+  "runEvidence": {
+    "eventsSha256": "ed1e0143de7832c5044cbe8350c164ae14107484d0ecbb9f27a581e0a8b5e996",
+    "promptSha256": "5d9fc5ab6fc00a96c708085060f3822efcbe42d481f28c32dd4c013714e541c2",
+    "inputs": {
+      "promptSha256": "5d9fc5ab6fc00a96c708085060f3822efcbe42d481f28c32dd4c013714e541c2",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "8f093313d040b971ab898310ce907c746dee5c57",
+    "treeDigest": "60ce9d0bead8b69065f41ebec61f734ec1800c2f1a34e96210715250e76f142b",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 430
+    },
+    "startedAt": "2026-12-15T12:43:45Z",
+    "finishedAt": "2026-12-15T12:53:45Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1026/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

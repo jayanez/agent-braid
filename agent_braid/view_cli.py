@@ -12,6 +12,9 @@
   planned and start nothing.
 * `validate FILE` checks a recorded loom stream (v0.1 or v0.2), reports how many events of each
   contract version it read and writes nothing.
+* `export --from FILE --to PATH` writes a redacted copy of a valid replay to a new private file outside
+  repositories, omitting effort events (T021, `view_export`). An invalid replay or a refused destination
+  creates nothing.
 * `env --host claude` prints observational command hook settings for the user to merge into user-level
   Claude Code settings. It writes nothing and contains no credential: each hook runs a short command
   that reads the token from its owner-only file at every call, so no environment variable is needed and
@@ -87,7 +90,7 @@ def _printed_port(text: str) -> int:
 
 
 def add_parser(subparsers: Any) -> None:
-    parser = subparsers.add_parser("view", help="read-only activity viewer: serve, validate, env")
+    parser = subparsers.add_parser("view", help="read-only activity viewer: serve, validate, export, env")
     commands = parser.add_subparsers(dest="view_command", required=True)
     serve = commands.add_parser("serve", help="serve the viewer on loopback")
     serve.add_argument("--replay", type=Path, metavar="FILE", help="a recorded loom JSONL stream to load")
@@ -109,6 +112,11 @@ def add_parser(subparsers: Any) -> None:
     opener.add_argument("--runtime-dir", type=Path, metavar="DIR", help="as for `serve`")
     validate = commands.add_parser("validate", help="check a recorded loom stream")
     validate.add_argument("file", type=Path)
+    export = commands.add_parser("export", help="write a redacted copy of a replay to a new private file")
+    export.add_argument("--from", dest="source", type=Path, required=True, metavar="FILE",
+                        help="an existing recorded or replay loom stream")
+    export.add_argument("--to", dest="destination", type=Path, required=True, metavar="PATH",
+                        help="a new file in a private directory outside every Git repository")
     env = commands.add_parser("env", help="print host configuration; writes nothing")
     env.add_argument("--host", type=host_registry.input_type("viewer-hosts"), choices=HOSTS, required=True)
     env.add_argument("--port", type=_printed_port, help="the port printed by `view serve` (default: a placeholder)")
@@ -238,6 +246,8 @@ def run(args: argparse.Namespace, *, on_ready: Callable[[Any], None] | None = No
             return _serve(args, on_ready)
         if args.view_command == "validate":
             return _validate(args)
+        if args.view_command == "export":
+            return _export(args)
         if args.view_command == "open":
             return _open_link(args)
         return _env(args)
@@ -426,6 +436,24 @@ def _validate(args: argparse.Namespace) -> int:
     versions = Counter(event["schemaVersion"] for event in events)
     read = ", ".join(f"{version}: {versions[version]}" for version in SCHEMA_VERSIONS if versions[version])
     print(f"ok: {len(events)} events ({read or 'none'})")
+    return 0
+
+
+# -- export (T021) ------------------------------------------------------------------------------
+
+def _export(args: argparse.Namespace) -> int:
+    from .view_export import ExportError, InvalidReplay, export_replay
+    from .view_serve import ServeError, read_replay_file
+    try:
+        data = read_replay_file(args.source)
+    except ServeError as exc:
+        raise CliError(f"view export: {exc.detail}") from exc
+    try:
+        result = export_replay(data, args.destination)
+    except ExportError as exc:
+        raise CliError(f"view export: refused: {exc}", 1 if isinstance(exc, InvalidReplay) else 2) from exc
+    print(f"exported {result['events']} events to {result['destination']} "
+          f"(omitted {result['omittedEffortEvents']} effort events; absolute paths replaced)")
     return 0
 
 

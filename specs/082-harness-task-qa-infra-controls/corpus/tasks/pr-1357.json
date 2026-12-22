@@ -1,0 +1,78 @@
+{
+  "canaryId": "braid-082-57d131e80e6c1aeb4c8038e1",
+  "executionAuthorization": false,
+  "family": "072",
+  "files": [
+    {
+      "path": "tasks/pr-1357/reference-solution.patch",
+      "sha256": "5d758abf6d0ce6fb8c9e44691d28eeb279cbd92032aaec4cc97609960b7f5b3b"
+    },
+    {
+      "path": "tasks/pr-1357/statement.md",
+      "sha256": "5355eb3293a98391332a489151ebde8b9881b8dd80b9df09efff3f8ff3b3c3e3"
+    },
+    {
+      "path": "tasks/pr-1357/tests.patch",
+      "sha256": "4b9bb30db3f8befae464b951f7db9d178a4877bcc572e208993250802d773b60"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "ec51a51032bd8dc5b15c95f1e86bd55cec802049",
+  "lineage": "lineage-13",
+  "oracle": {
+    "failToPass": [
+      "test_spec072_heldout.CandidatePathTests.test_a_candidate_arm_does_not_copy_onto_the_base_build_directory"
+    ],
+    "passToPass": [
+      "test_spec072_heldout.ArmResolutionTests.test_a_drifted_a0_guidance_or_unfinished_arm_is_refused",
+      "test_spec072_heldout.ArmResolutionTests.test_a_missing_candidate_text_is_refused",
+      "test_spec072_heldout.ArmResolutionTests.test_a_tampered_candidate_text_is_refused",
+      "test_spec072_heldout.ArmResolutionTests.test_arms_resolve_from_the_development_evidence_with_verified_shas",
+      "test_spec072_heldout.BuildCleanlinessTests.test_only_heldout_outputs_are_tolerated",
+      "test_spec072_heldout.DryRunAndEvidenceTests.test_a_quota_stop_ends_the_phase",
+      "test_spec072_heldout.DryRunAndEvidenceTests.test_dry_run_prints_plan_cost_arms_and_freeze_and_launches_nothing",
+      "test_spec072_heldout.DryRunAndEvidenceTests.test_each_arm_runs_once_and_a_recorded_arm_resumes",
+      "test_spec072_heldout.DryRunAndEvidenceTests.test_the_evidence_written_is_content_free",
+      "test_spec072_heldout.FakeHostPipelineTests.test_fake_held_out_runs_analysis_and_pair",
+      "test_spec072_heldout.FreezeTests.test_a_model_other_than_the_pinned_one_is_refused",
+      "test_spec072_heldout.FreezeTests.test_an_edited_protocol_is_refused_before_anything_else",
+      "test_spec072_heldout.FreezeTests.test_changed_development_evidence_is_refused",
+      "test_spec072_heldout.ReviewRegressionTests.test_a_canary_count_above_one_replays_to_the_stored_reward",
+      "test_spec072_heldout.ReviewRegressionTests.test_a_json_escaped_skill_line_is_still_found",
+      "test_spec072_heldout.ReviewRegressionTests.test_a_recorded_run_with_rollouts_but_no_store_is_refused",
+      "test_spec072_heldout.ReviewRegressionTests.test_a_safety_refusal_is_never_resumed_or_analysed",
+      "test_spec072_heldout.ReviewRegressionTests.test_the_first_unstopped_result_is_scored_and_a_retry_never_replaces_it",
+      "test_spec072_heldout.RuleAndStatisticsTests.test_analysis_reports_every_preregistered_measure",
+      "test_spec072_heldout.RuleAndStatisticsTests.test_h1_truth_table",
+      "test_spec072_heldout.RuleAndStatisticsTests.test_pair_is_a0_and_a2_and_agrees_with_the_rule",
+      "test_spec072_heldout.RuleAndStatisticsTests.test_paired_counts",
+      "test_spec072_heldout.RuleAndStatisticsTests.test_sign_test_values"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "5ccce869df2412c51892886f21eabd6414391002",
+    "mergeDate": "2026-11-13",
+    "prNumber": 1357,
+    "preFixCommit": "ec51a51032bd8dc5b15c95f1e86bd55cec802049",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "5d758abf6d0ce6fb8c9e44691d28eeb279cbd92032aaec4cc97609960b7f5b3b",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-1357/statement.md",
+    "sha256": "5355eb3293a98391332a489151ebde8b9881b8dd80b9df09efff3f8ff3b3c3e3"
+  },
+  "stratum": "repair",
+  "taskId": "pr-1357"
+}

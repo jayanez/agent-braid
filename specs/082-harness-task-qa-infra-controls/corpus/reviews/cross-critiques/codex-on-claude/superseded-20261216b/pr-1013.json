@@ -1,0 +1,124 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1013",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1013.json",
+    "sha256": "f26a1f496a1acf06b30b11c2904573cf78639bc6c8004f3133f333b1a8057c7f"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1013.json",
+    "sha256": "55f24b12879d1982e6af640aa39251b728bbd237851ae513f8e69032b73a8051"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the reference solution, and tests.patch contains two test files and no documentation.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:1-21 contains no reference code; _task/tests.patch:1-88 changes only tests/test_view_serve.py and tests/test_view_tail.py."
+    },
+    {
+      "claim": "The statement gives the commit title and test IDs only.",
+      "classification": "false",
+      "evidence": "_task/statement.md:6-9 also lists reported behaviours, including REQ-013 text and pre-PR review findings."
+    },
+    {
+      "claim": "The oracle checks the per-port cookie prefix, simultaneous viewer sessions, wrong-cookie rejection, expected traversal order, and capped selection with one gap.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:9-38, 51-60, and 68-84 contain these assertions. _task/pr-1013.json lists these five fail-to-pass IDs and 130 pass-to-pass IDs."
+    },
+    {
+      "claim": "The oracle tests the stated behaviour sufficiently for acceptance.",
+      "classification": "policy",
+      "evidence": "The principal runtime behaviours are checked, but _task/statement.md:8-9 also names REQ-013 text and pre-PR review findings without an oracle for those broader statements. OD-13 in policy.md:3-7 makes ungraded reference hunks descriptive rather than an independent rejection reason; it does not establish that every stated-behaviour gap is immaterial."
+    },
+    {
+      "claim": "The reference solution is small and implements the tested cookie and traversal changes, with documentation comments alongside the executable changes.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch:5-39 changes cookie naming, initialization, authorization, and issuance; lines 47-74 add documentation and change traversal stack order."
+    },
+    {
+      "claim": "The reference solution is minimal and correct without qualification.",
+      "classification": "policy",
+      "evidence": "The tests establish a limited ordering example, not general chronological ordering. repo/agent_braid/view_tail.py:175-178 processes roots in order and lines 205-206 bound the directory sample before sorting; _task/reference-solution.patch:60-65 acknowledges the entry-budget limitation. Whether these limits affect acceptance depends on the bar."
+    },
+    {
+      "claim": "The failing tests expose the cookie_name attribute, braid_view_<port> form, and expected traversal order, so no hidden constant from the reference is needed.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:9-10, 18, and 51-60 expose those details."
+    },
+    {
+      "claim": "Hard-coding is not practical because the port is OS-assigned and the cap test builds four reports at runtime.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:68-83 uses four fixed timestamp strings and fixed report-name patterns. Runtime fixture creation does not prevent an implementation from specializing to those values or shapes; an assigned port can also be incorporated into an otherwise specialized implementation."
+    },
+    {
+      "claim": "REQ-013 text refers to a documentation change dropped from the task patches.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:8 names REQ-013 text; repo/specs/061-activity-viewer/closure-packet-vis1a.md:89-91 identifies a proposed spec amendment. Neither _task/tests.patch nor _task/reference-solution.patch includes that amendment; rules.md:29-33 describes dropping documentation from both patches."
+    },
+    {
+      "claim": "The pre-PR review has no visible content.",
+      "classification": "false",
+      "evidence": "repo/specs/061-activity-viewer/closure-packet-vis1a.md:76-91 lists review findings, including the two runtime defects and the REQ-013/SC-013 discrepancy."
+    },
+    {
+      "claim": "The vague REQ-013 and pre-PR review references are harmless noise and the statement form is not a task defect.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:8-11 states both broader items but directs the agent to pass the listed tests. The closure packet identifies several findings, so the wording leaves scope uncertain; the weight of that ambiguity depends on the acceptance bar."
+    },
+    {
+      "claim": "The task is from this repository's own history, and the patches add no third-party material.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1013.json records repository-history provenance and the rights basis; the patches change only repository source and tests. repo/LICENSE:9-20 and 61-64 describes the applicable license split."
+    },
+    {
+      "claim": "The scratch run reproduced all five fail-to-pass and 130 pass-to-pass outcomes, with one additional collected ID.",
+      "classification": "unverifiable",
+      "evidence": "The review reports its own scratch execution, but its per-test results are not present in the supplied files. This cross-critique did not execute the tests."
+    },
+    {
+      "claim": "Five tests were added by the patch.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:24 and 68 add two test methods; lines 9-18 modify two existing tests and lines 51-60 rename and modify another. Five is the number of fail-to-pass IDs, not newly added methods."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The runtime oracle is substantive and the ungraded documentation is not by itself a rejection reason under policy.md:3-7. However, rules.md:42-44 requires statement interface details when an oracle pins a constant, and _task/statement.md omits the braid_view_<port> form that _task/tests.patch:18 requires."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a scratch run with all 135 listed oracle outcomes matching and one additional collected ID; that execution result was not independently verified in this cross-critique."
+  ],
+  "recommendedDisposition": "reject",
+  "reasons": [
+    "MISSING_INTERFACE_DETAILS: rules.md requires the statement to include required interface details when the oracle pins a constant. The cookie-name form is pinned by _task/tests.patch:18 but absent from the statement and addendum, even though it is visible in the tests.",
+    "The REQ-013 and broader review-scope gaps remain relevant observations, but the ungraded documentation hunks alone are not a rejection reason under OD-13."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/pr-1013.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/view_tail.py",
+    "repo/agent_braid/view_serve.py",
+    "repo/specs/061-activity-viewer/closure-packet-vis1a.md",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T22:57:06Z",
+  "rawOutputSha256": "21c324c15b4b51724721058a9595f2b1da1792db95637acd4bdcbca9aa30557c",
+  "executionAuthorization": false
+}

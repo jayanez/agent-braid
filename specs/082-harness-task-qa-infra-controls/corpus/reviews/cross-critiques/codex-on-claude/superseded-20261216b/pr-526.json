@@ -1,0 +1,128 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-526",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json",
+    "sha256": "a9bbeab4721302a05301ea7f9f991074a309069c35c54557fb4f1930ff0f3c69"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
+    "sha256": "3f0ba47566a3278a372f00d6c1d1329c48111a1dce7369a682edad7be6703165"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution, and the synthetic fixture is an allowed test-patch path.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives a broad behavior and test IDs, not reference code. _task/tests.patch:1 adds a synthetic fixture under a fixtures directory, a permitted path under rules.md."
+    },
+    {
+      "claim": "The eight fail-to-pass tests cover cancellation or deadlines around cache access and commit, post-backend cancellation, and rejection of misbound or relabelled cached packets.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-526.json lists the eight IDs; their assertions appear in _task/tests.patch:220-289 and :317-356. Cancellation and deadlines are not both tested at every hook: the post-backend and cache-hit read tests specifically trigger cancellation."
+    },
+    {
+      "claim": "The five pass-to-pass cache tests provide a thin regression guard.",
+      "classification": "policy",
+      "evidence": "_task/pr-526.json lists five pass-to-pass IDs, with assertions in _task/tests.patch:147-219 and :291-315. Whether that breadth is sufficient is a judgment against the acceptance bar."
+    },
+    {
+      "claim": "All 16 ResourceCatalogueTests are excluded because the initially missing ResourceCatalogue prevents module import.",
+      "classification": "false",
+      "evidence": "The exclusion is supported: _task/tests.patch:369 imports ResourceCatalogue, which is absent from repo/agent_braid/forecast_resources.py:1-23, and rules.md excludes whole-module import errors. But _task/tests.patch:388-553 contains 15 ResourceCatalogueTests, not 16."
+    },
+    {
+      "claim": "The resource-catalogue portion of the reference is not exercised by an oracle test.",
+      "classification": "verified-true",
+      "evidence": "All 13 oracle IDs in _task/pr-526.json are cache tests. The catalogue module cannot import initially, and the cache test at _task/tests.patch:147-189 changes a fixture-derived digest without invoking ResourceCatalogue. The resource implementation appears in _task/reference-solution.patch:69 onward."
+    },
+    {
+      "claim": "The reference solution is correct for the oracle.",
+      "classification": "unverifiable",
+      "evidence": "The patch statically addresses the tested cache hooks in _task/reference-solution.patch:14-68, but this critique did not execute the oracle. Claude's reported scratch-tree results are not independently available here."
+    },
+    {
+      "claim": "The cache task is solvable from the statement and tests.",
+      "classification": "policy",
+      "evidence": "_task/statement.md names the failing tests, and _task/tests.patch:220-356 supplies concrete inputs and expected results. Whether this provides sufficient direction for the whole stated task depends on the bar for the ungraded resource-profile behavior."
+    },
+    {
+      "claim": "A single early cancellation check cannot satisfy the post-backend and commit-time tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:245-256 sets cancellation after the backend result, while :317-336 interrupts during cache put and expects the inserted entry removed."
+    },
+    {
+      "claim": "The ungraded resource-profile wording may cause an agent to do work that does not change its score.",
+      "classification": "policy",
+      "evidence": "_task/statement.md reports resource-profile binding, while the oracle IDs in _task/pr-526.json cover only cache tests. OD-13 in policy.md makes ungraded reference hunks descriptive and not a rejection reason by themselves."
+    },
+    {
+      "claim": "The task has an acceptable rights basis and adds no third-party material.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-526.json asserts repository ownership and no third-party additions; repo/LICENSE:9-29 states the software and documentation license split, and the patch labels the fixture synthetic. Those materials do not independently establish the provenance of every addition."
+    },
+    {
+      "claim": "The patches contain only permitted test or fixture paths and code paths, with no documentation, specification narrative, or evidence narrative.",
+      "classification": "verified-true",
+      "evidence": "The diff headers in _task/tests.patch:1, :68, :100 and :358 name a fixture and test paths. _task/reference-solution.patch:1, :59 and :69 names three agent_braid Python files."
+    },
+    {
+      "claim": "Errors raised in a test's own frame for missing names, keys, or keywords are excluded from fail-to-pass.",
+      "classification": "false",
+      "evidence": "rules.md explicitly includes exceptions in a test's own code, such as a missing name the fix adds, when the test passes after the reference solution. It excludes whole-module import or setUp errors."
+    },
+    {
+      "claim": "Several tasks lose direct behavior tests or whole pass-to-pass modules under the observed classification.",
+      "classification": "unverifiable",
+      "evidence": "The supplied material establishes the module-import gap for pr-526, but contains no evidence sufficient to verify the broader claim across several tasks."
+    },
+    {
+      "claim": "The statement's count of tests that pass now is the pass-to-pass count, not necessarily every test passing initially.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md says five tests pass now, and _task/pr-526.json lists five pass-to-pass IDs. rules.md defines that list as tests passing in both states, so it need not include every initially passing test."
+    },
+    {
+      "claim": "The task should be accepted despite the ungraded resource-catalogue behavior.",
+      "classification": "policy",
+      "evidence": "The cache oracle covers the listed outcomes, and policy.md OD-13 and OD-12a make ungraded hunks and a module lost to import failure descriptive gaps rather than rejection reasons by themselves. Acceptance is a judgment applying that bar."
+    },
+    {
+      "claim": "The patch adds 28 tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:147-356 defines 13 cache test methods and :388-553 defines 15 resource-catalogue test methods."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude explicitly counted 28 added test methods; the Codex review did not report the total."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The eight fail-to-pass cache tests specify meaningful cancellation and binding outcomes, and five pass-to-pass tests provide regression coverage.",
+    "The resource-catalogue behavior is a material recorded oracle gap. Under OD-13 and OD-12a, that gap alone does not justify rejection.",
+    "The earlier Codex rejection reasons RESOURCE_BEHAVIOR_NOT_ORACLED and RESOURCE_REQUIREMENTS_UNSPECIFIED rely on the ungraded resource work. The supplied owner rulings support recording that gap rather than rejecting the task on that basis."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-526.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/forecast_resources.py",
+    "repo/agent_braid/forecast_cache.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:04:03Z",
+  "rawOutputSha256": "8ac84b651e71feef13daa50fea0fb539fd9ae5389580946bdf1cd1b6b853c851",
+  "executionAuthorization": false
+}

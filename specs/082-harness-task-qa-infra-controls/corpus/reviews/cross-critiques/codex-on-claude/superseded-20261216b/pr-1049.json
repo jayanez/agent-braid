@@ -1,0 +1,132 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1049",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1049.json",
+    "sha256": "c167993fc2f2371ddee713eae1c2b64fe67416ccdf84b3dad9483e241595be08"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1049.json",
+    "sha256": "8c41a0d98f6cdb2e696dfd54c1ca341433ed3e7dedd716c34c04c80ab4c135b4"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md gives a headline and test IDs, but no reference implementation. The exact profile rules appear in test assertions in _task/tests.patch."
+    },
+    {
+      "claim": "The allow-list, accounting race, and self-check exit codes each have fail-to-pass coverage.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1049.json lists PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider, three PidInfoTests, and self-check exit-code tests; their assertions are in _task/tests.patch."
+    },
+    {
+      "claim": "The accounting-refusal record test needs a real macOS run.",
+      "classification": "false",
+      "evidence": "_task/tests.patch adds SupervisedRunTests.test_accounting_refusal_records_two_integers using host() and a mocked _resident_bytes. repo/tests/test_harness_containment_macos.py:43-45 and :128-169 show that host facts and sandbox-exec are replaced by test doubles. The test does require a suitable execution environment, including a non-root UID, but is not guarded as macOS-only."
+    },
+    {
+      "claim": "The accounting-refusal record test is outside the oracle, leaving backend accounting-field propagation ungraded while the driver's filter is tested.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch adds the accounting-refusal test and the driver filtering test. _task/pr-1049.json lists the latter but not the former; _task/reference-solution.patch adds accountingErrno and accountingFlavor propagation in _spawn."
+    },
+    {
+      "claim": "The reference solution changes only the containment backend and attempt driver and reproduces the oracle.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch changes only agent_braid/harness_containment_macos.py and scripts/har_t009_attempt.py. Claude reports a successful scratch run, but its per-test results are not available here and this read-only cross-critique did not run tests."
+    },
+    {
+      "claim": "The task is solvable from the statement, patched tests, and initial source without the reference patch.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch exposes the expected profile literals, evidence keys, and process outcomes; repo/agent_braid/harness_containment_macos.py:487-489 already defines the proc flavors and task-info size. Whether inference from tests is sufficient for the task's solvability bar is a judgment."
+    },
+    {
+      "claim": "_SZOMB is compared only with itself, so its value is free on the grading host.",
+      "classification": "false",
+      "evidence": "_task/tests.patch uses mac._SZOMB for the zombie case but separately supplies status 2 for the live unreadable case. Choosing 2 for _SZOMB would make those cases conflict; the tests also do not establish that the chosen value matches macOS."
+    },
+    {
+      "claim": "The profile tests can be satisfied by rendered text without establishing that a working macOS sandbox enforces it.",
+      "classification": "verified-true",
+      "evidence": "PolicyTests.test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider in _task/tests.patch inspects rendered lines. The real sandbox compilation test in repo/tests/test_harness_containment_macos.py:1355 is guarded by HAS_SANDBOX_EXEC and is not an oracle ID in _task/pr-1049.json."
+    },
+    {
+      "claim": "The terse statement is accurate and its reliance on tests for details is not a task defect.",
+      "classification": "policy",
+      "evidence": "_task/statement.md names the three headline areas and lists test IDs; _task/tests.patch supplies detailed behavior. rules.md describes this construction, while the adequacy of the resulting clarity is a review judgment."
+    },
+    {
+      "claim": "The rights basis is repository-history material, with no third-party material added by the patches.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1049.json records repository-history provenance and the rights basis; repo/LICENSE assigns executable software and tests AGPL-3.0-only. The changes visible in _task/tests.patch and _task/reference-solution.patch add no identifiable third-party material."
+    },
+    {
+      "claim": "The scratch run reproduced all 10 fail-to-pass and 103 pass-to-pass outcomes with zero mismatches, with 79 collected IDs outside the lists.",
+      "classification": "unverifiable",
+      "evidence": "This is Claude's reported scratch-run result in _reviews/claude.json; the per-test run output is not among the supplied files. _task/pr-1049.json confirms the stated oracle sizes, not the execution outcomes."
+    },
+    {
+      "claim": "The 10 fail-to-pass tests pin -B and PYTHONDONTWRITEBYTECODE for the fixture interpreter.",
+      "classification": "false",
+      "evidence": "PolicyTests.test_fixture_interpreter_never_writes_bytecode in _task/tests.patch checks -B on exec_probe and checks the environment, but does not check the actual _fixture command. _task/reference-solution.patch separately adds -B to that command."
+    },
+    {
+      "claim": "The listed tests pin compile-check exit evidence, proc_pidinfo fail-closed handling, and integer-only exit-code and errno printing.",
+      "classification": "verified-true",
+      "evidence": "The corresponding CompileCheckTests, PidInfoTests, ErrorDiagnosisTests, and SelfCheckTests assertions appear in _task/tests.patch and their IDs are listed in _task/pr-1049.json. The compile-check test calls _compile_check directly and does not establish propagation through _pre_session."
+    },
+    {
+      "claim": "The macOS-only runs are skip-guarded or fail on both sides and are correctly outside the oracle.",
+      "classification": "unverifiable",
+      "evidence": "repo/tests/test_harness_containment_macos.py:1355 guards the real sandbox-exec compile test, and that ID is absent from _task/pr-1049.json. The broader assertion that all relevant runs skip or fail on both sides depends on Claude's unavailable execution results."
+    },
+    {
+      "claim": "The patch added 13 tests.",
+      "classification": "false",
+      "evidence": "_task/tests.patch contains nine added test method definitions. It also modifies existing test methods; 13 is not the number of newly added test definitions."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The listed oracle covers the headline areas, but integration gaps remain. policy.md OD-13 makes ungraded-hunk measurement descriptive and not by itself a rejection reason; OD-12a records acceptance of another task with a direct regression gap."
+    }
+  ],
+  "codexReviewMissed": [
+    "The profile assertions do not establish that the rendered profile works under a real macOS sandbox; the real sandbox-exec test is outside the listed oracle.",
+    "Claude reported a scratch-run comparison of both states, including 79 collected IDs outside the oracle. The reported outcomes could not be independently verified here."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle directly tests each headline area, and the reference patch addresses those behaviors.",
+    "The earlier Codex rejection relied on ungraded integration behavior. Those gaps should be recorded, but OD-13 says ungraded-hunk measurement alone does not reject a task; OD-12a also accepts a task with a recorded direct regression gap.",
+    "The oracle does not establish actual fixture bytecode prevention, compile evidence propagation through _pre_session, accounting-field propagation through _spawn, or real sandbox enforcement."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-1049.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/harness_containment_macos.py",
+    "repo/scripts/har_t009_attempt.py",
+    "repo/tests/test_harness_containment_macos.py",
+    "repo/tests/test_har_t009_attempt.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T22:58:07Z",
+  "rawOutputSha256": "39368912f9f5940582755821a22a27d4aab32f7c684600ab933fbd5b41c0e6e0",
+  "executionAuthorization": false
+}

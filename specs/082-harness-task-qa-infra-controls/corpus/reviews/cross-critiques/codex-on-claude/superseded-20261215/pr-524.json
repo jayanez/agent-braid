@@ -1,0 +1,113 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-524",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+    "sha256": "ca35f57e635410d0b9e30eff8bb5587ff0b13d4ec3a198464e32dd7b16e4ae30"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+    "sha256": "6f77fd899207bb14e8f952f2d73e10e00d9feb634200f8d9f4d4e8ebb118ca4b"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:3-24 gives reported behaviors and test IDs, but no reference implementation. The review's description 'commit title and bullet only' is imprecise: the statement has two behavior bullets and a list of test IDs."
+    },
+    {
+      "claim": "The oracle covers the new cancellation mechanism, and test_github_tracking is pass-to-pass with its fixture updated for cancellations.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:75-121 and 133-192 exercise cancellation validation, planning, apply, drift, body preservation, and scope. Lines 1-10 update the existing fixture; _task/pr-524.json lists the existing test_github_tracking tests as pass-to-pass."
+    },
+    {
+      "claim": "The oracle adequately tests the stated behavior.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:8 expressly names T007, but the direct SPEC-045/T007 test in _task/tests.patch:123-131 is absent from both oracle lists in _task/pr-524.json. OD-13 makes ungraded coverage descriptive and not a rejection reason by itself; OD-12a also records an accepted direct regression-coverage gap."
+    },
+    {
+      "claim": "The reference solution is minimal and correct.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch changes only scripts/sync_github_tracking.py and implements generic cancellation handling. It supplies no T007 registration; the initial repo/specs/045-local-forecasting-capabilities/tasks.md:35-39 says T007 remains open. Whether the ungraded, explicitly stated T007 outcome defeats correctness depends on the acceptance bar."
+    },
+    {
+      "claim": "The task is solvable from the statement, initial state, and tests; the tests expose the decision schema, configuration key, body substrings, and update_state_basis action.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:44-61 supplies the schema and configuration key, lines 75-81 specify body substrings, and lines 171-177 specify update_state_basis. These support the listed generic oracle behavior; they do not supply a real T007 owner decision."
+    },
+    {
+      "claim": "No exploitable shortcut was found.",
+      "classification": "unverifiable",
+      "evidence": "The review reports its own search, but cannot establish that no shortcut exists. All cancellation fixtures for the listed fail-to-pass tests use SPEC-001/T001 in _task/tests.patch:35-61; the direct real-T007 test at lines 123-131 is outside the oracle."
+    },
+    {
+      "claim": "The T007 wording presents a clarity concern because the real registration and decision are omitted, so an agent could spend effort on them.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:8 names T007; _task/reference-solution.patch changes only the sync script, while repo/specs/045-local-forecasting-capabilities/tasks.md:35-39 retains T007 as open. The significance of the misleading named outcome depends on the acceptance bar."
+    },
+    {
+      "claim": "The patches contain repository-owned AGPL-3.0-only code and tests, with no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-524.json records repository-history provenance and the stated rights basis; _task/tests.patch:20 has an AGPL notice and repo/LICENSE:9-20 covers executable artifacts. Those materials do not independently establish the full provenance of every added line."
+    },
+    {
+      "claim": "The scratch run reproduced all 10 fail-to-pass and 31 pass-to-pass outcomes, with seven assertion failures, three test errors, and one collected ID outside the oracle.",
+      "classification": "unverifiable",
+      "evidence": "Claude reports the run in _reviews/claude.json, but its scratch results are not present in the supplied files and were not independently reproduced in this read-only review. _task/pr-524.json lists 10 and 31 IDs, and _task/tests.patch:123-131 contains an additional test absent from those lists."
+    },
+    {
+      "claim": "The ten fail-to-pass tests pin the listed validation, not_planned closure, plan/apply, repair, drift, body-preservation, and scope behaviors.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:75-81, 88-121, and 133-192 contain those assertions. The directory-symlink case at lines 113-121 also uses an incorrect hash, so it does not independently prove that a directory symlink with a valid hash is rejected."
+    },
+    {
+      "claim": "The real-T007 registration test fails on both sides because its data was dropped and is correctly outside the oracle.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:123-127 requires SPEC-045/T007 to be cancelled. The initial tracking configuration has no task_cancellations entry, and _task/reference-solution.patch:1 changes only the script, leaving the required binding absent. The before/after oracle construction in rules.md excludes tests that do not pass with the reference."
+    },
+    {
+      "claim": "Twelve tests were added by the patch.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:14-192 adds a test module with 12 test methods; the existing test module receives a fixture change at lines 1-10."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The listed tests cover substantial generic behavior, but the explicitly named T007 outcome is ungraded and absent from the reference. policy.md OD-13 says ungraded coverage alone does not reject a task, and OD-12a establishes an accepted task with no direct regression guard for a behavior."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported an actual scratch execution with seven assertion failures, three test errors, and one collected test outside the two oracle lists. The earlier Codex review did not execute tests; these run details remain unverified here."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The generic cancellation behavior is substantially exercised by the listed oracle.",
+    "Record the material gap: the stated SPEC-045/T007 cancellation is neither graded nor supplied by the reference. Under OD-13, that coverage gap alone is not a rejection reason; OD-12a also supports acceptance with a recorded direct-coverage gap."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-524.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/docs/development/github-tracking.json",
+    "repo/specs/045-local-forecasting-capabilities/tasks.md",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T23:04:04Z",
+  "rawOutputSha256": "a1437294ae3aec065b67ac088a1448f5fe6d9549646e11d32fd461fa47fe2b04",
+  "executionAuthorization": false
+}

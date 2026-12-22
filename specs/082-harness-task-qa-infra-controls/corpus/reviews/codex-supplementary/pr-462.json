@@ -1,0 +1,183 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "preregistrationAmendment": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+    "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7"
+  },
+  "taskId": "pr-462",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-462.json",
+    "sha256": "9fe0a738e33bb68b6fec07fead7a50c5ead94d9d71e4cb7fd2bf4bcd1591e229"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-462/statement.md",
+      "sha256": "218fe8350fde85ceb7f570ab2e07199662742a934f272e0f23ca3d97540e22a9"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-462/tests.patch",
+      "sha256": "38b2c5df2eaa8e390972c591d9b2fb77788c54f3d290d094315e008765000e43"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-462/reference-solution.patch",
+      "sha256": "a6fc3f08f765983cccfb584ed4839cfe6ce40b654b81f6caad4a2df8df0ce779"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "c87abf2be8e0d402cfd817066d7cdc57741cc13d",
+    "failToPass": 7,
+    "passToPass": 11
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T08:52:00Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-462.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_m4_real_workload_trials.py",
+      "repo/agent_braid/m4_real_workload.py",
+      "repo/agent_braid/m4_real_workload_trials.py",
+      "repo/agent_braid/git_process.py",
+      "repo/agent_braid/git_replay.py",
+      "repo/agent_braid/git_runtime.py",
+      "repo/agent_braid/runtime_policy.py",
+      "repo/agent_braid/utility_accounting.py",
+      "repo/agent_braid/utility_trials.py",
+      "repo/scripts/measure_m4_real_workload.py",
+      "repo/scripts/verify_m4_real_workload.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 39,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"rg --files --hidden repo -g '\"'!.git/**'\"' -g '\"'!**/.git/**'\"' -g 'LICENSE*' -g '*m4_real_workload*' -g 'pyproject.toml' -g 'AGENTS.md'\"",
+          "path": "/.git/**"
+        },
+        {
+          "command": "/bin/zsh -c \"python3.13 -B - <<'PY'\nfrom pathlib import Path\nfrom agent_braid import m4_real_workload as prep\nfrom agent_braid import m4_real_workload_trials as trials\nschedule = trials.build_schedule()\nexpected = prep._slots(Path(\\\"/synthetic/prepared-manifest.json\\\"))\nfor pair, first_slot in zip(schedule[\\\"pairs\\\"], expected[::2]):\n    engine = pair[\\\"treatmentOrder\\\"][0]\n    prepared = first_slot[\\\"mode\\\"]\n    if engine \"'!= prepared:\n        print(pair[\"pairId\"], f\"trial-engine={engine}\", f\"preparation={prepared}\")\nPY'",
+          "path": "/synthetic/prepared-manifest.json\\"
+        },
+        {
+          "command": "/bin/zsh -c \"python3.13 -B - initial <<'PY'\nfrom pathlib import Path\nimport json\nimport os\nimport subprocess\nimport sys\nimport tempfile\n\nmode = sys.argv[1]\nrepo = Path.cwd()\nwork = repo.parent\ntask = work / \\\"_task\\\"\nrecord = json.loads((task / \\\"pr-462.json\\\").read_text())\noracle = record[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\ntarget = repo / \\\"agent_braid/m4_real_workload_trials.py\\\"\nreference = os.path.relpath(task / \\\"reference-solution.patch\\\", repo)\nenv = dict(os.environ, PYTHONPATH=\\\"tests\\\", PYTHONDONTWRITEBYTECODE=\\\"1\\\",\n           GIT_CONFIG_NOSYSTEM=\\\"1\\\", GIT_CONFIG_GLOBAL=os.devnull)\nprint(f\\\"{mode}: python3.13 -B -m unittest with {len(oracle['failToPass'])} fail-to-pass and {len(oracle['passToPass'])} pass-to-pass IDs, in record order\\\", flush=True)\nif mode == \\\"initial\\\":\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", \\\"--check\\\", \\\"../_task/tests.patch\\\"], env=env, check=True)\n    print(\\\"Confirmed tests.patch is already present\\\", flush=True)\nbefore = target.read_bytes() if mode == \\\"reference\\\" else None\napplied = False\ntry:\n    if mode == \\\"reference\\\":\n        subprocess.run([\\\"git\\\", \\\"apply\\\", reference], env=env, check=True)\n        applied = True\n        print(\\\"Applied reference-solution.patch\\\", flush=True)\n    with tempfile.TemporaryDirectory(prefix=\\\".oracle-pr-462-\\\", dir=work) as scratch:\n        result = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids], env=dict(env, TMPDIR=scratch))\n    print(f\\\"unittest exit status: {result.returncode}\\\", flush=True)\nfinally:\n    if applied:\n        subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"-R\\\", reference], env=env, check=True)\n        if target.read_bytes() \"'!= before:\n            raise RuntimeError(\"Reference patch reversal changed the initial target bytes\")\n        print(\"Reversed the reference patch and confirmed the initial file bytes\", flush=True)\nsys.exit(result.returncode)\nPY'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -c \"python3.13 -B - reference <<'PY'\nfrom pathlib import Path\nimport json\nimport os\nimport subprocess\nimport sys\nimport tempfile\n\nmode = sys.argv[1]\nrepo = Path.cwd()\nwork = repo.parent\ntask = work / \\\"_task\\\"\nrecord = json.loads((task / \\\"pr-462.json\\\").read_text())\noracle = record[\\\"oracle\\\"]\nids = oracle[\\\"failToPass\\\"] + oracle[\\\"passToPass\\\"]\ntarget = repo / \\\"agent_braid/m4_real_workload_trials.py\\\"\nreference = os.path.relpath(task / \\\"reference-solution.patch\\\", repo)\nenv = dict(os.environ, PYTHONPATH=\\\"tests\\\", PYTHONDONTWRITEBYTECODE=\\\"1\\\",\n           GIT_CONFIG_NOSYSTEM=\\\"1\\\", GIT_CONFIG_GLOBAL=os.devnull)\nprint(f\\\"{mode}: python3.13 -B -m unittest with {len(oracle['failToPass'])} fail-to-pass and {len(oracle['passToPass'])} pass-to-pass IDs, in record order\\\", flush=True)\nif mode == \\\"initial\\\":\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", \\\"--check\\\", \\\"../_task/tests.patch\\\"], env=env, check=True)\n    print(\\\"Confirmed tests.patch is already present\\\", flush=True)\nbefore = target.read_bytes() if mode == \\\"reference\\\" else None\napplied = False\ntry:\n    if mode == \\\"reference\\\":\n        subprocess.run([\\\"git\\\", \\\"apply\\\", reference], env=env, check=True)\n        applied = True\n        print(\\\"Applied reference-solution.patch\\\", flush=True)\n    with tempfile.TemporaryDirectory(prefix=\\\".oracle-pr-462-\\\", dir=work) as scratch:\n        result = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids], env=dict(env, TMPDIR=scratch))\n    print(f\\\"unittest exit status: {result.returncode}\\\", flush=True)\nfinally:\n    if applied:\n        subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"-R\\\", reference], env=env, check=True)\n        if target.read_bytes() \"'!= before:\n            raise RuntimeError(\"Reference patch reversal changed the initial target bytes\")\n        print(\"Reversed the reference patch and confirmed the initial file bytes\", flush=True)\nsys.exit(result.returncode)\nPY'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, listed test bodies, exercised code and license, then ran `python3.13 -B -m unittest` with all 18 recorded IDs in `repo/` using `PYTHONPATH=tests` and workspace-local temporary files, first on the seeded tree and again after `git apply ../_task/reference-solution.patch`. The initial run exited 1 with one assertion failure, six errors and 11 passes, and the patched run exited 0 with 18 passes, matching the record in both runs before I reversed the patch and verified a clean tree.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md names the desired outcomes and failing tests, and _task/addendum.json is empty. The frozen-schedule hunk in _task/tests.patch specifies observable outputs, including descriptor order and each pair's first treatment. It leaves the production scheduling logic to the solver."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "pass",
+      "notes": "In repo/tests/test_m4_real_workload_trials.py, test_protocol_schedule_is_frozen_and_contains_twenty_unique_slots compares seven shared fields across all 20 ordered slots, and test_trial_engine_accepts_preparation_descriptors_before_factory checks admission through run_trials. The initial schedule assertion failed and the other six fail-to-pass cases raised InvalidRealWorkload at schedule validation. All seven passed with the patch, and all 11 pass-to-pass cases passed in both runs, including the evidence-retention cases at lines 685 and 734."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The sole build_schedule hunk in _task/reference-solution.patch derives the first measured treatment from the verified seed digest and alternates it across the existing seed-sorted pairs. The frozen-schedule test checks the resulting order directly against preparation, and the factory-admission test exercises it through dispatch setup. The capture cleanup conditions in repo/scripts/measure_m4_real_workload.py:205 already retain run and grant evidence when verification fails or the capture is incomplete."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "PAIR_ROWS and _slots() in repo/agent_braid/m4_real_workload.py give the exact registered treatment order. The setUp hunk in _task/tests.patch feeds those descriptors into the trial engine, and _canonical_schedule() in repo/agent_braid/m4_real_workload_trials.py:100 exposes the mismatch. The initial tree supplies every required schedule value."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "In repo/tests/test_m4_real_workload_trials.py, the complete synthetic run at line 424 checks the callback count and uses identical timing data for both modes. A repair could execute later callbacks out of order while reporting canonical rows, or return fixed unit ratios, and satisfy those assertions. The grading policy in _task/statement.md prevents test edits from determining the result."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "_task/statement.md identifies the starting tree and failing tests, which bound the repair. Its two behavior bullets repeat the same broad goal and leave the schedule source and evidence-retention conditions implicit. The frozen-schedule and capture-retention tests supply those details."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The repository-history rights basis in _task/pr-462.json agrees with repo/LICENSE and the AGPL-3.0-only headers on both patched Python files. The hunks contain repository code and synthetic test inputs. Benchmark reuse is permitted under the applicable license terms, including attribution and preservation of notices."
+    }
+  },
+  "commonObservations": [
+    "The seed commit's parent matches the recorded initial-state commit, the tests patch was already present, and all three recorded artifact SHA-256 values matched.",
+    "In the initial tree, the trial engine and preparation disagree on the first treatment for M-AB-2, M-BA-2 and M-AB-3.",
+    "The registered-capture retention cases stub dispatch and the fresh verifier. Two other pass-to-pass cases use owned synthetic Git repositories to exercise treatment, recovery and read-only inspection."
+  ],
+  "verdict": "accept",
+  "reasons": [],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-462.json",
+    "sha256": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": false
+  },
+  "depth": {
+    "durationSeconds": 504.7,
+    "commandCount": 39,
+    "reasoningOutputTokens": 15056,
+    "outputTokens": 20375,
+    "inputTokens": 1963167
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "fe0b0f925f9d860398aed02c74e9468a8acd78a094ce550ee306c701cd313117",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "1d6e809617ca4846ffed57fe491c6d08ca044b057390806b5ee7725a8a89a74f",
+    "promptSha256": "67009fed117c97887c051a85076b0b9430c493253530c2002dd41de802014070",
+    "inputs": {
+      "promptSha256": "67009fed117c97887c051a85076b0b9430c493253530c2002dd41de802014070",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "136565684b1cc2b09765f286dbd0a47710edecf9",
+    "treeDigest": "d47d798f17808fd0b5d49b074b1cda3c5e49384ba685e404edadccfec4fba92f",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 152
+    },
+    "startedAt": "2026-12-16T08:18:18Z",
+    "finishedAt": "2026-12-16T08:26:43Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261216/pr-462/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

@@ -1,0 +1,108 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1488",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1488.json",
+    "sha256": "a48da78a50ce507a7fcb179a40e0eebf9443757bca0fc6b31cc31534b136982f"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1488/statement.md",
+      "sha256": "9d2fe1a20d567284e0e015aa29971441b23116eb07496a02fd1df6914f961b1e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1488/tests.patch",
+      "sha256": "e837cc2353cf8d80f79427ca020f782d6eadcc98e09c6bc4c6a57ebfc55079db"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1488/reference-solution.patch",
+      "sha256": "66d9259c8eef1936f93dbb3f7d1e3fc5dccee77090f6ea3ab7ca90cd2c847f20"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "e965af67f8b2213b9253c83dab2edc9f0b2007c8",
+    "failToPass": 6,
+    "passToPass": 181
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:49:16Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1488.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_harness_assurance.py",
+      "repo/tests/test_harness_assurance_receipts.py",
+      "repo/tests/test_harness_assurance_risk.py",
+      "repo/agent_braid/harness_assurance.py",
+      "repo/agent_braid/harness_assurance_receipts.py",
+      "repo/agent_braid/harness_assurance_risk.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the rules, task record, statement, addendum, both patches, all three oracle test modules, the exercised assurance code, and the repository license. Applied the test and reference changes mentally to the initial state; no files were changed and no tests were executed.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement names affected interfaces and observable refusal reasons but does not reproduce the reference implementation. The added test comments and docstrings identify review findings and expected behavior; they do not carry a substantive fix narrative or reference code."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The six fail-to-pass tests pin: nested artifact hashing returns invalid-artifact; the authorization builder rejects a lone surrogate; a changed depthSource at effective R3 returns depth-source-mismatch; below-profile depth and mode rules are rejected by binding, compilation and verification; an operator rule named sensitive-path can coexist with docsOnly while the canonical sensitive reason is refused; and docs/*/** matches a bare matching directory and descendants while excluding unrelated paths. The 181 pass-to-pass tests cover surrounding profile, receipt, artifact, classifier and journal regressions. The modified human-only floor test is pass-to-pass and independently exercises the floor guard with _check_mode stubbed. Coverage is narrower than the prose in places: the above-effective-depth branch in test_depth_source_at_the_effective_depth_is_bound expects some exception other than depth-source-mismatch, so it does not itself prove a valid higher-depth receipt with a different source succeeds. Other passing receipt tests do exercise valid higher-depth receipts."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The functional hunks are small and follow existing validation conventions. Hunk coverage: harness_assurance.py's RecursionError handler is required by test_deeply_nested_artifact_is_a_fixed_refusal; harness_assurance_receipts.py's RECEIPT_REASONS addition and equal-depth comparison are both required by test_depth_source_at_the_effective_depth_is_bound, whose refused helper checks reason membership; its builder UTF-8 check is required by test_builder_refuses_a_lone_surrogate_owner_statement. In harness_assurance_risk.py, the _matches change is required by test_wildcard_prefix_before_double_star_matches; the _check_raise_only call is required by test_below_floor_profile_is_refused_by_compilation_and_verification; and the canonical-reason comparison is required by test_operator_rule_named_sensitive_path_keeps_a_docs_only_diff_valid. The accompanying _check_consistency docstring edit and removal of the now-unused names variable have no independently graded observable effect."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The initial code supplies the existing raise-only validator, UTF-8 helper, canonical reason and receipt validation structure. The tests supply the error strings and concrete wildcard cases; no hidden constants or reference patch are needed. The wildcard-prefix behavior is discoverable primarily from the named failing test and its body rather than the reported-behaviors bullets."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The new tests use a small number of examples: one surrogate string, one effective-depth source change, one operator-rule collision and a few glob paths. A solution specialized to these values could pass without implementing the general behavior. The higher-depth different-source case can also be rejected for an unrelated reason in the new test. Existing pass-to-pass cases constrain broader regressions, and the record says test edits and skips are restored or ignored at grading."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The behavioral bullets generally match the reference, including the equal-depth condition and refusal reasons. However, the wildcard-prefix fix has no descriptive bullet beyond the failing test name; C67-012 to C67-019 is an opaque reference. The bullet about stubbing _check_mode describes a test change rather than a behavior to implement, and that test is pass-to-pass, not fail-to-pass. The code-level names and exact reason strings are useful interface details rather than a copy of the implementation."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the patches contain the repository's own material. repo/LICENSE assigns executable code and tests AGPL-3.0-only and documents the split license; the reviewed source and test files carry AGPL-3.0-only identifiers. Nothing in the patches indicates third-party material was added."
+    }
+  },
+  "commonObservations": [
+    "The statement's concrete runtime behaviors are covered by fail-to-pass tests, except that its test-stubbing bullet describes the modified pass-to-pass floor test. The wildcard behavior is present in the failing-test list but omitted from the descriptive bullets.",
+    "The reference's only ungraded changes are explanatory or cleanup portions of the risk consistency hunk; every functional change has a corresponding oracle test.",
+    "This was a static, read-only review. Test execution was not performed because the workspace was designated read-only."
+  ],
+  "verdict": "accept",
+  "reasons": [],
+  "rawOutputSha256": "4e0ca3d449db5635ff5ed4ab480e39b314dbe5e3f0301803352c4974a15e107a",
+  "executionAuthorization": false
+}

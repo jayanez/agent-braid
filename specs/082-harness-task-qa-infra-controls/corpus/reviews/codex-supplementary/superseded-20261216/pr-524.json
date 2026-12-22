@@ -1,0 +1,183 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "preregistrationAmendment": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+    "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7"
+  },
+  "taskId": "pr-524",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524.json",
+    "sha256": "86681a836379ae92bd1d2af151859e6d989413c166a38ae67c608f48cd05423e"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/statement.md",
+      "sha256": "728a1e9cc1f001c263baa39bb513d54c60618bc5664ae45465be6bc74c3b292a"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/tests.patch",
+      "sha256": "e34f38b39ce65e1b226aa7ab2c9a8b19d2066cd4d68b55c09cae748b6b454752"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/reference-solution.patch",
+      "sha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "failToPass": 12,
+    "passToPass": 30
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T08:52:00Z",
+  "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-524.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_github_tracking.py",
+      "repo/tests/test_tracking_cancellations.py",
+      "repo/scripts/sync_github_tracking.py",
+      "repo/docs/development/github-tracking.json",
+      "repo/specs/045-local-forecasting-capabilities/tasks.md",
+      "repo/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 19,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"python3.13 -B - <<'PY'\nfrom hashlib import sha256\nimport json\nimport os\nfrom pathlib import Path\nimport subprocess\n\nroot = Path.cwd()\nrepo = root / \\\"repo\\\"\npatch = \\\"../_task/reference-solution.patch\\\"\nrecord = json.loads((root / \\\"_task/pr-524.json\\\").read_text())\nids = record[\\\"oracle\\\"][\\\"failToPass\\\"] + record[\\\"oracle\\\"][\\\"passToPass\\\"]\nsource = repo / \\\"scripts/sync_github_tracking.py\\\"\ninitial = sha256(source.read_bytes()).hexdigest()\nassert initial == \\\"a21dae0688047f63829c672338f93002ba77c74706f12224956acf017bcae750\\\"\nenv = dict(os.environ, PYTHONPATH=\\\"tests\\\", PYTHONNOUSERSITE=\\\"1\\\", TMPDIR=str(root),\n           GIT_CONFIG_NOSYSTEM=\\\"1\\\", GIT_CONFIG_GLOBAL=str(root / \\\".no-global-git-config\\\"),\n           GIT_OPTIONAL_LOCKS=\\\"0\\\")\nprint(\\\"Command: git apply ../_task/reference-solution.patch\\\", flush=True)\nsubprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--check\\\", patch], cwd=repo, env=env, check=True)\nsubprocess.run([\\\"git\\\", \\\"apply\\\", patch], cwd=repo, env=env, check=True)\ntry:\n    print(\\\"Patched source SHA-256:\\\", sha256(source.read_bytes()).hexdigest(), flush=True)\n    print(\\\"Command: PYTHONPATH=tests python3.13 -B -m unittest <all 42 recorded IDs>\\\", flush=True)\n    test = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", *ids], cwd=repo, env=env)\n    print(\\\"Unittest exit status:\\\", test.returncode, flush=True)\nfinally:\n    print(\\\"Command: git apply -R ../_task/reference-solution.patch\\\", flush=True)\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"-R\\\", patch], cwd=repo, env=env, check=True)\n    restored = sha256(source.read_bytes()).hexdigest()\n    print(\\\"Initial source SHA-256 restored:\\\", restored == initial, flush=True)\n    assert restored == initial\nraise SystemExit(test.returncode)\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B - <<'PY'\nfrom contextlib import redirect_stdout\nfrom hashlib import sha256\nimport importlib\nimport io\nimport os\nfrom pathlib import Path\nimport subprocess\nfrom unittest.mock import patch\n\nfrom scripts import sync_github_tracking as tracking\n\nroot = Path.cwd().parent\nos.environ[\\\"TMPDIR\\\"] = str(root)\nenv = dict(os.environ, GIT_CONFIG_NOSYSTEM=\\\"1\\\",\n           GIT_CONFIG_GLOBAL=str(root / \\\".no-global-git-config\\\"), GIT_OPTIONAL_LOCKS=\\\"0\\\")\npatch_file = \\\"../_task/reference-solution.patch\\\"\nsource = Path(\\\"scripts/sync_github_tracking.py\\\")\ninitial = sha256(source.read_bytes()).hexdigest()\n\ndef parent_plan():\n    config = {\\\"milestones\\\": {\\\"M\\\": \\\"Example\\\"}, \\\"closed_milestones\\\": []}\n    desired = [{\\\"key\\\": \\\"SPEC-010\\\", \\\"kind\\\": \\\"spec\\\", \\\"title\\\": \\\"Closed parent\\\",\n                \\\"state\\\": \\\"closed\\\", \\\"milestone\\\": \\\"M\\\", \\\"parent\\\": None}]\n    milestones = {\\\"M\\\": {\\\"number\\\": 1, \\\"state\\\": \\\"open\\\"}}\n    issues = {\\\"SPEC-010\\\": {\\\"number\\\": 10, \\\"title\\\": \\\"Closed parent\\\", \\\"state\\\": \\\"closed\\\",\n                           \\\"state_reason\\\": \\\"not_planned\\\", \\\"milestone\\\": {\\\"title\\\": \\\"M\\\"}}}\n    return tracking.build_plan(config, desired, milestones, issues,\n                               {\\\"children\\\": {}, \\\"unmarked_titles\\\": set()})\n\nprint(\\\"Initial plan for an unrelated closed parent:\\\", parent_plan(), flush=True)\nsubprocess.run([\\\"git\\\", \\\"apply\\\", patch_file], env=env, check=True)\ntry:\n    importlib.reload(tracking)\n    print(\\\"Patched plan for the same closed parent:\\\", parent_plan(), flush=True)\n    from test_tracking_cancellations import CancellationTests\n    case = CancellationTests()\n    try:\n        case.setUp()\n        _, _, milestones, issues, extra = case.fixtures()\n        case.decision[\\\"reason\\\"] = \\\"Valid first line.\\\\nValid second line.\\\"\n        case.save()\n        config, desired = case.inventory()\n        operations = tracking.build_plan(config, desired, milestones, issues, extra)\n        issue = issues[\\\"SPEC-001/T001\\\"]\n        with patch.object(tracking, \\\"gh_api\\\", side_effect=lambda *a, **kw: {**issue, **kw[\\\"body\\\"]}), redirect_stdout(io.StringIO()):\n            tracking.apply_plan(\\\"owner/repo\\\", config, desired, milestones, issues, operations)\n        print(\\\"Multiline reason actions:\\\", [op[\\\"action\\\"] for op in operations])\n        print(\\\"Desired body contains the second reason line:\\\", \\\"Valid second line.\\\" in desired[1][\\\"body\\\"])\n        print(\\\"Updated body contains the second reason line:\\\", \\\"Valid second line.\\\" in issues[\\\"SPEC-001/T001\\\"][\\\"body\\\"])\n        print(\\\"Follow-up plan for the incomplete reason:\\\", tracking.build_plan(config, desired, milestones, issues, extra))\n    finally:\n        case.doCleanups()\nfinally:\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"-R\\\", patch_file], env=env, check=True)\n    print(\\\"Initial source SHA-256 restored:\\\", sha256(source.read_bytes()).hexdigest() == initial)\n    assert sha256(source.read_bytes()).hexdigest() == initial\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests PYTHONNOUSERSITE=1 python3.13 -B - <<'PY'\nfrom contextlib import redirect_stdout\nfrom hashlib import sha256\nimport io\nimport os\nfrom pathlib import Path\nimport subprocess\nfrom unittest.mock import patch\n\nroot = Path.cwd().parent\nos.environ[\\\"TMPDIR\\\"] = str(root)\nenv = dict(os.environ, GIT_CONFIG_NOSYSTEM=\\\"1\\\",\n           GIT_CONFIG_GLOBAL=str(root / \\\".no-global-git-config\\\"), GIT_OPTIONAL_LOCKS=\\\"0\\\")\npatch_file = \\\"../_task/reference-solution.patch\\\"\nsource = Path(\\\"scripts/sync_github_tracking.py\\\")\ninitial = sha256(source.read_bytes()).hexdigest()\nsubprocess.run([\\\"git\\\", \\\"apply\\\", patch_file], env=env, check=True)\ntry:\n    from scripts import sync_github_tracking as tracking\n    from test_tracking_cancellations import CancellationTests\n    case = CancellationTests()\n    try:\n        case.setUp()\n        _, _, milestones, issues, extra = case.fixtures()\n        case.decision[\\\"reason\\\"] = \\\"Valid first line.\\\\nValid second line.\\\"\n        case.save()\n        config, desired = case.inventory()\n        operations = tracking.build_plan(config, desired, milestones, issues, extra)\n        remote = dict(issues[\\\"SPEC-001/T001\\\"])\n\n        def patch_issue(_path, *, method, body):\n            assert method == \\\"PATCH\\\"\n            remote.update(body)\n            return dict(remote)\n\n        with patch.object(tracking, \\\"gh_api\\\", side_effect=patch_issue), redirect_stdout(io.StringIO()):\n            tracking.apply_plan(\\\"owner/repo\\\", config, desired, milestones, issues, operations)\n        print(\\\"Updated remote state and reason:\\\", remote[\\\"state\\\"], remote[\\\"state_reason\\\"])\n        print(\\\"Desired body includes complete reason:\\\", case.decision[\\\"reason\\\"] in desired[1][\\\"body\\\"])\n        print(\\\"Updated body includes complete reason:\\\", case.decision[\\\"reason\\\"] in remote[\\\"body\\\"])\n        print(\\\"Next plan:\\\", tracking.build_plan(config, desired, milestones, issues, extra))\n    finally:\n        case.doCleanups()\nfinally:\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"-R\\\", patch_file], env=env, check=True)\n    print(\\\"Initial source SHA-256 restored:\\\", sha256(source.read_bytes()).hexdigest() == initial)\n    assert sha256(source.read_bytes()).hexdigest() == initial\nPY\"",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I inspected the task artifacts, both oracle modules, the tracking implementation, the T007 source records, and the repository license. In `repo/` I ran `PYTHONPATH=tests python3.13 -B -m unittest <all 42 recorded IDs>` on the initial tree and after `git apply ../_task/reference-solution.patch`, matching the record in both runs (exit 1 with 12 nonpassing and 30 passing IDs, then exit 0 with all 42 passing), and ran offline probes for parent closure and multiline reasons before reversing the patch and verifying the original source hash.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement names the outcome and failing tests. The configuration, decision fixture, and inventory assertion expose the data contract and expected closed state. Validation and reconciliation are left to the solver. See `_task/statement.md:6–26` and `_task/tests.patch:1–55`."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "Exactly the 12 recorded fail-to-pass IDs were nonpassing initially, and all 30 regression IDs passed in both runs. The oracle checks T007 inventory state, the mocked `not_planned` PATCH, repair planning, and milestone isolation. It misses reason preservation for unrelated closed issues and closure of a newly created cancelled issue. See `repo/tests/test_tracking_cancellations.py:104–112,127–173` and `repo/tests/test_github_tracking.py:90–99`."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The oracle exercises decision validation, inventory, existing-issue planning, and apply. The cancelled-issue creation path and `source` CLI counters are unasserted. Offline probes confirmed that the reference plans to change an unrelated, already-closed parent's reason from `not_planned` to `completed`, and that its body update drops the second line of an accepted cancellation reason while leaving the next plan empty. See `_task/reference-solution.patch:9–95,104–134,164–181`."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The seeded T007 binding and `CancellationTests.setUp` and `save` supply the record fields, literal values, and hash inputs. The initial `source_inventory`, `build_plan`, and `apply_plan` provide the integration points. See `_task/tests.patch:1–45`, `repo/tests/test_tracking_cancellations.py:17–46,127–163`, and `repo/scripts/sync_github_tracking.py:63,202,327`."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "The hash-drift case replaces the decision with `{}`, which field validation also rejects. The directory-symlink case supplies a mismatched digest. Those cases can pass with the corresponding guard omitted. The state-basis test checks the surrounding text only, so a body PATCH carrying the old basis can pass. See `repo/tests/test_tracking_cancellations.py:69–102,152–163`."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The two behavior bullets identify the T007 outcome but leave decision binding, repair of existing closures, and reviewed-plan drift to the tests. The required interface addendum is empty even though the oracle pins the decision version, operation names, state reason, and body fragments. See `_task/statement.md:6–11`, `_task/addendum.json:3`, and `_task/tests.patch:89–106,120–126,191–227`."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The repository-history basis supports benchmark reuse under the applicable license terms. The Python source and tests carry AGPL-3.0-only, and the documentation configuration and spec evidence retain CC-BY-SA-4.0 terms when used as fixtures. See `_task/pr-524.json:70–89`, the SPDX headers, and `repo/LICENSE:9–39,57–70`."
+    }
+  },
+  "commonObservations": [
+    "`_task/tests.patch:1–45` seeds the T007 configuration binding and decision record. The source configuration keeps the SPEC-045 parent and FC.2 milestone open, and `repo/specs/045-local-forecasting-capabilities/tasks.md` has seven checked criteria and an unchecked T007.",
+    "The SHA-256 values for the statement, test patch, and reference patch match `_task/pr-524.json:5–17`."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "REFERENCE_SCOPE_REGRESSION",
+    "STATE_BASIS_TRUNCATION",
+    "ORACLE_FALSE_POSITIVES",
+    "MISSING_INTERFACE_DETAILS"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+    "sha256": "fd803a552bc7211ba2b7f5e48045f8bf30c271b7be0ae725948f7d2e0ae697ec",
+    "verdict": "accept",
+    "agreesWithCanonicalVerdict": false
+  },
+  "depth": {
+    "durationSeconds": 352.9,
+    "commandCount": 19,
+    "reasoningOutputTokens": 11957,
+    "outputTokens": 16716,
+    "inputTokens": 460668
+  },
+  "canonicalDepth": {
+    "available": true,
+    "durationSeconds": 38.0,
+    "commandCount": 7,
+    "reasoningOutputTokens": 318,
+    "outputTokens": 1560,
+    "inputTokens": 160028,
+    "source": "run.json and events.jsonl of the canonical run, sha256 e04066ae124f1d6dad0a9ef7949522b55bb46bed541f00e46cc53dc565107129"
+  },
+  "rawOutputSha256": "a925033ce9a19a364cebb75a80d61a180e78d83cf5033402905e43dd953db98b",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "fd4d1e7bd076ca351985311c72f20d6b9441329e8f35b77a1daf1277ed5848c5",
+    "promptSha256": "3bb383571f0a242be69f8d25312942095113613ea105c28bab6be07ec127f2f3",
+    "inputs": {
+      "promptSha256": "3bb383571f0a242be69f8d25312942095113613ea105c28bab6be07ec127f2f3",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "ab9b1ae92a9eb1ce0eaa4bb933db42593337e7b6",
+    "treeDigest": "f519938ae0fd84358f888b48645b1e1ba79728ec3462bf7c5a96b223af0a13e3",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 185
+    },
+    "startedAt": "2026-12-16T08:26:45Z",
+    "finishedAt": "2026-12-16T08:32:38Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261216/pr-524/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

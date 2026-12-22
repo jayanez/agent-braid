@@ -42,7 +42,8 @@
     "BL.6 — Lightning evaluation gates": "Lightning evaluation design after SPEC-079 T008: gate A and statistical machinery (SPEC-090) and gate B, invocation (SPEC-091), ADR 0046.",
     "HAR.4 — Harness evaluation platform": "Decidable, portable harness evaluation: task QA and infrastructure controls, capability versus regression evaluations, Harbor containers with a macOS shadow, owner-only promotion pointers and OTel GenAI telemetry (SPEC-082 to SPEC-086).",
     "M4.9 — AI tooling integration for Pi and ThinkRail": "Agent Braid plugin for Pi and JetBrains ThinkRail through a Pi package: skills, MCP entry, installer profile, build target and diagnosis, after an observation of real installs (SPEC-081).",
-    "Host parity": "One host registry for Claude Code, Codex and OpenCode, then host-parity work that registers through it, such as Codex as a Braid Lightning host (SPEC-088) and the analyze-work validity measurement (SPEC-089)."
+    "Host parity": "One host registry for Claude Code, Codex and OpenCode, then host-parity work that registers through it, such as Codex as a Braid Lightning host (SPEC-088) and the analyze-work validity measurement (SPEC-089).",
+    "Switchboard — single-host pilot": "Local OpenCode question pilot, conditional on native verification and operator comparison."
   },
   "closed_milestones": [
     "M0 — Operational foundations",
@@ -76,7 +77,8 @@
     "HAR.2 — Braid Harness evaluation and learning"
   ],
   "unpublished_milestones": [
-    "M4.6 — Claude Code dynamic workflows"
+    "M4.6 — Claude Code dynamic workflows",
+    "Switchboard — single-host pilot"
   ],
   "specs": {
     "001-certificate-verifier-pilot": {
@@ -422,6 +424,14 @@
     },
     "091-invocation-gate": {
       "milestone": "BL.6 — Lightning evaluation gates",
+      "state": "open"
+    },
+    "092-harness-integrity-guards": {
+      "milestone": "HAR.4 — Harness evaluation platform",
+      "state": "open"
+    },
+    "093-switchboard-pilot": {
+      "milestone": "Switchboard — single-host pilot",
       "state": "open"
     }
   },

@@ -1,0 +1,110 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1077",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1077.json",
+    "sha256": "fa40a75acdfc22dfbe1e0eea61acf257aa228b8cf0a007650bd17979b5768ce5"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1077.json",
+    "sha256": "23bc252bb788fa5c4be29afffbb0a94bbacf7f309a64d313f97a52c6b9a2c2a7"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; the names and paths exposed by the test are the interface of the allow-list.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6-12 gives the behavior and test ID, while _task/tests.patch:10-13 supplies expected names and paths without the reference implementation."
+    },
+    {
+      "claim": "The oracle pins the expected sysctl and data rules and checks selected forbidden permissions; there are one fail-to-pass and 49 pass-to-pass IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:10-13,17-24 and repo/tests/test_harness_containment_macos.py:232-247 show the assertions. _task/pr-1077.json lists the oracle IDs."
+    },
+    {
+      "claim": "The exact test establishes that nothing wider is permitted, so the oracle adequately discriminates the closed allow-list.",
+      "classification": "false",
+      "evidence": "The test enumerates selected forbidden substrings rather than all read grants: _task/tests.patch:17-24 and repo/tests/test_harness_containment_macos.py:232-247. For example, an additional launch and launch-probe rule allowing file-read* on subpath /private is not among those exclusions. The pass-to-pass profile test restricts writes and selected denials, but does not enumerate all read rules: repo/tests/test_harness_containment_macos.py:185-209."
+    },
+    {
+      "claim": "The reference solution adds names, a prefix and DATA_READ with one rendered rule, and is minimal and correct.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch adds the sysctl names and prefix, DATA_READ and one file-read rule inside the existing non-fixture branch shown in repo/agent_braid/harness_containment_macos.py:389-395. Its docstring and comments also change, without changing behavior."
+    },
+    {
+      "claim": "The task is solvable from the statement and initial state because the expected strings are in the test.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:10-13 provides the expected strings; repo/agent_braid/harness_containment_macos.py:354-402 shows how profiles are constructed."
+    },
+    {
+      "claim": "Hard-coding the expected rule text instead of generating it from constants would produce the same profile behavior.",
+      "classification": "verified-true",
+      "evidence": "The oracle compares rendered strings, not the implementation of the constants: repo/tests/test_harness_containment_macos.py:232-237 and _task/tests.patch:10-13. This observation does not address the separate overbroad-read weakness."
+    },
+    {
+      "claim": "The statement is accurate and sufficiently clear.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:6 accurately describes a widening at a high level, but does not enumerate resources or profile boundaries; those details are in _task/tests.patch:10-13 and repo/tests/test_harness_containment_macos.py:232-247. Whether that division is sufficiently clear depends on the acceptance bar."
+    },
+    {
+      "claim": "The rights basis is repository history under the stated split license, with no third-party material added.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1077.json records that provenance and rights basis, repo/LICENSE states the split license, and the patches contain only small code and test changes. Those files alone do not independently establish the full provenance of every addition."
+    },
+    {
+      "claim": "The patches satisfy the construction path restrictions and contain no documentation, specifications or evidence narrative.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch changes only tests/test_harness_containment_macos.py; _task/reference-solution.patch changes only agent_braid/harness_containment_macos.py. The source patch includes explanatory docstring and comment changes within that code file."
+    },
+    {
+      "claim": "The observed classifier excludes exceptions raised in a test's own frame, causing direct tests and sometimes whole pass-to-pass modules to be omitted across several tasks.",
+      "classification": "unverifiable",
+      "evidence": "The supplied files do not establish the classifier's actual behavior across those other tasks. The claim conflicts with the stated construction rule in rules.md:34-38, which says test-frame exceptions are counted; this conflict alone does not establish what the implementation actually did."
+    },
+    {
+      "claim": "The statement's 'tests that pass now' count is the pass-to-pass count, not necessarily every test passing on the initial state.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:8 gives 49, matching the 49 pass-to-pass IDs in _task/pr-1077.json. rules.md:34-38 defines pass-to-pass over the touched modules, not every test in the repository."
+    },
+    {
+      "claim": "The task should be accepted because it is a closed allow-list widening pinned by exact strings and a denied-list check.",
+      "classification": "policy",
+      "evidence": "The exact strings and selected denials are checked, but the closed read boundary is not fully enforced. OD-13 in policy.md:3-7 makes ungraded-hunk measurement descriptive; it does not resolve whether this exploitable outcome-level oracle gap warrants rejection."
+    },
+    {
+      "claim": "Claude's scratch-tree runs produced the reported per-test comparisons, with matching platform-specific failures disregarded.",
+      "classification": "unverifiable",
+      "evidence": "The review describes those runs and their Linux/root limitation, but their raw per-test results are not present in the supplied files."
+    }
+  ],
+  "codexReviewMissed": [],
+  "recommendedDisposition": "reject",
+  "reasons": [
+    "ORACLE_ALLOWS_OVERBROAD_READ_ACCESS: the task asks for a closed read-only list, but a solution can add a substantially broader read grant while satisfying the inspected assertions. This is an outcome-level oracle weakness, not rejection based solely on the descriptive ungraded-hunk fraction covered by OD-13."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-1077.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_harness_containment_macos.py",
+    "repo/agent_braid/harness_containment_macos.py",
+    "repo/LICENSE"
+  ],
+  "recordedAt": "2026-12-14T22:58:36Z",
+  "rawOutputSha256": "d5c91c3fc0f0a211d703a096621773d86e82161c46ad5a4df1fe52a83eb515b2",
+  "executionAuthorization": false
+}

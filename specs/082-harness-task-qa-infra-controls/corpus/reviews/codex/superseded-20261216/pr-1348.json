@@ -1,0 +1,167 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1348",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348.json",
+    "sha256": "c735db147e099e9401c22f8d4691e58f39ac709024376586f2e16e76bdcb76d5"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/statement.md",
+      "sha256": "6b8bb6cc2a0b42d2df80f404e44b96d3cff8e682b7d8ca05380a1b3b37e6361c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/tests.patch",
+      "sha256": "00775c7b2c7ce3088e85ee7e28fe7f7efe3be6197c94d6c9808cbf1597a37c34"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1348/reference-solution.patch",
+      "sha256": "59b6c74fe03488eddf24695c011d1995dc311822ad1bfc384b12eac1acbf5034"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "1f96ac4144f4e50975b0ea39374c63b30b025898",
+    "failToPass": 12,
+    "passToPass": 55
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by the reconstructed driver, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T11:07:58Z",
+  "corpusCommit": "51de52200ad417f9073f3c9c27479ed86c78f7de",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1348.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_lightning_arm.py",
+      "repo/tests/test_lightning_cli.py",
+      "repo/tests/test_lightning_replay.py",
+      "repo/tests/test_lightning_stopping.py",
+      "repo/tests/test_lightning_store.py",
+      "repo/agent_braid/lightning_algorithm.py",
+      "repo/agent_braid/lightning_arm.py",
+      "repo/agent_braid/lightning_runner.py",
+      "repo/agent_braid/lightning_store.py",
+      "repo/scripts/spec072_development_arms.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md",
+      "the superseded Codex review of this task"
+    ],
+    "commandAudit": {
+      "commands": 11,
+      "pathsOutsideWorkDirectory": 0
+    },
+    "disclosure": "Read-only sandbox: the reviewer read code and tests statically and did not run them."
+  },
+  "method": "Compared the statement and addendum with the oracle test bodies, initial code, reference patch and repository licence. This was a static review; I did not run tests.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "_task/statement.md and _task/addendum.json provide observable interface details, while _task/tests.patch supplies examples and assertions rather than solution code."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "_task/statement.md requires refusal of replay at another commit, but repo/tests/test_lightning_replay.py::test_replay_accepts_a_later_head_when_the_seed_bytes_match_and_refuses_a_changed_seed requires acceptance when the source commit differs. The git-failure tests cover the final source path but not a failing baseline git show."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "_task/reference-solution.patch changes only relevant algorithm, arm, runner, store and evidence code, but its replay hunk intentionally accepts a later commit, contrary to _task/statement.md. Its source_skill baseline hunk also reports a nonzero git show as config-shape rather than the stated source-unavailable; journaled_seed does not catch an OSError. The oracle directly exercises the new merge helper but does not verify its integration into the script's main path."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "fail",
+      "notes": "The needed interfaces and constants are available in _task/statement.md, _task/addendum.json and the tests, but no implementation can both refuse replay at another commit as stated and pass the explicitly contradictory later-HEAD replay test."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "repo/tests/test_lightning_arm.py checks merge_evidence directly but does not check that the development script actually calls it, so the script integration can be omitted. Its git-failure test mocks only the final source path, allowing the baseline failure case to remain incorrect. Test edits are restored or ignored according to _task/statement.md."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "_task/statement.md explicitly says replay at another commit is refused, while repo/tests/test_lightning_replay.py requires the opposite for matching seed bytes. The intended boundary between replay and resume therefore cannot be determined consistently from the task."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "_task/pr-1348.json states repository-history provenance and no added third-party material. repo/LICENSE licenses own software and tests under AGPL-3.0-only and documentation under CC-BY-SA-4.0, permitting reuse subject to the applicable attribution, notice and licence obligations."
+    }
+  },
+  "commonObservations": [
+    "The record lists 12 fail-to-pass and 55 pass-to-pass tests.",
+    "The replay test accepting a later commit is listed as pass-to-pass; the reference solution preserves that behavior.",
+    "The reference patch includes evidence-file integration in addition to the directly tested merge helper."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "CONTRADICTORY_REPLAY: The statement requires a refusal that a listed oracle test forbids.",
+    "REFERENCE_DEFECTS: The reference also fails the stated git-failure handling for baseline source reads."
+  ],
+  "rawOutputSha256": "2b23f0a4a4835b91593716e04c31fb9652a91ca21f8b89d190a5f4819a12f8d3",
+  "deviations": [
+    "D-B2 (owner, 2026-12-15): the original driver, prompt, output schema and rules file were lost in a /tmp wipe; this review ran with the tooling reconstructed from the committed records, which is not byte-identical to the original (see tooling/README.md).",
+    "The work directory's repo/ is the OD-12b tree (real history up to the initial commit plus a seed commit with tests.patch) instead of the git archive of the initial commit that the 2026-12-14 runs used; rules.md also states the OD-15 fixture rule and the OD-18 addendum rule in neutral terms.",
+    "D-B1 (owner, 2026-12-15): codex-cli 0.177.4 run through npx -y @openai/codex@0.177.4, not a global install."
+  ],
+  "tooling": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/README.md",
+      "sha256": "82edc9228ade1c3896e0336a78c38ff4354c20656f5d3456d3a4074e3e2eed3c"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py",
+      "sha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/schema.json",
+      "sha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/rules.md",
+      "sha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique.py",
+      "sha256": "59eef9fd7e9693032e7b32139b991e35b72d909348a4af6602c01f67d108b4e8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/critique_schema.json",
+      "sha256": "ab0d147d6905e9462d5cc1a08242730c39b8a045e2e9f228bbce67466f2c549c"
+    }
+  ],
+  "runEvidence": {
+    "eventsSha256": "2aa0a1bda72a401e5484ebf218ea3544bf787f632cb90aa335aa9e636fde6bf7",
+    "promptSha256": "18e6e0fd3c9e32a3c5cc877ad082fd9cb9297ca056e1f84e2f37d62477ca1851",
+    "seedCommit": "b39a5079f985fbdc30869bbc9935f6853ba3606a",
+    "treeDigest": "3d95d1f506b3b516585caae5a9181f1dbbd398a3275791d7c4f1870e8f987e92",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 586
+    },
+    "startedAt": "2026-12-15T11:07:12Z",
+    "finishedAt": "2026-12-15T11:07:49Z",
+    "rawOutputKeptAt": "outside the repository (scratch)"
+  },
+  "executionAuthorization": false
+}

@@ -1,0 +1,165 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "preregistrationAmendment": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/preregistration-amendment-2.json",
+    "sha256": "0271d501aa713f2a6a9a6ed1bd921cc9dd8914f7e344deab7fcc3f99b7f6cdb7"
+  },
+  "taskId": "pr-1649",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649.json",
+    "sha256": "fbd327a7bd34199889616c09a45a1a871404525899308364751c6d1ca94910e7"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/statement.md",
+      "sha256": "0271811efa7a0d2d3f5a347ce7f8c5f5d4305f96c25bcbcf97f93d516af53089"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/tests.patch",
+      "sha256": "f0ad1308cecf3ef0b5fa97367db652e791d2012dac4ae67c3d3aaee7190ee9bf"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1649/reference-solution.patch",
+      "sha256": "6f79c3966871cb461f6b23435c09c0fcb9eb6688d92befb9a39b7beeae11448e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "ee33c60edd313c3a8b563cb7fb50c6d609da6ba2",
+    "failToPass": 40,
+    "passToPass": 48
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-16",
+  "recordedAt": "2026-12-16T08:52:00Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1649.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/LICENSE",
+      "repo/tests/test_harness_tools.py",
+      "repo/agent_braid/__init__.py",
+      "repo/agent_braid/harness_tools.py",
+      "repo/agent_braid/harness_components.py",
+      "repo/agent_braid/harness_manifest.py",
+      "repo/agent_braid/harness_surface.py",
+      "repo/agent_braid/system_one.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 31,
+      "flagged": []
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task artifacts, oracle bodies, exercised code and license, then ran `python3.13 -B -m unittest <ids>` in `repo/` with `PYTHONPATH=tests` and both oracle lists from the record, first on the seeded tree and then after `git apply ../_task/reference-solution.patch`. The initial run exited 1 with the exact 40 recorded non-passing IDs and 48 passing IDs, the patched run exited 0 with all 88 passing, and reversing the patch restored the source and test files byte for byte.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "fail",
+      "notes": "The added `test_mutation_control_contained_executor_gate` supplies the reference solution's exact guard, `_require(type(executor) is ContainedExecutor, \"executor-not-contained\")`. The added `test_double_entry_is_test_only` also prescribes a single direct call to the private adapter. `_task/tests.patch:97`, `_task/tests.patch:109`, and `_task/reference-solution.patch:33`."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The public test checks that an ordinary double and a subclass are both refused before either executor method runs. The unqualified and pinned controls preserve the two existing containment refusals. The recorded outcomes reproduced by ID, but `mutant` requires the new guard to occur verbatim, so an equivalent conditional with different source text fails the oracle. `repo/tests/test_harness_tools.py:654`, `repo/tests/test_harness_tools.py:786`, `repo/tests/test_harness_tools.py:803`, and `repo/tests/test_harness_tools.py:845`."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "pass",
+      "notes": "The single-file patch adds slots to prevent instance method replacement and puts the exact-type check before the public wrapper delegates to the existing E3 validation and teardown logic. Those two hunks are directly graded. The first hunk is documentation, and the final exact-type change governs refusal relaying for subclasses on the private path, a case the oracle leaves unexercised. All 88 IDs passed with the patch applied. `_task/reference-solution.patch:5`, `_task/reference-solution.patch:19`, `_task/reference-solution.patch:33`, and `_task/reference-solution.patch:68`."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The initial tree already contains the refusing executor and the full E3 adapter. The seeded `Scenario.run` and public refusal test expose the private callable's signature and the required error code. The task is solvable from those materials without hidden constants. `repo/agent_braid/harness_tools.py:684`, `repo/agent_braid/harness_tools.py:777`, `repo/tests/test_harness_tools.py:691`, and `repo/tests/test_harness_tools.py:803`."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "`test_double_entry_is_test_only` counts bare calls in the AST without checking their enclosing function or guard placement. The public rejection probes share one valid E3 fixture, and the anti-spoof test uses an unrelated double, so a partial fix retaining the old refusal classification for subclasses on the private path could pass. The grading setup restores or ignores edits to tests and verifier files. `repo/tests/test_harness_tools.py:803`, `repo/tests/test_harness_tools.py:833`, `repo/tests/test_harness_tools.py:850`, and `_task/statement.md:8`."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The headline establishes when to refuse an executor. The reader has to infer the exact public type boundary, the instance method restriction and the private test entry point from the test bodies. The addendum is empty even though the oracle fixes the names `_run_helper_double` and `executor-not-contained`. `_task/statement.md:6`, `_task/addendum.json:3`, and `_task/tests.patch:66`."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The two patches edit repository-owned code and tests with inline fixtures. Both files carry AGPL-3.0-only notices, consistent with the record and the repository's split license. Benchmark reuse is permitted under the applicable attribution, notice and copyleft terms. `_task/pr-1649.json:135`, `repo/LICENSE:9`, `repo/LICENSE:61`, `repo/agent_braid/harness_tools.py:1`, and `repo/tests/test_harness_tools.py:1`."
+    }
+  },
+  "commonObservations": [
+    "All three recorded artifact SHA-256 digests match. The initial source matches the reference patch preimage, and the seeded test file matches the test patch postimage.",
+    "Of the 40 initially non-passing IDs, 36 raised errors because `_run_helper_double` was absent and four failed assertions.",
+    "The oracle verifies an API boundary with deterministic doubles and refusal controls. It launches no helper process."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "SOLUTION_LEAK",
+    "ORACLE_PINS_IMPLEMENTATION"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1649.json",
+    "sha256": "05757d1d6130bc8157356a40fd541f8addff9dbb59641ab7630d284898453991",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 333.6,
+    "commandCount": 31,
+    "reasoningOutputTokens": 11373,
+    "outputTokens": 15603,
+    "inputTokens": 673792
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "956a593c8ae19909f77d49f97f02166498ce7b623afb032c3b23ea9f29c4d9d4",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "b7954d2c7cca09992ad2f5a3ac06ae2625bd72459e40b380e87fd0ae0e4544ee",
+    "promptSha256": "126ab98f6babf5808e9b9417351b9225133d8b849d7f7b530b4d457935ae9049",
+    "inputs": {
+      "promptSha256": "126ab98f6babf5808e9b9417351b9225133d8b849d7f7b530b4d457935ae9049",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "ec30d9bb60b159899efb7394d2467f2b3a9cdc67",
+    "treeDigest": "364e2d7dea28903494d86e10921b8c77a636c1296487e2db3e630166e1a63b0a",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 737
+    },
+    "startedAt": "2026-12-16T08:12:43Z",
+    "finishedAt": "2026-12-16T08:18:17Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261216/pr-1649/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

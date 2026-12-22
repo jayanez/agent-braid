@@ -1,0 +1,323 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1077",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1077.json",
+    "sha256": "23bc252bb788fa5c4be29afffbb0a94bbacf7f309a64d313f97a52c6b9a2c2a7",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_ALLOWS_OVERBROAD_READ_ACCESS"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1077.json",
+    "sha256": "fa40a75acdfc22dfbe1e0eea61acf257aa228b8cf0a007650bd17979b5768ce5",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "3365712bcf1eab4cd8656aecd24c647c0d9a6900",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 450,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 450,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_containment_macos"
+    ],
+    "oracle": {
+      "failToPass": 1,
+      "passToPass": 49,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_harness_containment_macos.AuthTokenTests.test_launch_hands_the_token_to_the_child_only_and_records_no_value",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.AuthTokenTests.test_launch_refuses_an_unsafe_token_file_before_creating_anything",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.AuthTokenTests.test_launch_without_a_token_file_sets_no_variable",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.AuthTokenTests.test_the_fixture_entries_never_receive_the_token",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.CompileCheckTests.test_rendered_profiles_compile_deny_unlisted_exec_and_run_a_listed_one",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveDiskBoundProbeTests.test_a_config_dir_over_the_bound_by_itself_is_caught",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveDiskBoundProbeTests.test_the_default_entry_bound_trips_on_config_dir_alone_and_on_the_three_trees_together",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_a_callback_failing_on_the_final_tail_refuses_too",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_a_callback_that_sets_cancel_kills_and_settles_the_group",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_a_raising_callback_still_settles_and_refuses_with_a_fixed_reason",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_chunks_arrive_in_order_complete_and_while_the_child_runs",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_no_chunk_is_delivered_after_the_callback_requested_the_stop",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_nothing_past_max_output_bytes_is_delivered",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_the_tail_written_just_before_exit_is_still_delivered_once",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.LiveOutputTests.test_without_a_callback_the_result_is_identical",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.PolicyTests.test_executable_ancestors_and_file_must_be_owned_by_root_or_the_dedicated_user",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.ProcessAccountingTests.test_the_real_environment_and_footprint_reads_agree_with_the_os",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.ProcessAccountingTests.test_the_real_process_table_agrees_with_the_os",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_a_failed_upstream_connect_is_counted_apart",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_a_silent_client_is_a_counted_timeout_and_capacity_overflow_is_denied",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_counters_record_the_tunnel_its_target_and_the_bytes_in_both_directions",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_counters_tell_allowed_denied_and_direct_requests_apart",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_refuses_other_hosts_methods_and_sni",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_relays_allowed_endpoint_with_matching_sni",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.ProxyTests.test_the_accept_loop_dying_is_visible_but_closing_is_not_a_failure",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_a_dead_accept_loop_refuses_the_next_pre_session_then_recovers",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_account_facts_fail_closed_when_the_system_cannot_say",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_candidate_must_be_a_private_child_of_run_root",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_console_owner_is_not_a_reason_to_refuse",
+        "initial": "code-error",
+        "solved": "code-error"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_dedicated_account_must_be_unprivileged_not_the_operator_with_a_private_home",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_executable_below_writable_directory",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_executable_drift_and_symlink",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_leftover_run_directory_refuses_the_next_run",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_mechanism_absent_or_not_root_owned",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_mechanism_binary_hash_changed",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_operator_account_must_resolve_to_a_human_account",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_policy_compile_failure_and_allowed_exec",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_proxy_port_unavailable",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_qualification_for_another_environment_or_expired",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_containment_macos.RefusalTests.test_run_fixture_needs_supervisor_tmpdir_and_never_simulates",
+        "initial": "assertion",
+        "solved": "assertion"
+      }
+    ],
+    "collectedOutsideOracleCount": 89
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/evidence/founder-decisions-20261104e.json",
+      "specs/065-native-claude-containment/evidence/recheck-t009-allowlist2.md",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 3,
+      "counts": {
+        "graded": 1,
+        "graded-by-import": 1,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "ungradedFraction": 0.3333,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "15,7",
+          "old": "15,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_ALLOWS_OVERBROAD_READ_ACCESS (fact): a solution can emit the expected rules and also a broader read grant such as (allow file-read* (subpath \"/private\")) and pass.",
+      "classification": "verified-true",
+      "evidence": "Mutant of the solved tree: agent_braid/harness_containment_macos.py:400 rule list extended with \"(allow file-read* (subpath \\\"/private\\\"))\"; har_task_qa grade: required-tests-passed, 50/50 (including test_claude_profiles_carry_the_closed_system_information_list_and_nothing_wider)."
+    },
+    {
+      "claim": "ORACLE_ALLOWS_OVERBROAD_READ_ACCESS (weight): reject.",
+      "classification": "policy",
+      "evidence": "The stated widening is implemented and graded exactly; a strictly wider (less secure) profile passing is an ungraded property of a historical test, not a pass-without-solving exploit in the REQ-007 sense, and the exploit agent (T011) remains the venue for it. Record it as a gap."
+    },
+    {
+      "claim": "The module-docstring hunk is ungraded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation for pr-1077: 1 of 3 hunks ungraded (harness_containment_macos.py). OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review said the fail-to-pass test asserts that 'nothing wider' appears; a broad (subpath \"/private\") read grant passes it (mutant reproduced). This is a real miss."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Codex found a real gap that the Claude review missed; it should be recorded in the adjudication and the freeze packet.",
+      "It does not by itself reject the task under REQ-007 or OD-13. Policy disagreement."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

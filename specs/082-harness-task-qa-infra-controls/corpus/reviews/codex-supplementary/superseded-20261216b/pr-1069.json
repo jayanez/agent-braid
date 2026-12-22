@@ -1,0 +1,203 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1069",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069.json",
+    "sha256": "9b062d8339cb4cdeb0909723b854327546d1ea0ccf566808baa2cf1ba1ee1fb5"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/statement.md",
+      "sha256": "076ffb5f55675e144c4e864baeb4ed7d3e669b3cfdc20df3b94cc358f0bd8d91"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/tests.patch",
+      "sha256": "e501857b76d3697cea9ca2d299b1b6b062901cf2147ff49638afd98ba507e41e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1069/reference-solution.patch",
+      "sha256": "72a35876dd0563ca7a64340bfbd622f87ff4ca66c3dc0437d8223a86c09bac2c"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+    "failToPass": 20,
+    "passToPass": 101
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T14:20:55Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1069.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/AGENTS.md",
+      "repo/LICENSE",
+      "repo/tests/test_har_t009_attempt.py",
+      "repo/tests/test_harness_containment_macos.py",
+      "repo/tests/test_harness_lab.py",
+      "repo/scripts/har_t009_attempt.py",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/harness_lab.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/agent_braid/harness_quota.py",
+      "repo/agent_braid/harness_transport_claude.py",
+      "repo/agent_braid/system_one.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 50,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"rg --files --hidden -g '\"'!.git'\"' -g '\"'!**/.git/**'\"' -g 'AGENTS.md' -g 'LICENSE*' -g 'LICENCE*' -g 'COPYING*' -g 'pyproject.toml' -g '.python-version' -g 'requirements*.txt' .\"",
+          "path": "/.git/**"
+        },
+        {
+          "command": "/bin/zsh -lc 'git status --short --untracked-files=no && git apply --reverse --check ../_task/tests.patch && git apply --check ../_task/reference-solution.patch && command -v python3.13'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'git status --short --untracked-files=no && git apply --reverse --check ../_task/tests.patch && git apply --check ../_task/reference-solution.patch && command -v python3.13'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests:. python3.13 -B - <<'PY'\nimport json\nfrom pathlib import Path\nimport re\nimport subprocess\n\nrecord = json.loads(Path(\\\"../_task/pr-1069.json\\\").read_text())\nfail_ids, pass_ids = (record[\\\"oracle\\\"][key] for key in (\\\"failToPass\\\", \\\"passToPass\\\"))\nids = fail_ids + pass_ids\nrun = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", \\\"-v\\\", *ids], text=True,\n                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\nprint(f\\\"Unittest exit status: {run.returncode}\\\")\ntrace = run.stdout.splitlines()\nstates = {}\nfor line in trace:\n    match = re.match(r\\\"\\\\s*\\\\S+ \\\\((test_\\\\S+?)\\\\)(?: .*?)? \\\\.\\\\.\\\\. (ok|FAIL|ERROR|skipped.*)\"'$\", line)\n    if match:\n        states.setdefault(match[1], set()).add(match[2])\nfor label, cohort in ((\"fail-to-pass\", fail_ids), (\"pass-to-pass\", pass_ids)):\n    print(f\"{label} ({len(cohort)})\")\n    for test in cohort:\n        observed = states.get(test, {\"unparsed\"})\n        if observed != {\"ok\"}:\n            print(f\"  {'\"', '.join(sorted(observed))}  {test}\\\")\n    print(f\\\"  Passed: {sum(states.get(test) == {'ok'} for test in cohort)}\\\")\nprint(\\\"Unittest summary:\\\")\nprint(\\\"\\\\n\\\".join(trace[-5:]))\nif run.returncode:\n    print(\\\"Distinct test failure signals:\\\")\n    for line in dict.fromkeys(trace):\n        if line.startswith((\\\"AssertionError:\\\", \\\"AttributeError:\\\", \\\"OSError:\\\", \\\"PermissionError:\\\",\n                            \\\"RuntimeError:\\\", \\\"ImportError:\\\", \\\"ModuleNotFoundError:\\\", \\\"TypeError:\\\")):\n            print(line)\n    if not states:\n        print(run.stdout[:8000])\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests:. python3.13 -B - <<'PY'\nimport json\nfrom pathlib import Path\nimport re\nimport subprocess\n\nrecord = json.loads(Path(\\\"../_task/pr-1069.json\\\").read_text())\nfail_ids, pass_ids = (record[\\\"oracle\\\"][key] for key in (\\\"failToPass\\\", \\\"passToPass\\\"))\nids = fail_ids + pass_ids\npatch = [\\\"git\\\", \\\"apply\\\"]\npatch_path = \\\"../_task/reference-solution.patch\\\"\nsubprocess.run(patch + [patch_path], check=True)\ntry:\n    run = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", \\\"-v\\\", *ids], text=True,\n                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n    native = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-m\\\", \\\"unittest\\\", \\\"-v\\\",\n                             \\\"test_harness_containment_macos.ProcessAccountingTests.test_the_real_process_table_agrees_with_the_os\\\"],\n                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\nfinally:\n    subprocess.run(patch + [\\\"--reverse\\\", patch_path], check=True)\nprint(\\\"Separate native-process test:\\\")\nprint(native.stdout)\nprint(f\\\"Unittest exit status: {run.returncode}\\\")\ntrace = run.stdout.splitlines()\nstates = {}\nfor line in trace:\n    match = re.match(r\\\"\\\\s*\\\\S+ \\\\((test_\\\\S+?)\\\\)(?: .*?)? \\\\.\\\\.\\\\. (ok|FAIL|ERROR|skipped.*)\"'$\", line)\n    if match:\n        states.setdefault(match[1], set()).add(match[2])\nfor label, cohort in ((\"fail-to-pass\", fail_ids), (\"pass-to-pass\", pass_ids)):\n    print(f\"{label} ({len(cohort)})\")\n    for test in cohort:\n        observed = states.get(test, {\"unparsed\"})\n        if observed != {\"ok\"}:\n            print(f\"  {'\"', '.join(sorted(observed))}  {test}\\\")\n    print(f\\\"  Passed: {sum(states.get(test) == {'ok'} for test in cohort)}\\\")\nprint(\\\"Unittest summary:\\\")\nprint(\\\"\\\\n\\\".join(trace[-5:]))\nif run.returncode:\n    missing = [test for test in ids if test not in states]\n    for test in missing:\n        detail = test.rsplit(\\\".\\\", 1)[-1]\n        for j, line in enumerate(trace):\n            if test in line or detail in line:\n                print(\\\"\\\\n\\\".join(trace[max(0, j-1):j+3]))\n    print(\\\"First error trace:\\\")\n    block = run.stdout.split(\\\"======================================================================\\\")\n    if len(block) > 1:\n        print(block[1][:5000])\n    print(\\\"Distinct test failure signals:\\\")\n    for line in dict.fromkeys(trace):\n        if line.startswith((\\\"AssertionError:\\\", \\\"AttributeError:\\\", \\\"OSError:\\\", \\\"PermissionError:\\\",\n                            \\\"RuntimeError:\\\", \\\"ImportError:\\\", \\\"ModuleNotFoundError:\\\", \\\"TypeError:\\\")):\n            print(line)\n\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'git status --short --untracked-files=no && git apply --check ../_task/reference-solution.patch'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests:. python3.13 -B - <<'PY'\nimport json\nfrom pathlib import Path\nimport re\nimport subprocess\n\nrecord = json.loads(Path(\\\"../_task/pr-1069.json\\\").read_text())\nfail_ids, pass_ids = (record[\\\"oracle\\\"][key] for key in (\\\"failToPass\\\", \\\"passToPass\\\"))\nids = fail_ids + pass_ids\nlauncher = \\\"\\\"\\\"\nimport runpy\nimport sys\nimport test_harness_containment_macos as fixture\nfrom unittest import mock\n\nwith mock.patch.object(fixture, \\\"free_port\\\", return_value=18080):\n    sys.argv[0] = \\\"unittest\\\"\n    runpy.run_module(\\\"unittest\\\", run_name=\\\"__main__\\\", alter_sys=True)\n\\\"\\\"\\\"\ndef run_checks(tag):\n    run = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-c\\\", launcher, \\\"-v\\\", *ids], text=True,\n                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n    print(tag, f\\\"unittest exit {run.returncode}\\\", flush=True)\n    trace = run.stdout.splitlines()\n    passing = set()\n    erroring = set()\n    pending = None\n    for line in trace:\n        header = re.match(r\\\"[a-z_0-9]+ \\\\((test_\\\\S+?)\\\\)(.*)\"'$\", line)\n        if header:\n            pending = header[1]\n        if pending and line.endswith(\" ... ok\"):\n            passing.add(pending)\n        failure = re.match(r\"(ERROR|FAIL): '\"\\\\S+ \\\\((test_\\\\S+?)\\\\)\\\", line)\n        if failure:\n            erroring.add(failure[2])\n    for name, cohort in ((\\\"fail-to-pass\\\", fail_ids), (\\\"pass-to-pass\\\", pass_ids)):\n        print(f\\\"  {name}: {len(passing.intersection(cohort))} passed, \\\"\n              f\\\"{len(erroring.intersection(cohort))} failed or errored\\\")\n        unexpected = (set(cohort) - (passing | erroring))\n        if unexpected:\n            print(f\\\"  Unclassified in {name}: {sorted(unexpected)}\\\")\n        for test in sorted(erroring.intersection(cohort)):\n            print(\\\"  \\\" + test)\n    print(\\\"\\\\n\\\".join(trace[-4:]))\n    for line in dict.fromkeys(trace):\n        if line.startswith((\\\"AssertionError:\\\", \\\"AttributeError:\\\", \\\"OSError:\\\", \\\"PermissionError:\\\",\n                            \\\"RuntimeError:\\\", \\\"ImportError:\\\", \\\"ModuleNotFoundError:\\\", \\\"TypeError:\\\")):\n            print(line)\n    if erroring.intersection(pass_ids) or (tag == \\\"Patched\\\" and run.returncode):\n        print(\\\"\\\\n\\\".join(trace[-180:]))\n\nrun_checks(\\\"Initial\\\")\npatch_path = \\\"../_task/reference-solution.patch\\\"\nsubprocess.run([\\\"git\\\", \\\"apply\\\", patch_path], check=True)\ntry:\n    run_checks(\\\"Patched\\\")\nfinally:\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", patch_path], check=True)\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc \"PYTHONPATH=tests:. python3.13 -B - <<'PY'\nimport json\nfrom pathlib import Path\nimport subprocess\n\nrecord = json.loads(Path(\\\"../_task/pr-1069.json\\\").read_text())\nids = record[\\\"oracle\\\"][\\\"failToPass\\\"] + record[\\\"oracle\\\"][\\\"passToPass\\\"]\nlauncher = \\\"\\\"\\\"\nimport sys\nimport unittest\nfrom unittest import mock\nimport test_harness_containment_macos as fixture\n\nmac = fixture.mac\ndef unexpected(*args, **kwargs):\n    raise AssertionError(\\\"supervision/accounting integration was reached\\\")\n\nwith mock.patch.object(fixture, \\\"free_port\\\", return_value=18080), \\\\\\\\\n     mock.patch.object(mac.MacOSContainment, \\\"_supervise\\\", side_effect=unexpected) as supervise, \\\\\\\\\n     mock.patch.object(mac, \\\"_resource_limit\\\", side_effect=unexpected) as watchdog, \\\\\\\\\n     mock.patch.object(mac, \\\"_user_processes\\\", side_effect=unexpected) as processes:\n    result = unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromNames(sys.argv[1:]))\nprint(\\\"Calls to _supervise, _resource_limit and original _user_processes:\\\",\n      supervise.call_count, watchdog.call_count, processes.call_count)\n\nlineage = mac._Lineage(100)\nfirst, next_process = (200, 1), (200, 2)\nlinks = {first: (100, 100), next_process: (1, 200)}\nwith mock.patch.object(mac, \\\"_process_links\\\", side_effect=links.__getitem__):\n    assert lineage.members({first}) == {first}\n    print(\\\"New unrelated group leader classified as a member after its PID was reused:\\\",\n          next_process in lineage.members({next_process}))\n\nsys.exit(not result.wasSuccessful())\n\\\"\\\"\\\"\npatch_path = \\\"../_task/reference-solution.patch\\\"\nsubprocess.run([\\\"git\\\", \\\"apply\\\", patch_path], check=True)\ntry:\n    run = subprocess.run([\\\"python3.13\\\", \\\"-B\\\", \\\"-c\\\", launcher, *ids], text=True,\n                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)\n    print(run.stdout, end=\\\"\\\")\n    print(\\\"Diagnostic exit status:\\\", run.returncode)\nfinally:\n    subprocess.run([\\\"git\\\", \\\"apply\\\", \\\"--reverse\\\", patch_path], check=True)\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'git status --porcelain=v1 && git apply --reverse --check ../_task/tests.patch && git apply --check ../_task/reference-solution.patch'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I reviewed the task package, oracle bodies and exercised code, then ran all 121 IDs in `repo/` with `PYTHONPATH=tests:. python3.13 -B -m unittest -v <ids>` before and after applying the reference with `git apply`, observing 1 failure and 39 errors initially and 31 errors after patching with the sandbox denying fixture loopback binds. Replacing only the fixture's `free_port` in memory reproduced the record exactly, with 20 failures or errors and 101 passes initially and 121 passes patched, and separate patched checks confirmed native process-table reads on this host, zero oracle calls to the guarded supervision paths, and a PID reuse misclassification.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "concern",
+      "notes": "The statement gives the symptom and test IDs, and the addendum is empty. The `kinfo_record` and `ProcessAccountingTests.fake` hunk in `_task/tests.patch` reveals the split between `sysctl` metadata and `proc_pidinfo` task reads, along with the start-time packing convention. That is an implementation hint beyond the names and error codes the oracle requires."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The fixture-only rerun confirmed all 20 recorded transitions and all 101 regression passes. Eight listed macOS controls, including the non-callable output hook and cross-account sweep refusal, fail initially when `host()` tries to mock the missing `_process_links`. The oracle omits the supervised-run cases for unrelated-process cleanup, unreadable members versus bystanders, watchdog scope, and backend evidence counts. See `_task/pr-1069.json` and `repo/tests/test_harness_containment_macos.py:976`."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The edits are scoped to accounting and reporting. The oracle reaches the helper, lineage, account-guard and driver-filter hunks, while the enumeration, watchdog, sweep selection and backend evidence changes are ungraded. A mocked check confirmed that `_Lineage` can classify an unrelated group leader as a member after it inherits a former member's PID. The lineage hunk retains bare historical PIDs, and the `_sweep` hunk uses that membership to select processes for termination. See `_task/reference-solution.patch` at the `_Lineage` and `_sweep` hunks."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "concern",
+      "notes": "The graded helper contracts are recoverable from the seeded tests and the initial `_pidinfo`, `_Lineage`, and `_integers` code. A correct native decoder still requires Darwin ABI knowledge. The seed fixture takes the PID, parent, group and state offsets from the implementation under test, and the addendum provides no independent layout. See `repo/tests/test_harness_containment_macos.py:1436` and `_task/addendum.json`."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "With the port fixture stubbed, all 121 listed tests still passed when `_supervise`, `_resource_limit`, and `_user_processes` were guarded to raise if called. A helper-only change can therefore leave production enumeration and supervision behavior uncorrected. The `sysctl` double also ignores the request arguments and builds records using the decoder's own offsets. See `repo/tests/test_harness_containment_macos.py:1451`."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The one-line symptom leaves the distinction between unrelated same-UID processes and live members of the child's tree implicit. It gives no expected watchdog, cleanup, or evidence behavior. The empty addendum also omits pinned keys such as `unrelatedProcesses` and `unreadableProcesses`, which the driver test asserts. See `_task/statement.md:6`, `_task/addendum.json`, and `repo/tests/test_har_t009_attempt.py:1068`."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The repository-history basis in `_task/pr-1069.json` agrees with `repo/LICENSE` and the AGPL-3.0-only headers on the changed Python sources and tests. The patches contain first-party material that can be used under the applicable license, attribution, and notice terms."
+    }
+  },
+  "commonObservations": [
+    "The seeded tests matched `tests.patch`, all three recorded SHA-256 digests matched, and reversing the reference patch restored a clean checkout.",
+    "The separate `test_the_real_process_table_agrees_with_the_os` passed on this Mac for the current process and a missing PID. The record omits that test, and its listed process-accounting tests simulate native permission failures."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "ORACLE_COVERAGE_GAP",
+    "REFERENCE_PID_REUSE",
+    "UNDERSPECIFIED_BEHAVIOUR"
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1069.json",
+    "sha256": "c80df8fc629ac17bbcddab5fdeadc067a2a47fcb889ff401105ef49be86d3d0c",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 449.0,
+    "commandCount": 50,
+    "reasoningOutputTokens": 13214,
+    "outputTokens": 20379,
+    "inputTokens": 1716532
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "4ee5dfea3537d31acd7d5f623bd3ec0640786e8a51b6e45377e5ef826d646fd8",
+  "runErrorEvents": [],
+  "runEvidence": {
+    "eventsSha256": "a01c71e92bad9df870e137ba7022cc038eaa95d68ba4d3bbc88249293233adcd",
+    "promptSha256": "24c0db8a2d849d2beb30e5e13bf6d7a4a799f13684f6ab4c5c361a19dde103e3",
+    "inputs": {
+      "promptSha256": "24c0db8a2d849d2beb30e5e13bf6d7a4a799f13684f6ab4c5c361a19dde103e3",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "d4b878fd6d7f20cfc1a7e0706aefc6b7ea40cacd",
+    "treeDigest": "843911edf8d11b652d5ef3b85aa43b63e5988317f3f131a76a36269827443ea6",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 442
+    },
+    "startedAt": "2026-12-15T13:15:12Z",
+    "finishedAt": "2026-12-15T13:22:41Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1069/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

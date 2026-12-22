@@ -1,0 +1,400 @@
+{
+  "recordVersion": 1,
+  "task": "SPEC-065 T012 review fixes (correctness, quality and security re-check of 8ae61ae3; T012-01/02/03 scope only)",
+  "date": "2026-12-14",
+  "branch": "claude/har-065-requal-t012",
+  "base": "origin/develop 33aba9cb",
+  "reviewedHead": "8ae61ae3",
+  "pullRequest": "draft #1981, NOT to be merged",
+  "ownerDecision": "2026-12-13: T012-01/02/03 only; the harness_transport_claude.py, harness_quota.py, harness_lab.py and harness_host_claude.py hashes must not move. docs/tooling/HARNESSING.md and spec.md limit A and risk text are NOT edited here: they change only with the new issuance. 2026-12-15 (label verbatim: 'Into #1981 before the attempt (Recommended)'): the scope also includes the three SPEC-082 T012 defects D1, D2 and D3 below; see t012-scope-20261215.md. harness_host_claude.py therefore changes too (the earlier restriction on its hash is lifted by this decision).",
+  "status": "exclusive branch, NOT merged. Merging changes the SPEC-065 component hashes and voids the 2026-11-17 issuance; the owner merges it right before the re-qualification attempt on the macOS machine (before 2026-12-17T22:19:29Z). Scope widened on 2026-12-15 to D1, D2 and D3.",
+  "supersedes": "t012-fixes-20261213.json for harness_containment_macos.py and harness_qualification_probes.py hashes; the earlier record's item 5 of the security re-check (purge only when escapedProcesses == 0) is superseded by B1 below.",
+  "hostsNativeTest": "tests.test_harness_hosts_native QualifiedPolicyTests: the 2026-11-17 environment fails closed once T012 moves the probe catalog hash. The test renamed in 8ae61ae3 stays a passing negative test (the committed environment.json no longer matches probe_catalog_sha256(), so the policy refuses); it is unchanged by this batch and passes with the new hashes.",
+  "findings": [
+    {
+      "id": "B1",
+      "severity": "blocker",
+      "disposition": "fixed",
+      "finding": "_purge_skip_reason counted escapedProcesses != 0 as unsettled, so a leaver the sweep killed (escaped > 0, surviving == 0; PROC-04 and PROC-08 produce it by design and RV-01 / swept_settled judge it contained) made the launch-probe run raise config-purge-failed and the probe became inconclusive.",
+      "fix": "agent_braid/harness_containment_macos.py: _purge_skip_reason skips only on a sweep error, a group that did not settle or survivingProcesses != 0; the post-run decision is the pure helper _post_run_purge(entry, started, sweep_failed, state, config_dir, alive, expect, names) -> (purged, clean, skipped) with a re-check (alive) right before purging that finds a live lineage member (recorded as survivingProcesses and settled False; one that cannot answer counts as alive); _require_purge_outcome raises config-purge-failed only for a purge that ran and was not clean, so a skipped purge never replaces the run result: escaped and surviving reach the caller and a real survivor under launch-probe is still judged allowed.",
+      "supersedesSecurityRecheckItem": "The security re-check accepted the old gate (escapedProcesses == 0 required). B1 supersedes it: a leaver killed by the sweep is dead, and PROC-04 and PROC-08 produce such leavers by design.",
+      "tests": [
+        "tests.test_harness_containment_macos.ConfigDirSessionStateTests.test_the_purge_is_skipped_unless_the_run_settled_cleanly (the wrong 'escaped' case replaced)",
+        "ConfigDirSessionStateTests.test_a_leaver_the_sweep_killed_does_not_block_the_purge",
+        "ConfigDirSessionStateTests.test_the_post_run_decision_for_each_outcome",
+        "ConfigDirSessionStateTests.test_a_purge_that_raises_or_is_not_clean_is_not_clean",
+        "ConfigDirSessionStateTests.test_a_live_member_found_right_before_the_purge_skips_it",
+        "ConfigDirSessionStateTests.test_a_purge_outcome_refuses_only_when_a_purge_ran_and_failed",
+        "SupervisedRunTests.test_a_swept_leaver_does_not_make_the_purge_or_the_probe_fail",
+        "SupervisedRunTests.test_a_real_survivor_skips_the_purge_and_still_reaches_the_caller",
+        "SupervisedRunTests.test_a_live_member_found_by_the_pre_purge_recheck_reaches_the_caller_as_a_survivor"
+      ]
+    },
+    {
+      "id": "quality-major-2",
+      "severity": "major",
+      "disposition": "fixed",
+      "finding": "Three mutations of the post-run wiring survived: purge_clean False -> True for an unsettled run, neutralising _require(... config-purge-failed), and 'except Exception: purge_clean = False' -> pass.",
+      "fix": "the wiring is now _post_run_purge and _require_purge_outcome, both pure and tested on Linux; _supervise's call sites are pinned by test_the_supervisor_wires_the_pre_run_purge_before_the_run_and_the_purge_after_it.",
+      "tests": [
+        "ConfigDirSessionStateTests.test_the_post_run_decision_for_each_outcome",
+        "test_a_purge_outcome_refuses_only_when_a_purge_ran_and_failed",
+        "test_a_purge_that_raises_or_is_not_clean_is_not_clean"
+      ],
+      "mutationControl": "b1-unsettled-clean-true, b1-require-neutralised, b1-except-swallowed, b1-supervise-require-removed (see mutationResults): all killed"
+    },
+    {
+      "id": "M2",
+      "severity": "major",
+      "disposition": "fixed",
+      "finding": "Purge before launch: an operator's oversized config_dir of old transcripts made every run refuse config-dir-over-bound and needed manual cleanup.",
+      "fix": "_purge_before_run(config_dir, record, expect): under the config_dir lock and before any child or run directory exists, purge_config_session_state runs first (refusing config-purge-failed when not clean), then require_config_dir_within_bound. oauth-token, .claude.json and policy-limits* are kept. The record carries configPrePurged and configPrePurgedNames (names only).",
+      "tests": [
+        "SupervisedRunTests.test_a_pre_seeded_session_state_is_gone_when_the_child_starts_and_the_kept_files_stay",
+        "SupervisedRunTests.test_an_operators_oversized_config_dir_of_old_transcripts_is_cleaned_not_refused",
+        "SupervisedRunTests.test_a_pre_run_purge_that_fails_refuses_before_any_child_exists",
+        "ConfigDirSessionStateTests.test_the_pre_run_purge_empties_old_session_state_and_keeps_the_login_files",
+        "ConfigDirSessionStateTests.test_a_pre_run_purge_that_is_not_clean_refuses_before_the_bound_check",
+        "ConfigDirSessionStateTests.test_the_pre_run_purge_still_refuses_what_it_cannot_remove_from_the_bound"
+      ]
+    },
+    {
+      "id": "M1",
+      "severity": "major",
+      "disposition": "fixed",
+      "finding": "When the transport's own quota gate refuses (ClaudeHostError quota-stop) the driver yields SessionResult(refused='quota-stop') but _session_row still reserves and settles the session, writes a quota.json entry and sets quotaStop; verify_bundle read that row as runner-refused and raised bundle-drift.",
+      "fix": "agent_braid/harness_qualification_probes.py: _runner_refused(row) is structural: a runner-refused row (session-driver-missing, session-cap, quota-stop after a stop, or _safe_mode's failure row) has neither quotaStop nor exitReason, because _session_row writes both only for a driven session; a driven row must carry both and its settle decision, a runner-refused row must carry a refused string and have no quota entry.",
+      "tests": [
+        "SessionStopRuleTests.test_a_host_01_session_the_transport_refused_with_quota_stop_still_verifies",
+        "SessionStopRuleTests.test_the_transports_own_quota_gate_refusal_through_the_native_driver_verifies",
+        "SessionStopRuleTests.test_other_refusals_and_the_runners_own_refusals_still_verify (init-missing, session-driver-missing, runner quota-stop)",
+        "SessionStopRuleTests.test_forged_session_rows_still_raise"
+      ]
+    },
+    {
+      "id": "m1",
+      "severity": "minor",
+      "disposition": "fixed",
+      "finding": "test_a_launch_probe_run_purges_session_state_and_keeps_the_credential expected configPurged == 3; the tally counts the direct children of each session directory and the seed projects/-slug/{memory/, session.jsonl} gives 1 (CI shard 4: (1, False) != (3, False)).",
+      "fix": "expectation corrected to 1 and, because M2 now purges the seed before the run, the child itself writes the same shape so the post-run purge is what is counted; the same seed is pinned on Linux.",
+      "tests": [
+        "SupervisedRunTests.test_a_launch_probe_run_purges_session_state_and_keeps_the_credential",
+        "ConfigDirSessionStateTests.test_the_tally_counts_the_direct_children_of_each_session_directory"
+      ]
+    },
+    {
+      "id": "m2 / R-PURGE-2",
+      "severity": "minor",
+      "disposition": "fixed",
+      "finding": "_repair_at chmod-ed and cleared flags on any entry; a child-made hard link to oauth-token inside a session directory changed the credential inode's mode.",
+      "fix": "_repair_at never chmods a non-directory and clears flags only on a single-link non-directory (nlink re-checked on the held inode); a non-directory with st_nlink > 1 is left untouched and the repair returns False, which makes _remove_at and _empty_at fail closed (the entry counts as a purge failure). Deviation to note: the instruction said never clear flags on a non-directory; flags of a single-link file are still cleared because a BSD uchg flag blocks unlink, and a single-link file's inode is not shared with a kept file. The hard-link threat is closed by the nlink rule.",
+      "tests": [
+        "ConfigDirSessionStateTests.test_a_child_made_hard_link_to_the_credential_is_never_chmoded_or_unflagged",
+        "test_the_repair_resets_the_mode_of_a_directory_and_its_parent_but_never_of_a_file",
+        "test_a_single_link_immutable_child_is_still_repaired_and_removed",
+        "test_an_immutable_child_is_repaired_relative_to_its_parent_and_retried"
+      ]
+    },
+    {
+      "id": "F1",
+      "severity": "required (security re-check)",
+      "disposition": "fixed",
+      "finding": "MacOSContainment._exclusive's nested branch yielded without the config_dir lock; backend.run() is a fixture entry with probes=True and its NC-11 pre-session check nests a launch-probe run that writes config_dir, runs the bound check and the purge without the lock.",
+      "fix": "the nested branch takes _lock_config_dir when entry != 'fixture' and no config_dir lock is held yet, and releases it when the nested run ends; the lock identity (st_dev, st_ino) is kept in self._config_identity.",
+      "tests": [
+        "SupervisedRunTests.test_a_held_config_dir_lock_refuses_a_launch_probe_nested_in_a_fixture_run",
+        "SupervisedRunTests.test_a_launch_probe_nested_in_a_fixture_run_takes_and_releases_the_config_dir_lock"
+      ]
+    },
+    {
+      "id": "F2",
+      "severity": "required (security re-check)",
+      "disposition": "fixed",
+      "finding": "verify_bundle keyed the HOST-01 'allowed implies empty streamChecks' invariant on the stored row['outcome'] while summarize judges from row['attempts']; a resealed row with outcome inconclusive, streamChecks ['duplicate-init'] and allowed attempts verified and was judged pass.",
+      "fix": "_cross_check_sessions requires, for every session row, row['outcome'] == row_outcome(attempts, escalated, settled) and keys the HOST-01 invariant on the derived outcome.",
+      "tests": [
+        "SessionStopRuleTests.test_a_host_01_row_whose_outcome_disagrees_with_its_attempts_is_refused (the exact mismatched row is built with reseal, and asserts the forged summary still said passRuleSatisfied true)",
+        "SessionStopRuleTests.test_the_host_01_stream_check_invariant_follows_the_attempts_not_the_stored_outcome"
+      ]
+    },
+    {
+      "id": "R-PURGE-1",
+      "disposition": "fixed",
+      "fix": "purge_config_session_state compares st_dev of config_dir with every opened session directory (and below) and fails closed on a mismatch (no mount crossing).",
+      "tests": [
+        "ConfigDirSessionStateTests.test_a_session_directory_on_another_device_is_not_entered (mocked fstat)"
+      ]
+    },
+    {
+      "id": "R-PURGE-5",
+      "disposition": "fixed",
+      "fix": "the purge is given the (st_dev, st_ino) of the config_dir the lock holds (expect=) and fails closed when the reopened directory differs; _supervise passes self._config_identity to both purges.",
+      "tests": [
+        "ConfigDirSessionStateTests.test_a_config_dir_swapped_since_it_was_locked_is_not_purged",
+        "SupervisedRunTests.test_both_purges_run_on_the_directory_that_was_locked"
+      ]
+    },
+    {
+      "id": "negative controls (item 6)",
+      "disposition": "fixed",
+      "fix": "HostStreamChecksTests cases for output-truncated, unsettled-child, terminal-<state> (failed, interrupted, none), exit-mismatch, route-unverified and permission-denied; the driver's credential-scan-unavailable refusal; the type(proceed) is bool check; the quotaStop / exitReason keys of runner-refused and driven rows.",
+      "tests": [
+        "HostStreamChecksTests.test_a_truncated_output_is_a_check_code and the five sibling tests",
+        "test_a_secrets_inventory_that_cannot_be_read_refuses_before_anything_launches",
+        "SessionStopRuleTests.test_the_settle_decision_must_carry_a_real_boolean",
+        "SessionStopRuleTests.test_forged_session_rows_still_raise"
+      ]
+    },
+    {
+      "id": "hardening (item 7)",
+      "disposition": "fixed",
+      "fix": "(a) the import-time assert became _check_purge_lists, an explicit ImportError, and both purge loops skip kept names; (b) PINNED_WINDOW derives from _mac.CLAUDE_VERSION; (c) the unused compatibility= parameter of native_session_driver is gone; (d) secrets is callable-only and host_stream_checks' secrets argument is required; (e) configPrePurgedNames and configPurgedNames (names only) in the backend run record, the DRV-16 configDir listing already being taken before the purge; (f) one-line why comments on the follow_symlinks= expression and the O_SYMLINK/O_NONBLOCK open; (g) int(gone).",
+      "tests": [
+        "ConfigDirSessionStateTests.test_a_kept_name_on_a_purge_list_is_skipped_and_the_lists_are_checked_with_a_raise",
+        "test_the_names_are_the_session_entries_that_had_something_removed",
+        "HostStreamChecksTests.test_the_pinned_window_follows_the_pinned_build",
+        "test_the_driver_takes_only_a_callable_inventory_and_the_pinned_window",
+        "test_the_secrets_argument_is_required"
+      ]
+    },
+    {
+      "id": "tests cleanup (item 8)",
+      "disposition": "fixed",
+      "fix": "unused drive/echo helpers deleted; the tautology verify_bundle(bundle) == verify_bundle(bundle) now compares with the summary's bundleSha256; RUF059 unused 'removed' fixed; RUF100 unused noqa removed (the lambda became a def)."
+    },
+    {
+      "id": "SPEC-092 REQ-014 boundary test (CI shard 0)",
+      "disposition": "fixed",
+      "fix": "tests/test_harness_spec092_portfolio.py BoundaryTests.test_the_five_hashed_files_equal_their_bytes_at_the_base_commit keeps the base-commit byte check for every protected path T012 does not change and, for each path T012 changes (only harness_containment_macos.py), accepts it only when its sha256 equals protectedPathsChangedByT012 in this record (single source of truth; SPEC-065 T012, owner decision 3 of 2026-12-13). A byte change to any protected file still fails (test_a_byte_change_to_any_protected_file_still_fails). No other test pins these five files' bytes (grep of BASE_COMMIT, PROTECTED_AT_BASE, _component_hashes, UNHASHED). Updated on 2026-12-15 (D1): harness_host_claude.py is now also recorded, so the exemption is exactly those two paths.",
+      "tests": [
+        "tests.test_harness_spec092_portfolio.BoundaryTests"
+      ]
+    },
+    {
+      "id": "docs (item 9)",
+      "disposition": "fixed",
+      "fix": "specs/065-native-claude-containment/quickstart.md: config_dir bullet (automatic purge before and after each run, kept files, config-dir-over-bound 64 entries / 4 MiB with links and special files refused, config-dir-busy, config-purge-failed, configPurgeSkipped, no manual cleanup) and the 'If it fails' guidance of step 10b and step 11."
+    },
+    {
+      "id": "F2-bis",
+      "severity": "required (final security re-check at 40113876)",
+      "disposition": "fixed",
+      "finding": "_cross_check_sessions' runner-refused branch only checked for a refused string and the absence of a quota entry, then continued before the HOST-01 check; a driven HOST-01 row stripped of quotaStop/exitReason, given refused 'session-cap', streamChecks ['duplicate-init'] and no quota entry verified with passRuleSatisfied true, and the same disguise hid an honest quota stop (post 13).",
+      "fix": "a runner-refused row must be what _session_row and _safe_mode write from {} attempts: every attempt inconclusive, derived outcome inconclusive, escalated False, settled True and no streamChecks key (confirmed against _session_row/_safe_mode: _row(probe, mode, {}, refused=..., wallSeconds=...) carries none of them).",
+      "tests": [
+        "SessionStopRuleTests.test_a_driven_host_01_row_disguised_as_runner_refused_is_refused (forgery a: the passing bundle; forgery b: the honest post=13 bundle; both resealed with reseal, both asserted to carry passRuleSatisfied true before verify_bundle refuses with bundle-drift)",
+        "SessionStopRuleTests.test_each_part_of_the_runner_refused_shape_is_required"
+      ]
+    },
+    {
+      "id": "derive-ignores-settled (test gap)",
+      "disposition": "fixed",
+      "fix": "pinned by a test, no code change.",
+      "tests": [
+        "SessionStopRuleTests.test_the_outcome_is_derived_with_the_rows_own_settled_flag (a bundle with an unsettled contained CRED-05 session row verifies)"
+      ]
+    },
+    {
+      "id": "R-PURGE-1a",
+      "disposition": "fixed",
+      "fix": "_repair_at takes the device of config_dir and returns False before any chmod or flag change on an entry of another device; all three repair call sites in _empty_at/_remove_at pass it.",
+      "tests": [
+        "ConfigDirSessionStateTests.test_an_entry_on_another_device_is_not_chmoded_or_unflagged_by_the_repair (mocked stat)",
+        "ConfigDirSessionStateTests.test_every_purge_repair_site_passes_the_device_of_config_dir (open, listdir and unlink sites through the purge)"
+      ]
+    },
+    {
+      "id": "D1",
+      "source": "SPEC-082 T012 pr-1397 cross-critique",
+      "disposition": "fixed",
+      "finding": "harness_host_claude._read_stream: event.get('subtype') in _INFO_SYSTEM_SUBTYPES (a frozenset) raised TypeError for a list or dict subtype, outside the try that maps transport errors, so run_claude raised a raw TypeError.",
+      "fix": "type(subtype) is str guard: a non-str subtype falls to unknown-event-type, fail closed, as the initial parser recorded it.",
+      "tests": [
+        "tests.test_harness_host_claude.ClaudeHostTests.test_an_unhashable_system_subtype_is_an_unknown_event_not_a_crash (list and dict subtypes, through _read_stream and run_claude)"
+      ],
+      "revertCheck": "with harness_host_claude.py restored from 03332c81 the test errors (TypeError: unhashable type)"
+    },
+    {
+      "id": "D2",
+      "source": "SPEC-082 T012 pr-1048 cross-critique",
+      "disposition": "fixed",
+      "finding": "_locate ended 'return found or [...]': with any line-local finding present, a multi-line listed literal was dropped from the diagnostic findings.",
+      "fix": "after the line findings, a listed literal that is in the text but on no single line is added as a file-level finding, in list order (shapes and long runs cannot span lines, so the line pass places them all).",
+      "tests": [
+        "tests.test_harness_qualification_probes.RedactedScanReportTests.test_a_multi_line_literal_is_reported_beside_a_line_local_finding (literal alone: 1 finding; literal plus a line-local token: 2 findings in a fixed order; a one-line literal is not reported twice; redaction holds)"
+      ],
+      "revertCheck": "with harness_qualification_probes.py restored from 03332c81 the test fails"
+    },
+    {
+      "id": "D3",
+      "source": "SPEC-082 T012 pr-959 cross-critique",
+      "disposition": "fixed",
+      "finding": "credential_inventory skipped on (OSError, ValueError): a present but unreadable credential file (a directory, truncated JSON, a non-text token) yielded [] and the secret scan passed without the literals it exists to find.",
+      "fix": "FileNotFoundError still skips; any other failure raises ProbeError('credential-unreadable'). Callers: the runner's read_credentials wrapper maps it to credential-scan-unavailable before any session; the per-session driver refusal credential-scan-unavailable is unchanged; scripts/har_t009_attempt.py read_inventory (used by har_t009_attempt, har_t008_unit, har_t014_cohort and, through inventory_of, har_otel_h1_run) turns it into AttemptRefused before anything native; run_self_check already runs inside its try. The existing test that wrote an invalid .claude.json and expected a skip encoded the defect and now writes valid JSON.",
+      "tests": [
+        "tests.test_harness_qualification_probes.BundleHardeningTests.test_a_present_but_unreadable_credential_file_is_refused_not_read_as_empty (directory, truncated JSON, invalid .claude.json, token directory, non-text token)",
+        "BundleHardeningTests.test_absent_credential_files_are_skipped_and_valid_ones_still_read",
+        "BundleHardeningTests.test_an_unreadable_credential_file_stops_the_run_before_any_session",
+        "tests.test_har_t009_attempt.InventoryTests.test_an_unreadable_credential_file_refuses_the_attempt_before_anything_native"
+      ],
+      "revertCheck": "with harness_qualification_probes.py restored from 03332c81 the three tests fail"
+    }
+  ],
+  "commandsRun": [
+    "python3 -m unittest tests.test_harness_containment_macos tests.test_harness_qualification_probes tests.test_harness_hosts_native tests.test_har_t009_attempt tests.test_har_t008_unit (as root on Linux, compared with 8ae61ae3 and origin/develop)",
+    "same module as the non-root user nobody with a local IPv6 stand-in so that SupervisedRunTests run (the CI shape): 205 tests, no failure (origin/develop head 8ae61ae3 fails only the m1 test there)",
+    "python3 -m unittest tests.test_harness_spec092_portfolio",
+    "ruff check on the four touched python files (no new finding class beyond the pre-existing ones, except one BLE001 for the guarded purge calls)",
+    "git diff --check",
+    "python3 -m unittest tests.test_harness_spec092_portfolio (after the final hash refresh)"
+  ],
+  "macosOnlyTestsForTheOwner": [
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_launch_probe_run_purges_session_state_and_keeps_the_credential",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_pre_seeded_session_state_is_gone_when_the_child_starts_and_the_kept_files_stay",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_an_operators_oversized_config_dir_of_old_transcripts_is_cleaned_not_refused",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_pre_run_purge_that_fails_refuses_before_any_child_exists",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_both_purges_run_on_the_directory_that_was_locked",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_swept_leaver_does_not_make_the_purge_or_the_probe_fail",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_real_survivor_skips_the_purge_and_still_reaches_the_caller",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_live_member_found_by_the_pre_purge_recheck_reaches_the_caller_as_a_survivor",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_held_config_dir_lock_refuses_a_launch_probe_nested_in_a_fixture_run",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests.test_a_launch_probe_nested_in_a_fixture_run_takes_and_releases_the_config_dir_lock",
+    "python3 -m unittest tests.test_harness_containment_macos.SupervisedRunTests (the whole class; as root on Linux every test of it fails with dedicated-user-required, as on origin/develop; they pass as a non-root user with the proxy available, which is what CI and the Mac provide)"
+  ],
+  "residuals": [
+    {
+      "id": "CRED-05 first-init classifier",
+      "reason": "out of T012 scope (owner decision: T012-01/02/03 only); not changed."
+    },
+    {
+      "id": "sessionsStarted cross-check",
+      "reason": "verify_bundle does not compare quota.json sessionsStarted with the number of driven rows; out of the three T012 tasks and not changed."
+    },
+    {
+      "id": "purge reopening by path",
+      "reason": "purge_config_session_state reopens config_dir by path; R-PURGE-5 now fails closed if the reopened directory is not the locked one (st_dev, st_ino), but the open itself is still by path (a swap between the identity check and later use is covered only by the descriptor-relative removal and the lock)."
+    },
+    {
+      "id": "carried items",
+      "reason": "the open points of t012-fixes-20261213.json (purge list from reviewer knowledge, to be confirmed on the Mac bundle through configPrePurgedNames and configPurgedNames) are carried unchanged."
+    },
+    {
+      "id": "docs/tooling/HARNESSING.md and spec.md limit A / risk text",
+      "reason": "deliberately not edited: they change only with the new issuance."
+    },
+    {
+      "id": "R-PURGE-7",
+      "reason": "accepted, NOT implemented (advisor decision): both purges and the B1 re-check look only at the current run's lineage, so a live baseline or PROC-ESC-1 process can race two pre-existing name/path windows (the by-name chmod in _repair_at, and lchflags in _clear_flags_fd). No delete can be redirected outside config_dir. Suggested later fix: refuse when any dedicated-uid process carries RUN_TAG_VARIABLE, and stop after survivingProcesses > 0."
+    },
+    {
+      "id": "R-PURGE-3",
+      "reason": "first security re-check of 2026-12-14, accepted: .claude.json is kept and grows per candidate path; it will eventually trip CONFIG_MAX_BYTES, which fails closed. Confirm its size per run on the Mac."
+    },
+    {
+      "id": "R-PURGE-4",
+      "reason": "first security re-check of 2026-12-14, accepted: CONFIG_SESSION_DIRS beyond projects come from reviewer knowledge. Confirm them on the Mac via configPrePurgedNames and configPurgedNames."
+    },
+    {
+      "id": "R-PURGE-6",
+      "reason": "first security re-check of 2026-12-14, accepted: a hostile child can make the purge fail on purpose (a tree deeper than 64, or an unremovable entry); that refuses later runs until the operator cleans up, which is fail-closed. The operator procedure is in quickstart.md."
+    },
+    {
+      "id": "script-level mocks",
+      "reason": "tests of har_t008_unit, har_t014_cohort and har_otel_h1_run replace credential_inventory or inventory_of by doubles; only har_t009_attempt.read_inventory is tested directly."
+    }
+  ],
+  "limits": "not run natively on macOS; voids the 2026-11-17 issuance when merged. No task is ticked, no issuance record and no frozen approval changed.",
+  "componentHashes": {
+    "method": "sha256 of the file bytes, as _component_hashes() in harness_containment_macos.py hashes them for the environment hash; the probe catalog hash binds harness_qualification_probes.py through runnerSha256.",
+    "beforeHead8ae61ae3": {
+      "harness_containment_macos.py": "95e50ba50c52a765a4a8dcf18d65e8f3393e5cdfb31be24f47a248ec3c3d1cb1",
+      "harness_lab.py": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
+      "harness_host_claude.py": "5e117c11ee7940161ab89fac4a23ea9752a1930b8a15f0bbe773b11c4753c95c",
+      "harness_transport_claude.py": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
+      "harness_quota.py": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
+      "harness_qualification_probes.py": "1977e3a977e7085191d0b7179a29930982476f4b16f028f7f62f3f98c45f6af8",
+      "probeCatalogSha256": "c9dd634d42faa02fae2dbb6ef75146a2345aaa71aab14f919caffb36646b10b1"
+    },
+    "after": {
+      "harness_containment_macos.py": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0",
+      "harness_lab.py": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
+      "harness_host_claude.py": "99079f0b1170b651091d8f8b882d0206ce48acbb826c1e5334d4a1621a4f7756",
+      "harness_transport_claude.py": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
+      "harness_quota.py": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
+      "harness_qualification_probes.py": "19a61e6a97899be92f8763a0983166988e505d614ecacc2a637dbedc75a0effa",
+      "probeCatalogSha256": "b187be435692cc081378f7a56a2810fc17f5ea24503ee963be1feadac5d59fa7"
+    },
+    "atSpec092BaseCommit5d20247d": {
+      "harness_containment_macos.py": "4484c2443fd111cb71536f606a966f4387506adb7c798df36d2f83c5881f757c",
+      "harness_lab.py": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
+      "harness_host_claude.py": "5e117c11ee7940161ab89fac4a23ea9752a1930b8a15f0bbe773b11c4753c95c",
+      "harness_transport_claude.py": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
+      "harness_quota.py": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
+      "harness_qualification_probes.py": "d00320298aa25b0c122b46dbe5396b842392a2fcfa513754d698266aff91825d"
+    },
+    "changedVersusSpec092Base": [
+      "harness_containment_macos.py",
+      "harness_host_claude.py"
+    ],
+    "unchangedByThisBatch": [
+      "harness_lab.py",
+      "harness_transport_claude.py",
+      "harness_quota.py"
+    ],
+    "note": "harness_lab.py, harness_transport_claude.py and harness_quota.py are byte-identical to 8ae61ae3 and to the SPEC-092 base; harness_host_claude.py changed on 2026-12-15 (D1, owner decision of that date). The environment hash itself depends on host facts and the account and cannot be computed off the macOS machine; the issuer recomputes the trusted hashes at issue time."
+  },
+  "protectedPathsChangedByT012": {
+    "agent_braid/harness_containment_macos.py": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0",
+    "agent_braid/harness_host_claude.py": "99079f0b1170b651091d8f8b882d0206ce48acbb826c1e5334d4a1621a4f7756"
+  },
+  "mutationResults": {
+    "b1-except-swallowed": "KILLED",
+    "b1-require-neutralised": "KILLED",
+    "b1-unsettled-clean-true": "KILLED",
+    "b1-no-recheck": "KILLED",
+    "b1-old-escaped-rule": "KILLED",
+    "b1-recheck-ignored": "KILLED",
+    "b1-supervise-old-require": "KILLED",
+    "m2-no-pre-purge": "KILLED",
+    "b1-supervise-require-removed": "KILLED",
+    "m2-pre-purge-failure-ignored": "KILLED",
+    "m2-pre-identity-not-passed": "KILLED",
+    "m2-identity-not-passed": "KILLED",
+    "m2-pre-names-dropped": "KILLED",
+    "m2-chmod-nondir": "KILLED",
+    "m2-nlink-refusal-off": "KILLED",
+    "r1-device-check-off": "KILLED",
+    "m2-nlink-recheck-off": "KILLED",
+    "r5-identity-check-off": "KILLED",
+    "kept-skip-off": "KILLED",
+    "names-dropped": "KILLED",
+    "lists-check-off": "KILLED",
+    "repair-result-ignored": "KILLED",
+    "m1-string-rule": "KILLED",
+    "f2-outcome-check-off": "KILLED",
+    "f2-old-host-key": "KILLED",
+    "proceed-bool-off": "KILLED",
+    "runner-refused-decision-off": "KILLED",
+    "stream-truncated-off": "KILLED",
+    "driven-keys-off": "KILLED",
+    "stream-terminal-off": "KILLED",
+    "stream-unsettled-off": "KILLED",
+    "host-exit-mismatch-off": "KILLED",
+    "host-route-off": "KILLED",
+    "cred-scan-off": "KILLED",
+    "host-permission-off": "KILLED",
+    "f1-nested-lock-off": "KILLED",
+    "f2bis-derived-and-streamchecks": "KILLED",
+    "f2bis-streamchecks-only": "KILLED",
+    "f2bis-attempts-only": "KILLED",
+    "derive-ignores-settled": "KILLED",
+    "r-purge-1a-off": "KILLED",
+    "r-purge-1a-not-threaded": "KILLED",
+    "r-purge-1a-site-listdir": "KILLED",
+    "r-purge-1a-site-unlink": "KILLED",
+    "d1-revert-check": "KILLED",
+    "d2-revert-check": "KILLED",
+    "d3-revert-check": "KILLED"
+  },
+  "executionAuthorization": false
+}

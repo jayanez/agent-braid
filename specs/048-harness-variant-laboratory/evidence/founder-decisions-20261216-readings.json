@@ -1,0 +1,28 @@
+{
+  "recordVersion": "spec048-founder-readings-v1",
+  "repository": "jayanez/agent-braid",
+  "recordedAt": "2026-12-16",
+  "baseCommit": "dbbbe86f",
+  "decisionChannel": "Founder answer given interactively in the Claude Code session on 2026-12-16. Question and answer below are verbatim (Spanish). Additive; earlier records stay as written.",
+  "amends": {
+    "record": "specs/048-harness-variant-laboratory/evidence/founder-decisions-20261215-cohort.json",
+    "sha256": "e5d1f9c793e784f6bf14aea7457d4a65d555f8ffb5277a8046e8d9aecc4f5d97",
+    "scope": "Only the source of the usage readings changes (T008-14); every other term of that record stays in force."
+  },
+  "founderAnswers": [
+    {
+      "id": "T008-14",
+      "answeredAt": "2026-12-16",
+      "topic": "Source of the T008 usage readings",
+      "question": "Decisión de fundador T008-14: en la cohorte T008 2026-12, ¿de dónde salen las lecturas de uso de Claude (5 h, semanal, uso extra, reinicios y plan)?",
+      "founderAnswer": "Las lee el orquestador de la API de escritorio (Recomendado)"
+    }
+  ],
+  "question": "Decisión de fundador T008-14: en la cohorte T008 2026-12, ¿de dónde salen las lecturas de uso de Claude (5 h, semanal, uso extra, reinicios y plan)?",
+  "founderAnswer": "Las lee el orquestador de la API de escritorio (Recomendado)",
+  "readingSource": "desktop-usage-api-agent-read",
+  "detail": "The orchestrator reads the usage from the desktop app's usage API and drops each reading into /Users/Shared/braid-t008-reading (owner account, closed to group/other writes); the driver writes each request into /Users/Shared/braid-t008-lab. Each reading is at most 5 minutes old and not in the future, has the exact key set, and is marked agent-read in the report (readingProvenance). The operator types only the attempt name and, once per attempt, the route. The D2 caps, the window (2026-12-16T00:00Z to 2026-12-22T23:59Z), the cap of 3 units and the other T008-13 terms are unchanged. Precedent: the owner decision of 2026-11-21 for SPEC-049 T014 (har_t014_cohort.DropReader, reused unchanged).",
+  "executionAuthorization": false,
+  "nativeAdmission": false,
+  "promotionAuthorization": false
+}

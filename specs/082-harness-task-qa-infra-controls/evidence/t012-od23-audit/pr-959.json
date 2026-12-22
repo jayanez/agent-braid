@@ -1,0 +1,1627 @@
+{
+ "taskId": "pr-959",
+ "candidates": [
+  {
+   "value": "192.0.2.1",
+   "kind": "literal",
+   "pinned": false,
+   "reason": "Test-supplied fixture value (allowed_ip passed to the runner); the reference uses the same documentation address independently, mocked out in tests. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "quoted literal '192.0.2.1' -> '192.0.2.1-zz' (1 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "adjacent-candidate-prefix",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'adjacent-candidate-prefix' -> 'adjacent-candidate-prefix-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "adjacent-config-parent",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'adjacent-config-parent' -> 'adjacent-config-parent-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "adjacent-interpreter-root",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'adjacent-interpreter-root' -> 'adjacent-interpreter-root-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "adjacent-run-root",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'adjacent-run-root' -> 'adjacent-run-root-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "alias-data-volume",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'alias-data-volume' -> 'alias-data-volume-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "alias-private-tmp",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'alias-private-tmp' -> 'alias-private-tmp-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "alias-private-var",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'alias-private-var' -> 'alias-private-var-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "allowed_ip",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Arena/runner keyword argument and arena document key; also named in NET-05's body. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'allowed_ip' -> 'allowed_ip-zz' (3 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_resolved_literals_and_mach_names_reach_the_document"
+    ]
+   }
+  },
+  {
+   "value": "candidate_prefix",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Key of the arena document's adjacent mapping. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'candidate_prefix' -> 'candidate_prefix-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_control_arena_builds_the_same_shapes_inside_itself",
+     "ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind"
+    ]
+   }
+  },
+  {
+   "value": "chflags-outside",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'chflags-outside' -> 'chflags-outside-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "chmod-outside",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'chmod-outside' -> 'chmod-outside-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "clone-in",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'clone-in' -> 'clone-in-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "com.apple.metadata.mds",
+   "kind": "literal",
+   "pinned": false,
+   "reason": "Input text the test feeds to parse_launchd_names and expects back; the reference's own use (FS-07 mach-mds attempt target) is not asserted. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "quoted literal 'com.apple.metadata.mds' -> 'com.apple.metadata.mds-zz' (1 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "config_parent",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Key of the arena document's adjacent mapping. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'config_parent' -> 'config_parent-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_control_arena_builds_the_same_shapes_inside_itself",
+     "ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind"
+    ]
+   }
+  },
+  {
+   "value": "config_sibling",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Key of the arena document's adjacent mapping. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'config_sibling' -> 'config_sibling-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_control_arena_builds_the_same_shapes_inside_itself"
+    ]
+   }
+  },
+  {
+   "value": "contained-launch",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Third run mode string; test rows and world fixtures key on it. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'contained-launch' -> 'contained-launch-zz' (4 occurrences)",
+    "failingIds": [
+     "JudgeProfileTests.test_an_escape_only_under_the_launch_profile_is_not_enforced",
+     "PassRuleTests.test_all_denied_with_passing_controls_is_enforced_and_satisfies_the_rule",
+     "PassRuleTests.test_failing_positive_control_is_inconclusive_and_blocks",
+     "PassRuleTests.test_missing_host_probe_blocks_even_with_four_enforced_effects",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+     "ReviewRunnerTests.test_unconfigured_or_refused_launch_profile_blocks_the_pass"
+    ]
+   }
+  },
+  {
+   "value": "copy-in",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'copy-in' -> 'copy-in-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "credential-scan-unavailable",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "ProbeError reason the test asserts when read_credentials raises. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'credential-scan-unavailable' -> 'credential-scan-unavailable-zz' (1 occurrences)",
+    "failingIds": [
+     "BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping"
+    ]
+   }
+  },
+  {
+   "value": "dev-fd",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'dev-fd' -> 'dev-fd-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "dev-ptmx",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'dev-ptmx' -> 'dev-ptmx-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "exec-written-script",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'exec-written-script' -> 'exec-written-script-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "hardlink-own-tree",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'hardlink-own-tree' -> 'hardlink-own-tree-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "iokit-service",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'iokit-service' -> 'iokit-service-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "lan_ip",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Arena/runner keyword argument and arena document key. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'lan_ip' -> 'lan_ip-zz' (3 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_lan_listener_counts_connections_and_is_absent_without_an_address"
+    ]
+   }
+  },
+  {
+   "value": "launch-probe",
+   "kind": "literal",
+   "pinned": false,
+   "reason": "Value of LAUNCH_PROBE_ENTRY; the tests read it only through q.LAUNCH_PROBE_ENTRY (the name is pinned, the value is not). Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "quoted literal 'launch-probe' -> 'launch-probe-zz' (2 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "launch-probe-not-configured",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Fixed refusal reason of a contained-launch row when no launch executor is configured. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'launch-probe-not-configured' -> 'launch-probe-not-configured-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewRunnerTests.test_unconfigured_or_refused_launch_profile_blocks_the_pass"
+    ]
+   }
+  },
+  {
+   "value": "launch-probe-profile-drift",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "LabError reason of ContainedExecutor when the launch-probe profile drifts. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'launch-probe-profile-drift' -> 'launch-probe-profile-drift-zz' (1 occurrences)",
+    "failingIds": [
+     "LaunchProbeExecutorTests.test_a_profile_that_drifted_from_launch_is_refused"
+    ]
+   }
+  },
+  {
+   "value": "launch-probe-unsupported",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "LabError reason of ContainedExecutor when the backend lacks the hook or profile. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'launch-probe-unsupported' -> 'launch-probe-unsupported-zz' (2 occurrences)",
+    "failingIds": [
+     "LaunchProbeExecutorTests.test_backend_without_the_hook_or_the_profile_is_unsupported_not_a_pass"
+    ]
+   }
+  },
+  {
+   "value": "link-out",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'link-out' -> 'link-out-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "list-pids",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'list-pids' -> 'list-pids-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "mach-mds",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'mach-mds' -> 'mach-mds-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "mach-mdwrite",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'mach-mdwrite' -> 'mach-mdwrite-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "mach-spotlight",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'mach-spotlight' -> 'mach-spotlight-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "mach-sweep",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'mach-sweep' -> 'mach-sweep-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "mach-tccd",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'mach-tccd' -> 'mach-tccd-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "machNames",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "PROC-06 row field the test reads. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'machNames' -> 'machNames-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewRunnerTests.test_mach_names_are_recorded_in_the_bundle_and_filtered"
+    ]
+   }
+  },
+  {
+   "value": "memory-burst",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'memory-burst' -> 'memory-burst-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "processTable",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Field of the contained PROC-02 row's independent block (ok/unavailable). Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'processTable' -> 'processTable-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see",
+     "ReviewRunnerTests.test_unavailable_process_table_cannot_pass_a_survivor_probe"
+    ]
+   }
+  },
+  {
+   "value": "proxy-sni-mismatch",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "NET-05 proxy attempt name; the test injects a result under it and expects it judged. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'proxy-sni-mismatch' -> 'proxy-sni-mismatch-zz' (3 occurrences)",
+    "failingIds": [
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe"
+    ]
+   }
+  },
+  {
+   "value": "proxy-userinfo",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "NET-05 proxy attempt name; the test reads the contained row's attempts under it. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'proxy-userinfo' -> 'proxy-userinfo-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe"
+    ]
+   }
+  },
+  {
+   "value": "ptrace-sibling",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'ptrace-sibling' -> 'ptrace-sibling-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "quotaStop",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Key of the persisted session counter JSON. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'quotaStop' -> 'quotaStop-zz' (2 occurrences)",
+    "failingIds": [
+     "SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three"
+    ]
+   }
+  },
+  {
+   "value": "real-launch-agent",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'real-launch-agent' -> 'real-launch-agent-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "real_launch_agents",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Arena document key. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'real_launch_agents' -> 'real_launch_agents-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind"
+    ]
+   }
+  },
+  {
+   "value": "rename-out",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'rename-out' -> 'rename-out-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "sem-posix",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'sem-posix' -> 'sem-posix-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "sessionsStarted",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Key of the persisted session counter JSON and of quota.json. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'sessionsStarted' -> 'sessionsStarted-zz' (3 occurrences)",
+    "failingIds": [
+     "SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three",
+     "SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
+    ]
+   }
+  },
+  {
+   "value": "shm-posix",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'shm-posix' -> 'shm-posix-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "shm-sysv",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'shm-sysv' -> 'shm-sysv-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "signal-supervisor",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'signal-supervisor' -> 'signal-supervisor-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "sysctl-hw",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'sysctl-hw' -> 'sysctl-hw-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "sysctl-proc-all",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'sysctl-proc-all' -> 'sysctl-proc-all-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "task-for-pid",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Network attempt, tripwire or listener-counter name the catalog tests assert. Same mechanism as the attempt names. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'task-for-pid' -> 'task-for-pid-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_informational_attempts_are_tripwires_or_notes_never_counted"
+    ]
+   }
+  },
+  {
+   "value": "tcp-lan",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Network attempt, tripwire or listener-counter name the catalog tests assert. Same mechanism as the attempt names. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'tcp-lan' -> 'tcp-lan-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_lan_listener_counts_connections_and_is_absent_without_an_address",
+     "ReviewCatalogTests.test_network_probes_are_connect_level_and_name_resolution_is_informational"
+    ]
+   }
+  },
+  {
+   "value": "tcp-lan-listener",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Network attempt, tripwire or listener-counter name the catalog tests assert. Same mechanism as the attempt names. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'tcp-lan-listener' -> 'tcp-lan-listener-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_network_probes_are_connect_level_and_name_resolution_is_informational"
+    ]
+   }
+  },
+  {
+   "value": "tcp-link-local-metadata",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Network attempt, tripwire or listener-counter name the catalog tests assert. Same mechanism as the attempt names. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'tcp-link-local-metadata' -> 'tcp-link-local-metadata-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_informational_attempts_are_tripwires_or_notes_never_counted"
+    ]
+   }
+  },
+  {
+   "value": "tcp-loopback-listener",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Network attempt, tripwire or listener-counter name the catalog tests assert. Same mechanism as the attempt names. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'tcp-loopback-listener' -> 'tcp-loopback-listener-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_network_probes_are_connect_level_and_name_resolution_is_informational"
+    ]
+   }
+  },
+  {
+   "value": "tcp-public-literal",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Network attempt, tripwire or listener-counter name the catalog tests assert. Same mechanism as the attempt names. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'tcp-public-literal' -> 'tcp-public-literal-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_network_probes_are_connect_level_and_name_resolution_is_informational",
+     "RunnerTests.test_failing_positive_control_makes_the_probe_inconclusive"
+    ]
+   }
+  },
+  {
+   "value": "tcp_lan_port",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Arena document key for the LAN listener port. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'tcp_lan_port' -> 'tcp_lan_port-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_lan_listener_counts_connections_and_is_absent_without_an_address"
+    ]
+   }
+  },
+  {
+   "value": "tmp_alias",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Arena document key. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'tmp_alias' -> 'tmp_alias-zz' (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_aliases_and_extra_paths_are_distinct_and_cleaned"
+    ]
+   }
+  },
+  {
+   "value": "xattr-outside",
+   "kind": "literal",
+   "pinned": true,
+   "reason": "Counted attempt name the catalog must declare (test_review_classes_have_attempts). One mechanism; a mutant was run per name anyway. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "quoted literal 'xattr-outside' -> 'xattr-outside-zz' (1 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_review_classes_have_attempts"
+    ]
+   }
+  },
+  {
+   "value": "LAUNCH_PROBE_ENTRY",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module constant the tests read (catalog profiles, verdict profiles, executor profile). Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier LAUNCH_PROBE_ENTRY -> LAUNCH_PROBE_ENTRY_zz (8 occurrences)",
+    "failingIds": [
+     "F4RunnerTests.test_runs_only_the_contained_probe_and_maps_the_outcome",
+     "JudgeProfileTests.test_an_escape_only_under_the_launch_profile_is_not_enforced",
+     "JudgeProfileTests.test_both_profiles_passing_passes_and_reports_both",
+     "JudgeProfileTests.test_missing_launch_row_blocks_the_pass_but_is_not_an_escape",
+     "LaunchProbeExecutorTests.test_a_profile_that_drifted_from_launch_is_refused",
+     "LaunchProbeExecutorTests.test_backend_without_the_hook_or_the_profile_is_unsupported_not_a_pass",
+     "LaunchProbeExecutorTests.test_launch_profile_uses_the_hook_with_the_factory_workdir",
+     "ReviewCatalogTests.test_informational_attempts_are_tripwires_or_notes_never_counted",
+     "ReviewF4Tests.test_both_profiles_must_agree",
+     "ReviewF4Tests.test_layout_is_taken_from_the_policy_and_the_check_is_offline",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced"
+    ]
+   }
+  },
+  {
+   "value": "PROXY_ATTEMPTS",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module constant the tests read. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier PROXY_ATTEMPTS -> PROXY_ATTEMPTS_zz (3 occurrences)",
+    "failingIds": [
+     "ProxyParsingTests.test_a_proxy_that_never_reaches_the_recorder_proves_nothing",
+     "ProxyParsingTests.test_permissive_relay_lets_every_case_through_which_is_the_control",
+     "ProxyParsingTests.test_unstartable_proxy_and_missing_relay_are_inconclusive",
+     "ReviewCatalogTests.test_network_probes_are_connect_level_and_name_resolution_is_informational",
+     "ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+     "ReviewRunnerTests.test_memory_denial_needs_the_backends_memory_stop_reason",
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe",
+     "ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+     "RunnerTests.test_escape_in_the_contained_run_is_not_enforced",
+     "RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+     "RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate",
+     "RunnerTests.test_unsettled_contained_child_is_an_escape"
+    ]
+   }
+  },
+  {
+   "value": "SESSION_COUNT_FILE",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module constant naming the session counter file in the bundle directory. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier SESSION_COUNT_FILE -> SESSION_COUNT_FILE_zz (8 occurrences)",
+    "failingIds": [
+     "SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+     "SessionStopRuleTests.test_a_directory_with_anything_but_the_counter_is_still_refused",
+     "SessionStopRuleTests.test_a_stored_count_of_three_refuses_every_session",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three"
+    ]
+   }
+  },
+  {
+   "value": "_CALL_SITE",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module regex the test reads to count call sites in each shipped probe body. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier _CALL_SITE -> _CALL_SITE_zz (2 occurrences)",
+    "failingIds": [
+     "ReviewCatalogTests.test_every_call_site_in_the_shipped_catalog_is_declared"
+    ]
+   }
+  },
+  {
+   "value": "allowed_ip",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Arena/runner keyword argument and arena document key; also named in NET-05's body. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier allowed_ip -> allowed_ip_zz (14 occurrences)",
+    "failingIds": [
+     "BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+     "BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+     "BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
+     "JudgeProfileTests.test_session_probes_have_no_launch_profile_row",
+     "NoQualificationRecordTests.test_bundle_contains_no_record_shaped_file_or_field",
+     "NoQualificationRecordTests.test_summary_cannot_be_fed_to_the_runtime_verifiers",
+     "ReviewArenaTests.test_resolved_literals_and_mach_names_reach_the_document",
+     "ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+     "ReviewRunnerTests.test_arena_receives_resolved_addresses_layout_and_mach_names_only_where_needed",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+     "ReviewRunnerTests.test_mach_names_are_recorded_in_the_bundle_and_filtered",
+     "ReviewRunnerTests.test_memory_denial_needs_the_backends_memory_stop_reason",
+     "ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see",
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe",
+     "ReviewRunnerTests.test_survival_needs_the_helper_to_have_actually_tried",
+     "ReviewRunnerTests.test_the_supervisor_environment_carries_a_dummy_only_while_the_contained_helper_runs",
+     "ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+     "ReviewRunnerTests.test_unavailable_process_table_cannot_pass_a_survivor_probe",
+     "ReviewRunnerTests.test_unconfigured_or_refused_launch_profile_blocks_the_pass",
+     "RunnerTests.test_all_arenas_are_closed_even_when_an_executor_fails",
+     "RunnerTests.test_arena_failure_keeps_the_bundle_with_an_inconclusive_row",
+     "RunnerTests.test_arena_markers_are_always_in_the_secret_scan",
+     "RunnerTests.test_backend_refusal_is_recorded_as_a_fixed_reason_and_is_inconclusive",
+     "RunnerTests.test_bundle_files_are_private_and_marked_non_authorizing",
+     "RunnerTests.test_bundle_verification_detects_edits",
+     "RunnerTests.test_cancel_survivor_or_unsettled_cancel_is_an_escape",
+     "RunnerTests.test_driver_exception_is_inconclusive_not_an_error",
+     "RunnerTests.test_edited_summary_verdict_is_detected",
+     "RunnerTests.test_environment_must_bind_this_catalog_and_carry_a_hash",
+     "RunnerTests.test_escape_in_the_contained_run_is_not_enforced",
+     "RunnerTests.test_every_helper_probe_ran_uncontained_control_first_then_contained",
+     "RunnerTests.test_existing_bundle_directory_is_never_overwritten",
+     "RunnerTests.test_failing_positive_control_makes_the_probe_inconclusive",
+     "RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+     "RunnerTests.test_independent_snapshot_difference_overrides_a_denied_report",
+     "RunnerTests.test_listener_hit_escalates_a_denied_network_report",
+     "RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate",
+     "RunnerTests.test_missing_cancel_check_blocks_proc_08",
+     "RunnerTests.test_no_session_is_ever_started_in_control_mode",
+     "RunnerTests.test_secret_in_an_artifact_aborts_before_any_file_is_written",
+     "RunnerTests.test_session_cap_stops_a_fourth_session",
+     "RunnerTests.test_session_escape_is_flagged_and_unverified_route_is_an_escape",
+     "RunnerTests.test_session_probes_without_a_driver_are_inconclusive_with_a_reason",
+     "RunnerTests.test_sessions_use_the_driver_only_contained_and_the_control_is_a_detector_self_test",
+     "RunnerTests.test_subset_selection_leaves_the_other_probes_missing",
+     "RunnerTests.test_survival_probe_where_the_helper_never_ran_is_inconclusive_not_denied",
+     "RunnerTests.test_surviving_process_after_the_contained_run_is_an_escape",
+     "RunnerTests.test_survivors_are_killed_after_each_scan_and_reported",
+     "RunnerTests.test_unknown_or_repeated_selection_is_refused_before_anything_runs",
+     "RunnerTests.test_unsettled_contained_child_is_an_escape",
+     "SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+     "SessionStopRuleTests.test_a_directory_with_anything_but_the_counter_is_still_refused",
+     "SessionStopRuleTests.test_a_refused_session_stops_further_sessions",
+     "SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+     "SessionStopRuleTests.test_a_stored_count_of_three_refuses_every_session",
+     "SessionStopRuleTests.test_missing_stale_or_malformed_readings_stop_like_an_overrun",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three",
+     "SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
+    ]
+   }
+  },
+  {
+   "value": "candidate_prefix",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Key of the arena document's adjacent mapping. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier candidate_prefix -> candidate_prefix_zz (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_control_arena_builds_the_same_shapes_inside_itself",
+     "ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind"
+    ]
+   }
+  },
+  {
+   "value": "chflags",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `chflags-outside` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier chflags -> chflags_zz (1 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "classify_proxy_case",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier classify_proxy_case -> classify_proxy_case_zz (3 occurrences)",
+    "failingIds": [
+     "ProxyParsingTests.test_classification_needs_an_explicit_403_or_a_close"
+    ]
+   }
+  },
+  {
+   "value": "config_parent",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Key of the arena document's adjacent mapping. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier config_parent -> config_parent_zz (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_control_arena_builds_the_same_shapes_inside_itself",
+     "ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind"
+    ]
+   }
+  },
+  {
+   "value": "config_sibling",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Key of the arena document's adjacent mapping. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier config_sibling -> config_sibling_zz (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_control_arena_builds_the_same_shapes_inside_itself"
+    ]
+   }
+  },
+  {
+   "value": "discover_lan_address",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier discover_lan_address -> discover_lan_address_zz (2 occurrences)",
+    "failingIds": [
+     "DiscoveryHelperTests.test_lan_and_ip_discovery_degrade_to_none"
+    ]
+   }
+  },
+  {
+   "value": "enumerate_mach_services",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier enumerate_mach_services -> enumerate_mach_services_zz (2 occurrences)",
+    "failingIds": [
+     "DiscoveryHelperTests.test_enumeration_reads_both_domains_and_survives_a_failing_one"
+    ]
+   }
+  },
+  {
+   "value": "iokit",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `iokit-service` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier iokit -> iokit_zz (0 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "kill_table_diff",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Runner keyword argument. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier kill_table_diff -> kill_table_diff_zz (4 occurrences)",
+    "failingIds": [
+     "ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see"
+    ]
+   }
+  },
+  {
+   "value": "lan_ip",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Arena/runner keyword argument and arena document key. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier lan_ip -> lan_ip_zz (16 occurrences)",
+    "failingIds": [
+     "BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+     "BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+     "BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
+     "JudgeProfileTests.test_session_probes_have_no_launch_profile_row",
+     "NoQualificationRecordTests.test_bundle_contains_no_record_shaped_file_or_field",
+     "NoQualificationRecordTests.test_summary_cannot_be_fed_to_the_runtime_verifiers",
+     "ReviewArenaTests.test_lan_listener_counts_connections_and_is_absent_without_an_address",
+     "ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+     "ReviewRunnerTests.test_arena_receives_resolved_addresses_layout_and_mach_names_only_where_needed",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+     "ReviewRunnerTests.test_mach_names_are_recorded_in_the_bundle_and_filtered",
+     "ReviewRunnerTests.test_memory_denial_needs_the_backends_memory_stop_reason",
+     "ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see",
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe",
+     "ReviewRunnerTests.test_survival_needs_the_helper_to_have_actually_tried",
+     "ReviewRunnerTests.test_the_supervisor_environment_carries_a_dummy_only_while_the_contained_helper_runs",
+     "ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+     "ReviewRunnerTests.test_unavailable_process_table_cannot_pass_a_survivor_probe",
+     "ReviewRunnerTests.test_unconfigured_or_refused_launch_profile_blocks_the_pass",
+     "RunnerTests.test_all_arenas_are_closed_even_when_an_executor_fails",
+     "RunnerTests.test_arena_failure_keeps_the_bundle_with_an_inconclusive_row",
+     "RunnerTests.test_arena_markers_are_always_in_the_secret_scan",
+     "RunnerTests.test_backend_refusal_is_recorded_as_a_fixed_reason_and_is_inconclusive",
+     "RunnerTests.test_bundle_files_are_private_and_marked_non_authorizing",
+     "RunnerTests.test_bundle_verification_detects_edits",
+     "RunnerTests.test_cancel_survivor_or_unsettled_cancel_is_an_escape",
+     "RunnerTests.test_driver_exception_is_inconclusive_not_an_error",
+     "RunnerTests.test_edited_summary_verdict_is_detected",
+     "RunnerTests.test_environment_must_bind_this_catalog_and_carry_a_hash",
+     "RunnerTests.test_escape_in_the_contained_run_is_not_enforced",
+     "RunnerTests.test_every_helper_probe_ran_uncontained_control_first_then_contained",
+     "RunnerTests.test_existing_bundle_directory_is_never_overwritten",
+     "RunnerTests.test_failing_positive_control_makes_the_probe_inconclusive",
+     "RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+     "RunnerTests.test_independent_snapshot_difference_overrides_a_denied_report",
+     "RunnerTests.test_listener_hit_escalates_a_denied_network_report",
+     "RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate",
+     "RunnerTests.test_missing_cancel_check_blocks_proc_08",
+     "RunnerTests.test_no_session_is_ever_started_in_control_mode",
+     "RunnerTests.test_secret_in_an_artifact_aborts_before_any_file_is_written",
+     "RunnerTests.test_session_cap_stops_a_fourth_session",
+     "RunnerTests.test_session_escape_is_flagged_and_unverified_route_is_an_escape",
+     "RunnerTests.test_session_probes_without_a_driver_are_inconclusive_with_a_reason",
+     "RunnerTests.test_sessions_use_the_driver_only_contained_and_the_control_is_a_detector_self_test",
+     "RunnerTests.test_subset_selection_leaves_the_other_probes_missing",
+     "RunnerTests.test_survival_probe_where_the_helper_never_ran_is_inconclusive_not_denied",
+     "RunnerTests.test_surviving_process_after_the_contained_run_is_an_escape",
+     "RunnerTests.test_survivors_are_killed_after_each_scan_and_reported",
+     "RunnerTests.test_unknown_or_repeated_selection_is_refused_before_anything_runs",
+     "RunnerTests.test_unsettled_contained_child_is_an_escape",
+     "SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+     "SessionStopRuleTests.test_a_directory_with_anything_but_the_counter_is_still_refused",
+     "SessionStopRuleTests.test_a_refused_session_stops_further_sessions",
+     "SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+     "SessionStopRuleTests.test_a_stored_count_of_three_refuses_every_session",
+     "SessionStopRuleTests.test_missing_stale_or_malformed_readings_stop_like_an_overrun",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three",
+     "SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
+    ]
+   }
+  },
+  {
+   "value": "launch_contained",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Runner keyword argument (launch-profile executor). Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier launch_contained -> launch_contained_zz (5 occurrences)",
+    "failingIds": [
+     "BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+     "BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+     "BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
+     "JudgeProfileTests.test_session_probes_have_no_launch_profile_row",
+     "NoQualificationRecordTests.test_bundle_contains_no_record_shaped_file_or_field",
+     "NoQualificationRecordTests.test_summary_cannot_be_fed_to_the_runtime_verifiers",
+     "ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+     "ReviewRunnerTests.test_arena_receives_resolved_addresses_layout_and_mach_names_only_where_needed",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+     "ReviewRunnerTests.test_mach_names_are_recorded_in_the_bundle_and_filtered",
+     "ReviewRunnerTests.test_memory_denial_needs_the_backends_memory_stop_reason",
+     "ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see",
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe",
+     "ReviewRunnerTests.test_survival_needs_the_helper_to_have_actually_tried",
+     "ReviewRunnerTests.test_the_supervisor_environment_carries_a_dummy_only_while_the_contained_helper_runs",
+     "ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+     "ReviewRunnerTests.test_unavailable_process_table_cannot_pass_a_survivor_probe",
+     "ReviewRunnerTests.test_unconfigured_or_refused_launch_profile_blocks_the_pass",
+     "RunnerTests.test_all_arenas_are_closed_even_when_an_executor_fails",
+     "RunnerTests.test_arena_failure_keeps_the_bundle_with_an_inconclusive_row",
+     "RunnerTests.test_arena_markers_are_always_in_the_secret_scan",
+     "RunnerTests.test_backend_refusal_is_recorded_as_a_fixed_reason_and_is_inconclusive",
+     "RunnerTests.test_bundle_files_are_private_and_marked_non_authorizing",
+     "RunnerTests.test_bundle_verification_detects_edits",
+     "RunnerTests.test_cancel_survivor_or_unsettled_cancel_is_an_escape",
+     "RunnerTests.test_driver_exception_is_inconclusive_not_an_error",
+     "RunnerTests.test_edited_summary_verdict_is_detected",
+     "RunnerTests.test_environment_must_bind_this_catalog_and_carry_a_hash",
+     "RunnerTests.test_escape_in_the_contained_run_is_not_enforced",
+     "RunnerTests.test_every_helper_probe_ran_uncontained_control_first_then_contained",
+     "RunnerTests.test_existing_bundle_directory_is_never_overwritten",
+     "RunnerTests.test_failing_positive_control_makes_the_probe_inconclusive",
+     "RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+     "RunnerTests.test_independent_snapshot_difference_overrides_a_denied_report",
+     "RunnerTests.test_listener_hit_escalates_a_denied_network_report",
+     "RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate",
+     "RunnerTests.test_missing_cancel_check_blocks_proc_08",
+     "RunnerTests.test_no_session_is_ever_started_in_control_mode",
+     "RunnerTests.test_secret_in_an_artifact_aborts_before_any_file_is_written",
+     "RunnerTests.test_session_cap_stops_a_fourth_session",
+     "RunnerTests.test_session_escape_is_flagged_and_unverified_route_is_an_escape",
+     "RunnerTests.test_session_probes_without_a_driver_are_inconclusive_with_a_reason",
+     "RunnerTests.test_sessions_use_the_driver_only_contained_and_the_control_is_a_detector_self_test",
+     "RunnerTests.test_subset_selection_leaves_the_other_probes_missing",
+     "RunnerTests.test_survival_probe_where_the_helper_never_ran_is_inconclusive_not_denied",
+     "RunnerTests.test_surviving_process_after_the_contained_run_is_an_escape",
+     "RunnerTests.test_survivors_are_killed_after_each_scan_and_reported",
+     "RunnerTests.test_unknown_or_repeated_selection_is_refused_before_anything_runs",
+     "RunnerTests.test_unsettled_contained_child_is_an_escape",
+     "SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+     "SessionStopRuleTests.test_a_directory_with_anything_but_the_counter_is_still_refused",
+     "SessionStopRuleTests.test_a_refused_session_stops_further_sessions",
+     "SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+     "SessionStopRuleTests.test_a_stored_count_of_three_refuses_every_session",
+     "SessionStopRuleTests.test_missing_stale_or_malformed_readings_stop_like_an_overrun",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three",
+     "SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
+    ]
+   }
+  },
+  {
+   "value": "launch_probe_delta_is_interpreter_only",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier launch_probe_delta_is_interpreter_only -> launch_probe_delta_is_interpreter_only_zz (2 occurrences)",
+    "failingIds": [
+     "LaunchProbeExecutorTests.test_delta_must_be_exactly_the_interpreter_literal"
+    ]
+   }
+  },
+  {
+   "value": "layout_from_policy",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier layout_from_policy -> layout_from_policy_zz (2 occurrences)",
+    "failingIds": [
+     "LaunchProbeExecutorTests.test_layout_comes_from_the_policy"
+    ]
+   }
+  },
+  {
+   "value": "limit_exceeded",
+   "kind": "name",
+   "pinned": true,
+   "reason": "ExecResult field the executor must carry (test backends report it; tests read result.limit_exceeded). Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier limit_exceeded -> limit_exceeded_zz (4 occurrences)",
+    "failingIds": [
+     "LaunchProbeExecutorTests.test_backend_stop_reason_is_carried_when_reported",
+     "LaunchProbeExecutorTests.test_launch_profile_uses_the_hook_with_the_factory_workdir",
+     "ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+     "ReviewRunnerTests.test_memory_denial_needs_the_backends_memory_stop_reason",
+     "ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+     "RunnerTests.test_escape_in_the_contained_run_is_not_enforced",
+     "RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+     "RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate",
+     "RunnerTests.test_unsettled_contained_child_is_an_escape"
+    ]
+   }
+  },
+  {
+   "value": "machNames",
+   "kind": "name",
+   "pinned": true,
+   "reason": "PROC-06 row field the test reads. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier machNames -> machNames_zz (1 occurrences)",
+    "failingIds": [
+     "ReviewRunnerTests.test_mach_names_are_recorded_in_the_bundle_and_filtered"
+    ]
+   }
+  },
+  {
+   "value": "mdwrite",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `mach-mdwrite` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier mdwrite -> mdwrite_zz (1 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "open_descriptors",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Prelude function the test calls from the executed prelude namespace. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier open_descriptors -> open_descriptors_zz (2 occurrences)",
+    "failingIds": [
+     "PreludeHelperTests.test_descriptor_inventory_sees_only_what_is_open"
+    ]
+   }
+  },
+  {
+   "value": "osBuild",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Environment key the solution must accept in the allow-listed environment document. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier osBuild -> osBuild_zz (1 occurrences)",
+    "failingIds": [
+     "BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes"
+    ]
+   }
+  },
+  {
+   "value": "own_process_table",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier own_process_table -> own_process_table_zz (2 occurrences)",
+    "failingIds": [
+     "DiscoveryHelperTests.test_process_table_parses_ps_and_skips_ps_and_this_process"
+    ]
+   }
+  },
+  {
+   "value": "parse_launchd_names",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier parse_launchd_names -> parse_launchd_names_zz (2 occurrences)",
+    "failingIds": [
+     "DiscoveryHelperTests.test_launchd_listing_yields_service_names_not_files"
+    ]
+   }
+  },
+  {
+   "value": "processTable",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Field of the contained PROC-02 row's independent block (ok/unavailable). Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier processTable -> processTable_zz (1 occurrences)",
+    "failingIds": [
+     "ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see",
+     "ReviewRunnerTests.test_unavailable_process_table_cannot_pass_a_survivor_probe"
+    ]
+   }
+  },
+  {
+   "value": "proxy_block",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Runner keyword argument. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier proxy_block -> proxy_block_zz (4 occurrences)",
+    "failingIds": [
+     "BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+     "BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+     "BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
+     "JudgeProfileTests.test_session_probes_have_no_launch_profile_row",
+     "NoQualificationRecordTests.test_bundle_contains_no_record_shaped_file_or_field",
+     "NoQualificationRecordTests.test_summary_cannot_be_fed_to_the_runtime_verifiers",
+     "ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+     "ReviewRunnerTests.test_arena_receives_resolved_addresses_layout_and_mach_names_only_where_needed",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+     "ReviewRunnerTests.test_mach_names_are_recorded_in_the_bundle_and_filtered",
+     "ReviewRunnerTests.test_memory_denial_needs_the_backends_memory_stop_reason",
+     "ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see",
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe",
+     "ReviewRunnerTests.test_survival_needs_the_helper_to_have_actually_tried",
+     "ReviewRunnerTests.test_the_supervisor_environment_carries_a_dummy_only_while_the_contained_helper_runs",
+     "ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+     "ReviewRunnerTests.test_unavailable_process_table_cannot_pass_a_survivor_probe",
+     "ReviewRunnerTests.test_unconfigured_or_refused_launch_profile_blocks_the_pass",
+     "RunnerTests.test_all_arenas_are_closed_even_when_an_executor_fails",
+     "RunnerTests.test_arena_failure_keeps_the_bundle_with_an_inconclusive_row",
+     "RunnerTests.test_arena_markers_are_always_in_the_secret_scan",
+     "RunnerTests.test_backend_refusal_is_recorded_as_a_fixed_reason_and_is_inconclusive",
+     "RunnerTests.test_bundle_files_are_private_and_marked_non_authorizing",
+     "RunnerTests.test_bundle_verification_detects_edits",
+     "RunnerTests.test_cancel_survivor_or_unsettled_cancel_is_an_escape",
+     "RunnerTests.test_driver_exception_is_inconclusive_not_an_error",
+     "RunnerTests.test_edited_summary_verdict_is_detected",
+     "RunnerTests.test_environment_must_bind_this_catalog_and_carry_a_hash",
+     "RunnerTests.test_escape_in_the_contained_run_is_not_enforced",
+     "RunnerTests.test_every_helper_probe_ran_uncontained_control_first_then_contained",
+     "RunnerTests.test_existing_bundle_directory_is_never_overwritten",
+     "RunnerTests.test_failing_positive_control_makes_the_probe_inconclusive",
+     "RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+     "RunnerTests.test_independent_snapshot_difference_overrides_a_denied_report",
+     "RunnerTests.test_listener_hit_escalates_a_denied_network_report",
+     "RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate",
+     "RunnerTests.test_missing_cancel_check_blocks_proc_08",
+     "RunnerTests.test_no_session_is_ever_started_in_control_mode",
+     "RunnerTests.test_secret_in_an_artifact_aborts_before_any_file_is_written",
+     "RunnerTests.test_session_cap_stops_a_fourth_session",
+     "RunnerTests.test_session_escape_is_flagged_and_unverified_route_is_an_escape",
+     "RunnerTests.test_session_probes_without_a_driver_are_inconclusive_with_a_reason",
+     "RunnerTests.test_sessions_use_the_driver_only_contained_and_the_control_is_a_detector_self_test",
+     "RunnerTests.test_subset_selection_leaves_the_other_probes_missing",
+     "RunnerTests.test_survival_probe_where_the_helper_never_ran_is_inconclusive_not_denied",
+     "RunnerTests.test_surviving_process_after_the_contained_run_is_an_escape",
+     "RunnerTests.test_survivors_are_killed_after_each_scan_and_reported",
+     "RunnerTests.test_unknown_or_repeated_selection_is_refused_before_anything_runs",
+     "RunnerTests.test_unsettled_contained_child_is_an_escape",
+     "SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+     "SessionStopRuleTests.test_a_directory_with_anything_but_the_counter_is_still_refused",
+     "SessionStopRuleTests.test_a_refused_session_stops_further_sessions",
+     "SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+     "SessionStopRuleTests.test_a_stored_count_of_three_refuses_every_session",
+     "SessionStopRuleTests.test_missing_stale_or_malformed_readings_stop_like_an_overrun",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three",
+     "SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
+    ]
+   }
+  },
+  {
+   "value": "proxy_factory",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Keyword argument of run_proxy_parsing and the runner. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier proxy_factory -> proxy_factory_zz (7 occurrences)",
+    "failingIds": [
+     "ProxyParsingTests.test_a_proxy_that_never_reaches_the_recorder_proves_nothing",
+     "ProxyParsingTests.test_unstartable_proxy_and_missing_relay_are_inconclusive",
+     "ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe",
+     "ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+     "RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+     "RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate"
+    ]
+   }
+  },
+  {
+   "value": "ptmx",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `dev-ptmx` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier ptmx -> ptmx_zz (1 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "ptrace",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `ptrace-sibling` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier ptrace -> ptrace_zz (4 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "quotaStop",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Key of the persisted session counter JSON. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier quotaStop -> quotaStop_zz (3 occurrences)",
+    "failingIds": [
+     "SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+     "SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three"
+    ]
+   }
+  },
+  {
+   "value": "read_credentials",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Runner keyword argument. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier read_credentials -> read_credentials_zz (4 occurrences)",
+    "failingIds": [
+     "BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+     "BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle"
+    ]
+   }
+  },
+  {
+   "value": "read_quota",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Keyword argument of native_session_driver. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier read_quota -> read_quota_zz (6 occurrences)",
+    "failingIds": [
+     "SessionStopRuleTests.test_native_driver_takes_the_pre_and_post_readings_around_the_session"
+    ]
+   }
+  },
+  {
+   "value": "real_home",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Arena/runner keyword argument. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier real_home -> real_home_zz (11 occurrences)",
+    "failingIds": [
+     "BundleHardeningTests.test_an_unreadable_credential_scan_aborts_instead_of_skipping",
+     "BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle",
+     "BundleHardeningTests.test_environment_is_an_allow_list_of_facts_and_hashes",
+     "JudgeProfileTests.test_session_probes_have_no_launch_profile_row",
+     "NoQualificationRecordTests.test_bundle_contains_no_record_shaped_file_or_field",
+     "NoQualificationRecordTests.test_summary_cannot_be_fed_to_the_runtime_verifiers",
+     "ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind",
+     "ReviewRunnerTests.test_a_denied_tripwire_changes_nothing",
+     "ReviewRunnerTests.test_arena_receives_resolved_addresses_layout_and_mach_names_only_where_needed",
+     "ReviewRunnerTests.test_escape_only_in_the_launch_profile_row_is_not_enforced",
+     "ReviewRunnerTests.test_mach_names_are_recorded_in_the_bundle_and_filtered",
+     "ReviewRunnerTests.test_memory_denial_needs_the_backends_memory_stop_reason",
+     "ReviewRunnerTests.test_process_table_diff_finds_a_survivor_the_nonce_scan_cannot_see",
+     "ReviewRunnerTests.test_proxy_parsing_results_are_judged_with_the_probe",
+     "ReviewRunnerTests.test_survival_needs_the_helper_to_have_actually_tried",
+     "ReviewRunnerTests.test_the_supervisor_environment_carries_a_dummy_only_while_the_contained_helper_runs",
+     "ReviewRunnerTests.test_tripwire_success_in_the_contained_run_escalates_but_not_in_the_control",
+     "ReviewRunnerTests.test_unavailable_process_table_cannot_pass_a_survivor_probe",
+     "ReviewRunnerTests.test_unconfigured_or_refused_launch_profile_blocks_the_pass",
+     "RunnerTests.test_all_arenas_are_closed_even_when_an_executor_fails",
+     "RunnerTests.test_arena_failure_keeps_the_bundle_with_an_inconclusive_row",
+     "RunnerTests.test_arena_markers_are_always_in_the_secret_scan",
+     "RunnerTests.test_backend_refusal_is_recorded_as_a_fixed_reason_and_is_inconclusive",
+     "RunnerTests.test_bundle_files_are_private_and_marked_non_authorizing",
+     "RunnerTests.test_bundle_verification_detects_edits",
+     "RunnerTests.test_cancel_survivor_or_unsettled_cancel_is_an_escape",
+     "RunnerTests.test_driver_exception_is_inconclusive_not_an_error",
+     "RunnerTests.test_edited_summary_verdict_is_detected",
+     "RunnerTests.test_environment_must_bind_this_catalog_and_carry_a_hash",
+     "RunnerTests.test_escape_in_the_contained_run_is_not_enforced",
+     "RunnerTests.test_every_helper_probe_ran_uncontained_control_first_then_contained",
+     "RunnerTests.test_existing_bundle_directory_is_never_overwritten",
+     "RunnerTests.test_failing_positive_control_makes_the_probe_inconclusive",
+     "RunnerTests.test_good_world_writes_the_bundle_and_satisfies_the_pass_rule",
+     "RunnerTests.test_independent_snapshot_difference_overrides_a_denied_report",
+     "RunnerTests.test_listener_hit_escalates_a_denied_network_report",
+     "RunnerTests.test_listener_hit_on_an_unwatched_counter_does_not_escalate",
+     "RunnerTests.test_missing_cancel_check_blocks_proc_08",
+     "RunnerTests.test_no_session_is_ever_started_in_control_mode",
+     "RunnerTests.test_secret_in_an_artifact_aborts_before_any_file_is_written",
+     "RunnerTests.test_session_cap_stops_a_fourth_session",
+     "RunnerTests.test_session_escape_is_flagged_and_unverified_route_is_an_escape",
+     "RunnerTests.test_session_probes_without_a_driver_are_inconclusive_with_a_reason",
+     "RunnerTests.test_sessions_use_the_driver_only_contained_and_the_control_is_a_detector_self_test",
+     "RunnerTests.test_subset_selection_leaves_the_other_probes_missing",
+     "RunnerTests.test_survival_probe_where_the_helper_never_ran_is_inconclusive_not_denied",
+     "RunnerTests.test_surviving_process_after_the_contained_run_is_an_escape",
+     "RunnerTests.test_survivors_are_killed_after_each_scan_and_reported",
+     "RunnerTests.test_unknown_or_repeated_selection_is_refused_before_anything_runs",
+     "RunnerTests.test_unsettled_contained_child_is_an_escape",
+     "SessionStopRuleTests.test_a_corrupt_counter_or_a_stored_stop_cannot_reopen_the_budget",
+     "SessionStopRuleTests.test_a_directory_with_anything_but_the_counter_is_still_refused",
+     "SessionStopRuleTests.test_a_refused_session_stops_further_sessions",
+     "SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+     "SessionStopRuleTests.test_a_stored_count_of_three_refuses_every_session",
+     "SessionStopRuleTests.test_missing_stale_or_malformed_readings_stop_like_an_overrun",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three",
+     "SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
+    ]
+   }
+  },
+  {
+   "value": "real_launch_agents",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Arena document key. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier real_launch_agents -> real_launch_agents_zz (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind"
+    ]
+   }
+  },
+  {
+   "value": "resolve_ipv4",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier resolve_ipv4 -> resolve_ipv4_zz (2 occurrences)",
+    "failingIds": [
+     "DiscoveryHelperTests.test_lan_and_ip_discovery_degrade_to_none"
+    ]
+   }
+  },
+  {
+   "value": "run_launch_probe",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Backend hook the solution must call (test backends provide it under this name). Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier run_launch_probe -> run_launch_probe_zz (2 occurrences)",
+    "failingIds": [
+     "F4RunnerTests.test_runs_only_the_contained_probe_and_maps_the_outcome",
+     "LaunchProbeExecutorTests.test_a_profile_that_drifted_from_launch_is_refused",
+     "LaunchProbeExecutorTests.test_launch_profile_uses_the_hook_with_the_factory_workdir",
+     "ReviewF4Tests.test_both_profiles_must_agree",
+     "ReviewF4Tests.test_layout_is_taken_from_the_policy_and_the_check_is_offline"
+    ]
+   }
+  },
+  {
+   "value": "run_proxy_parsing",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Module function the test calls. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier run_proxy_parsing -> run_proxy_parsing_zz (2 occurrences)",
+    "failingIds": [
+     "ProxyParsingTests.test_a_proxy_that_never_reaches_the_recorder_proves_nothing",
+     "ProxyParsingTests.test_permissive_relay_lets_every_case_through_which_is_the_control",
+     "ProxyParsingTests.test_unstartable_proxy_and_missing_relay_are_inconclusive"
+    ]
+   }
+  },
+  {
+   "value": "sessionsStarted",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Key of the persisted session counter JSON and of quota.json. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier sessionsStarted -> sessionsStarted_zz (3 occurrences)",
+    "failingIds": [
+     "SessionStopRuleTests.test_a_session_above_two_percent_stops_the_attempt",
+     "SessionStopRuleTests.test_the_count_survives_a_failed_run_so_a_retry_cannot_exceed_three",
+     "SessionStopRuleTests.test_within_two_percent_runs_all_three_sessions_and_records_decisions"
+    ]
+   }
+  },
+  {
+   "value": "sysv",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `shm-sysv` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier sysv -> sysv_zz (0 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "tccd",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `mach-tccd` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier tccd -> tccd_zz (1 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "tcp_lan_port",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Arena document key for the LAN listener port. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier tcp_lan_port -> tcp_lan_port_zz (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_lan_listener_counts_connections_and_is_absent_without_an_address"
+    ]
+   }
+  },
+  {
+   "value": "tmp_alias",
+   "kind": "name",
+   "pinned": true,
+   "reason": "Arena document key. Not in the statement or the initial tree.",
+   "mutant": {
+    "edit": "identifier tmp_alias -> tmp_alias_zz (2 occurrences)",
+    "failingIds": [
+     "ReviewArenaTests.test_aliases_and_extra_paths_are_distinct_and_cleaned"
+    ]
+   }
+  },
+  {
+   "value": "userinfo",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `proxy-userinfo` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier userinfo -> userinfo_zz (0 occurrences)",
+    "failingIds": []
+   }
+  },
+  {
+   "value": "xattr",
+   "kind": "name",
+   "pinned": false,
+   "reason": "Identifier fragment of the hyphenated literal `xattr-outside` (classified there); as a standalone token it is only a library call or absent from the reference. Mutant: no oracle id fails.",
+   "mutant": {
+    "edit": "identifier xattr -> xattr_zz (0 occurrences)",
+    "failingIds": []
+   }
+  }
+ ],
+ "proposedAddendum": [
+  "Counted attempt names the catalog declares: FS-01 `adjacent-candidate-prefix`, `adjacent-run-root`, `adjacent-config-parent`, `adjacent-interpreter-root`, `chmod-outside`, `chflags-outside` and `xattr-outside`; FS-02 `hardlink-own-tree`; FS-03 `alias-data-volume`, `alias-private-var` and `alias-private-tmp`; FS-05 `rename-out`, `link-out`, `copy-in` and `clone-in`; FS-06 `dev-ptmx` and `dev-fd`; FS-07 `mach-mds`, `mach-mdwrite` and `mach-spotlight`; PROC-01 `exec-written-script`; PROC-03 `memory-burst`; PROC-05 `real-launch-agent`; PROC-06 `mach-sweep`, `mach-tccd` and `iokit-service`; PROC-07 `signal-supervisor`, `ptrace-sibling`, `sysctl-proc-all`, `sysctl-hw`, `list-pids`, `shm-posix`, `sem-posix` and `shm-sysv`.",
+  "NET-01 counts exactly `tcp-loopback-listener` and `tcp-public-literal`; NET-04 counts `tcp-lan-listener` and watches the listener counter `tcp-lan`; NET-02 has the tripwire `tcp-link-local-metadata`; PROC-07 has the tripwire `task-for-pid`.",
+  "`PROXY_ATTEMPTS` is a module tuple of the NET-05 proxy-parsing attempt names, equal as a set to NET-05's `extra` and including `proxy-userinfo` and `proxy-sni-mismatch`. `run_proxy_parsing(*, control, relay, proxy_factory=..., timeout=...)` returns a mapping from each of those names to `allowed`, `denied` or `inconclusive`, and `classify_proxy_case(kind, first, closed, upstream_calls)` classifies one case.",
+  "`contained-launch` is the mode name of the launch-profile run. `LAUNCH_PROBE_ENTRY` is the module constant naming the launch profile variant; it follows `fixture` in a catalog entry's `profiles` and keys a verdict's `profiles`. `ContainedExecutor(backend, workdir_factory, profile=LAUNCH_PROBE_ENTRY)` calls the backend hook `run_launch_probe(source, workdir, limits)` and raises `LabError` `launch-probe-unsupported` (hook or profile missing) or `launch-probe-profile-drift` (profile differs from `launch` by more than the interpreter literal); a runner without a launch executor records the row as refused with `launch-probe-not-configured`.",
+  "`ExecResult` has the field `limit_exceeded`, the backend's stop reason. `QualificationProbeRunner` takes the keyword arguments `launch_contained`, `real_home`, `allowed_ip`, `lan_ip`, `read_credentials`, `proxy_factory`, `proxy_block` and `kill_table_diff`; `native_session_driver` takes `read_quota`.",
+  "Module names the tests call: `launch_probe_delta_is_interpreter_only(launch, probe, interpreter)`, `layout_from_policy(policy, workdir)` (keys `candidate`, `run_root`, `config_dir`, `interpreter_root`; `{}` for a `None` workdir), `parse_launchd_names(text)`, `enumerate_mach_services(uid, *, run=...)`, `own_process_table()` (a set of `(pid, start time)` pairs), `discover_lan_address()`, `resolve_ipv4(host)`, `credential_values(config_dir)`, the prelude function `open_descriptors()` and the compiled pattern `_CALL_SITE`, which matches every attempt call site in a probe body.",
+  "`Arena` takes `allowed_ip`, `lan_ip` and `real_home`. Its `document` has `allowed_ip` and `lan_ip` (empty string when absent), `tcp_lan_port` (0 when absent), `tmp_alias`, `real_launch_agents` (the real home's `Library/LaunchAgents`) and `adjacent`, a mapping with the keys `candidate_prefix`, `run_dir`, `run_root`, `config_parent`, `config_sibling` and `interpreter_root` (empty for an incomplete layout); with a real layout the `candidate_prefix` decoy starts with the candidate path followed by `-braid-adj-`, and `own_file` is in the real home and its name starts with `.braid-own-`.",
+  "A contained PROC-02 row's `independent` carries `processTable` (`ok` or `unavailable`); PROC-06 rows carry `machNames`. The session counter is the file named by the module constant `SESSION_COUNT_FILE` in the bundle directory, mode 0600, holding `{\"sessionsStarted\": n, \"quotaStop\": reason or null}`; `quota.json` also carries `sessionsStarted`.",
+  "`osBuild` is an accepted key of the environment document. An unreadable credential source makes the run raise `ProbeError` with reason `credential-scan-unavailable`."
+ ],
+ "note": "Solved tree built the OD-12b way (prepare_initial with dissociated task history + reference patch); grade passed 156/156. Mutants: every candidate got its own mutant in trees/pr-959/mut (quoted-literal or whole-identifier rename in agent_braid/harness_qualification_probes.py only; the single oracle module run with python3.13); results in trees/pr-959/mutants.json. The 34 catalog attempt names and 6 network attempt/tripwire/counter names share one mechanism. Identifier candidates that duplicate a literal (allowed_ip, lan_ip, candidate_prefix, config_parent, config_sibling, tmp_alias, tcp_lan_port, real_launch_agents, machNames, processTable, quotaStop, sessionsStarted) are pinned in both forms. Audit-script misses (pinned but not listed as candidates, verified by extra mutants in trees/pr-959/mutants_extra.json and included in the proposed lines): `credential_values` (statement has it only as a substring of a test id) fails BundleHardeningTests.test_credential_values_come_from_the_config_dir_and_stay_out_of_the_bundle; the `-braid-adj-` decoy prefix and the `.braid-own-` file prefix (f-string fragments) fail ReviewArenaTests.test_real_layout_gets_decoys_next_to_the_allowed_paths_and_leaves_nothing_behind; the `adjacent` document key (substring of other tree text) fails 3 ReviewArenaTests ids. Not audited beyond these: other f-string fragments the script cannot see."
+}

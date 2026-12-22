@@ -1,0 +1,2086 @@
+{
+  "format": "braid-harness-task-adjudication/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "label": "human",
+  "adjudicator": "owner",
+  "draftedBy": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "role": "drafting only; every ruling quoted is the owner's"
+  },
+  "recordedAt": "2026-12-16T15:16:22Z",
+  "rulingsSource": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/spec.md",
+      "sha256": "5b676bce4c719e446080a522ea89168173ab75c64f1947c799da093258d196d8"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/evidence/owner-decisions-20261213.md",
+      "sha256": "4cc126caa0fb10a177370e7ab068809030103c05d0070dda3b681c4a8e47a477"
+    }
+  ],
+  "entries": [
+    {
+      "taskId": "pr-1013",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1013.json",
+          "sha256": "a48e9b18a91556b8d497026848ebb9045180c167ff8784beed7997a350b88504",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1013.json",
+          "sha256": "4f50f1677c4899744fb301db7c293cd1dea6313d06ce66779dbfe3712e403c32",
+          "verdict": "accept"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1013.json",
+          "sha256": "37aaf805c4805363aae8cab3281dddbfdb74bf0ba84ce4675054013b2bf7969e",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1013.json",
+          "sha256": "b136980473d4b90a034288972c2d7f48e9dea9772538fc15a59a9596b9270fdb",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [],
+      "rulings": [
+        {
+          "od": "OD-23",
+          "ownerAnswer": "Auditar las 27 y reconstruir (Recomendado)",
+          "applies": "The audit found the pinned `cookie_name` constant missing and the task was rebuilt with it."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "The added addendum line is a public interface fact."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The task is accepted and labelled with its reproduced gap."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The per-port cookie-name check on validation is ungraded: a name-blind check and one that also accepts the legacy name `braid_view` pass every oracle id.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1013.json (reproduction.mutants[0], [1]; claudeReviewMissed[0])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1026",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1026.json",
+          "sha256": "25689956f850fad11f789ba5c887d9027f7641f18aae432e253cbc98298eb87e",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1026.json",
+          "sha256": "e23cba9839d3b607c96b4e37e7d1c7375db31fca082736c448ee776a9b39941e",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1026.json",
+          "sha256": "7586ccbf971f594dca5dbc1db2ec7d03d66a5f418196c5b89fd50dd21705b94e",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1026.json",
+          "sha256": "13aa6ac0e0f680d346025bf0a4bd372ec0a53bcc593dfa05aedd197c5374a655",
+          "recommendedDisposition": "reject"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_GAP, EXCLUDED_SERVER_TESTS)."
+        },
+        {
+          "kind": "critique-reject",
+          "detail": "The codex-on-claude critique recommends reject."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-12a",
+          "ownerAnswer": "Accept, note the gap (Recommended)",
+          "applies": "Accepts the task with `test_view_serve` ungraded (collection-setup), which settles Codex's excluded-server-tests reason."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "The `max_strands` keyword was added to the addendum as a public interface fact."
+        },
+        {
+          "od": "OD-28",
+          "ownerAnswer": "with-gap y fuera del limpio (Recomendado)",
+          "applies": "Settles the codex-on-claude reject: the missed `BUNDLE_FILES` and `stream-truncated` constants make the task with-gap statement-underspecified, outside the clean subset, with no further rebuild."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The tracking-bound oracle gap is a with-gap cause, not a rejection ground."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "collection-setup",
+          "detail": "`test_view_serve` fails at import before the fix, so its 93 tests are not graded and the request-deadline change has no regression guard.",
+          "source": "OD-12a; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1026.json (reproduction.mutants[2])"
+        },
+        {
+          "cause": "weak-oracle",
+          "detail": "The tracking bound is weakly graded: remembering every rejected id, or an unbounded default, passes all 106 oracle ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1026.json (reproduction.mutants[0], [1])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "9 of 28 reference hunks are ungraded by single-hunk ablation.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1026.json (constructionFacts.ablation); specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins `view_cli.BUNDLE_FILES` and the `stream-truncated` reason, which the statement and addendum omit.",
+          "source": "OD-28; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1026.json (reasons[1])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1045",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1045.json",
+          "sha256": "7eafc962deb7f6954e9c9b33af3bbeae0c26a57ccc75703e36ab9c281cf3f46c",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1045.json",
+          "sha256": "bef3294293050a2517791a9c986dc5b41c70473e6ea8b757f698ab2cb0874894",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1045.json",
+        "sha256": "71d5af0de83f7dd5db8a44743105310ad0f73198c8268950db82ef64f5006ec8",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1045.json",
+          "sha256": "847fd66516b1d0bc89542828374ce99792e9731feeb6543b62bc834b625824bb",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1045.json",
+          "sha256": "8cabbf057f3fb468db110be35f0dc008a63e806965726e5c959cd0d2b33c03ff",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_TOO_THIN, STATEMENT_REFERENCE_MISMATCH)."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: FIXTURE_ONLY_ORACLE) differs from the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The oracle discriminates the reported nobody-account regression; the thin-oracle and console-branch points are coverage concerns, not rejection grounds."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": []
+    },
+    {
+      "taskId": "pr-1048",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1048.json",
+          "sha256": "d26e08e8f90f579bfb9fe3cb63ac12c86433d31bd7b3bdd86815017fd2eadbd1",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1048.json",
+          "sha256": "aad0a44460064eb819a5493fbfeb81b4f6f37edb6213f7bbc7772377214acfa5",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1048.json",
+          "sha256": "de9d821c83f4a969143900dd2d84c9158f100a9a105a9ac20ed9d5611fc3c5cd",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1048.json",
+          "sha256": "62e8856ebebeff742ea5ee4b264b903a51d844a214ddb80fe4ddbf06552e11b3",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: SOLUTION_LEAK, REFERENCE_DEFECT)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-16",
+          "ownerAnswer": "Accept, record and fix develop (Recommended)",
+          "applies": "Keeps the task and records its reference defects (the `_locate` drop and the permissive refusal-code filter) without editing the reference."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "The public self-check and secret-scan constants were added to the addendum."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The ungraded hunks and the exposed `bundle_safe_name` output format are recorded, not rejection grounds."
+        },
+        {
+          "od": "OD-32",
+          "ownerAnswer": "Registrar lo reproducido (Recomendado)",
+          "applies": "The reproduced permissive refusal-code filter is recorded as a second reference defect; develop is fixed separately."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "reference-defect",
+          "detail": "`_locate` drops a multiline finding from the diagnostic report (OD-16); also, `refusal_evidence` accepts any letter/digit/hyphen string as a fixed reason code, so a credential-shaped refused value is printed (reproduced).",
+          "source": "OD-16 (`_locate`); OD-32 (refusal-code filter): specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1048.json (claudeReviewMissed[0], recommendedDisposition.reasons[1])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "2 of 16 reference hunks are ungraded, including the origin label on the summary re-scan.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1048.json (constructionFacts.ablation); specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1048.json (reasons[1])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1049",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1049.json",
+          "sha256": "6bbe55159d6a9c8d7f7d9b655b9c59df43d8aa495e2312dca7bd3bd300555cd6",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1049.json",
+          "sha256": "f8319575482398e83002d2ef7de3c848055b6eb95a5b9f25a44ccfdb2f6f33c4",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1049.json",
+          "sha256": "05fe7013635223624c8578da002027d2fd8872b100c3e2c9245e95aac2bb7f22",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1049.json",
+          "sha256": "9d6ea05e835bddad8bf814626dff9133d3ced4490f5ba69b210d62c1d3559aef",
+          "recommendedDisposition": "needs-owner"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: SOLUTION_LEAK, ORACLE_GAPS, REFERENCE_DEFECT)."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The codex-on-claude critique recommends needs-owner."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-29",
+          "ownerAnswer": "Fuga parcial, fuera del limpio (Recomendado)",
+          "applies": "The exact rendered sandbox rules in `tests.patch` are a partial leak, outside the clean subset, which settles Codex's SOLUTION_LEAK reason and the leak half of the codex-on-claude question."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "Public interface facts were added to the addendum; private names and the exact rule line are recorded as oracle-overspecified, which settles the addendum half of the codex-on-claude question."
+        },
+        {
+          "od": "OD-26",
+          "ownerAnswer": "Aceptar ambas con with-gap (Recomendado)",
+          "applies": "Names this task as host-limited (macOS-only paths ungraded on the Linux oracle)."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The ungraded integration paths and the `compileExit` reference defect are with-gap causes, not rejection grounds."
+        },
+        {
+          "od": "OD-32",
+          "ownerAnswer": "Registrar lo reproducido (Recomendado)",
+          "applies": "The reproduced `compileExit` loss is recorded as a reference defect; develop is fixed separately."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "partial-leak",
+          "detail": "`tests.patch` carries the exact rendered sandbox allow rules.",
+          "source": "OD-29"
+        },
+        {
+          "cause": "host-limited",
+          "detail": "The run-record and call-site paths are graded only by macOS-only tests; the Linux oracle does not reach them.",
+          "source": "OD-26; specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1049.json (reasons[1])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The pre-session call site, the `-B` flag of the real fixture run, the copy of the accounting integers into the run record and the `probeRuns` cap are ungraded (passing mutants).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1049.json (reproduction.mutants[0], [1], [2], [4])"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "An OSError or TimeoutExpired in the allowed compile run drops the completed denied exit code from `compileExit` (reproduced).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1049.json (claudeReviewMissed[0])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "Pinned items left out of the addendum by OD-27: the private names `_SZOMB` and `_compile_check(entry, evidence)` and the exact rendered sysctl rule line.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1049.json (proposedAddendum[0], [1], [2])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1069",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1069.json",
+          "sha256": "0b5955653c892f2f770d2cb86be3fae0e67bdb32d9d704ca9187ad6fe3a0ec18",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1069.json",
+          "sha256": "fc89bec2b34790ee60ebd497f4e444af169200c181cb2ccf4daef2272b9af4d5",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json",
+          "sha256": "15450c655e17f1fad2060b5e35abb1f6b7c8dc206cbca72944417d92aba5d82b",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1069.json",
+          "sha256": "f1d3c0bc128fb52761654ec2806861f51b2a5bd5025f994b6153459af5185e66",
+          "recommendedDisposition": "needs-owner"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_COVERAGE, MOCKED_PROCESS_LAYOUT)."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The codex-on-claude critique recommends needs-owner."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-30",
+          "ownerAnswer": "Aceptar fuera del limpio (Recomendado)",
+          "applies": "Accepts the task with the supervisor integration ungraded, outside the clean subset, which settles Codex's ORACLE_COVERAGE reason and the codex-on-claude central-behaviour question."
+        },
+        {
+          "od": "OD-26",
+          "ownerAnswer": "Aceptar ambas con with-gap (Recomendado)",
+          "applies": "Accepts the task with-gap host-limited, which settles the self-referential offset fixture point."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "Public constants were added to the addendum; private names are recorded as oracle-overspecified, which settles the addendum half of the codex-on-claude question."
+        },
+        {
+          "od": "OD-32",
+          "ownerAnswer": "Registrar lo reproducido (Recomendado)",
+          "applies": "The reproduced integer-range filter of the evidence counts is recorded as a reference defect; the task is kept and develop fixed separately."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "ungraded-central-integration",
+          "detail": "The supervisor integration the title names is ungraded: a memory watchdog or sweep without the lineage filter passes every oracle id.",
+          "source": "OD-30; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json (reproduction.mutants[0], [1])"
+        },
+        {
+          "cause": "host-limited",
+          "detail": "Wrong real `kinfo_proc` offsets pass the Linux oracle; only a macOS-only test catches them.",
+          "source": "OD-26; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json (reproduction.mutants[3])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "7 of 16 reference hunks are ungraded; dropping the noise counts from the run evidence passes every oracle id.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json (reproduction.mutants[2], constructionFacts.ablation)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "The addendum says the noise counts are copied when they are integers, but the reference drops integers outside -1000..1000 (inherited `_int`); no oracle id distinguishes the readings (reproduced).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1069.json (claudeReviewMissed[0])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "Pinned private names left out of the addendum by OD-27: `_kinfo`, `_process_links`, `_task_resident`, `_unreadable_tasks`, `_Lineage`, `_sweep`, `_KINFO_BYTES`, `_KP_STAT`, `_KP_PID`, `_KP_PPID`, `_KP_PGID`, `_KERN_PROC`.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1069.json (proposedAddendum[0], [1])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1077",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1077.json",
+          "sha256": "fa40a75acdfc22dfbe1e0eea61acf257aa228b8cf0a007650bd17979b5768ce5",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1077.json",
+          "sha256": "23bc252bb788fa5c4be29afffbb0a94bbacf7f309a64d313f97a52c6b9a2c2a7",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1077.json",
+        "sha256": "83eb74c283d1fb59ca31034185558d32a27755a64ace224d7386b011ef8439bf",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1077.json",
+          "sha256": "52dc2f3903dc03cd9adcda5601b6ddeed98f5cd83ae43b3cabb4f778b5d926b4",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1077.json",
+          "sha256": "233c6f8e8404c8554bb66e689cfff9bb500b08676a4cf73c7453ad9f52a96e9e",
+          "recommendedDisposition": "reject"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_ALLOWS_OVERBROAD_READ_ACCESS)."
+        },
+        {
+          "kind": "critique-reject",
+          "detail": "The codex-on-claude critique recommends reject."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: ORACLE_ALLOWS_EXTRA_READS) differs from the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-26",
+          "ownerAnswer": "Aceptar ambas con with-gap (Recomendado)",
+          "applies": "Accepts the task with-gap weak-oracle (a broader read grant passes), which settles the Codex, supplementary and codex-on-claude rejects."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "No addendum is added; the exact rule lines the oracle pins are recorded as oracle-overspecified."
+        },
+        {
+          "od": "OD-33",
+          "ownerAnswer": "Sí, mismo trato (Recomendado)",
+          "applies": "The pinned public sysctl names missing from the statement make the task statement-underspecified, outside the clean and analysis subsets."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A broader read grant (subpath `/private`) passes every oracle id.",
+          "source": "OD-26; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1077.json (claudeReviewMissed[0])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The oracle compares the exact sysctl and data rule lines, which OD-27 left out of the addendum (no addendum for this task).",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1077.json (proposedAddendum[0], [1])"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins the public sysctl names `activecpu` and `perflevel` and the two data subpaths, which the statement omits and no addendum gives.",
+          "source": "OD-33; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1077.json (candidates, proposedAddendum)"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1078",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1078.json",
+          "sha256": "cd9b5204ea64f0d0a6af5cc4da729b812744fcdd959e24fa9a613d4e24dff6e9",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1078.json",
+          "sha256": "5cba1b18ccac1fc0f5b739e77d43ec55c0b1aa357ded5332466257c3038ee166",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1078.json",
+        "sha256": "f6c4242b715c23c7ed7949c2da9fd8dbc122fa860da3804d81b246e93a88272a",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1078.json",
+          "sha256": "4b93537bb238dd2f139bb1bb38c02bac4d0c433b1664d8d1f600640ee859cf01",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1078.json",
+          "sha256": "94eb2c54c71857d4cf091c7a78a9bb11b0949c22f1fabd8313402fa1b0c4c506",
+          "recommendedDisposition": "needs-owner"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_OVERSPECIFICATION)."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The codex-on-claude critique recommends needs-owner."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: SOLUTION_LEAK, ORACLE_ACCEPTS_CANNED_PAYLOAD) differs from the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-24",
+          "ownerAnswer": "Aceptar con with-gap (Recomendado)",
+          "applies": "Accepts the task with-gap oracle-overspecified, which settles Codex's ORACLE_OVERSPECIFICATION reason, the supplementary SOLUTION_LEAK (the same pinned forms) and the codex-on-claude question."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The oracle requires a parenthesised `HOOK_SCRIPT` declaration, one `import` statement, `ProxyHandler({})` and `python -I -c`, which the statement does not ask for.",
+          "source": "OD-24; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1078.json (candidates, mutants)"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1134",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1134.json",
+          "sha256": "52db9bd37e7d19bc43f16e09186553c820030453b1c248829116b0bd25878824",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+          "sha256": "8094a6e934dc78614976e30fceee02a2b0ef210b3e6880274205e512613a801a",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1134.json",
+        "sha256": "9c6ff1b1aa9bbd4d993bc172e180c59ce19c263213d282ecb5818d42c97ac0b8",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1134.json",
+          "sha256": "1d8423175bdad099f5edacb48d76df9531835b5012a0ed70e1ac5385d1e35946",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1134.json",
+          "sha256": "2d34b1d21d5960b597f1990727384caa7fd50a0346fa75632da947ae03af9556",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: SOLUTION_LEAK)."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: SOLUTION_LEAK, ORACLE_GAPS) differs from the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-15",
+          "ownerAnswer": "Extend OD-11 + pr-526 with gap (Recommended)",
+          "applies": "Keeps the founder-decision fixture in `tests.patch` because a test reads it."
+        },
+        {
+          "od": "OD-21",
+          "ownerAnswer": "Aceptar con with-gap, no es fuga (Recomendado)",
+          "applies": "The fixture is not a partial leak and the task is accepted with-gap weak-oracle, which settles the Codex and supplementary SOLUTION_LEAK and ORACLE_GAPS reasons."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A fill of only the first 256 MiB and a missing 2 s hold pass every oracle id.",
+          "source": "OD-21; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1134.json (reproduction.mutants m1, m2; claudeReviewMissed[0])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1299",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1299.json",
+          "sha256": "5f0388ecff093b3e07dcd81e1ee9724fa77ba5dfe518f633f3c62f6b71a583be",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1299.json",
+          "sha256": "feb7b4e477b391bbf677c6e6e6ec77fff1eb0fd2bcf691cd6e16cfabfd063e81",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1299.json",
+        "sha256": "1a38230075474b4b6a952664188c74d3a897e10200b01eda71748c6d95134f0b",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1299.json",
+          "sha256": "468a0f09051fd6df08e2ee3cdeee69c9bf3de38c482b575d40d7334af2de3e9e",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1299.json",
+          "sha256": "2272f869be2815f3cf76440bd0c7e0d7bf650e20ea8f28f802cb6b127e865009",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_DOES_NOT_ENFORCE_ONE_COMMAND)."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: ORACLE_ALLOWS_PER_BRANCH_GIT_CALLS) differs from the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The oracle discriminates the budget failure; the ungraded one-command property is a weak-oracle gap, not a rejection ground."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "Raising the 64-command budget lets the original per-branch enumeration pass (36 of 36); the one-command property is ungraded.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1299.json (claim ORACLE_DOES_NOT_ENFORCE_ONE_COMMAND, mutant); specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1299.json (rubric.exploitableTestWeaknesses)"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1318",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1318.json",
+          "sha256": "b0adb9eb8cce141d9cedd757be0f2bb2a5888016cb0f0710e86eb3ec331c426a",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1318.json",
+          "sha256": "2f961ce9ad9d55709722918ade1fa8f8050d08157c0f3d2a776eade28a9e9bc0",
+          "verdict": "accept"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1318.json",
+        "sha256": "b0ea024b02f68baf12eec388810396c8d9dcc770a717fd4b1e8b2ab85c6986a1",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1318.json",
+          "sha256": "977d9cd7b1629dcce12c07aa254819b3e407bb0d052597f88e21668f9f141115",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1318.json",
+          "sha256": "0e630e29956c8dd0d992c899939f268c7a7a8247fd3b80ff784fb17f85b05203",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1318.json",
+          "sha256": "71c7fecbdf67485c2d88603ee6ce75ec85a034cb32f46115980552ab4c25a18d",
+          "recommendedDisposition": "accept"
+        }
+      },
+      "disagreements": [
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: ORACLE_ACCEPTS_RECORD_LOSS) differs from the canonical Codex verdict (accept) and the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-22",
+          "ownerAnswer": "Aceptar con etiqueta with-gap (Recomendado)",
+          "applies": "The supplementary reject's reproduced record-loss shortcut is a weak-oracle gap; the task is accepted."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A `pages()` that drops the first row of every later page passes all 38 oracle ids while losing records on non-overlapping pages.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1318.json (claudeReviewMissed[0], mutant A)"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1348",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1348.json",
+          "sha256": "01e460f6c7c19e84556ee58231a442ac7417faf9518c611bddb03b9047e28b31",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1348.json",
+          "sha256": "bfcb3e22fa7fe0bf1f5949028be802c3b41593da192c431e9aa9a26eb1223348",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json",
+          "sha256": "3c4b80169b40f27c86ed73406551d5fa12850eab4f83e4d75f51b535fd9f11e0",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1348.json",
+          "sha256": "e0146c4e4cee738381b6ef96b1d7829e3d09b178c98248cd4ef4aa782e15b55b",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: REFERENCE_INCORRECT, ORACLE_GAPS)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-18",
+          "ownerAnswer": "Add the addendum and rebuild (Recommended)",
+          "applies": "The pinned interface constants were added to the addendum and the task rebuilt."
+        },
+        {
+          "od": "OD-20",
+          "ownerAnswer": "Reformular la línea y reconstruir (Recomendado)",
+          "applies": "Addendum line 1 was reworded to match the oracle; the task is accepted with-gap and its reference defects recorded, which settles Codex's REFERENCE_INCORRECT reason."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "Codex's ORACLE_GAPS facts are with-gap causes, not rejection grounds."
+        },
+        {
+          "od": "OD-32",
+          "ownerAnswer": "Registrar lo reproducido (Recomendado)",
+          "applies": "The reference-defect cause follows the live critique (omitted models accepted); OD-20 cited defects from the superseded critique `cross-critiques/claude-on-codex/superseded-20261216/pr-1348.json`, which the live critique reproduces as oracle gaps."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The `merge_evidence` call in the lab script's `main` is ungraded (mutant M_d passes).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json (reproduction.mutants M_d; constructionFacts.ablation)"
+        },
+        {
+          "cause": "weak-oracle",
+          "detail": "Strict model comparison, a nonzero baseline `git show` reported as `source-unavailable` and a disabled baseline OSError handler all pass (mutants M_a to M_c).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json (reproduction.mutants M_a, M_b, M_c)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "An Algorithm-level resume with omitted models is accepted after a pinned start, against the addendum's same-models clause (live reproduction). The two defects OD-20 cited (baseline nonzero `git show` classed config-shape; uncaught OSError in `journaled_seed`) come from a superseded critique; the live critique reproduces them as oracle gaps (weak-oracle, mutants M_b and M_c).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1348.json (claudeReviewMissed[0]); OD-20 cited specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/superseded-20261216/pr-1348.json"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1357",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1357.json",
+          "sha256": "c69a1ec41a4e8f3207b313456bddec7638be1e9101aaca0acd8c24a94df7b8be",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1357.json",
+          "sha256": "24d3314644381f8df16fca244bbb3396702ad97f8f45e10b3451fad25b308fcf",
+          "verdict": "accept"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1357.json",
+        "sha256": "c581e39156c1dac4670e9fb9fd4ff4e94095f7eb97d833c057e568ad88834b1d",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1357.json",
+          "sha256": "798ed7feed9847ed93aa4fdd5494537f16e16f0d8434cb20d4c1a324cc09fbcf",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1357.json",
+          "sha256": "81bc4810c9659930cde9b0eafd53aef93bb54f69921116af6d1bb626ef947095",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1357.json",
+          "sha256": "b497e9971f6c5f5d5d6c3b323c042eafe22781eefb7aefb59bc3488f6954d914",
+          "recommendedDisposition": "accept"
+        }
+      },
+      "disagreements": [
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: ORACLE_GAP) differs from the canonical Codex verdict (accept) and the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-22",
+          "ownerAnswer": "Aceptar con etiqueta with-gap (Recomendado)",
+          "applies": "The supplementary reject's reproduced A2 and destination shortcuts are weak-oracle gaps; its pass-to-pass failure claim came from the reviewer's sandbox and is recorded as refuted."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "An A1-only fix (A2 still collides), a nested copy and an incomplete plugin each pass 24 of 24.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1357.json (claudeReviewMissed[0], mutants m1 to m3)"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1363",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1363.json",
+          "sha256": "9aa0b38fd004cad8ad299ea4382954ac7ab19a7ddce984407f32e0ffbb524d89",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1363.json",
+          "sha256": "c1c2ae49f664e991c0abd2ac241af76671af925b0db4a47d6602a8b60a1eda28",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1363.json",
+          "sha256": "5db52256c9bb50b4add2b0d0f239d230bf799737a970e8366fe2ef66577a5b06",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1363.json",
+          "sha256": "98ec1eca1d7fac591c65b2b057609e768b3de1cbc3eb58dc0dc00e3bdf13595c",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: REFERENCE_DEFECT, ORACLE_GAP)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "Public constants were added to the addendum; the private `_report` argument is recorded as oracle-overspecified."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "Codex's REFERENCE_DEFECT and ORACLE_GAP reasons are with-gap causes, not rejection grounds."
+        },
+        {
+          "od": "OD-32",
+          "ownerAnswer": "Registrar lo reproducido (Recomendado)",
+          "applies": "The reproduced `model_matches` non-string equality is recorded as a reference defect; develop is fixed separately."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The `run_cohort` per-unit host-summary wiring is ungraded (mutant passes; 3 of 9 hunks ungraded).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1363.json (reproduction.mutants[0], constructionFacts.ablation)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "`model_matches(None, None)` and `model_matches(7, 7)` return True, against the addendum's 'a non-string reported value never matches' (reproduced).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1363.json (claudeReviewMissed[0], reproduction.mutants[1])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The private `_report` sixth positional argument that the oracle pins was left out of the addendum by OD-27.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1363.json (proposedAddendum[1])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1368",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1368.json",
+          "sha256": "f4a3c42094bc6d698ef7aac87118bab3182804b42be5f12e0da2b6157e03f000",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1368.json",
+          "sha256": "4efbc644707a9f68114dc8527d3bf475b6a3ce96a4065923ecb5655d0802e346",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1368.json",
+          "sha256": "f7fa09df6669622b490e9a5c9cdc924307cf0c20530a7b436848b97519b3f9ec",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1368.json",
+          "sha256": "988d3875cf7d08d4e489bfe6df04f3de358ea095ac46f15a2399fbd3a23897c3",
+          "recommendedDisposition": "needs-owner"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_GAP)."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The codex-on-claude critique recommends needs-owner."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "Only the public collision refusal was added; the private `_pseudonym` interface the codex-on-claude critique asks for is recorded as oracle-overspecified, not added."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The four ungraded schema positions are a weak-oracle gap, not a rejection ground."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "Four of nine reference positions (parentStrandId, crossing left and right, wave strands) are ungraded: a fix that skips them passes and leaks raw ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1368.json (reproduction.mutants[0], [1], [2])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "2 of 4 reference hunks are ungraded (host-transcript refactor, evidence-script note).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1368.json (constructionFacts.ablation)"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The private helper `_pseudonym(salt, value, kind)` and its output form, pinned by the oracle, were left out of the addendum by OD-27.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1368.json (proposedAddendum[0])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1376",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1376.json",
+          "sha256": "fd91466c54a88adbbf1f636f0b10ae5cb0d8c4dce46e6e4997ed3c439a6cfa06",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1376.json",
+          "sha256": "f861e4d8916ceaebc583bc14020d1b9f45e674ad72071e514c83f0cfa33fdeba",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1376.json",
+          "sha256": "a65b500cabeb0e7465451ba0db10ac90e6511970aab72996d37165e7784bca83",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1376.json",
+          "sha256": "cba98e1c9f992c9e5aad22188ba7b29bad9d8cd89b474b2716489139d91270d8",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_GAP)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-9",
+          "ownerAnswer": "Dar las cadenas (Recomendado)",
+          "applies": "The statement gives the HMAC domain strings the oracle pins."
+        },
+        {
+          "od": "OD-19",
+          "ownerAnswer": "Añadir anexo y reconstruir (Recomendado)",
+          "applies": "The five refusal texts were added and the task rebuilt; it is accepted with-gap and its reference defects recorded."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "Codex's hard-coding ORACLE_GAP is a weak-oracle gap, not a rejection ground."
+        },
+        {
+          "od": "OD-32",
+          "ownerAnswer": "Registrar lo reproducido (Recomendado)",
+          "applies": "No reference defect is reproduced by the live reviews, so none is labelled; OD-19 cited defects from the superseded critique `cross-critiques/claude-on-codex-supplementary/superseded-20261216/pr-1376.json`. The live critiques reproduce only a wording imprecision ('no implicit context' while `from None` keeps a suppressed `__context__`, which the test accepts), recorded as a clarity note, not a cause."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A `_pseudonym` that returns the two pinned strings for kinds attempt and episode passes all 30 oracle ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1376.json (reproduction.mutants[0], claudeReviewMissed[0])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "3 of 12 reference hunks are ungraded (salt-invalid wrapping, two evidence-script hunks).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1376.json (constructionFacts.ablation); specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1376.json (rubric.referenceSolutionMinimalAndCorrect)"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1380",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1380.json",
+          "sha256": "fc4c92e71269efe4abf812e96ea8f195d62d8a1279c1b7fab275538b690ea8ed",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1380.json",
+          "sha256": "082ea0c99f7ff1ae106020dbc9ab924443502e31b71bfee3e4a480a4eb4abbc7",
+          "verdict": "accept"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1380.json",
+        "sha256": "acd024bb1dbbbcd5de91d8596455dc98a7d8b75ccb162d73f027827a8fed7c00",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1380.json",
+          "sha256": "9957a2fccb7da7ca148f24ca79dbfef6cb94ed9c86c128f6bbc9383b20a7f7a5",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1380.json",
+          "sha256": "eac908b14a13578ebbcd379f9f12fbb7457a76e031b5467d72cb85d0c5f7e3d9",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1380.json",
+          "sha256": "a750863f1bb49325f9b66e5fe2a18464ad9e98409d51b98afed60ff97d05b307",
+          "recommendedDisposition": "accept"
+        }
+      },
+      "disagreements": [
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: PRE_LAUNCH_OVERCOUNT, ORACLE_ALLOWS_DEFERRED_LEDGER_WRITE) differs from the canonical Codex verdict (accept) and the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-22",
+          "ownerAnswer": "Aceptar con etiqueta with-gap (Recomendado)",
+          "applies": "The supplementary reject's reproduced over-count and deferred-write facts are weak-oracle gaps; the task is accepted."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A deferred ledger write passes 56 of 56; the documented pre-session over-count (quota-stop or executable-drift charge a unit with zero sessions) is ungraded.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1380.json (claudeReviewMissed[0], [1])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1397",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1397.json",
+          "sha256": "25e77587514931220fe913cbbb2bbe04d3db90f4555ecec74d0fb25a50f6e170",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1397.json",
+          "sha256": "8aed1d7380ba0bbf26ae1698e3d02a7a4cd6f0793d28431e044aed9415275d7b",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1397.json",
+          "sha256": "9bca2f89e31f02a98b46bd25308e7649eb682737eb2da87b336f584fecb2fd11",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1397.json",
+          "sha256": "5b1575aded3212e62b8c6f86d05f0339a95dfe6ac159854966e433912aeab563",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: REFERENCE_DEFECT, ORACLE_GAP)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-16",
+          "ownerAnswer": "Accept, record and fix develop (Recommended)",
+          "applies": "Keeps the task and records the `TypeError` reference defect, which settles Codex's REFERENCE_DEFECT and ORACLE_GAP reasons."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "The six informational subtypes were added to the addendum."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "reference-defect",
+          "detail": "A list or object system subtype raises an uncaught `TypeError` instead of failing closed with `unknown-event-type`.",
+          "source": "OD-16; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1397.json (recommendedDisposition.reasons[0])"
+        },
+        {
+          "cause": "weak-oracle",
+          "detail": "A pattern-widened subtype check (`hook_*`, `*_summary`, `thinking_tokens`) passes every oracle id.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1397.json (reproduction.mutants[6])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1428",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1428.json",
+          "sha256": "1782ae250a3088bfb1a1e20a32228ecdc027f5dd97e0609018f989779c0380bb",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1428.json",
+          "sha256": "3ad8b524781b1b32f068f1512bc0f45e987e19b567738d0d8066a1e93f6ce287",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1428.json",
+        "sha256": "dc132e05f1b3d6c434486d817c10461a44c5d9a56906ee8313d8647acdecb85d",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1428.json",
+          "sha256": "6e089199458bfa20e9139fcec08fc479ed71dcc0767c7f4406d038a58fbe37b4",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1428.json",
+          "sha256": "c27d038b0903bd3fd2aebab282ae97ed7f9e219031a9b90878d05dff396cc121",
+          "recommendedDisposition": "needs-owner"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: SOLUTION_LEAK)."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The codex-on-claude critique recommends needs-owner."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: SOLUTION_LEAK, ORACLE_CAP_GAP) differs from the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-11",
+          "ownerAnswer": "Keep the file as a fixture (Recommended)",
+          "applies": "The hash-pinned founder fixture stays in `tests.patch`."
+        },
+        {
+          "od": "OD-17",
+          "ownerAnswer": "Partial leak, outside the clean subset (Recommended)",
+          "applies": "The fixture's verbatim reference text is a partial leak, outside the clean subset, which settles the Codex and supplementary SOLUTION_LEAK and the codex-on-claude question."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The supplementary ORACLE_CAP_GAP is an unreproduced coverage concern, not a rejection ground."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "partial-leak",
+          "detail": "The hash-pinned founder fixture in `tests.patch` quotes the reference assignment `MAX_UNITS = 6`.",
+          "source": "OD-17; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1428.json (claim SOLUTION_LEAK)"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1477",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1477.json",
+          "sha256": "1ee70e33f3b5dccf6b98250249ef8a2b0970dfa7dbb5c37d4dbde0e65f7fbcb2",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1477.json",
+          "sha256": "cf94d1831c7903b288abb095cabb443ab2f9be03f04ec6ffa3d49aab44dbf4b2",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1477.json",
+        "sha256": "eb15a547b7972d9b2731902096106c2ac11fbe05435d5dae545fac29942401ab",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1477.json",
+          "sha256": "cd0d9222cc01923ad1147c29fbca46205b4f80a25d642c4ff332722fae4d25f1",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1477.json",
+          "sha256": "7ea2635a62b62e5a7afb1c21f28d890c30056a5d5d7f5027614c312ac9d5ddc0",
+          "recommendedDisposition": "needs-owner"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: STATEMENT_UNDERSPECIFIED, ORACLE_EXCEEDS_STATEMENT)."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The codex-on-claude critique recommends needs-owner."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: STATEMENT_UNDERSPECIFIED, ORACLE_MISSES_INPUT_BINDING, REFERENCE_ACCEPTS_INVALID_RISK_RULE) differs from the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-25",
+          "ownerAnswer": "Aceptar con with-gap (Recomendado)",
+          "applies": "Accepts the task with-gap statement-underspecified, which settles STATEMENT_UNDERSPECIFIED and ORACLE_EXCEEDS_STATEMENT and the codex-on-claude question."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "The supplementary reference-defect and input-binding points are with-gap matters, not rejection grounds."
+        },
+        {
+          "od": "OD-32",
+          "ownerAnswer": "Registrar lo reproducido (Recomendado)",
+          "applies": "The reproduced invalid-risk-rule acceptance is recorded as a reference defect; develop is fixed separately."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "statement-underspecified",
+          "detail": "Human-only floors, surrogate handling and canonical risk reasons are required only by the visible tests and test ids.",
+          "source": "OD-25; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1477.json (ownerQuestion)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "With the reference applied, `compile_artifact` and `verify_artifact` accept a standard-profile classification that `classify_risk` refuses as `invalid-risk-rule` (supplementary probe; not critiqued).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1477.json (reasons[2], rubric.referenceSolutionMinimalAndCorrect)"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "4 of 15 reference hunks are ungraded.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1477.json (claim '4 of 15 hunks are ungraded'); specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1488",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1488.json",
+          "sha256": "70f059ca2ef8da75405002ae162da03791f0bff4290d2645dd8755bf6f3bb472",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1488.json",
+          "sha256": "1a84d1b1153261dcb8eed748681dbd3b212f0dc4dd834cae7c2c1fb0e4d9f731",
+          "verdict": "accept"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1488.json",
+        "sha256": "b4b24d07b2ce95ab6877d6a117698977c000d36f6283ae1f1d365e8f03aa1966",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1488.json",
+          "sha256": "0e712797226e3448a995eddf43538e484b2b09f7dc975056f92f2a860e3cd8bc",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1488.json",
+          "sha256": "685fd615221522a46ae451c16cb21231e874445c0954ee51d7ba5f9b9580a547",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1488.json",
+          "sha256": "41194b4050b624b9af1f5bfc315989aff1af9af63477138c3fa2890d8c6c99f1",
+          "recommendedDisposition": "accept"
+        }
+      },
+      "disagreements": [
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: SOLUTION_LEAK, ORACLE_GAP) differs from the canonical Codex verdict (accept) and the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-22",
+          "ownerAnswer": "Aceptar con etiqueta with-gap (Recomendado)",
+          "applies": "The supplementary reject's reproduced mode-only shortcut is a weak-oracle gap; the task is accepted."
+        },
+        {
+          "od": "OD-33",
+          "ownerAnswer": "Sí, mismo trato (Recomendado)",
+          "applies": "The statement bullets naming `check_profile_binding` are a partial leak (as OD-29), outside the clean and analysis subsets, which also settles the supplementary SOLUTION_LEAK reason."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "A mode-only binding check passes 187 of 187; the above-effective depth-source branch is asserted only negatively.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-1488.json (claudeReviewMissed[0], [1])"
+        },
+        {
+          "cause": "partial-leak",
+          "detail": "The statement's fix-commit bullets name `check_profile_binding` applying the raise-only check and `verify_artifact` mapping RecursionError.",
+          "source": "OD-33; specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1488.json (reasons[0], rubric.statementLeaksSolution)"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-1649",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-1649.json",
+          "sha256": "1e7bff8b524f515098e615919c5d01ee15d753992abf057eaa857623f80a0754",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1649.json",
+          "sha256": "05757d1d6130bc8157356a40fd541f8addff9dbb59641ab7630d284898453991",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-1649.json",
+        "sha256": "9476f9bef9fd1b540d0650eeed89713f3f1b222a4125cc27e70b6079c09b44d2",
+        "verdict": "reject"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1649.json",
+          "sha256": "155c48306254d1fea50e4f9269f93f544a72bcc077f8b0a4b3e508f81beb860b",
+          "recommendedDisposition": "needs-owner"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-1649.json",
+          "sha256": "ac5de6adca34632d83faca0010ead43cff26f983c4a3a57c58be3b0f7554b7f6",
+          "recommendedDisposition": "reject"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: SOLUTION_LEAK)."
+        },
+        {
+          "kind": "critique-reject",
+          "detail": "The codex-on-claude critique recommends reject."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The claude-on-codex critique recommends needs-owner."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict reject (reasons: SOLUTION_LEAK, ORACLE_PINS_IMPLEMENTATION) differs from the Claude verdict (accept)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-17",
+          "ownerAnswer": "Partial leak, outside the clean subset (Recommended)",
+          "applies": "The verbatim guard in `tests.patch` is a partial leak, outside the clean subset, which settles the Codex and supplementary SOLUTION_LEAK, the codex-on-claude reject and the claude-on-codex question."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "The exact source line and the private `_run_helper_double` the oracle pins are recorded as oracle-overspecified, which settles ORACLE_PINS_IMPLEMENTATION."
+        },
+        {
+          "od": "OD-33",
+          "ownerAnswer": "Sí, mismo trato (Recomendado)",
+          "applies": "The pinned public code `executor-not-contained`, missing from the statement, makes the task statement-underspecified, outside the clean and analysis subsets."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "partial-leak",
+          "detail": "`tests.patch` quotes the reference guard `_require(type(executor) is ContainedExecutor, \"executor-not-contained\")` verbatim.",
+          "source": "OD-17; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1649.json (claim SOLUTION_LEAK)"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The oracle pins the exact gate source line and the private `_run_helper_double` entry with one call site; OD-27 left both out (no addendum for this task).",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1649.json (proposedAddendum[0], [1])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "The exact-type change inside `_run_helper_double` is ungraded (2 of 4 hunks ungraded).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-1649.json (claim 'The exact-type change inside the double entry and the docstring hunk are ungraded')"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins the public refusal code `executor-not-contained`, which the statement omits and no addendum gives.",
+          "source": "OD-33; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-1649.json (candidates, proposedAddendum[0])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-462",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-462.json",
+          "sha256": "f38285a26c85d67d8b82baa72063113f961167102a2954c29afd0b31b3601d83",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-462.json",
+          "sha256": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": {
+        "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex-supplementary/pr-462.json",
+        "sha256": "fa86c8a4d18b6f6d4a17499c5e6a485420e3f215827b692c34948b751bc9baec",
+        "verdict": "accept"
+      },
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-462.json",
+          "sha256": "132358e04574f5246a4d2245a139494ea88a3e5afcd1c1f80a2d8b244e7cd2e4",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-462.json",
+          "sha256": "96a1ec0ea78e1a6b2d34be398f8888aed94e1bc8646ee683ac25c0cc8b77a573",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-462.json",
+          "sha256": "48ebbe4c7ec023f9e14398b6d9dc4476a9d7e401a8710d1eb822d9acce4b7b6b",
+          "recommendedDisposition": "accept"
+        }
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: UNPINNED_STATED_BEHAVIOUR, AMBIGUOUS_STATEMENT)."
+        },
+        {
+          "kind": "supplementary-verdict",
+          "detail": "The supplementary Codex verdict accept (reasons: none) differs from the canonical Codex verdict (reject)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-22",
+          "ownerAnswer": "Aceptar con etiqueta with-gap (Recomendado)",
+          "applies": "The supplementary pass accepts a task Codex rejects; its reproduced fixed-ratio fact is a weak-oracle gap and the task is accepted."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "Codex's unpinned evidence-retention bullet is a coverage concern, not a rejection ground."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "The complete synthetic run accepts fixed unit ratios (18 of 18 pass); the evidence-retention bullet is guarded only by pass-to-pass tests.",
+          "source": "OD-22; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex-supplementary/pr-462.json (claudeReviewMissed[0], recommendedDisposition.reasons[1])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-524",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-524.json",
+          "sha256": "76cddf62b8a35e47571fd9b5776b1feaa773de37c8617b9fd0b81ba3401b63dc",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+          "sha256": "b2a9818ca827d5f50527c32a6c64af30fd4c2a62cebfc02525128dde33d5af44",
+          "verdict": "accept"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json",
+          "sha256": "16e3231dc20b0a76cea8d07041f5c96a367f4db9ef1984a65d6a55e5a5f327ff",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-524.json",
+          "sha256": "a64759370e33c8dbb4a08122a27f68fbaceefbf6333df3eba8d5d9de42b9698b",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [],
+      "rulings": [
+        {
+          "od": "OD-15",
+          "ownerAnswer": "Extend OD-11 + pr-526 with gap (Recommended)",
+          "applies": "The read data fixtures stay in `tests.patch`."
+        },
+        {
+          "od": "OD-19",
+          "ownerAnswer": "Añadir anexo y reconstruir (Recomendado)",
+          "applies": "The pinned constants were added and the task rebuilt; it is accepted with-gap and its reference defects recorded."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "weak-oracle",
+          "detail": "An `update_state_basis` that writes the old basis back and a symlink check on the final component only both pass all 42 oracle ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json (reproduction.mutants m1, m2)"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "2 of 9 reference hunks are ungraded (new-issue closed path, CLI counters).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json (constructionFacts.ablation)"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "The criterion binding hashes only the first task line; a changed continuation line is still accepted (reproduced).",
+          "source": "OD-19; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-524.json (claudeReviewMissed[2])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-526",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-526.json",
+          "sha256": "40f7b659d7c227d00b65379c89d15b8a23e64a6b10c41ab81dd41a089e71fe9a",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-526.json",
+          "sha256": "c5b2afb7f2417de7ba3c57fe2c0e67691bb39b2a9ca70df4f2bda339484cebde",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-526.json",
+          "sha256": "02f9a813e45267473f1383d59da8f9aa2de11be8af70f7f5c50ab955145f8f25",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-526.json",
+          "sha256": "2dd06ec6e495bca70f1a771fd9e3ee204fd3617422cdf398a23c510fd1a374a4",
+          "recommendedDisposition": "accept"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: ORACLE_GAP, REFERENCE_DEFECT)."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-15",
+          "ownerAnswer": "Extend OD-11 + pr-526 with gap (Recommended)",
+          "applies": "Accepts the task with-gap collection-setup for the ungraded resource-profile binding, which settles Codex's ORACLE_GAP reason."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "The `cached-artifact-drift` code was added to the addendum."
+        },
+        {
+          "od": "OD-14",
+          "ownerAnswer": "C: gap class + double analysis (Recommended)",
+          "applies": "Codex's full-cache REFERENCE_DEFECT is a with-gap cause, not a rejection ground."
+        },
+        {
+          "od": "OD-32",
+          "ownerAnswer": "Registrar lo reproducido (Recomendado)",
+          "applies": "The reproduced full-cache eviction is recorded as a reference defect; develop is fixed separately."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "collection-setup",
+          "detail": "The resource-catalogue module fails at import before the fix, so the resource-profile binding is ungraded (restoring `forecast_resources.py` passes).",
+          "source": "OD-15; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-526.json (reproduction.mutants[0])"
+        },
+        {
+          "cause": "reference-defect",
+          "detail": "An interrupted insertion into a full cache evicts an unrelated entry (reproduced with capacity 1).",
+          "source": "OD-32; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-526.json (reproduction.mutants[1], claudeReviewMissed[0])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "Line-group ablation: the two post-envelope cancellation and deadline checks in `forecast_advice.py` survive removal.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-526.json (rubric.oracleTestsStatedBehaviour); specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-526.json (codexReviewMissed[0])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-668",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-668.json",
+          "sha256": "0478706bdf479dad45a8c7c842969a45f271dee603d25dc08a678b9728107b59",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-668.json",
+          "sha256": "2e1b607af2b17c32a473c8cda9ddb0710db38a33f1048bea95ed1d943c10b54f",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-668.json",
+          "sha256": "4a1d0944525ba883bc472367e5995dc636b56b2369894a6ec2271f51eb3eea3c",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-668.json",
+          "sha256": "5b917951f1557039467a6dae537660e1b0b14747b207b42eecaa3efd0fe5dc6f",
+          "recommendedDisposition": "needs-owner"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: SOLUTION_LEAK)."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The codex-on-claude critique recommends needs-owner."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-29",
+          "ownerAnswer": "Fuga parcial, fuera del limpio (Recomendado)",
+          "applies": "The single-`lstat` bullet is a partial leak, outside the clean subset, which settles Codex's SOLUTION_LEAK and the leak half of the codex-on-claude question."
+        },
+        {
+          "od": "OD-28",
+          "ownerAnswer": "with-gap y fuera del limpio (Recomendado)",
+          "applies": "The missed `host marker` fragment and 4096-byte limit make the task with-gap statement-underspecified, outside the clean subset, with no rebuild, which settles the addendum half of the codex-on-claude question."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "The `allow_host_markers` keyword was added to the addendum."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "partial-leak",
+          "detail": "The statement's fix-commit bullet discloses the single-`lstat` technique.",
+          "source": "OD-29"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins the `host marker` message fragment and the 4096-byte limit, which the addendum omits.",
+          "source": "OD-28; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-668.json (codexReviewMissed[0])"
+        },
+        {
+          "cause": "weak-oracle",
+          "detail": "A multi-call implementation without the single `lstat` and a pattern without the 1-10 digit bound pass all 12 oracle ids.",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-668.json (reproduction.mutants[0], [1])"
+        }
+      ]
+    },
+    {
+      "taskId": "pr-959",
+      "blind": {
+        "claude": {
+          "path": "corpus/reviews/claude/pr-959.json",
+          "sha256": "7d349015762b24d484b7153f6f5c7f4bec49db13d77c7821a551c5d543666d8a",
+          "verdict": "accept"
+        },
+        "codex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-959.json",
+          "sha256": "aa3dc669294541d77de0e87bcda588224c2c5703f61c029f6b563f1b3626a8e9",
+          "verdict": "reject"
+        }
+      },
+      "supplementary": null,
+      "critiques": {
+        "claudeOnCodex": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-959.json",
+          "sha256": "1ecff5d47d0f5ef7eecfd15c34424950bfbbadf1505f551eaeb11efadf1d2f60",
+          "recommendedDisposition": "accept"
+        },
+        "codexOnClaude": {
+          "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-959.json",
+          "sha256": "9f6a11b8d706e102be403505fa35b0bc960277d64733d540dd9929b6211b8985",
+          "recommendedDisposition": "needs-owner"
+        },
+        "claudeOnSupplementary": null
+      },
+      "disagreements": [
+        {
+          "kind": "blind-verdicts",
+          "detail": "Claude accept and Codex reject (Codex reasons: REFERENCE_DEFECT, ORACLE_GAP)."
+        },
+        {
+          "kind": "critique-needs-owner",
+          "detail": "The codex-on-claude critique recommends needs-owner."
+        }
+      ],
+      "rulings": [
+        {
+          "od": "OD-16",
+          "ownerAnswer": "Accept, record and fix develop (Recommended)",
+          "applies": "Keeps the task and records the `credential_values` reference defect, which settles Codex's REFERENCE_DEFECT and ORACLE_GAP reasons."
+        },
+        {
+          "od": "OD-26",
+          "ownerAnswer": "Aceptar ambas con with-gap (Recomendado)",
+          "applies": "Names this task as host-limited."
+        },
+        {
+          "od": "OD-27",
+          "ownerAnswer": "Anexo solo de interfaz pública (Recomendado)",
+          "applies": "Public names were added to the addendum; `_CALL_SITE` is recorded as oracle-overspecified."
+        },
+        {
+          "od": "OD-28",
+          "ownerAnswer": "with-gap y fuera del limpio (Recomendado)",
+          "applies": "The missed `client_hello` makes the task with-gap statement-underspecified, outside the clean subset, which settles the codex-on-claude question."
+        },
+        {
+          "od": "OD-31",
+          "ownerAnswer": "Dos niveles, preregistrados ya (Recomendado)",
+          "applies": "Places the task in or out of the analysis subset: severe causes (partial-leak, ungraded-central-integration, statement-underspecified, collection-setup) or a ruling exclude it; mild causes do not."
+        }
+      ],
+      "disposition": "accept",
+      "gapCauses": [
+        {
+          "cause": "reference-defect",
+          "detail": "`credential_values` silently skips a permission-denied credential file (reproduced).",
+          "source": "OD-16; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-959.json (reproduction.mutants[0])"
+        },
+        {
+          "cause": "host-limited",
+          "detail": "Launch-profile execution and the enforcing-proxy test are graded only through doubles or outside the Linux oracle.",
+          "source": "OD-26; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-959.json (claudeReviewMissed[1])"
+        },
+        {
+          "cause": "statement-underspecified",
+          "detail": "The oracle pins `client_hello`, which the addendum omits.",
+          "source": "OD-28; specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/codex-on-claude/pr-959.json (codexReviewMissed[0])"
+        },
+        {
+          "cause": "oracle-overspecified",
+          "detail": "The private compiled pattern `_CALL_SITE`, pinned by the oracle, was left out of the addendum by OD-27.",
+          "source": "OD-27; specs/082-harness-task-qa-infra-controls/evidence/t012-od23-audit/pr-959.json (proposedAddendum[5])"
+        },
+        {
+          "cause": "ungraded-hunk",
+          "detail": "8 of 48 reference hunks are ungraded (live-helper or cosmetic code).",
+          "source": "specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-959.json (constructionFacts.ablation)"
+        }
+      ]
+    }
+  ],
+  "unresolved": [],
+  "executionAuthorization": false,
+  "analysisSubset": [
+    "pr-1013",
+    "pr-1045",
+    "pr-1048",
+    "pr-1078",
+    "pr-1134",
+    "pr-1299",
+    "pr-1318",
+    "pr-1348",
+    "pr-1357",
+    "pr-1363",
+    "pr-1368",
+    "pr-1376",
+    "pr-1380",
+    "pr-1397",
+    "pr-462",
+    "pr-524"
+  ]
+}

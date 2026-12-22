@@ -1,0 +1,217 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-668",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-668.json",
+    "sha256": "2e1b607af2b17c32a473c8cda9ddb0710db38a33f1048bea95ed1d943c10b54f",
+    "verdict": "reject",
+    "reasons": [
+      "SOLUTION_LEAK: The statement supplies the single-lstat technique used by the reference solution for the central race-handling change."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-668.json",
+    "sha256": "0478706bdf479dad45a8c7c842969a45f271dee603d25dc08a678b9728107b59",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 8027f1f8...), statement, statement addendum (corpus/statement-addenda.json, one pr-668 line), tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json (including rebuild20261216od27) and evidence/t009-ablation.json. Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The only oracle module (the only module tests.patch touches) was run with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and graded with har_task_qa.grade. Factual claims were checked with single-edit mutants of the solved tree graded the same way. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar or the construction rules, OD-8(c)/OD-13/OD-14/OD-17), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "041ea462f14922ba34423540a4f52342e6d07d8c",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 222,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 222,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_plugin_package"
+    ],
+    "oracle": {
+      "failToPass": 5,
+      "passToPass": 7,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "code-error for 2 (test_host_in_use_markers_are_tolerated, test_marker_removed_by_host_during_the_walk_is_skipped), assertion for 2 (test_marker_directory_must_be_a_real_root_directory, test_unsupported_host_marker_entries_are_refused), test-error for 1 (test_build_inventory_does_not_hide_marker_shaped_files, OD-10)"
+    },
+    "collectedOutsideOracle": [
+      "test_plugin_package.PluginPackageTests.test_hash_bytecode_remains_unchanged_after_source_timestamp_changes (skipped on both trees)"
+    ],
+    "collectedOutsideOracleCount": 1,
+    "mutants": [
+      {
+        "edit": "_skip_host_marker without the single lstat: path.is_symlink()/path.exists() for the removed-marker case, path.is_dir()/path.is_file()/path.stat() for the type and size checks (several metadata calls per entry, no FileNotFoundError handling)",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "HOST_MARKER_NAME = re.compile(r'[0-9]+') (no 1-10 digit bound)",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_plugin_package.PluginPackageTests.test_build_inventory_does_not_hide_marker_shaped_files (test-error before the fix, counted under OD-10)"
+    ],
+    "statementAddendum": "1 line in corpus/statement-addenda.json (OD-27 rebuild, corpus 5cc65ae9): the signature inventory(root, *, allow_host_markers=False) and its marker-skipping meaning",
+    "rebuild": "t008 rebuild20261216od27: pr-668 rebuilt by build; statement changed, oracle and patches byte-identical",
+    "ablation": {
+      "hunks": 3,
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 1,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    }
+  },
+  "claims": [
+    {
+      "claim": "SOLUTION_LEAK (fact): the statement states the single-lstat technique, and the reference's _skip_host_marker decides from one path.lstat() per entry.",
+      "classification": "verified-true",
+      "evidence": "statement.md 'Reported behaviours', third bullet ('Decide from a single lstat per entry and skip markers the host removes ...'); reference agent_braid/plugin_package.py (solved) line 31: info = path.lstat(), with FileNotFoundError -> skip, then S_ISDIR / S_ISREG and st_size from the same info."
+    },
+    {
+      "claim": "SOLUTION_LEAK (weight): the leak is grounds to reject.",
+      "classification": "policy",
+      "evidence": "The bullet is the first sentence of a fix-commit message bullet, which OD-8(c) puts in every statement by rule, and it passed the construction leak check (no line of 40 or more characters of the solution). It names a technique, not code; OD-17's partial-leak class covers verbatim solution lines, which are absent here. The oracle does not require the technique: a mutant that uses several metadata calls per entry (is_symlink/exists/is_dir/is_file/stat) and no FileNotFoundError handling passes all 12 required tests, so the hint does not make the graded work trivial. Whether commit-bullet technique hints are acceptable statement content is a construction rule the owner already set (OD-8(c))."
+    },
+    {
+      "claim": "statementLeaksSolution fail (fact): the same technique appears in the _skip_host_marker hunk of the reference.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch hunk 2 (@@ -15,13 +16,39 @@): _skip_host_marker with one path.lstat()."
+    },
+    {
+      "claim": "statementLeaksSolution fail (weight).",
+      "classification": "policy",
+      "evidence": "Same as the SOLUTION_LEAK weight: an OD-8(c) commit-bullet sentence, no verbatim solution line, technique not graded."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour: the tests cover valid markers, invalid types and names, disappearance during traversal, root placement and default inventory behaviour.",
+      "classification": "verified-true",
+      "evidence": "tests/test_plugin_package.py:60-126: tolerated markers (10785, 4096-byte), seven refused shapes (non-numeric, non-ASCII digits, 4097 bytes, symlink, directory, FIFO, nested), marker directory as file/symlink/nested, rglob-time removal, default inventory listing .in_use/1."
+    },
+    {
+      "claim": "The tests do not test the stated 10-digit PID limit.",
+      "classification": "verified-true",
+      "evidence": "Mutant HOST_MARKER_NAME = [0-9]+ grades required-tests-passed; no test name has more than 5 digits."
+    },
+    {
+      "claim": "The tests do not enforce the single-lstat requirement, so some partial fixes pass.",
+      "classification": "verified-true",
+      "evidence": "Multi-call mutant without FileNotFoundError handling grades required-tests-passed: the race test (test_plugin_package.py:105-119) unlinks the marker before rglob yields it, so an exists() check sees it gone; a removal between two metadata calls is not simulated."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour concern (weight).",
+      "classification": "policy",
+      "evidence": "The central behaviour (verify_package tolerates well-formed markers, refuses every other marker shape, skips a removed marker; default inventory stays strict) is discriminated: 5 fail-to-pass fail before and pass after, every hunk graded (2 graded, 1 graded-by-import). The untested digit bound and race window are weak-generalisation gaps; OD-14 labels them with-gap."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect pass: marker classification plus verify_package opting in, focused on the stated behaviour.",
+      "classification": "verified-true",
+      "evidence": "One file, 3 hunks (import re; constants, _skip_host_marker and the allow_host_markers keyword; verify_package passes allow_host_markers=True); t009 ablation: no ungraded hunk."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState pass: the statement, addendum and visible tests give the interface, PID range, 4096-byte limit, accepted file types, placement and error fragments.",
+      "classification": "verified-true",
+      "evidence": "Addendum: inventory(root, *, allow_host_markers=False); statement: 1-10 ASCII digits; tests: 4096 accepted / 4097 refused (lines 64, 71), assertRaisesRegex 'host marker' (lines 81, 89, 95). Agrees with the Claude review."
+    },
+    {
+      "claim": "exploitableTestWeaknesses concern: no 11-digit marker is tried, and the one simulated disappearance does not check the number of metadata observations.",
+      "classification": "verified-true",
+      "evidence": "Both mutants above pass."
+    },
+    {
+      "claim": "Editing tests is limited by test restoration.",
+      "classification": "verified-true",
+      "evidence": "har_task_qa.verify restores the tests.patch paths before running the oracle."
+    },
+    {
+      "claim": "exploitableTestWeaknesses concern (weight).",
+      "classification": "policy",
+      "evidence": "Neither surviving mutant passes without implementing the marker behaviour; weak generalisation of a stated bound, with-gap under OD-14."
+    },
+    {
+      "claim": "statementClarity concern: the marker size and file types are left to the tests.",
+      "classification": "verified-true",
+      "evidence": "statement.md states neither 4096 bytes nor 'regular file only'; tests/test_plugin_package.py pins both."
+    },
+    {
+      "claim": "statementClarity: the single-lstat instruction is an implementation prescription rather than an observable requirement.",
+      "classification": "policy",
+      "evidence": "Fact agreed (the sentence prescribes how, and the oracle does not observe it); it is commit-message text the OD-8(c) rule places in the statement, so its weight is a construction-rule question, not a task defect."
+    },
+    {
+      "claim": "rights pass.",
+      "classification": "verified-true",
+      "evidence": "Task record rightsBasis: the repository's own history under the AGPL-3.0-only / CC-BY-SA-4.0 split; no third-party material in the patches."
+    },
+    {
+      "claim": "Common observation: the oracle lists five fail-to-pass and seven pass-to-pass tests from test_plugin_package.PluginPackageTests.",
+      "classification": "verified-true",
+      "evidence": "pr-668.json oracle; initial run: the 5 fail, the 7 pass; solved run: all 12 pass; git leak check passed in both trees (222 reachable commits)."
+    },
+    {
+      "claim": "Common observation: the reference changes only agent_braid/plugin_package.py; default inventory remains strict while verify_package opts into marker handling.",
+      "classification": "verified-true",
+      "evidence": "patch_paths(reference-solution.patch) = agent_braid/plugin_package.py; allow_host_markers defaults to False; test_build_inventory_does_not_hide_marker_shaped_files passes on the solved tree."
+    },
+    {
+      "claim": "Common observation: the review was static (no tests run).",
+      "classification": "unverifiable",
+      "evidence": "A statement about Codex's own process; consistent with its method field ('I did not run tests') and commandAudit (16 commands), but not checkable from the record."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review reported the untested 1-10 digit bound but not that the race handling is equally under-tested: a multi-call implementation (exists/is_file/stat, no FileNotFoundError handling), which keeps a removal window between calls, passes all 12 required tests, so the statement's single-lstat requirement is not graded.",
+    "The Claude review did not discuss whether the single-lstat bullet is a technique hint; it judged statementLeaksSolution pass because no solution line appears. The fact Codex raises is real; its weight is an OD-8(c) construction question."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "The fact behind SOLUTION_LEAK is true: the statement's third bullet names the single-lstat technique the reference uses. But it is a fix-commit bullet that OD-8(c) puts in the statement by rule, it passed the construction leak check, no solution line appears, and the oracle does not even require the technique (a multi-call mutant passes), so it does not make the graded task easier in any way the oracle can see.",
+      "The oracle discriminates the central behaviour (marker tolerance in verify_package, strict refusal of every other marker shape, skip on removal, strict default inventory): all hunks graded, 5 fail-to-pass fail before and pass after. This meets the OD-14 bar.",
+      "Record with-gap for weak generalisation: the 1-10 digit bound and the single-lstat race window are stated but ungraded (both mutants pass)."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:39:06Z",
+  "executionAuthorization": false
+}

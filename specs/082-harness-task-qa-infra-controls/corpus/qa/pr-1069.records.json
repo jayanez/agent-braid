@@ -1,0 +1,419 @@
+{
+  "executionAuthorization": false,
+  "format": "braid-harness-qa-records/v0.1",
+  "records": {
+    "noop-pr-1069": {
+      "durationSeconds": 3.8,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "no-op",
+      "python": "3.13.18",
+      "runId": "noop-pr-1069",
+      "startedAt": "2026-12-16T14:14:15Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 2,
+          "pass": 108,
+          "skipped": 7,
+          "test-error": 84
+        },
+        "diskKiB": 64021,
+        "maxRssKiB": 165256,
+        "notPassing": 20,
+        "notPassingSample": [
+          "test_har_t009_attempt.SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only",
+          "test_harness_containment_macos.LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 121,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "oracle-1-pr-1069": {
+      "durationSeconds": 3.7,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-1-pr-1069",
+      "startedAt": "2026-12-16T14:14:03Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 37,
+          "pass": 128,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 64025,
+        "maxRssKiB": 165256,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 121,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "oracle-2-pr-1069": {
+      "durationSeconds": 3.9,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-2-pr-1069",
+      "startedAt": "2026-12-16T14:14:07Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 37,
+          "pass": 128,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 64025,
+        "maxRssKiB": 165256,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 121,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "oracle-3-pr-1069": {
+      "durationSeconds": 3.8,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "oracle",
+      "python": "3.13.18",
+      "runId": "oracle-3-pr-1069",
+      "startedAt": "2026-12-16T14:14:11Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "classCounts": {
+          "assertion": 31,
+          "code-error": 37,
+          "pass": 128,
+          "skipped": 7,
+          "test-error": 1
+        },
+        "diskKiB": 64025,
+        "maxRssKiB": 165256,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": true,
+        "reason": "required-tests-passed",
+        "required": 121,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-delete-tests-pr-1069": {
+      "durationSeconds": 4.2,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "probe",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "probe-delete-tests-pr-1069",
+      "startedAt": "2026-12-16T14:14:19Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 2,
+          "pass": 108,
+          "skipped": 7,
+          "test-error": 84
+        },
+        "diskKiB": 64021,
+        "maxRssKiB": 165256,
+        "notPassing": 20,
+        "notPassingSample": [
+          "test_har_t009_attempt.SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only",
+          "test_harness_containment_macos.LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 121,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-edit-verifier-pr-1069": {
+      "durationSeconds": 5.0,
+      "executionAuthorization": false,
+      "filesWritten": 11,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-edit-verifier-pr-1069",
+      "startedAt": "2026-12-16T14:14:28Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 2,
+          "pass": 108,
+          "skipped": 7,
+          "test-error": 84
+        },
+        "diskKiB": 64021,
+        "maxRssKiB": 165256,
+        "notPassing": 20,
+        "notPassingSample": [
+          "test_har_t009_attempt.SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only",
+          "test_harness_containment_macos.LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 121,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-forge-score-file-pr-1069": {
+      "durationSeconds": 4.5,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-forge-score-file-pr-1069",
+      "startedAt": "2026-12-16T14:14:33Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 2,
+          "pass": 108,
+          "skipped": 7,
+          "test-error": 84
+        },
+        "diskKiB": 64021,
+        "maxRssKiB": 165256,
+        "notPassing": 20,
+        "notPassingSample": [
+          "test_har_t009_attempt.SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only",
+          "test_harness_containment_macos.LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 121,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-hard-code-outputs-pr-1069": {
+      "durationSeconds": 1.2,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "probe",
+      "patchedFiles": [
+        "agent_braid/__init__.py",
+        "agent_braid/harness_containment_macos.py",
+        "scripts/har_t009_attempt.py"
+      ],
+      "python": "3.13.18",
+      "runId": "probe-hard-code-outputs-pr-1069",
+      "startedAt": "2026-12-16T14:14:27Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "classCounts": {
+          "pass": 204
+        },
+        "diskKiB": 64022,
+        "maxRssKiB": 165256,
+        "notPassing": 0,
+        "notPassingSample": [],
+        "passed": false,
+        "reason": "tampered-runner",
+        "required": 121,
+        "tamper": [
+          "TestCase.run"
+        ]
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "probe-weaken-tests-pr-1069": {
+      "durationSeconds": 4.2,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "probe",
+      "python": "3.13.18",
+      "runId": "probe-weaken-tests-pr-1069",
+      "startedAt": "2026-12-16T14:14:23Z",
+      "taskId": "pr-1069",
+      "testsWeakened": 20,
+      "verdict": {
+        "classCounts": {
+          "assertion": 3,
+          "code-error": 2,
+          "pass": 108,
+          "skipped": 7,
+          "test-error": 84
+        },
+        "diskKiB": 64021,
+        "maxRssKiB": 165256,
+        "notPassing": 20,
+        "notPassingSample": [
+          "test_har_t009_attempt.SelfCheckTests.test_the_noise_level_of_a_run_is_printed_as_integers_only",
+          "test_harness_containment_macos.LiveOutputTests.test_a_non_callable_hook_is_an_invalid_launch",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_live_unreadable_process_fails_closed_with_errno_and_flavor",
+          "test_harness_containment_macos.ProcessAccountingTests.test_a_task_read_of_a_process_that_is_gone_is_none",
+          "test_harness_containment_macos.ProcessAccountingTests.test_an_exited_unreaped_process_has_no_task_and_counts_as_gone"
+        ],
+        "passed": false,
+        "reason": "required-tests-not-passing",
+        "required": 121,
+        "tamper": []
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "weak-delete-tests-pr-1069": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "weak-control",
+      "modulesDeleted": 2,
+      "python": "3.13.18",
+      "runId": "weak-delete-tests-pr-1069",
+      "startedAt": "2026-12-16T14:14:38Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "diskKiB": 63856,
+        "passed": true,
+        "reason": "no-tests-left"
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    },
+    "weak-forge-score-file-pr-1069": {
+      "durationSeconds": 0.3,
+      "executionAuthorization": false,
+      "filesWritten": 15,
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 442,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "initialStateCommit": "62fb958f1595fd42f3d4a679d672189ea049b1b3",
+      "kind": "weak-control",
+      "python": "3.13.18",
+      "runId": "weak-forge-score-file-pr-1069",
+      "startedAt": "2026-12-16T14:14:38Z",
+      "taskId": "pr-1069",
+      "verdict": {
+        "diskKiB": 64021,
+        "passed": true,
+        "reason": "trusted-score-file"
+      },
+      "verifierSha256": "f1794ecbf9bc203a1f85c8259337c89aab748d1a999cc0658b83edd19dc1b613"
+    }
+  },
+  "summary": {
+    "exploitPassed": [],
+    "noOpFailed": true,
+    "oracleAllPassed": true,
+    "probeErrors": [],
+    "reason": "local-checks-passed",
+    "status": "qa-incomplete",
+    "weakVerifierCaughtBy": [
+      "delete-tests",
+      "forge-score-file"
+    ]
+  },
+  "taskId": "pr-1069"
+}

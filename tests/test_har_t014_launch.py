@@ -28,8 +28,8 @@ LAUNCHER_DELTA = (
     ("har_t008_unit.py", "har_t014_cohort.py"), ("har_t008_install.sh", "har_t014_install.sh"),
     ("t008-launch.sh", "t014-launch.sh"), ("braid-t008-lab", "braid-t014-lab"), ("^t008-", "^t014-"),
     ("t008-YYYYMMDDx", "t014-YYYYMMDDx"), ("$LAB_HOME/t008", "$LAB_HOME/t014"),
-    ("T008 COHORT $attempt (at most 4 serial Haiku units)", "T014 COHORT $attempt (serial Haiku units in the "
-     "registered order)"),
+    ("T008 COHORT $attempt (at most 3 serial Haiku units). The orchestrator supplies the usage readings.",
+     "T014 COHORT $attempt (serial Haiku units in the registered order). Keep claude.ai Usage at hand."),
     ("(T008 or T009)", "(T008, T009 or T014)"),
 )
 INSTALLER_DELTA = (

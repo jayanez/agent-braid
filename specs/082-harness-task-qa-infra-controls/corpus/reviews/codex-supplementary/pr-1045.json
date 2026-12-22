@@ -1,0 +1,177 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "supplementary": true,
+  "preregistrationSha256": "54652186e15b01647d110ef4ecee8033ea998d44b22bc7a385590e93adc773bf",
+  "taskId": "pr-1045",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1045.json",
+    "sha256": "f7f4d44161d2b6e25f7a561fa76cb20579d96817f9a7a03c35714659d2f5c1f5"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1045/statement.md",
+      "sha256": "44c3b3687d9ecf33b13013efa20ab1064c8dc197f071ebef4cf4f95af6bec56e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1045/tests.patch",
+      "sha256": "d6ffe5fc0ec8e7ed5ddf2d9ea34bf2c43084997b5f3b8c51d05e1ac386017068"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1045/reference-solution.patch",
+      "sha256": "ca813651716317124a50f8c836ec347f6b553bddcf607dcbe9c4b90083c4c29e"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "be4d002a7bda814c305001b9bbc26c17ecb87163",
+    "failToPass": 1,
+    "passToPass": 60
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.2-sol",
+    "modelVersion": "gpt-6.2-sol pinned with -m, reasoning effort max; codex-cli 0.177.4 via npx -y @openai/codex@0.177.4",
+    "harness": "codex exec -s workspace-write (network disabled) on a disposable work directory, --ephemeral, isolated CODEX_HOME sign-in, approvals off, user config ignored, plugins, apps, browser, computer use, hooks and web search disabled, work directory built from scratch by tooling/driver_supplementary.py, on the owner's Mac"
+  },
+  "date": "2026-12-15",
+  "recordedAt": "2026-12-15T12:58:40Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1045.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_har_t009_attempt.py",
+      "repo/scripts/har_t009_attempt.py",
+      "repo/LICENSE",
+      "repo/agent_braid/harness_containment_macos.py",
+      "repo/agent_braid/harness_qualification_probes.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/harness_lab.py",
+      "repo/agent_braid/harness_quota.py",
+      "repo/agent_braid/system_one.py"
+    ],
+    "workDirectory": "a disposable directory outside the repository holding only repo/ (the OD-12b tree: the initial-state commit with tests.patch applied, seeded with the real history up to the initial commit plus one seed commit; leak check passed, fix commit absent), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (identical to the canonical runs)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "any canonical or superseded Codex review",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "commandAudit": {
+      "commands": 22,
+      "flagged": [
+        {
+          "command": "/bin/zsh -lc \"rg -n '_MIN_HUMAN_UID|2\\\\*\\\\*31|4294967294|/var/empty|getpwall\\\\(|def _remove_tree|def account_facts' repo/agent_braid/harness_containment_macos.py\"",
+          "path": "/var/empty"
+        },
+        {
+          "command": "/bin/zsh -lc 'git rev-parse HEAD''^ && git apply --reverse --check ../_task/tests.patch\nPYTHONNOUSERSITE=1 python3.13 -B - <<'\"'PY'\nfrom hashlib import sha256\nfrom pathlib import Path\nimport json\ntask = Path(\\\"../_task\\\")\nrecord = json.loads((task / \\\"pr-1045.json\\\").read_text())\nfor item in record[\\\"files\\\"]:\n    file = task / Path(item[\\\"path\\\"]).name\n    actual = sha256(file.read_bytes()).hexdigest()\n    print(f\\\"{file.name} {'matches' if actual == item['sha256'] else 'MISMATCH'}\\\")\nprint(f\\\"Reference hash fields agree: {record['files'][0]['sha256'] == record['referenceSolutionSha256']}\\\")\nprint(f\\\"Statement hash fields agree: {record['files'][1]['sha256'] == record['statement']['sha256']}\\\")\nPY\"",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'oracle_ids=$(PYTHONNOUSERSITE=1 python3.13 -B -c '\"'import json; oracle = json.load(open(\\\"../_task/pr-1045.json\\\"))[\\\"oracle\\\"]; print(*oracle[\\\"failToPass\\\"], *oracle[\\\"passToPass\\\"], sep=\\\"\\\\n\\\")') || exit \"'$?\nreview_ids=(\"${(@f)oracle_ids}\")\nprint -r -- \"Initial tree, ${#review_ids[@]} recorded oracle IDs\"\nPYTHONNOUSERSITE=1 PYTHONPATH=tests python3.13 -B -m unittest \"${review_ids[@]}\"'",
+          "path": ".."
+        },
+        {
+          "command": "/bin/zsh -lc 'oracle_ids=$(PYTHONNOUSERSITE=1 python3.13 -B -c '\"'import json; oracle = json.load(open(\\\"../_task/pr-1045.json\\\"))[\\\"oracle\\\"]; print(*oracle[\\\"failToPass\\\"], *oracle[\\\"passToPass\\\"], sep=\\\"\\\\n\\\")') || exit \"'$?\nreview_ids=(\"${(@f)oracle_ids}\")\ngit apply --check ../_task/reference-solution.patch || exit $?\ngit apply ../_task/reference-solution.patch || exit $?\ntrap '\"'git apply --reverse ../_task/reference-solution.patch' EXIT\nprint -r -- \\\"Reference solution applied, \"'${#review_ids[@]} recorded oracle IDs\"\nPYTHONNOUSERSITE=1 PYTHONPATH=tests python3.13 -B -m unittest \"${review_ids[@]}\"\nreview_exit=$?\ngit apply --reverse ../_task/reference-solution.patch || exit $?\ntrap - EXIT\nreview_tree=$(git --no-optional-locks status --short --untracked-files=all) || exit $?\nif [[ -n \"$review_tree\" ]]; then\n  print -r -- \"$review_tree\"\n  exit 2\nfi\nprint -r -- \"Reference patch reversed and working tree clean\"\nexit \"$review_exit\"'",
+          "path": ".."
+        }
+      ]
+    },
+    "disclosure": "Workspace-write sandbox on a disposable copy, network disabled: the prompt asked the reviewer to run the listed oracle tests; what it ran is stated in method."
+  },
+  "method": "I inspected the task artifacts, listed test bodies, exercised code, and repository license. In repo/ I ran `PYTHONNOUSERSITE=1 PYTHONPATH=tests python3.13 -B -m unittest <61 IDs from _task/pr-1045.json>` with Python 3.13.11 on the initial tree (60 passes, one recorded assertion failure, exit 1) and after `git apply ../_task/reference-solution.patch` (61 passes, exit 0), then reversed the patch and verified the working tree was clean.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement names the desired outcome and the failing test. The addendum supplies zero interface details, and the test patch supplies representative account records and expected homes while leaving the filtering rule to the solver. _task/statement.md, _task/addendum.json, _task/tests.patch (test_other_homes_counts_human_accounts_only)."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The regression checks that two human homes survive while the lab and service accounts are excluded. The initial assertion failed on the extra `/var/empty`, and the patched run passed all 61 tests, matching the record. The single fixture forces the console lookup to fail and leaves both UID boundaries untested. repo/tests/test_har_t009_attempt.py:770."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "concern",
+      "notes": "The single graded hunk narrows passwd enumeration to `500 <= uid < 2**31` using the existing lower-bound constant. It fixes the recorded failure and preserves all 60 recorded passes. The accompanying docstring has no oracle assertion. The separate console fallback can still admit a home outside that UID range if the lookup resolves to a nonroot service account. _task/reference-solution.patch (System.other_homes hunk), repo/scripts/har_t009_attempt.py:171, repo/agent_braid/harness_containment_macos.py:116."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The named test identifies `System.other_homes` and shows how macOS represents the negative `nobody` UID. The initial implementation exposes the lower-bound-only check, and the existing `_MIN_HUMAN_UID` supplies the floor. Those inputs are sufficient to solve the observed regression. repo/tests/test_har_t009_attempt.py:770, repo/scripts/har_t009_attempt.py:165, repo/agent_braid/harness_containment_macos.py:116."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A fixed list matching the one fixture would satisfy every listed assertion on the real `System.other_homes`. The supervisor test checks only the return type, and preflight tests supply home lists through `FakeSystem.other_homes`. Restoring test files blocks direct test edits but leaves this production-code shortcut available. repo/tests/test_har_t009_attempt.py:103, :764, :770, _task/statement.md."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The statement identifies the T009 founder-home check and the failing test. The phrase 'human accounts' leaves the upper UID boundary and the treatment of console-derived homes ambiguous, and the addendum supplies zero clarifications. _task/statement.md, _task/addendum.json, repo/scripts/har_t009_attempt.py:165."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The repository-history rights basis matches the repository license. Both changed files carry AGPL-3.0-only headers, and the patches add only repository code and inline test data. Benchmark use is permitted under the stated license terms. _task/pr-1045.json, repo/LICENSE:61, repo/scripts/har_t009_attempt.py:2, repo/tests/test_har_t009_attempt.py:1."
+    }
+  },
+  "commonObservations": [
+    "The seed's parent matches the recorded initial commit, the seeded tests match the supplied test patch, and the recorded SHA-256 digests for the statement and both patches match.",
+    "Preflight includes the named operator's home independently of account enumeration, so the existing preflight tests cover that safeguard separately. repo/scripts/har_t009_attempt.py:355.",
+    "The oracle uses doubles for native execution. During the runs, existing tests queried local account metadata and hashed the installed Python interpreter through the normal environment check."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "FIXTURE_ONLY_ORACLE: A fixed response to the sole asserted account listing can earn full credit without classifying accounts."
+  ],
+  "canonical": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1045.json",
+    "sha256": "bef3294293050a2517791a9c986dc5b41c70473e6ea8b757f698ab2cb0874894",
+    "verdict": "reject",
+    "agreesWithCanonicalVerdict": true
+  },
+  "depth": {
+    "durationSeconds": 287.5,
+    "commandCount": 22,
+    "reasoningOutputTokens": 10340,
+    "outputTokens": 13640,
+    "inputTokens": 368704
+  },
+  "canonicalDepth": {
+    "available": false,
+    "note": "the 2026-12-14 raw outputs and event logs were lost in the /tmp wipe; the record holds no duration, command count or token usage"
+  },
+  "rawOutputSha256": "c471929382d9a5492a2c964e7a80e9ce52e61605eae7478160f239fa34d9231a",
+  "runEvidence": {
+    "eventsSha256": "8e2276c870bc0c97ed37dd380d3f6d4cf5d96cd4d998009a360704c8d5168848",
+    "promptSha256": "510fed1a29c3a904a5e2b61637d823e6ff02d8a760eca35532ffc15d82c5b5ad",
+    "inputs": {
+      "promptSha256": "510fed1a29c3a904a5e2b61637d823e6ff02d8a760eca35532ffc15d82c5b5ad",
+      "rulesSha256": "b263d6f9e3df7b8c73d9360369c493288749baa50d42b6e71f5638177039a94b",
+      "schemaSha256": "55e88b48ee5caec7137e300c3fd577d57e3dc4c00f640649639efde6cdd9e96e",
+      "driverSha256": "8677ba13bad24e10806eed2a3f392fbb8eb253c789f0074af702a8c93fa9b174",
+      "supplementaryDriverSha256": "b544047a0e50212c3384766d0c3b10e89a50842e950442571a08e9dfce1203f2"
+    },
+    "seedCommit": "263c58f2e7cb93654613aae246f7907f63549648",
+    "treeDigest": "6d91b46df8c0b8d7fa8b282cb0f38e93132f881c2eceaf9aba95b042f8826a76",
+    "gitLeakCheck": {
+      "fixCommitAbsent": true,
+      "onlyMainRef": true,
+      "reachableIsAncestorsPlusSeed": true,
+      "noRemote": true,
+      "reachableCommits": 433
+    },
+    "startedAt": "2026-12-15T12:53:48Z",
+    "finishedAt": "2026-12-15T12:58:35Z",
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-supp-20261215/pr-1045/ (outside the repository)"
+  },
+  "usageRule": "Supplementary evidence for the owner adjudication only; it never replaces or changes the canonical verdict.",
+  "executionAuthorization": false
+}

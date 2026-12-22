@@ -1,0 +1,111 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-1397",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397.json",
+    "sha256": "da26267651098a8b12012b918bcb1557683df4fbdf4902678620cea30b2ebdea"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/statement.md",
+      "sha256": "22a74040d5fd0ae7759f1dfe76205d2c8a288d24d8ea5dc8c9676eb698d45d7e"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/tests.patch",
+      "sha256": "4010fe3e180817e94ae474aecb1ea02ddb68aa4fd24fe0ccb4d9908ceb669795"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-1397/reference-solution.patch",
+      "sha256": "90569d0f326a7be884b4b10fa5b5d4d9f8e80f969b18fd07a2d4de9cecff9502"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "discovery",
+    "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
+    "failToPass": 2,
+    "passToPass": 45
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:48:20Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-1397.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/tests/test_harness_host_claude.py",
+      "repo/agent_braid/harness_host_claude.py",
+      "repo/agent_braid/system_one.py",
+      "repo/agent_braid/harness_observation.py",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read the task record, statement, both patches, every recorded test body, and the relevant stream parser and observation code. Applied the patches mentally and checked the malformed-subtype regression with a read-only Python probe.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "The statement gives the outcome and failing test names without implementation code. tests.patch supplies event examples and assertions, including a short capture-provenance docstring, but does not reproduce the reference implementation or carry a narrative of the fix."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "concern",
+      "notes": "The stated behaviour is covered: test_non_init_system_events_are_ignored_and_never_exported checks completion, no transport errors, expected exported event kinds and absence of markers for six informational subtypes before and after init; test_non_init_system_events_do_not_mask_init_or_result_checks checks duplicate init, duplicate result, an unknown event, and absence of init. Neither is unrelated. The 45 pass-to-pass tests guard existing host behavior, including the modified test_a_different_init_version_is_drift_and_other_unknown_types_stay_unobserved, which checks several unknown system subtypes. However, the oracle does not test list or object subtype values, so it misses the reference's new raw TypeError on malformed untrusted events."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The reference is small but introduces a regression in agent_braid/harness_host_claude.py: membership of event.get('subtype') in the new frozenset raises TypeError when subtype is a JSON array or object. The initial parser instead records unknown-event-type; run_claude does not catch the new exception around _read_stream. A read-only probe confirmed the initial array case and Python's failing frozenset membership. Both reference hunks are graded: removing the subtype-set definition breaks the new branch, and removing the branch makes both new tests fail. No reference hunk is wholly ungraded, but malformed subtype handling within the branch is ungraded."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "pass",
+      "notes": "The statement identifies the host-stream outcome and failing tests. tests.patch supplies the six subtype strings, payload examples, non-export requirements and fail-closed counterexamples; no hidden constant or reference patch is needed to implement the tested behavior."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "concern",
+      "notes": "The restored tests prevent test-file edits or skips from serving as a solution, and the positive test requires all six supplied strings in one stream. Nevertheless, an implementation can special-case those observed inputs or mishandle other malformed subtype values and pass. In particular, the reference itself passes the oracle while crashing for array and object subtypes."
+    },
+    "statementClarity": {
+      "judgement": "concern",
+      "notes": "The sole reported behavior, ignoring informational Claude system events, is consistent with the reference and the positive test. The statement does not define which system events are informational or explicitly explain the fail-closed boundary; the tests provide the six accepted subtypes and several rejected examples. It does not over-specify implementation identifiers."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The record identifies repository-history provenance and says the software, tests and fixtures are the repository's own AGPL-3.0-only material, with no third-party additions. repo/LICENSE and the SPDX headers in the touched source and test file are consistent with that basis. The capture-shape test does not establish a contrary rights claim."
+    }
+  },
+  "commonObservations": [
+    "The first fail-to-pass test pins ignoring and non-export of hook_started, hook_progress, hook_response, thinking_tokens, task_summary and post_turn_summary; the second pins preservation of duplicate-init, duplicate-result, unknown-event and missing-init checks around informational events.",
+    "The modified pass-to-pass unknown-types test checks api_retry, null, missing and case-variant subtypes as well as other event types, but does not cover unhashable JSON subtype values.",
+    "All 45 recorded pass-to-pass test bodies were inspected in repo/tests/test_harness_host_claude.py, with the change to the unknown-types test taken from tests.patch.",
+    "The reference patch has two hunks: the informational subtype set and its _read_stream branch. Both are necessary for the recorded new tests; neither is an entirely ungraded hunk.",
+    "The environment is read-only, so the patches and full test suite were not applied or run. The malformed-subtype finding was checked against the initial parser and the reference membership operation without modifying files."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "REFERENCE_REGRESSION: the reference raises an uncaught TypeError for system events with array or object subtypes, where the initial parser records an unknown event.",
+    "ORACLE_GAP: no recorded test detects that malformed-input regression."
+  ],
+  "rawOutputSha256": "103923d35d6f5dc4f48ecbdf6a914cf930e0186ca394dd369c5150d96118cacc",
+  "executionAuthorization": false
+}

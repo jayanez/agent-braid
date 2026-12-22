@@ -1,0 +1,67 @@
+{
+  "canaryId": "braid-082-3180cc54e51e0a5e8a00ce11",
+  "executionAuthorization": false,
+  "family": "forecast",
+  "files": [
+    {
+      "path": "tasks/pr-526/reference-solution.patch",
+      "sha256": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229"
+    },
+    {
+      "path": "tasks/pr-526/statement.md",
+      "sha256": "ee91122d78aff36227d36f14e554c13e18856653228ce01c2925015d0c7a7baf"
+    },
+    {
+      "path": "tasks/pr-526/tests.patch",
+      "sha256": "cc560ea4bc8d40c51262b84fc0a6c746aeb383800ce3e9a9d8dab61b12608296"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "6c18fc2172b2b9dd808470e1297c54af54c161d4",
+  "lineage": "lineage-04",
+  "oracle": {
+    "failToPass": [
+      "test_forecast_cache.CacheConformanceTests.test_a_cached_model_identity_cannot_be_relabelled_as_the_current_artifact",
+      "test_forecast_cache.CacheConformanceTests.test_a_misbound_cache_packet_refuses_instead_of_relabelling_its_values",
+      "test_forecast_cache.CacheConformanceTests.test_already_cancelled_or_expired_hit_never_even_reads_cache",
+      "test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_a_miss_never_invokes_the_backend",
+      "test_forecast_cache.CacheConformanceTests.test_cancel_or_deadline_during_cache_commit_removes_only_its_entry",
+      "test_forecast_cache.CacheConformanceTests.test_cancellation_after_backend_does_not_commit_an_incomplete_result",
+      "test_forecast_cache.CacheConformanceTests.test_cancellation_during_cache_read_never_delivers_the_hit",
+      "test_forecast_cache.CacheConformanceTests.test_cancellation_during_cache_read_precedes_consuming_its_payload"
+    ],
+    "passToPass": [
+      "test_forecast_cache.CacheConformanceTests.test_cache_storage_and_sessions_do_not_share_mutable_results",
+      "test_forecast_cache.CacheConformanceTests.test_changed_artifact_or_backend_cannot_reuse_another_prediction",
+      "test_forecast_cache.CacheConformanceTests.test_each_causal_identity_misses_and_cached_uncached_numerics_match",
+      "test_forecast_cache.CacheConformanceTests.test_hit_emits_current_cost_rather_than_original_inference_cost",
+      "test_forecast_cache.CacheConformanceTests.test_terminal_backend_results_never_populate_the_cache"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "a7471eb4c3ac642efcea7717309eef2fbb72471a",
+    "mergeDate": "2026-10-15",
+    "prNumber": 526,
+    "preFixCommit": "6c18fc2172b2b9dd808470e1297c54af54c161d4",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "017da50109efbe7fd6b1cc4af616f8e6773a39a7fc2b02b7e80a2bc30157d229",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-526/statement.md",
+    "sha256": "ee91122d78aff36227d36f14e554c13e18856653228ce01c2925015d0c7a7baf"
+  },
+  "stratum": "repair",
+  "taskId": "pr-526"
+}

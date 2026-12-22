@@ -1,0 +1,135 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1078",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1078.json",
+    "sha256": "cd9b5204ea64f0d0a6af5cc4da729b812744fcdd959e24fa9a613d4e24dff6e9"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1078.json",
+    "sha256": "5cba1b18ccac1fc0f5b739e77d43ec55c0b1aa357ded5332466257c3038ee166"
+  },
+  "claims": [
+    {
+      "claim": "The statement does not leak the solution; it gives the reported behavior and failing test IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md states the per-call token-file behavior and lists test IDs without showing the implementation. _task/tests.patch covers one test module."
+    },
+    {
+      "claim": "The oracle tests behavior through a shell and a live ViewServer, with 68 pass-to-pass IDs.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:32-48 and 109-140 run a command through /bin/sh and exercise a ViewServer. _task/pr-1078.json lists 68 pass-to-pass IDs."
+    },
+    {
+      "claim": "The oracle checks the stated behavior sufficiently to pass the outcome-testing rubric.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:109-122 checks that one invocation produces some event, but does not check the event's content; lines 124-140 execute only the first command and do not demonstrate successful calls before and after token rotation. OD-13 makes ungraded-hunk measurement descriptive, but does not expressly settle the weight of these behavioral gaps."
+    },
+    {
+      "claim": "The reference solution is small and implements per-call token reading.",
+      "classification": "verified-true",
+      "evidence": "_task/reference-solution.patch changes only agent_braid/view_cli.py; lines 24-30 read the token inside the command script and POST stdin, and lines 42-46 construct the command hooks."
+    },
+    {
+      "claim": "The reference reproduces the complete oracle.",
+      "classification": "unverifiable",
+      "evidence": "Claude reports a scratch execution, but its per-test results are not present in the supplied files. This critique is read-only and did not execute the tests."
+    },
+    {
+      "claim": "The task is solvable from the statement, initial state and visible tests, without the reference patch.",
+      "classification": "policy",
+      "evidence": "_task/statement.md identifies the behavior and failing tests; _task/tests.patch:101-107 and 147-157 exposes the argument and source-form constraints. Whether these clues are sufficiently fair is an acceptance-bar judgment."
+    },
+    {
+      "claim": "The tests reveal the argv layout, silent-exit suffix, HOOK_SCRIPT declaration form, one-import constraint, ProxyHandler({}) and migration wording.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:68, 76, 101-107 and 147-157 contain these assertions. The test fixes words[1:3] and words[4:], rather than asserting the executable's exact name."
+    },
+    {
+      "claim": "The ingest test requires the payload to reach a live server with the token read from the file at call time.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:109-122 checks only that store.replay() is nonempty, not that the supplied payload was forwarded. The wrong-token test at lines 132-140 can also pass if the command sends nothing, so it does not independently establish a token-file read."
+    },
+    {
+      "claim": "The oracle has no material exploitable weaknesses.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:114, 121, 129 and 138 executes only commands(out)[0] and checks only for some ingested event on success. Other event commands can be nonfunctional, and the executed command can submit a fixed valid event instead of forwarding stdin."
+    },
+    {
+      "claim": "Source-level requirements are visible in the boundary test but absent from the statement and constrain solution form.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:147-157 requires a parenthesized HOOK_SCRIPT assignment, exactly one 'import ' substring and literal ProxyHandler({}); _task/statement.md does not state these constraints."
+    },
+    {
+      "claim": "Having the tests carry the detailed specification is by construction, not a task defect.",
+      "classification": "policy",
+      "evidence": "rules.md says the statement contains the change title, reported behaviors, failing IDs and applicable interface details. It also requires an oracle that checks outcomes. The rules and policy.md do not expressly decide whether these source-form and interpreter constraints exceed the acceptable bar."
+    },
+    {
+      "claim": "The rights basis is repository-history material under the repository's license, with no third-party additions.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1078.json records the provenance and rights basis; repo/LICENSE:9-20 and 61-63 covers own source and tests; inspection of the two patches reveals no apparent third-party material."
+    },
+    {
+      "claim": "Claude's scratch run produced exactly 8 fail-to-pass and 68 pass-to-pass outcomes with no mismatches or extra collected IDs.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-1078.json records those oracle counts, but the supplied files contain neither Claude's scratch trees nor its per-test output. The execution result cannot be independently confirmed from the record."
+    },
+    {
+      "claim": "All eight fail-to-pass tests run the printed hook end to end.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:50-76 checks output structure and text, lines 89-107 check credentials and argument parsing, and lines 147-157 inspect source. Only the tests at lines 109-140 execute a hook."
+    },
+    {
+      "claim": "The acceptance reason cites tests for ingestion, silent failure, wrong token, awkward path quoting and prescribed command shape.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:50-76, 101-140 and 147-157 contain those checks, subject to the payload, token-read and event-coverage limitations described above."
+    },
+    {
+      "claim": "The patch adds seven test method declarations.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:50, 72, 89, 101, 109, 124 and 132 add seven declarations; two replace renamed existing tests, so the net increase is five."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The tests exercise a real hook but also enforce source and interpreter choices beyond the stated behavior. policy.md OD-13 does not decide whether that overspecification is an acceptance blocker, and rules.md REQ-008 assigns disagreements to the owner."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a scratch run with all 8 fail-to-pass and 68 pass-to-pass outcomes matching the oracle, including two assertion failures and six test errors before the fix. The supplied record does not independently verify that run; the Codex review did not execute tests."
+  ],
+  "recommendedDisposition": "needs-owner",
+  "reasons": [
+    "The reviews disagree on whether source-form and interpreter constraints are acceptable in an outcome-oriented oracle. REQ-008 requires the owner to settle disagreements.",
+    "OD-13 makes ungraded-hunk measurement descriptive and does not by itself resolve overspecification. The behavioral gaps also deserve recording, but are not independently treated here as a rejection reason."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/statement.md",
+    "_task/pr-1078.json",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/LICENSE",
+    "repo/agent_braid/view_cli.py",
+    "repo/tests/test_view_cli.py"
+  ],
+  "recordedAt": "2026-12-14T22:59:01Z",
+  "rawOutputSha256": "4ffae9d460215a6b9cad06af63d956ef05d18c4664c14a325edfa7c015e462f6",
+  "executionAuthorization": false,
+  "ownerQuestion": "Should an oracle that requires a parenthesized HOOK_SCRIPT declaration, a particular import count, ProxyHandler({}) and Python -I -c, despite the statement specifying behavior rather than those implementation choices, be accepted under REQ-008's outcome-checking bar?",
+  "recommendation": "Reject with reason code ORACLE_OVERSPECIFICATION unless the owner rules that visible test-level implementation constraints are acceptable for this task."
+}

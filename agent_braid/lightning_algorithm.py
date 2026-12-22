@@ -261,7 +261,7 @@ def _start_mismatch(journaled: dict | None, start: dict) -> str | None:
     if models is None:
         if pinned is not None and not legacy:
             return 'The run journals no host models; only a final working-tree run can resume it'
-    elif pinned is not None and models != pinned:
+    elif models != pinned:
         return f'The run pinned the host models {models}; this resume asks for {pinned}'
     return None
 

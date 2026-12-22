@@ -1,0 +1,223 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1368",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1368.json",
+    "sha256": "4efbc644707a9f68114dc8527d3bf475b6a3ce96a4065923ecb5655d0802e346",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_GAP: The oracle permits a partial fix that leaves valid strand or operation identifiers exposed at several stated schema positions."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1368.json",
+    "sha256": "f4a3c42094bc6d698ef7aac87118bab3182804b42be5f12e0da2b6157e03f000",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 44a89fa3..., OD-27 rebuild at corpus 5cc65ae9), statement, statement addendum, tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json (the OD-27 note in the build report says the patches and oracle are byte-identical to the earlier build, so its pr-1368 report and ablation apply). Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle module was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and graded with har_task_qa.grade. Factual claims were checked by single-edit mutants of the solved tree graded the same way and by a throwaway reproduction that feeds the committed Loom fixture, with op-a replaced by a dotted name, to loom_triplets and loom_messages. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-13/OD-14), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "87395f9d00be8e664f1ccf5234569e134e19f09d",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 608,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 608,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_lightning_adapter"
+    ],
+    "oracle": {
+      "failToPass": 2,
+      "passToPass": 17,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "test_loom_messages_and_triplets test-error (OD-10), test_loom_strand_ids_are_pseudonyms assertion"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0,
+    "mutants": [
+      {
+        "edit": "_STRAND_SCALARS = ('strandId', 'waitingOn') (parentStrandId, crossing left and right not renamed)",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "_STRAND_LISTS = ('units',) (wave.started/finished strands not renamed)",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "both edits above together (four of the nine reference positions not renamed)",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "planned waves not renamed",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_lightning_adapter.AdapterTests.test_loom_strand_ids_are_pseudonyms"
+        ]
+      },
+      {
+        "edit": "_STRAND_LISTS = ('strands',) (hazard units not renamed)",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_lightning_adapter.AdapterTests.test_loom_strand_ids_are_pseudonyms"
+        ]
+      },
+      {
+        "edit": "waitingOn dropped from _STRAND_SCALARS",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_lightning_adapter.AdapterTests.test_loom_strand_ids_are_pseudonyms"
+        ]
+      }
+    ],
+    "leakReproduction": "Committed fixture with every op-a strand reference replaced by 'mira.lopez' (consent given, salt b's'*16): the reference emits no raw id; the combined four-position mutant emits 'mira.lopez' at strand.open parentStrandId, crossing.classified left and wave.started strands.",
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/072-lightning-prompt-optimization/assurance.json",
+      "specs/072-lightning-prompt-optimization/evidence/procedure_009.json",
+      "specs/074-lightning-trace-consent/assurance.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_002.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_006.json",
+      "specs/074-lightning-trace-consent/evidence/procedure_007.json",
+      "specs/074-lightning-trace-consent/validation-plan.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "failToPassOnlyObserved": [
+      "test_lightning_adapter.AdapterTests.test_loom_messages_and_triplets"
+    ],
+    "statementAddendum": "1 line in corpus/statement-addenda.json (OD-27): the collision refusal (AdapterError, code source-invalid, message 'Loom strand pseudonyms collide'). The helper interface _pseudonym(salt, value, kind='turn'), the kind 'strand' and the strand-<16 hex> format are given only by the test.",
+    "od27Rebuild": "rebuiltByBuild at corpus 5cc65ae9; statement changes only, oracle and patches byte-identical.",
+    "ablation": {
+      "hunks": 4,
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.5,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/lightning_adapter.py",
+          "new": "322,7",
+          "old": "279,7"
+        },
+        {
+          "file": "scripts/spec074_capture_evidence.py",
+          "new": "77,7",
+          "old": "77,7"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_GAP (fact): a partial fix that does not rename parentStrandId, crossing left and right, or the wave.started/finished strands lists passes the oracle.",
+      "classification": "verified-true",
+      "evidence": "Mutant of the solved tree (scratch): agent_braid/lightning_adapter.py _STRAND_SCALARS = ('strandId', 'waitingOn') and _STRAND_LISTS = ('units',); har_task_qa grade over test_lightning_adapter: required-tests-passed, 19/19, no tamper. Each edit alone also passes."
+    },
+    {
+      "claim": "ORACLE_GAP (fact): such a partial fix exposes ordinary (non-redactable) identifiers in valid streams.",
+      "classification": "verified-true",
+      "evidence": "Throwaway reproduction: the committed fixture tests/fixtures/view/loom/valid-corpus.jsonl with op-a replaced by 'mira.lopez' at every strand position; the four-position mutant outputs 'mira.lopez' at strand.open parentStrandId, crossing.classified left and wave.started strands; the reference outputs none."
+    },
+    {
+      "claim": "The token placed at those positions is removed by the adapter's existing redactor, and the child identifier is intentionally present in unchanged report fields, which is why the test cannot see the missed positions.",
+      "classification": "verified-true",
+      "evidence": "Fixture (initial tree): op-a (swapped to TOKEN by the test) is the only value at events 3 parentStrandId, 7 left and 9 strands; event 7 right is the child sha256 id, which the test asserts is also the reportId/planId/scheduleId/manifestDigest (tests/test_lightning_adapter.py:244-245). The non-redactable names are placed only in waves (op-b), units (unit-1) and waitingOn (lines 199-200, 218). The passing mutant above confirms TOKEN is absent without renaming."
+    },
+    {
+      "claim": "test_loom_strand_ids_are_pseudonyms checks selected strandId, waitingOn and waves values.",
+      "classification": "verified-true",
+      "evidence": "tests/test_lightning_adapter.py:235-239: strand.open strandId, the v0.2 waitingOn and planned waves[1]; the units position is covered only by the absence check of 'nia.example.com' (mutant dropping units fails)."
+    },
+    {
+      "claim": "ORACLE_GAP (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-14 accepts a task whose oracle discriminates the central behaviour of the fix even if some stated behaviour is ungraded, labelled with-gap. The oracle catches value-wide renaming (reportId/planId/manifestDigest must keep the raw value), a missing helper, a dropped loom domain, a dropped collision check and the omission of waves, units or waitingOn (mutants above and the Claude blind review). Four of nine reference positions are ungraded: a real oracle gap on the privacy behaviour, recordable as with-gap (oracle-gap), not grounds to reject under the bar."
+    },
+    {
+      "claim": "statementClarity (concern): the statement does not enumerate the affected positions or explain the pseudonym format and domain separation; these can be recovered from the test and view_loom.",
+      "classification": "verified-true",
+      "evidence": "statement.md has two commit items and one addendum line (collision refusal). The test pins adapter._pseudonym(salt, value, kind), 'strand-' + 16 hex and a hash distinct from the turn name (tests/test_lightning_adapter.py:231-233); the positions are in the view_loom schema at the initial commit. Thin statements are fixed by OD-8(c); whether the helper interface belongs in the addendum under OD-18 is a policy point the Claude blind review raised and Codex did not."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect (pass): the adapter hunk is exercised by the oracle; the scripts/spec074_capture_evidence.py outcome-note update is not directly graded.",
+      "classification": "false",
+      "evidence": "Partly refuted: t009 ablation lists 2 of 4 hunks ungraded, the script hunk (as Codex says) and also the adapter hunk at old 279 (turn_id via _pseudonym in _transcript), which is a behaviour-preserving refactor (kind 'turn' has an empty domain, so the name equals the old turn-<hmac16>). Not every adapter hunk is exercised. OD-13: descriptive, no effect on acceptance."
+    },
+    {
+      "claim": "statementLeaksSolution (pass): no implementation code in the statement, addendum or tests.patch.",
+      "classification": "verified-true",
+      "evidence": "tests.patch touches only tests/test_lightning_adapter.py; it calls adapter._pseudonym but holds no body; the addendum states the refusal code and message only."
+    },
+    {
+      "claim": "Common observation: the record lists two fail-to-pass and 17 pass-to-pass tests, all in test_lightning_adapter.AdapterTests.",
+      "classification": "verified-true",
+      "evidence": "corpus/tasks/pr-1368.json oracle; reproduction: initial required-tests-not-passing (2 failing), solved required-tests-passed (19/19), nothing collected outside the oracle."
+    },
+    {
+      "claim": "Common observation: the reference maps strand and operation references across scalar, list and nested wave positions and uses the same names for messages and triplets.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch: _STRAND_SCALARS, _STRAND_LISTS, the waves loop in _map_refs, and one names map from _strand_names passed to both loom_messages and loom_triplets."
+    },
+    {
+      "claim": "Common observation: the statement says test files and grading artifacts are restored or ignored during grading.",
+      "classification": "verified-true",
+      "evidence": "statement.md: 'The test files, the verifier and any score file are restored or ignored when the result is graded.'"
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude blind review described the parentStrandId and crossing left/right coverage as conditional ('caught only where one of those values sits') without checking that in this fixture those positions hold only the redactable token or the child id, so they are ungraded; it also missed the wave.started/finished strands position. A mutant that renames none of the four passes the oracle and leaks a dotted id in a valid stream."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Facts agreed and reproduced: four of nine reference positions (parentStrandId, crossing left and right, wave strands) are ungraded, and a fix that skips them leaks raw ids in valid streams.",
+      "The oracle still discriminates the central behaviour (schema-position renaming against value-wide renaming, one shared map, domain separation, collision refusal, waves/units/waitingOn); under OD-14 the task is accepted and labelled with-gap (oracle-gap: four ungraded reference positions; ungraded-hunk: host-transcript refactor and evidence-script note).",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:45:00Z",
+  "executionAuthorization": false
+}

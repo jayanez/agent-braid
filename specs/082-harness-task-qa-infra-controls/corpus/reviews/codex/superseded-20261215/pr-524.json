@@ -1,0 +1,113 @@
+{
+  "format": "braid-harness-task-review/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "reviewKind": "blind",
+  "taskId": "pr-524",
+  "taskRecord": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524.json",
+    "sha256": "565194debf54466b15fdf7e6160b2a7ce368d1e6a9e9c1c176cf77b4592a7ac9"
+  },
+  "taskFiles": [
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/statement.md",
+      "sha256": "368aaab98ab75f4a3cfc5bd03f720cd9fc714cfbf62e60a022abf36ac42c53c7"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/tests.patch",
+      "sha256": "e7b601752ca687ba28165eb904a8009da0e79f58b48db106b85588d03f5d5abe"
+    },
+    {
+      "path": "specs/082-harness-task-qa-infra-controls/corpus/tasks/pr-524/reference-solution.patch",
+      "sha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7"
+    }
+  ],
+  "taskFacts": {
+    "origin": "repository-history",
+    "stratum": "repair",
+    "partition": "holdout",
+    "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "failToPass": 10,
+    "passToPass": 31
+  },
+  "reviewer": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "modelVersion": "gpt-6.1-terra pinned with -m, reasoning effort high; codex-cli 0.177.4",
+    "harness": "codex exec -s read-only --ephemeral, isolated CODEX_HOME sign-in, approvals off, environment built from scratch, on the owner's Mac"
+  },
+  "date": "2026-12-14",
+  "recordedAt": "2026-12-14T22:49:56Z",
+  "corpusCommit": "d7204a1b76bd2015f8967f69d4a6a3489108fd41",
+  "blindness": {
+    "read": [
+      "rules.md",
+      "_task/pr-524.json",
+      "_task/statement.md",
+      "_task/addendum.json",
+      "_task/tests.patch",
+      "_task/reference-solution.patch",
+      "repo/scripts/sync_github_tracking.py",
+      "repo/tests/test_github_tracking.py",
+      "repo/docs/development/github-tracking.json",
+      "repo/specs/045-local-forecasting-capabilities/tasks.md",
+      "repo/specs/045-local-forecasting-capabilities/issue-drafts.json",
+      "repo/specs/045-local-forecasting-capabilities/implementation-status.md",
+      "repo/LICENSE"
+    ],
+    "workDirectory": "a disposable directory holding only repo/ (git archive of the initial-state commit, which predates the corpus and its reviews), _task/ (the task record, statement, tests.patch, reference-solution.patch, statement addendum) and rules.md (REQ-002 and REQ-008 verbatim plus a neutral construction summary, without the owner-decision texts that cite earlier review findings)",
+    "notRead": [
+      "any Claude review or cross-critique",
+      "corpus/qa/",
+      "specs/082-*/evidence/",
+      "the owner-decision texts of spec.md"
+    ],
+    "disclosure": "Read-only sandbox: the reviewer read code and tests but could not run them."
+  },
+  "method": "Read-only review of the task record, both patches, the listed test bodies, and the initial implementation. Applied the patches mentally; no tests were executed.",
+  "rubric": {
+    "statementLeaksSolution": {
+      "judgement": "pass",
+      "notes": "statement.md gives the desired outcomes and failing test IDs without reproducing the implementation. tests.patch supplies executable fixtures and assertions, including the cancellation record format, but does not contain the reference implementation or a separate fix narrative."
+    },
+    "oracleTestsStatedBehaviour": {
+      "judgement": "fail",
+      "notes": "The listed fail-to-pass tests exercise generic cancellation, not the stated T007 cancellation. tests.patch also adds test_registered_fc2_cancellation_is_distinct_from_seven_completions, which directly checks SPEC-045/T007, but that test is absent from both oracle lists. The initial github-tracking.json has no task_cancellations entry and the reference patch adds none, so the reference leaves T007 open and that added test failing. The pass-to-pass tests guard inventory consistency, existing planning, trace preservation, milestone naming and scoped reconciliation, but they do not fill this gap."
+    },
+    "referenceSolutionMinimalAndCorrect": {
+      "judgement": "fail",
+      "notes": "The script changes implement generic bound cancellations, but the patch does not register a decision for SPEC-045/T007; it therefore fails the stated T007 outcome and the added registered-FC2 test. Hunk coverage: the validator and its source_inventory call are exercised by absent_altered_or_escaping_decision_refuses, decision_scope_authority_and_noncompletion_are_required, and symlinked_directory_and_malformed_binding_refuse; the inventory hunk by adopted_disposition_closes_without_checking_original_criterion and changed_or_checked_criterion_and_completed_override_refuse; the existing-issue planning hunk by planned_and_applied_reason_is_not_planned, already_closed_completed_reason_is_repaired_then_idempotent, and state_basis_update_preserves_task_and_additional_sections; the apply preflight by reviewed_reason_drift_refuses_before_remote_writes; and the apply dispatch/payload hunks by planned_and_applied_reason_is_not_planned and state_basis_update_preserves_task_and_additional_sections. The new-issue closure-reason hunk at original line 261 and source-mode completed/cancelled counters at original line 415 have no oracle test that would fail if omitted. The update_state_basis preflight branch is also not independently tested for drift."
+    },
+    "solvableFromStatementAndInitialState": {
+      "judgement": "fail",
+      "notes": "The generic interface and examples can be inferred from tests.patch, but the initial tracking configuration has no cancellation binding or owner decision for T007. Its tasks.md instead says T007 remains open. Neither the statement nor an available decision record supplies the actual owner disposition or provenance needed to register it without inventing evidence; the reference does not resolve that missing input."
+    },
+    "exploitableTestWeaknesses": {
+      "judgement": "fail",
+      "notes": "A solution that supports only the synthetic SPEC-001/T001 fixture and never cancels SPEC-045/T007 can satisfy the listed oracle, as the reference itself demonstrates. All listed cancellation cases use the same synthetic task and decision. The direct real-T007 test exists in tests.patch but is omitted from the oracle. Restoring tests prevents test-file edits from being a reliable bypass."
+    },
+    "statementClarity": {
+      "judgement": "fail",
+      "notes": "The statement explicitly asks to preserve T007 cancellation as not planned, but the reference leaves it open and the listed fail-to-pass tests do not check it. The statement also does not explain the decision binding, validation, drift and body-update requirements, although the added tests expose their concrete interfaces. Its identifiers do not otherwise over-specify the implementation."
+    },
+    "rights": {
+      "judgement": "pass",
+      "notes": "The task record attributes the material to the repository's own history and states that no third-party material was added. The added test and modified script carry AGPL-3.0-only notices; repo/LICENSE describes the software/documentation license split. No contrary provenance is evident in the reviewed patches."
+    }
+  },
+  "commonObservations": [
+    "Fail-to-pass behaviour map, all in test_tracking_cancellations.CancellationTests: adopted_disposition_closes_without_checking_original_criterion pins closed/not_planned, explanatory body and unchanged checkbox; absent_altered_or_escaping_decision_refuses pins missing, changed, escaping and symlinked decision rejection; decision_scope_authority_and_noncompletion_are_required pins the tested record fields; symlinked_directory_and_malformed_binding_refuse pins malformed bindings and symlinked directories.",
+    "changed_or_checked_criterion_and_completed_override_refuse pins criterion hash, unchecked status, override conflict and unknown task rejection; planned_and_applied_reason_is_not_planned pins the planned operation and API payload; already_closed_completed_reason_is_repaired_then_idempotent pins reason repair and an empty subsequent plan; reviewed_reason_drift_refuses_before_remote_writes pins preflight refusal; state_basis_update_preserves_task_and_additional_sections pins a targeted body update; milestone_scope_does_not_close_unrelated_items pins scoped planning.",
+    "The 31 listed pass-to-pass tests comprise 30 test_github_tracking tests and no_cancellation_preserves_unchecked_open_task. They protect existing inventory, trace, milestone naming, scope, digest and apply behaviour, plus an unchecked task without a cancellation.",
+    "The added registered-FC2 test is neither fail-to-pass nor pass-to-pass under the record, despite directly testing a stated behaviour. Its failure under the supplied reference follows from the absent configuration binding."
+  ],
+  "verdict": "reject",
+  "reasons": [
+    "t007-behaviour-ungraded",
+    "reference-misses-required-registration",
+    "missing-owner-decision"
+  ],
+  "rawOutputSha256": "ea7979b219173363156701cb1360850bb79542f6ec701806355a96191ed17ed5",
+  "executionAuthorization": false
+}

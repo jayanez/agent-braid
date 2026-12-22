@@ -1,0 +1,96 @@
+{
+  "canaryId": "braid-082-0b169f32d1a67af44bb6d902",
+  "executionAuthorization": false,
+  "family": "tracking",
+  "files": [
+    {
+      "path": "tasks/pr-524/reference-solution.patch",
+      "sha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7"
+    },
+    {
+      "path": "tasks/pr-524/statement.md",
+      "sha256": "689042e2220196b062db8196a0ebad0154fdb8c2d707c5805e572018694f29c7"
+    },
+    {
+      "path": "tasks/pr-524/tests.patch",
+      "sha256": "e34f38b39ce65e1b226aa7ab2c9a8b19d2066cd4d68b55c09cae748b6b454752"
+    }
+  ],
+  "format": "braid-harness-task/v0.1",
+  "initialStateCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+  "lineage": "lineage-03",
+  "oracle": {
+    "failToPass": [
+      "test_github_tracking.TrackingTests.test_committed_spec_inventory_is_complete",
+      "test_tracking_cancellations.CancellationTests.test_absent_altered_or_escaping_decision_refuses",
+      "test_tracking_cancellations.CancellationTests.test_adopted_disposition_closes_without_checking_original_criterion",
+      "test_tracking_cancellations.CancellationTests.test_already_closed_completed_reason_is_repaired_then_idempotent",
+      "test_tracking_cancellations.CancellationTests.test_changed_or_checked_criterion_and_completed_override_refuse",
+      "test_tracking_cancellations.CancellationTests.test_decision_scope_authority_and_noncompletion_are_required",
+      "test_tracking_cancellations.CancellationTests.test_milestone_scope_does_not_close_unrelated_items",
+      "test_tracking_cancellations.CancellationTests.test_planned_and_applied_reason_is_not_planned",
+      "test_tracking_cancellations.CancellationTests.test_registered_fc2_cancellation_is_distinct_from_seven_completions",
+      "test_tracking_cancellations.CancellationTests.test_reviewed_reason_drift_refuses_before_remote_writes",
+      "test_tracking_cancellations.CancellationTests.test_state_basis_update_preserves_task_and_additional_sections",
+      "test_tracking_cancellations.CancellationTests.test_symlinked_directory_and_malformed_binding_refuse"
+    ],
+    "passToPass": [
+      "test_github_tracking.MilestoneNamingTests.test_apply_patches_only_title_and_second_plan_is_empty",
+      "test_github_tracking.MilestoneNamingTests.test_apply_retains_repository_digest_and_clean_develop_guards",
+      "test_github_tracking.MilestoneNamingTests.test_apply_uses_reviewed_title_only_operations",
+      "test_github_tracking.MilestoneNamingTests.test_full_and_title_only_digest_cannot_be_interchanged",
+      "test_github_tracking.MilestoneNamingTests.test_invalid_and_duplicate_bindings_are_rejected",
+      "test_github_tracking.MilestoneNamingTests.test_missing_registered_number_cannot_be_recreated_or_replaced_by_same_title",
+      "test_github_tracking.MilestoneNamingTests.test_mixed_bindings_cannot_resolve_two_names_to_same_milestone",
+      "test_github_tracking.MilestoneNamingTests.test_occupied_target_title_is_rejected_before_writes",
+      "test_github_tracking.MilestoneNamingTests.test_open_and_closed_milestones_are_renamed_without_creation_or_issue_moves",
+      "test_github_tracking.MilestoneNamingTests.test_title_only_inventory_never_reads_issues_or_project",
+      "test_github_tracking.MilestoneNamingTests.test_title_only_scope_excludes_states_and_issue_drift",
+      "test_github_tracking.MilestoneNamingTests.test_title_only_scope_requires_complete_number_bindings",
+      "test_github_tracking.ScopedMilestoneTests.test_allowlist_is_sorted_in_output_and_bound_to_apply_digest",
+      "test_github_tracking.ScopedMilestoneTests.test_apply_rejects_plan_drift_and_passes_only_scoped_records",
+      "test_github_tracking.ScopedMilestoneTests.test_digest_binds_selected_number_and_rejects_other_scope_replay",
+      "test_github_tracking.ScopedMilestoneTests.test_exactly_fourteen_selected_operations_exclude_fifty_six_unrelated",
+      "test_github_tracking.ScopedMilestoneTests.test_missing_moved_and_unknown_assigned_records_fail_closed",
+      "test_github_tracking.ScopedMilestoneTests.test_new_record_allowlist_rejects_unknown_present_and_unselected_keys",
+      "test_github_tracking.ScopedMilestoneTests.test_new_spec_bootstrap_requires_exact_allowlist_and_plans_only_creates",
+      "test_github_tracking.ScopedMilestoneTests.test_only_selected_milestone_title_and_configured_state_are_included",
+      "test_github_tracking.ScopedMilestoneTests.test_registered_spec038_source_records_can_be_bootstrapped_explicitly",
+      "test_github_tracking.ScopedMilestoneTests.test_scope_flags_are_mutually_exclusive_and_task_registration_is_dynamic",
+      "test_github_tracking.TaskTraceTests.test_equivalent_legacy_unreferenced_trace_is_retained_without_operations",
+      "test_github_tracking.TaskTraceTests.test_missing_or_duplicate_trace_requires_review_before_any_write",
+      "test_github_tracking.TaskTraceTests.test_trace_drift_after_review_is_rejected_without_writing",
+      "test_github_tracking.TaskTraceTests.test_trace_only_change_is_audited_applied_and_idempotent_with_notes_retained",
+      "test_github_tracking.TrackingTests.test_milestone_closure_requires_explicit_mapping",
+      "test_github_tracking.TrackingTests.test_plan_is_empty_for_matching_relationships",
+      "test_github_tracking.TrackingTests.test_plan_reports_missing_child_and_never_deletes_orphans",
+      "test_tracking_cancellations.CancellationTests.test_no_cancellation_preserves_unchecked_open_task"
+    ]
+  },
+  "origin": "repository-history",
+  "partition": "holdout",
+  "provenance": {
+    "fixCommit": "92414ca2e2f66666d99b9f9ecf68aa5135b7fe38",
+    "mergeDate": "2026-10-15",
+    "prNumber": 524,
+    "preFixCommit": "329650aa8ec92a6ba4b40a71e18123b1d8613e64",
+    "spec049CaseIds": "not-applicable",
+    "spec049LineageId": "not-applicable",
+    "spec049Record": "not-applicable"
+  },
+  "qaStatus": "qa-incomplete",
+  "referenceSolutionSha256": "dae2d911cd16fad6d4b9b20f9a9774159486e890b3b32fb980aeb04b9457dbc7",
+  "resourceBudget": {
+    "cpus": 1,
+    "diskMiB": 1024,
+    "memoryMiB": 2048,
+    "timeoutSeconds": 900
+  },
+  "rightsBasis": "This repository's own history: software, tests and fixtures AGPL-3.0-only and documentation CC-BY-SA-4.0 as split in LICENSE; no third-party material added by the task",
+  "statement": {
+    "path": "tasks/pr-524/statement.md",
+    "sha256": "689042e2220196b062db8196a0ebad0154fdb8c2d707c5805e572018694f29c7"
+  },
+  "stratum": "repair",
+  "taskId": "pr-524"
+}

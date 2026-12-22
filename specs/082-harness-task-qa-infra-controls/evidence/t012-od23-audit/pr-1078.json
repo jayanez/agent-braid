@@ -1,0 +1,33 @@
+{
+ "taskId": "pr-1078",
+ "candidates": [
+  {
+   "value": "HOOK_SCRIPT",
+   "kind": "name",
+   "pinned": true,
+   "reason": "module constant that test_no_network_or_ownership_imports finds by regex (`\\nHOOK_SCRIPT = \\(.*?\\)\\n`, so it must be a parenthesized assignment) and reads as view_cli.HOOK_SCRIPT; it must hold the hook's Python text with exactly one `import `; not in the statement (which only says 'view env prints command hooks that read the token file per call') nor in the initial-state code",
+   "mutant": {
+    "edit": "view_cli.HOOK_SCRIPT renamed HOOK_PROGRAM (definition and use)",
+    "failingIds": [
+     "test_view_cli.BoundaryTests.test_no_network_or_ownership_imports"
+    ]
+   }
+  },
+  {
+   "value": "ProxyHandler",
+   "kind": "name",
+   "pinned": true,
+   "reason": "the test asserts the exact text `ProxyHandler({})` in HOOK_SCRIPT, so an equivalent spelling (proxies={}) or another way to bypass proxies fails; the solver writes it in the hook script; not in the statement (which only says 'view env prints command hooks that read the token file per call') nor in the initial-state code",
+   "mutant": {
+    "edit": "u.ProxyHandler({}) -> u.ProxyHandler(proxies={}) in HOOK_SCRIPT (behaviour unchanged)",
+    "failingIds": [
+     "test_view_cli.BoundaryTests.test_no_network_or_ownership_imports"
+    ]
+   }
+  }
+ ],
+ "proposedAddendum": [
+  "`agent_braid/view_cli.py` defines a module constant `HOOK_SCRIPT`, assigned as one parenthesized expression (`HOOK_SCRIPT = (...)`). It holds the Python source the hook command runs: a single `import ` statement, with proxies disabled through `ProxyHandler({})`."
+ ],
+ "note": "Both candidates are pinned, each by its own mutant; both mutants fail only test_no_network_or_ownership_imports. Other facts the oracle asserts that a solver must produce and that the statement does not give exactly (not candidates and not tested with a mutant): the hook keys are exactly `type` (`command`), `command` and `timeout` (between 0 and 5). The command is `<python> -I -c <script> <token file> <url>` followed by the suffix ` >/dev/null 2>&1 || true`, with shlex quoting, and the printed text includes `can be removed`. The coordinator may add a line for these."
+}

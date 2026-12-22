@@ -519,6 +519,14 @@ class HardeningTests(Base):
 
 
 class StoreTests(Base):
+    def setUp(self):
+        super().setUp()
+        # Pin the module clock to RUN_DAY: write_records checks retention against today(), so an
+        # unpinned clock makes these fixed-date writes expire once RETENTION_DAYS have passed.
+        patch = mock.patch.object(replay, "today", return_value=RUN_DAY)
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def records(self):
         self.build_history()
         return self.run_replay()["records"]

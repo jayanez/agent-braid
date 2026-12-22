@@ -1,0 +1,128 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1078",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1078.json",
+    "sha256": "5cba1b18ccac1fc0f5b739e77d43ec55c0b1aa357ded5332466257c3038ee166",
+    "verdict": "reject",
+    "reasons": [
+      "ORACLE_OVERSPECIFICATION: Fail-to-pass tests require reference-specific source structure and interpreter invocation rather than only the stated behavior."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1078.json",
+    "sha256": "cd9b5204ea64f0d0a6af5cc4da729b812744fcdd959e24fa9a613d4e24dff6e9",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "3f31d7cc74174eaf14d8be4af545d8387710d874",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 452,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 452,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_view_cli"
+    ],
+    "oracle": {
+      "failToPass": 8,
+      "passToPass": 68,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "docs/tooling/VIEWER.md",
+      "specs/061-activity-viewer/contracts/ui-security-privacy.md",
+      "specs/061-activity-viewer/quickstart.md",
+      "specs/061-activity-viewer/spec.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "ablation": {
+      "hunks": 4,
+      "counts": {
+        "graded": 3,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 1
+      },
+      "ungradedFraction": 0.25,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/view_cli.py",
+          "new": "12,10",
+          "old": "12,9"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "ORACLE_OVERSPECIFICATION (fact): the tests require a parenthesized module-level HOOK_SCRIPT, exactly one 'import ', the literal ProxyHandler({}) and '-I -c' arguments.",
+      "classification": "verified-true",
+      "evidence": "Visible in tests.patch (BoundaryTests.test_no_network_or_ownership_imports, EnvTests.test_quotes_a_token_file_path_with_spaces_and_quotes); the Claude blind review listed the same."
+    },
+    {
+      "claim": "ORACLE_OVERSPECIFICATION (weight): reject.",
+      "classification": "policy",
+      "evidence": "These are the repository's own historical tests; the constraints are visible to the agent, and the statement form is OD-8(c)."
+    },
+    {
+      "claim": "Only commands(out)[0] is executed and the ingest test checks only that some event exists, so a fixed payload would pass.",
+      "classification": "verified-true",
+      "evidence": "Solved tests/test_view_cli.py:835-848: one command, `self.assertTrue(events, ...)`; payload content and the other events' commands are not executed."
+    },
+    {
+      "claim": "The docstring hunk is ungraded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: agent_braid/view_cli.py old 12,9 ungraded (1 of 4). OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review's exploit note said the ingest test needs the payload to reach the server; it missed that a fixed payload passes and that only the first event's command is executed."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Facts agreed; overspecification is a property of the historical tests, visible to the agent.",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

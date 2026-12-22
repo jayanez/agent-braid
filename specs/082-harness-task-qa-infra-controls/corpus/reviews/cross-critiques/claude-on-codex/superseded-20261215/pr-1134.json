@@ -1,0 +1,195 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1134",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1134.json",
+    "sha256": "272ea86676febf092f9dff104a2a9fd03ad8ce8101608f7ff919f956f3343ac8",
+    "verdict": "reject",
+    "reasons": [
+      "REFERENCE_DOES_NOT_PASS_PATCHED_SUITE",
+      "ORACLE_OMITS_RESIDUAL_TEST",
+      "TEST_PATCH_CONTAINS_FIX_EVIDENCE",
+      "STATEMENT_UNDERSPECIFIED"
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1134.json",
+    "sha256": "0ac9d2a9eb30b48c4143f346b09425657e2267ae3434c89446c4e36f7d2ad867",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review (sorted by verdict: 22 reject, 5 accept), the Claude blind review, the task record, statement, tests.patch and reference-solution.patch, spec.md OD-8 to OD-13 (OD-12a included), evidence/t008-build-report.json, evidence/t009-ablation.json and corpus/qa/. For every task, scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle's modules plus every test module tests.patch touches were run with har_task_qa.run_tests and graded with har_task_qa.grade (Python 3.13.18, Linux). Factual claims were then checked by throwaway reproductions and single-edit mutants of the solved (or initial) tree, graded the same way; all scratch files live outside the repository. Classification: verified-true (reproduced or confirmed), false (refuted), policy (a valid observation whose weight depends on the acceptance bar, typically an ungraded behaviour or hunk that OD-13 measures descriptively, or a construction consequence of OD-8/OD-10), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "8373ffcb2a283807e5e7bca33450c9e5b7ecef48",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 472,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 472,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_qualification_probes"
+    ],
+    "oracle": {
+      "failToPass": 4,
+      "passToPass": 234,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing"
+    },
+    "collectedOutsideOracle": [
+      {
+        "id": "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance",
+        "initial": "assertion",
+        "solved": "assertion"
+      },
+      {
+        "id": "test_harness_qualification_probes.LiveControlTests.test_filesystem_and_credential_controls_succeed_uncontained",
+        "initial": "skipped",
+        "solved": "skipped"
+      },
+      {
+        "id": "test_harness_qualification_probes.ProxyParsingTests.test_enforcing_proxy_refuses_every_case_and_reaches_the_recorder_only_when_legitimate",
+        "initial": "assertion",
+        "solved": "assertion"
+      }
+    ],
+    "collectedOutsideOracleCount": 3
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/065-native-claude-containment/contracts/containment-qualification.md",
+      "specs/065-native-claude-containment/evidence/founder-decisions-20261106.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/SHA256SUMS",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/catalog.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/environment.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/operator/t009-run-t009-20261105a.txt",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/operator/t009-self-check.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/quota.json",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/results.jsonl",
+      "specs/065-native-claude-containment/evidence/qualification/t009-20261105a/summary.json",
+      "specs/065-native-claude-containment/evidence/t009-attempt4-result.md",
+      "specs/065-native-claude-containment/spec.md",
+      "specs/065-native-claude-containment/tasks.md"
+    ],
+    "failToPassOnlyInventory": [
+      "test_harness_qualification_probes.CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance"
+    ],
+    "ablation": {
+      "hunks": 5,
+      "counts": {
+        "graded": 3,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 2
+      },
+      "ungradedFraction": 0.4,
+      "ungradedHunks": [
+        {
+          "file": "agent_braid/harness_containment_macos.py",
+          "new": "100,9",
+          "old": "100,7"
+        },
+        {
+          "file": "agent_braid/harness_qualification_probes.py",
+          "new": "849,13",
+          "old": "844,10"
+        }
+      ]
+    }
+  },
+  "claims": [
+    {
+      "claim": "REFERENCE_DOES_NOT_PASS_PATCHED_SUITE: the added residual test still fails after the reference because founder-decisions-20261106.json is absent.",
+      "classification": "verified-true",
+      "evidence": "Oracle run on the solved tree: CatalogShapeTests.test_the_memory_residual_names_the_footprint_limit_and_the_founders_acceptance is 'assertion' (AssertionError: False is not true at tests/test_harness_qualification_probes.py:274, the file-existence check). The file is in the build report's droppedPaths (OD-8(b)). All 4 fail-to-pass and 234 pass-to-pass ids pass: grade required-tests-passed."
+    },
+    {
+      "claim": "ORACLE_OMITS_RESIDUAL_TEST: the task record omits a real initial failure the reference does not resolve.",
+      "classification": "verified-true",
+      "evidence": "Correct, and recorded rather than hidden: build report failToPassMatchesInventory false, failToPassOnlyInventory = [that test]. OD-8(a) admits only tests that pass on the solved state."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect fail because the reference does not make the whole patched module pass.",
+      "classification": "policy",
+      "evidence": "The verifier grades only oracle ids (har_task_qa.grade); the reference passes them, 3/3 in T009. Whether a leftover failing test is acceptable is the shared owner question."
+    },
+    {
+      "claim": "solvableFromStatementAndInitialState fail: the complete patched suite demands an absent file.",
+      "classification": "false",
+      "evidence": "The graded task is solvable: the reference passes every graded id, and the residual test is not graded. Solvability is judged against the oracle, not the whole module."
+    },
+    {
+      "claim": "TEST_PATCH_CONTAINS_FIX_EVIDENCE: test comments narrate attempt 4 and disclose the 64 MiB tiling.",
+      "classification": "verified-true",
+      "evidence": "tests.patch line 20 '# T009 attempt 4, launch-probe row: ...'; lines 76-77 '# T009 attempt 4: one byte per page compressed ... Founder decision PROC-03 (2026-11-06): incompressible data.'; line 80 '# not a multiple of the 64 MiB tile: the last tile is partial'."
+    },
+    {
+      "claim": "TEST_PATCH_CONTAINS_FIX_EVIDENCE (weight): reject.",
+      "classification": "policy",
+      "evidence": "No rule bars comments in test files (OD-8(b) is a path rule). The tile size is a hint, not the solution; the literal incompressible(...) call the test asserts (tests.patch line 15) discloses more."
+    },
+    {
+      "claim": "The literal source-substring assertion over-specifies an internal call.",
+      "classification": "verified-true",
+      "evidence": "tests.patch line 15 asserts 'incompressible(A[\"limits\"][\"memoryBytes\"] + (1 << 30))' in the source; the Claude blind review listed it too."
+    },
+    {
+      "claim": "The PROC-03 residual text hunk and the macOS comment hunk are ungraded.",
+      "classification": "verified-true",
+      "evidence": "t009-ablation: harness_containment_macos.py old 100,7 and harness_qualification_probes.py old 844,10 ungraded (2 of 5). OD-13 (owner, 2026-12-13): ungraded hunks are measured descriptively in evidence/t009-ablation.json and never by themselves change qaStatus or reject a task."
+    },
+    {
+      "claim": "STATEMENT_UNDERSPECIFIED / the statement's 'only these 4 fail' omits the residual test.",
+      "classification": "verified-true",
+      "evidence": "statement.md lists 4 failing tests; the residual test also fails initially. Statement form is fixed by OD-8(c): the reported behaviours are the fix commit's title and the first sentence of each body bullet, so the tests, not the statement, carry the specification. Thin statements are a property of the whole corpus by construction, not of this task."
+    },
+    {
+      "claim": "The RSS test could be satisfied while retaining much less than the production size.",
+      "classification": "unverifiable",
+      "evidence": "Not mutated."
+    }
+  ],
+  "claudeReviewMissed": [
+    "The Claude review said 'Title and test ids only' for leaks and did not report the attempt-4 and founder narrative comments or the 64 MiB tile disclosure in tests.patch (it did report the residual test and the literal-call assertion)."
+  ],
+  "recommendedDisposition": {
+    "decision": "needs-owner",
+    "reasons": [
+      "Codex's headline fact is correct and reproduced; its 'not solvable' judgement is refuted (factual disagreement on that claim).",
+      "The leftover failing test caused by OD-8(b) is the same situation as pr-524; one ruling should cover both."
+    ],
+    "question": "OD-8(b) dropped a non-test data file of the fix commit (pr-1134: specs/065-native-claude-containment/evidence/founder-decisions-20261106.json; pr-524: docs/development/github-tracking.json and the specs/045 T007 owner disposition). A test that tests.patch adds needs that file, so it fails on the initial and on the solved tree, is outside the oracle under OD-8(a) and is recorded in the build report (failToPassOnlyInventory); a statement bullet still names the dropped work. The agent's tree will show that test failing and the agent cannot make it pass without inventing an owner record. Accept both tasks with this gap recorded (as OD-12a did for pr-1026), or reject them?",
+    "recommendation": "Accept with the gap recorded in the adjudication and the T016 freeze packet. Grading reads only the oracle ids, which the reference passes 3/3; the leftover test cannot be gamed (tests are restored) and costs an agent at most wasted effort. Rejecting would also reject every future task whose fix touched a decision record, which OD-8(b) was designed to avoid.",
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "factual"
+  },
+  "recordedAt": "2026-12-14T23:10:17Z",
+  "executionAuthorization": false
+}

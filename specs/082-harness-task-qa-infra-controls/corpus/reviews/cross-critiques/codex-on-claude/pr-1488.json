@@ -1,0 +1,120 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1488",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1488.json",
+    "sha256": "70f059ca2ef8da75405002ae162da03791f0bff4290d2645dd8755bf6f3bb472"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1488.json",
+    "sha256": "1a84d1b1153261dcb8eed748681dbd3b212f0dc4dd834cae7c2c1fb0e4d9f731"
+  },
+  "claims": [
+    {
+      "claim": "The statement names check_profile_binding, depthSource, depth-source-mismatch, invalid-risk-rule and _check_mode; the floor-test bullet describes a test edit.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:9-14 names them; _task/tests.patch:23-35 changes the existing floor test to stub _check_mode."
+    },
+    {
+      "claim": "Naming those interfaces and reasons is a solution-leak concern.",
+      "classification": "policy",
+      "evidence": "The names and refusal reasons appear in _task/statement.md:9-14 and the tests, but no reference code is reproduced. rules.md permits required interface details and prohibits a long reference-solution line; the severity of the disclosure is a review judgment."
+    },
+    {
+      "claim": "The oracle has six fail-to-pass tests and 181 pass-to-pass tests; the six listed behaviors are tested.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1488.json lists those oracle IDs, and _task/tests.patch:9-14, 46-60, 77-110 contains the six corresponding tests. This confirms the recorded membership and assertions, not a fresh execution on the pinned host."
+    },
+    {
+      "claim": "The reference solution is correct on the oracle in Claude's run.",
+      "classification": "unverifiable",
+      "evidence": "The reported scratch-run results are not supplied independently, and no tests were executed in this read-only cross-review. The functional changes in _task/reference-solution.patch correspond to the assertions in _task/tests.patch."
+    },
+    {
+      "claim": "The statement and initial state make the task solvable, and C67 codes resolve at the initial commit.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:8-25 and _task/tests.patch give the failing cases; repo/agent_braid/harness_assurance_risk.py:70-74, 105-120, 146-161 and repo/agent_braid/harness_assurance_receipts.py:99-104, 328-342 provide relevant existing code. repo/specs/067-assurance-profiles/tasks.md:143 identifies C67-012 through C67-019 and describes C67-013."
+    },
+    {
+      "claim": "Each finding has positive and negative cases, supporting the pass judgment for exploitable weaknesses.",
+      "classification": "policy",
+      "evidence": "_task/tests.patch:46-55 and 90-110 contains positive and negative checks, and existing tests cover surrounding behavior. However, the examples are finite and the higher-depth receipt branch requires an exception other than depth-source-mismatch instead of a successful valid receipt; positive and negative examples alone do not rule out specialized solutions."
+    },
+    {
+      "claim": "The statement is generally clear but the floor-test bullet is an edit description and the wildcard fix is covered only by the umbrella behavior bullet.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:8-14 gives no descriptive wildcard behavior; line 25 names the failing wildcard test. _task/tests.patch:90-99 supplies concrete wildcard examples."
+    },
+    {
+      "claim": "The rights basis is the repository's own history with AGPL-3.0-only code and tests and CC-BY-SA-4.0 documentation, and the patches add no third-party material.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-1488.json records repository-history provenance and the rights basis; repo/LICENSE:9-28 and 62-63 state the license split. The additions in _task/tests.patch and _task/reference-solution.patch show no third-party material."
+    },
+    {
+      "claim": "Construction checks passed: this task's test patch touches test paths and its reference patch touches code paths, with no documentation, specifications or evidence narrative in either patch.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch changes three files under tests/; _task/reference-solution.patch changes three files under agent_braid/. Neither patch contains a documentation, specification or evidence file."
+    },
+    {
+      "claim": "Across several tasks, errors in a test's own frame are excluded from both oracle lists, contrary to the stated counting rule, and some tasks lose direct tests or whole pass-to-pass modules.",
+      "classification": "unverifiable",
+      "evidence": "rules.md says individual test-frame exceptions count, while whole-module import or setUp errors do not. Claude's observation concerns other tasks and execution results not supplied for this cross-review; the pr-1488 record alone does not establish the reported cross-task pattern."
+    },
+    {
+      "claim": "The statement's count of tests that pass now is the pass-to-pass count, not every test passing on the initial state.",
+      "classification": "unverifiable",
+      "evidence": "_task/statement.md:16 says 181 pass now, and _task/pr-1488.json records 181 pass-to-pass IDs. Whether additional tests pass initially but are excluded cannot be established from the record without independent per-test results."
+    },
+    {
+      "claim": "Each graded finding is named in the statement and pinned by its own fail-to-pass test, supporting acceptance.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:20-25 names all six fail-to-pass tests; the wildcard behavior is specified by the test name and body rather than a descriptive bullet. _task/tests.patch:52-55 also leaves a higher-depth receipt coverage gap. Under policy.md OD-13, an ungraded gap is descriptive and is not by itself a rejection reason."
+    },
+    {
+      "claim": "The patch added seven tests.",
+      "classification": "false",
+      "evidence": "_task/tests.patch adds six test methods: one artifact, two receipt and three risk tests. It also modifies one existing human-only floor test at lines 23-35."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported a possible cross-task oracle-classification problem: individual test-frame exceptions may have been omitted from both oracle lists. The earlier Codex review did not identify this; the broader claim remains unverified here."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The six recorded failing tests cover the principal functional changes, and the statement identifies each test and enough behavior to work from the initial state.",
+    "The wildcard behavior lacks a descriptive statement bullet, and the higher-depth receipt assertion permits an unrelated refusal. Those are real clarity and coverage limitations, but the supplied owner rulings do not make an ungraded gap alone a rejection reason."
+  ],
+  "readFiles": [
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "rules.md",
+    "policy.md",
+    "_task/pr-1488.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/agent_braid/harness_assurance.py",
+    "repo/agent_braid/harness_assurance_receipts.py",
+    "repo/agent_braid/harness_assurance_risk.py",
+    "repo/tests/test_harness_assurance_receipts.py",
+    "repo/LICENSE",
+    "repo/specs/067-assurance-profiles/tasks.md",
+    "repo/specs/067-assurance-profiles/review/codex-t011-20261121.md",
+    "repo/specs/067-assurance-profiles/review/codex-t011-20261121.schema.json",
+    "repo/specs/067-assurance-profiles/evidence/review/codex-t011-20261121.raw.json",
+    "repo/specs/067-assurance-profiles/evidence/review/codex-t011-20261121.json"
+  ],
+  "recordedAt": "2026-12-14T23:03:11Z",
+  "rawOutputSha256": "ebaf234091d40189889b4ad05a0cbeb45b199d5f7c10e004afe4260fc2a0097e",
+  "executionAuthorization": false
+}

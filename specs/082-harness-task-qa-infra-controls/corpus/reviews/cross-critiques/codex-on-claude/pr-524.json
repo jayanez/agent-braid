@@ -1,0 +1,170 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-524",
+  "critic": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "harness": "codex-cli 0.177.4 via npx, codex exec -s read-only --ephemeral, reasoning effort high, owner's Mac; run by the reconstructed tooling/critique.py"
+  },
+  "critiqued": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-524.json",
+    "sha256": "76cddf62b8a35e47571fd9b5776b1feaa773de37c8617b9fd0b81ba3401b63dc"
+  },
+  "ownReview": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-524.json",
+    "sha256": "b2a9818ca827d5f50527c32a6c64af30fd4c2a62cebfc02525128dde33d5af44"
+  },
+  "policy": {
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/policy.md",
+    "sha256": "5141d151d1d42b5c37a5e17575426ce29800b9303c82d14729a9c2c287dbf579"
+  },
+  "corpusCommit": "43b4be61600c6b421621fa482c4868e404ec02f0",
+  "claims": [
+    {
+      "claim": "The task is repository-history, repair, holdout, starts at the stated commit, and lists 12 fail-to-pass and 30 pass-to-pass tests; its recorded artifact hashes match.",
+      "classification": "verified-true",
+      "evidence": "_task/pr-524.json:5–16,20–21,23–68,70–71,94 records these facts. SHA-256 checks of the record and three artifacts matched _reviews/claude.json:7–31."
+    },
+    {
+      "claim": "The statement and addendum provide interface details without exposing the reference implementation.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:6–15 and _task/addendum.json:3–6 describe outcomes and interfaces; the implementation appears in _task/reference-solution.patch:9–44,98–124,138–172."
+    },
+    {
+      "claim": "tests.patch contains no code.",
+      "classification": "false",
+      "evidence": "_task/tests.patch:59–75 begins a new Python test module, and repo/tests/test_tracking_cancellations.py:16–42 contains executable test setup. The patch does not expose the production implementation in _task/reference-solution.patch:9–44."
+    },
+    {
+      "claim": "The patch supplies the T007 decision and tracking binding as OD-15 read fixtures.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:1–45 contains both data files; repo/tests/test_tracking_cancellations.py:104–112 reads the registered inventory. policy.md:107–123 explicitly identifies these pr-524 files as OD-15 fixtures."
+    },
+    {
+      "claim": "All 12 fail-to-pass tests failed initially and passed solved; all 30 pass-to-pass tests stayed passing, with three initial test-errors, no unlisted tests, successful grading and leak checks.",
+      "classification": "unverifiable",
+      "evidence": "_task/pr-524.json:23–68 lists the oracle, and _reviews/claude.json:67,73–75,98–101 reports the runs. The underlying run logs and grading trees are not in the supplied files; this cross-critique did not rerun them."
+    },
+    {
+      "claim": "Tests exercise decision validation, criterion binding, cancellation closure, planned and applied closure reason, reason-drift refusal, repair planning, and milestone scoping.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_tracking_cancellations.py:56–91,114–150,165–173 contains these assertions. The repair idempotence assertion checks a second plan after manually changing the issue state, at lines 136–142."
+    },
+    {
+      "claim": "The tests establish refusal specifically for a symlinked directory and verify the applied state-basis update.",
+      "classification": "false",
+      "evidence": "repo/tests/test_tracking_cancellations.py:94–102 uses an unrelated all-a hash for the symlinked-directory case, so hash validation alone can cause refusal. Lines 152–163 check surrounding body preservation but do not assert that the resulting state basis equals the desired basis."
+    },
+    {
+      "claim": "The reference solution changes one file and has nine hunks; the new-issue closure reason and source-mode counters are the two ungraded hunks, while each of the other seven is graded.",
+      "classification": "unverifiable",
+      "evidence": "_task/reference-solution.patch:1–5,128–134,176–184 confirms the one-file patch and identifies the two claimed changes. The precise ablation outcomes and failing-test counts are reported at _reviews/claude.json:77–79 but no ablation logs are supplied or reproduced here."
+    },
+    {
+      "claim": "The reference solution is minimal and correct, and the two ungraded hunks are harmless.",
+      "classification": "policy",
+      "evidence": "_task/reference-solution.patch:9–44,58–96,98–124,128–172 implements the central tracking behavior, but lines 59–66 bind only the first task line while task_text includes continuation lines. The weight of such limitations depends on the acceptance bar in policy.md:95–105."
+    },
+    {
+      "claim": "The visible tests and fixtures provide the necessary configuration and decision fields; the registered T007 task line matches its recorded hash.",
+      "classification": "verified-true",
+      "evidence": "repo/tests/test_tracking_cancellations.py:25–42,84–92 specifies the synthetic binding and fields; _task/tests.patch:10–13,23–32 supplies the registered data. The SHA-256 of the T007 line in repo/specs/045-local-forecasting-capabilities/tasks.md:35 matches the decision's taskLineSha256 in _task/tests.patch:30."
+    },
+    {
+      "claim": "The visible tests fix the semantics of update_state_basis.",
+      "classification": "false",
+      "evidence": "repo/tests/test_tracking_cancellations.py:152–163 requires an update_state_basis operation and preservation of surrounding content, but does not check the new basis text. _task/statement.md:15 names the operation without describing its body-update semantics."
+    },
+    {
+      "claim": "No way was found to pass by special-casing, because the tests use synthetic repositories, computed hashes, API bodies and refusals.",
+      "classification": "unverifiable",
+      "evidence": "The reported search is subjective. repo/tests/test_tracking_cancellations.py:20–42 uses one synthetic task identity and lines 104–108 use one registered cancellation, so those facts do not rule out fixture-specific implementations. Lines 127–150 do assert an API body and refusal before writes."
+    },
+    {
+      "claim": "The statement's scope and authority wording is terse and omits the nonempty reason, sourceReference, and task-line hash requirements, which are recoverable from the visible tests.",
+      "classification": "verified-true",
+      "evidence": "_task/statement.md:8–15 gives the terse wording; repo/tests/test_tracking_cancellations.py:25–31,84–92,114–124 supplies the fields and checks."
+    },
+    {
+      "claim": "The task is solvable and sufficiently clear despite the terse statement.",
+      "classification": "policy",
+      "evidence": "_task/statement.md:3–17 and repo/tests/test_tracking_cancellations.py:25–42,56–63,84–92 provide the behavior and examples. The adequacy of the remaining ambiguity is an evaluative judgment under policy.md:95–105."
+    },
+    {
+      "claim": "The repository's split licences permit benchmark use and no third-party material was added.",
+      "classification": "unverifiable",
+      "evidence": "repo/LICENSE:9–20,25–35,57–70 states the licence categories and attribution obligations; _task/pr-524.json:89 asserts the rights basis and absence of third-party material. The supplied files do not independently establish provenance of every included item or resolve whether the specs decision JSON is documentation or an executable fixture."
+    },
+    {
+      "claim": "Claude ran on macOS Python 3.13.11, saw no platform-only failure, and observed approximately 33 MB peak RSS.",
+      "classification": "unverifiable",
+      "evidence": "_reviews/claude.json:67,98–101 reports these observations; the underlying execution and resource logs are not supplied."
+    },
+    {
+      "claim": "The patch adds 12 tests.",
+      "classification": "verified-true",
+      "evidence": "_task/tests.patch:59–64 adds the test module, which contains 12 test methods in repo/tests/test_tracking_cancellations.py:56–173. One is pass-to-pass; the other 11 and the modified inventory test are listed as fail-to-pass in _task/pr-524.json:23–35,67."
+    },
+    {
+      "claim": "The task should be accepted.",
+      "classification": "policy",
+      "evidence": "The tests exercise central cancellation and closure behavior in repo/tests/test_tracking_cancellations.py:56–91,114–150. Their coverage gaps remain relevant, but policy.md:95–105 accepts tasks that discriminate central behavior and requires a with-gap label where appropriate."
+    }
+  ],
+  "codexReviewMissed": [
+    "Claude reported hunk ablation identifying the new-issue closed path as ungraded as well as the already-noted CLI counters; its exact ablation results were not independently reproduced here (_reviews/claude.json:77–79; _task/reference-solution.patch:128–134).",
+    "Claude identified the statement's vague authority wording and omitted nonempty reason and sourceReference requirements as a clarity concern (_reviews/claude.json:89–91; _task/statement.md:13; repo/tests/test_tracking_cancellations.py:84–92).",
+    "Claude reported initial and solved oracle runs, three initial test-errors, grading and leak-check results, and resource observations that the earlier Codex review did not run or report; those runtime claims remain unverified in this cross-critique (_reviews/claude.json:67,73–75,98–101; _reviews/codex.json:74)."
+  ],
+  "recommendedDisposition": "accept",
+  "reasons": [
+    "The oracle exercises the central distinction between cancellation and completion, including closure reason, validation, drift refusal and scoped planning.",
+    "Record with-gap for the ungraded new-issue closure path and CLI counters, the state-basis assertion gap, the symlinked-directory test's confounding hash, and the first-line-only criterion binding. OD-14 does not reject a task solely for such gaps.",
+    "The claimed execution and ablation results were not independently reproduced; the rights record also leaves the decision JSON's precise licence classification unclear."
+  ],
+  "readFiles": [
+    "rules.md",
+    "policy.md",
+    "_reviews/claude.json",
+    "_reviews/codex.json",
+    "_task/pr-524.json",
+    "_task/statement.md",
+    "_task/addendum.json",
+    "_task/tests.patch",
+    "_task/reference-solution.patch",
+    "repo/tests/test_tracking_cancellations.py",
+    "repo/tests/test_github_tracking.py",
+    "repo/LICENSE",
+    "repo/specs/045-local-forecasting-capabilities/tasks.md",
+    "repo/specs/045-local-forecasting-capabilities/evidence/t007-owner-disposition-2026-10-15.json"
+  ],
+  "ownerQuestion": null,
+  "recommendation": null,
+  "recordedAt": "2026-12-16T12:41:32Z",
+  "rawOutputSha256": "68afbbc62de907d7f521963bdea4a9ab60655e63b2147aaf34abfe8a4c088509",
+  "runEvidence": {
+    "startedAt": "2026-12-16T12:33:20Z",
+    "promptSha256": "de091b80aba4335ae7ea9d882c0f7e3e9871943f055c932c493049d01df24cc9",
+    "tree": {
+      "gitLeakCheck": {
+        "fixCommitAbsent": true,
+        "onlyMainRef": true,
+        "reachableIsAncestorsPlusSeed": true,
+        "noRemote": true,
+        "reachableCommits": 185
+      },
+      "seedCommit": "ab9b1ae92a9eb1ce0eaa4bb933db42593337e7b6",
+      "treeDigest": "f519938ae0fd84358f888b48645b1e1ba79728ec3462bf7c5a96b223af0a13e3"
+    },
+    "commandAudit": {
+      "commands": 15,
+      "flagged": []
+    },
+    "rawOutputKeptAt": "~/agent-braid-runs/082-t012-crit-20261216b/pr-524/ (outside the repository)"
+  },
+  "executionAuthorization": false
+}

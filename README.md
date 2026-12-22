@@ -421,6 +421,8 @@ shows the same lanes in depth.
   <img src="docs/assets/agent-braid-loom-viewer.png" alt="The Loom viewer dashboard in dark mode: a Now sentence (&quot;4 agents running across 4 sessions, 2 possible collisions across 3 plans, none observed&quot;), four KPI tiles, filter chips, the live loom with one thread per Claude Code session and its subagents on a real time axis, and the details rail">
 </p>
 
+Watch the same synthetic session in the [delegation overview](docs/assets/loom-delegation-replay.mp4) and the [timeline-only walkthrough](docs/assets/loom-timeline-replay.mp4). Both use the [bundled replay](examples/view/delegation.jsonl). Open a tool event to inspect its evidence.
+
 1. **Start it.** `agent-braid view serve` binds `127.0.0.1` only and prints a single-use link; `agent-braid view open` prints a new link for another browser without a restart.
 2. **Connect Claude Code.** `agent-braid view env --host claude --port <port>` prints observational hooks to merge into your user settings (it writes nothing). Each session and subagent becomes a thread on the live loom, with tool calls as beads and stated tool durations shown live only.
 3. **See plans.** The plugin's `analyze-work` reports appear as plan maps: operations in dependency order, with "may collide", "must wait" and "independent" pairs. No time is invented for a plan.

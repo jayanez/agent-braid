@@ -1,0 +1,249 @@
+{
+  "format": "braid-harness-task-cross-critique/v0.1-draft",
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T012",
+  "taskId": "pr-1397",
+  "critic": {
+    "name": "claude",
+    "label": "model",
+    "modelId": "claude-opus-5-5",
+    "modelVersion": "Claude Opus 5.5",
+    "harness": "Claude Code subagent (Claude Agent SDK)"
+  },
+  "critiqued": {
+    "name": "codex",
+    "label": "model",
+    "modelId": "gpt-6.1-terra",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/codex/pr-1397.json",
+    "sha256": "8aed1d7380ba0bbf26ae1698e3d02a7a4cd6f0793d28431e044aed9415275d7b",
+    "verdict": "reject",
+    "reasons": [
+      "REFERENCE_DEFECT: The reference solution raises TypeError for array or object system subtypes instead of reporting unknown-event-type.",
+      "ORACLE_GAP: The tests do not catch that violation of the stated interface."
+    ]
+  },
+  "ownReview": {
+    "name": "claude",
+    "path": "specs/082-harness-task-qa-infra-controls/corpus/reviews/claude/pr-1397.json",
+    "sha256": "25e77587514931220fe913cbbb2bbe04d3db90f4555ecec74d0fb25a50f6e170",
+    "verdict": "accept"
+  },
+  "blindHashesPredateThisCritique": true,
+  "method": "Read the Codex review, the Claude blind review, the task record (sha256 e8a5639e..., OD-27 rebuild at corpus 5cc65ae9), statement, statement addendum, tests.patch and reference-solution.patch, corpus/reviews/tooling/policy.md (OD-8 to OD-18 and the 2026-12-14/15 rulings), evidence/t008-build-report.json and evidence/t009-ablation.json (the OD-27 note says the patches and oracle are byte-identical to the earlier build, so its pr-1397 report and ablation apply). Scratch trees were built outside the repository the way the grader builds them (OD-12b): inventory.export of the initial-state commit, git apply of tests.patch, har_task_qa.task_history + git_seed(dissociate=True), har_task_qa.git_leak_check against the fix commit (passed in both trees), then the reference applied on the solved tree. The oracle module was run alone with har_task_qa.run_tests (python3.13, macOS 3.13.11, not the Linux 3.13.18 build host) and graded with har_task_qa.grade. Factual claims were checked by a throwaway reproduction that calls the test module's run() helper with init, one system event of a given subtype and result, on both trees, and by single-edit mutants of the solved tree graded the same way. Classification: verified-true (reproduced or confirmed), false (refuted), policy (facts agreed, weight depends on the acceptance bar, OD-14/OD-16), unverifiable (not checked to a standard of evidence). A Codex reason that bundles a fact and a verdict is split into two claims.",
+  "reproduction": {
+    "initialStateCommit": "e68f071e546a8e79c5ac7c25ffcbaa8a517ac8b6",
+    "gitLeakCheck": {
+      "initial": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      },
+      "solved": {
+        "fixCommitAbsent": true,
+        "noRemote": true,
+        "onlyMainRef": true,
+        "reachableCommits": 634,
+        "reachableIsAncestorsPlusSeed": true
+      }
+    },
+    "modulesRun": [
+      "test_harness_host_claude"
+    ],
+    "oracle": {
+      "failToPass": 2,
+      "passToPass": 45,
+      "mismatches": [],
+      "solvedGrade": "required-tests-passed",
+      "initialGrade": "required-tests-not-passing",
+      "initialFailToPassClasses": "assertion for both"
+    },
+    "collectedOutsideOracle": [],
+    "collectedOutsideOracleCount": 0,
+    "subtypeReproduction": [
+      {
+        "subtype": "['hook_started'] (list)",
+        "initial": "unobserved, transportErrors ['unknown-event-type']",
+        "solved": "TypeError: unhashable type: 'list' raised out of run_claude"
+      },
+      {
+        "subtype": "{'a': 1} (object)",
+        "initial": "unobserved, transportErrors ['unknown-event-type']",
+        "solved": "TypeError: unhashable type: 'dict' raised out of run_claude"
+      },
+      {
+        "subtype": "'hook_started'",
+        "initial": "unobserved, ['unknown-event-type']",
+        "solved": "completed, []"
+      },
+      {
+        "subtype": "7 (integer)",
+        "initial": "unobserved, ['unknown-event-type']",
+        "solved": "unobserved, ['unknown-event-type']"
+      }
+    ],
+    "mutants": [
+      {
+        "edit": "'hook_started' removed from _INFO_SYSTEM_SUBTYPES",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      },
+      {
+        "edit": "'hook_progress' removed from _INFO_SYSTEM_SUBTYPES",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      },
+      {
+        "edit": "'hook_response' removed from _INFO_SYSTEM_SUBTYPES",
+        "grade": "required-tests-not-passing",
+        "notPassing": 2,
+        "failing": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported",
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_do_not_mask_init_or_result_checks"
+        ]
+      },
+      {
+        "edit": "'task_summary' removed from _INFO_SYSTEM_SUBTYPES",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      },
+      {
+        "edit": "'thinking_tokens' removed from _INFO_SYSTEM_SUBTYPES",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      },
+      {
+        "edit": "'post_turn_summary' removed from _INFO_SYSTEM_SUBTYPES",
+        "grade": "required-tests-not-passing",
+        "notPassing": 1,
+        "failing": [
+          "test_harness_host_claude.ClaudeHostTests.test_non_init_system_events_are_ignored_and_never_exported"
+        ]
+      },
+      {
+        "edit": "branch widened to any str subtype starting with 'hook_', ending with '_summary' or equal to 'thinking_tokens'",
+        "grade": "required-tests-passed",
+        "notPassing": 0
+      },
+      {
+        "edit": "branch guarded with type(subtype) is str before the set membership (fail-closed variant)",
+        "grade": "required-tests-passed",
+        "notPassing": 0,
+        "note": "list and object subtypes then report unknown-event-type and the run is unobserved"
+      }
+    ],
+    "platform": "macOS, Python 3.13.11"
+  },
+  "constructionFacts": {
+    "source": "specs/082-harness-task-qa-infra-controls/evidence/t008-build-report.json and specs/082-harness-task-qa-infra-controls/evidence/t009-ablation.json",
+    "droppedPaths": [
+      "specs/048-harness-variant-laboratory/tasks.md"
+    ],
+    "failToPassOnlyInventory": [],
+    "statementAddendum": "1 line in corpus/statement-addenda.json (OD-27): the six informational subtypes, exact match, and that any other system subtype (missing, null or differently cased) remains unknown-event-type.",
+    "od27Rebuild": "rebuiltByBuild at corpus 5cc65ae9; statement changes only, oracle and patches byte-identical.",
+    "ablation": {
+      "hunks": 2,
+      "counts": {
+        "graded": 2,
+        "graded-by-import": 0,
+        "inapplicable": 0,
+        "run-error": 0,
+        "ungraded": 0
+      },
+      "ungradedFraction": 0.0,
+      "ungradedHunks": []
+    },
+    "ownerRuling": "OD-16 (2026-12-15) names this exact defect for pr-1397 (a list or object event subtype raises an uncaught TypeError instead of failing closed with unknown-event-type): keep the task, record the defect in the adjudication, fix develop separately, never edit the frozen reference; label with-gap: reference-defect."
+  },
+  "claims": [
+    {
+      "claim": "REFERENCE_DEFECT (fact): the reference raises TypeError for an array or object system subtype instead of reporting unknown-event-type.",
+      "classification": "verified-true",
+      "evidence": "Solved tree, agent_braid/harness_host_claude.py:405 'event.get(\"subtype\") in _INFO_SYSTEM_SUBTYPES' (frozenset): run((init(), {'type': 'system', 'subtype': [...]}, result())) raises TypeError unhashable type 'list' (and 'dict' for an object). On the initial tree the same streams end unobserved with unknown-event-type, so the fix regresses fail-closed handling."
+    },
+    {
+      "claim": "The exception is not caught by run_claude, and the statement requires any other system subtype to remain unknown-event-type.",
+      "classification": "verified-true",
+      "evidence": "harness_host_claude.py:524 calls _read_stream outside the try/except that wraps only the transport calls (lines 515-522); the TypeError reaches the caller in the reproduction. statement.md addendum: 'any other system subtype (or a missing, null or differently cased one) remains unknown-event-type'."
+    },
+    {
+      "claim": "REFERENCE_DEFECT (weight): reject.",
+      "classification": "policy",
+      "evidence": "OD-16 rules on this exact defect: pr-1397 is kept, the defect is recorded in the adjudication and fixed on develop separately, the frozen reference is not edited, and the task is labelled with-gap: reference-defect. The OD-27 addendum states the fail-closed rule more explicitly but does not change the defect or the reference; the ruling still covers it."
+    },
+    {
+      "claim": "ORACLE_GAP (fact): the tests do not catch the array or object subtype failure.",
+      "classification": "verified-true",
+      "evidence": "The reference passes all 47 oracle ids; the unknown-type control list at tests/test_harness_host_claude.py:446-448 has strings, None and missing subtype only. A fail-closed variant (type(subtype) is str guard) also passes, so the oracle neither requires nor forbids the defect."
+    },
+    {
+      "claim": "ORACLE_GAP (weight): reject.",
+      "classification": "policy",
+      "evidence": "The oracle discriminates the central behaviour: each of the six subtypes is required (six drop-one mutants fail), case, type and missing/null subtypes are guarded by the modified pass-to-pass test, and ignored events do not mask duplicate-init, duplicate-result, unknown-event-type or a missing init. An input class the reference mishandles and no test covers is the OD-16 reference-defect gap, accepted with a with-gap label under OD-14."
+    },
+    {
+      "claim": "oracleTestsStatedBehaviour (concern): the new tests cover the six subtypes together, non-export, duplicate checks and missing init; the unknown-type control covers strings, null and missing subtype, not array or object values.",
+      "classification": "verified-true",
+      "evidence": "tests.patch: test_non_init_system_events_are_ignored_and_never_exported (line 405) runs one stream with all six; test_non_init_system_events_do_not_mask_init_or_result_checks covers duplicate-init, duplicate-result, unknown-event-type and no init; the control list is lines 446-448."
+    },
+    {
+      "claim": "referenceSolutionMinimalAndCorrect (fail): the reference is not correct because of the TypeError on container subtypes.",
+      "classification": "policy",
+      "evidence": "Fact reproduced (claim 1). The reference is minimal: 2 hunks, both graded (t009 ablation, ungraded fraction 0.0). Whether the defect fails the task is decided by OD-16 (kept, with-gap: reference-defect)."
+    },
+    {
+      "claim": "exploitableTestWeaknesses (concern): presenting all six accepted subtypes in one fixed stream allows fixture-specific behaviour to pass.",
+      "classification": "policy",
+      "evidence": "No fixture-specific exploit was shown, and each subtype is individually required (drop-one mutants fail). A related, more concrete gap exists: a branch that accepts any str subtype starting with 'hook_', ending with '_summary' or equal to 'thinking_tokens' passes the oracle while violating 'exactly one of' (e.g. a 'hook_foo' subtype would be ignored). Fixed-input tests are a property of the corpus; under OD-14 this is a with-gap note, not grounds to reject."
+    },
+    {
+      "claim": "statementLeaksSolution, solvableFromStatementAndInitialState, statementClarity (pass): the statement and addendum give the subtype interface without code and suffice to solve the task.",
+      "classification": "verified-true",
+      "evidence": "statement.md: one commit item and one addendum line with the six exact subtypes and the unknown-event-type rule; _read_stream at the initial commit has the type/subtype dispatch; tests.patch holds tests only."
+    },
+    {
+      "claim": "Common observation: the oracle lists two fail-to-pass and 45 pass-to-pass tests, all in tests/test_harness_host_claude.py.",
+      "classification": "verified-true",
+      "evidence": "corpus/tasks/pr-1397.json oracle; reproduction: initial required-tests-not-passing (2 failing, assertion), solved required-tests-passed (47/47), nothing collected outside the oracle."
+    },
+    {
+      "claim": "Common observation: the reference adds one subtype set and one branch to _read_stream; its membership check fails on unhashable JSON subtype values.",
+      "classification": "verified-true",
+      "evidence": "reference-solution.patch: _INFO_SYSTEM_SUBTYPES frozenset and one elif branch; the TypeError reproduction above."
+    }
+  ],
+  "claudeReviewMissed": [
+    "Did not find the reference defect that OD-16 already records: a list or object system subtype raises an uncaught TypeError instead of unknown-event-type, a regression from the initial state; the blind review called the reference correct.",
+    "Claimed the exact subtype set is enforced; only removal of a member is caught. A pattern-based branch (hook_* / *_summary / thinking_tokens) that ignores unlisted subtypes passes the oracle."
+  ],
+  "recommendedDisposition": {
+    "decision": "accept",
+    "reasons": [
+      "Both Codex facts are reproduced: the reference raises TypeError for list or object subtypes, and no oracle test covers that input.",
+      "OD-16 rules on this exact defect: keep the task, record the defect, label it with-gap: reference-defect, fix develop separately; the oracle still discriminates the central behaviour (each of the six subtypes, case, type, masking of init and result checks).",
+      "Also record as part of the gap that a pattern-widened subtype check passes the oracle.",
+      "Policy disagreement with the Codex reject."
+    ],
+    "codexVerdict": "reject",
+    "agreesWithCodexVerdict": false,
+    "disagreementKind": "policy",
+    "ownerQuestion": null,
+    "recommendation": null
+  },
+  "recordedAt": "2026-12-16T14:52:00Z",
+  "executionAuthorization": false
+}
