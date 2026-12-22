@@ -70,8 +70,10 @@ to the `harness_cli.py` docstring. After it and before the first T021 authorizat
 version to alpha.10 and the two build comparisons of S080-D6 item 6 are made (one commit on two
 days; two commits with equal digests); after it, the
 inputs of the CLI source digest (S080-D6) are frozen except for the single change of an iteration.
-Publication waits for stage 1 of gate P-079 (S080-D6 item 2) and for every "before the tag" step of the T015 checklist;
-while one is missing, a pass ends in case H. S080-D7 gives the end state of every stop.
+S4 of S080-D5 is checked before the probe authorization exists. Publication waits for gate P-079
+(S080-D6 item 2) and for every "before the tag" step of the T015 checklist. The gate cannot hold
+under this delegation, so a pass ends in case H and case I cannot occur. S080-D7 gives the end state
+of every stop.
 
 ## Technical context
 

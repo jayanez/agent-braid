@@ -15,6 +15,13 @@ the owner, the founder or any person. This record runs nothing, ticks no task an
 `executionAuthorization` stays false. Where the two agents differed, the more conservative option is
 the one written here, as the delegation requires.
 
+Additions by the transcription, not yet confirmed by the tech lead agent: the correction of the
+supplementary Codex pass in S082-D2 ("Correction found at transcription") and the reading
+of condition (d) in S08x-D4 ("Transcription note"). The tech lead agent confirms or changes them, with
+a dated line in the decision, before the pull request that writes `evidence/t016-freeze.json` opens;
+until then that step does not start. The reviewer of this pull request is not the one who confirms
+them.
+
 Paths are relative to this spec folder unless they start with `docs/`, `schemas/`, `agent_braid/`,
 `tests/` or `specs/`. Line numbers were checked on 2026-12-22.
 
@@ -470,8 +477,8 @@ stand.
    - #1563: the T009 pre-seal sheet is a proposal; the subset-reporting gap; the REQ-011 wording
      conflict; reopen when SPEC-084 T007 is unblocked, or when a laboratory bridge is admitted after
      2027-01-14 with a new SPEC-065 qualification.
-6. #1555, #1556 and #1557, whose tasks are ticked, close through the scoped apply with the comments of
-   item 1 of S08x-D8.
+6. #1555, #1556 and #1557, whose tasks are ticked, close through the scoped apply of #37 in step 0 of the closure
+   order. The comments of item 1 of S08x-D8 are posted before that apply.
 7. The dated lines in `tasks.md` say "moved to Deferred with its issue #`<n>` open".
 
 T016 is not ticked to avoid the move. The HAR.4 description names both specs as moved, with each open
