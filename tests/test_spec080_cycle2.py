@@ -546,7 +546,8 @@ REFUSALS = [
     ("reading-date", c2.check_budget, reading("rate", date="2026-12-29")),
     ("reading-date", c2.check_budget, reading("rate", date="2026-12-26")),
     ("rate-reading-implausible", c2.check_budget, reading("rate", usdPerEur=11.0)),
-    ("price-reading-implausible", c2.check_budget, price(perMillionTokens={k: v / 1000 for k, v in PRICES.items()})),
+    ("price-reading-implausible", c2.check_budget, price(perMillionTokens={k: v / 1000 for k, v in PRICES.items()},
+                                                                       cacheWriteHigherTier=3.125 / 1000)),
     ("price-reading-implausible", c2.check_budget, price(perMillionTokens={**PRICES, "output": 0.5})),
     ("price-reading-implausible", c2.check_budget, price(perMillionTokens={**PRICES, "cacheWrite": 0.9})),
     ("price-reading-implausible", c2.check_budget, price(pFirstUsd=0.04)),  # 0.11 x 1.25 / 3.125 = 0.044
@@ -563,6 +564,7 @@ REFUSALS = [
     ("review-missing", c2.check_reviews, review("T020", independent=False)),
     ("review-open-findings", c2.check_reviews, review("T019", openConfirmedFindings=1)),
     ("review-stale", c2.check_reviews, review("pair", covers={"skill": "0" * 64, "cliSource": "0" * 64})),
+    ("review-stale", c2.check_reviews, review("readings", covers={})),
     ("review-stale", c2.check_reviews, review("readings", covers={"price": "0" * 64, "rate": "0" * 64, "retry": None})),
     ("credential-route", c2.check_routes, route("claude-code", credentialRoute="api-key")),
     ("credential-route", c2.check_routes, route("opencode", model="anthropic/claude-model")),

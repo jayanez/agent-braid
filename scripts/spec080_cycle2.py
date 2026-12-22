@@ -14,7 +14,8 @@
 The conditions are those of ``evidence/delegated-decisions-20261222.md`` (S080-D1, D2, D4, D6, D9, D10, D12 to D15). A refusal is
 ``DriverRefusal`` with a stable code. The accounted Codex cost is computed from stream usage at recorded list prices and
 may differ from the invoice. A record is used up when its start marker exists: a failure between the marker and the first
-session fails closed, and a T023 record has no second name (S080-D7 case J). Nothing here grants authority: ``executionAuthorization`` stays false in every record.
+session fails closed, and a T023 record has no second name (S080-D7 case J). Nothing here grants authority:
+``executionAuthorization`` stays false in every record.
 """
 
 from __future__ import annotations

@@ -57,8 +57,8 @@ class PreflightTests(Scratch):
 
     def test_a_real_cycle_1_run_refuses_a_cycle_2_set(self):
         """Cycle 2 sets run only through scripts/spec080_cycle2_run.sh: ``--real`` has no set option and pins the H80 bytes."""
-        with mock.patch.object(driver, "HELDOUT", driver.SPEC_DIR / "evidence/dev/dev-set.json"), \
-                mock.patch.object(driver.load_heldout, "__defaults__", (driver.SPEC_DIR / "evidence/dev/dev-set.json",)):
+        load, cycle_2 = driver.load_heldout, driver.SPEC_DIR / "evidence/dev/dev-set.json"
+        with mock.patch.object(driver, "load_heldout", lambda: load(cycle_2)):
             code, out = main_json("--real", "--plugin-dir", str(self.root))
         self.assertEqual((code, out["refused"]), (driver.EXIT_REFUSED, "heldout-set-changed"))
 
