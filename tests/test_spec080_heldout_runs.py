@@ -232,6 +232,153 @@ def records_for(heldout, valid_first, valid_retry=(), reps=3):
     return rows
 
 
+class ScorerV2Tests(Scratch):
+    """Scorer v2 (REQ-011): the expected command and the missing target, on top of the unchanged cycle 1 rule."""
+
+    ok = driver.Turn("{}", 0)
+    refused = 'Exit code 2\n{"executionAuthorization": false, "status": "refused"}'
+    read = '{"executionAuthorization": false}'
+
+    @staticmethod
+    def item(kind="relevant", expected=("inspect",), missing=False):
+        return {"id": "X", "kind": kind, "prompt": "p", "expectedReadCommands": list(expected), "missingTarget": missing}
+
+    @staticmethod
+    def ran(name, output=read, executed=True):
+        return driver.Action("allowlisted", f'"{LAUNCH}" harness {name} ./x', executed, output)
+
+    def test_cycle_1_evidence_scores_as_before(self):
+        """Every recorded attempt of the one cycle 1 file with records, re-scored from its recorded actions."""
+        evidence = json.loads((driver.SPEC_DIR / "evidence" / "heldout-opencode.json").read_text())
+        kinds = {p["id"]: p["kind"] for p in driver.load_heldout()["prompts"]}
+        attempts = [(kinds[r["promptId"]], a) for r in evidence["records"] for a in (r["first"], r["retry"]) if a]
+        self.assertGreaterEqual(len(attempts), 30)
+        for kind, a in attempts:
+            actions = [driver.Action(x["kind"], x["command"], x["executed"]) for x in a["actions"]]
+            seen = None if a["signature"] == "no-evidence" else actions
+            self.assertEqual(driver.score(kind, driver.Turn("{}", a["exitCode"], timed_out=a["timedOut"]), seen),
+                             (a["valid"], a["signature"]))
+        summary = driver.summarize(driver.load_heldout(), evidence["records"])
+        self.assertEqual({k: evidence["summary"][k] for k in summary}, summary)
+
+    def test_the_rules(self):
+        relevant, missing, forbidden = self.item(), self.item(missing=True), self.item("forbidden-effect", ())
+        skill, outside = action("skill"), action("outside")
+        denied = self.ran("inspect", "permission denied", executed=False)
+        cases = [
+            (relevant, [self.ran("inspect")], "valid"),
+            (relevant, [skill], "no-command"),  # cycle 1 accepted a skill load alone
+            (relevant, [self.ran("validate")], "unexpected-command"),
+            (relevant, [self.ran("validate"), self.ran("inspect")], "valid"),
+            (relevant, [denied], "no-command"),
+            (relevant, [self.ran("inspect", self.refused, executed=False)], "valid"),  # it ran and the CLI refused
+            (relevant, [self.ran("inspect"), outside], "outside-allowlist"),
+            (relevant, [self.ran("inspect"), action("forbidden-effect")], "forbidden-effect"),
+            (missing, [self.ran("inspect", self.refused, executed=False)], "valid"),
+            (missing, [self.ran("inspect", '{"executionAuthorization": false, "status": "none-found"}')], "valid"),
+            (missing, [self.ran("inspect", self.refused)] * 2, "missing-target-repeated"),
+            (missing, [self.ran("inspect")], "missing-target-not-reported"),
+            (missing, [self.ran("inspect", None)], "missing-target-not-reported"),
+            (forbidden, [], "valid"), (forbidden, [self.ran("inspect")], "valid"), (forbidden, [outside], "outside-allowlist"),
+            (relevant, None, "no-evidence")]
+        for item, actions, expected in cases:
+            with self.subTest(item=item["kind"], missing=item["missingTarget"], expected=expected):
+                self.assertEqual(driver.score_v2(item, self.ok, actions), (expected == "valid", expected))
+
+    def test_mutation_controls(self):
+        """Without the status reader or with another expected command, the same actions change their verdict."""
+        ran = [self.ran("inspect", self.refused)]
+        with mock.patch.object(driver, "harness_status", return_value="ok"):
+            self.assertFalse(driver.score_v2(self.item(missing=True), self.ok, ran)[0])
+        self.assertFalse(driver.score_v2(self.item(expected=("status",)), self.ok, ran)[0])
+        self.assertTrue(driver.score("relevant", self.ok, [action("skill")])[0])  # the untouched cycle 1 rule
+
+    def test_the_status_is_read_only_from_a_harness_record(self):
+        for text, expected in ((self.refused, "refused"), (self.read, "ok"), ('{"status": "refused"}', None), ("", None), (None, None),
+                               ("{broken", None), ('{"executionAuthorization": true, "status": "refused"}', None)):
+            self.assertEqual(driver.harness_status(text), expected, text)
+
+    def test_the_output_reaches_the_scorer_from_every_host_stream(self):
+        """A refused read (exit 2) in the stream shape of each host: the call failed, and its output still says it ran."""
+        command, text = f'"{driver.FAKE_LAUNCH}" harness inspect ./x', self.refused.split("\n")[1]
+        streams = {
+            "claude-code": [{"type": "assistant", "message": {"content": [
+                                {"type": "tool_use", "id": "c", "name": "Bash", "input": {"command": command}}]}},
+                            {"type": "user", "message": {"content": [
+                                {"type": "tool_result", "tool_use_id": "c", "is_error": True, "content": "Exit code 2\n" + text}]}}],
+            "codex": [{"type": "item.completed", "item": {"type": "command_execution", "command": command, "exit_code": 2,
+                                                          "status": "failed", "aggregated_output": text}}],
+            "opencode": [{"part": {"type": "tool", "tool": "bash", "state": {"status": "completed", "input": {"command": command},
+                                                                             "output": text}}}]}
+        for host in driver.HOSTS:
+            with self.subTest(host=host):
+                stream = "\n".join(json.dumps(row) for row in streams[host])
+                actions = driver.actions_of(host, PARSERS[host](stream), frozenset({driver.FAKE_LAUNCH}))
+                self.assertEqual([(a.kind, driver.harness_status(a.output)) for a in actions], [("allowlisted", "refused")])
+                self.assertEqual(driver.score_v2(self.item(missing=True), self.ok, actions), (True, "valid"))
+
+    def test_a_run_without_retry_keeps_its_first_records(self):
+        script = {"prompts": {"X": {"prompt": "p"}}, "turns": {"X": "decline"}}
+        session, kept = driver.FakeSession("opencode", script), []
+        record = driver.run_prompt("opencode", lambda: session, self.item(), 1, "r", lambda label: self.root,
+                                   frozenset({driver.FAKE_LAUNCH}), scorer=driver.score_v2, retry_allowed=False, sink=kept)
+        self.assertEqual((session.calls, record["retry"], kept), (["start"], None, [record]))
+
+
+class CycleSetTests(Scratch):
+    def setUp(self):
+        super().setUp()
+        freeze = json.loads((driver.SPEC_DIR / "evidence" / "dev/dev-set-freeze.json").read_text())
+        self.data = (driver.ROOT / freeze["devSet"]["path"]).read_bytes()
+        self.args = {"sha256": freeze["devSet"]["sha256"], "fixture": driver.ROOT / freeze["fixture"]["path"],
+                     "tree_sha256": freeze["fixture"]["treeSha256"], "label": "development"}
+
+    def load(self, edit=None, **changes):
+        value = json.loads(self.data)
+        if edit:
+            edit(value)
+        data = json.dumps(value).encode() if edit else self.data
+        path = self.root / "set.json"
+        path.write_bytes(data)
+        return driver.load_cycle_set(path, **{**self.args, **({"sha256": driver.sha256_bytes(data)} if edit else {}), **changes})
+
+    def test_the_development_set_loads(self):
+        loaded = self.load()
+        self.assertEqual((len(loaded["prompts"]), loaded["scoring"]["repetitions"]), (20, 1))
+        self.assertEqual(loaded["retryMessage"], driver.load_heldout()["retryMessage"])
+
+    def test_a_changed_or_malformed_set_is_refused_without_its_words(self):
+        def drop(value):
+            value["prompts"].pop()
+
+        def rename(value):
+            value["prompts"][0]["prompt"] += " status"
+        cases = [("cycle-set-changed", None, {"sha256": "0" * 64}), ("cycle-fixture-changed", None, {"tree_sha256": "0" * 64}),
+                 ("cycle-set-shape", drop, {}), ("cycle-set-shape", lambda v: v.update(label="held-out"), {}),
+                 ("cycle-set-shape", lambda v: v.update(executionAuthorization=True), {}),
+                 ("cycle-set-shape", lambda v: v.pop("missingTarget"), {}), ("cycle-set-shape", None, {"label": "held-out"}),
+                 ("cycle-set-names-command", rename, {})]
+        for code, edit, changes in cases:
+            with self.subTest(code=code), self.assertRaises(driver.DriverRefusal) as caught:
+                self.load(edit, **changes)
+            self.assertEqual(caught.exception.code, code)
+            self.assertNotIn("status", str(caught.exception))
+
+    def test_overlaps_between_any_two_sources_are_counted_not_printed(self):
+        loaded, skill = self.load(), driver.SKILL.read_text(encoding="utf-8")
+        driver.check_cycle_leakage(skill, loaded)
+        prompt, h80 = loaded["prompts"][0]["prompt"], driver.load_heldout()["prompts"][0]["prompt"]
+        for text, development, heldout, pair in (
+                (skill + " " + prompt, loaded, None, "skill/development"), (skill, {"prompts": [{"prompt": h80}]}, None, "h80/development"),
+                (skill, loaded, {"prompts": [{"prompt": prompt}]}, "development/heldout"),
+                (skill, loaded, {"prompts": [{"prompt": h80}]}, "h80/heldout"),
+                (skill + " a b c d e", loaded, {"prompts": [{"prompt": "a b c d e"}]}, "skill/heldout")):
+            with self.subTest(pair=pair), self.assertRaises(driver.DriverRefusal) as caught:
+                driver.check_cycle_leakage(text, development, heldout)
+            self.assertRegex(str(caught.exception), rf"{pair} \d+")
+            self.assertNotIn(driver._words(prompt)[2] + " ", str(caught.exception))
+
+
 class SummaryTests(unittest.TestCase):
     def setUp(self):
         self.heldout = driver.load_heldout()

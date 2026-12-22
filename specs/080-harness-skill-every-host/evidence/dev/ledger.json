@@ -1,0 +1,12 @@
+{
+ "schema": "spec080-cycle2-ledger/v1",
+ "note": "The accounted USD is computed from stream usage at list prices and may differ from the invoice.",
+ "readings": {
+  "price": null,
+  "rate": null,
+  "retry": null
+ },
+ "batches": [],
+ "authorSessions": [],
+ "executionAuthorization": false
+}
