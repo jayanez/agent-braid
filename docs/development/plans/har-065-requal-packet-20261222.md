@@ -74,8 +74,9 @@ is already stale, since it still gives the 2026-12-17 expiry.
 **Scope.** "Moves the hash" says whether the change voids an issuance by code. Five files are hashed into the
 environment (`harness_containment_macos.py`, `harness_lab.py`, `harness_host_claude.py`,
 `harness_transport_claude.py`, `harness_quota.py`). `harness_qualification_probes.py` enters through the probe
-catalog. Four more are pinned by bytes (`UNHASHED` in `harness_hosts_native.py`). The two `har_t009_*` scripts are
-frozen by policy only.
+catalog. Four more are pinned by bytes (`UNHASHED` in `harness_hosts_native.py`). The two `har_t009_*` scripts are in
+no hash the issuance binds. They are listed as inputs of the attempt in `evidence/t016.json`, and two SPEC-086 tests
+pin their bytes, so changing the launcher needs a dated update of those pins.
 
 | Item | Where | Moves the hash | Status |
 |---|---|---|---|
@@ -91,8 +92,9 @@ frozen by policy only.
 
 The four `pr-` rows come from
 [reference-fixes-20261216.json](../../../specs/082-harness-task-qa-infra-controls/evidence/reference-fixes-20261216.json),
-each reproduced there. That record calls `scripts/har_t009_attempt.py` a hash input. The code does not hash it, so the
-stated reason for deferring pr-1048 and pr-1069 does not hold. The deferral itself is still an owner decision. The
+each reproduced there. That record calls `scripts/har_t009_attempt.py` a hash input. It is a recorded input of the
+attempt, but not of the environment hash or the probe catalog, so changing it does not void the issuance by code, which
+was the stated reason for deferring pr-1048 and pr-1069. The deferral itself is still an owner decision. The
 pull request that changes a hashed file must also update the SPEC-092 boundary record that pins it.
 
 **Fix now or later.** Separate question for the owner (decided: now): fix pr-1048 and pr-1069 now, in their own pull request.
