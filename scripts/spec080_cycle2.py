@@ -1231,9 +1231,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def check_lab_dir(lab: Path) -> None:
-    """The start and cleanup markers count only in one place: the default directory, or one inside the launcher's work root."""
-    lab, work = Path(os.path.realpath(lab)), os.environ.get("SPEC080_WORK_ROOT")
-    if lab != Path(os.path.realpath(DEFAULT_LAB)) and not (work and lab.is_relative_to(os.path.realpath(work))):
+    """The start and cleanup markers count only in the default directory."""
+    if Path(os.path.realpath(lab)) != Path(os.path.realpath(DEFAULT_LAB)):
         refuse("lab-dir-not-default")
 
 

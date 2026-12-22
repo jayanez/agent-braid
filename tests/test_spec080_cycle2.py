@@ -689,20 +689,17 @@ class GateTests(Scratch):
         with mock.patch.object(c2, "marked", return_value=False):
             w.gate()
 
-    def test_only_the_default_lab_directory_or_one_in_the_work_root_is_used(self):
+    def test_only_the_default_lab_directory_is_used(self):
         w = self.world()
         w.authorize()
         args = c2.parse_args(["gate", "--authorization", str(w.repo / w.path), "--repository", str(w.repo), "--lab-dir", str(w.lab)])
-        with mock.patch.object(c2, "gate", return_value=w.gate()) as gate, mock.patch.dict(os.environ):
-            os.environ.pop("SPEC080_WORK_ROOT", None)
-            self.refused("lab-dir-not-default", c2.command, args)
-            os.environ["SPEC080_WORK_ROOT"] = str(w.repo)
+        with mock.patch.object(c2, "gate", return_value=w.gate()) as gate, \
+                mock.patch.dict(os.environ, {"SPEC080_WORK_ROOT": str(w.base)}):
             self.refused("lab-dir-not-default", c2.command, args)
             self.assertEqual(gate.call_count, 0)
-            os.environ["SPEC080_WORK_ROOT"] = str(w.base)
-            self.assertEqual(c2.command(args)[0], 0)
-            del os.environ["SPEC080_WORK_ROOT"]
             self.assertEqual(c2.command(c2.parse_args(["gate", "--authorization", "x"]))[0], 0)
+            with mock.patch.object(c2, "DEFAULT_LAB", w.lab):
+                self.assertEqual(c2.command(args)[0], 0)
             with mock.patch.object(c2, "check_lab_dir"):  # mutation control
                 self.assertEqual(c2.command(args)[0], 0)
 
