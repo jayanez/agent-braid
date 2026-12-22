@@ -77,6 +77,13 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
   outcome blocked (not infeasible); T004 not run (blocked by provider terms, `evidence/t004-outcome.json`);
   P2 to P5 not run. Closed under option (c) of `evidence/owner-decisions-20261202c.md`
   (`evidence/owner-decisions-20261213.md`). T004 stays unticked and reopens with the terms.
+  Correction 2026-12-22: T006 and T005 were never run; the 2026-12-13 record wrongly said passed and is
+  corrected. Open owner question: ADR 0045 point 4 records the substrate as infeasible when gate evidence
+  is missing, and the owner reading of 2026-12-02 (`owner-decisions-20261202d.md`, Limits) covers only a
+  gate blocked by provider terms. Whether the two unrun gates fall under that reading (outcome stays
+  blocked) or under point 4 (outcome infeasible) is for the owner. Until the owner answers, the outcome
+  recorded by the owner on 2026-12-13 stays as recorded, no feasible claim may be made, and a feasible
+  outcome needs T006, then T005, then T004 passed on then-current inputs.
 
 ## Phase P2 — adapter
 
