@@ -963,30 +963,66 @@ class ErrorDiagnosisTests(unittest.TestCase):
                                   exitCode=2),
                    backend_record("fixture", "process-accounting-failed", accountingErrno=1, accountingFlavor=4,
                                   exitCode=None, compileExit={"denied": 71, "allowed": "/Users/x"}),
-                   backend_record("launch", "other", exitCode="/Users/x", accountingErrno=10 ** 9,
+                   backend_record("launch", "launch-failed", exitCode="/Users/x", accountingErrno=10 ** 9,
                                   compileExit="text"),
-                   backend_record("launch", "bool-code", exitCode=True)]
+                   backend_record("launch", "supervisor-failed", exitCode=True)]
         self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=records)), [
             {"entry": "launch", "refused": "self-check-failed", "compileCheck": "exec-denied", "exitCode": 2,
              "compileExit": {"denied": 71, "allowed": 1}},
             {"entry": "fixture", "refused": "process-accounting-failed", "accountingErrno": 1,
              "accountingFlavor": 4, "compileExit": {"denied": 71}},
-            {"entry": "launch", "refused": "other"},
-            {"entry": "launch", "refused": "bool-code"}])
+            {"entry": "launch", "refused": "launch-failed"},
+            {"entry": "launch", "refused": "supervisor-failed"}])
 
     def test_malformed_or_foreign_evidence_is_dropped_not_printed(self):
         records = ["text", None, {"entry": "/Users/x", "refused": "has space"},
-                   {"entry": "launch", "refused": "ok-code", "preSessionCheck": [
+                   {"entry": "launch", "refused": "self-check-failed", "preSessionCheck": [
                        {"probe": "FS-01", "expected": "denied", "observed": "maybe"},
                        {"probe": "../x", "expected": "denied", "observed": "denied"}, "row",
                        {"probe": "NET-01", "expected": "denied", "observed": "allowed"}]}]
         self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=records)), [
-            {"entry": "launch", "refused": "ok-code", "preSessionCheck": [
+            {"refused": "unlisted-reason"},  # the refusal stays visible, its value does not
+            {"entry": "launch", "refused": "self-check-failed", "preSessionCheck": [
                 {"probe": "NET-01", "expected": "denied", "observed": "allowed"}]}])
         self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=mock.MagicMock())), [])
         self.assertEqual(har.refusal_evidence(SimpleNamespace()), [])
-        many = [backend_record(refused=f"reason-{i}") for i in range(30)]
+        many = [backend_record(exitCode=i) for i in range(30)]
         self.assertEqual(len(har.refusal_evidence(SimpleNamespace(run_evidence=many))), har.MAX_EVIDENCE)
+
+    def test_a_credential_shaped_value_is_never_printed_as_a_code(self):
+        # SPEC-082 pr-1048 (OD-32): letters, digits and hyphens are also the alphabet of a token
+        token = "sk-ant-oat01-Zq7RkT2mWv9XbN4c"
+        records = [backend_record(refused=token, compileCheck=token, preSessionCheck=[
+                       {"probe": token, "expected": "denied", "observed": "denied"}]),
+                   backend_record(token)]
+        evidence = har.refusal_evidence(SimpleNamespace(run_evidence=records))
+        self.assertEqual(evidence, [{"entry": "launch", "refused": "unlisted-reason"}, {"refused": "self-check-failed"}])
+        failure = self.failing_run(q.ProbeError(token), SimpleNamespace(close=lambda: None, run_evidence=records))
+        self.assertEqual(failure.reason, "ProbeError: unlisted-reason")
+        self.assertNotIn(token, json.dumps(failure.evidence))
+
+    def test_every_reason_the_lab_modules_raise_is_a_listed_code(self):
+        # A new reason must be added to REASON_CODES, or the launcher would print it as unlisted-reason.
+        raisers = {"LabError", "ProbeError", "ClaudeHostError", "_require", "_lstat", "_trusted_file"}
+
+        def literals(node):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                return {node.value}
+            return literals(node.body) | literals(node.orelse) if isinstance(node, ast.IfExp) else set()
+
+        raised = set()
+        for name in ("harness_lab", "harness_containment_macos", "harness_transport_claude", "harness_host_claude",
+                     "harness_qualification_probes"):
+            tree = ast.parse((Path(mac.__file__).parent / f"{name}.py").read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and getattr(node.func, "id", None) in raisers:
+                    raised |= set().union(*(literals(arg) for arg in node.args))
+                elif isinstance(node, ast.FunctionDef) and node.name in ("_require", "__init__"):
+                    raised |= {v for d in node.args.defaults for v in literals(d) if v.startswith("invalid-")}
+                elif isinstance(node, ast.FunctionDef) and node.name == "session_refusal":
+                    raised |= {v for n in ast.walk(node) if isinstance(n, ast.Return) for v in literals(n.value)}
+        self.assertGreater(len(raised), 80)
+        self.assertEqual(raised - har.REASON_CODES, set())
 
     def test_main_prints_the_scan_report_and_the_evidence_in_the_error_verdict(self):
         failure = har.AttemptFailed("ProbeError: secret-in-artifact", 1, f"{HOME}/out/t009-test",
@@ -1343,6 +1379,24 @@ class SelfCheckTests(unittest.TestCase):
         self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=[refused])), [
             {"entry": "fixture", "refused": "process-accounting-failed", "unrelatedProcesses": 3,
              "unreadableProcesses": 2}])
+
+    def test_a_noise_count_above_an_exit_code_is_printed(self):
+        # SPEC-082 pr-1069 (OD-32): the counts are not exit codes, so the exit-code bound must not drop them
+        noisy = {"exitCode": 0, "unrelatedProcesses": 1001, "unreadableProcesses": 25_000}
+        backend = FakeBackend(raises=lab.LabError("self-check-failed"))
+        ran = [backend_record("fixture", None, **noisy)]
+        report = self.run_check(backend, f4=lambda probe, be: backend.run_evidence.extend(ran) or "error")[1]
+        self.assertEqual(report["probeRuns"], [{"entry": "fixture"} | noisy])
+        refused = backend_record(**noisy | {"exitCode": 25_000})  # an exit code keeps its bound
+        self.assertEqual(har.refusal_evidence(SimpleNamespace(run_evidence=[refused])), [
+            {"entry": "launch", "refused": "self-check-failed", "unrelatedProcesses": 1001,
+             "unreadableProcesses": 25_000}])
+
+    def test_a_refusal_reason_outside_the_list_is_not_printed_by_the_self_check(self):
+        token = "sk-ant-oat01-Zq7RkT2mWv9XbN4c"
+        report = self.run_check(FakeBackend(raises=lab.LabError(token)))[1]
+        self.assertEqual(report["refusal"], "unlisted-reason")
+        self.assertNotIn(token, json.dumps(report))
 
     def test_a_refusal_before_the_compile_check_names_that_stage(self):
         report = self.run_check(FakeBackend(raises=lab.LabError("workspace-leftovers")))[1]
