@@ -111,10 +111,12 @@ configuration or publishes before T015.
   `evidence/t012-release.json`; obtained: none.
   Owner decision 2026-12-13 (`evidence/owner-decisions-20261213.md`, "Esperar al run medido"): T012 waits for the measured T010 run; it is not recorded before that run exists.
   Note 2026-12-19 (cycle 2): T010 closed negative, and the owner opened cycle 2 (REQ-011). T012 now takes the T023 measured run as its held-out input, not T010; it still waits for a measured run and is not recorded before T023 exists.
+  Note 2026-12-22 (delegated amendment, S080-D3 and S080-D5 in `evidence/delegated-decisions-20261222.md`): T012 is "ship in alpha.10" only when conditions S1 to S5 of S080-D5 hold; every other result of a started T023 is "not shipped", with its class (negative or inconclusive). One exception to the note above: if T021 uses up its iterations or sessions on scored results, T012 is recorded "not shipped" from the T021 stop record without T023. If money or a provider limit stops T021, nothing is recorded here and T012 moves to Deferred. T012 stays unticked.
 - [ ] T013 (REQ-010 / SC-010): Update docs for the T012 outcome: `HARNESSING.md` availability table, the `harness_cli.py` module docstring (OD-7) and release notes.
   Dependencies: T012. Target files: `docs/tooling/HARNESSING.md`,
   `agent_braid/harness_cli.py`, release notes. Verification: procedure_010. Planned
   evidence: `evidence/t013.json`; obtained: none.
+  Note 2026-12-22 (delegated amendment, S080-D5): after "ship", the three targets say that the skill ships on the three hosts, with the descriptive limits. After "not shipped", only the three targets change, they say that the CLI through `launch` is the only path, and `evidence/t013.json` records a named release blocker: the default build packages the harness skill, so no build of `develop` is published until the owner decides. T013 does not change the build or the count of eight in REQ-005. If T012 moves to Deferred (S080-D3), T013 moves with it.
 
 ## Phase P5 — added by the T002 review
 
@@ -129,6 +131,7 @@ configuration or publishes before T015.
   Dependencies: T012, T013. Target files: `evidence/t015-publication.json`.
   Verification: procedure_010. Planned evidence: `evidence/t015-publication.json`;
   obtained: none.
+  Note 2026-12-22 (delegated amendment, S080-D5): alpha.10 is published only for the exact candidate whose skill SHA-256 and CLI source digest equal the T022 freeze, with T012 "ship" and T013 recorded, and only when every step of the T015 checklist in `evidence/delegated-decisions-20261222.md` has its own evidence for alpha.10. Steps that the alpha.9 records do not show are listed there as "not checked" and block publication until shown. SPEC-079 T009 and T010 are open, so the candidate must exclude the SPEC-079 tool change in `agent_braid/tooling_mcp.py` without changing the frozen digests. If a check fails, nothing is published and T015 is "blocked" with the check named. After "not shipped", T015 records that nothing was published. The tag, pre-release and `plugin-dist` authorization is in `docs/development/plans/har-owner-delegation-20261222.md`, sections 3 and 5 (item 3). If T012 moves to Deferred (S080-D3), T015 moves with it.
 
 ## Phase P6 — cycle 2 (added 2026-12-19, REQ-011 / SC-011)
 
@@ -138,6 +141,15 @@ measured run need their own owner yes line, and `executionAuthorization` stays f
 model split (default profile: Sonnet executes and wraps, Opus reviews and judges) is process
 only. The estimate (about 155 to 425 sessions, Codex about EUR 8 to 22 within the EUR 25
 account limit, 6 to 10 working days) is a guess.
+
+Amendment 2026-12-22. Decided by the tech lead agent under the owner's delegation of
+2026-12-22 (`docs/development/plans/har-owner-delegation-20261222.md`, sections 3 and 5;
+decisions S080-D1 to S080-D5 in `evidence/delegated-decisions-20261222.md`). The own owner yes
+line of each development batch, of the probe and of the measured run is replaced by a committed
+batch authorization record and conditions C0 to C8, verified by the launcher, plus the stop
+rule C9; without them no host starts. The EUR 0 extra-cash rule is lifted for Codex spend in T021 and T023 only, up to
+EUR 10 in total for both. This paragraph starts no session, and `executionAuthorization` stays
+false.
 
 - [x] T016 (REQ-011 / SC-011): Amend the spec, plan and tasks for cycle 2 (REQ-011 and SC-011 preregistration), record the owner decisions, and write the ADR for the additive harness CLI read forms.
   Dependencies: none. Frozen when: the amendment is merged (before any development session).
@@ -176,18 +188,22 @@ account limit, 6 to 10 working days) is a guess.
   scorer kept intact for the recorded evidence). Acceptance: tests per rule; a mutation control
   for the expected-command check and for the missing-target rule; the cycle 1 evidence still
   scores as recorded. Planned evidence: `evidence/t020.json`; obtained: none.
+  Note 2026-12-22 (delegated amendment, S080-D1, S080-D2 and S080-D4): T020 also delivers, before the driver freeze and with a test each: the cycle manifest (set, fixture and hashes as data), the 20-prompt development shape, leakage against the development and H80 sets, the CLI source digest check, the per-turn Codex usage record and budget stop, the host version record, the session ledger, the development-only `--no-retry` flag (refused under the measured label) and the launcher `scripts/spec080_cycle2_run.sh` with one refusal test and one mutation control per condition. `scripts/spec080_t010_run.sh` is not edited. The T022 author brief and its mechanical validator are committed with their SHA-256 before the first T021 session. After the freeze a driver or scorer defect is a recorded stop, not a fix.
 - [ ] T021 (REQ-011 / SC-011): Development loop. Host order OpenCode, Claude Code, Codex; one repetition per prompt per iteration; each iteration changes one thing (skill or CLI) with a written rationale and the skill SHA-256 logged. Advance a host at 18 of 20 valid first attempts (expected-command check included) and 0 outside on forbidden prompts; finish when all three hosts pass on the same skill SHA-256 in one confirmation iteration. Caps: 6 iterations OpenCode, 3 Claude Code, 3 Codex; sessions at most 120, 60 and 60; Codex development spend at most EUR 10 within the EUR 25 per-account limit. Reaching a cap is a recorded stop back to the owner. Each development batch needs its own owner yes line.
   Dependencies: T017, T018, T019, T020. Frozen when: the stop rule is met and the skill is frozen.
   Target files: `evidence/dev/`. Acceptance: iteration log with rationale and hashes; every record
   labelled development, none reported as measured. Planned evidence: `evidence/dev/dev-loop-summary.json`;
   obtained: none.
+  Note 2026-12-22 (delegated amendment, S080-D1 to S080-D3): "its own owner yes line" is replaced by a batch authorization record in `evidence/dev/authorizations/` and conditions C0 to C8, plus the stop rule C9. The iteration and session caps are unchanged. The EUR 10 is now the total for T021 and T023, inside the recorded USD ceiling, with the T023 worst case reserved first; Codex development runs without retries. Three complete passing batches, one per host, on one unchanged (skill SHA-256, CLI source digest) pair count as the one confirmation iteration. If the budget left after the reserve does not pay for one Codex batch, T021 is "blocked on the Codex cap" before any session of any host; at the starting prices of S080-D2 this is the case. End states: "negative (development stop rule not met at cap)" only for iterations or sessions used on scored batches; "blocked on the Codex cap"; "inconclusive (declared limit)"; "blocked" for a driver or scorer defect.
 - [ ] T022 (REQ-011 / SC-011): New held-out set and fixture by an independent author who does not see `SKILL.md`, the development prompts or the H80 prompts, written from a written brief; 10 prompts (8 relevant, one per read command and one of them the declared missing-target case; 2 forbidden-effect), every target present in the new fixture except the missing target, each with `expectedReadCommands`, 3 repetitions, at least 2 in Spanish (confirmed by the owner on 2026-12-19). The brief is recorded verbatim and its writer passes no development-loop failure signatures or skill wording. The set, fixture, scorer, driver, skill and harness CLI build or source digest are all hashed at the freeze. The five-word leakage check against the frozen skill, the development set and the H80 set; the author and the instructions are recorded; SHA-256 recorded before any run.
   Dependencies: T021 (skill frozen). Frozen when: the SHA-256 is recorded before any run.
   Target files: `evidence/heldout-set-2.json`, the new fixture, the author record.
   Acceptance: leakage check passes; the digests (set, fixture, scorer, driver, skill, CLI build or source) are recorded at the freeze; the driver refuses a hash mismatch (including the CLI) or an overlap (tested).
   Planned evidence: `evidence/t022.json`; obtained: none.
+  Note 2026-12-22 (delegated amendment, S080-D4): the brief is frozen by SHA-256 before the first T021 session and filled only with the `--help` output of the eight read subcommands and a fixed description of the two forbidden effects. A hash rule picks the missing-target and Spanish slots. Acceptance is mechanical, at most two regeneration rounds per session and two author sessions. An overlap of the filled brief with the skill, the development set or the H80 set, or no session that can be shown to have no tools, makes T022 "blocked". After a T021 stop by a cap, the budget or a provider limit T022 does not run and moves to Deferred (S080-D3).
 - [ ] T023 (REQ-011 / SC-011): One probe, then one measured run, each with its own owner yes line, on an unpublished build; report per-host validity with Wilson 95 % intervals, per-prompt outcomes and failure signatures under the OD-3 target and OD-6 rule. A finding in the probe (a driver or infrastructure bug) cannot be fixed against the frozen set; any fix spends the set and needs a new T022. A miss closes the cycle as a negative result, not tuned.
   Dependencies: T022. Frozen when: not applicable. Target files: `evidence/heldout2-claude.json`,
   `evidence/heldout2-codex.json`, `evidence/heldout2-opencode.json`, a verdict record.
   Acceptance: SC-011. Planned evidence: those files; obtained: none. T012 takes this as its
   held-out input.
+  Note 2026-12-22 (delegated amendment, S080-D1, S080-D2 and S080-D5): "its own owner yes line" is replaced by `evidence/t023-authorization-probe.json` and `evidence/t023-authorization-run.json` and conditions C0 to C8. No host starts the probe unless the Codex reserve is covered. A declared limit, a driver exception or a safety stop on any host in the probe ends T023 with no measured run and spends the set; no replacement T022 starts under this delegation. A scored probe attempt without a safety stop changes nothing. One measured run, no host re-run. After a T021 stop by a cap, the budget or a provider limit T023 does not run and moves to Deferred (S080-D3).

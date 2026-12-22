@@ -57,6 +57,16 @@ registry. Cycle 2 repairs the surface and the skill and measures once on a new s
 - **Estimate (a guess, not a measurement).** About 155 to 425 sessions in total, Codex about
   EUR 8 to 22 within the EUR 25 limit, 6 to 10 working days of calendar.
 
+**Amendment 2026-12-22.** Decided by the tech lead agent under the owner's delegation of
+2026-12-22 ([decisions](evidence/delegated-decisions-20261222.md)). The owner yes lines named
+above are replaced by a batch authorization record and conditions that a new launcher,
+`scripts/spec080_cycle2_run.sh`, verifies. Codex spend is at most EUR 10 for T021 and T023
+together, with the T023 worst case reserved first; this takes the place of the EUR 10
+development cap and of the EUR 8 to 22 estimate. T020 delivers the driver, the ledger, the
+budget stop and the launcher, and freezes them before T021. The T022 author brief is frozen
+before the first T021 session. T012, T013 and T015 follow the release rule in the amendment of
+the same date in `spec.md`.
+
 ## Technical context
 
 - Language and runtime: Python 3.12 or later (`requires-python` in `pyproject.toml`)

@@ -3,7 +3,8 @@
 **Milestone:** HAR.3 — Braid Harness adaptation and integration.
 
 **Status:** draft. The first PR (#1515) was documentation only. A dated amendment of
-2026-12-19 adds REQ-011 (cycle 2) after the T010 miss.
+2026-12-19 adds REQ-011 (cycle 2) after the T010 miss. A dated amendment of 2026-12-22
+adds delegated start conditions and a release rule for cycle 2.
 Tasks T001 to T004 and T006 to T009 have obtained evidence (see `tasks.md`);
 nothing is packaged for release or published. It implements
 [ADR 0044](../../docs/adr/0044-harness-portability-tiers-skill-surface.md) (Accepted 2026-11-23),
@@ -273,6 +274,57 @@ cycle 1 (one model per host, one macOS arm64 machine), so a pass is descriptive.
 independent author is a separate model or person who has not seen the skill; this is not human
 review. Calendar, session and spend caps are in the owner-decisions record and in `tasks.md`
 (T021, T023); the cost estimate there is a guess.
+
+## Amendment 2026-12-22: delegated start conditions and release rule (T021, T023, T012, T013, T015)
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-22 (decision: Claude
+Fable 5.2; independent refutation: Claude Fable 5.2, separate session; transcription: Claude
+Opus 5.6). The authority is the
+[delegation record](../../docs/development/plans/har-owner-delegation-20261222.md), sections 3
+and 5; the decisions, their reasons and what the second agent changed are in
+[delegated-decisions-20261222.md](evidence/delegated-decisions-20261222.md) (S080-D1 to
+S080-D5). This is not an approval, a review or an answer of the owner. The amendment is written
+before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are unchanged.
+`executionAuthorization` stays `false`.
+
+- **Start of a batch (S080-D1).** The per-batch owner yes lines of T021 and T023 and the typed
+  terminal line are replaced by a committed batch authorization record and conditions C0 to C8,
+  which the launcher verifies, plus the stop rule C9; otherwise it refuses and no host starts. A T021 batch is one host
+  and one iteration of 20 sessions; T023 has two batches, the probe and the measured run. The
+  launcher can verify the delegation record's presence, hash and ancestry, not who wrote or
+  merged it.
+- **Confirmation (S080-D2).** Three complete passing batches, one per host, on one unchanged
+  (skill SHA-256, CLI source digest) pair count as the one confirmation iteration of T021. Any
+  change to the pair sends every host back.
+- **Spend (S080-D2).** The EUR 0 extra-cash rule is lifted for Codex spend in T021 and T023 only,
+  up to EUR 10 in total, inside a USD ceiling set from a recorded exchange-rate reading. The
+  worst case of T023, with retry turns priced separately, is reserved before the first T021
+  session. If the rest does not pay for one Codex batch, T021 is "blocked on the Codex cap"
+  before any session of any host.
+- **T021 without success (S080-D3).** If a host uses its iterations or sessions on scored
+  results, T012 is recorded "not shipped" from the T021 stop record, T013 and T015 follow, and
+  T022 and T023 do not run and move to Deferred. If money or a provider limit stops T021, that
+  is not a result, and T012, T013, T015, T022 and T023 move to Deferred. A driver or scorer
+  defect found after the T020 freeze is a recorded stop and is not fixed inside T021.
+- **Held-out author (S080-D4).** The brief is frozen by hash before the first T021 session, the
+  slots are picked by a published hash rule, acceptance is mechanical, and an overlap between the
+  brief and the skill or the earlier sets blocks T022 instead of prompting a rewording.
+- **Release rule (S080-D5).** For cycle 2, "REQ-008" in REQ-010 and OD-7 is read as "REQ-011".
+  T012 is "ship in alpha.10" only when conditions S1 to S5 hold; every other result of a started T023 is
+  "not shipped", with no partial ship per host. A declared limit, a driver exception or a safety stop
+  in the probe ends T023 with no measured run and spends the set. For the exact measured candidate
+  that meets the rule, the delegation record (section 5, item 3) gives the advance acceptance that
+  REQ-010 asks for and authorizes the alpha.10 tag, pre-release and `plugin-dist` push.
+- **Publication (S080-D5).** T015 follows the checklist in the decision record. A step without its
+  own evidence for alpha.10 blocks publication. While SPEC-079 T009 and T010 are open, the
+  alpha.10 candidate must exclude the SPEC-079 tool change.
+- **After "not shipped" (S080-D5).** The default build still packages the harness skill (REQ-005
+  is unchanged), so T013 records a release blocker: no build of `develop` is published until the
+  owner decides.
+
+The [validation plan](validation-plan.md) gains procedure_011 for SC-011, and it joins the exit
+criteria below. SC-011 has no obtained evidence. A cycle 2 stop recorded under S080-D3 or
+S080-D4 is not evidence for SC-011.
 
 ## Owner decisions
 
