@@ -589,8 +589,8 @@ class T007RecordTests(unittest.TestCase):
                 self.assertEqual(len(cited), 1, value)
                 evidence = json.loads((gates.EVIDENCE_DIR / cited[0]).read_text(encoding="utf-8"))
                 self.assertEqual(evidence["task"], gate)
-                if value.lower().startswith("passed"):
-                    self.assertEqual(evidence["status"], "passed", value)
+                self.assertTrue(value.startswith(("passed (", "not run: ")), value)
+                self.assertEqual(evidence["status"] == "passed", value.startswith("passed ("), value)
 
     def test_outcome_stays_blocked_and_authorizes_nothing(self):
         self.assertEqual((self.record["status"], self.record["outcome"]), ("blocked", "blocked"))
