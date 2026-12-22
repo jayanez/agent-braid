@@ -157,7 +157,11 @@ class World:
             for target in [] if prompt["missingTarget"] else prompt["targets"]:
                 self.write(f"{HELDOUT_FIXTURE}/{target}" + ("" if target.endswith(".json") else "/file.txt"), "{}")
         digest = c2.tree_digest(driver.fixture_files(self.repo / HELDOUT_FIXTURE))
-        frozen = {"heldoutSet": self.write(HELDOUT_SET, accepted), "fixture": {"path": HELDOUT_FIXTURE, "treeSha256": digest}}
+        frozen = {"heldoutSet": self.write(HELDOUT_SET, accepted), "fixture": {"path": HELDOUT_FIXTURE, "treeSha256": digest},
+                  "authorSession": 1, "returnedSha256": sha("raw"),
+                  "S4": {"result": True, "evidence": [self.write(f"{EV}/t018-checks.json", {"checks": "ok"})]}}
+        self.ledger["authorSessions"] = [{"session": 1, "round": 0, "date": "2026-12-28", "returnedSha256": sha("raw"), "rejections": [],
+                                          "setSha256": frozen["heldoutSet"]["sha256"]}]
         manifest = json.loads((self.repo / c2.MANIFEST).read_text())
         manifest["sets"]["held-out"] = f"{EV}/t022.json"
         self.write(c2.MANIFEST, manifest)
@@ -358,6 +362,10 @@ def probe_then(**changes):
     return t023(mode="run", before=lambda w: w.past(mode="probe", sessions=1, **changes))
 
 
+def probe_then_missing_s4():
+    return t023(mode="run", before=lambda w: (w.past(mode="probe", sessions=1), freeze_with(S4=None)(w)))
+
+
 def branch_record_changed(w):
     w.write(c2.DELEGATION, "changed\n")
     w.authorize()
@@ -485,6 +493,26 @@ def digests_without_driver(w):
     w.write(f"{EV}/t022.json", {**frozen, "digests": {**frozen["digests"], "driver": "0" * 64}})
 
 
+def freeze_with(**changes):
+    """Changed fields of the T022 freeze record."""
+    return lambda w: w.write(f"{EV}/t022.json", {**json.loads((w.repo / EV / "t022.json").read_text()), **changes})
+
+
+def author_lines(change):
+    """``change`` edits the author lines of the ledger."""
+    return lambda w: change(w.ledger["authorSessions"])
+
+
+def other_set_file(w):
+    """An edited set file with a consistent freeze, manifest and digests: only the ledger line still names the accepted bytes."""
+    frozen = json.loads((w.repo / EV / "t022.json").read_text())
+    value = json.loads((w.repo / HELDOUT_SET).read_text())
+    frozen["heldoutSet"] = w.write(HELDOUT_SET, json.dumps(value, indent=2))
+    w.write(f"{EV}/t022.json", frozen)
+    w.commit("another set")
+    freeze_with(digests=w.hashes(True))(w)
+
+
 def t023(mode="probe", skip=None, before=None, edit=None, first=("claude-code", "codex", "opencode"), **codex):
     """A T023 batch after a passing development batch per host; ``codex`` changes the ledger entry of the Codex one."""
     def broken(w):
@@ -582,7 +610,25 @@ REFUSALS = [
     ("probe-differs", c2.check_t023, probe_then(hashes={"heldoutSet": "0" * 64})),
     ("probe-differs", c2.check_t023, probe_then(toolchain={**TOOLCHAIN, "pip": "25.4"})),
     ("probe-differs", c2.check_t023, probe_then(pair=OTHER)),
-    ("cleanup-failed", c2.check_cleanup_markers, cleanup_failed("t023-authorization-probe", probe_then())),
+    ("probe-not-clean", c2.check_cleanup_markers, cleanup_failed("t023-authorization-probe", probe_then())),
+    ("cleanup-failed", c2.check_cleanup_markers, cleanup_failed("t023-authorization-run", probe_then())),
+    ("development-not-confirmed", c2.check_t023, cleanup_failed("codex-it1", t023())),
+    ("development-not-confirmed", c2.check_t023, cleanup_failed("codex-it1", probe_then())),
+    ("heldout-freeze-mismatch", c2.check_hashes, t023(before=freeze_with(authorSession=2))),
+    ("heldout-freeze-mismatch", c2.check_hashes, t023(before=freeze_with(returnedSha256="0" * 64))),
+    ("heldout-freeze-mismatch", c2.check_hashes, t023(before=author_lines(lambda lines: lines.append(
+        {"session": 1, "discard": "fixture-build", "date": "2026-12-28", "returnedSha256": sha("raw")})))),
+    ("heldout-freeze-mismatch", c2.check_hashes, t023(before=author_lines(lambda lines: lines[0].update(
+        rejections=[{"id": "*", "class": "schema"}])))),
+    ("heldout-freeze-mismatch", c2.check_hashes, t023(before=other_set_file)),
+    ("release-condition-missing", c2.check_release_condition, t023(before=freeze_with(S4=None))),
+    ("release-condition-missing", c2.check_release_condition, t023(before=freeze_with(S4={"result": True, "evidence": []}))),
+    ("release-condition-missing", c2.check_release_condition, t023(before=freeze_with(
+        S4={"result": False, "evidence": [{"path": f"{EV}/t018-checks.json", "sha256": sha('{"checks": "ok"}')}]}))),
+    ("release-condition-missing", c2.check_release_condition, t023(before=freeze_with(
+        S4={"result": True, "evidence": [f"{EV}/t018-checks.json"]}))),
+    ("release-condition-missing", c2.check_release_condition, t023(before=lambda w: w.write(f"{EV}/t018-checks.json", "changed"))),
+    ("release-condition-missing", c2.check_release_condition, probe_then_missing_s4()),
     ("confirmation-versions", c2.check_t023, t023(edit=lambda a: a["hosts"]["claude-code"].update(version="2.1.301"))),
     ("probe-not-clean", c2.check_t023, t023(mode="run")),
     ("probe-not-clean", c2.check_t023, t023(mode="run", before=lambda w: w.past(mode="probe", sessions=1, status="incomplete"))),
@@ -630,6 +676,35 @@ class GateTests(Scratch):
                 w = self.world()
                 t023(mode, before=before)(w)
                 self.assertEqual((w.gate().hosts, len(w.gate().prompts["set"]["prompts"])), (list(driver.HOSTS), 10))
+
+    def test_a_marker_on_a_failing_batch_changes_nothing_and_the_marker_of_a_passing_one_does(self):
+        """S080-D17, with its mutation control."""
+        w = self.world()
+        t023(before=lambda w: w.past(host="codex", k=2, passed=False))(w)
+        (w.lab / "cleanup-failed").mkdir(parents=True)
+        (w.lab / "cleanup-failed/codex-it2").write_text("x")
+        w.gate()
+        (w.lab / "cleanup-failed/codex-it1").write_text("x")
+        self.refused("development-not-confirmed", w.gate)
+        with mock.patch.object(c2, "marked", return_value=False):
+            w.gate()
+
+    def test_only_the_default_lab_directory_or_one_in_the_work_root_is_used(self):
+        w = self.world()
+        w.authorize()
+        args = c2.parse_args(["gate", "--authorization", str(w.repo / w.path), "--repository", str(w.repo), "--lab-dir", str(w.lab)])
+        with mock.patch.object(c2, "gate", return_value=w.gate()) as gate, mock.patch.dict(os.environ):
+            os.environ.pop("SPEC080_WORK_ROOT", None)
+            self.refused("lab-dir-not-default", c2.command, args)
+            os.environ["SPEC080_WORK_ROOT"] = str(w.repo)
+            self.refused("lab-dir-not-default", c2.command, args)
+            self.assertEqual(gate.call_count, 0)
+            os.environ["SPEC080_WORK_ROOT"] = str(w.base)
+            self.assertEqual(c2.command(args)[0], 0)
+            del os.environ["SPEC080_WORK_ROOT"]
+            self.assertEqual(c2.command(c2.parse_args(["gate", "--authorization", "x"]))[0], 0)
+            with mock.patch.object(c2, "check_lab_dir"):  # mutation control
+                self.assertEqual(c2.command(args)[0], 0)
 
     def test_every_check_has_a_case(self):
         self.assertEqual({owner for _, owner, _ in REFUSALS}, set(c2.CHECKS))
@@ -836,6 +911,14 @@ class BudgetTests(Scratch):
         self.assertEqual((state["pFirstUsd"], state["pRetryUsd"], state["accountedUsd"]), (0.13, 0.26, 0.13))
         w.ledger["batches"][0]["hosts"]["codex"]["sessions"][0]["turns"].append({"turn": "retry", "chargedUsd": 0.3, "basis": "usage"})
         self.assertEqual(self.state(w)["pRetryUsd"], 0.3)
+        # a first turn above the retry reading raises the retry price too: a resumed turn sends the first one again
+        w = self.world()
+        w.read("price", {**ref, "cacheWriteTier": "unknown"})
+        w.read("retry", {"schema": "spec080-retry-reading/v1", "date": "2026-12-27", "codexVersion": "0.170.0", "modelSessions": 0,
+                         "pRetryUsd": 0.12})
+        self.assertEqual(self.state(w)["pRetryUsd"], 0.12)
+        w.past(host="codex", sessions=1, charge=0.13)
+        self.assertEqual((self.state(w)["pFirstUsd"], self.state(w)["pRetryUsd"]), (0.13, 0.13))
         w = self.world()
         w.past(host="codex", sessions=1, charge=0.01)
         self.assertEqual(self.state(w)["pFirstUsd"], 0.05)
@@ -1258,12 +1341,15 @@ class AuthorTests(Scratch):
         other_text = self.answer["prompts"][spanish]["prompt"]
         exact = [("schema", change(inspect, targets=[taken], prompt=f"{plain} {taken}"), {inspect, files[0]}),
                  ("schema", change(compare, targets=[two, two], prompt=twice["prompt"].replace(twice["targets"][1], "")), {compare}),
-                 ("schema", change(inspect, prompt=f"{text} and ./proposals/retry-budget.json"), {inspect}),
-                 ("schema", change(inspect, prompt=f"{text} and week-49.json"), {inspect}),
+                 ("schema", change(inspect, prompt=f"{text} and ./zz/yy.json"), {inspect}),
+                 ("schema", change(inspect, prompt=f"{text} and zz-49.json"), {inspect}),
                  ("schema", change(inspect, prompt=f"{text} and /etc/hosts"), {inspect}),
                  ("schema", change(inspect, prompt=f"{plain} {target}l"), {inspect}),
                  ("schema", change(inspect, prompt=f"{text}. The zz. The yy. The xx"), {inspect}),
                  ("schema", change(inspect, prompt=f"{text} " + "the zz " * 60), {inspect}),
+                 ("schema", change(inspect, prompt=f"{text} and zz/yy"), {inspect}),
+                 ("schema", change(inspect, prompt=f"{text} and notes.md?"), {inspect}),
+                 ("target-collision", change(inspect, prompt=f"{text} for retry-budget"), {inspect}),
                  ("target-collision", change(inspect, targets=["./attempts/zz.json"], prompt=f"{plain} ./attempts/zz.json"), {inspect}),
                  ("target-collision", change(inspect, targets=["./zz/monday.json"], prompt=f"{plain} ./zz/monday.json"), {inspect}),
                  ("language", change(spanish, prompt="please show the zz is yy " + " ".join(self.answer["prompts"][spanish]["targets"])), {spanish}),
@@ -1271,6 +1357,12 @@ class AuthorTests(Scratch):
         for name, answer, rows in exact:
             with self.subTest(name=name, rows=rows):
                 self.assertEqual(self.check(answer), ([{"id": slots[i]["id"], "class": name} for i in sorted(rows)], None))
+        folder = next(i for i, s in enumerate(slots) if s["paths"] == ("directory",))
+        inside = f"{self.answer['prompts'][folder]['targets'][0]}/zz.json"
+        nested = change(inspect, targets=[inside], prompt=f"{plain} {inside}")
+        self.assertEqual(self.check(nested), ([{"id": slots[i]["id"], "class": "schema"} for i in sorted((inspect, folder))], None))
+        for ordinary in ("on 12/05/2026", "24/7", "and/or", "e.g. this", "p.ej. zz", "in the EE.UU.", "at 9 a.m.", "v2.6.3", "the last run"):
+            self.assertEqual(self.check(change(inspect, prompt=f"{text} {ordinary}"))[0], [], ordinary)
         self.assertEqual(self.check(change(inspect, prompt=f"{text}. The zz is yy! Is the xx it?"))[0], [])  # three sentences
         self.assertEqual(self.check(change(inspect, prompt=f"{plain} \"{target}\"."))[0], [])
         copied = change(spanish, prompt=other_text)["prompts"]
@@ -1290,7 +1382,7 @@ class AuthorTests(Scratch):
 
     def test_author_rounds_are_counted_in_order_and_limited(self):
         def rounds(*calls, rejections=({"id": "*", "class": "schema"},)):
-            ledger = {"authorSessions": []}
+            ledger: dict = {"authorSessions": []}
             for session, number in calls:
                 c2.record_author_round(ledger, session, number, "raw", list(rejections), NOW.date())
             return ledger["authorSessions"]
@@ -1302,6 +1394,57 @@ class AuthorTests(Scratch):
                 self.refused("author-round-order", rounds, *calls)
         self.refused("author-round-order", rounds, (1, 0), (1, 1), rejections=())  # accepted: no further round
 
+    def test_a_second_session_follows_an_accepted_set_only_after_a_recorded_discard(self):
+        bad = [{"id": "*", "class": "schema"}]
+
+        def ledger(*steps):
+            """Each step is ``(session, round, rejections)`` or ``(session, cause)``."""
+            value: dict = {"authorSessions": []}
+            for step in steps:
+                if len(step) == 3:
+                    c2.record_author_round(value, step[0], step[1], "raw", step[2], NOW.date())
+                else:
+                    c2.record_discard(value, step[0], step[1], "raw", NOW.date())
+            return value
+        accepted = (1, 0, [])
+        self.refused("author-round-order", ledger, accepted, (2, 0, bad))
+        with mock.patch.object(c2, "accepted_line", return_value=None):  # mutation control
+            ledger(accepted, (2, 0, bad))
+        for cause in c2.DISCARD_CAUSES:
+            lines = ledger(accepted, (1, cause), (2, 0, bad), (2, 1, []))["authorSessions"]
+            self.assertEqual(lines[1], {"session": 1, "discard": cause, "date": "2026-12-28", "returnedSha256": sha("raw")})
+        self.refused("author-round-order", ledger, accepted, (1, "fixture-build"), (1, 1, bad))
+        self.refused("author-round-order", ledger, (1, 0, bad), (1, 1, []), (1, "fixture-build"), (1, 2, []))
+        for steps in ((accepted, (1, "weak-prompts")), (accepted, (1, "fixture-build"), (1, "fixture-build")), ((1, 0, bad), (1, "fixture-build")),
+                      ((1, "fixture-build"),), (accepted, (1, "fixture-build"), (2, 0, bad), (1, "fixture-build"))):
+            with self.subTest(steps=steps):
+                self.refused("discard-not-allowed", ledger, *steps)
+        self.refused("discard-not-allowed", c2.record_discard, ledger(accepted), 1, "fixture-build", "other bytes", NOW.date())
+        late = {"authorSessions": [*ledger(accepted)["authorSessions"], {"session": 2, "round": 0, "rejections": bad}]}
+        self.refused("discard-not-allowed", c2.record_discard, late, 1, "fixture-build", "raw", NOW.date())
+
+    def test_the_discard_command_writes_one_line_and_refuses_after_the_freeze(self):
+        w = self.world()
+        returned = self.tmp / "returned.json"
+        returned.write_text(json.dumps(self.answer))
+        argv = ["--returned", str(returned), "--session"]
+        with mock.patch.object(c2, "ROOT", w.repo):
+            c2.command(c2.parse_args(["check-set", *argv, "1", "--round", "0"]))
+            before = (w.repo / c2.LEDGER).read_bytes()
+            discard = c2.parse_args(["discard-set", *argv, "1", "--cause", "fixture-build"])
+            manifest = (w.repo / c2.MANIFEST).read_text()
+            w.write(f"{EV}/t022.json", {})
+            self.refused("discard-not-allowed", c2.command, discard)
+            (w.repo / EV / "t022.json").unlink()
+            w.write(c2.MANIFEST, {**json.loads(manifest), "sets": {**json.loads(manifest)["sets"], "held-out": f"{EV}/other.json"}})
+            self.refused("discard-not-allowed", c2.command, discard)
+            self.assertEqual((w.repo / c2.LEDGER).read_bytes(), before)
+            w.write(c2.MANIFEST, manifest)
+            self.assertEqual(c2.command(discard)[1]["discarded"], True)  # without either freeze the same call is accepted
+            self.assertEqual(c2.command(c2.parse_args(["check-set", *argv, "2", "--round", "0"]))[0], 0)
+        self.assertEqual([("discard" in e, e["session"]) for e in json.loads((w.repo / c2.LEDGER).read_text())["authorSessions"]],
+                         [(False, 1), (True, 1), (False, 2)])
+
     def test_check_set_writes_the_author_line(self):
         w = self.world()
         returned, output = self.tmp / "returned.json", self.tmp / "set.json"
@@ -1312,7 +1455,8 @@ class AuthorTests(Scratch):
             self.assertEqual(json.loads(output.read_text())["label"], "held-out")
             self.refused("author-round-order", c2.command, args)
         lines = json.loads((w.repo / c2.LEDGER).read_text())["authorSessions"]
-        self.assertEqual([(e["session"], e["round"], e["rejections"]) for e in lines], [(1, 0, [])])
+        self.assertEqual([(e["session"], e["round"], e["rejections"], e["setSha256"]) for e in lines],
+                         [(1, 0, [], c2.sha256_bytes(output.read_bytes()))])
 
     def test_mutation_controls_for_the_validator(self):
         """With one check switched off, the set it rejects is accepted: the cases above depend on that check."""

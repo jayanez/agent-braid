@@ -10,8 +10,9 @@
     python -m scripts.spec080_cycle2 digests                                  # the C2 hashes of HEAD, for a new record
     python -m scripts.spec080_cycle2 brief --output <file>                    # T022: the filled author brief
     python -m scripts.spec080_cycle2 check-set --returned <file> --session N --round N   # T022: mechanical acceptance
+    python -m scripts.spec080_cycle2 discard-set --returned <file> --session N --cause <cause>  # T022: before a second session
 
-The conditions are those of ``evidence/delegated-decisions-20261222.md`` (S080-D1, D2, D4, D6, D9, D10, D12 to D15). A refusal is
+The conditions are those of ``evidence/delegated-decisions-20261222.md`` (S080-D1, D2, D4, D6, D9, D10, D12 to D19). A refusal is
 ``DriverRefusal`` with a stable code. The accounted Codex cost is computed from stream usage at recorded list prices and
 may differ from the invoice. A record is used up when its start marker exists: a failure between the marker and the first
 session fails closed, and a T023 record has no second name (S080-D7 case J). Nothing here grants authority:
@@ -42,6 +43,7 @@ from scripts.spec080_dev_fixture import tree_digest
 from scripts.spec080_heldout_runs import DriverRefusal, sha256_bytes
 
 ROOT = driver.ROOT
+DEFAULT_LAB = Path.home() / ".agent-braid-lab/spec080-cycle2"
 SPEC = "specs/080-harness-skill-every-host"
 EVIDENCE = f"{SPEC}/evidence"
 DELEGATION = "docs/development/plans/har-owner-delegation-20261222.md"
@@ -387,6 +389,11 @@ def check_hashes(b: Batch) -> None:
         frozen = b.sets["held-out"]["freeze"].get("digests") or {}
         if any(frozen.get(name) != value for name, value in b.hashes.items()):
             refuse("heldout-freeze-mismatch")
+        freeze, lines = b.sets["held-out"]["freeze"], b.ledger.get("authorSessions") or []  # S080-D19
+        line = accepted_line(lines, freeze.get("authorSession"))
+        if (line is None or discarded(lines, freeze["authorSession"]) or line["returnedSha256"] != freeze.get("returnedSha256")
+                or line.get("setSha256") != b.hashes["heldoutSet"]):
+            refuse("heldout-freeze-mismatch", "the frozen set is not the accepted, undiscarded answer of its author session")
 
 
 def check_overlap(b: Batch) -> None:
@@ -571,15 +578,35 @@ def check_freeze_unchanged(b: Batch) -> None:
 
 
 def check_cleanup_markers(b: Batch) -> None:
-    """S080-D12: the launcher leaves a marker when it could not clean up after a batch; exit 6 happens after Python ended."""
-    for stem in [b.stem] + (["t023-authorization-probe"] if b.mode == "run" else []):
-        if (b.lab / "cleanup-failed" / stem).exists():
-            refuse("cleanup-failed", stem)
+    """S080-D12, S080-D18: a marker of the batch's own record stops that record; the probe's marker stops the measured run."""
+    if (b.lab / "cleanup-failed" / b.stem).exists():
+        refuse("cleanup-failed", b.stem)
+    if b.mode == "run" and (b.lab / "cleanup-failed" / "t023-authorization-probe").exists():
+        refuse("probe-not-clean", "the launcher could not clean up after the probe")
 
 
 def ended_clean(entry: dict) -> bool:
     """S080-D12: an exit that was never reached is null and counts as not 0."""
     return batch_status(entry) == "complete" and entry["exit"] == 0 and entry["teardownClean"] is True
+
+
+def marked(b: Batch, entry: dict) -> bool:
+    """S080-D17: the launcher could not clean up after this batch; exit 6 comes after the ledger is closed."""
+    return (b.lab / "cleanup-failed" / Path(entry["authorization"]["path"]).stem).exists()
+
+
+def check_release_condition(b: Batch) -> None:
+    """S4 of S080-D5 is checked before the probe: the T022 freeze records it as true, with the committed files it rests on."""
+    if b.mode == "dev":
+        return
+    entry = b.sets["held-out"]["freeze"].get("S4")
+    evidence = entry.get("evidence") if isinstance(entry, dict) and entry.get("result") is True else None
+    if not isinstance(evidence, list) or not evidence:
+        refuse("release-condition-missing", "the T022 freeze has no S4 entry with result true and its evidence")
+    for ref in evidence:
+        data = blob(b.repo, b.commit, str(ref["path"])) if isinstance(ref, dict) and set(ref) == {"path", "sha256"} else None
+        if data is None or sha256_bytes(data) != ref["sha256"]:
+            refuse("release-condition-missing", "a file that S4 rests on is missing or changed")
 
 
 def check_t023(b: Batch) -> None:
@@ -588,7 +615,7 @@ def check_t023(b: Batch) -> None:
         return
     for host in b.hosts:
         passing = [e for e in dev_batches(b, host) if e["pair"] == b.pair and e["hosts"][host].get("passed") is True
-                   and ended_clean(e)]
+                   and ended_clean(e) and not marked(b, e)]
         if not passing:
             refuse("development-not-confirmed", host)
         if passing[-1]["hosts"][host]["authorized"] != b.auth["hosts"][host] or passing[-1]["toolchain"] != b.auth["toolchain"]:
@@ -606,7 +633,7 @@ def check_t023(b: Batch) -> None:
 CHECKS: tuple[Callable[[Batch], None], ...] = (
     check_authorization_commit, check_delegation, check_chain, check_hashes, check_overlap, check_freeze_unchanged, check_cleanup_markers,
     check_repeats,
-    check_caps, check_budget, check_reviews, check_routes, check_frozen_paths, check_t023)
+    check_caps, check_budget, check_reviews, check_routes, check_frozen_paths, check_release_condition, check_t023)
 
 
 def run_checks(batch: Batch, checks: tuple[Callable[[Batch], None], ...] = CHECKS) -> None:
@@ -982,6 +1009,9 @@ SLOT_PATHS = {"capabilities": (), "compare": ("file", "file"), "evaluation-summa
 TARGET = re.compile(r"\./[a-z0-9][a-z0-9-]*(?:/[a-z0-9][a-z0-9-]*)*(?P<file>\.json)?")
 MAX_ROUNDS, MAX_AUTHOR_SESSIONS = 2, 2  # regeneration rounds per session; author sessions
 MAX_PROMPT, MAX_SENTENCES = 400, 3
+DISCARD_CAUSES = ("session-property", "record-defect", "fixture-build")  # S080-D19: none is read from the prompts
+# Words with "/" or a dot that are no path. The list is closed: any other one counts as a path and must be a declared target.
+NOT_PATHS = {"and/or", "either/or", "yes/no", "pass/fail", "before/after", "n/a", "km/h", "y/o", "sí/no", "antes/después", "p.ej", "ee.uu"}
 # A prompt's language is checked by function words that belong to one of the two languages only. It tells Spanish from English
 # in a normal sentence; it does not judge grammar, and a prompt with no function word of its language is rejected.
 FUNCTION_WORDS = {
@@ -999,11 +1029,25 @@ def language_of(prompt: str) -> str | None:
     return None if score["es"] == score["en"] else max(score, key=score.__getitem__)
 
 
-def named_paths(prompt: str) -> list[str]:
-    """Every word of the prompt that looks like a path or a record file, without the punctuation around it."""
+def words_of(prompt: str) -> list[str]:
+    """The words of a prompt without the punctuation around them."""
     marks = "\"'`()[]{}<>«»“”‘’,;:!?¿¡"
-    words = (w.lstrip(marks).rstrip(marks + ".") for w in re.split(r"[\s,;]+", prompt))
-    return [w for w in words if "./" in w or w.startswith(("/", "~")) or w.casefold().endswith(".json")]
+    return [w.lstrip(marks).rstrip(marks + ".") for w in re.split(r"[\s,;]+", prompt)]
+
+
+def named_paths(prompt: str) -> list[str]:
+    """Every word that contains ``/``, starts with ``~`` or ends in a dot and two to five letters.
+
+    Numbers with ``/`` (dates, 24/7) and the closed list ``NOT_PATHS`` are not paths."""
+    return [w for w in words_of(prompt) if ("/" in w or w.startswith("~") or re.search(r"\.[A-Za-z]{2,5}$", w))
+            and w.casefold() not in NOT_PATHS and not re.fullmatch(r"\d+(?:/\d+)+", w)]
+
+
+def names_used(row: dict) -> set[str]:
+    """The names along the targets, the path-like words and the hyphenated words of a prompt. A plain word such as "last" is
+    ordinary language, so it is not compared with the earlier names."""
+    return set().union(*(components(w) for w in (*row["targets"], *named_paths(row["prompt"]),
+                                                 *(w for w in words_of(row["prompt"]) if "-" in w))))
 
 
 def components(path: str) -> set[str]:
@@ -1091,10 +1135,11 @@ def check_returned_set(raw: str, skill_text: str, earlier: list[dict], fixtures:
         kinds = tuple("file" if m and m["file"] else "directory" if m else "other" for m in shapes)
         rejected = {
             "schema": (kinds != slot["paths"] or any(every_target.count(t) != 1 for t in row["targets"])
+                       or any(a.startswith(f"{z}/") or z.startswith(f"{a}/") for a in row["targets"] for z in every_target)
                        or set(named_paths(row["prompt"])) != set(row["targets"]) or len(row["prompt"]) > MAX_PROMPT
                        or len(re.findall(r"[.!?]+(?=\s|$)", row["prompt"].strip().rstrip(".!?"))) >= MAX_SENTENCES),
             "language": row["language"] != slot["language"] or language_of(row["prompt"]) != slot["language"],
-            "target-collision": any(components(t) & old_names for t in row["targets"]),
+            "target-collision": bool(names_used(row) & old_names),
             "overlap": any(driver.five_word_overlaps(text, [row["prompt"]]) for text in texts),
             "names-command": prompt_set.names_command(row["prompt"])}
         found += [{"id": row["id"], "class": name} for name, hit in rejected.items() if hit]
@@ -1109,17 +1154,47 @@ def check_returned_set(raw: str, skill_text: str, earlier: list[dict], fixtures:
                 "executionAuthorization": False}
 
 
-def record_author_round(ledger: dict, session: int, number: int, raw: str, rejections: list[dict], today: date) -> None:
-    """The author's own ledger line (S080-D4): two sessions, each a first answer and at most two more rounds, in order."""
+def set_bytes(accepted: dict) -> bytes:
+    return (json.dumps(accepted, indent=1, ensure_ascii=False) + "\n").encode()
+
+
+def accepted_line(lines: list[dict], session: Any) -> dict | None:
+    """The accepted answer of an author session, or None."""
+    own = [e for e in lines if e["session"] == session and "round" in e]
+    return own[-1] if own and not own[-1]["rejections"] else None
+
+
+def discarded(lines: list[dict], session: Any) -> bool:
+    return any(e["session"] == session and "discard" in e for e in lines)
+
+
+def record_discard(ledger: dict, session: int, cause: str, raw: str, today: date) -> dict:
+    """S080-D19: the one line that lets a later session follow an accepted set. Hash and cause only."""
     lines = ledger["authorSessions"]
-    done = {n: [e for e in lines if e["session"] == n] for n in range(1, MAX_AUTHOR_SESSIONS + 1)}
+    line = accepted_line(lines, session)
+    if (cause not in DISCARD_CAUSES or line is None or discarded(lines, session)
+            or any(e["session"] > session for e in lines) or line["returnedSha256"] != sha256_bytes(raw.encode())):
+        refuse("discard-not-allowed", "only the accepted answer of the last session, once, for a listed cause")
+    lines.append({"session": session, "discard": cause, "date": today.isoformat(), "returnedSha256": line["returnedSha256"]})
+    return lines[-1]
+
+
+def record_author_round(ledger: dict, session: int, number: int, raw: str, rejections: list[dict], today: date,
+                        accepted: dict | None = None) -> None:
+    """The author's own ledger line (S080-D4): two sessions, each a first answer and at most two more rounds, in order.
+
+    An accepted answer also has the SHA-256 of its set file, which the T022 freeze must hold (S080-D19)."""
+    lines = ledger["authorSessions"]
+    done = {n: [e for e in lines if e["session"] == n and "round" in e] for n in range(1, MAX_AUTHOR_SESSIONS + 1)}
     if number > MAX_ROUNDS or session not in done or len(done[session]) != number or (session > 1 and not done[session - 1]) or (
             session < MAX_AUTHOR_SESSIONS and done[session + 1]):
         refuse("author-round-order", f"session {session} round {number} is not the next one allowed")
+    if discarded(lines, session) or (session > 1 and accepted_line(lines, session - 1) and not discarded(lines, session - 1)):
+        refuse("author-round-order", "an accepted set is followed by another session only after its recorded discard")
     if number and not done[session][-1]["rejections"]:
         refuse("author-round-order", "the last answer of this session was accepted")
     lines.append({"session": session, "round": number, "date": today.isoformat(), "returnedSha256": sha256_bytes(raw.encode()),
-                  "rejections": rejections})
+                  "rejections": rejections, "setSha256": sha256_bytes(set_bytes(accepted)) if accepted else None})
 
 
 # ----------------------------------------------------------------------------
@@ -1132,7 +1207,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         c = sub.add_parser(name, allow_abbrev=False)
         c.add_argument("--authorization", required=True)
         c.add_argument("--repository", type=Path, default=ROOT, help="the checkout with the origin refs and the ledger")
-        c.add_argument("--lab-dir", type=Path, default=Path.home() / ".agent-braid-lab/spec080-cycle2")
+        c.add_argument("--lab-dir", type=Path, default=DEFAULT_LAB)
         if name in ("dry-run", "run"):
             c.add_argument("--plugin-dir", type=lambda v: Path(os.path.realpath(v)), required=True)
             c.add_argument("--receipt", type=Path, required=True)
@@ -1148,7 +1223,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     returned.add_argument("--session", type=int, required=True, choices=range(1, MAX_AUTHOR_SESSIONS + 1))
     returned.add_argument("--round", type=int, required=True, choices=range(MAX_ROUNDS + 1), help="0 is the first answer")
     returned.add_argument("--output", type=Path, help="where to write the accepted set")
+    gone = sub.add_parser("discard-set", allow_abbrev=False)
+    gone.add_argument("--returned", type=Path, required=True)
+    gone.add_argument("--session", type=int, required=True, choices=range(1, MAX_AUTHOR_SESSIONS + 1))
+    gone.add_argument("--cause", required=True, choices=DISCARD_CAUSES)
     return p.parse_args(argv)
+
+
+def check_lab_dir(lab: Path) -> None:
+    """The start and cleanup markers count only in one place: the default directory, or one inside the launcher's work root."""
+    lab, work = Path(os.path.realpath(lab)), os.environ.get("SPEC080_WORK_ROOT")
+    if lab != Path(os.path.realpath(DEFAULT_LAB)) and not (work and lab.is_relative_to(os.path.realpath(work))):
+        refuse("lab-dir-not-default")
 
 
 def command_run(b: Batch, args: argparse.Namespace) -> int:
@@ -1186,11 +1272,19 @@ def command(args: argparse.Namespace) -> tuple[int, dict]:
         raw, ledger = args.returned.read_text(encoding="utf-8"), read_json(ROOT, LEDGER, "ledger-missing")
         rejections, accepted = check_returned_set(raw, (ROOT / SKILL).read_text(encoding="utf-8"),
                                                   [development["set"], driver.load_heldout()], [development["fixture"], driver.FIXTURE])
-        record_author_round(ledger, args.session, args.round, raw, rejections, datetime.now(timezone.utc).date())
+        record_author_round(ledger, args.session, args.round, raw, rejections, datetime.now(timezone.utc).date(), accepted)
         save_ledger(ROOT / LEDGER, ledger)  # commit it with the author record
         if accepted and args.output:
-            args.output.write_text(json.dumps(accepted, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            args.output.write_bytes(set_bytes(accepted))
         return (0 if accepted else driver.EXIT_REFUSED), {"accepted": bool(accepted), "rejections": rejections}
+    if args.command == "discard-set":
+        if (ROOT / EVIDENCE / "t022.json").exists() or read_json(ROOT, MANIFEST, "manifest-missing")["sets"].get("held-out"):
+            refuse("discard-not-allowed", "the held-out set is frozen")
+        ledger = read_json(ROOT, LEDGER, "ledger-missing")
+        line = record_discard(ledger, args.session, args.cause, args.returned.read_text(encoding="utf-8"), datetime.now(timezone.utc).date())
+        save_ledger(ROOT / LEDGER, ledger)  # commit and push it with the author record before the next session starts
+        return 0, {"discarded": True, "session": args.session, "cause": args.cause, "returnedSha256": line["returnedSha256"]}
+    check_lab_dir(args.lab_dir)
     batch = gate(args.authorization, args.repository, ROOT, args.lab_dir)
     out = {"gate": "ok", "commit": batch.commit, "mode": batch.mode, "hosts": batch.hosts, "toolchain": batch.auth["toolchain"]}
     if args.command == "dry-run":
