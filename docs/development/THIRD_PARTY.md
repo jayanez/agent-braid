@@ -4,10 +4,10 @@ Source: [GitHub Spec Kit v1.0.7](https://github.com/github/spec-kit/tree/v1.0.7)
 commit `fe1d00e3ccaf495880aaf90fb0e17679e82f065b`, copyright GitHub, Inc.
 The full [MIT notice](../../LICENSES/Spec-Kit-MIT.txt) is retained.
 
-Unmodified `.specify/scripts/python/` and `.specify/scripts/bash/` helpers and
-the base checklist template are copied from the pinned official scaffolding.
+Unmodified `.specify/scripts/python/` and `.specify/scripts/bash/` helpers are
+copied from the pinned official scaffolding.
 Integration state and skill frontmatter are produced with its official adapters.
-Other base templates are generated copies of our overrides. Commands are complete
+Base templates are generated copies of our overrides. Commands are complete
 Agent Braid replacements with shared gates inserted before command actions; no
 upstream constitution-editing workflow is retained. The bundled automated workflow
 is not installed. No third-party trademark license or endorsement is implied.

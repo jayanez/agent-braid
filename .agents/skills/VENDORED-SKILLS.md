@@ -7,8 +7,11 @@ Source: <https://github.com/wdm0006/python-skills>, commit `954796b7fc28e342cf08
 MIT licence; the full notice is in [LICENSES/python-skills-MIT.txt](../../LICENSES/python-skills-MIT.txt).
 Vendored as individual folders (mirrored into both `.claude/skills/` and
 `.agents/skills/`, matching how this repo already keeps the two in sync for the speckit skills).
-The entry points for CLI, testing, code quality, and documentation are adapted to
-this repository; Click/Typer and pytest material remains optional reference material.
+The entry points for CLI, testing, code quality, documentation and API design are adapted
+to this repository. In `api-design`, the Naming Conventions section is removed and the
+cross-references in `EVOLUTION.md` are corrected. In `code-quality`, the Pythonic Idioms
+and Module Organization sections are removed. Click/Typer and pytest material remains
+optional reference material; its `CliRunner` stderr notes are updated for Click 8.2.
 
 `microsoft/skills` was evaluated and rejected wholesale for this repo: it is almost entirely
 Azure/M365 SDK wrappers, and `agent_braid` has zero runtime dependencies by design

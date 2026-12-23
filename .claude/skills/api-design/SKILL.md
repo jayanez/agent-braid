@@ -27,22 +27,6 @@ encoder = Encoder(precision=15)
 from mylib.internals import BitEncoder
 ```
 
-## Naming Conventions
-
-```python
-# Actions: verbs
-encode(), decode(), validate()
-
-# Retrieval: get_*
-get_user(), get_config()
-
-# Boolean: is_*, has_*, can_*
-is_valid(), has_permission()
-
-# Conversion: to_*, from_*
-to_dict(), from_json()
-```
-
 ## Error Handling
 
 ```python

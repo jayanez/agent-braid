@@ -16,9 +16,10 @@ instruction never creates an operator grant.
    operation set and relevant base identities. Run `agent-braid-analyze` first
    when the request needs interaction or conflict context.
 2. Use the configured MCP `prepare` tool with its declared request, run
-   directory and optional mode. Use a CLI route only when the installed
-   `agent-braid --help` documents that exact preparation command. Never invent
-   flags or pass paths outside the configured roots.
+   directory and optional mode. Use a CLI route only when the installed CLI's
+   `--help` documents that exact preparation command. The CLI is `agent-braid`,
+   or the `bundledCli` path from plugin-status in a plugin installation. Never
+   invent flags or pass paths outside the configured roots.
 3. Preserve the complete returned plan, including its digest, selected order,
    constraints, preconditions, expected effects, result root and warnings.
    Preparation is not execution and must not allocate a persistent result or

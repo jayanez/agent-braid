@@ -22,8 +22,10 @@ does not replace the operator grant.
    manufacture a grant.
 3. If the MCP `execute` tool is advertised, call it only with the declared
    `plan` and exact `grantId`. Otherwise use a CLI execution route only if the
-   installed `agent-braid --help` documents it and the operator has separately
-   authorized that exact action. Never guess syntax or use arbitrary shell/code.
+   installed CLI's `--help` documents it and the operator has separately
+   authorized that exact action. The CLI is `agent-braid`, or the `bundledCli`
+   path from plugin-status in a plugin installation. Never guess syntax or use
+   arbitrary shell/code.
 
 If the grant is absent, wrong, expired, revoked, reused, out of scope, or the
 plan is stale, refuse execution and state the exact mismatch when available.
@@ -33,8 +35,10 @@ write-capable operation.
 
 ## Report the actual transition
 
-After an execution request, read the actual `status` and then use the
-independent `verify` tool for the same exact plan. Preserve the private result
+After an execution request, read the actual `status` and then call `verify`
+for the same exact plan. Both run the same read-only inspection, which checks
+the plan and the recorded run independently of the `execute` response; two
+matching results are one observation, not two. Preserve the private result
 reference, grant identity/scope as reported, effects, verifier outcome and
 limits. Do not equate tool-call acceptance with successful execution or
 verification. Keep `unknown`, refused, failed, partial, cancelled and

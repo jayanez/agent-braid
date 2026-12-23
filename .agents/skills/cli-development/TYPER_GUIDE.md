@@ -173,7 +173,7 @@ def test_error():
     assert result.exit_code != 0
 ```
 
-`result` carries the same `exit_code`, `output`, and `exception` fields as Click's runner. Pass `mix_stderr=False` to `CliRunner()` to read `result.stderr` separately.
+`result` carries the same `exit_code`, `output`, and `exception` fields as Click's runner. With Click 8.2 or newer, read `result.stdout` and `result.stderr` directly; the `mix_stderr` parameter no longer exists.
 
 ## Click vs Typer — Which to Choose
 
