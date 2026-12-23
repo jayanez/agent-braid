@@ -95,6 +95,11 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   Amended again 2026-12-13 (OD-12b, which supersedes OD-12's one-commit seed): the
   seed sits on the real history up to the initial commit, with a fail-closed leak
   check (the fix commit absent); changed tasks rebuilt and rerun, `pr-1348` always.
+  Dated line 2026-12-23 (decision S082-D1, `evidence/delegated-decisions-20261222.md`; a delegated decision of a
+  model agent, not an owner act): public scope done, 28 of 30 built, `pr-1074` and `pr-1084`
+  rejected as not expressible. Private scope (7 private-holdout tasks) moved, not done: moved to
+  Deferred with its issue #1554 open. The milestone move is made by the HAR.4 closing pull
+  request. This box stays unticked.
 
 ## Phase P3 — task QA
 
@@ -180,6 +185,16 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   disagreements and the per-task `clean` or `with-gap` labels are still to be written,
   so T012 stays unticked.
   Rulings OD-19 to OD-33 followed on 2026-12-16: all 27 public tasks were reviewed blind by Claude and Codex, each with both cross-critiques and an owner adjudication. 1 task is clean and 16 are in the OD-31 analysis subset.
+  Correction 2026-12-23 (decision S082-D2, `evidence/delegated-decisions-20261222.md`): the
+  sentence above that says the owner adjudication and the `clean` or `with-gap` labels are still
+  to be written is out of date. Both exist for the 27 public tasks since 2026-12-16
+  (`corpus/reviews/adjudication/adjudication.json`, 27 entries, `unresolved` empty;
+  `corpus/gap-classes.json`). The old text stays as history.
+  Dated line 2026-12-23 (decision S082-D1, same record; a delegated decision of a model agent,
+  not an owner act): public scope done, 27 blind Claude reviews, 27 blind Codex reviews, 27 and 27
+  critiques, 27 adjudication entries. Private scope (7 private-holdout tasks) moved, not done:
+  moved to Deferred with its issue #1558 open. The milestone move is made by the HAR.4 closing
+  pull request. This box stays unticked.
 - [ ] T013 (REQ-012 / SC-012): Write the contamination record: canary id, public source date and relation to each
   model's stated knowledge cutoff, with the limitation text. Dependencies: T008.
   Target files: `corpus/contamination.json` (public tasks and receipts), private store
@@ -191,6 +206,11 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   stated"; the private-holdout rows are the owner's, in the private store (pending).
   Regenerated 2026-12-13 after the OD-8 rebuild (canary ids kept). Rerun 2026-12-15 after the
   OD-15 and OD-18 rebuild: `corpus/contamination.json` is byte-identical (canaries kept).
+  Dated line 2026-12-23 (decision S082-D1, `evidence/delegated-decisions-20261222.md`; a delegated decision of a
+  model agent, not an owner act): public scope done with a limit, 28 rows and every cutoff relation
+  "cutoff not stated". Private scope (7 private-holdout rows) and the model knowledge cutoffs
+  moved, not done: moved to Deferred with its issue #1559 open. The milestone move is made by the
+  HAR.4 closing pull request. This box stays unticked.
 
 ## Phase P4 — infrastructure controls
 
