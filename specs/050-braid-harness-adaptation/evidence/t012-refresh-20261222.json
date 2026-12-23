@@ -45,7 +45,7 @@
     "answers": [
       {
         "lines": "94-96",
-        "answer": "The native cohort (SPEC-049 T014) ran and closed as inconclusive on 2026-11-22: 15 of 15 slots used, 14 units graded, 1 not attempted. It is cited here as descriptive only: one lineage, 5 holdout cases, below the D3 minimum, units not independent, no verdict. The non-trivial arm C was in that cohort. The library ablation (arm D), the six endpoints, correction and review effort, and costs were not measured. SPEC-049 T010 published the per-axis dispositions on 2026-11-23: utility inconclusive, nothing promoted.",
+        "answer": "The native cohort (SPEC-049 T014) ran on 2026-11-21 and was closed as inconclusive on 2026-11-22: 15 of 15 slots used, 14 units graded, 1 not attempted. It is cited here as descriptive only: one lineage, 5 holdout cases, below the D3 minimum, units not independent, no verdict. The non-trivial arm C was in that cohort. The library ablation (arm D), the six endpoints, correction and review effort, and costs were not measured. SPEC-049 T010 published the per-axis dispositions on 2026-11-23: utility inconclusive, nothing promoted.",
         "sources": [
           "specs/049-harness-evaluation-learning/evidence/t014.json",
           "specs/049-harness-evaluation-learning/evidence/t007.json",
