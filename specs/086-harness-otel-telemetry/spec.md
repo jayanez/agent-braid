@@ -12,6 +12,12 @@ for T006, the pure converter, and later that day for T007 to T011 (store, export
 section, tests, overhead measurement) ([record](evidence/owner-code-authorization-20261201.md));
 T012 onward needs a separate authorization.
 
+**Status line 2026-12-23** ([decision](evidence/delegated-decisions-20261223.md#spec-086)): 18 of
+18 tasks are done. The owner adopted the metadata mapping on 2026-12-17 with a limited scope
+([record](evidence/t015-adoption-20261217.json)); it is opt-in and not released. The parent stays
+open because of evidence gaps. HAR.4 is closed; this spec is parked in Deferred by delegated
+decision, not approved.
+
 ## Purpose and scope
 
 Harness runs and evaluations leave hash-bound records (SPEC-048 journal and

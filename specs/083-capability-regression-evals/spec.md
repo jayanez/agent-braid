@@ -6,6 +6,11 @@ the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md) (2026-11
 **Status:** draft. Documentation only; nothing is implemented, registered or run by
 this specification's first PR. `executionAuthorization` is false throughout.
 
+**Status line 2026-12-23** ([closure order](../../docs/development/plans/har-closure-order-20261222.md#har4-close-scope-what-har4-closes-with)):
+7 of 10 tasks are done, offline; T008, T009 and T010 are open. No registration is sealed and no
+verdict exists. HAR.4 is closed; this spec is parked in Deferred by delegated decision, not
+approved.
+
 ## Purpose and scope
 
 SPEC-049 T014 ran 15 native units on one lineage and was inconclusive under D3, and
