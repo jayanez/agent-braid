@@ -1,0 +1,24 @@
+{
+ "schema": "spec080-cycle-manifest/v1",
+ "cycle": 2,
+ "scorer": "spec080-scorer/v2",
+ "driverFiles": {
+  "scripts/spec069_native_runs.py": "9d0394fa915fd252d8b4456ad7b7ea45277a0d2cd26f4cc62842b7bd786509d2",
+  "scripts/spec080_codex_sandbox.py": "29b87b6f555cb880fe5d87be2220c5d6f3fd78b8414b3f2990434ccee1d8ce84",
+  "scripts/spec080_cycle2.py": "4dfb6f9e5556d4436f493021fd6273c59425e646acff6f406ba7a9fe4f28ef92",
+  "scripts/spec080_cycle2_run.sh": "cb7d1fa8bbc71d13f8b9ac67e9786efc5eca109727d087391d6de47139b2a4bd",
+  "scripts/spec080_dev_fixture.py": "cff55feb9928c3cce716626932b20fc9c54bad5592ae5d6ad63da1cd981b7e73",
+  "scripts/spec080_heldout_runs.py": "266a96cb23851c2c386e87841279367946216e0be55be1f711e31b6b992f184c",
+  "scripts/spec080_js_cells.py": "a5da2b2c720b3f820490cb23360967faab31bd7d78a69c3acc0ebf426b3ad438",
+  "scripts/spec080_prompt_set.py": "c32ba2ac64642ff0360602fa3da69f91ed2fdb58e4285cc7d8de76f1aae937c6"
+ },
+ "sets": {
+  "development": "specs/080-harness-skill-every-host/evidence/dev/dev-set-freeze.json",
+  "held-out": null
+ },
+ "authorBrief": {
+  "path": "specs/080-harness-skill-every-host/evidence/t022-author-brief.md",
+  "sha256": "8f32d3c1774c81d9683b3408921c8d6838d043d00d956a40e56a7f0b7ec074a5"
+ },
+ "executionAuthorization": false
+}

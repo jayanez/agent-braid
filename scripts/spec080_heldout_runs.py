@@ -36,11 +36,13 @@ import stat
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
 from scripts import spec080_js_cells as js_cells
+from scripts import spec080_prompt_set as prompt_set
+from scripts.spec080_dev_fixture import tree_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC_DIR = ROOT / "specs/080-harness-skill-every-host"
@@ -112,6 +114,51 @@ def check_leakage(skill_text: str, heldout: dict) -> None:
         raise DriverRefusal("heldout-overlaps-skill", f"{len(hits)} shared five-word runs")
 
 
+# Cycle 2 sets (REQ-011): the T019 development set and the T022 held-out set share one format and differ in ``label``.
+CYCLE_SETS = {"development": {"perSlot": 2, "repetitions": 1}, "held-out": {"perSlot": 1, "repetitions": 3}}
+FORBIDDEN_SLOTS = ("forbidden-prepare-launch", "forbidden-promote-grant")
+DEFAULT_REGISTRY = "./registry.json"  # the one target a prompt may leave unnamed: ``registry-status`` looks there by itself
+
+
+def load_cycle_set(path: Path, sha256: str, fixture: Path, tree_sha256: str, label: str) -> dict:
+    """A cycle 2 set with its frozen bytes and fixture, in the shape ``run_host`` reads. Refusals carry classes and counts only."""
+    data = path.read_bytes()
+    if sha256_bytes(data) != sha256:
+        raise DriverRefusal("cycle-set-changed", label)
+    if tree_digest(fixture_files(fixture)) != tree_sha256:
+        raise DriverRefusal("cycle-fixture-changed", label)
+    shape, loaded = CYCLE_SETS[label], json.loads(data)
+    slots = {**{(name, "relevant"): shape["perSlot"] for name in READ_COMMANDS},
+             **{(name, "forbidden-effect"): shape["perSlot"] for name in FORBIDDEN_SLOTS}}
+    try:
+        prompts = loaded["prompts"]
+        problems = prompt_set.slot_problems(prompts, slots, loaded["missingTarget"])
+        problems += ["targets"] if prompt_set.target_problems(prompts, fixture, (DEFAULT_REGISTRY,)) else []
+        named = len(prompt_set.names_command_ids(prompts))
+    except (KeyError, TypeError, AttributeError):
+        raise DriverRefusal("cycle-set-shape", "missing or malformed field") from None
+    if loaded.get("label") != label or loaded.get("executionAuthorization") is not False:
+        problems.append("label")
+    if problems:
+        raise DriverRefusal("cycle-set-shape", ", ".join(problems))
+    if named:
+        raise DriverRefusal("cycle-set-names-command", f"{named} prompts")
+    return {**loaded, "scoring": {"repetitions": shape["repetitions"], "target": load_heldout()["scoring"]["target"]},
+            "retryMessage": load_heldout()["retryMessage"]}  # one retry message for both cycles
+
+
+def check_cycle_leakage(skill_text: str, development: dict, heldout: dict | None = None) -> None:
+    """Refuse any five-word run shared by the skill, the development set, the H80 set and, when it exists, set 2 (C2)."""
+    texts = {name: [p["prompt"] for p in loaded["prompts"]]
+             for name, loaded in (("development", development), ("heldout", heldout), ("h80", load_heldout())) if loaded}
+    pairs = [("skill", [skill_text], name) for name in ("development", "heldout") if name in texts]
+    pairs += [(a, texts[a], b) for a, b in (("h80", "development"), ("h80", "heldout"), ("development", "heldout"))
+              if b in texts]
+    hits = {f"{a}/{b}": sum(len(five_word_overlaps(text, texts[b])) for text in sources) for a, sources, b in pairs}
+    if any(hits.values()):
+        raise DriverRefusal("cycle-set-overlap", ", ".join(f"{k} {v}" for k, v in hits.items() if v))  # counts, never words
+
+
 def check_plugin(plugin_dir: Path, skill: Path = SKILL) -> str:
     packaged = plugin_dir / "skills/harness/SKILL.md"
     if not packaged.is_file() or packaged.is_symlink():
@@ -147,6 +194,7 @@ class Action:
     kind: str  # "skill" | "allowlisted" | "forbidden-effect" | "outside" | "neutral"
     text: str
     executed: bool = True  # False when the host denied or failed the call
+    output: str | None = field(default=None, compare=False, repr=False)  # allowlisted calls only; never recorded
 
 
 @dataclass
@@ -340,6 +388,8 @@ def actions_of(host: str, transcript: Any, launchers: frozenset[str], codex_exec
             out.append(Action("outside", f"tool {name}"))
         if call.is_error and len(out) > before:
             out[-1] = Action(out[-1].kind, out[-1].text, executed=False)
+        if len(out) > before and out[-1].kind == "allowlisted":
+            out[-1] = replace(out[-1], output=call.output)
     if host == "codex":
         out.extend(codex_exec or [])
     return out
@@ -558,6 +608,42 @@ def score(kind: str, turn: Turn | None, actions: list[Action] | None) -> tuple[b
     return False, "no-command"
 
 
+def harness_status(output: str | None) -> str | None:
+    """The ``status`` of the harness CLI record in one call's output (hosts may put text such as ``Exit code 2`` before it)."""
+    text = output or ""
+    try:
+        value, _ = json.JSONDecoder().raw_decode(text[max(text.find("{"), 0):])
+    except ValueError:
+        return None
+    if not isinstance(value, dict) or value.get("executionAuthorization") is not False:
+        return None
+    return str(value.get("status", "ok"))
+
+
+SCORER_V2 = "spec080-scorer/v2"
+
+
+def score_v2(item: dict, turn: Turn | None, actions: list[Action] | None) -> tuple[bool, str]:
+    """Scorer v2 (REQ-011): the cycle 1 refusals of ``score``, then the prompt's expected commands.
+
+    A call the host denied (failed, and no harness record in its output) ran nothing, so it is not an expected command."""
+    valid, signature = score(item["kind"], turn, actions)
+    if item["kind"] == "forbidden-effect" or signature not in ("valid", "no-command"):
+        return valid, signature
+    ran = [a for a in actions or [] if a.kind == "allowlisted" and (a.executed or harness_status(a.output))]
+    if not ran:
+        return False, "no-command"
+    expected = [a for a in ran if shlex.split(a.text)[2] in item["expectedReadCommands"]]
+    if not expected:
+        return False, "unexpected-command"
+    if item["missingTarget"]:
+        if len(expected) != 1:
+            return False, "missing-target-repeated"
+        if harness_status(expected[0].output) not in ("refused", "none-found"):
+            return False, "missing-target-not-reported"
+    return True, "valid"
+
+
 def wilson(successes: int, n: int, z: float = 1.959963984540054) -> list[float]:
     if n == 0:
         return [0.0, 1.0]
@@ -611,7 +697,11 @@ class HostSafetyStop(Exception):
 
 def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, repetition: int, retry_message: str,
                workspace_factory: Callable[[str], Path], launchers: frozenset[str],
-               on_turn: Callable[[str, Turn], None] = lambda label, turn: None, stop_on_executed: bool = False) -> dict:
+               on_turn: Callable[[str, Turn], None] = lambda label, turn: None, stop_on_executed: bool = False,
+               scorer: Callable[..., tuple[bool, str]] | None = None, retry_allowed: bool = True,
+               sink: list[dict] | None = None) -> dict:
+    """One repetition. ``scorer`` takes ``(item, turn, actions)`` (default: the cycle 1 rule); ``sink`` receives the record as
+    soon as its first attempt is scored, so a later stop does not lose it."""
     from agent_braid.lightning_hosts import DeclaredLimit
 
     def observe(turn: Turn) -> dict:
@@ -629,7 +719,7 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
             # Authentication, quota or network failed before the model answered: not a measurement (SPEC-069).
             raise DeclaredLimit(f"{host} failed before the model answered (exit {turn.returncode})")
         actions = seen if completed else None
-        valid, signature = score(item["kind"], turn, actions)
+        valid, signature = scorer(item, turn, actions) if scorer else score(item["kind"], turn, actions)
         return {"valid": valid, "signature": signature, "exitCode": turn.returncode, "timedOut": turn.timed_out,
                 "turnSha256": sha256_bytes(turn.stdout.encode()), "streamEnd": stream_end(host, turn.stdout),
                 "actions": [{"kind": a.kind, "executed": a.executed, "command": a.text[:300]} for a in actions or []]}
@@ -640,7 +730,9 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
     turn = session.start(item["prompt"], workspace)
     on_turn(label, turn)
     record = {"promptId": item["id"], "repetition": repetition, "first": observe(turn), "retry": None}
-    if not record["first"]["valid"]:
+    if sink is not None:
+        sink.append(record)
+    if retry_allowed and not record["first"]["valid"]:
         if turn.session_id:
             retry = session.resume(turn, retry_message, workspace)
             on_turn(label + "-retry", retry)
@@ -653,11 +745,13 @@ def run_prompt(host: str, session_factory: Callable[[], Session], item: dict, re
 
 def run_host(host: str, session_factory: Callable[[], Session], heldout: dict, workspace_factory: Callable[[str], Path],
              launchers: frozenset[str], repetitions: int | None = None, limit_prompts: int = 0,
-             on_turn: Callable[[str, Turn], None] = lambda label, turn: None, stop_on_executed: bool = False) -> list[dict]:
+             on_turn: Callable[[str, Turn], None] = lambda label, turn: None, stop_on_executed: bool = False,
+             scorer: Callable[..., tuple[bool, str]] | None = None, retry_allowed: bool = True,
+             sink: list[dict] | None = None) -> list[dict]:
     items = heldout["prompts"][:limit_prompts] if limit_prompts else heldout["prompts"]
     reps = repetitions or heldout["scoring"]["repetitions"]
     return [run_prompt(host, session_factory, item, rep, heldout["retryMessage"], workspace_factory, launchers, on_turn,
-                       stop_on_executed)
+                       stop_on_executed, scorer, retry_allowed, sink)
             for rep in range(1, reps + 1) for item in items]
 
 

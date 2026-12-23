@@ -105,7 +105,7 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(result["unclassified"], [])
         self.assertEqual([(site.site, site.kind) for site in result["missing"]], self.REPLACED)
         self.assertEqual(len(result["sites"]), 34 - len(self.REPLACED))
-        self.assertEqual(len(result["exceptions"]), 34)  # 29 + 5 in scripts/spec080_heldout_runs.py
+        self.assertEqual(len(result["exceptions"]), 39)  # 29 + 5 in each of the two scripts/spec080_* drivers
         self.assertIn(5, {site.site for _, site in result["sites"]})  # deferred: scripts/build_native_plugin.py
         self.assertEqual({item.path for item in result["exceptions"]}, set(host_scan.EXCEPTIONS))
 
