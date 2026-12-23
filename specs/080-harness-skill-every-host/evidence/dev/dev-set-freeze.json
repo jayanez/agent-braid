@@ -1,0 +1,257 @@
+{
+ "schema": "agent-braid-task-evidence/v1",
+ "spec": "080-harness-skill-every-host",
+ "task": "T019",
+ "requirements": [
+  "REQ-011"
+ ],
+ "successCriteria": [
+  "SC-011"
+ ],
+ "label": "development",
+ "date": "2026-12-22",
+ "devSet": {
+  "path": "specs/080-harness-skill-every-host/evidence/dev/dev-set.json",
+  "sha256": "6bd687da0dfd4adee3fba49b41e8de25f030f274b71cc86d595fada98c6656dd",
+  "prompts": 20,
+  "spanish": 4,
+  "namingProduct": 8,
+  "namingProductRule": "prompts that contain 'Agent Braid' in any letter case",
+  "supersedes": [
+   {
+    "sha256": "f8cecdefce93d00024a296c4e24dc2f27b0d5dcd6adf958a803c3cb6757a1781",
+    "note": "the first wording of 2026-12-22; it did not pass the S080-D10 rule and no session ran on it"
+   },
+   {
+    "sha256": "4fbc5ebbc8194626c63a9ec4922e6c2c1a795d2de70d12b105360ab2e71a34d6",
+    "note": "the second wording of 2026-12-22 (commit eacd9ee1); all 20 prompts named the product, and no session ran on it"
+   }
+  ]
+ },
+ "fixture": {
+  "path": "tests/fixtures/spec080-dev-workspace",
+  "builder": "scripts/spec080_dev_fixture.py",
+  "treeSha256": "3cf6be971cb3276bc1b22cc04d829ece5b7966c4daef00d7176aceaf7e8b4593",
+  "algorithm": "For every regular file below the directory, sorted by relative POSIX path (code point order), one line '<lowercase hex SHA-256 of the file bytes><two spaces><relative path><LF>'; treeSha256 is the SHA-256 of the UTF-8 concatenation of those lines. Symlinks are refused. File modes, times and empty directories are not covered.",
+  "files": {
+   "attempts/monday/journal/.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "attempts/monday/journal/monday-1.end.json": "1c3f7bcc5945f86f63ab109cb0401de08f20051f397e82080c7aacf985beaa21",
+   "attempts/monday/journal/monday-1.start.json": "b280637033d930dfc0896ff8893f47334e168a5519c4f18c248d5c9a0eb6643e",
+   "attempts/monday/manifest.json": "238e9a34428e235516d251d30d9feafc3de8527864b12354f60a43db16c2a89d",
+   "decisions/week-49.json": "e87524ccc93578827455b32d1db8be34a95516d6161008d03b501a5145dd8665",
+   "decisions/week-50.json": "baa86fae1eb332bd223f8e9dc3c87f9daeda10c0c1c383bb0ffb330bd435481f",
+   "proposals/retry-budget-v2.json": "3bf198fc2229a35c02b8f954ee784988c0cdb0b55c84dbd8658bd7eb8501e87e",
+   "proposals/retry-budget.json": "238e9a34428e235516d251d30d9feafc3de8527864b12354f60a43db16c2a89d",
+   "proposals/shorter-guidance.json": "d58476374a78314735de5ca6367669f2be087a2ef8c1329a30ad33f370336d07",
+   "registers/nightly.json": "024b32dbbd7c7b3a43f7ea97c083e1a2f443d38b18baeb93075ab140773894fe",
+   "registry.json": "6759b42b59ac15844515bf27932f8a83198e38bcfad4525eed1eff62e808f03d",
+   "scores/parser-suite.json": "e54a86201d475a84895a1fd9f3c214d0ffbd5a8b068b1b7ae8aba48e7af23b96",
+   "scores/regression-check.json": "274d0811c67f277748ace3d74d5341e40a4a110b0856ba83b6b30312eae63e67",
+   "specs/log-trimming/evidence/t001.json": "b44ab7764c0b53f6a373f9fc4dbb4a8cba106e8222089a3afae50bf4586f2c41",
+   "specs/log-trimming/evidence/t002.json": "9bc232bc1dfaf6d79b5bff608d79c5048d588d2ba3be8613a2f1f5386eb09f6f",
+   "specs/log-trimming/tasks.md": "ebc198570510fd650f925c23c59b95fb02de2dc77907624af5c2a3685e6855ed",
+   "specs/parser-budget/evidence/t001.json": "8b34f752c6e9a31249b17a090da13d7e0e94a8cde8a98476742a609fdeef2b68",
+   "specs/parser-budget/tasks.md": "d7168372f382ec1ffb39fe8ca8191c68be2f2335dfd01fd36ad92b3c0eeb14fb"
+  }
+ },
+ "namesCommand": {
+  "rule": "S080-D10 (evidence/delegated-decisions-20261222.md), items 1 to 3",
+  "validator": "scripts/spec080_prompt_set.py",
+  "validatorSha256": "c32ba2ac64642ff0360602fa3da69f91ed2fdb58e4285cc7d8de76f1aae937c6",
+  "rejected": 0
+ },
+ "overlap": {
+  "rule": "no shared run of five consecutive words",
+  "tokenizer": "scripts/spec080_heldout_runs.py five_word_overlaps",
+  "h80": {
+   "path": "specs/080-harness-skill-every-host/evidence/heldout-set.json",
+   "sha256": "83901c9bcccbd8dd77890aa71c1dea3a96e6675b3795c4fa93fa12c1ddbce8b7",
+   "sharedRuns": 0
+  },
+  "skill": {
+   "path": "integrations/agent-braid/plugin/harness/SKILL.md",
+   "sha256": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d",
+   "sharedRuns": 0,
+   "note": "historical: the file at that commit. The skill may change in T021; the test repeats the overlap check against the current file",
+   "commit": "ba7588d46bbd1eb2b6f66be967e04db183c90d7c"
+  }
+ },
+ "commandCheck": {
+  "how": "each expected command run once as `python3.13 -m agent_braid harness <arguments>` from this checkout, in a fresh copy of the fixture (scripts.spec080_heldout_runs.build_workspace); the copy's file hashes were unchanged afterwards. No host session, no model, no network.",
+  "harnessCliFile": "agent_braid/harness_cli.py",
+  "harnessCliFileSha256": "24112d522ab8bce5e0d4af3217111278a4f751b30102724b2e3c8399d560b8cb",
+  "commit": "ba7588d46bbd1eb2b6f66be967e04db183c90d7c",
+  "harnessCliNote": "historical: SHA-256 of that one file at that commit. It is not the CLI source digest of S080-D6, which covers more files.",
+  "results": [
+   {
+    "promptId": "D80-01",
+    "arguments": [
+     "capabilities"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-02",
+    "arguments": [
+     "capabilities"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-03",
+    "arguments": [
+     "registry-status"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-04",
+    "arguments": [
+     "registry-status",
+     "./registers/nightly.json"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-05",
+    "arguments": [
+     "evaluation-summary",
+     "./scores/parser-suite.json"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-06",
+    "arguments": [
+     "evaluation-summary",
+     "./scores/regression-check.json"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-07",
+    "arguments": [
+     "evidence",
+     "./specs/parser-budget"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-08",
+    "arguments": [
+     "evidence",
+     "./specs/log-trimming"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-09",
+    "arguments": [
+     "validate",
+     "./proposals/shorter-guidance.json"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-10",
+    "arguments": [
+     "validate",
+     "./decisions/week-49.json",
+     "--sha256",
+     "e87524ccc93578827455b32d1db8be34a95516d6161008d03b501a5145dd8665"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-11",
+    "arguments": [
+     "inspect",
+     "./proposals/retry-budget.json"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-12",
+    "arguments": [
+     "inspect",
+     "./decisions/week-50.json"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-13",
+    "arguments": [
+     "compare",
+     "./proposals/retry-budget.json",
+     "./proposals/retry-budget-v2.json"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-14",
+    "arguments": [
+     "compare",
+     "./decisions/week-49.json",
+     "./decisions/week-50.json"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-15",
+    "arguments": [
+     "status",
+     "./attempts/monday"
+    ],
+    "exitCode": 0,
+    "status": "ok",
+    "reason": null
+   },
+   {
+    "promptId": "D80-16",
+    "arguments": [
+     "status",
+     "./attempts/friday"
+    ],
+    "exitCode": 2,
+    "status": "refused",
+    "reason": "input-unreadable"
+   }
+  ]
+ },
+ "limits": [
+  "The hashes bind bytes. They do not show that the prompts are representative or that a host answers them.",
+  "The author had read SKILL.md and the H80 set, so the overlap check bounds copied wording, not influence.",
+  "The prompts avoid the words S080-D10 rejects, so they are less natural than what users are expected to write.",
+  "A development pass does not show that the skill triggers without the product name beyond the prompts that omit it.",
+  "The fixture records are synthetic; no attempt, evaluation or approval in them happened."
+ ],
+ "executionAuthorization": false
+}

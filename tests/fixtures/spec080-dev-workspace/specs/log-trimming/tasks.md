@@ -1,0 +1,2 @@
+- [x] T001 (REQ-001): Trim old logs.
+- [x] T002 (REQ-001): Check the result.
