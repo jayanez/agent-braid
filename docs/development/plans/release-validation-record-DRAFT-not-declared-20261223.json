@@ -1,0 +1,29 @@
+{
+  "recordVersion": "0.2.0",
+  "release": "DRAFT, not declared: beta release with no candidate commit (prepared 2026-12-23)",
+  "softwareMaturity": "beta",
+  "independent_validation": {
+    "status": "pending",
+    "conflictOfInterest": "The evidence was produced inside the founder-led project, much of it by model agents; no external reviewer took part.",
+    "reproductionProtocol": "docs/releases/EXTERNAL_REPRODUCTION.md",
+    "invitation": "External reviewers are invited to reproduce the bounded claims of a published release and to report positive, negative or inconclusive results."
+  },
+  "internalEvidence": [
+    "docs/development/plans/alpha-exit-matrix-20261222.md",
+    "docs/development/plans/alpha-exit-matrix-20261222-freeze.md",
+    "docs/development/plans/alpha-exit-matrix-20261222-addendum.md",
+    "docs/development/plans/alpha-exit-evaluation-20261223.md",
+    "docs/development/plans/har-exit-package-20261223.md"
+  ],
+  "scientificOrBenchmarkClaims": true,
+  "limits": [
+    "Draft. No candidate commit exists, the founder has not approved this record, and it declares no release. The evaluation of 2026-12-23 found 0 of 13 rows met.",
+    "Supported semantic and schema versions: listed in the draft compatibility statement of the exit package, section 5. The founder has not approved it.",
+    "Assurance levels implemented: not listed for this release; to be written at the candidate commit.",
+    "Known unsound or incomplete analyses: not listed. AXM-05 has no combined corpus or command yet.",
+    "Benchmark commit and environment: none for a candidate. Earlier results are history.",
+    "Security-relevant changes: not listed. Two defects in packaged files stay open (pr-1049 and pr-1363) and cannot be fixed before 2027-01-14T14:51:03Z; no whole-product review exists.",
+    "Migration steps for breaking changes: not written, because there is no candidate to compare with the previous release.",
+    "The reproduction protocol named here selects the first preview. AXM-09 needs a protocol for the candidate."
+  ]
+}

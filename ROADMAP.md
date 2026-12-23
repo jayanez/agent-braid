@@ -648,6 +648,10 @@ primary outcomes; the native cohort of HAR.2 was inconclusive on both. Spend cap
 spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 (owner delegation of
 2026-12-22). T021 and T023 did not run and spent nothing.
 
+The [closure and exit package](docs/development/plans/har-exit-package-20261223.md) lists the end
+state of every HAR.3 and HAR.4 task, the delegated decisions and what only the owner can do. It is
+prepared, not declared: the project stays research alpha.
+
 What is left is parked in Deferred. Each specification has its
 [reopen condition](docs/STATUS.md#parked-work-and-reopen-triggers) in STATUS:
 
