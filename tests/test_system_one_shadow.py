@@ -390,7 +390,7 @@ class EpisodeTests(Base):
         shadow.validate_episode(episode)
         self.assertEqual((episode['systemOne']['status'], episode['systemOne']['reason']), ('skipped', 'budget-exceeded'))
         self.assertLessEqual(episode['systemOne']['elapsedMicros'], 50_000)
-        ticks = itertools.count(0, 1_000)
+        ticks = itertools.count(0, 16_000_000)  # 48 ms in total, just under the budget
         fast = shadow.build_episode(self.report_with(['Complete exact-resource footprints are disjoint.']),
                                     'analyze-work', 'aim', clock=lambda: next(ticks))
         self.assertEqual(fast['systemOne']['status'], 'answered')
