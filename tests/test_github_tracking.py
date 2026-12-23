@@ -24,6 +24,9 @@ S1_5 = "S1.5 — System One shadow activation"
 DEFERRED = "Deferred"
 M4_5 = "M4.5 — AI tooling integrations for Codex and Claude Code"
 RESCUED_T008 = "SPEC-041/T008"
+HAR_1 = "HAR.1 — Braid Harness laboratory"
+HAR_3_SPEND = ("EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 "
+               "(owner delegation of 2026-12-22)")
 OWNER_DECISION_R6 = ([f"SPEC-029/T00{n}" for n in range(1, 10)]
                      + ["SPEC-031/T008", "SPEC-033/T002", "SPEC-033/T003",
                         "SPEC-033/T004", "SPEC-033/T006", "SPEC-033/T008"])
@@ -225,6 +228,31 @@ class TrackingTests(unittest.TestCase):
         self.assertIn("M4 — Agent Braid runtime", config["closed_milestones"])
         self.assertEqual({key for key, task in source_tasks.items() if task["state"] == "open"}, open_tasks)
         self.assertEqual({"SPEC-002/T006", "SPEC-004/T005", "SPEC-009/T009"}, set(config["task_state_overrides"]))
+
+    def test_har1_is_closed_in_the_source(self):
+        config, desired = source_inventory()
+        by_key = {item["key"]: item for item in desired}
+        # Owner packet 2026-12-13, decision 12: #611 and #865 closed, then the milestone (2026-12-15).
+        self.assertIn(HAR_1, config["closed_milestones"])
+        har1 = [item for item in desired if item["milestone"] == HAR_1]
+        self.assertEqual({"SPEC-048", "SPEC-065"}, {item["key"] for item in har1 if item["kind"] == "spec"})
+        for item in har1:
+            with self.subTest(key=item["key"]):
+                self.assertEqual("closed", item["state"])
+        # Leaving the pending list follows from the closed issue; it records no review.
+        self.assertNotIn("SPEC-048", config["project_review_pending"])
+        self.assertIn("SPEC-050", config["project_review_pending"])
+        for key in ("SPEC-080/T010", "SPEC-082/T009", "SPEC-082/T010", "SPEC-082/T011"):
+            self.assertEqual("closed", by_key[key]["state"])
+
+    def test_har3_spend_text_is_the_same_in_every_public_place(self):
+        config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
+        texts = {"milestone": config["milestones"]["HAR.3 — Braid Harness adaptation and integration"]}
+        for name in ("docs/tooling/HARNESSING.md", "ROADMAP.md"):
+            texts[name] = (ROOT / name).read_text(encoding="utf-8")
+        for name, text in texts.items():
+            with self.subTest(name):
+                self.assertEqual(1, " ".join(text.split()).count(HAR_3_SPEND))
 
     def test_plan_is_empty_for_matching_relationships(self):
         config = {"milestones": {"M0": "description"}, "closed_milestones": []}

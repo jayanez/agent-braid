@@ -24,7 +24,7 @@
     "FC.2 — Local forecasting capabilities": "Local default-off API/CLI/MCP forecasting, synthetic engineering/reproduction and separately approved actual Chronos CPU conformance; no real workload utility or promotion implied. Closed 2026-10-31 by founder decision; human review remains pending.",
     "HAR.1 — Braid Harness laboratory": "Provide a native Agent Braid mechanism to propose, probe and compose small task-local harness variants against an immutable base, first with deterministic fixtures and later through separately qualified Codex/Claude adapters. Draft planning; no due date, native acceptance or activation implied. Extra cash spend EUR 0.",
     "HAR.2 — Braid Harness evaluation and learning": "Determine separately whether harness refinement improves long-task continuity and agent coordination, then retain only scoped evidence-supported lessons and make explicit human or future automatic promotion decisions. Draft planning; no due date, native acceptance or activation implied. Extra cash spend EUR 0.",
-    "HAR.3 — Braid Harness adaptation and integration": "Implement staged Braid Harness component profiles, skills/helpers/hooks, delegated orchestration, measured depth/width refinement, scoped curation, disabled automatic-policy software and opt-in lifecycle/product integration. Draft planning; native qualification, exact policy adoption and activation remain separate. EUR 0 extra spend.",
+    "HAR.3 — Braid Harness adaptation and integration": "Implement staged Braid Harness component profiles, skills/helpers/hooks, delegated orchestration, measured depth/width refinement, scoped curation, disabled automatic-policy software and opt-in lifecycle/product integration. Draft planning; native qualification, exact policy adoption and activation remain separate. EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 (owner delegation of 2026-12-22).",
     "M4.6 — Claude Code dynamic workflows": "Read-only Agent Braid evidence for Claude Code dynamic workflows and orchestrator-style parallel agents: integration gate (SPEC-052), G0-gated transcript adapter (SPEC-053), advisory ownership/pre-flight/checkpoint/recovery core (SPEC-057), G1-gated opt-in guard (SPEC-058) and G2-gated ledger/push (SPEC-059); planning only, no execution authority. Extra cash spend EUR 0.",
     "M4.7 — AI tooling integration for OpenCode": "Native OpenCode integration at parity with M4.5 (SPEC-068): user-global plugin with the bundled runtime registering the unchanged agent-braid-plugin/v0.2 MCP server, the seven skills (five product skills, setup and telemetry-audit), setup and reconnect commands, native lifecycle, install.sh --host opencode and a receipt-owned legacy profile. Opens the SPEC-039 additional-environments route for OpenCode only; M4.5 stays closed. No new authority. Published as plugin 0.1.0-alpha.7 on 2026-11-04 (specs/068-opencode-native-integration/release-acceptance-alpha7.md); T001-T011 done, T010 rows 22-23 and native host installs of alpha.7 in Claude Code and Codex unobserved, F1 tracked in issue #1080. Closed 2026-11-04 after the publication record.",
     "Deferred": "Parked work with an explicit reopen condition; nothing here is accepted, cancelled by this milestone, or authorized. Created 2026-10-31 by founder decision ([record](https://github.com/jayanez/agent-braid/blob/develop/docs/development/FOUNDER_DECISIONS_20261031.md)); triaged 2026-11-26 ([record](https://github.com/jayanez/agent-braid/blob/develop/docs/development/deferred-triage-20261126.md)). Reopen conditions: **System One** (SPEC-028–033 parents, SPEC-030, SPEC-032): SPEC-029 T001 third-party source permissions granted and admitted real groups > 0, or SPEC-066 T104 owned corpus plus an S1.5d Wilson GO for a learned model. **SPEC-076** (local GRPO): founder go/no-go accepting ADR 0042, a local CUDA GPU and SPEC-075 delivered. **SPEC-046** T014/T015: owner decision to submit and the external requirements met (spec read-only). **SPEC-060** T011: alias-removal criteria of REQ-007 and an owner decision, review by 2027-04-25. **SPEC-041 and SPEC-043** tasks: the observation criteria of the 2026-10-31 M4.5 record; T009/T010 follow T001–T008. Task-level overrides to S1.5 for the SPEC-066-absorbed tasks still apply. Parent issues stay open.",
@@ -74,7 +74,8 @@
     "BL.5 — Lightning dataset export",
     "M4.8 — AIM request authoring",
     "BL.2b — Lightning held-out re-evaluation",
-    "HAR.2 — Braid Harness evaluation and learning"
+    "HAR.2 — Braid Harness evaluation and learning",
+    "HAR.1 — Braid Harness laboratory"
   ],
   "unpublished_milestones": [
     "M4.6 — Claude Code dynamic workflows",
@@ -271,7 +272,7 @@
     },
     "048-harness-variant-laboratory": {
       "milestone": "HAR.1 — Braid Harness laboratory",
-      "state": "open"
+      "state": "closed"
     },
     "049-harness-evaluation-learning": {
       "milestone": "HAR.2 — Braid Harness evaluation and learning",
@@ -319,7 +320,7 @@
     },
     "065-native-claude-containment": {
       "milestone": "HAR.1 — Braid Harness laboratory",
-      "state": "open"
+      "state": "closed"
     },
     "066-system-one-shadow": {
       "milestone": "S1.5 — System One shadow activation",
@@ -566,7 +567,6 @@
     "SPEC-041",
     "SPEC-043",
     "SPEC-046",
-    "SPEC-048",
     "SPEC-050",
     "SPEC-066"
   ],
