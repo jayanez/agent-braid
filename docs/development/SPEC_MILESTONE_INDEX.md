@@ -79,11 +79,11 @@ assurance record and the [roadmap](../../ROADMAP.md) for those boundaries.
 | [SPEC-077: harness-mcp-readonly](../../specs/077-harness-mcp-readonly/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
 | [SPEC-080: harness-skill-every-host](../../specs/080-harness-skill-every-host/spec.md) | [HAR.3 — Braid Harness adaptation and integration](https://github.com/jayanez/agent-braid/milestone/23) |
 | [SPEC-081: pi-thinkrail-host-integration](../../specs/081-pi-thinkrail-host-integration/spec.md) | [M4.9 — AI tooling integration for Pi and ThinkRail](https://github.com/jayanez/agent-braid/milestone/38) |
-| [SPEC-082: harness-task-qa-infra-controls](../../specs/082-harness-task-qa-infra-controls/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
-| [SPEC-083: capability-regression-evals](../../specs/083-capability-regression-evals/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
+| [SPEC-082: harness-task-qa-infra-controls](../../specs/082-harness-task-qa-infra-controls/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
+| [SPEC-083: capability-regression-evals](../../specs/083-capability-regression-evals/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
 | [SPEC-084: harbor-evaluation-substrate](../../specs/084-harbor-evaluation-substrate/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
-| [SPEC-085: harness-promotion-pointers](../../specs/085-harness-promotion-pointers/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
-| [SPEC-086: harness-otel-telemetry](../../specs/086-harness-otel-telemetry/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
+| [SPEC-085: harness-promotion-pointers](../../specs/085-harness-promotion-pointers/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
+| [SPEC-086: harness-otel-telemetry](../../specs/086-harness-otel-telemetry/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
 | [SPEC-087: host-registry](../../specs/087-host-registry/spec.md) | [Host parity](https://github.com/jayanez/agent-braid/milestone/39) |
 | [SPEC-088: lightning-codex-host](../../specs/088-lightning-codex-host/spec.md) | [Host parity](https://github.com/jayanez/agent-braid/milestone/39) |
 | [SPEC-089: analyze-work-validity-codex-opencode](../../specs/089-analyze-work-validity-codex-opencode/spec.md) | [Host parity](https://github.com/jayanez/agent-braid/milestone/39) |

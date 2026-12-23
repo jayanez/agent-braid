@@ -25,9 +25,30 @@ DEFERRED = "Deferred"
 M4_5 = "M4.5 — AI tooling integrations for Codex and Claude Code"
 RESCUED_T008 = "SPEC-041/T008"
 HAR_1 = "HAR.1 — Braid Harness laboratory"
+HAR_4 = "HAR.4 — Harness evaluation platform"
 HAR_3_SPEND = ("EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 "
                "(owner delegation of 2026-12-22)")
 SPEC_084_DECISIONS = "specs/084-harbor-evaluation-substrate/evidence/delegated-decisions-20261222.md"
+SPEC_086_DECISIONS = "specs/086-harness-otel-telemetry/evidence/delegated-decisions-20261223.md"
+SPEC_086_REOPEN = (
+    "Reopen when procedure_004 is met, by converter support for timed tool events and a synthetic timed fixture under a new "
+    "owner authorization of code, or is amended by the owner in a dated record; and procedure_009 has a record; and "
+    "procedure_008 has a record of the fixed v4 batch comparison with emission on and off, or a dated record names the test "
+    "that covers it.")
+# S08x-O4 item 5 (SPEC-082, SPEC-083) and the decision of 2026-12-23 (SPEC-085, SPEC-086): what the parked parents carry
+PARKED_HAR_4 = (
+    "SPEC-082 (#1546): private-holdout batch 1 (construction, QA, reviews, contamination rows, model "
+    "cutoffs) is owner-only; new commitments go into a new manifest version; OQ-1 is open.",
+    "SPEC-083 (#1563): the T009 pre-seal sheet is a proposal; the subset-reporting gap; the REQ-011 "
+    "wording conflict; reopen when SPEC-084 T007 is unblocked, or when a laboratory bridge is admitted "
+    "after 2027-01-14 with a new SPEC-065 qualification.",
+    "SPEC-085 (#1589): all 12 tasks are closed, but one clause of procedure_003 is not met: a text that asks for a "
+    "pointer move has to state when, where and the exact command. Reopen when each text that the search of 2026-12-23 "
+    "lists does so, or when the owner decides on record which texts count as a request, and a new dated record passes.",
+    "SPEC-086 (#1602): all 18 tasks are closed, but procedure_004 is not met (no timed `execute_tool` child span), "
+    "procedure_009 has no record, and no record or test was found for the fixed v4 batch comparison of procedure_008. "
+    + SPEC_086_REOPEN,
+)
 OWNER_DECISION_R6 = ([f"SPEC-029/T00{n}" for n in range(1, 10)]
                      + ["SPEC-031/T008", "SPEC-033/T002", "SPEC-033/T003",
                         "SPEC-033/T004", "SPEC-033/T006", "SPEC-033/T008"])
@@ -165,7 +186,9 @@ class TrackingTests(unittest.TestCase):
         self.assertEqual("closed", by_key[RESCUED_T008]["state"])
         self.assertIn(M4_5, config["closed_milestones"])  # closed again 2026-12-10 after #425
         pinned = set(overrides) - moved - {RESCUED_T008}
-        self.assertEqual(98, len(pinned))
+        # 98, plus the ticked tasks of the HAR.4 specs parked in Deferred: SPEC-082 12, SPEC-083 7, SPEC-084 4,
+        # SPEC-085 12 and SPEC-086 18
+        self.assertEqual(98 + 12 + 7 + 4 + 12 + 18, len(pinned))
         for key in pinned:
             self.assertEqual("closed", by_key[key]["state"])
             self.assertIn(overrides[key], config["closed_milestones"])
@@ -251,7 +274,7 @@ class TrackingTests(unittest.TestCase):
         tasks = [item for item in desired if item["parent"] == "SPEC-084"]
         for item in tasks:
             with self.subTest(key=item["key"]):
-                self.assertEqual(DEFERRED, item["milestone"])
+                self.assertEqual(DEFERRED if item["state"] == "open" else HAR_4, item["milestone"])
         self.assertEqual({"SPEC-084/T001", "SPEC-084/T002", "SPEC-084/T003", "SPEC-084/T007"},
                          {item["key"] for item in tasks if item["state"] == "closed"})
         self.assertFalse(any(key.startswith("SPEC-084/") for key in config["task_cancellations"]))
@@ -265,6 +288,52 @@ class TrackingTests(unittest.TestCase):
         config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
         self.assertEqual(1, config["milestones"][DEFERRED].count(condition))
         self.assertEqual(1, (ROOT / "docs/STATUS.md").read_text(encoding="utf-8").count(condition))
+
+    def test_har4_closes_with_its_actual_scope(self):
+        # Decision S08x-O4 (2026-12-22): open tasks move to Deferred with their issues; none is closed by relabeling.
+        # Decision of 2026-12-23: a parent that failed its evidence check moves to Deferred open, with its closed tasks pinned.
+        config, desired = source_inventory()
+        by_key = {item["key"]: item for item in desired}
+        self.assertIn(HAR_4, config["closed_milestones"])
+        description = config["milestones"][HAR_4]
+        self.assertIn("Not delivered: Harbor containers with a macOS shadow", description)
+        self.assertIn("delegated tracking closure, not approval", description)
+        implemented, not_implemented = description.split("SPEC-082 and SPEC-083 are moved to Deferred")
+        for folder, end in (("082-harness-task-qa-infra-controls", "open tasks"), ("083-capability-regression-evals", "open tasks"),
+                            ("085-harness-promotion-pointers", "check failed"), ("086-harness-otel-telemetry", "check failed"),
+                            ("092-harness-integrity-guards", "closed")):
+            spec_id = f"SPEC-{folder[:3]}"
+            self.assertEqual({"milestone": HAR_4, "state": "closed"} if end == "closed" else
+                             {"milestone": DEFERRED, "state": "open"}, config["specs"][folder])
+            boxes = re.findall(r"^- \[([ x])\] (T\d{3})\b", (ROOT / "specs" / folder / "tasks.md").read_text(encoding="utf-8"),
+                               re.MULTILINE)
+            unticked = [task for box, task in boxes if box == " "]
+            self.assertEqual(end == "open tasks", bool(unticked), spec_id)
+            for box, task in boxes:
+                with self.subTest(key=f"{spec_id}/{task}"):
+                    item = by_key[f"{spec_id}/{task}"]
+                    self.assertEqual((HAR_4, "closed") if box == "x" else (DEFERRED, "open"),
+                                     (item["milestone"], item["state"]))
+            if end == "check failed":
+                self.assertNotIn(spec_id, implemented)
+                self.assertIn(f"{spec_id} ({len(boxes)} tasks closed)", not_implemented)
+                continue
+            moved = f"{len(unticked)} moved to Deferred and not done ({', '.join(unticked)})" if unticked else "0 moved"
+            self.assertIn(f"{spec_id} {len(boxes) - len(unticked)} tasks closed, {moved}", implemented)
+        # A closed milestone holds no open item, and SPEC-092 is the only parent that closes in it.
+        in_har4 = [item for item in desired if item["milestone"] == HAR_4]
+        self.assertEqual([], [item["key"] for item in in_har4 if item["state"] == "open"])
+        self.assertEqual(["SPEC-092"], [item["key"] for item in in_har4 if item["kind"] == "spec"])
+
+    def test_parked_har4_conditions_are_the_same_in_every_public_place(self):
+        config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
+        status = (ROOT / "docs/STATUS.md").read_text(encoding="utf-8")
+        for text in PARKED_HAR_4:
+            with self.subTest(text[:8]):
+                self.assertEqual(1, config["milestones"][DEFERRED].count(text))
+                self.assertEqual(1, status.count(text))
+        record = " ".join((ROOT / SPEC_086_DECISIONS).read_text(encoding="utf-8").split())
+        self.assertEqual(1, record.count(SPEC_086_REOPEN))
 
     def test_ticked_tasks_with_open_issues_resolve_to_closed(self):
         # Regression guard: the ticked boxes in tasks.md already gave this state before step 0.

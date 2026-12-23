@@ -27,7 +27,7 @@
     "HAR.3 — Braid Harness adaptation and integration": "Implement staged Braid Harness component profiles, skills/helpers/hooks, delegated orchestration, measured depth/width refinement, scoped curation, disabled automatic-policy software and opt-in lifecycle/product integration. Draft planning; native qualification, exact policy adoption and activation remain separate. EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 (owner delegation of 2026-12-22).",
     "M4.6 — Claude Code dynamic workflows": "Read-only Agent Braid evidence for Claude Code dynamic workflows and orchestrator-style parallel agents: integration gate (SPEC-052), G0-gated transcript adapter (SPEC-053), advisory ownership/pre-flight/checkpoint/recovery core (SPEC-057), G1-gated opt-in guard (SPEC-058) and G2-gated ledger/push (SPEC-059); planning only, no execution authority. Extra cash spend EUR 0.",
     "M4.7 — AI tooling integration for OpenCode": "Native OpenCode integration at parity with M4.5 (SPEC-068): user-global plugin with the bundled runtime registering the unchanged agent-braid-plugin/v0.2 MCP server, the seven skills (five product skills, setup and telemetry-audit), setup and reconnect commands, native lifecycle, install.sh --host opencode and a receipt-owned legacy profile. Opens the SPEC-039 additional-environments route for OpenCode only; M4.5 stays closed. No new authority. Published as plugin 0.1.0-alpha.7 on 2026-11-04 (specs/068-opencode-native-integration/release-acceptance-alpha7.md); T001-T011 done, T010 rows 22-23 and native host installs of alpha.7 in Claude Code and Codex unobserved, F1 tracked in issue #1080. Closed 2026-11-04 after the publication record.",
-    "Deferred": "Parked work with an explicit reopen condition; nothing here is accepted, cancelled by this milestone, or authorized. Created 2026-10-31 by founder decision ([record](https://github.com/jayanez/agent-braid/blob/develop/docs/development/FOUNDER_DECISIONS_20261031.md)); triaged 2026-11-26 ([record](https://github.com/jayanez/agent-braid/blob/develop/docs/development/deferred-triage-20261126.md)). Reopen conditions: **System One** (SPEC-028–033 parents, SPEC-030, SPEC-032): SPEC-029 T001 third-party source permissions granted and admitted real groups > 0, or SPEC-066 T104 owned corpus plus an S1.5d Wilson GO for a learned model. **SPEC-076** (local GRPO): founder go/no-go accepting ADR 0042, a local CUDA GPU and SPEC-075 delivered. **SPEC-046** T014/T015: owner decision to submit and the external requirements met (spec read-only). **SPEC-060** T011: alias-removal criteria of REQ-007 and an owner decision, review by 2027-04-25. **SPEC-041 and SPEC-043** tasks: the observation criteria of the 2026-10-31 M4.5 record; T009/T010 follow T001–T008. Task-level overrides to S1.5 for the SPEC-066-absorbed tasks still apply. Parent issues stay open. Added 2026-12-23 by delegated decision, not an owner act ([record](https://github.com/jayanez/agent-braid/blob/develop/specs/084-harbor-evaluation-substrate/evidence/delegated-decisions-20261222.md)): SPEC-084 (Harbor substrate): reopens only when (1) a new provider-terms check shows the chosen credential route is permitted, or the route changes, AND (2) a new owner decision is recorded; then T006, T005 and T004 must pass in that order on current inputs, each with its own owner go, before T008-T015 start. T013 and T015 additionally need a SPEC-065 re-qualification by the founder. Open owner question: whether the never-run T005 and T006 leave T007 blocked or make the substrate infeasible under ADR 0045 point 4; if the owner chooses infeasible, the parked tasks get owner-adopted cancellation records instead. No review date implies permission.",
+    "Deferred": "Parked work with an explicit reopen condition; nothing here is accepted, cancelled by this milestone, or authorized. Created 2026-10-31 by founder decision ([record](https://github.com/jayanez/agent-braid/blob/develop/docs/development/FOUNDER_DECISIONS_20261031.md)); triaged 2026-11-26 ([record](https://github.com/jayanez/agent-braid/blob/develop/docs/development/deferred-triage-20261126.md)). Reopen conditions: **System One** (SPEC-028–033 parents, SPEC-030, SPEC-032): SPEC-029 T001 third-party source permissions granted and admitted real groups > 0, or SPEC-066 T104 owned corpus plus an S1.5d Wilson GO for a learned model. **SPEC-076** (local GRPO): founder go/no-go accepting ADR 0042, a local CUDA GPU and SPEC-075 delivered. **SPEC-046** T014/T015: owner decision to submit and the external requirements met (spec read-only). **SPEC-060** T011: alias-removal criteria of REQ-007 and an owner decision, review by 2027-04-25. **SPEC-041 and SPEC-043** tasks: the observation criteria of the 2026-10-31 M4.5 record; T009/T010 follow T001–T008. Task-level overrides to S1.5 for the SPEC-066-absorbed tasks still apply. Parent issues stay open. Added 2026-12-23 by delegated decision, not an owner act ([record](https://github.com/jayanez/agent-braid/blob/develop/specs/084-harbor-evaluation-substrate/evidence/delegated-decisions-20261222.md)): SPEC-084 (Harbor substrate): reopens only when (1) a new provider-terms check shows the chosen credential route is permitted, or the route changes, AND (2) a new owner decision is recorded; then T006, T005 and T004 must pass in that order on current inputs, each with its own owner go, before T008-T015 start. T013 and T015 additionally need a SPEC-065 re-qualification by the founder. Open owner question: whether the never-run T005 and T006 leave T007 blocked or make the substrate infeasible under ADR 0045 point 4; if the owner chooses infeasible, the parked tasks get owner-adopted cancellation records instead. No review date implies permission. Moved 2026-12-23 by delegated decision, not done ([record](https://github.com/jayanez/agent-braid/blob/develop/specs/082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md)): SPEC-082 (#1546): private-holdout batch 1 (construction, QA, reviews, contamination rows, model cutoffs) is owner-only; new commitments go into a new manifest version; OQ-1 is open. SPEC-083 (#1563): the T009 pre-seal sheet is a proposal; the subset-reporting gap; the REQ-011 wording conflict; reopen when SPEC-084 T007 is unblocked, or when a laboratory bridge is admitted after 2027-01-14 with a new SPEC-065 qualification. Moved 2026-12-23 by delegated decision because the evidence check failed ([record](https://github.com/jayanez/agent-braid/blob/develop/specs/086-harness-otel-telemetry/evidence/delegated-decisions-20261223.md)): SPEC-085 (#1589): all 12 tasks are closed, but one clause of procedure_003 is not met: a text that asks for a pointer move has to state when, where and the exact command. Reopen when each text that the search of 2026-12-23 lists does so, or when the owner decides on record which texts count as a request, and a new dated record passes. SPEC-086 (#1602): all 18 tasks are closed, but procedure_004 is not met (no timed `execute_tool` child span), procedure_009 has no record, and no record or test was found for the fixed v4 batch comparison of procedure_008. Reopen when procedure_004 is met, by converter support for timed tool events and a synthetic timed fixture under a new owner authorization of code, or is amended by the owner in a dated record; and procedure_009 has a record; and procedure_008 has a record of the fixed v4 batch comparison with emission on and off, or a dated record names the test that covers it.",
     "VIS.1 — Activity viewer": "Read-only, loopback-only companion that turns Agent Braid artifacts and allowlisted Claude Code and Codex telemetry into the agent-braid-loom/v0.1 event stream and a local Three.js braid viewer with live delivery, replay and explicit minimal export. Independent track; never gates the core, M4.x or HAR. No execution authority, no telemetry persistence, effort kept in memory. Draft planning; no due date, host acceptance or release implied. Extra cash spend EUR 0.",
     "S1.5 — System One shadow activation": "Resumes the deferred System One program (SPEC-028–033) as a measured, owner-consented, local subsystem. S1.5a records one structural decision episode beside every successful analyze-work result without changing any output; S1.5b–e (owned corpus, reference-grade abstention and calibration contracts, a native learned model, per-decision-point go/no-go) are outline and blocked. Absorbs 15 open task issues parked in Deferred by owner decision R6 (SPEC-029 T001-T009, SPEC-031 T008, SPEC-033 T002, T003, T004, T006, T008) through task-level milestone overrides (SPEC-066 T003). Independent track; never gates the core, M4.x, HAR or VIS. No execution authority, no network, no content in episodes. Engineering and hypothesis (H-S1); nothing here is accepted, calibrated or promoted. Decision: docs/development/FOUNDER_DECISIONS_20261101.md; ADR 0034. Extra cash spend EUR 0.",
     "M4.8 — AIM request authoring": "Published, validator-equivalent analyze-work request contract (SPEC-069): schema/validator differential test, field-specific refusals, declared-not-observed report label, fully automated native measurement in Claude Code, Codex and OpenCode, and a conditional `units` authoring kind with schema delivery, in phases P1-P3. Origin: SPEC-068 T010 finding F1, issue #1080. Draft; human review pending.",
@@ -40,7 +40,7 @@
     "BL.2b — Lightning held-out re-evaluation": "Repaired measurement for Lightning guidance: HELD-04 guidance fix, preregistered held-out v2 with Gate 0, baseline A0 first and bounded optimization only if A0 misses (SPEC-078).",
     "BL.2c — Lightning tool-level kind-choice fix": "Tool-level fix for the units/aim kind choice: disjoint units refusal with redirect, clarified analyze-work and analyze descriptions, preregistered fresh held-out v4 with the OD-1 gate (SPEC-079).",
     "BL.6 — Lightning evaluation gates": "Lightning evaluation design after SPEC-079 T008: gate A and statistical machinery (SPEC-090) and gate B, invocation (SPEC-091), ADR 0046.",
-    "HAR.4 — Harness evaluation platform": "Decidable, portable harness evaluation: task QA and infrastructure controls, capability versus regression evaluations, Harbor containers with a macOS shadow, owner-only promotion pointers and OTel GenAI telemetry (SPEC-082 to SPEC-086).",
+    "HAR.4 — Harness evaluation platform": "Closed 2026-12-23 with its actual scope (delegated tracking closure, not approval). Implemented offline, nothing promoted, activated or human-reviewed: SPEC-082 12 tasks closed, 4 moved to Deferred and not done (T008, T012, T013, T016); SPEC-083 7 tasks closed, 3 moved to Deferred and not done (T008, T009, T010); SPEC-092 12 tasks closed, 0 moved. SPEC-082 and SPEC-083 are moved to Deferred with their open tasks; only their ticked tasks count as implemented. SPEC-085 (12 tasks closed) and SPEC-086 (18 tasks closed) are also moved to Deferred, with their parents open, and are not in the list of implemented specs: their evidence check failed (SPEC-085 procedure_003, one clause; SPEC-086 procedure_004, and no complete record for procedures 008 and 009). For SPEC-084: reviewed spec, ADR 0045 accepted, one passed gate (runtime and pinning). Not delivered: Harbor containers with a macOS shadow. No Harbor job, adapter, ATIF ingestion, negative control, shadow run, agreement result or report exists; the substrate is blocked by provider terms, two gates were never run, and the work is parked in Deferred.",
     "M4.9 — AI tooling integration for Pi and ThinkRail": "Agent Braid plugin for Pi and JetBrains ThinkRail through a Pi package: skills, MCP entry, installer profile, build target and diagnosis, after an observation of real installs (SPEC-081).",
     "Host parity": "One host registry for Claude Code, Codex and OpenCode, then host-parity work that registers through it, such as Codex as a Braid Lightning host (SPEC-088) and the analyze-work validity measurement (SPEC-089).",
     "Switchboard — single-host pilot": "Local OpenCode question pilot, conditional on native verification and operator comparison."
@@ -75,7 +75,8 @@
     "M4.8 — AIM request authoring",
     "BL.2b — Lightning held-out re-evaluation",
     "HAR.2 — Braid Harness evaluation and learning",
-    "HAR.1 — Braid Harness laboratory"
+    "HAR.1 — Braid Harness laboratory",
+    "HAR.4 — Harness evaluation platform"
   ],
   "unpublished_milestones": [
     "M4.6 — Claude Code dynamic workflows",
@@ -388,11 +389,11 @@
       "state": "open"
     },
     "082-harness-task-qa-infra-controls": {
-      "milestone": "HAR.4 — Harness evaluation platform",
+      "milestone": "Deferred",
       "state": "open"
     },
     "083-capability-regression-evals": {
-      "milestone": "HAR.4 — Harness evaluation platform",
+      "milestone": "Deferred",
       "state": "open"
     },
     "084-harbor-evaluation-substrate": {
@@ -400,11 +401,11 @@
       "state": "open"
     },
     "085-harness-promotion-pointers": {
-      "milestone": "HAR.4 — Harness evaluation platform",
+      "milestone": "Deferred",
       "state": "open"
     },
     "086-harness-otel-telemetry": {
-      "milestone": "HAR.4 — Harness evaluation platform",
+      "milestone": "Deferred",
       "state": "open"
     },
     "087-host-registry": {
@@ -555,7 +556,60 @@
     "SPEC-043/T005": "M4.5 — AI tooling integrations for Codex and Claude Code",
     "SPEC-043/T004": "M4.5 — AI tooling integrations for Codex and Claude Code",
     "SPEC-043/T002": "M4.5 — AI tooling integrations for Codex and Claude Code",
-    "SPEC-041/T008": "M4.5 — AI tooling integrations for Codex and Claude Code"
+    "SPEC-041/T008": "M4.5 — AI tooling integrations for Codex and Claude Code",
+    "SPEC-082/T001": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T002": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T003": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T004": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T005": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T006": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T007": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T009": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T010": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T011": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T014": "HAR.4 — Harness evaluation platform",
+    "SPEC-082/T015": "HAR.4 — Harness evaluation platform",
+    "SPEC-083/T001": "HAR.4 — Harness evaluation platform",
+    "SPEC-083/T002": "HAR.4 — Harness evaluation platform",
+    "SPEC-083/T003": "HAR.4 — Harness evaluation platform",
+    "SPEC-083/T004": "HAR.4 — Harness evaluation platform",
+    "SPEC-083/T005": "HAR.4 — Harness evaluation platform",
+    "SPEC-083/T006": "HAR.4 — Harness evaluation platform",
+    "SPEC-083/T007": "HAR.4 — Harness evaluation platform",
+    "SPEC-084/T001": "HAR.4 — Harness evaluation platform",
+    "SPEC-084/T002": "HAR.4 — Harness evaluation platform",
+    "SPEC-084/T003": "HAR.4 — Harness evaluation platform",
+    "SPEC-084/T007": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T001": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T002": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T003": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T004": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T005": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T006": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T007": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T008": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T009": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T010": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T011": "HAR.4 — Harness evaluation platform",
+    "SPEC-085/T012": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T001": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T002": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T003": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T004": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T005": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T006": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T007": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T008": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T009": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T010": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T011": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T012": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T013": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T014": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T015": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T016": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T017": "HAR.4 — Harness evaluation platform",
+    "SPEC-086/T018": "HAR.4 — Harness evaluation platform"
   },
   "project_review_pending": [
     "SPEC-028",
