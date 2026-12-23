@@ -1,0 +1,207 @@
+{
+  "spec": "083-capability-regression-evals",
+  "task": "SPEC-083/T009",
+  "date": "2026-12-23",
+  "title": "proposal for the owner's seal",
+  "status": "not a registration, not sealed, binds nothing",
+  "label": "model",
+  "decidedBy": "tech-lead-agent under owner delegation 2026-12-22 (Claude Fable 5.2), decision S083-D5 in evidence/delegated-decisions-20261222.md",
+  "writtenBy": "Claude Opus 5.6 (claude-opus-5-6)",
+  "notA": "This is not an approval, a review or an act of the owner, the founder or any person. Sealing and the ledger entry are owner acts.",
+  "executionAuthorization": false,
+  "changeRule": "the owner may change any non-fixed value at seal; a change made after any trial outcome exists should be recorded with its reason",
+  "fixedValues": {
+    "source": "contracts/regression-protocol.md section 2 and agent_braid/harness_regression.py (FIXED, validate_registration)",
+    "fields": {
+      "format": "braid-harness-regression-registration/v0.1",
+      "class": "regression",
+      "split": "private-holdout",
+      "margin": "0.10",
+      "alpha": "0.05",
+      "estimand": "mean-task-difference-v0.1",
+      "uncertaintyMethod": "task-clustered-t-with-jeffreys-floor-v0.1",
+      "clusterLevel": "task",
+      "missingOutcomeRule": "worst-case-primary-v0.1",
+      "confirmationRule": {
+        "maxTasks": 5,
+        "extraTrialsPerArm": 10,
+        "dropThreshold": "0.4"
+      },
+      "infrastructure": {
+        "maxArmRate": "0.10",
+        "maxArmDifference": "0.05",
+        "maxReruns": 2
+      },
+      "executionAuthorization": false
+    },
+    "sensitivity": {
+      "bootstrap": {
+        "resamples": 10000,
+        "generator": "pcg64-v0.1"
+      },
+      "lineage": "lineage-mean-t-v0.1"
+    }
+  },
+  "proposedValues": {
+    "registrationId": {
+      "value": "s083-reg-0001",
+      "reason": "First registration."
+    },
+    "tasks": {
+      "value": [
+        {
+          "taskRef": {
+            "privateCommitment": "14e604c321a1e56cdb28925138f3bf67a37cdfc385e9372f6a304b1a4565fd4e"
+          },
+          "lineage": "owner-supplied at seal",
+          "trialsPerArm": 5
+        },
+        {
+          "taskRef": {
+            "privateCommitment": "177f5d8edd27bf942d35d42007d516a50738d89929470db654c3b6ae03f74246"
+          },
+          "lineage": "owner-supplied at seal",
+          "trialsPerArm": 5
+        },
+        {
+          "taskRef": {
+            "privateCommitment": "449defff08928016d41e95bd2cf91d9f19b06504024b47d819d3d22b848f02ab"
+          },
+          "lineage": "owner-supplied at seal",
+          "trialsPerArm": 5
+        },
+        {
+          "taskRef": {
+            "privateCommitment": "622e7d8f63008b6b4e22921b77d4862300ea57807da256cdfc56c18b06fc5448"
+          },
+          "lineage": "owner-supplied at seal",
+          "trialsPerArm": 5
+        },
+        {
+          "taskRef": {
+            "privateCommitment": "7daf75cbbdde2c2e85222b023faea5eb3edf3dd051240da64b807e8f96c668fa"
+          },
+          "lineage": "owner-supplied at seal",
+          "trialsPerArm": 5
+        },
+        {
+          "taskRef": {
+            "privateCommitment": "c7c20421d159bc6d698c0f578b3ec4e2f64a85d0430c0c2cdd47211bd0751e4e"
+          },
+          "lineage": "owner-supplied at seal",
+          "trialsPerArm": 5
+        },
+        {
+          "taskRef": {
+            "privateCommitment": "de5f5b0bf1119a1ab8c08378fe826bb369691750523575730ff8c931c1d24697"
+          },
+          "lineage": "owner-supplied at seal",
+          "trialsPerArm": 5
+        }
+      ],
+      "reason": "Every member of the private split, so there is no selection. The public repository holds only the number of private lineages (5) and no lineage per private task. 5 trials per arm is the minimum that REQ-010 names; more trials cannot give a verdict at 7 tasks."
+    },
+    "reportedK": {
+      "value": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "reason": "Reporting every k leaves no room for selective reporting."
+    },
+    "stoppingRules": {
+      "value": [
+        "d6-condition",
+        "quota-cap",
+        "infrastructure-threshold"
+      ],
+      "reason": "An unregistered stop refuses the analysis."
+    },
+    "sensitivity.bootstrap.seed": {
+      "formula": "the first 128 bits, as an unsigned integer, of sha256('braid-regression-bootstrap-seed/v0.1|' + registrationId + '|' + corpusManifestSha256 + '|' + taskListSha256)",
+      "reason": "Nobody picks the seed. It is a formula and not a value because taskListSha256 depends on the lineages."
+    },
+    "powerAssumption": {
+      "value": {
+        "taskDifferenceSd": "0.3",
+        "margin": "0.10",
+        "alpha": "0.05",
+        "tasks": 7
+      },
+      "reason": "An assumption, not data. No power is claimed at 7 tasks; the 57 % recorded in spec.md is for 30."
+    },
+    "corpusManifestSha256": {
+      "value": "abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37",
+      "reason": "The SPEC-082 manifest frozen by T016 (delegated decision). If that freeze is reverted, this value is unset."
+    },
+    "splitManifestSha256": {
+      "suggestedValue": "b55cc2942b8608a00210bf21235bbb7d9b802f3276a5124ed2ff9aa8617f2c18",
+      "formula": "digest (agent_braid/harness_regression.py) of the privateHoldout object of the frozen manifest without useCount",
+      "reason": "Suggestion only. The value that the private ledger uses is the only valid one. The ledger was not opened."
+    },
+    "pinnedProfileSha256": {
+      "value": null,
+      "reason": "Unset until a venue exists. It is the hash of the requested configuration."
+    },
+    "baselineSha256": {
+      "value": null,
+      "reason": "Unset. Named in a variant record written before any trial of either variant on split tasks. It must differ from the candidate."
+    },
+    "candidateSha256": {
+      "value": null,
+      "reason": "Unset. Named in the same variant record."
+    }
+  },
+  "prerequisitesFromContractAndCode": [
+    "baseline and candidate hashes that differ",
+    "the lineage of each task, supplied by the owner",
+    "a pinnedProfileSha256",
+    "a splitManifestSha256 that the private ledger binds",
+    "task references that are members of that split",
+    "fewer than 5 uses and no suspected-leak or refresh entry",
+    "sealedAt before any attempt",
+    "the ledger use entry appended"
+  ],
+  "recommendationsToTheOwner": {
+    "note": "Recommendations, not conditions.",
+    "items": [
+      "Seal only when a venue can run trials, because a use is spent even if nothing runs.",
+      "Build the private tasks first, because the present commitments are placeholders."
+    ]
+  },
+  "openItem": "Registration v0.1 has no field for the whole, analysis and clean subsets, and the private tasks have no gap labels, so the subset reporting that SPEC-082 OD-31 asks for has no place in the format yet.",
+  "forbiddenClaims": [
+    "That any task is `qa-passed`, or that H1 is met. The yield is 0 of 20.",
+    "That the 27 tasks are verified against exploits. The exploit agent is `not-run`.",
+    "That a private held-out split has been built, reviewed or checked for contamination. 7 tasks are pending.",
+    "That the holdout is identity-blind. It is private in content only.",
+    "That the tasks postdate any model's knowledge cutoff or are contamination-free. Every relation is \"cutoff not stated\".",
+    "Any statement about continuity or coordination work. The corpus is 37 of 37 `repair`.",
+    "That the adjudication is an independent review. The owner ruled as owner, and models drafted.",
+    "That the manifest passes full record validation. Two entries have no record.",
+    "The words \"noninferior\", \"inferior\", \"inconclusive\", \"pass\", \"no regression\" or \"regression detected\" as a result. `descriptive-only` is not a verdict.",
+    "`promotionEligible` true, or any use of the numbers to activate, promote or select a harness variant.",
+    "A comparison of an interval with the 0.10 margin as a gate outcome.",
+    "Any power statement for fewer than 20 tasks.",
+    "Conclusions on the whole, analysis or clean subset. The format has no field for them and the private tasks have no gap labels.",
+    "That a descriptive report closes T010 or meets the exit criteria of SPEC-083.",
+    "Tuning a parameter, the task list or k after seeing descriptive numbers and reusing the same split without a new registration and ledger use.",
+    "That SPEC-049 T014 or SPEC-086 H1 data are SPEC-083 trials.",
+    "That the owner froze the corpus, or that a manifest status `frozen` records an owner act. Any freeze in this cycle is a delegated decision labelled `model`.",
+    "That SPEC-082 T008, T012 or T013 are complete, ticked or approved. Their private scope is moved, not done.",
+    "That a closed issue or a closed milestone means approval, activation or an alpha exit.",
+    "That `t009-preseal-parameters-20261222.json` is a registration or a preregistration with force. It is an unsealed proposal."
+  ],
+  "forbiddenClaimsBinding": {
+    "date": "2026-12-23",
+    "corpusManifestSha256": "abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37",
+    "source": "decision S083-D6 in specs/083-capability-regression-evals/evidence/delegated-decisions-20261222.md",
+    "scopes": {
+      "1-8": "SPEC-082 batch 1",
+      "9-16": "any descriptive SPEC-083 registration or report",
+      "17-20": "the closure cycle of SPEC-082 and SPEC-083"
+    }
+  }
+}
