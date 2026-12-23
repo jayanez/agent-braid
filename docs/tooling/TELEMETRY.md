@@ -75,8 +75,9 @@ part of the store above and never enter it: the SPEC-047 store, batch v4, vocabu
 and consent rules are unchanged, and no span id, hash or sub-day time is written
 there. The mapping contract is `agent-braid-otel-genai/v0.1`, pinned to one
 OpenTelemetry GenAI convention revision (status Development, so expect it to change).
-The adoption decision (SPEC-086 T015) is pending; this section documents the code as
-merged and claims no adoption.
+The owner adopted the metadata mapping on 2026-12-17 (SPEC-086 T015, ADR 0047 Accepted) for
+the measured records only: one machine, Claude Haiku. It stays opt-in, with no default and no
+release.
 
 **Emission.** Off by default. The only writer is the offline command
 `agent-braid trace derive`: running it is the explicit local mode and its consent.

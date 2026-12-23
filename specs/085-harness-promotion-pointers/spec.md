@@ -7,6 +7,11 @@ the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md) (2026-11
 this specification's first PR. The owner answered the T002 questions and OC-1 on
 2026-11-30 (`evidence/owner-decisions-20261130.md`). The harness stays experimental under SPEC-050 D7.
 
+**Status line 2026-12-23** ([decision](../086-harness-otel-telemetry/evidence/delegated-decisions-20261223.md#spec-085)):
+12 of 12 tasks are done, offline, and no real label moved. The parent stays open because one
+clause of procedure_003 is not met. HAR.4 is closed; this spec is parked in Deferred by
+delegated decision, not approved.
+
 ## Purpose and scope
 
 The SPEC-049 T013 profile registry (`agent_braid/harness_promotion.py`) binds human

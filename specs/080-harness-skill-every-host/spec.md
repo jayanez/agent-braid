@@ -11,6 +11,11 @@ nothing is packaged for release or published. It implements
 owner decision F1 of the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md).
 The founder accepted ADR 0044 in T001 (2026-11-23).
 
+**Status line 2026-12-23** ([closure order](../../docs/development/plans/har-closure-order-20261222.md#step-5-har3)): 16 of 23 tasks are done.
+T010 did not meet the target on any host and the skill is not released. Cycle 2 did not start
+([stop record](evidence/t021-stop-20261223.json)). HAR.3 is closed; this spec is parked in
+Deferred by delegated decision, not approved.
+
 ## Purpose and scope
 
 The experimental `agent-braid harness` CLI reaches Claude Code, Codex and OpenCode

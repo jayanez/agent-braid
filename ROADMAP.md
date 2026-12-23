@@ -630,39 +630,46 @@ recorded above. Current GitHub tracking is shown in the [live M4 milestone](http
 
 ## HAR — Braid Harness
 
-[The Braid Harness program](specs/048-harness-variant-laboratory/program.md) runs in
-three milestones plus HAR.4: HAR.1 — Braid Harness laboratory (#21, SPEC-048),
-HAR.2 — Braid Harness evaluation and learning (#22, SPEC-049) and HAR.3 — Braid
-Harness adaptation and integration (#23, SPEC-050). Their task counts, dates and
-evidence are in the Harness rows of [STATUS](docs/STATUS.md#evidence-boundaries-by-milestone).
-Native Claude containment (SPEC-065, ADR 0035) is qualified on one machine until
-2026-12-17 (STATUS). Users get the experimental `agent-braid harness` CLI described in
-[Harnessing](docs/tooling/HARNESSING.md); under owner decision D7 (2026-11-22) the
-harness stays experimental and nothing is promoted or activated. Both long-task continuity and precise, efficient coordination are primary
-outcomes. Automatic isolated trials, initial human promotion, synthetic controls,
-advanced component/search capabilities and separately governed future automatic
-promotion are planned. Spend cap: EUR 0 extra spend, except Codex spend of at most
-EUR 10 for SPEC-080 T021 and T023 (owner delegation of 2026-12-22).
+[The Braid Harness program](specs/048-harness-variant-laboratory/program.md) ran in four
+milestones, all closed: HAR.1 — Braid Harness laboratory (#21, 2026-12-15), HAR.2 — Braid
+Harness evaluation and learning (#22, 2026-11-24), HAR.3 — Braid Harness adaptation and
+integration (#23, 2026-12-23) and HAR.4 — Harness evaluation platform (#37, 2026-12-23).
+HAR.3 and HAR.4 were closed with their actual scope by an agent under the owner's
+[delegation](docs/development/plans/har-owner-delegation-20261222.md): tracking closure, not
+approval. Task counts, dates and evidence are in the Harness rows of
+[STATUS](docs/STATUS.md#evidence-boundaries-by-milestone).
 
-Next step (planned 2026-11-22, documentation only so far; see the
-[harnessing benchmark](docs/strategy/HARNESSING_BENCHMARK.md)):
+Users get the experimental `agent-braid harness` CLI described in
+[Harnessing](docs/tooling/HARNESSING.md). Under owner decision D7 (2026-11-22) the harness
+stays experimental and nothing is promoted or activated. Native Claude containment (SPEC-065,
+ADR 0035) is qualified on one machine until 2027-01-14T14:51:03Z; the founder decided on
+2026-12-22 to let it lapse. Both long-task continuity and precise, efficient coordination are
+primary outcomes; the native cohort of HAR.2 was inconclusive on both. Spend cap: EUR 0 extra
+spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 (owner delegation of
+2026-12-22). T021 and T023 did not run and spent nothing.
 
-- SPEC-080 (HAR.3) ships a read-only `harness` Agent Skill in every host and adds
-  OpenCode to the harness host registry ([ADR 0044](docs/adr/0044-harness-portability-tiers-skill-surface.md),
-  Accepted 2026-11-23).
-- SPEC-081 (M4.9 — AI tooling integration for Pi and ThinkRail) adds Pi and JetBrains
-  ThinkRail as hosts through a Pi package.
-- HAR.4 — Harness evaluation platform makes evaluation verdicts decidable and
-  portable across hosts:
-  - SPEC-082: task QA and infrastructure controls on a corpus of 20–50 real-failure
-    tasks;
-  - SPEC-083: capability versus regression evaluations;
-  - SPEC-084: Harbor containers with a macOS shadow
-    ([ADR 0045](docs/adr/0045-hybrid-harness-evaluation-substrate.md), Proposed);
-  - SPEC-085: owner-only promotion pointers;
-  - SPEC-086: OTel GenAI telemetry.
+What is left is parked in Deferred. Each specification has its
+[reopen condition](docs/STATUS.md#parked-work-and-reopen-triggers) in STATUS:
 
-Each specification needs owner approval before any code.
+- SPEC-050: portfolio validation (T012) is open, with its human gates.
+- SPEC-080: the read-only `harness` Agent Skill
+  ([ADR 0044](docs/adr/0044-harness-portability-tiers-skill-surface.md), Accepted 2026-11-23) is
+  written but not released. It did not meet its target on any host on 2026-12-19, and the
+  second cycle did not start because of the Codex cap, which is not a result about the skill.
+  OpenCode is in the harness host registry as unqualified.
+- SPEC-082: the public part of the first task corpus is frozen by a delegated decision, and no
+  task is eligible for gate use.
+- SPEC-083: the capability and regression evaluation code exists; no registration is sealed and
+  no verdict exists.
+- SPEC-084: Harbor containers with a macOS shadow
+  ([ADR 0045](docs/adr/0045-hybrid-harness-evaluation-substrate.md), Accepted 2026-11-30) are not
+  delivered; provider terms block them.
+- SPEC-085 (promotion pointers) and SPEC-086 (OTel GenAI telemetry): all tasks are done, but
+  the parents stay open because their evidence check found gaps.
+
+SPEC-092 (integrity guards) is done offline and activates nothing. SPEC-081 (M4.9 — AI tooling
+integration for Pi and ThinkRail) is still planned: Pi and JetBrains ThinkRail as hosts through a
+Pi package. The [harnessing benchmark](docs/strategy/HARNESSING_BENCHMARK.md) explains the choices.
 
 The [coverage matrix](specs/048-harness-variant-laboratory/capability-coverage.md)
 assigns implementation, validation and activation boundaries to each selected

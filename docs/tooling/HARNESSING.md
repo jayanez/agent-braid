@@ -1,44 +1,63 @@
 # Experimental harness CLI
 
-Status: experimental, read-only advisory views (SPEC-049 T009). Ordinary-use
-activation awaits the SPEC-049 T007 human promotion or no-go decisions. Nothing
-here is native, activates a profile, promotes a candidate or grants anything.
+Status: experimental, read-only advisory views (SPEC-049 T009). The human decision on
+ordinary use (SPEC-049 T007, 2026-11-22) was a no-go for native ordinary use on both axes,
+for lack of data. Nothing here is native, activates a profile, promotes a candidate or
+grants anything.
 
 ![Braid Harness laboratory: admission, prepare, simulated fixture runner, hash-chained journal, observations, verifiers and an evaluation report; the native backend gate refuses until qualified and human promotion is not delivered](../assets/agent-braid-harness.svg)
 
-Track state (2026-11-02, HAR.1 and SPEC-065 updated 2026-11-21, HAR.2 2026-11-23): HAR.1 (SPEC-048)
-has 15 of 15 tasks done; T008 closed on 2026-11-20 with the native Claude profile
-qualified with limits in the laboratory and Codex refused. HAR.2
-(SPEC-049) has 14 of 14 tasks done; the per-axis dispositions were published on
-2026-11-23 (T010), and HAR.2 is ready to close pending the owner's yes. Native Claude containment
-(SPEC-065, ADR 0035) is qualified on one machine from 2026-11-17 until
-2026-12-17T22:19:29Z and approved by the owner on 2026-11-21 with documented
-limits; it authorizes no execution. Assurance profiles (SPEC-067) were approved by the owner on 2026-11-22 with documented limits; they are advisory and authorize nothing.
-The HAR.2 native cohort (SPEC-049 T014) was inconclusive, so under SPEC-050 D7 the harness
-stays experimental: nothing is promoted or activated, and the read-only harness MCP
-surface (SPEC-077) is not published. HAR.3 adaptation (SPEC-050) is planning only. Spend:
-EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023
-(owner delegation of 2026-12-22).
+Track state (2026-12-23). The milestones HAR.1 to HAR.4 are closed. The Harness rows of
+[STATUS](../STATUS.md#evidence-boundaries-by-milestone) have the counts and the evidence. For
+HAR.3 and HAR.4 the closure is tracking by an agent under the owner's
+[delegation](../development/plans/har-owner-delegation-20261222.md); it is not an approval.
 
-## Availability per host (2026-11-22)
+- HAR.1 (SPEC-048 and SPEC-065) closed on 2026-12-15. The Claude profile is qualified with
+  limits in the laboratory and Codex is refused. Native Claude containment (SPEC-065,
+  ADR 0035) is qualified on one machine until 2027-01-14T14:51:03Z and authorizes no
+  execution. The founder decided on 2026-12-22 to
+  [let it lapse](../development/plans/har-065-requal-packet-20261222.md#decision-2026-12-22).
+- HAR.2 (SPEC-049) closed on 2026-11-24. The native cohort (T014) was inconclusive, so under
+  SPEC-050 D7 the harness stays experimental: nothing is promoted or activated, and the
+  read-only harness MCP surface (SPEC-077) is not published.
+- HAR.3 closed on 2026-12-23. SPEC-050 has 11 of 12 tasks done, all offline; T012 (portfolio
+  validation) is open. Assurance profiles (SPEC-067) were approved by the owner on 2026-11-22
+  with documented limits; that approval does not cover the later code of T012 and T013. They are
+  advisory and authorize nothing. SPEC-080 has 16 of 23 tasks done and its skill is not
+  released. SPEC-050 and SPEC-080 are parked in Deferred.
+- HAR.4 closed on 2026-12-23. SPEC-092 is done offline. SPEC-082 to SPEC-086 are parked in
+  Deferred with their parents open.
+
+Spend: EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023
+(owner delegation of 2026-12-22). T021 and T023 did not run and spent nothing.
+
+## Availability per host (2026-12-23)
 
 | Surface | Claude Code | Codex | OpenCode | Pi / ThinkRail |
 |---|---|---|---|---|
 | This CLI, through the plugin's `launch` (`launch harness ...`) | yes | yes | yes | not installable yet (SPEC-081) |
-| Harness skill an agent can discover | planned (SPEC-080) | planned (SPEC-080) | planned (SPEC-080) | planned (SPEC-081) |
+| Harness skill an agent can discover | not released (SPEC-080) | not released (SPEC-080) | not released (SPEC-080) | planned (SPEC-081) |
 | Harness MCP tool | no (ADR 0043 rejected) | no | no | no |
 | Native harness sessions | laboratory only (SPEC-065), run by the owner | refused | none | none |
 | Harness telemetry | after the next release (#1405) | same | same | — |
 
-Today an agent uses the harness only when told to run the plugin `launch` from a
-shell. Planned work, still documentation only:
+The CLI through the plugin `launch` is the only shipped path: an agent uses the harness only
+when told to run `launch` from a shell.
 
-- SPEC-080: a read-only skill in every host
-  ([ADR 0044](../adr/0044-harness-portability-tiers-skill-surface.md));
-- SPEC-081: Pi and ThinkRail;
-- HAR.4 (SPEC-082 to SPEC-086): cross-host evaluation through Harbor containers with a
-  macOS shadow ([ADR 0045](../adr/0045-hybrid-harness-evaluation-substrate.md)),
-  regression gates, promotion pointers and OTel telemetry.
+- SPEC-080, a read-only skill in every host
+  ([ADR 0044](../adr/0044-harness-portability-tiers-skill-surface.md)): written, not
+  released. The measurement of 2026-12-19 did not meet the target on any host
+  ([verdict](../../specs/080-harness-skill-every-host/evidence/t010-verdict-20261219.md)). The
+  second cycle did not start, because the reserve for T023 is above the Codex cap; that is not
+  a result about the skill ([stop record](../../specs/080-harness-skill-every-host/evidence/t021-stop-20261223.json)).
+  The default build packages an unreleased harness skill; no build of `develop` is published
+  until the owner decides.
+- SPEC-081, Pi and ThinkRail: planned, not installable.
+- HAR.4: task QA (SPEC-082), regression evaluations (SPEC-083), promotion pointers (SPEC-085),
+  OTel telemetry (SPEC-086) and integrity guards (SPEC-092) have offline code. No task is
+  eligible for a gate and no regression verdict exists. Harbor containers with a macOS shadow
+  (SPEC-084, [ADR 0045](../adr/0045-hybrid-harness-evaluation-substrate.md)) are not delivered:
+  the provider terms block them.
 
 The [harnessing benchmark](../strategy/HARNESSING_BENCHMARK.md) explains the choices.
 
@@ -63,8 +82,10 @@ clock, host, model or network. The parse and verify rules come from the T003
 
 Takes no input. Lists every `harness` command with its effect. Only `prepare`
 has one: it creates one new private candidate directory. The output also states
-`experimental: true`, the T007 activation status, `automaticPromotion: false`,
-`pluginOrMcpSurface: "none"` and `globalHostInstructions: "untouched"`.
+`experimental: true`, the activation status, `automaticPromotion: false`,
+`pluginOrMcpSurface: "none"` and `globalHostInstructions: "untouched"`. The activation
+status still says that ordinary use awaits the T007 decisions; that text is older than the
+no-go of 2026-11-22.
 
 ### `registry-status REGISTRY`
 
@@ -230,7 +251,10 @@ OpenTelemetry GenAI spans on request; it adds nothing to a harness run.
   export state, read-only.
 
 Every result keeps `executionAuthorization: false`; no span grants, promotes or
-decides. Adoption of the track is pending an owner decision (SPEC-086 T015). See
+decides. The owner adopted the metadata mapping on 2026-12-17 (SPEC-086 T015, ADR 0047
+Accepted) for the measured records only: one machine, Claude Haiku. It stays opt-in, with no
+default and no release. The SPEC-086 parent is still open, because its evidence check found
+gaps ([decision](../../specs/086-harness-otel-telemetry/evidence/delegated-decisions-20261223.md#spec-086)). See
 [local telemetry](TELEMETRY.md#harness-spans-spec-086-experimental-unreleased).
 
 ## Limits and what is not provided
