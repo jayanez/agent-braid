@@ -275,15 +275,18 @@ class TrackingTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual("closed", by_key[key]["state"])
 
-    def test_complete_har4_parents_are_closed_in_the_source(self):
+    def test_har4_parents_close_only_after_their_evidence_check(self):
         # Closure order, HAR4-close-scope condition 4: tracking closure; human_review pending; not approved.
+        # SPEC-085 and SPEC-086 did not pass the check (SPEC-086 evidence/delegated-decisions-20261223.md).
         config, desired = source_inventory()
-        for folder in ("085-harness-promotion-pointers", "086-harness-otel-telemetry", "092-harness-integrity-guards"):
+        states = {item["key"]: item["state"] for item in desired}
+        for folder, state in (("085-harness-promotion-pointers", "open"), ("086-harness-otel-telemetry", "open"),
+                              ("092-harness-integrity-guards", "closed")):
             with self.subTest(folder):
-                self.assertEqual({"milestone": "HAR.4 — Harness evaluation platform", "state": "closed"},
-                                 config["specs"][folder])
+                self.assertEqual(state, config["specs"][folder]["state"])
                 self.assertEqual({"closed"}, {item["state"] for item in desired
                                               if item["parent"] == f"SPEC-{folder[:3]}"})
+                self.assertEqual(state, states[f"SPEC-{folder[:3]}"])
 
     def test_har3_spend_text_is_the_same_in_every_public_place(self):
         config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
