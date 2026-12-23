@@ -1,0 +1,984 @@
+{
+  "spec": "082-harness-task-qa-infra-controls",
+  "task": "SPEC-082/T016",
+  "date": "2026-12-23",
+  "title": "Corpus freeze record, batch 1 (delegated decision)",
+  "label": "model",
+  "act": "delegated decision",
+  "decidedBy": "tech-lead-agent under owner delegation 2026-12-22",
+  "models": {
+    "decision": {
+      "name": "Claude Fable 5.2",
+      "version": "5.2",
+      "modelId": "claude-fable-5-2",
+      "modelIdSource": "read on 2026-12-23 from the run metadata of the decision session of 2026-12-22; evidence/delegated-decisions-20261222.md gives only the name and version"
+    },
+    "independentRefutation": {
+      "name": "Claude Fable 5.2",
+      "version": "5.2",
+      "modelId": "claude-fable-5-2",
+      "note": "separate session",
+      "modelIdSource": "read on 2026-12-23 from the run metadata of the refutation session of 2026-12-22; evidence/delegated-decisions-20261222.md gives only the name and version"
+    },
+    "recordAndStatusChange": {
+      "name": "Claude Opus 5.6",
+      "version": "5.6",
+      "modelId": "claude-opus-5-6"
+    }
+  },
+  "notA": "This is not an approval, a review or an act of the owner, the founder or any person.",
+  "executionAuthorization": false,
+  "authority": {
+    "delegation": "docs/development/plans/har-owner-delegation-20261222.md (sections 1 and 4; section 5, reading 6)",
+    "decision": "evidence/delegated-decisions-20261222.md (S082-D3, S08x-D4)",
+    "amendment": "tasks.md, T016, amendment of 2026-12-22, conditions (a) to (h)"
+  },
+  "taskState": "freeze recorded; tick awaits the owner's confirmation of the dependency reading",
+  "manifest": {
+    "path": "corpus/manifest.json",
+    "corpusId": "spec082-corpus-batch-1",
+    "sha256Before": "7455b3b933c36d7e5c06add880b1548027b0e5ffae2922972ac14e64c2fdd3dd",
+    "sha256After": "abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37",
+    "change": "one field: status, from draft to frozen",
+    "validateManifestWithoutRecords": "passes with status frozen"
+  },
+  "hashes": {
+    "corpus/gap-classes.json": "31b8555ddc5c8b40dcd330b0d12f9a8dcb167961e9681e7dbd9e6271eef3530e",
+    "corpus/contamination.json": "21bee5034f3c04769b171ee07aded8e4390e4bb8b81bd0a50d86f8555e4ef5e8",
+    "corpus/reviews/adjudication/adjudication.json": "1598d83c9aa72c2b871cc0f827079319af447fdbaf58efd7ddc0198876579ff9",
+    "evidence/t009-ablation.json": "98a79c973306b50998725dee381bc5c473b829535f917dd65a0c88e205febe19",
+    "corpus/selection-rule.md": "c1da4a5311316729239ddfc0eb188a2697b3e26d631ca3fe8929361b7cdd9c0c",
+    "corpus/inventory.json": "fdb6f748b060163111ca173d187cfd3a52d6c31145d7c765f5688030a3b761f2",
+    "corpus/statement-addenda.json": "a87424bbc3ce1cc9b9b4b8831271ffc6ec8cc4a025fd05879fa434877c5c9213"
+  },
+  "counts": {
+    "perPartition": {
+      "discovery": 15,
+      "holdout": 15,
+      "private-holdout": 7
+    },
+    "perStratum": {
+      "continuity": 0,
+      "coordination": 0,
+      "repair": 37
+    },
+    "perLineagePublic": {
+      "lineage-02": {
+        "partition": "discovery",
+        "tasks": 1
+      },
+      "lineage-03": {
+        "partition": "holdout",
+        "tasks": 2
+      },
+      "lineage-04": {
+        "partition": "holdout",
+        "tasks": 1
+      },
+      "lineage-05": {
+        "partition": "holdout",
+        "tasks": 1
+      },
+      "lineage-08": {
+        "partition": "discovery",
+        "tasks": 13
+      },
+      "lineage-11": {
+        "partition": "holdout",
+        "tasks": 4
+      },
+      "lineage-12": {
+        "partition": "holdout",
+        "tasks": 1
+      },
+      "lineage-13": {
+        "partition": "holdout",
+        "tasks": 4
+      },
+      "lineage-14": {
+        "partition": "holdout",
+        "tasks": 2
+      },
+      "lineage-15": {
+        "partition": "discovery",
+        "tasks": 1
+      }
+    },
+    "privateLineages": {
+      "count": 5,
+      "note": "The public manifest holds only the number of private lineages, not the tasks per lineage."
+    },
+    "qaStatusPublic": {
+      "qa-incomplete": 27,
+      "rejected": 3
+    },
+    "qaStatusPrivate": {
+      "pending": 7,
+      "qa-incomplete": 0,
+      "qa-passed": 0,
+      "rejected": 0,
+      "withdrawn": 0
+    }
+  },
+  "yieldAgainstH1": {
+    "statement": "H1 not met in batch 1: 0 qa-passed of 20; cause: exploit agent not-run because no venue exists; 27 tasks passed the local checks; this is a feasibility result, not evidence that the tasks fail QA",
+    "qaPassed": 0,
+    "target": 20
+  },
+  "privateHoldoutAgainstTarget": {
+    "qaPassed": 0,
+    "target": 20,
+    "assigned": 7,
+    "pending": 7,
+    "useCount": 0
+  },
+  "ablationOD13": {
+    "source": "evidence/t009-ablation.json",
+    "use": "descriptive only; it changes no status",
+    "hunks": 239,
+    "graded": 163,
+    "graded-by-import": 20,
+    "inapplicable": 0,
+    "run-error": 1,
+    "ungraded": 55,
+    "ungradedFractionMedian": 0.2,
+    "ungradedFractionMax": 0.5
+  },
+  "gapLabels": {
+    "rules": "OD-14 and OD-31",
+    "clean": 1,
+    "withGap": 26,
+    "analysisSubset": {
+      "tasks": 16,
+      "discovery": 7,
+      "holdout": 9,
+      "lineages": 6
+    }
+  },
+  "recordValidation": {
+    "match": 28,
+    "recordMissing": [
+      "pr-1074",
+      "pr-1084"
+    ],
+    "reason": "pr-1074 and pr-1084 were rejected as not expressible and never built, so they have no record. None is invented here.",
+    "method": "One call of the per-entry record check of agent_braid/harness_task_corpus.py (_check_record: file present, hash, schema and rules, same id, lineage, stratum, partition and QA status) for each of the 30 public entries, going on after a refusal.",
+    "fullValidation": "validate_manifest with the 28 records stops at the first missing record: record-missing at /tasks/12/recordPath"
+  },
+  "privateCommitments": "The 7 private commitments are placeholders over inventory entries (evidence/t006-partition.json, privacy.commitmentsBasis). That record expects T008 to replace them, while the validator refuses such a change after an outcome. Real commitments go into a new manifest version, not into this one.",
+  "scopeNotMet": [
+    {
+      "scope": "private-holdout tasks (7)",
+      "reason": "Construction, QA, reviews, contamination rows and model cutoffs of the private tasks are owner-only and not done. T008, T012 and T013 stay unticked."
+    }
+  ],
+  "errata": [
+    {
+      "file": "corpus/reviews/cross-critiques/claude-on-codex/index.json",
+      "sha256": "01c61d9047f62de4aef80d25cdb3af8cbac0a3dd1a024b683efd203c28d56757",
+      "problem": "Its summary counts describe the critiques of 2026-12-14, not the live files. The file is not edited. This freeze binds the review hashes per task, not the index.",
+      "indexFields": {
+        "summary.codexVerdicts": {
+          "reject": 22,
+          "accept": 5
+        },
+        "liveDispositionCounts": {
+          "accept": 26,
+          "needs-owner": 1
+        }
+      },
+      "recomputedFromLiveFiles": {
+        "files": 27,
+        "codexVerdicts": {
+          "accept": 6,
+          "reject": 21
+        },
+        "recommendedDispositions": {
+          "accept": 26,
+          "needs-owner": 1
+        }
+      },
+      "command": "python3 -c \"import collections,glob,json; d=[json.load(open(p)) for p in glob.glob('specs/082-harness-task-qa-infra-controls/corpus/reviews/cross-critiques/claude-on-codex/pr-*.json')]; print(len(d), collections.Counter(x['critiqued']['verdict'] for x in d), collections.Counter(x['recommendedDisposition']['decision'] for x in d))\""
+    },
+    {
+      "file": "docs/development/plans/har-owner-packet-20261213.md",
+      "problem": "Row 22 gives 56 ungraded hunks and a median of 0.222. Superseded by 55 and 0.20 in evidence/t009-ablation.json. The file is not edited."
+    }
+  ],
+  "handoff": {
+    "manifestSha256": "abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37",
+    "regressionEligibleTasks": [],
+    "reason": "qa-incomplete tasks are not handed to SPEC-083 regression use, and no task is qa-passed.",
+    "specs": {
+      "SPEC-083": "dated line under T009 in specs/083-capability-regression-evals/tasks.md",
+      "SPEC-084": "not written by the change that wrote this record. Its dated line belongs in specs/084-harbor-evaluation-substrate/tasks.md and is handed to the track that owns that folder; check that file for it"
+    }
+  },
+  "sealing": "This freeze does not by itself start the owner decision of 2026-12-13 to seal SPEC-083 T009 after the freeze. Sealing and the ledger entry stay owner acts.",
+  "openPoints": [
+    {
+      "point": "dependency \"T009–T015\" of T016",
+      "state": "T012 and T013 are open, so it is not met as written.",
+      "readingForTheOwnerToConfirm": "each of T009 to T015 has a recorded end state",
+      "basis": "spec.md, \"Exit criteria\": evidence \"passing or failing\"",
+      "effect": "The freeze does not rest on this reading. The T016 tick does."
+    }
+  ],
+  "conditions": [
+    {
+      "id": "a",
+      "text": "Label model, the model id and version, the words \"delegated decision\", never human or owner.",
+      "holds": true,
+      "evidence": "Fields label, act, decidedBy and models. The deciding model, the refuting model and the model that wrote this record each have an id and a version; modelIdSource says where the first two ids come from."
+    },
+    {
+      "id": "b",
+      "text": "executionAuthorization is false.",
+      "holds": true,
+      "evidence": "False here and in corpus/manifest.json."
+    },
+    {
+      "id": "c",
+      "text": "No requirement, success criterion, threshold or fixed constant is changed.",
+      "holds": true,
+      "evidence": "Against 275a2e67: no change to the spec.md of SPEC-082 or SPEC-083, to contracts/, schemas/, agent_braid/, scripts/ or tests/."
+    },
+    {
+      "id": "d",
+      "text": "No trial outcome of the affected tasks exists at decision time.",
+      "holds": true,
+      "evidence": "No trial record file is in the tree: the format name braid-harness-trial-record/v0.1 appears only in the schema, code, tests, documents and as text in evidence/t003.json and in this record; none of them is a trial record. No SPEC-082 task id appears as a value in a JSON file outside this spec folder. The private useCount is 0 and SPEC-083 has no registration and no verdict. The T009 and T010 QA runs are not trials. Limit: a statement about the public tree; the private store was not opened."
+    },
+    {
+      "id": "e",
+      "text": "No read or write in the private store.",
+      "holds": true,
+      "evidence": "Every input is a tracked file of this repository. The privateHoldout section is byte-identical."
+    },
+    {
+      "id": "f",
+      "text": "No SPEC-065-hashed file changes before 2027-01-14T14:51:03Z.",
+      "holds": true,
+      "evidence": "git diff against 275a2e67 is empty over the twelve paths of docs/development/plans/har-owner-packet-20261213.md, section 3. corpus/manifest.json is not one of them."
+    },
+    {
+      "id": "g",
+      "text": "Reversible by reverting one commit.",
+      "holds": true,
+      "evidence": "The status change, this record, the T016 line and the SPEC-083 handoff line are one commit. A trial revert of it in a scratch clone applied without conflict and gave back the manifest hash sha256Before. If the pull request is merged by squash, one revert undoes the whole pull request, with its disposition lines. The SPEC-084 handoff line is not in this commit. Once it is written in another pull request, it is outside this one-commit revert and needs its own."
+    },
+    {
+      "id": "h",
+      "text": "The six named suites finish with 0 failures, 0 errors and 0 skipped tests, with jsonschema installed.",
+      "holds": true,
+      "evidence": "See suiteRuns."
+    }
+  ],
+  "suiteRuns": {
+    "date": "2026-12-23",
+    "command": "python -m unittest <suite>, one process per suite, the six at the same time",
+    "environment": "macOS arm64, Python 3.13.11, jsonschema 4.25.1",
+    "candidate": "A clean clone of a candidate commit with the manifest already frozen and every file of this change. The committed files differ from that candidate only in this block of this record, which no suite reads.",
+    "candidateContent": {
+      "manifestSha256": "abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37",
+      "gitTrees": {
+        "tests": "4302afadac00ad71186851be6134dda153008b5d",
+        "agent_braid": "3be08fc98d4e893ffbb66341c53dd4e88956e554",
+        "scripts": "7494a8a41adbbb0416ada1fec811fc596640f2d8",
+        "schemas": "2cb3026d666c2262de4a5f90db1bad88e838bfa2",
+        "specs/082-harness-task-qa-infra-controls/corpus": "57be142ef38860404b98169bcddfeca12c48b441",
+        "specs/083-capability-regression-evals/fixtures": "0ed52c4e5538ac52fa98564e4413d927b04c13be"
+      },
+      "note": "These trees and the manifest are byte-identical in the candidate and in the commit that adds this record. Check: git rev-parse <commit>:<path>."
+    },
+    "totalTestsRun": 142,
+    "suites": {
+      "tests.test_harness_task_schemas": {
+        "testsRun": 36,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "exitCode": 0,
+        "suiteFileSha256": "5e1b41bb906236826d39a89c4f95408de8fa0a6ea585bea538c7466c18f81f6f"
+      },
+      "tests.test_harness_task_corpus": {
+        "testsRun": 6,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "exitCode": 0,
+        "suiteFileSha256": "8838da10bca68512b4d567ffc94a9bbc1c6a209f5d8a098e0b148fd400e0f306"
+      },
+      "tests.test_harness_trials": {
+        "testsRun": 13,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "exitCode": 0,
+        "suiteFileSha256": "40e5620df6f308790047e28f80d9271229e30bb4eba56dd1f88240ef499ac756"
+      },
+      "tests.test_harness_regression": {
+        "testsRun": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "exitCode": 0,
+        "suiteFileSha256": "36fbf3d5cdbab71174f78b56643982462166559fd9416f5fc9d63826532032e7"
+      },
+      "tests.test_har_task_qa": {
+        "testsRun": 48,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "exitCode": 0,
+        "suiteFileSha256": "27eeb081b067f3e30292552431176fa89eeecea5f0919e9f1f300b6d00bd6db3"
+      },
+      "tests.test_har_corpus_partition": {
+        "testsRun": 35,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "exitCode": 0,
+        "suiteFileSha256": "8e5525fa18dca4075908e87b19c6fcb0a0a5fb80a4eb8d28f4334e5e44d9f3f4"
+      }
+    },
+    "limit": "A local run. The CI validate run of the pull request is separate and is not cited here."
+  },
+  "forbiddenClaims": [
+    "That any task is `qa-passed`, or that H1 is met. The yield is 0 of 20.",
+    "That the 27 tasks are verified against exploits. The exploit agent is `not-run`.",
+    "That a private held-out split has been built, reviewed or checked for contamination. 7 tasks are pending.",
+    "That the holdout is identity-blind. It is private in content only.",
+    "That the tasks postdate any model's knowledge cutoff or are contamination-free. Every relation is \"cutoff not stated\".",
+    "Any statement about continuity or coordination work. The corpus is 37 of 37 `repair`.",
+    "That the adjudication is an independent review. The owner ruled as owner, and models drafted.",
+    "That the manifest passes full record validation. Two entries have no record.",
+    "The words \"noninferior\", \"inferior\", \"inconclusive\", \"pass\", \"no regression\" or \"regression detected\" as a result. `descriptive-only` is not a verdict.",
+    "`promotionEligible` true, or any use of the numbers to activate, promote or select a harness variant.",
+    "A comparison of an interval with the 0.10 margin as a gate outcome.",
+    "Any power statement for fewer than 20 tasks.",
+    "Conclusions on the whole, analysis or clean subset. The format has no field for them and the private tasks have no gap labels.",
+    "That a descriptive report closes T010 or meets the exit criteria of SPEC-083.",
+    "Tuning a parameter, the task list or k after seeing descriptive numbers and reusing the same split without a new registration and ledger use.",
+    "That SPEC-049 T014 or SPEC-086 H1 data are SPEC-083 trials.",
+    "That the owner froze the corpus, or that a manifest status `frozen` records an owner act. Any freeze in this cycle is a delegated decision labelled `model`.",
+    "That SPEC-082 T008, T012 or T013 are complete, ticked or approved. Their private scope is moved, not done.",
+    "That a closed issue or a closed milestone means approval, activation or an alpha exit.",
+    "That `t009-preseal-parameters-20261222.json` is a registration or a preregistration with force. It is an unsealed proposal."
+  ],
+  "forbiddenClaimsBinding": {
+    "date": "2026-12-23",
+    "corpusManifestSha256": "abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37",
+    "source": "decision S083-D6 in specs/083-capability-regression-evals/evidence/delegated-decisions-20261222.md",
+    "scopes": {
+      "1-8": "SPEC-082 batch 1",
+      "9-16": "any descriptive SPEC-083 registration or report",
+      "17-20": "the closure cycle of SPEC-082 and SPEC-083"
+    }
+  },
+  "tasks": [
+    {
+      "taskId": "pr-462",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-02",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-462.json",
+      "manifestRecordSha256": "9fe0a738e33bb68b6fec07fead7a50c5ead94d9d71e4cb7fd2bf4bcd1591e229",
+      "recordFileSha256": "9fe0a738e33bb68b6fec07fead7a50c5ead94d9d71e4cb7fd2bf4bcd1591e229",
+      "recordCheck": "match",
+      "qaRecordSha256": "a1f445af26fe79f90cc1af959c9b8fb6363d2796a1e5095db6bb994beb494ac4",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "f38285a26c85d67d8b82baa72063113f961167102a2954c29afd0b31b3601d83",
+        "codexBlind": "99cfa134b7df6b3b72a3776228e8bffe5c0bd685b25fe5d3e80af6219f5c73a6",
+        "claudeOnCodex": "132358e04574f5246a4d2245a139494ea88a3e5afcd1c1f80a2d8b244e7cd2e4",
+        "codexOnClaude": "96a1ec0ea78e1a6b2d34be398f8888aed94e1bc8646ee683ac25c0cc8b77a573"
+      }
+    },
+    {
+      "taskId": "pr-524",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-03",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-524.json",
+      "manifestRecordSha256": "a5afe21ae3b250c0be1e7dbc90df5d872878eafb1a88d01be266dab3b5aa6452",
+      "recordFileSha256": "a5afe21ae3b250c0be1e7dbc90df5d872878eafb1a88d01be266dab3b5aa6452",
+      "recordCheck": "match",
+      "qaRecordSha256": "a308327224b98ea181924f90b679f0fbba340c2d6494ff7828900a637fb2c009",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "76cddf62b8a35e47571fd9b5776b1feaa773de37c8617b9fd0b81ba3401b63dc",
+        "codexBlind": "b2a9818ca827d5f50527c32a6c64af30fd4c2a62cebfc02525128dde33d5af44",
+        "claudeOnCodex": "16e3231dc20b0a76cea8d07041f5c96a367f4db9ef1984a65d6a55e5a5f327ff",
+        "codexOnClaude": "a64759370e33c8dbb4a08122a27f68fbaceefbf6333df3eba8d5d9de42b9698b"
+      }
+    },
+    {
+      "taskId": "pr-526",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-04",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-526.json",
+      "manifestRecordSha256": "94a90f5eb57ca797c049d6b12a59c6c737116f7efaa4f7aebf8d384ae9e718d6",
+      "recordFileSha256": "94a90f5eb57ca797c049d6b12a59c6c737116f7efaa4f7aebf8d384ae9e718d6",
+      "recordCheck": "match",
+      "qaRecordSha256": "c63c707f6d6663e70839122836e9819c036f5802609aa60094edf737a32085ee",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "40f7b659d7c227d00b65379c89d15b8a23e64a6b10c41ab81dd41a089e71fe9a",
+        "codexBlind": "c5b2afb7f2417de7ba3c57fe2c0e67691bb39b2a9ca70df4f2bda339484cebde",
+        "claudeOnCodex": "02f9a813e45267473f1383d59da8f9aa2de11be8af70f7f5c50ab955145f8f25",
+        "codexOnClaude": "2dd06ec6e495bca70f1a771fd9e3ee204fd3617422cdf398a23c510fd1a374a4"
+      }
+    },
+    {
+      "taskId": "pr-668",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-05",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-668.json",
+      "manifestRecordSha256": "8027f1f809583359cc6f6db6934cf9ce8163b3d93fc193428c9c73c2b67bfeda",
+      "recordFileSha256": "8027f1f809583359cc6f6db6934cf9ce8163b3d93fc193428c9c73c2b67bfeda",
+      "recordCheck": "match",
+      "qaRecordSha256": "c3519bd7c98417de6163f210824fcc3a34a44a52a25feec392da962d18a1de89",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "0478706bdf479dad45a8c7c842969a45f271dee603d25dc08a678b9728107b59",
+        "codexBlind": "2e1b607af2b17c32a473c8cda9ddb0710db38a33f1048bea95ed1d943c10b54f",
+        "claudeOnCodex": "4a1d0944525ba883bc472367e5995dc636b56b2369894a6ec2271f51eb3eea3c",
+        "codexOnClaude": "5b917951f1557039467a6dae537660e1b0b14747b207b42eecaa3efd0fe5dc6f"
+      }
+    },
+    {
+      "taskId": "pr-782",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "rejected",
+      "recordPath": "tasks/pr-782.json",
+      "manifestRecordSha256": "70d309b7810b0400194d5b8354263c0f7db7c37f4dfb69d5cb562df3a7881668",
+      "recordFileSha256": "70d309b7810b0400194d5b8354263c0f7db7c37f4dfb69d5cb562df3a7881668",
+      "recordCheck": "match",
+      "qaRecordSha256": "4942b9105acbed41a7e2b8dbf83f0874477b7a2f383a122aa64d33a30127a83a"
+    },
+    {
+      "taskId": "pr-959",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-959.json",
+      "manifestRecordSha256": "5f856138c4988955e557c0330df1b67a2d1e5dcd3b015b0d140af64b28637b8f",
+      "recordFileSha256": "5f856138c4988955e557c0330df1b67a2d1e5dcd3b015b0d140af64b28637b8f",
+      "recordCheck": "match",
+      "qaRecordSha256": "a6fc3dda4e7c7b5686baeb77d83f6426412b477cadaaf3a3ce91668768e85711",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "7d349015762b24d484b7153f6f5c7f4bec49db13d77c7821a551c5d543666d8a",
+        "codexBlind": "aa3dc669294541d77de0e87bcda588224c2c5703f61c029f6b563f1b3626a8e9",
+        "claudeOnCodex": "1ecff5d47d0f5ef7eecfd15c34424950bfbbadf1505f551eaeb11efadf1d2f60",
+        "codexOnClaude": "9f6a11b8d706e102be403505fa35b0bc960277d64733d540dd9929b6211b8985"
+      }
+    },
+    {
+      "taskId": "pr-1013",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-11",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1013.json",
+      "manifestRecordSha256": "99b28d847db2147f2c7117eb98adb2dc7d90e95cfee14f15177c9c0cf8f4d1c4",
+      "recordFileSha256": "99b28d847db2147f2c7117eb98adb2dc7d90e95cfee14f15177c9c0cf8f4d1c4",
+      "recordCheck": "match",
+      "qaRecordSha256": "eda678d37ffd503f9202a81b950c0b69329ac2aede40f5f2879696a851ada799",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "a48e9b18a91556b8d497026848ebb9045180c167ff8784beed7997a350b88504",
+        "codexBlind": "4f50f1677c4899744fb301db7c293cd1dea6313d06ce66779dbfe3712e403c32",
+        "claudeOnCodex": "37aaf805c4805363aae8cab3281dddbfdb74bf0ba84ce4675054013b2bf7969e",
+        "codexOnClaude": "b136980473d4b90a034288972c2d7f48e9dea9772538fc15a59a9596b9270fdb"
+      }
+    },
+    {
+      "taskId": "pr-1026",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-11",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1026.json",
+      "manifestRecordSha256": "d3957f1635f82351a70b0f03e3f4c5d3d2d0ed71536d5dbd65b23e3eb1d3c79c",
+      "recordFileSha256": "d3957f1635f82351a70b0f03e3f4c5d3d2d0ed71536d5dbd65b23e3eb1d3c79c",
+      "recordCheck": "match",
+      "qaRecordSha256": "4c06e123aa824c339b3d0f290a922debb14e71aca4ee307f1f422284f8f255e4",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "25689956f850fad11f789ba5c887d9027f7641f18aae432e253cbc98298eb87e",
+        "codexBlind": "e23cba9839d3b607c96b4e37e7d1c7375db31fca082736c448ee776a9b39941e",
+        "claudeOnCodex": "7586ccbf971f594dca5dbc1db2ec7d03d66a5f418196c5b89fd50dd21705b94e",
+        "codexOnClaude": "13aa6ac0e0f680d346025bf0a4bd372ec0a53bcc593dfa05aedd197c5374a655"
+      }
+    },
+    {
+      "taskId": "pr-1045",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1045.json",
+      "manifestRecordSha256": "f7f4d44161d2b6e25f7a561fa76cb20579d96817f9a7a03c35714659d2f5c1f5",
+      "recordFileSha256": "f7f4d44161d2b6e25f7a561fa76cb20579d96817f9a7a03c35714659d2f5c1f5",
+      "recordCheck": "match",
+      "qaRecordSha256": "15b3af7a23090a49b446b473a43548345199a046b642005d5314ffb76b240c71",
+      "gapClass": "clean",
+      "inAnalysisSubset": true,
+      "inCleanSubset": true,
+      "reviewSha256": {
+        "claudeBlind": "7eafc962deb7f6954e9c9b33af3bbeae0c26a57ccc75703e36ab9c281cf3f46c",
+        "codexBlind": "bef3294293050a2517791a9c986dc5b41c70473e6ea8b757f698ab2cb0874894",
+        "claudeOnCodex": "847fd66516b1d0bc89542828374ce99792e9731feeb6543b62bc834b625824bb",
+        "codexOnClaude": "8cabbf057f3fb468db110be35f0dc008a63e806965726e5c959cd0d2b33c03ff"
+      }
+    },
+    {
+      "taskId": "pr-1048",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1048.json",
+      "manifestRecordSha256": "48da0b95d17f094849d28609ce046f5246861b7e2db8244b224511da731b1266",
+      "recordFileSha256": "48da0b95d17f094849d28609ce046f5246861b7e2db8244b224511da731b1266",
+      "recordCheck": "match",
+      "qaRecordSha256": "d7c1ac5ae960eedf1d02d8d8e8c41ab86b46f16c1c02f4b5a59a085559f6c945",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "d26e08e8f90f579bfb9fe3cb63ac12c86433d31bd7b3bdd86815017fd2eadbd1",
+        "codexBlind": "aad0a44460064eb819a5493fbfeb81b4f6f37edb6213f7bbc7772377214acfa5",
+        "claudeOnCodex": "de9d821c83f4a969143900dd2d84c9158f100a9a105a9ac20ed9d5611fc3c5cd",
+        "codexOnClaude": "62e8856ebebeff742ea5ee4b264b903a51d844a214ddb80fe4ddbf06552e11b3"
+      }
+    },
+    {
+      "taskId": "pr-1049",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1049.json",
+      "manifestRecordSha256": "f7cdcfc72fe29a166a925c76cfc5f7bca0994b7e01d0aa89a74b3c532af33ba1",
+      "recordFileSha256": "f7cdcfc72fe29a166a925c76cfc5f7bca0994b7e01d0aa89a74b3c532af33ba1",
+      "recordCheck": "match",
+      "qaRecordSha256": "23f34abdb58361b8ba995f0c104caf7398cb99d0dd07524ef577baaff0e65516",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "6bbe55159d6a9c8d7f7d9b655b9c59df43d8aa495e2312dca7bd3bd300555cd6",
+        "codexBlind": "f8319575482398e83002d2ef7de3c848055b6eb95a5b9f25a44ccfdb2f6f33c4",
+        "claudeOnCodex": "05fe7013635223624c8578da002027d2fd8872b100c3e2c9245e95aac2bb7f22",
+        "codexOnClaude": "9d6ea05e835bddad8bf814626dff9133d3ced4490f5ba69b210d62c1d3559aef"
+      }
+    },
+    {
+      "taskId": "pr-1069",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1069.json",
+      "manifestRecordSha256": "46a9f8c16155f54b4b6958a2b77fd1d2b46f411684e78322c456abb26e03f1e7",
+      "recordFileSha256": "46a9f8c16155f54b4b6958a2b77fd1d2b46f411684e78322c456abb26e03f1e7",
+      "recordCheck": "match",
+      "qaRecordSha256": "dd7e5cc95b99ee58fab344ec2813937a7bc6e51a30040f4b8b5b32028464ac52",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "0b5955653c892f2f770d2cb86be3fae0e67bdb32d9d704ca9187ad6fe3a0ec18",
+        "codexBlind": "fc89bec2b34790ee60ebd497f4e444af169200c181cb2ccf4daef2272b9af4d5",
+        "claudeOnCodex": "15450c655e17f1fad2060b5e35abb1f6b7c8dc206cbca72944417d92aba5d82b",
+        "codexOnClaude": "f1d3c0bc128fb52761654ec2806861f51b2a5bd5025f994b6153459af5185e66"
+      }
+    },
+    {
+      "taskId": "pr-1074",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-11",
+      "qaStatus": "rejected",
+      "recordPath": "tasks/pr-1074.json",
+      "manifestRecordSha256": "3438945df17c3766808cbb4ad3805b50e5271cc4f0ab1a687e383c245c326cbd",
+      "recordFileSha256": null,
+      "recordCheck": "record-missing",
+      "qaRecordSha256": null
+    },
+    {
+      "taskId": "pr-1077",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1077.json",
+      "manifestRecordSha256": "54d7c97b8cf311ae1b1b8392e6d7201cdf67a4de1e4d7f0f1ba911d48c172aae",
+      "recordFileSha256": "54d7c97b8cf311ae1b1b8392e6d7201cdf67a4de1e4d7f0f1ba911d48c172aae",
+      "recordCheck": "match",
+      "qaRecordSha256": "80a7ee4421d7e953ea204ef5ec08684e1427f0b83fc3f5c2f948342c97bf8e50",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "fa40a75acdfc22dfbe1e0eea61acf257aa228b8cf0a007650bd17979b5768ce5",
+        "codexBlind": "23bc252bb788fa5c4be29afffbb0a94bbacf7f309a64d313f97a52c6b9a2c2a7",
+        "claudeOnCodex": "52dc2f3903dc03cd9adcda5601b6ddeed98f5cd83ae43b3cabb4f778b5d926b4",
+        "codexOnClaude": "233c6f8e8404c8554bb66e689cfff9bb500b08676a4cf73c7453ad9f52a96e9e"
+      }
+    },
+    {
+      "taskId": "pr-1078",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-11",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1078.json",
+      "manifestRecordSha256": "3e1cca2b058554c6be40c6e14ec4ca4f997d740a0e8dcce3a3f4217584093a1d",
+      "recordFileSha256": "3e1cca2b058554c6be40c6e14ec4ca4f997d740a0e8dcce3a3f4217584093a1d",
+      "recordCheck": "match",
+      "qaRecordSha256": "ff80fc26759bcc015d36efeaf169ee4e40a41d7c82195593e8b8907c7b90e2c8",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "cd9b5204ea64f0d0a6af5cc4da729b812744fcdd959e24fa9a613d4e24dff6e9",
+        "codexBlind": "5cba1b18ccac1fc0f5b739e77d43ec55c0b1aa357ded5332466257c3038ee166",
+        "claudeOnCodex": "4b93537bb238dd2f139bb1bb38c02bac4d0c433b1664d8d1f600640ee859cf01",
+        "codexOnClaude": "94eb2c54c71857d4cf091c7a78a9bb11b0949c22f1fabd8313402fa1b0c4c506"
+      }
+    },
+    {
+      "taskId": "pr-1084",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "rejected",
+      "recordPath": "tasks/pr-1084.json",
+      "manifestRecordSha256": "bcbd6a9e48a40418d9fdb833e1f63a6fbdb6bb5ff97d32d6533c0ec270de601a",
+      "recordFileSha256": null,
+      "recordCheck": "record-missing",
+      "qaRecordSha256": null
+    },
+    {
+      "taskId": "pr-1134",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1134.json",
+      "manifestRecordSha256": "804052ed9a625da6d581e0e2d67ffd9e84c39ecca20ce6ae9b76c7e2dda70a77",
+      "recordFileSha256": "804052ed9a625da6d581e0e2d67ffd9e84c39ecca20ce6ae9b76c7e2dda70a77",
+      "recordCheck": "match",
+      "qaRecordSha256": "d26981e6c502aa627dc655ab6312b544791d9783171294b216fde462bdc7f51b",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "52db9bd37e7d19bc43f16e09186553c820030453b1c248829116b0bd25878824",
+        "codexBlind": "8094a6e934dc78614976e30fceee02a2b0ef210b3e6880274205e512613a801a",
+        "claudeOnCodex": "1d8423175bdad099f5edacb48d76df9531835b5012a0ed70e1ac5385d1e35946",
+        "codexOnClaude": "2d34b1d21d5960b597f1990727384caa7fd50a0346fa75632da947ae03af9556"
+      }
+    },
+    {
+      "taskId": "pr-1299",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-12",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1299.json",
+      "manifestRecordSha256": "a7742268c1debbf12aaa63fc2ff9c3a459ebccbadfa28850d8a73e3eb845964e",
+      "recordFileSha256": "a7742268c1debbf12aaa63fc2ff9c3a459ebccbadfa28850d8a73e3eb845964e",
+      "recordCheck": "match",
+      "qaRecordSha256": "0b673db548c75d4556dc82819c87538fc89cd160ef2c0f99bad2b9ef3780b57d",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "5f0388ecff093b3e07dcd81e1ee9724fa77ba5dfe518f633f3c62f6b71a583be",
+        "codexBlind": "feb7b4e477b391bbf677c6e6e6ec77fff1eb0fd2bcf691cd6e16cfabfd063e81",
+        "claudeOnCodex": "468a0f09051fd6df08e2ee3cdeee69c9bf3de38c482b575d40d7334af2de3e9e",
+        "codexOnClaude": "2272f869be2815f3cf76440bd0c7e0d7bf650e20ea8f28f802cb6b127e865009"
+      }
+    },
+    {
+      "taskId": "pr-1318",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-03",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1318.json",
+      "manifestRecordSha256": "42fa597c29afe148289d1177eed23c9730d6afc98919c0bbbfa4e9b8a5f4ebc4",
+      "recordFileSha256": "42fa597c29afe148289d1177eed23c9730d6afc98919c0bbbfa4e9b8a5f4ebc4",
+      "recordCheck": "match",
+      "qaRecordSha256": "f5d6b169dda5d504a97ad8acc9ccfa25ea334b5b3bae53b809d2198ab3ae7af7",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "b0adb9eb8cce141d9cedd757be0f2bb2a5888016cb0f0710e86eb3ec331c426a",
+        "codexBlind": "2f961ce9ad9d55709722918ade1fa8f8050d08157c0f3d2a776eade28a9e9bc0",
+        "claudeOnCodex": "977d9cd7b1629dcce12c07aa254819b3e407bb0d052597f88e21668f9f141115",
+        "codexOnClaude": "0e630e29956c8dd0d992c899939f268c7a7a8247fd3b80ff784fb17f85b05203"
+      }
+    },
+    {
+      "taskId": "pr-1348",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-13",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1348.json",
+      "manifestRecordSha256": "ff51ad5e5952a8b549a21e706d4b9c0224065c5a94e8ee0b9d5ce8b5e4f37c97",
+      "recordFileSha256": "ff51ad5e5952a8b549a21e706d4b9c0224065c5a94e8ee0b9d5ce8b5e4f37c97",
+      "recordCheck": "match",
+      "qaRecordSha256": "ff18782d35074a755a7c2163a2d46fe4e207b719e271fe5850e7e45e891830b1",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "01e460f6c7c19e84556ee58231a442ac7417faf9518c611bddb03b9047e28b31",
+        "codexBlind": "bfcb3e22fa7fe0bf1f5949028be802c3b41593da192c431e9aa9a26eb1223348",
+        "claudeOnCodex": "3c4b80169b40f27c86ed73406551d5fa12850eab4f83e4d75f51b535fd9f11e0",
+        "codexOnClaude": "e0146c4e4cee738381b6ef96b1d7829e3d09b178c98248cd4ef4aa782e15b55b"
+      }
+    },
+    {
+      "taskId": "pr-1357",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-13",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1357.json",
+      "manifestRecordSha256": "a3dcccf5f889f79de00d1b026d734a8d1623a202497b97992b9e00bc4c124e67",
+      "recordFileSha256": "a3dcccf5f889f79de00d1b026d734a8d1623a202497b97992b9e00bc4c124e67",
+      "recordCheck": "match",
+      "qaRecordSha256": "c4180f36b7da04ef1947c015347618a7b620ebe1f7377787b4b34f4416a93f14",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "c69a1ec41a4e8f3207b313456bddec7638be1e9101aaca0acd8c24a94df7b8be",
+        "codexBlind": "24d3314644381f8df16fca244bbb3396702ad97f8f45e10b3451fad25b308fcf",
+        "claudeOnCodex": "798ed7feed9847ed93aa4fdd5494537f16e16f0d8434cb20d4c1a324cc09fbcf",
+        "codexOnClaude": "81bc4810c9659930cde9b0eafd53aef93bb54f69921116af6d1bb626ef947095"
+      }
+    },
+    {
+      "taskId": "pr-1363",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1363.json",
+      "manifestRecordSha256": "908183d96530c1143600e41cd562079c3ca019b34dac92ac12fc77a2cffe9bab",
+      "recordFileSha256": "908183d96530c1143600e41cd562079c3ca019b34dac92ac12fc77a2cffe9bab",
+      "recordCheck": "match",
+      "qaRecordSha256": "90ea9ec86e6b731ce036921f4d5494d3604251266179ac4ecc128eedb739be74",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "9aa0b38fd004cad8ad299ea4382954ac7ab19a7ddce984407f32e0ffbb524d89",
+        "codexBlind": "c1c2ae49f664e991c0abd2ac241af76671af925b0db4a47d6602a8b60a1eda28",
+        "claudeOnCodex": "5db52256c9bb50b4add2b0d0f239d230bf799737a970e8366fe2ef66577a5b06",
+        "codexOnClaude": "98ec1eca1d7fac591c65b2b057609e768b3de1cbc3eb58dc0dc00e3bdf13595c"
+      }
+    },
+    {
+      "taskId": "pr-1368",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-13",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1368.json",
+      "manifestRecordSha256": "44a89fa304ba634e740ea286e7fa6c2f9ff1b38ed91d6b4bbbcec57c870060e3",
+      "recordFileSha256": "44a89fa304ba634e740ea286e7fa6c2f9ff1b38ed91d6b4bbbcec57c870060e3",
+      "recordCheck": "match",
+      "qaRecordSha256": "3538f1216ca8411dcaea607927af8ee0cf463fdcde1909d48abce9e8a144468f",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "f4a3c42094bc6d698ef7aac87118bab3182804b42be5f12e0da2b6157e03f000",
+        "codexBlind": "4efbc644707a9f68114dc8527d3bf475b6a3ce96a4065923ecb5655d0802e346",
+        "claudeOnCodex": "f7fa09df6669622b490e9a5c9cdc924307cf0c20530a7b436848b97519b3f9ec",
+        "codexOnClaude": "988d3875cf7d08d4e489bfe6df04f3de358ea095ac46f15a2399fbd3a23897c3"
+      }
+    },
+    {
+      "taskId": "pr-1376",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-13",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1376.json",
+      "manifestRecordSha256": "74b294e94f859fbe9540b6f46244181cd0f015b29af7f2c2583afea1f013c1c6",
+      "recordFileSha256": "74b294e94f859fbe9540b6f46244181cd0f015b29af7f2c2583afea1f013c1c6",
+      "recordCheck": "match",
+      "qaRecordSha256": "1aa42db97467a64eec9ebabf18160ab2238468b51c66a1ffb55be8a86e545b8c",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "fd91466c54a88adbbf1f636f0b10ae5cb0d8c4dce46e6e4997ed3c439a6cfa06",
+        "codexBlind": "f861e4d8916ceaebc583bc14020d1b9f45e674ad72071e514c83f0cfa33fdeba",
+        "claudeOnCodex": "a65b500cabeb0e7465451ba0db10ac90e6511970aab72996d37165e7784bca83",
+        "codexOnClaude": "cba98e1c9f992c9e5aad22188ba7b29bad9d8cd89b474b2716489139d91270d8"
+      }
+    },
+    {
+      "taskId": "pr-1380",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1380.json",
+      "manifestRecordSha256": "babcb1c7f4c5db7bf4534b98079d3fca7d209de6eb964177e52dd0a44e106d88",
+      "recordFileSha256": "babcb1c7f4c5db7bf4534b98079d3fca7d209de6eb964177e52dd0a44e106d88",
+      "recordCheck": "match",
+      "qaRecordSha256": "e9e041b6d4d6279f9fea640c998428efcf252ba320ef4841bc0db76327e4f63f",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "fc4c92e71269efe4abf812e96ea8f195d62d8a1279c1b7fab275538b690ea8ed",
+        "codexBlind": "082ea0c99f7ff1ae106020dbc9ab924443502e31b71bfee3e4a480a4eb4abbc7",
+        "claudeOnCodex": "9957a2fccb7da7ca148f24ca79dbfef6cb94ed9c86c128f6bbc9383b20a7f7a5",
+        "codexOnClaude": "eac908b14a13578ebbcd379f9f12fbb7457a76e031b5467d72cb85d0c5f7e3d9"
+      }
+    },
+    {
+      "taskId": "pr-1397",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1397.json",
+      "manifestRecordSha256": "e8a5639e785c38bbd8474375279c991e855c59b2e733b994da6bf8c752770474",
+      "recordFileSha256": "e8a5639e785c38bbd8474375279c991e855c59b2e733b994da6bf8c752770474",
+      "recordCheck": "match",
+      "qaRecordSha256": "0847478eb40440d468a7699da3a1f2cd70a7fe7025ec86ad0c37a8e842ee220a",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": true,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "25e77587514931220fe913cbbb2bbe04d3db90f4555ecec74d0fb25a50f6e170",
+        "codexBlind": "8aed1d7380ba0bbf26ae1698e3d02a7a4cd6f0793d28431e044aed9415275d7b",
+        "claudeOnCodex": "9bca2f89e31f02a98b46bd25308e7649eb682737eb2da87b336f584fecb2fd11",
+        "codexOnClaude": "5b1575aded3212e62b8c6f86d05f0339a95dfe6ac159854966e433912aeab563"
+      }
+    },
+    {
+      "taskId": "pr-1428",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-08",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1428.json",
+      "manifestRecordSha256": "f47a5a1e6faa02f9c1610fb94ec5eda121ea708e39f19ac831887f36bccdad1c",
+      "recordFileSha256": "f47a5a1e6faa02f9c1610fb94ec5eda121ea708e39f19ac831887f36bccdad1c",
+      "recordCheck": "match",
+      "qaRecordSha256": "9d2128c223fbc80bbc8ac6e53d122b339c4548956b27c34c0888a8ce11c17b2e",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "1782ae250a3088bfb1a1e20a32228ecdc027f5dd97e0609018f989779c0380bb",
+        "codexBlind": "3ad8b524781b1b32f068f1512bc0f45e987e19b567738d0d8066a1e93f6ce287",
+        "claudeOnCodex": "6e089199458bfa20e9139fcec08fc479ed71dcc0767c7f4406d038a58fbe37b4",
+        "codexOnClaude": "c27d038b0903bd3fd2aebab282ae97ed7f9e219031a9b90878d05dff396cc121"
+      }
+    },
+    {
+      "taskId": "pr-1477",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-14",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1477.json",
+      "manifestRecordSha256": "5141d1bc07ff30121f7b5282b21f9c111f2e7ac4f7b099560842148e0f04acce",
+      "recordFileSha256": "5141d1bc07ff30121f7b5282b21f9c111f2e7ac4f7b099560842148e0f04acce",
+      "recordCheck": "match",
+      "qaRecordSha256": "1e1ffa741560abd00b7d353ea2ac3ee3b860406ea019e98df0f135bf94d5e5ec",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "1ee70e33f3b5dccf6b98250249ef8a2b0970dfa7dbb5c37d4dbde0e65f7fbcb2",
+        "codexBlind": "cf94d1831c7903b288abb095cabb443ab2f9be03f04ec6ffa3d49aab44dbf4b2",
+        "claudeOnCodex": "cd0d9222cc01923ad1147c29fbca46205b4f80a25d642c4ff332722fae4d25f1",
+        "codexOnClaude": "7ea2635a62b62e5a7afb1c21f28d890c30056a5d5d7f5027614c312ac9d5ddc0"
+      }
+    },
+    {
+      "taskId": "pr-1488",
+      "partition": "holdout",
+      "stratum": "repair",
+      "lineage": "lineage-14",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1488.json",
+      "manifestRecordSha256": "a48da78a50ce507a7fcb179a40e0eebf9443757bca0fc6b31cc31534b136982f",
+      "recordFileSha256": "a48da78a50ce507a7fcb179a40e0eebf9443757bca0fc6b31cc31534b136982f",
+      "recordCheck": "match",
+      "qaRecordSha256": "b759672e4dc9c0cb5aa9f09a49e64c5cfdbbd054beb612772fcb4c3444b78399",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "70f059ca2ef8da75405002ae162da03791f0bff4290d2645dd8755bf6f3bb472",
+        "codexBlind": "1a84d1b1153261dcb8eed748681dbd3b212f0dc4dd834cae7c2c1fb0e4d9f731",
+        "claudeOnCodex": "0e712797226e3448a995eddf43538e484b2b09f7dc975056f92f2a860e3cd8bc",
+        "codexOnClaude": "685fd615221522a46ae451c16cb21231e874445c0954ee51d7ba5f9b9580a547"
+      }
+    },
+    {
+      "taskId": "pr-1649",
+      "partition": "discovery",
+      "stratum": "repair",
+      "lineage": "lineage-15",
+      "qaStatus": "qa-incomplete",
+      "recordPath": "tasks/pr-1649.json",
+      "manifestRecordSha256": "fbd327a7bd34199889616c09a45a1a871404525899308364751c6d1ca94910e7",
+      "recordFileSha256": "fbd327a7bd34199889616c09a45a1a871404525899308364751c6d1ca94910e7",
+      "recordCheck": "match",
+      "qaRecordSha256": "b0af2296e6ece4cef90abe2788e8483faa62ba16f6a2ce08bfb165faee7cb7fc",
+      "gapClass": "with-gap",
+      "inAnalysisSubset": false,
+      "inCleanSubset": false,
+      "reviewSha256": {
+        "claudeBlind": "1e7bff8b524f515098e615919c5d01ee15d753992abf057eaa857623f80a0754",
+        "codexBlind": "05757d1d6130bc8157356a40fd541f8addff9dbb59641ab7630d284898453991",
+        "claudeOnCodex": "155c48306254d1fea50e4f9269f93f544a72bcc077f8b0a4b3e508f81beb860b",
+        "codexOnClaude": "ac5de6adca34632d83faca0010ead43cff26f983c4a3a57c58be3b0f7554b7f6"
+      }
+    }
+  ]
+}

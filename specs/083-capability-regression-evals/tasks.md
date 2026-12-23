@@ -78,6 +78,10 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   after hashes of the frozen sections (unchanged) and the expected whole-file hash
   after the added line; obtained: none. Not done by owner decision 2026-12-01: the protocol file
   is bound by whole-file hash in SPEC-049 T005 evidence; see `evidence/t008-not-done-20261201.md`.
+  Dated line 2026-12-23 (decision S08x-O4,
+  `specs/082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md`): not done by
+  owner decision of 2026-12-01; moved to Deferred with its issue #1571 open. The milestone move is
+  made by the HAR.4 closing pull request. This box stays unticked.
 
 ## Phase P3 — first registration and verdict
 
@@ -94,6 +98,21 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   Note 2026-12-22: sealing and the ledger entry are not delegated; they remain the owner's
   acts (`docs/development/plans/har-owner-delegation-20261222.md`, section 6; decision
   S083-D5 in `evidence/delegated-decisions-20261222.md`).
+  Handoff 2026-12-23 (SPEC-082 T016, a delegated decision of a model agent, not an owner act): the
+  SPEC-082 corpus manifest is `frozen` with SHA-256
+  `abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37`
+  (`specs/082-harness-task-qa-infra-controls/evidence/t016-freeze.json`). Zero tasks are eligible
+  for gate use. This handoff seals nothing.
+  Dated line 2026-12-23 (decision S083-D5, `evidence/delegated-decisions-20261222.md`; a delegated decision of a
+  model agent, not an owner act): not sealed. Blocked on owner act (seal and ledger entry); moved
+  to Deferred, not done, with its issue #1572 open. The milestone move is made by the HAR.4 closing
+  pull request. The owner decision of 2026-12-13, to seal descriptive-only after the SPEC-082
+  freeze, is neither carried out nor revoked by this cycle. This box stays unticked.
+  Note 2026-12-23 (decision S08x-D8,
+  `specs/082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md`): SPEC-082
+  OD-31 supersedes the OD-14 wording of the note of 2026-12-15 above. Results are reported on the
+  whole corpus, on the analysis subset and on the clean subset; a conclusion holds only if it holds
+  on the whole corpus and on the analysis subset, and the clean subset is descriptive.
 - [ ] T010 (REQ-006 / SC-006 REQ-008 / SC-008 REQ-009 / SC-009 REQ-011 / SC-011 REQ-012 / SC-012): Compute and record the first regression verdict once all
   registered trials have ended or a stop fired. Trials come from SPEC-084 or the
   existing laboratory under their own admission. Any verdict, `inconclusive`
@@ -101,3 +120,8 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   Target files: `specs/083-capability-regression-evals/evidence/verdicts/`.
   Verification: procedure_006, procedure_008, procedure_009, procedure_011.
   Planned evidence: `evidence/t010-verdict.json`; obtained: none.
+  Dated line 2026-12-23 (decision S083-D7, `evidence/delegated-decisions-20261222.md`; a delegated decision of a
+  model agent, not an owner act): blocked; moved to Deferred with its issue #1573 open; no verdict.
+  There is no admissible trial source and no sealed registration
+  (`evidence/t010-not-run-20261222.md`). The milestone move is made by the HAR.4 closing pull
+  request. This box stays unticked.

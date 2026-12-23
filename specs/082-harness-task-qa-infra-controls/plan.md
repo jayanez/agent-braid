@@ -105,6 +105,10 @@ are superseded where they differ):
   `with-gap` with the cause, the label changing no `qaStatus`. SPEC-083 reports every
   result on the whole corpus and on the clean subset, and a conclusion holds only if it
   holds in both. The labels go with the T012 adjudication and the T016 freeze packet.
+  Note 2026-12-23 (decision S08x-D8, `evidence/delegated-decisions-20261222.md`): OD-31
+  (2026-12-16, spec.md) supersedes the reporting rule of this entry. SPEC-083 reports on the
+  whole corpus, on the analysis subset and on the clean subset; a conclusion holds only if it
+  holds on the whole corpus and on the analysis subset, and the clean subset is descriptive.
 - OD-15 (2026-12-15): `scripts/har_corpus_tasks.py` keeps in `tests.patch` a dropped
   path that an inventory fail-to-pass test cannot pass without (`read_fixtures`: restore
   every dropped path in a copy of the solved tree, then leave one out at a time; the
