@@ -1131,14 +1131,15 @@ def t004_blocked_record() -> dict:
         "ownerAnswer": "C: cerrar T004 bloqueado",
         "sources": ["specs/084-harbor-evaluation-substrate/evidence/t004-terms-check-draft.md",
                     "specs/084-harbor-evaluation-substrate/evidence/owner-decisions-20261202c.md",
-                    "specs/084-harbor-evaluation-substrate/evidence/owner-decisions-20261202d.md"],
+                    "specs/084-harbor-evaluation-substrate/evidence/owner-decisions-20261202d.md",
+                    "specs/084-harbor-evaluation-substrate/evidence/owner-decisions-20261213.md"],
         "authenticationAttempted": False, "credentialUsed": False, "quotaUsed": False, "containerRun": False,
         "isFailure": False,
         "basis": "a blocked T004 is an outcome, not a failure (owner, Q6, 2026-12-02, "
                  "evidence/owner-decisions-20261202b.md)",
-        "t007": "open (pending): a gate blocked by the provider terms is not missing or inconclusive evidence "
-                "under ADR 0045 point 4, so T007 stays open and Harbor runs no job (owner, 2026-12-02, "
-                "owner-decisions-20261202d.md)",
+        "t007": "closed blocked 2026-12-13 (owner-decisions-20261213.md); the T007 record "
+                "(evidence/t007-feasibility.json) was corrected 2026-12-22; this field updated 2026-12-22, "
+                "it had said open (pending) since 2026-12-02",
         "executionAuthorization": False,
     }
 
