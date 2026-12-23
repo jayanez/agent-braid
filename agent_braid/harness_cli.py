@@ -13,6 +13,11 @@ The SPEC-049 T009 advisory views (``capabilities``, ``registry-status``,
 T003/T013 records and a spec's evidence directory say, never promote, activate or grant,
 and add no plugin or MCP surface. Ordinary-use activation awaits the SPEC-049 T007 human
 decisions; a plugin/MCP extension needs its own versioned contract and review.
+
+A read-only ``harness`` skill, where the plugin sources carry one (SPEC-080, ADR 0044), is a
+plugin asset and not part of this CLI: ``capabilities`` reports ``pluginOrMcpSurface: "none"``
+with or without it. Whether a release carries such a skill is recorded in
+docs/tooling/HARNESSING.md, not in this module.
 """
 from __future__ import annotations
 
