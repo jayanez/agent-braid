@@ -44,6 +44,7 @@ Notes on the older records:
   of [t012.json](t012.json) say that the 5 SPEC-065 files equal their bytes at `5d20247d`. Since #1981, two of them
   are accepted by the SPEC-065 T012 record instead (row 014).
 - The base commits `46146935`, `7716037b`, `d4aa8e28` and `44f9906f`, and the `registrationCommit` `6f32bca2` of
-  [t007-trial.json](t007-trial.json), are from before the squash merge and are not in the history of `develop`. The
+  [t007-trial.json](t007-trial.json), are from before the squash merge and are not in the history of `develop`. `076876a7` is a commit of the
+  branch of #2029; after its squash merge it is reachable through that pull request, not through the history of `develop`. The
   records were merged in #1960. For procedure_008, the order of registration and trial is shown by
   `registrationSha256` and `corpusSha256`, not by the commit history.

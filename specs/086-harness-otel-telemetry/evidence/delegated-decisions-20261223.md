@@ -50,7 +50,7 @@ The pending owner run on a real terminal is not the reason. No procedure and no 
 the owner decides on record which texts count as a request; then a new dated record of procedure_003
 passes.
 
-One question is only for the owner, and the exit package (step 7 of the closure order) lists it: which
+One question is only for the owner, and the exit package (step 7 of the closure order) has to list it: which
 repository texts count as a request for a pointer move under procedure_003.
 
 ## SPEC-086
@@ -83,7 +83,8 @@ synthetic timed fixture under a new owner authorization of code, or is amended b
 record; and procedure_009 has a record; and procedure_008 has a record of the fixed v4 batch comparison
 with emission on and off, or a dated record names the test that covers it.
 
-The same words are in the Deferred description, in `docs/STATUS.md` and in the comment on #1602.
+The HAR.4 closing pull request puts the same words in the Deferred description and in `docs/STATUS.md`, and step 4 posts
+them as a comment on #1602.
 
 ## SPEC-092
 
