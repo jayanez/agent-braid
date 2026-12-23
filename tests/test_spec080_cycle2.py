@@ -1317,6 +1317,22 @@ class BatchTests(Scratch):
         exec("from __future__ import annotations\n" + source.replace(call, "        pass\n"), vars(c2), space)
         self.assertEqual(installed("run", space["command"]), [False] * 3)
 
+    def test_an_ignored_hangup_stays_ignored(self):
+        """nohup starts the driver with SIGHUP ignored."""
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            self.addCleanup(signal.signal, number, signal.getsignal(number))
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        c2.close_on_signals()
+        self.assertEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+        for number in (signal.SIGINT, signal.SIGTERM):
+            self.assertNotIn(signal.getsignal(number), (signal.SIG_DFL, signal.SIG_IGN))
+        source, check = inspect.getsource(c2.close_on_signals), "if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:"
+        self.assertEqual(source.count(check), 1)
+        space: dict = {}
+        exec("from __future__ import annotations\n" + source.replace(check, "if True:"), vars(c2), space)  # mutation control
+        space["close_on_signals"]()
+        self.assertNotEqual(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+
     def test_an_unclean_teardown_is_in_the_ledger_and_the_record_and_blocks_the_measured_run(self):
         w = self.world()
         t023()(w)

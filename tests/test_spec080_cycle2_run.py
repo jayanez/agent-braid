@@ -209,6 +209,17 @@ class LauncherTests(unittest.TestCase):
         self.commit_script(text.replace(TRAP, "").replace(LAST_STEP, early + TRAP))  # mutation control: the trap comes later
         self.assertEqual(self.stopped(None, group=False), (143, "not closed"))
 
+    def test_a_signal_before_the_start_of_the_driver_never_starts_it(self):
+        text, guard = SCRIPT.read_text(), '  [ -n "$!" ] || exit 143\n'
+        self.assertEqual((text.count(guard), text.count(TRAP)), (1, 1))
+        early = text.replace(TRAP, TRAP + "kill -TERM $$\n")
+        self.commit_script(early)
+        self.assertEqual(self.stopped(None, group=False), (143, "not closed"))
+        self.assertFalse((self.tmp / "started").exists())
+        self.commit_script(early.replace(guard, ""))  # mutation control
+        self.stopped(None, group=False)
+        self.assertTrue((self.tmp / "started").exists())
+
     def test_mutation_control_a_foreground_driver_does_not_see_the_signal(self):
         text = SCRIPT.read_text()
         self.assertEqual(text.count(LAST_STEP), 1)
