@@ -18,6 +18,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import threading
+import time
 import types
 import unittest
 from unittest.mock import patch
@@ -60,6 +61,17 @@ def counter_uuid():
                                  UUID=__import__('uuid').UUID)
 
 
+def still_clock():
+    """Patch the recorder's budget clock so a slow machine cannot turn an answer into `budget-exceeded`.
+
+    The recorder charges real wall-clock time against its 50 ms budget. Only tests that
+    drive the clock themselves check that budget; the real clock stays for waits. The
+    reading is far from zero, so a recorder that starts from a wrong time still fails.
+    """
+    return patch.object(shadow, 'time', types.SimpleNamespace(
+        monotonic_ns=lambda: 10**18, monotonic=time.monotonic, sleep=time.sleep))
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -76,6 +88,9 @@ class Base(unittest.TestCase):
         home = patch.dict(os.environ, {'HOME': str(self.base / 'home-dir')})
         home.start()
         self.addCleanup(home.stop)
+        clock = still_clock()
+        clock.start()
+        self.addCleanup(clock.stop)
         with shadow._refusal_lock:
             shadow._refusals.clear()
         self.addCleanup(shadow.flush)  # no worker job outlives the store it writes to
@@ -375,7 +390,7 @@ class EpisodeTests(Base):
         shadow.validate_episode(episode)
         self.assertEqual((episode['systemOne']['status'], episode['systemOne']['reason']), ('skipped', 'budget-exceeded'))
         self.assertLessEqual(episode['systemOne']['elapsedMicros'], 50_000)
-        ticks = itertools.count(0, 1_000)
+        ticks = itertools.count(0, 16_000_000)  # 48 ms in total, just under the budget
         fast = shadow.build_episode(self.report_with(['Complete exact-resource footprints are disjoint.']),
                                     'analyze-work', 'aim', clock=lambda: next(ticks))
         self.assertEqual(fast['systemOne']['status'], 'answered')

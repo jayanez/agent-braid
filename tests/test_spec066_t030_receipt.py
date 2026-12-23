@@ -23,7 +23,7 @@ from unittest.mock import patch
 from agent_braid import plugin_registry, system_one_shadow as shadow, tooling_telemetry as telemetry
 from agent_braid.tooling_mcp import ToolingConfig, ToolingService
 from scripts import spec066_t030_receipt as receipt
-from tests.test_system_one_shadow import SAMPLE, SENTINEL, sentinel_request, unknown_request
+from tests.test_system_one_shadow import SAMPLE, SENTINEL, sentinel_request, still_clock, unknown_request
 
 
 class Base(unittest.TestCase):
@@ -44,6 +44,9 @@ class Base(unittest.TestCase):
         for path in (shadow.default_directory(), telemetry.default_directory(), plugin_registry.home_path(),
                      Path.home()):
             self.assertTrue(path.is_relative_to(self.home), 'test would touch a real store')
+        clock = still_clock()
+        clock.start()
+        self.addCleanup(clock.stop)
         self.addCleanup(shadow.flush)
 
     def call(self, request, day, *, kind='aim'):
