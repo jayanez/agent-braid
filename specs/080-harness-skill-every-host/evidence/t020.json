@@ -12,27 +12,26 @@
  "date": "2026-12-23",
  "baseCommit": "9329ef79236fffa84e906611b51e6a60c6639da4",
  "madeBy": "an agent (Claude Opus 5.6); not an approval or a review",
- "status": "not frozen",
- "result": "Everything that the freeze record needs is here: the driver hashes, computed again, and the declared limits of S080-D21 and S080-D24. The freeze itself is not made in this version of the record. T020 stays unticked and no T021 authorization is written.",
- "heldBack": {
-  "reasons": [
-   {
-    "id": "decisions-first",
-    "detail": "S080-D21 condition 1 and S080-D27: the decisions, with their refutations, are on develop before the freeze. This version of the record comes in the pull request that brings them there, so it does not freeze."
-   },
-   {
-    "id": "review-and-ci",
-    "detail": "S080-D21 condition 2 and S080-D27: T020 is ticked in a pull request of its own, with an independent model review, zero open confirmed findings and green CI."
-   }
+ "status": "frozen",
+ "result": "The driver, the scorer spec080-scorer/v2 and the author brief are frozen at the hashes below, with the declared limits of S080-D21 and S080-D24. No driver file changed for the freeze. After it, a driver or scorer defect is a recorded stop, not a fix (C9). No T021 authorization is written.",
+ "freeze": {
+  "decision": "S080-D27",
+  "date": "2026-12-23",
+  "takesEffect": "when the pull request that sets this status merges to develop; on a branch it is a proposal",
+  "mergeConditions": [
+   "S080-D21 to S080-D27, with their refutations, are on develop first",
+   "an independent model review with zero open confirmed findings",
+   "green CI",
+   "the eight driver hashes computed again on the head and equal to cycle2-manifest.json",
+   "no change to a frozen path of SPEC-065 (C8)"
   ],
-  "why": "After the freeze a driver defect is not fixed (C9), and there is no undo under the delegation.",
-  "settled": "The finding on warm-up requests, which held the freeze before, is a declared limit since S080-D24. The driver does not change."
+  "undo": "none under the delegation; only an owner decision on a re-freeze (S080-D7 rule 4)"
  },
  "conditions": [
   {
    "source": "S080-D21 (retry charge)",
-   "holds": false,
-   "evidence": "the limit is declared below and the digest is equal; conditions 1 and 2 are not met, see heldBack"
+   "holds": true,
+   "evidence": "the limit is declared below and the digest is equal; conditions 1 and 2 are merge conditions of the pull request that sets this status, see freeze"
   },
   {
    "source": "S080-D23 row p and S080-D24 (warm-up requests)",
@@ -88,7 +87,7 @@
    "scripts/spec080_prompt_set.py": "c32ba2ac64642ff0360602fa3da69f91ed2fdb58e4285cc7d8de76f1aae937c6"
   },
   "scorer": "spec080-scorer/v2",
-  "note": "computed again on 2026-12-23 on the branch that adds this version; the eight files equal the base commit and cycle2-manifest.json. Not a freeze yet"
+  "note": "computed again on 2026-12-23 on the branch that sets this status; the eight files equal the base commit and cycle2-manifest.json. The base commit is develop before the pull request of the decisions, which changes no driver file"
  },
  "declaredLimits": [
   {
