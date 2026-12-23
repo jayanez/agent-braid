@@ -641,7 +641,8 @@ Native Claude containment (SPEC-065, ADR 0035) is qualified on one machine until
 harness stays experimental and nothing is promoted or activated. Both long-task continuity and precise, efficient coordination are primary
 outcomes. Automatic isolated trials, initial human promotion, synthetic controls,
 advanced component/search capabilities and separately governed future automatic
-promotion are planned. Additional cash spend is capped at EUR 0.
+promotion are planned. Spend cap: EUR 0 extra spend, except Codex spend of at most
+EUR 10 for SPEC-080 T021 and T023 (owner delegation of 2026-12-22).
 
 Next step (planned 2026-11-22, documentation only so far; see the
 [harnessing benchmark](docs/strategy/HARNESSING_BENCHMARK.md)):

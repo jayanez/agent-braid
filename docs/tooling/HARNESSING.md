@@ -16,8 +16,9 @@ qualified with limits in the laboratory and Codex refused. HAR.2
 limits; it authorizes no execution. Assurance profiles (SPEC-067) were approved by the owner on 2026-11-22 with documented limits; they are advisory and authorize nothing.
 The HAR.2 native cohort (SPEC-049 T014) was inconclusive, so under SPEC-050 D7 the harness
 stays experimental: nothing is promoted or activated, and the read-only harness MCP
-surface (SPEC-077) is not published. HAR.3 adaptation (SPEC-050) is planning only. Extra
-cash spend stays at EUR 0.
+surface (SPEC-077) is not published. HAR.3 adaptation (SPEC-050) is planning only. Spend:
+EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023
+(owner delegation of 2026-12-22).
 
 ## Availability per host (2026-11-22)
 
