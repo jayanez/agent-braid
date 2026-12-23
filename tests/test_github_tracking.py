@@ -231,7 +231,6 @@ class TrackingTests(unittest.TestCase):
 
     def test_har1_is_closed_in_the_source(self):
         config, desired = source_inventory()
-        by_key = {item["key"]: item for item in desired}
         # Owner packet 2026-12-13, decision 12: #611 and #865 closed, then the milestone (2026-12-15).
         self.assertIn(HAR_1, config["closed_milestones"])
         har1 = [item for item in desired if item["milestone"] == HAR_1]
@@ -242,8 +241,15 @@ class TrackingTests(unittest.TestCase):
         # Leaving the pending list follows from the closed issue; it records no review.
         self.assertNotIn("SPEC-048", config["project_review_pending"])
         self.assertIn("SPEC-050", config["project_review_pending"])
+
+    def test_ticked_tasks_with_open_issues_resolve_to_closed(self):
+        # Regression guard: the ticked boxes in tasks.md already gave this state before step 0.
+        # The scoped applies of step 0 close the issues, #1529 and #1555 to #1557.
+        _, desired = source_inventory()
+        by_key = {item["key"]: item for item in desired}
         for key in ("SPEC-080/T010", "SPEC-082/T009", "SPEC-082/T010", "SPEC-082/T011"):
-            self.assertEqual("closed", by_key[key]["state"])
+            with self.subTest(key=key):
+                self.assertEqual("closed", by_key[key]["state"])
 
     def test_har3_spend_text_is_the_same_in_every_public_place(self):
         config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
