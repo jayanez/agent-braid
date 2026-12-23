@@ -1,0 +1,129 @@
+{
+  "recordVersion": "spec050-t012-disposition-v1",
+  "spec": "050-braid-harness-adaptation",
+  "task": "SPEC-050/T012",
+  "recordedAt": "2026-12-23",
+  "disposition": "moved to Deferred, partially obtained",
+  "taskState": "open; T012 stays unticked in tasks.md and gets no state override",
+  "trackingMove": "Not made yet, and not made by this record. The pull request that closes HAR.3 makes it (S050-carry).",
+  "authority": "S050-T012, S050-O5 and S050-carry in evidence/delegated-decisions-20261222.md. Decided by the tech lead agent under the owner's delegation of 2026-12-22 (decision and independent refutation: Claude Fable 5.2). Written by a model agent (Claude Opus 5.6). Not an answer, review or approval by the owner, the founder or any other person.",
+  "executionAuthorization": false,
+  "obtained": [
+    {
+      "item": "Offline portfolio refresh",
+      "record": "specs/050-braid-harness-adaptation/evidence/t012-refresh-20261222.json",
+      "sha256": "92a1babf9f06e39f2b515a6dc7cb732295a7b95fffd4403dd9079cb1105120a5",
+      "candidateCommit": "ba7588d46bbd1eb2b6f66be967e04db183c90d7c",
+      "limit": "Offline and synthetic only",
+      "pullRequest": "#2011",
+      "mergeCommit": "6f8a2fcaa0717d23ee31e6689b773cb5dc2437bd"
+    },
+    {
+      "item": "pr-profile result",
+      "result": "success",
+      "source": "CI validate aggregate on the head of pull request #2011, which carried the refresh. Read with the GitHub CLI on 2026-12-23.",
+      "ci": {
+        "workflow": "Validate repository",
+        "event": "pull_request",
+        "runId": 51208796568,
+        "attempt": 1,
+        "url": "https://github.com/jayanez/agent-braid/actions/runs/51208796568",
+        "status": "completed",
+        "conclusion": "success",
+        "createdAt": "2026-12-23T00:30:18Z",
+        "headSha": "532e385687061f80cb5b9cf292bf69cb4033f4e6",
+        "testedMergeCommit": "e33ac072246eb0c643abeaae46ca0d5d09304f28",
+        "testedMergeBase": "275a2e670d1806068c92d260362e73b8b517e207",
+        "validateJob": {
+          "jobId": 158184826236,
+          "conclusion": "success",
+          "completedAt": "2026-12-23T00:56:02Z"
+        },
+        "otherJobs": {
+          "Classify validation impact": "success",
+          "Fast repository invariants": "success",
+          "Complete Python test suite (shards 0 to 5)": "success, 6 of 6",
+          "Governance, contracts and scientific controls": "success",
+          "Spec Kit structure and render": "success",
+          "Spec Kit solo and dual integration matrix": "skipped (conditional job; the aggregate accepts the skip)"
+        }
+      },
+      "limit": "CI tested the merge of the head into 275a2e67. Pull requests #2012, #2009 and #2010 merged before #2011, so this run did not test the exact tree of 6f8a2fca. It is deterministic engineering evidence, not review or approval."
+    },
+    {
+      "item": "GPT-6 review of 2026-11-24",
+      "record": "specs/050-braid-harness-adaptation/evidence/review/gpt6-d5-20261124.json",
+      "sha256": "6fe13efe81eed3037855d4d308e4c9113b405811eeca16085e8233274af57a81",
+      "limit": "Independent model review at e79b33b0. Not a Luna review and not a human review. Whether it meets D5 is OQ-3 (founder). The owner accepted it on 2026-11-30 as the first half of D5"
+    }
+  ],
+  "notObtained": [
+    {
+      "item": "The Luna review",
+      "state": "no Luna review exists"
+    },
+    {
+      "item": "The D6 human usability observation",
+      "state": "no person has made it; it needs the harness skill published in alpha.10; if alpha.10 is not published it has no venue"
+    },
+    {
+      "item": "Human review and founder approval of the portfolio (OQ-4)",
+      "state": "not obtained"
+    },
+    {
+      "item": "Delta model review",
+      "state": "not run",
+      "text": "delta model review: not run; no host outside the laboratory machine was available to the agent (S050-T012 step 2)"
+    },
+    {
+      "item": "The founder's answer to OQ-3",
+      "state": "open"
+    },
+    {
+      "item": "Owner decision 14 of 2026-12-13, sending the packet to Luna again, run by the owner",
+      "state": "not fulfilled; it stays with the owner unless the owner withdraws it"
+    },
+    {
+      "item": "OQ-11 to OQ-18",
+      "state": "open",
+      "items": [
+        "OQ-11",
+        "OQ-12",
+        "OQ-13",
+        "OQ-14",
+        "OQ-15",
+        "OQ-16",
+        "OQ-17",
+        "OQ-18"
+      ]
+    }
+  ],
+  "deltaPacket": {
+    "state": "prepared, not reviewed",
+    "path": "specs/050-braid-harness-adaptation/review/delta-packet-20261223.md",
+    "sha256": "fd7e7257b381340bd49bccd6c9ec9b97e1d57e9e037d67e27e96d1efa65637d4",
+    "boundCommit": "6f8a2fcaa0717d23ee31e6689b773cb5dc2437bd",
+    "note": "Only the packet exists. No model session received it. It may be used once, under the conditions of S050-T012 step 2 and S050-O5."
+  },
+  "openItems": [
+    {
+      "id": "O5-1",
+      "owner": "founder or owner",
+      "text": "SPEC-048 records say Codex is absent (not re-checked since 2026-11-13); on 2026-12-22 a Codex CLI is present on the operator account of the laboratory machine (Node global install and ChatGPT.app). The Codex profile stays refused by record. Re-check is the founder's."
+    },
+    {
+      "id": "O5-2",
+      "owner": "founder or owner",
+      "text": "Whether a read-only review session on the operator account of the laboratory machine counts as outside the laboratory host is the founder's reading; if recorded, the delta packet can be run once under P1 to P7 of the withdrawn O5 text."
+    },
+    {
+      "id": "decision-11",
+      "owner": "owner",
+      "text": "Does decision 11 of 2026-12-13 allow dated T012 additions, with no existing line changed, to `capability-report.md`, SPEC-048 `capability-coverage.md` and SPEC-050 `tasks.md`? Until the answer, their stale statements stay as written and are answered only in the refresh record."
+    }
+  ],
+  "frozenDocuments": "capability-report.md, SPEC-048 capability-coverage.md, tasks.md and spec.md are not changed. This record holds the T012 state.",
+  "d5": "No statement is made that D5 is met.",
+  "alphaExitMatrix": "Items 20 and 21 of docs/development/plans/alpha-exit-matrix-20261222.md stay open.",
+  "limits": "This record closes nothing, approves nothing and changes no exit criterion. A model review or a simulated walkthrough replaces neither the Luna review nor the human observation."
+}
