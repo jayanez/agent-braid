@@ -245,4 +245,4 @@ def test_writes_file():
 runner.invoke(cli, ['status'], obj=State())
 ```
 
-By default stderr is merged into `result.output`. Pass `mix_stderr=False` to `CliRunner()` and read `result.stderr` separately when a test must distinguish the streams.
+`result.output` interleaves stdout and stderr. Read `result.stdout` and `result.stderr` when a test must distinguish the streams. (Click 8.2 removed the `mix_stderr` parameter.)

@@ -3,7 +3,8 @@
 Changing a published API without breaking the people who depend on it. This file
 covers the *design* decisions of evolution. For the mechanics of emitting
 deprecation warnings and coordinating them with version bumps, changelogs, and
-release timing, see the `managing-python-releases` skill.
+release timing, see the `managing-python-releases` skill from
+`wdm0006/python-skills` (not vendored in this repo).
 
 ## Contents
 
@@ -70,7 +71,7 @@ Removing something public is a three-phase process spanning a major version, so
 users always have a working overlap window.
 
 1. **Warn.** Keep the old thing working, but emit a `DeprecationWarning` that
-   names the replacement (see the deprecation example in SKILL.md). The old and
+   names the replacement (see the example below). The old and
    new APIs coexist. Do this in a minor release.
 2. **Document.** Mark it deprecated in the docstring and docs, state the version
    it will be removed in, and show the migration. A user who reads the docs or
@@ -132,8 +133,8 @@ def fetch(url, *, verify=_UNSET):
     ...
 ```
 
-For the mutable-default-argument trap (`def f(x=[])`), see the `python-code-quality`
-skill — it owns that anti-pattern.
+For the mutable-default-argument trap (`def f(x=[])`), see the
+`improving-python-code-quality` skill — it owns that anti-pattern.
 
 ## Feature-Flagging New Behavior
 

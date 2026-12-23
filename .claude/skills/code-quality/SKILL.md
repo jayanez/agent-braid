@@ -1,6 +1,6 @@
 ---
 name: improving-python-code-quality
-description: Improves Python library code quality through ruff linting, mypy type checking, Pythonic idioms, and refactoring. Use when reviewing code for quality issues, adding type hints, configuring static analysis tools, or refactoring Python library code.
+description: Improves Python library code quality through ruff linting, mypy type checking, and refactoring. Use when reviewing code for quality issues, adding type hints, configuring static analysis tools, or refactoring Python library code.
 ---
 
 # Python Code Quality
@@ -318,34 +318,6 @@ Non-determinism also weakens tests: a function that `shuffle`s its output forces
 assertions so loose ("contains any of these words") that they stop catching
 regressions. Make the seam deterministic — inject the RNG — and assert exact
 output.
-
-## Pythonic Idioms
-
-```python
-# Iteration
-for item in items:           # Not: for i in range(len(items))
-for i, item in enumerate(items):  # When index needed
-
-# Dictionary access
-value = d.get(key, default)  # Not: if key in d: value = d[key]
-
-# Context managers
-with open(path) as f:        # Not: f = open(path); try: finally: f.close()
-
-# Comprehensions (simple only)
-squares = [x**2 for x in numbers]
-```
-
-## Module Organization
-
-```
-agent_braid/
-├── __init__.py      # Public package interface
-├── __main__.py      # python -m entry point
-├── analysis.py      # AIM analysis
-├── cli.py           # argparse CLI
-└── git_adapter.py   # Git snapshot analysis
-```
 
 ## Checklist
 

@@ -1,9 +1,16 @@
 ---
 name: documenting-python-libraries
-description: Creates comprehensive Python library documentation including Google-style docstrings, Sphinx setup, API references, tutorials, and ReadTheDocs configuration. Use when writing docstrings, setting up Sphinx documentation, or creating user guides for Python libraries.
+description: Write and revise Agent Braid's Markdown documentation and docstrings. Use when writing docstrings, guides or reference pages; consult the Sphinx and ReadTheDocs references only after an explicit documentation-stack decision.
 ---
 
 # Python Library Documentation
+
+## Project route
+
+Agent Braid's documentation is Markdown under `docs/`, with no Sphinx or
+ReadTheDocs setup. Match the docstring style of the module you edit. The Google
+docstring, Sphinx, ReadTheDocs and README template sections below are optional
+references for an explicitly approved documentation stack.
 
 ## Docstring Style (Google)
 

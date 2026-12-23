@@ -178,9 +178,9 @@ no account, model or telemetry; the first `npx` run downloads the package from n
 
 Proposed 2026-11-28 after the SPEC-090 and SPEC-091 drafting (pull request
 #1744), where five full review rounds each found regressions introduced by the
-previous fixes. It takes effect when the owner merges this section. The figures
-below are the author's measurements on that pull request and have no evidence
-record in this repository.
+previous fixes. In force since the owner merged pull request #1745 on
+2026-11-28. The figures below are the author's measurements on pull request
+#1744 and have no evidence record in this repository.
 
 A script answers the mechanical part of a review:
 
@@ -188,8 +188,7 @@ A script answers the mechanical part of a review:
 python3 -m scripts.check_spec_references specs/NNN-your-feature [specs/MMM-other ...]
 ```
 
-It reads these conventions. The last four are new with this section; the owner
-adopts them by merging it:
+It reads these conventions. The last four were adopted with this section:
 
 - `assurance.json` defines REQ and SC IDs, and `tasks.md` defines tasks.
 - `spec.md` defines an owner decision as a list item that starts `**OD-<id>`.

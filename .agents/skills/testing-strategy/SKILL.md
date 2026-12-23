@@ -18,9 +18,11 @@ python3 -m unittest discover -s tests -p 'test_analysis.py' -v  # One module
 python3 scripts/validate_change.py --base develop --profile quick
 ```
 
-Run `--profile pr` once on a stable candidate. The validator selects other
-checks based on affected paths; a passing structural check is not scientific
-proof or an approval gate.
+The CI `validate` aggregate on the PR head is the `pr`-profile evidence. Run
+`--profile pr` locally only in the cases listed in
+`docs/development/VALIDATION_PROFILES.md`. The validator selects other checks
+based on affected paths; a passing structural check is not scientific proof or
+an approval gate.
 
 ## Existing structure
 

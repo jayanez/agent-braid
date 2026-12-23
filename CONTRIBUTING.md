@@ -83,7 +83,9 @@ Use `docs/adr/0000-template.md`. Accepted ADRs are immutable except for status a
 
 ## Local validation
 
-During implementation, run the change-aware quick profile against the target branch:
+During implementation, run targeted tests for the touched modules. Run the
+change-aware quick profile against the target branch only when the touched paths
+do not escalate to the full suite, or when you want it:
 
 ```bash
 python3 scripts/validate_change.py --base develop --profile quick
@@ -94,7 +96,9 @@ paths. Normative, contract, scientific, supply-chain, validation-policy and unkn
 paths automatically escalate to the sensitive profile. The plan is printed before
 execution, including any deferred evidence boundary.
 
-Once the candidate is stable, run the complete repository gate exactly once:
+The CI `validate` aggregate on the pull request head is the `pr`-profile evidence.
+Run the complete repository gate locally, once, only when CI cannot run it or for
+the sensitive paths that the validation profile guide lists:
 
 ```bash
 python3 scripts/validate_change.py --base develop --profile pr

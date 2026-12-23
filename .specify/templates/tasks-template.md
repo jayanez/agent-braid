@@ -12,5 +12,5 @@ T002" or "requires REQ-001".
 - [ ] T001: Record authorities, assumptions, domain and compatibility.
 - [ ] T002: Pair each requirement and acceptance scenario with a test.
 - [ ] T003: Implement only the authorized scope and record actual results.
-- [ ] T004: Run negative controls and all repository validators.
+- [ ] T004: Run negative controls and the checks the shared gates require.
 - [ ] T005: Report scientific limits, unresolved findings and human review status.
