@@ -103,7 +103,7 @@
   "leakage": {
     "check": "five_word_overlaps of the skill against the spent H80 set (evidence/heldout-set.json, sha256 83901c9bcccbd8dd77890aa71c1dea3a96e6675b3795c4fa93fa12c1ddbce8b7, 10 prompts)",
     "result": "no five-word overlap (empty list) for the skill at d8827f40; also the leakage field of the T010 preflight in scripts/spec080_t010_run.sh check is none",
-    "developmentSet": "not yet available (T019)",
+    "developmentSet": "2026-12-23: no five-word overlap (empty list) for the skill at d8827f40 against evidence/dev/dev-set.json (sha256 6bd687da0dfd4adee3fba49b41e8de25f030f274b71cc86d595fada98c6656dd, 20 prompts), five_word_overlaps of scripts/spec080_heldout_runs.py; control: the skill with one development prompt appended gives 17 shared runs",
     "newHeldoutSet": "not yet available (T022)"
   },
   "commands": [
@@ -119,7 +119,7 @@
     "Structural checks of the skill text and the CLI parser; they do not show that any host model obeys the rules. That is the development loop (T021) and the held-out run (T023).",
     "Rules are matched by their exact wording; a reworded rule fails these tests until the check is updated, and a new rule in other words is not detected.",
     "The parser check proves the documented command names and flags exist; it does not run every documented form on real records except through the T011 telemetry fixture (every bullet template runs with the real CLI).",
-    "The leakage check covers the spent H80 set only; the development set and the new held-out set do not exist yet.",
+    "The leakage check covers the spent H80 set and, since 2026-12-23, the development set. The new held-out set does not exist yet, so the third check of S080-D7 is missing and the task stays open. If the skill changes in T021 both checks are repeated.",
     "No real host loaded the packaged skill in this task."
   ],
   "frozenFilesTouched": [],

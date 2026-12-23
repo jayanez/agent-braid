@@ -1,0 +1,313 @@
+{
+ "schema": "agent-braid-task-evidence/v1",
+ "spec": "080-harness-skill-every-host",
+ "task": "T021 (budget check; no session)",
+ "requirements": [
+  "REQ-011"
+ ],
+ "successCriteria": [
+  "SC-011"
+ ],
+ "date": "2026-12-23",
+ "decisions": [
+  "S080-D2",
+  "S080-D20",
+  "S080-D21",
+  "S080-D22",
+  "S080-D23",
+  "S080-D24",
+  "S080-D25",
+  "S080-D26"
+ ],
+ "madeBy": "an agent (Claude Opus 5.6); not an approval or a review",
+ "kind": "A check. Not an authorization and not a stop record.",
+ "state": "does not start (S080-D26); no stop record in this file",
+ "result": "T021 does not start. At p_first 0.11, the value in force, R is USD 10.23 and C is USD 9.00, so D is USD -1.23, and one Codex batch needs USD 2.20. S080-D26 places this in case B of S080-D7. The stop record is a separate file, written in its own pull request after T020 is ticked on develop. If every condition of S080-D22 and S080-D23 held, p_first would be 0.06, D USD 3.42 and one batch USD 1.20. No session of any host was started.",
+ "readings": {
+  "price": {
+   "path": "specs/080-harness-skill-every-host/evidence/dev/readings/price-20261223.json",
+   "sha256": "1488c3821bdfa11eeddb265f59f8d25e510e03ada2da4e9eafaad974bdee153c"
+  },
+  "rate": {
+   "path": "specs/080-harness-skill-every-host/evidence/dev/readings/rate-20261223.json",
+   "sha256": "2d18a425fce7c1fd73b5d20ed14acf4afbb72293c8f40539ba024df7433f00db"
+  },
+  "retry": null,
+  "ledger": "evidence/dev/ledger.json is unchanged and names no reading. The readings go into it only after the review that S080-D2 and C4 ask for."
+ },
+ "probeUsage": {
+  "path": "specs/080-harness-skill-every-host/evidence/t010-probe-usage-20261223.json",
+  "sha256": "7ee7f96ca29efb23051886a5f8744f2101cc0ee778a2b89fd9d4aa8f581ef12a"
+ },
+ "offlineTierCheck": {
+  "path": "specs/080-harness-skill-every-host/evidence/codex-offline-tier-20261223.json",
+  "sha256": "ab963d14fe11399a8b05bca471eda1026b4391b3cf6803c57f4a39117b559fe3"
+ },
+ "budget": {
+  "computedBy": "budget_state of scripts/spec080_cycle2.py on an in-memory copy of the ledger with these readings, for a first batch on 2026-12-24. For the second row the copy had pFirstUsd 0.06, cacheWrite 2.50 and cacheWriteTier lower-verified.",
+  "rule": "C = min(9.00, 10 x 1.069 x 0.97 = 10.3693); R = 31 x p_first + 31 x p_retry; D = C - R; one batch = 20 x p_first",
+  "inForce": {
+   "C": 9.0,
+   "pFirst": 0.11,
+   "pRetry": 0.22,
+   "R": 10.23,
+   "D": -1.23,
+   "oneBatch": 2.2,
+   "covered": false
+  },
+  "ifEveryConditionHeld": {
+   "C": 9.0,
+   "pFirst": 0.06,
+   "pRetry": 0.12,
+   "R": 5.58,
+   "D": 3.42,
+   "oneBatch": 1.2,
+   "covered": true
+  },
+  "note": "At p_first 0.11 the result is the same at both cache-write prices, because the price of a turn enters only through p_first. The limit for p_first is 9.00 / 113, about 0.0796."
+ },
+ "conditions": {
+  "S080-D22": [
+   {
+    "id": 1,
+    "holds": true,
+    "evidence": "the independent extraction lists all six Codex streams; every counter, price and hash prefix equals the first extraction, which held only the first 16 characters of each hash; compared again for this record"
+   },
+   {
+    "id": 2,
+    "holds": true,
+    "evidence": "scripts/spec080_probe_usage.py"
+   },
+   {
+    "id": 3,
+    "holds": true,
+    "evidence": "the usage record has counters, model ids, versions, dates and full hashes, no path and no transcript text"
+   },
+   {
+    "id": 4,
+    "holds": true,
+    "evidence": "no higher turn was found; the value would be 0.06"
+   },
+   {
+    "id": 5,
+    "holds": true,
+    "evidence": "limits of the usage record"
+   },
+   {
+    "id": 6,
+    "holds": true,
+    "evidence": "pFirstBasis of the price reading of this date; the last reading before the batch must repeat it"
+   },
+   {
+    "id": 7,
+    "holds": false,
+    "evidence": "S080-D21 to S080-D23, with their refutations, are in the pull request that adds this record; the condition holds once it is on develop"
+   },
+   {
+    "id": 8,
+    "holds": false,
+    "evidence": "neither the S080-D2 review nor the C4 review of the readings exists"
+   },
+   {
+    "id": 9,
+    "holds": true,
+    "evidence": "the first extraction is not in the history of this branch"
+   },
+   {
+    "id": 10,
+    "holds": false,
+    "evidence": "the tier conditions below do not all hold"
+   }
+  ],
+  "S080-D23 tier": [
+   {
+    "id": 1,
+    "holds": false,
+    "evidence": "no review yet"
+   },
+   {
+    "id": 2,
+    "holds": null,
+    "evidence": "the reading of the day before the first batch"
+   },
+   {
+    "id": 3,
+    "holds": null,
+    "evidence": "a hand check at each Codex batch"
+   },
+   {
+    "id": 4,
+    "holds": null,
+    "evidence": "a separate file, not written yet"
+   },
+   {
+    "id": 5,
+    "holds": true,
+    "evidence": "the offline check was repeated by another agent from the committed stub scripts/spec080_codex_offline_check.py"
+   },
+   {
+    "id": 6,
+    "holds": null,
+    "evidence": "the agent of the repeated check searched the whole source tree and found no path outside tests that sets a lifetime; the review has not covered it yet"
+   },
+   {
+    "id": 7,
+    "holds": false,
+    "evidence": "checked: Codex does not keep the split, so there is nothing to read. S080-D25 replaces this condition with a dated record of the owner from the provider's side; no such record exists"
+   },
+   {
+    "id": 8,
+    "holds": true,
+    "evidence": "limits of the price reading"
+   },
+   {
+    "id": 9,
+    "holds": false,
+    "evidence": "no note to the owner is on record"
+   }
+  ]
+ },
+ "checkAt12hRate": {
+  "rule": "The orchestrator's constraint in S080-D23, with the method of S080-D25: until the owner's record on the billed tier exists, the reading in the ledger keeps cacheWrite 5.00, cacheWriteTier higher and pFirstUsd 0.11, and the driver holds C at that price for all usage that Codex reports.",
+  "made": false,
+  "why": "No Codex batch is proposed and the ledger names no reading. The price reading of this date already has the three values.",
+  "notCovered": "Turns without usage (S080-D20) and warm-up requests (S080-D24).",
+  "discardedMethods": "Sessions x planned price, and the method that an independent reviewer proposed in S080-D23.",
+  "staysInForce": "The repeated offline check gives no evidence of the billed tier, and a Codex session record cannot give it. Only a dated record of the owner can (S080-D25)."
+ },
+ "codexSource": {
+  "source": "openai/codex, tag rust-v0.170.0, directory codex-rs",
+  "url": "https://github.com/openai/codex/tree/rust-v0.170.0/codex-rs",
+  "tree": "29eb79e9866b3262a777fdf8195c1b9e63684c91",
+  "readOn": "2026-12-23",
+  "method": "The public source archive of the tag was read and searched. Nothing was built or run from it.",
+  "cacheTtl": [
+   "core/src/client.rs:1308 fills prompt_cache_options from the prompt_cache_ttl of the prompt, and leaves it out when that is None",
+   "exec/src/lib.rs:1310 starts the turn of codex exec with the app-server request turn/start, whose parameters have no cache lifetime",
+   "app-server/src/request_processors/turn_processor.rs:729 sets prompt_cache_ttl to None for every turn/start",
+   "the other places that start a turn leave it at its default (None) or copy the value of the turn they continue; only tests set a value"
+  ],
+  "resumedUsage": [
+   "exec/src/event_processor_with_jsonl_output.rs:119 writes the thread total, not the last turn, into turn.completed",
+   "core/src/session/mod.rs:1831 restores that total from the rollout when a session is resumed"
+  ]
+ },
+ "codexOffline": {
+  "role": "The first offline check. The repeat from a committed stub is offlineTierCheck.",
+  "binary": {
+   "version": "codex-cli 0.170.0",
+   "sha256": "9248cfeebec9b4cc3034d5114caab10fbf426cbfa79dba410c5fa1b72762abd6"
+  },
+  "method": "codex exec and codex exec resume with the driver's flags and model gpt-6.2-sol, a temporary home, a placeholder string as key and a loopback stub that answered with scripted events, inside the driver's own Codex sandbox profile plus a rule that denies every outbound connection except the stub's port. No model, no network, no credential, no spend. The first turn had three code cells and an answer; the second was a resume with the frozen retry message. The stub was a throwaway script and is not in the repository.",
+  "variants": [
+   "HTTPS, loopback base address",
+   "WebSocket, loopback base address",
+   "HTTPS, api.openai.com answered locally with a throwaway certificate",
+   "WebSocket, the same"
+  ],
+  "cacheOptions": {
+   "requests": 24,
+   "ofWhichWarmUp": 4,
+   "prompt_cache_options": 0,
+   "prompt_cache_breakpoint": 0,
+   "prompt_cache_retention": 0,
+   "service_tier": 0,
+   "note": "Only prompt_cache_key was sent. The binary has code for prompt_cache_options, so this alone shows what it sent here, not what it can send; codexSource gives the condition."
+  },
+  "resumedTurn": {
+   "firstRequestBytes": 86252,
+   "lastRequestBytesOfTheFirstTurn": 85462,
+   "prefixUnchanged": true,
+   "added": "the last answer, the retry message and one configuration item, 790 bytes in all (HTTPS variant)",
+   "meaning": "A resumed turn starts with the whole earlier context plus the retry message."
+  },
+  "pRetry": "Not obtained as a price. The size of the first request of a resumed turn is measured in bytes; the number of requests in a real retry, their output and what is still cached cannot be measured offline. No retry reading is written and 2 x p_first applies.",
+  "limits": [
+   "The Agent Braid plugin was not installed for this check, so the absolute size is smaller than in a session.",
+   "The stub and its token counts are invented. They show accounting and request fields, never a price of a real turn.",
+   "The first check (four variants, 24 requests) is not reproducible from the repository; offlineTierCheck is. The repeat below is a separate, smaller run by the same agent as the first check."
+  ],
+  "repeat": {
+   "date": "2026-12-23",
+   "variant": "HTTPS fallback on a loopback base address, after the stub refused the WebSocket; the driver's flags, model and sandbox profile, all other outbound connections denied, placeholder key",
+   "stub": "Every POST to /v1/responses gets response.created, one response.output_item.done and response.completed with the usage below: answer 1 is a custom_tool_call exec, the others are a message.",
+   "answers": [
+    {
+     "turn": "first",
+     "request": 1,
+     "inputTokens": 4000,
+     "cachedInputTokens": 1000,
+     "cacheWriteInputTokens": 2900,
+     "outputTokens": 40
+    },
+    {
+     "turn": "first",
+     "request": 2,
+     "inputTokens": 6000,
+     "cachedInputTokens": 4000,
+     "cacheWriteInputTokens": 1900,
+     "outputTokens": 60
+    },
+    {
+     "turn": "resumed",
+     "request": 3,
+     "inputTokens": 5000,
+     "cachedInputTokens": 3000,
+     "cacheWriteInputTokens": 1900,
+     "outputTokens": 50
+    }
+   ],
+   "reported": {
+    "first": {
+     "inputTokens": 10000,
+     "cachedInputTokens": 5000,
+     "cacheWriteInputTokens": 4800,
+     "outputTokens": 100
+    },
+    "resumed": {
+     "inputTokens": 15000,
+     "cachedInputTokens": 8000,
+     "cacheWriteInputTokens": 6700,
+     "outputTokens": 150
+    }
+   },
+   "requestFields": [
+    "client_metadata",
+    "include",
+    "input",
+    "model",
+    "parallel_tool_calls",
+    "prompt_cache_key",
+    "reasoning",
+    "store",
+    "stream",
+    "text",
+    "tool_choice"
+   ]
+  }
+ },
+ "findings": [
+  {
+   "id": "resumed-turn-usage-is-cumulative",
+   "where": "scripts/spec080_cycle2.py, codex_cost and MeteredSession._turn",
+   "observed": "Codex 0.170.0 reports, in turn.completed of a resumed turn, the usage of the whole session and not of that turn. Seen in all four variants of the first check and in the repeat (codexOffline.repeat), and stated by the source (codexSource.resumedUsage).",
+   "effect": "The driver charges the first turn and then charges the resumed turn the session total, so every Codex retry pays for its first turn twice. With the numbers of codexOffline.repeat and codex_cost with cache writes at USD 2.50, the two turns cost USD 0.0140 and 0.0058, 0.0198 together, and are charged 0.0140 and 0.0198, 0.0338 together. This error only overcharges. It can raise p_retry and R and stop T023 for money that was not spent (S080-D7 case F, G or J), with the held-out set spent in case G.",
+   "scope": "T023 only: Codex development runs without retries.",
+   "status": "Decided in S080-D21: the driver is not changed and this is a declared limit."
+  },
+  {
+   "id": "warm-up-usage-not-reported",
+   "where": "scripts/spec080_cycle2.py, codex_cost and MeteredSession._turn",
+   "observed": "Over the WebSocket, Codex 0.170.0 sends a warm-up request before each turn. The usage that the stub gave it is not in turn.completed and not in the rollout, so the driver would not charge it. Whether the provider bills it, and its size in a real session, are not known. In the stub run the request had 1,469 or 1,477 bytes.",
+   "effect": "If the provider bills the warm-up, the accounted total is too low by that amount for each turn. S080-D21 says that the charge of a retry is not too low in either case, and its refutation rests on a total that never understates. Neither lead had this finding.",
+   "scope": "T021 and T023, every Codex turn.",
+   "status": "Decided in S080-D24: the driver is not changed and this is a declared limit. The bound, USD 0.0074 for each turn and USD 0.91 for 122 turns, is on the request body only; what the provider bills is not bounded."
+  }
+ ],
+ "notDone": [
+  "No T021 or T023 session, no authorization record, no provider API call, no spend."
+ ],
+ "beforeT021": "One of the two reopen conditions, then the conditions a to p of S080-D23 and the hand conditions of S080-D24.",
+ "executionAuthorization": false,
+ "reopen": "The two conditions of S080-D26: a recorded price reading that lowers p_first and R, which needs the owner's record of S080-D25; or a higher Codex cap by a dated owner record, with the owner's decision on a driver re-freeze."
+}
