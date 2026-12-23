@@ -128,6 +128,7 @@ cycle2 dry-run "${ARGS[@]}"
 RUN_CALLED=1
 # bash runs a trap only after a foreground child has ended, so the driver runs in the background and the launcher waits for it.
 # The first signal is forwarded as SIGTERM, which uv passes on. The driver then closes the ledger and its exit code is returned.
+# A launcher that was itself started with a signal ignored (nohup, or SIGINT in a shell background job) cannot trap it: use SIGTERM.
 FORWARDED=''
 forward() { trap '' INT TERM HUP; ! kill -TERM "$DRIVER" 2>/dev/null || FORWARDED=1; }
 driver run "${ARGS[@]}" &

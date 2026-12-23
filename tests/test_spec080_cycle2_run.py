@@ -82,8 +82,9 @@ class LauncherTests(unittest.TestCase):
         options = {"text": True, "stdin": subprocess.DEVNULL,
                    "env": {"PATH": f"{self.bin}:{os.environ['PATH']}", "HOME": str(self.tmp / "home"), "TMPDIR": str(self.tmp / "tmp"),
                            "LOG": str(self.log), "FAIL": fail, "GATE": gate, "REAL_PYTHON": sys.executable, "DRIVER": "", **env}}
-        if "DRIVER" in env:  # its own process group, as a terminal gives it
-            return subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, **options)
+        if "DRIVER" in env:  # as a terminal starts it: its own process group, and no signal ignored even if this test runs with one
+            return subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                                    preexec_fn=lambda: [signal.signal(n, signal.SIG_DFL) for n in (signal.SIGINT, signal.SIGHUP)], **options)
         done = subprocess.run(command, capture_output=True, timeout=60, **options)
         if not keep:
             self.assertEqual(os.listdir(self.tmp / "tmp"), [])  # the temporary root is always removed
