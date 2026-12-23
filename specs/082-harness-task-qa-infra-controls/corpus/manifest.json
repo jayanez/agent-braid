@@ -734,7 +734,7 @@
     "l3Status": "unresolved",
     "l4Qualifies": false
   },
-  "status": "draft",
+  "status": "frozen",
   "tasks": [
     {
       "lineage": "lineage-02",

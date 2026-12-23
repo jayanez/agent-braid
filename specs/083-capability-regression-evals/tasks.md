@@ -98,6 +98,11 @@ No task here runs trials, launches a host, issues a grant or moves a promotion l
   Note 2026-12-22: sealing and the ledger entry are not delegated; they remain the owner's
   acts (`docs/development/plans/har-owner-delegation-20261222.md`, section 6; decision
   S083-D5 in `evidence/delegated-decisions-20261222.md`).
+  Handoff 2026-12-23 (SPEC-082 T016, a delegated decision of a model agent, not an owner act): the
+  SPEC-082 corpus manifest is `frozen` with SHA-256
+  `abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37`
+  (`specs/082-harness-task-qa-infra-controls/evidence/t016-freeze.json`). Zero tasks are eligible
+  for gate use. This handoff seals nothing.
   Dated line 2026-12-23 (decision S083-D5, `evidence/delegated-decisions-20261222.md`; a delegated decision of a
   model agent, not an owner act): not sealed. Blocked on owner act (seal and ledger entry); moved
   to Deferred, not done, with its issue #1572 open. The milestone move is made by the HAR.4 closing

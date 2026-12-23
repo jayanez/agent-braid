@@ -269,3 +269,11 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   state" is enough. Until then a dated line here says "freeze recorded; tick awaits the
   owner's confirmation of the dependency reading". A freeze made by the owner is ticked
   under the task text above, without (a) to (h).
+  Dated line 2026-12-23: freeze recorded; tick awaits the owner's confirmation of the dependency
+  reading. Delegated decision of a model agent (S082-D3,
+  `evidence/delegated-decisions-20261222.md`), not an owner act: `evidence/t016-freeze.json` holds
+  the result of each condition (a) to (h), and `corpus/manifest.json` is `frozen` with SHA-256
+  `abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37`. Yield: 0 `qa-passed`
+  of 20, a feasibility result. The SPEC-084 handoff line is not written by this pull request; it
+  is handed to the track that owns `specs/084-*`. Issue #1562 stays open. If this box is still
+  unticked when HAR.4 closes, T016 moves to Deferred with its issue open.
