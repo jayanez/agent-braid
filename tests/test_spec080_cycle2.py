@@ -15,6 +15,7 @@ import os
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -1283,6 +1284,38 @@ class BatchTests(Scratch):
         entry = self.entry(w)
         self.assertEqual((entry["exit"], entry["teardownClean"], entry["hosts"]["opencode"]["status"]), (143, True, "incomplete"))
         self.assertFalse(c2.ended_clean(entry))
+
+    def test_only_the_run_command_installs_the_signal_handlers(self):
+        """The launcher tests use a stub driver, so the call in ``command`` is tested here."""
+        signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+        for each in signals:
+            self.addCleanup(signal.signal, each, signal.getsignal(each))
+        gate = SimpleNamespace(commit="c", mode="dev", hosts=["opencode"], auth={"toolchain": TOOLCHAIN})
+
+        def installed(name: str, command=c2.command) -> list[bool]:
+            """For each signal: is a handler of the driver in place when the batch starts, or after the other commands?"""
+            for each in signals:
+                signal.signal(each, signal.SIG_DFL)
+            seen = []
+
+            def look(*_args) -> int:
+                seen.extend(signal.getsignal(each) != signal.SIG_DFL for each in signals)
+                return 0
+            args = ["--authorization", "x"] + (["--plugin-dir", "x", "--receipt", str(self.tmp / "receipt")] if name != "gate" else [])
+            with mock.patch.multiple(c2, check_lab_dir=mock.DEFAULT, gate=mock.Mock(return_value=gate), run_static_checks=mock.DEFAULT,
+                                     inspect_build=mock.Mock(return_value=({"versions": {}}, None)), command_run=look):
+                self.assertEqual(command(c2.parse_args([name, *args]))[0], 0)
+            if name != "run":
+                look()
+            return seen
+        self.assertEqual(installed("run"), [True] * 3)
+        for name in ("gate", "dry-run"):
+            self.assertEqual(installed(name), [False] * 3, name)
+        source, call = inspect.getsource(c2.command), "        close_on_signals()\n"  # mutation control: without the call
+        self.assertEqual(source.count(call), 1)
+        space: dict = {}
+        exec("from __future__ import annotations\n" + source.replace(call, "        pass\n"), vars(c2), space)
+        self.assertEqual(installed("run", space["command"]), [False] * 3)
 
     def test_an_unclean_teardown_is_in_the_ledger_and_the_record_and_blocks_the_measured_run(self):
         w = self.world()

@@ -43,7 +43,7 @@ out = Path({out!r})
 {install}
 (out / "started").touch()
 try:
-    while not (out / "stop").exists():
+    while out.exists() and not (out / "stop").exists():
         time.sleep(0.05)
 except (SystemExit, KeyboardInterrupt) as stop:
     time.sleep(1)
@@ -51,6 +51,7 @@ except (SystemExit, KeyboardInterrupt) as stop:
     sys.exit(3)
 """
 LAST_STEP = 'driver run "${ARGS[@]}" &\n'
+TRAP = "trap forward INT TERM HUP\n"
 
 
 class LauncherTests(unittest.TestCase):
@@ -150,16 +151,23 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(self.launch(keep=True)[0].returncode, 6)
         self.assertTrue(marker.is_file())
 
-    def stopped(self, number: int, group: bool, install: str = "c2.close_on_signals()") -> tuple[int, str]:
-        """Signals a launcher whose driver is running. Returns its exit code and what the driver wrote when it closed."""
+    def commit_script(self, text: str) -> None:
+        (self.repo / "scripts/spec080_cycle2_run.sh").write_text(text)
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                        "commit", "-qam", "changed"], check=True, capture_output=True)
+
+    def stopped(self, number: int | None, group: bool, install: str = "c2.close_on_signals()") -> tuple[int, str]:
+        """Signals a launcher whose driver is running (``None``: the launcher signals itself). Returns its exit code and what the
+        driver wrote when it closed."""
         for name in ("started", "closed", "stop"):
             (self.tmp / name).unlink(missing_ok=True)
         (self.tmp / "driver.py").write_text(DRIVER.format(root=str(ROOT), out=str(self.tmp), install=install))
         process = self.launch(DRIVER=str(self.tmp / "driver.py"))
         try:
             self.wait_for(lambda: (self.tmp / "started").exists() or process.poll() is not None, 60)
-            self.assertIsNone(process.poll())
-            (os.killpg if group else os.kill)(process.pid, number)
+            if number is not None:
+                self.assertIsNone(process.poll())
+                (os.killpg if group else os.kill)(process.pid, number)
             self.wait_for(lambda: process.poll() is not None, 8)
             running = process.poll() is None
             (self.tmp / "stop").touch()
@@ -191,13 +199,20 @@ class LauncherTests(unittest.TestCase):
                       "    signal.signal(n, lambda *_: sys.exit(143))")
         self.assertEqual(self.stopped(signal.SIGINT, group=True, install=every_time)[1], "not closed")
 
+    def test_a_signal_right_after_the_start_of_the_driver_is_forwarded_too(self):
+        """The launcher signals itself in the command after the start, before it has stored the process id."""
+        text = SCRIPT.read_text()
+        self.assertEqual((text.count(LAST_STEP), text.count(TRAP)), (1, 1))
+        early = LAST_STEP + f'while [ ! -e "{self.tmp}/started" ]; do sleep 0.05; done; kill -TERM $$\n'
+        self.commit_script(text.replace(LAST_STEP, early))
+        self.assertEqual(self.stopped(None, group=False), (3, "SystemExit 143"))
+        self.commit_script(text.replace(TRAP, "").replace(LAST_STEP, early + TRAP))  # mutation control: the trap comes later
+        self.assertEqual(self.stopped(None, group=False), (143, "not closed"))
+
     def test_mutation_control_a_foreground_driver_does_not_see_the_signal(self):
-        script = self.repo / "scripts/spec080_cycle2_run.sh"
-        text = script.read_text()
+        text = SCRIPT.read_text()
         self.assertEqual(text.count(LAST_STEP), 1)
-        script.write_text(text.split(LAST_STEP)[0] + 'cycle2 run "${ARGS[@]}"\n')
-        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
-                        "commit", "-qam", "mutant"], check=True, capture_output=True)
+        self.commit_script(text.split(LAST_STEP)[0] + 'cycle2 run "${ARGS[@]}"\n')
         self.assertEqual(self.stopped(signal.SIGTERM, group=False)[1], "still running")
 
     def test_no_retry_is_added_for_codex_development_batches_only(self):

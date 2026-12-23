@@ -129,11 +129,17 @@ RUN_CALLED=1
 # bash runs a trap only after a foreground child has ended, so the driver runs in the background and the launcher waits for it.
 # The first signal is forwarded as SIGTERM, which uv passes on. The driver then closes the ledger and its exit code is returned.
 # A launcher that was itself started with a signal ignored (nohup, or SIGINT in a shell background job) cannot trap it: use SIGTERM.
+# The trap comes before the start and reads $!, which bash sets with the start: no signal finds a driver that it cannot reach.
 FORWARDED=''
-forward() { trap '' INT TERM HUP; ! kill -TERM "$DRIVER" 2>/dev/null || FORWARDED=1; }
+forward() {
+  trap '' INT TERM HUP
+  set +u  # $! is unset before the start
+  [ -n "$!" ] || exit 143
+  ! kill -TERM "$!" 2>/dev/null || FORWARDED=1
+}
+trap forward INT TERM HUP
 driver run "${ARGS[@]}" &
 DRIVER=$!
-trap forward INT TERM HUP
 code=0
 wait "$DRIVER" || code=$?
 if [ -n "$FORWARDED" ]; then  # the signal ended the first wait
