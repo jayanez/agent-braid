@@ -65,10 +65,11 @@ def still_clock():
     """Patch the recorder's budget clock so a slow machine cannot turn an answer into `budget-exceeded`.
 
     The recorder charges real wall-clock time against its 50 ms budget. Only tests that
-    drive the clock themselves check that budget; the real clock stays for waits.
+    drive the clock themselves check that budget; the real clock stays for waits. The
+    reading is far from zero, so a recorder that starts from a wrong time still fails.
     """
     return patch.object(shadow, 'time', types.SimpleNamespace(
-        monotonic_ns=lambda: 0, monotonic=time.monotonic, sleep=time.sleep))
+        monotonic_ns=lambda: 10**18, monotonic=time.monotonic, sleep=time.sleep))
 
 
 class Base(unittest.TestCase):
