@@ -329,7 +329,7 @@
     },
     "067-assurance-profiles": {
       "milestone": "HAR.3 — Braid Harness adaptation and integration",
-      "state": "open"
+      "state": "closed"
     },
     "068-opencode-native-integration": {
       "milestone": "M4.7 — AI tooling integration for OpenCode",
