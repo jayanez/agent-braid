@@ -86,12 +86,13 @@ PY=(uv run --no-project --isolated --python 3.12)
 SRC=$WORK/src
 OUT=$WORK/build/marketplace
 
-cycle2() {  # cycle2 COMMAND ARGS...: the checks run from the clone and read refs, ledger and evidence in this checkout
+driver() {  # driver COMMAND ARGS...: the checks run from the clone and read refs, ledger and evidence in this checkout
   local command=$1
   shift
-  (cd "$SRC" && "${PY[@]}" -- python -m scripts.spec080_cycle2 "$command" --authorization "$AUTHORIZATION" \
-    --repository "$REPO" --lab-dir "$LAB" "$@")
+  cd "$SRC" && exec "${PY[@]}" -- python -m scripts.spec080_cycle2 "$command" --authorization "$AUTHORIZATION" \
+    --repository "$REPO" --lab-dir "$LAB" "$@"
 }
+cycle2() { (driver "$@"); }
 build() {
   (cd "$SRC" && HOME=$WORK/home PIP_CONSTRAINT=$WORK/constraints.txt "${PY[@]}" --with build -- \
     python scripts/build_native_plugin.py --output "$OUT" --cache "$WORK/build/cache" --platform macos-arm64) >&2
@@ -125,4 +126,17 @@ cycle2 dry-run "${ARGS[@]}"
 
 [ "$BATCH" != dev:codex ] || ARGS+=(--no-retry)  # S080-D2 item 7
 RUN_CALLED=1
-cycle2 run "${ARGS[@]}"
+# bash runs a trap only after a foreground child has ended, so the driver runs in the background and the launcher waits for it.
+# The first signal is forwarded as SIGTERM, which uv passes on. The driver then closes the ledger and its exit code is returned.
+FORWARDED=''
+forward() { trap '' INT TERM HUP; ! kill -TERM "$DRIVER" 2>/dev/null || FORWARDED=1; }
+driver run "${ARGS[@]}" &
+DRIVER=$!
+trap forward INT TERM HUP
+code=0
+wait "$DRIVER" || code=$?
+if [ -n "$FORWARDED" ]; then  # the signal ended the first wait
+  code=0
+  wait "$DRIVER" || code=$?
+fi
+exit "$code"

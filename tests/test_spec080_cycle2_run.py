@@ -6,9 +6,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -27,10 +29,28 @@ case "$*" in
 esac
 printf '%s %s\\n' "$step" "$*" >>"$LOG"
 [ "$step" != "$FAIL" ] || exit 2
+[ "$step" != run ] || [ -z "$DRIVER" ] || exec "$REAL_PYTHON" "$DRIVER"
 [ "$step" != gate ] || printf '%s\\n' "$GATE"
 if [ "$step" = build ]; then mkdir -p "$SPEC080_WORK_ROOT/build/marketplace"; cat "$SPEC080_WORK_ROOT/constraints.txt" >>"$LOG"; echo "${PLANT:-x}" >"$SPEC080_WORK_ROOT/build/marketplace/f"; fi
 exit 0
 """
+# A driver process with the signal handling of the real one. Its teardown takes a moment, and it exits 3 as after an unclean one.
+DRIVER = """import sys, time
+from pathlib import Path
+sys.path.insert(0, {root!r})
+from scripts import spec080_cycle2 as c2
+out = Path({out!r})
+{install}
+(out / "started").touch()
+try:
+    while not (out / "stop").exists():
+        time.sleep(0.05)
+except (SystemExit, KeyboardInterrupt) as stop:
+    time.sleep(1)
+    (out / "closed").write_text(f"{{type(stop).__name__}} {{getattr(stop, 'code', '')}}".strip())
+    sys.exit(3)
+"""
+LAST_STEP = 'driver run "${ARGS[@]}" &\n'
 
 
 class LauncherTests(unittest.TestCase):
@@ -58,10 +78,13 @@ class LauncherTests(unittest.TestCase):
                            "toolchain": {"python": "3.12.9", "pip": "25.3", "setuptools": "80.9.0"}})
         self.log.write_text("")
         argv = ["--authorization", str(self.repo / "record.json")] if record else []
-        done = subprocess.run([str(self.repo / "scripts/spec080_cycle2_run.sh"), *argv, *args], capture_output=True, text=True,
-                              timeout=60, stdin=subprocess.DEVNULL,
-                              env={"PATH": f"{self.bin}:{os.environ['PATH']}", "HOME": str(self.tmp / "home"), "TMPDIR": str(self.tmp / "tmp"),
-                                   "LOG": str(self.log), "FAIL": fail, "GATE": gate, "REAL_PYTHON": sys.executable, **env})
+        command = [str(self.repo / "scripts/spec080_cycle2_run.sh"), *argv, *args]
+        options = {"text": True, "stdin": subprocess.DEVNULL,
+                   "env": {"PATH": f"{self.bin}:{os.environ['PATH']}", "HOME": str(self.tmp / "home"), "TMPDIR": str(self.tmp / "tmp"),
+                           "LOG": str(self.log), "FAIL": fail, "GATE": gate, "REAL_PYTHON": sys.executable, "DRIVER": "", **env}}
+        if "DRIVER" in env:  # its own process group, as a terminal gives it
+            return subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, **options)
+        done = subprocess.run(command, capture_output=True, timeout=60, **options)
         if not keep:
             self.assertEqual(os.listdir(self.tmp / "tmp"), [])  # the temporary root is always removed
         lines = self.log.read_text().splitlines()
@@ -125,6 +148,56 @@ class LauncherTests(unittest.TestCase):
                 self.assertFalse(marker.exists())
         self.assertEqual(self.launch(keep=True)[0].returncode, 6)
         self.assertTrue(marker.is_file())
+
+    def stopped(self, number: int, group: bool, install: str = "c2.close_on_signals()") -> tuple[int, str]:
+        """Signals a launcher whose driver is running. Returns its exit code and what the driver wrote when it closed."""
+        for name in ("started", "closed", "stop"):
+            (self.tmp / name).unlink(missing_ok=True)
+        (self.tmp / "driver.py").write_text(DRIVER.format(root=str(ROOT), out=str(self.tmp), install=install))
+        process = self.launch(DRIVER=str(self.tmp / "driver.py"))
+        try:
+            self.wait_for(lambda: (self.tmp / "started").exists() or process.poll() is not None, 60)
+            self.assertIsNone(process.poll())
+            (os.killpg if group else os.kill)(process.pid, number)
+            self.wait_for(lambda: process.poll() is not None, 8)
+            running = process.poll() is None
+            (self.tmp / "stop").touch()
+            code = process.wait(30)
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+        self.assertEqual(os.listdir(self.tmp / "tmp"), [])
+        closed = self.tmp / "closed"
+        return code, "still running" if running else closed.read_text() if closed.exists() else "not closed"
+
+    @staticmethod
+    def wait_for(done, seconds: float) -> None:
+        end = time.monotonic() + seconds
+        while not done() and time.monotonic() < end:
+            time.sleep(0.05)
+
+    def test_a_signal_to_the_launcher_alone_closes_the_driver_and_its_exit_code_is_returned(self):
+        for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            with self.subTest(signal=number.name):
+                self.assertEqual(self.stopped(number, group=False), (3, "SystemExit 143"))
+
+    def test_ctrl_c_reaches_the_driver_once(self):
+        """The terminal signals the whole group, and the launcher forwards as well: the teardown is not interrupted."""
+        self.assertEqual(self.stopped(signal.SIGINT, group=True), (3, "KeyboardInterrupt"))
+        self.assertEqual(self.stopped(signal.SIGHUP, group=True), (3, "SystemExit 143"))
+        every_time = ("import signal\nfor n in (signal.SIGINT, signal.SIGTERM):\n"
+                      "    signal.signal(n, lambda *_: sys.exit(143))")
+        self.assertEqual(self.stopped(signal.SIGINT, group=True, install=every_time)[1], "not closed")
+
+    def test_mutation_control_a_foreground_driver_does_not_see_the_signal(self):
+        script = self.repo / "scripts/spec080_cycle2_run.sh"
+        text = script.read_text()
+        self.assertEqual(text.count(LAST_STEP), 1)
+        script.write_text(text.split(LAST_STEP)[0] + 'cycle2 run "${ARGS[@]}"\n')
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                        "commit", "-qam", "mutant"], check=True, capture_output=True)
+        self.assertEqual(self.stopped(signal.SIGTERM, group=False)[1], "still running")
 
     def test_no_retry_is_added_for_codex_development_batches_only(self):
         for mode, hosts, expected in (("dev", ["codex"], True), ("dev", ["claude-code"], False),

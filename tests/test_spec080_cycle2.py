@@ -7,6 +7,9 @@ repeated without the check that owns it: the refusal must then disappear, so no 
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses
+import inspect
 import json
 import os
 import platform
@@ -889,6 +892,16 @@ def usage_stream(**usage) -> str:
     return json.dumps({"type": "turn.completed", "usage": usage}) + "\n"
 
 
+def mutant(old: str, new: str) -> type:
+    """``MeteredSession`` with one piece of its source replaced: the mutation control of the budget tests."""
+    source = inspect.getsource(c2.MeteredSession)
+    if source.count(old) != 1:
+        raise AssertionError(f"the mutated text must be there once: {old}")
+    names = dict(vars(c2))
+    exec(source.replace(old, new), names)  # noqa: S102 - our own source
+    return names["MeteredSession"]
+
+
 class BudgetTests(Scratch):
     def state(self, w: World, today: date = NOW.date()) -> dict:
         return c2.budget_state(w.ledger, w.repo, today)
@@ -943,7 +956,8 @@ class BudgetTests(Scratch):
         self.assertIsNone(c2.codex_cost("", PRICES))
         self.assertIsNone(c2.codex_cost(usage_stream(**good) + usage_stream(audio=1), PRICES))
 
-    def metered(self, streams, limit: float = 4.35, host: str = "codex"):
+    def metered(self, streams, limit: float = 4.35, host: str = "codex", session_class=None, retries=()):
+        """``streams`` and ``retries`` hold one stdout, ``Turn`` or exception per turn; a missing retry has no usage."""
         w = self.world()
         w.authorize(host=host)
         batch = w.gate()
@@ -958,11 +972,20 @@ class BudgetTests(Scratch):
                 stream = streams[len(started) - 1]
                 if isinstance(stream, BaseException):
                     raise stream
-                return driver.Turn(stream, 0)
+                return stream if isinstance(stream, driver.Turn) else driver.Turn(stream, 0)
 
             def resume(self, turn, message, workspace):
-                return driver.Turn("", 0)
-        return c2.MeteredSession(Host(), host, batch, writer), writer, started
+                return driver.Turn(left.pop(0) if left else "", 0)
+        left = list(retries)
+        return (session_class or c2.MeteredSession)(Host(), host, batch, writer), writer, started
+
+    def starts(self, count: int, *args, **kwargs) -> int:
+        """How many of ``count`` first turns start before the budget stop."""
+        session, _, started = self.metered(*args, **kwargs)
+        with contextlib.suppress(c2.BudgetStop):
+            for n in range(count):
+                session.start("p", Path(str(n)))
+        return len(started)
 
     def test_a_session_is_in_the_saved_ledger_at_the_planned_price_before_it_starts(self):
         session, writer, started = self.metered([OSError("crash")])
@@ -990,12 +1013,81 @@ class BudgetTests(Scratch):
 
     def test_two_turns_in_a_row_without_usage_stop_the_next_one_and_the_second_is_returned(self):
         good = usage_stream(input_tokens=10, output_tokens=1)
-        session, _, started = self.metered(["", good, "", "", good])
+        session, _, started = self.metered([good, good, "", "", good])
         for name in ("a", "b", "c", "d"):  # the paid turn reaches the caller, which keeps and scores it
             self.assertIsInstance(session.start("p", Path(name)), driver.Turn)
         with self.assertRaises(c2.BudgetStop):
             session.start("p", Path("e"))
         self.assertEqual(len(started), 4)
+
+    def test_a_first_turn_above_the_plan_raises_the_price_of_the_next_one(self):
+        """S080-D20 item 1. The control prices every first turn at the plan, and the second turn starts."""
+        dear = usage_stream(input_tokens=80_000, output_tokens=0)  # 0.1, plan 0.05
+        self.assertEqual(self.starts(2, [dear] * 2, limit=0.16), 1)  # 0.1 + 0.05 fits, 0.1 + 0.1 does not
+        self.assertEqual(self.starts(2, [dear] * 2, limit=0.2), 2)
+        self.assertEqual(self.starts(2, [dear] * 2, limit=0.16, session_class=mutant(', *seen("first")', "")), 2)
+
+    def test_a_retry_is_priced_from_the_batch_as_well(self):
+        """S080-D20 item 1: scaled by first price / p_first, and never below the highest retry of the batch."""
+        dear, cheap = usage_stream(input_tokens=80_000, output_tokens=0), usage_stream(input_tokens=8, output_tokens=0)  # 0.1, 0.00001
+
+        def planned(first, retries, count, session_class=None):
+            session, writer, _ = self.metered([first] * count, retries=retries, session_class=session_class)
+            for n in range(count):
+                session.resume(session.start("p", Path(str(n))), "again", Path(str(n)))
+            return writer.entry["hosts"]["codex"]["sessions"][-1]["turns"][-1]["chargedUsd"]
+        self.assertEqual(planned(dear, [], 1), 0.2)  # p_retry 0.1 x (0.1 / 0.05)
+        self.assertEqual(planned(dear, [], 1, mutant(' * planned / budget["pFirstUsd"]', "")), 0.1)
+        retry = usage_stream(input_tokens=240_000, output_tokens=0)  # 0.3
+        self.assertEqual(planned(cheap, [retry], 2), 0.3)
+        self.assertEqual(planned(cheap, [retry], 2, mutant(', *seen("retry")', "")), 0.1)
+        session, _, _ = self.metered([dear], limit=0.25)  # 0.1 + 0.1 fits, 0.1 + 0.2 does not
+        turn = session.start("p", Path("one"))
+        with self.assertRaises(c2.BudgetStop):
+            session.resume(turn, "again", Path("one"))
+
+    def test_one_timeout_without_usage_stops_the_next_turn_and_is_returned(self):
+        good = usage_stream(input_tokens=10, output_tokens=1)
+        late = driver.Turn("", -9, timed_out=True)
+        session, writer, started = self.metered([late, good])
+        self.assertIs(session.start("p", Path("a")), late)
+        saved = json.loads(writer.path.read_text())["batches"][-1]["hosts"]["codex"]["sessions"]
+        self.assertEqual(saved[0]["turns"], [{"turn": "first", "chargedUsd": 0.05, "basis": "planned", "usage": None, "timedOut": True}])
+        with self.assertRaises(c2.BudgetStop):
+            session.start("p", Path("b"))
+        self.assertEqual(len(started), 1)
+        self.assertEqual(self.starts(2, [late, good], session_class=mutant(' or any(t.get("timedOut") for t in blind)', "")), 2)
+        paid = driver.Turn(good, -9, timed_out=True)  # its usage is known: charged from it, and no stop
+        session, writer, _ = self.metered([paid, good])
+        session.start("p", Path("a"))
+        session.start("p", Path("b"))
+        self.assertEqual([(t["basis"], "timedOut" in t) for s in writer.entry["hosts"]["codex"]["sessions"] for t in s["turns"]],
+                         [("usage", False)] * 2)
+
+    def test_two_turns_without_usage_stop_the_host_when_normal_turns_lie_between(self):
+        good = usage_stream(input_tokens=10, output_tokens=1)
+        self.assertEqual(self.starts(5, ["", good, good, "", good]), 4)
+        in_a_row = mutant("len(blind) >= 2", '[t.get("basis") for t in mine][-2:] == ["planned"] * 2')
+        self.assertEqual(self.starts(5, ["", good, good, "", good], session_class=in_a_row), 5)
+
+    def test_turns_at_the_planned_price_all_start_inside_the_reserve(self):
+        first, retry = usage_stream(input_tokens=40_000, output_tokens=0), usage_stream(input_tokens=80_000, output_tokens=0)
+        entry = {"hosts": {"codex": {"sessions": []}}}
+        writer = SimpleNamespace(entry=entry, data={"batches": [entry]}, save=lambda: None)
+        batch = SimpleNamespace(mode="run", hosts=list(driver.HOSTS),
+                                budget={"prices": PRICES, "pFirstUsd": 0.05, "pRetryUsd": 0.1, "ceilingUsd": 4.5})
+        inner = SimpleNamespace(start=lambda *a: driver.Turn(first, 0), resume=lambda *a: driver.Turn(retry, 0))
+        session = c2.MeteredSession(inner, "codex", batch, writer)
+        for n in range(30):
+            session.resume(session.start("p", Path(str(n))), "again", Path(str(n)))
+        self.assertAlmostEqual(sum(c2.codex_charges([entry])), 4.5)
+        self.assertEqual(sum(len(s["turns"]) for s in writer.entry["hosts"]["codex"]["sessions"]), 60)
+
+    def test_a_host_without_an_api_price_is_never_stopped_for_usage_or_time(self):
+        late = driver.Turn("", -9, timed_out=True)
+        for host in ("claude-code", "opencode"):
+            self.assertEqual(self.starts(20, [late] * 20, limit=0.0, host=host), 20)
+        self.assertEqual(self.starts(20, [late] * 20), 1)  # the same turns on Codex
 
     def test_no_host_starts_more_sessions_than_the_batch_has(self):
         session, writer, started = self.metered([""] * 21, host="opencode")
@@ -1116,6 +1208,32 @@ class BatchTests(Scratch):
         self.assertTrue(c2.tree_clean(w.repo))
         w.gate()
 
+    def test_a_parser_that_fails_in_the_preparation_is_a_refusal_that_starts_nothing(self):
+        """The Codex preparation reads the parser again after the dry run. The control lets its own exception through."""
+        for control in (False, True):
+            w = self.world()
+            w.authorize(host="codex")
+            batch, ledger = w.gate(), (w.repo / c2.LEDGER).read_bytes()
+            args = c2.parse_args(["run", "--authorization", "x", "--plugin-dir", str(self.tmp), "--receipt", "x"])
+            started = mock.Mock(side_effect=AssertionError("a session"))
+            profile = SimpleNamespace(root=self.tmp)
+            with (mock.patch.object(driver, "host_isolation", return_value=(None, [])),
+                  mock.patch.object(driver, "real_host_context", return_value=(None, {"meta": {}, "ctx": {"launch": "/x"}})),
+                  mock.patch.object(driver, "RealSession", started),
+                  mock.patch.object(driver.js_cells, "parser_report", side_effect=driver.js_cells.ParserRefusal("parser-gone")),
+                  mock.patch.object(c2, "parser_report", (lambda: driver.js_cells.parser_report()) if control else c2.parser_report)):
+                run = lambda: c2.run_batch(batch, c2.real_prepare(batch, args, profile, Secrets()), {}, True, w.lab, profile,  # noqa: E731
+                                           Secrets(), lambda: True)
+                if control:
+                    with self.assertRaises(driver.js_cells.ParserRefusal):
+                        run()
+                else:
+                    self.assertIn("parser-gone", self.refused("js-parser-unusable", run))
+            self.assertFalse(batch.marker.exists())
+            self.assertEqual((w.repo / c2.LEDGER).read_bytes(), ledger)
+            self.assertTrue(c2.tree_clean(w.repo))
+            started.assert_not_called()
+
     def test_a_record_starts_one_batch(self):
         w = self.world()
         w.authorize()
@@ -1232,6 +1350,32 @@ class BatchTests(Scratch):
         self.assertEqual((code, len(self.sessions)), (driver.EXIT_SAFETY, 1))
         self.assertEqual([entry["hosts"][h]["status"] for h in driver.HOSTS], ["incomplete", "not-started", "not-started"])
         self.assertFalse((w.repo / batch.evidence_path("codex")).exists())
+
+    def test_a_codex_probe_turn_that_times_out_without_usage_ends_the_probe_before_its_retry(self):
+        """S080-D20: exit 8 with the first attempt in the record. The control has no timeout rule, and the retry runs."""
+        real = driver.FakeSession.start
+
+        def start(session, prompt, workspace):
+            turn = real(session, prompt, workspace)
+            if session.host != "codex":
+                return turn
+            return dataclasses.replace(turn, stdout='{"type": "thread.started", "thread_id": "fake-session"}\n', returncode=-9, timed_out=True)
+        for control in (False, True):
+            w = self.world()
+            t023()(w)
+            session_class = mutant(' or any(t.get("timedOut") for t in blind)', "") if control else c2.MeteredSession
+            with mock.patch.object(driver.FakeSession, "start", start), mock.patch.object(c2, "MeteredSession", session_class):
+                code, batch = self.run_batch(w)
+            line = self.entry(w)["hosts"]["codex"]
+            evidence = json.loads((w.repo / batch.evidence_path("codex")).read_text())
+            self.assertEqual(len(evidence["records"]), 1)
+            self.assertTrue(evidence["records"][0]["first"]["timedOut"])
+            if control:
+                self.assertEqual((code, line["status"], len(line["sessions"][0]["turns"])), (0, "complete", 2))
+            else:
+                self.assertEqual((code, self.entry(w)["exit"], evidence["status"], line["cause"], len(line["sessions"][0]["turns"])),
+                                 (c2.EXIT_BUDGET, 8, "budget-stop", "budget-stop", 1))
+                self.assertIsNone(evidence["records"][0]["retry"])
 
     def test_no_retry_belongs_to_codex_development_only(self):
         w = self.world()

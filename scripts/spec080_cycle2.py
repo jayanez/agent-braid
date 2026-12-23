@@ -721,13 +721,18 @@ def run_static_checks(root: Path) -> None:
         refuse("static-checks-failed")
 
 
+def parser_report() -> dict:
+    """The JavaScript parser of the Codex scorer, or a refusal before any session."""
+    try:
+        return driver.js_cells.parser_report()
+    except driver.js_cells.ParserRefusal as refusal:
+        refuse("js-parser-unusable", refusal.code)
+
+
 def inspect_build(b: Batch, args: argparse.Namespace) -> tuple[dict, dict]:
     """``(receipt, inventory)`` of the build and binaries as they are now."""
     inventory, versions = check_build(b, args.plugin_dir), check_versions(b, args)
-    try:
-        driver.js_cells.parser_report()
-    except driver.js_cells.ParserRefusal as refusal:
-        refuse("js-parser-unusable", refusal.code)
+    parser_report()
     return {"schema": "spec080-dry-run/v1", "date": b.now.date().isoformat(), "commit": b.commit, "authorizationSha256": b.sha256,
             "inventorySha256": sha256_bytes(json.dumps(inventory, sort_keys=True).encode()), "versions": versions}, inventory
 
@@ -748,7 +753,8 @@ def check_receipt(b: Batch, args: argparse.Namespace) -> dict:
 # Ledger and metered sessions
 # ----------------------------------------------------------------------------
 class BudgetStop(Exception):
-    """The next Codex turn could pass the limit, or two turns in a row reported no usage: the host stops."""
+    """The next Codex turn could pass the limit, a turn timed out without usage, or two turns of the batch reported no usage: the
+    host stops."""
 
 
 USAGE_KEYS = {"input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens", "reasoning_output_tokens",
@@ -809,15 +815,23 @@ class MeteredSession:
         turn: dict[str, Any] = {"turn": kind}
         if kind == "first" and len(self.sessions) >= MODES[self.b.mode]["sessions"] // len(self.b.hosts):
             raise BudgetStop("the batch has used its sessions")
-        if [t.get("basis") for s in self.sessions for t in s["turns"]][-2:] == ["planned", "planned"]:
-            raise BudgetStop("two Codex turns in a row reported no usable usage")  # after the second was kept and scored
-        if self.host == "codex":
+        if self.host == "codex":  # S080-D20
+            mine = [t for s in self.sessions for t in s["turns"]]
+            blind = [t for t in mine if t["basis"] == "planned"]  # kept and scored, charged at the planned price
+            if len(blind) >= 2 or any(t.get("timedOut") for t in blind):
+                raise BudgetStop("a Codex turn timed out without usage, or two reported no usable usage")
+
+            def seen(which: str) -> list[float]:
+                return [t["chargedUsd"] for t in mine if t["turn"] == which and t["basis"] == "usage"]
+
             budget = self.b.budget
-            planned = budget["pFirstUsd" if kind == "first" else "pRetryUsd"]
+            planned = max([budget["pFirstUsd"], *seen("first")])
+            if kind == "retry":
+                planned = max([budget["pRetryUsd"] * planned / budget["pFirstUsd"], *seen("retry")])
             limit = budget["developmentUsd" if self.b.mode == "dev" else "ceilingUsd"]
             if sum(codex_charges(self.writer.data["batches"])) + planned > limit + EPSILON:
                 raise BudgetStop(f"the next Codex turn could pass USD {limit}")
-            turn |= {"chargedUsd": planned, "basis": "planned", "usage": None}
+            turn |= {"chargedUsd": round(planned, 6), "basis": "planned", "usage": None}
         if kind == "first":
             self.sessions.append({"label": label, "turns": []})
         self.sessions[-1]["turns"].append(turn)
@@ -827,7 +841,9 @@ class MeteredSession:
             cost = codex_cost(done.stdout, self.b.budget["prices"])
             if cost:
                 turn |= {"chargedUsd": cost[0], "basis": "usage", "usage": cost[1]}
-                self.writer.save()
+            elif done.timed_out:
+                turn["timedOut"] = True
+            self.writer.save()
         return done
 
     def start(self, prompt: str, workspace: Path) -> driver.Turn:
@@ -971,7 +987,7 @@ def real_prepare(b: Batch, args: argparse.Namespace, profile: Any, secrets: Any)
     def prepare(name: str) -> Prepared:
         host_sandbox, host_protected = driver.host_isolation(name, profile, protected, sandbox)
         host, ready = driver.real_host_context(name, hosts, profile, host_protected, host_sandbox, secrets, args.plugin_dir)
-        meta = ready["meta"] | ({"codexCodeMode": driver.code_mode_record(driver.js_cells.parser_report())} if name == "codex" else {})
+        meta = ready["meta"] | ({"codexCodeMode": driver.code_mode_record(parser_report())} if name == "codex" else {})
         return Prepared(lambda: driver.RealSession(host, ready["ctx"]), frozenset({os.path.realpath(ready["ctx"]["launch"])}), meta)
     return prepare
 
@@ -1235,10 +1251,24 @@ def check_lab_dir(lab: Path) -> None:
         refuse("lab-dir-not-default")
 
 
+def close_on_signals() -> None:
+    """The first SIGINT, SIGTERM or SIGHUP ends the batch as an exception, so that its ledger line is closed. Later ones do
+    nothing: Ctrl-C arrives from the terminal and again through the launcher, and must not interrupt the teardown."""
+    def stop(number: int, _frame: Any) -> None:
+        for each in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(each, lambda *_: None)  # not SIG_IGN, which child processes would inherit
+        if number == signal.SIGINT:
+            raise KeyboardInterrupt
+        sys.exit(143)
+    signal.signal(signal.SIGINT, stop)  # set although it is ignored here: a shell starts a background job that way
+    signal.signal(signal.SIGTERM, stop)
+    if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:  # nohup
+        signal.signal(signal.SIGHUP, stop)
+
+
 def command_run(b: Batch, args: argparse.Namespace) -> int:
     from agent_braid.lightning_hosts import Profile, Secrets
     inventory = check_receipt(b, args)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so that the ledger line of a stopped batch is closed
     profile, secrets = Profile(prefix="spec080-"), Secrets()
     # Development and probe streams stay in the private lab directory; those of the measured run go with the profile.
     transcripts = profile.make("transcripts") if b.mode == "run" else b.lab / "transcripts" / b.stem
@@ -1282,6 +1312,8 @@ def command(args: argparse.Namespace) -> tuple[int, dict]:
         line = record_discard(ledger, args.session, args.cause, args.returned.read_text(encoding="utf-8"), datetime.now(timezone.utc).date())
         save_ledger(ROOT / LEDGER, ledger)  # commit and push it with the author record before the next session starts
         return 0, {"discarded": True, "session": args.session, "cause": args.cause, "returnedSha256": line["returnedSha256"]}
+    if args.command == "run":
+        close_on_signals()
     check_lab_dir(args.lab_dir)
     batch = gate(args.authorization, args.repository, ROOT, args.lab_dir)
     out = {"gate": "ok", "commit": batch.commit, "mode": batch.mode, "hosts": batch.hosts, "toolchain": batch.auth["toolchain"]}
