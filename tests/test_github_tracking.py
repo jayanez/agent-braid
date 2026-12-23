@@ -25,6 +25,7 @@ DEFERRED = "Deferred"
 M4_5 = "M4.5 — AI tooling integrations for Codex and Claude Code"
 RESCUED_T008 = "SPEC-041/T008"
 HAR_1 = "HAR.1 — Braid Harness laboratory"
+HAR_3 = "HAR.3 — Braid Harness adaptation and integration"
 HAR_4 = "HAR.4 — Harness evaluation platform"
 HAR_3_SPEND = ("EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 "
                "(owner delegation of 2026-12-22)")
@@ -357,9 +358,24 @@ class TrackingTests(unittest.TestCase):
                                               if item["parent"] == f"SPEC-{folder[:3]}"})
                 self.assertEqual(state, states[f"SPEC-{folder[:3]}"])
 
+    def test_spec067_parent_closes_on_ticked_tasks_and_the_recorded_owner_approval(self):
+        # Closure order, Step 5 condition 3: tracking closure in HAR.3; the approval is the owner record of 2026-11-22.
+        config, desired = source_inventory()
+        folder = ROOT / "specs/067-assurance-profiles"
+        self.assertEqual({"milestone": HAR_3, "state": "closed"}, config["specs"][folder.name])
+        tasks = [item for item in desired if item["parent"] == "SPEC-067"]
+        self.assertEqual([f"SPEC-067/T{n:03d}" for n in range(1, 14)], sorted(item["key"] for item in tasks))
+        self.assertEqual({(HAR_3, "closed")}, {(item["milestone"], item["state"]) for item in tasks})
+        self.assertFalse(any(key.startswith("SPEC-067/") for name in ("task_state_overrides", "task_cancellations")
+                             for key in config[name]))
+        assurance = json.loads((folder / "assurance.json").read_text(encoding="utf-8"))
+        review = json.loads((ROOT / assurance["review_record"]).read_text(encoding="utf-8"))
+        self.assertEqual(("approved", "approved", "2026-11-22"), (assurance["human_review"],
+                         review["humanReview"]["decision"], review["humanReview"]["date"]))
+
     def test_har3_spend_text_is_the_same_in_every_public_place(self):
         config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
-        texts = {"milestone": config["milestones"]["HAR.3 — Braid Harness adaptation and integration"]}
+        texts = {"milestone": config["milestones"][HAR_3]}
         for name in ("docs/tooling/HARNESSING.md", "ROADMAP.md"):
             texts[name] = (ROOT / name).read_text(encoding="utf-8")
         for name, text in texts.items():
