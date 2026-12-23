@@ -101,7 +101,7 @@
   "deltaPacket": {
     "state": "prepared, not reviewed",
     "path": "specs/050-braid-harness-adaptation/review/delta-packet-20261223.md",
-    "sha256": "2ff304e5b48028ae702b82fdba499ca1f79c2486461290a630717002821094ef",
+    "sha256": "fd7e7257b381340bd49bccd6c9ec9b97e1d57e9e037d67e27e96d1efa65637d4",
     "boundCommit": "6f8a2fcaa0717d23ee31e6689b773cb5dc2437bd",
     "note": "Only the packet exists. No model session received it. It may be used once, under the conditions of S050-T012 step 2 and S050-O5."
   },

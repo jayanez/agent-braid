@@ -30,9 +30,11 @@ In both cases:
 2. Nothing is installed on the laboratory host, Codex included.
 3. Codex is used only with subscription authentication and with no API key in the environment, and the review record says so.
    Otherwise one Claude Code session is used, and its weaker independence is stated.
-4. Codex spend for this review is EUR 0. The session counts against the session cap of the plan.
+4. Codex spend for this review is EUR 0. The exception up to EUR 10 covers SPEC-080 T021 and T023 only. The session counts
+   against the session cap of the plan.
 5. The result goes to `specs/050-braid-harness-adaptation/evidence/review/delta-<model>-<date>.json`, in the format of
-   `gpt6-d5-20261124.json`, with every finding triaged. It names the model served, the session date and the bound commit.
+   `gpt6-d5-20261124.json`, with every finding triaged. It names the model served, the session date and the bound commit,
+   and says "independent model, not human".
 6. Its label is: "independent model review run by the tech lead agent under delegation; not run by the owner; not Luna; not
    human review; whether it meets D5 is OQ-3 (founder)".
 
@@ -63,7 +65,7 @@ SPEC-050 modules changed since the earlier review, with their tests:
 SPEC-050 modules with no change since the earlier review: `harness_skills.py`, `harness_orchestration.py`,
 `harness_curation.py` and `harness_auto_promotion.py`. Read them where a changed module depends on them.
 
-SPEC-092, added or changed by #1960 and not covered by the earlier review:
+SPEC-092, added or changed by #1960 (one test file also by #1981) and not covered by the earlier review:
 
 - `agent_braid/harness_integrity.py`, `harness_skill_admission.py` and `harness_config_lint.py` (new);
 - the #1960 changes in `agent_braid/harness_host_codex.py` and `harness_refinement.py`;
@@ -78,8 +80,8 @@ Contracts, reports and records:
 - in `specs/050-braid-harness-adaptation/`: `contracts/interface.md`, `contracts/advisory.md`, `capability-report.md`,
   `evidence/t0*.json`, `evidence/t012-refresh-20261222.json` and `evidence/integration/portfolio-20261222.json`;
 - in `specs/092-harness-integrity-guards/`: `contracts/interface.md` and `capability-report.md`;
-- `docs/development/THIRD_PARTY.md`, and in `specs/048-harness-variant-laboratory/`: `upstream-adaptation.md` and
-  `research-evidence/source-identity.json`.
+- `docs/development/THIRD_PARTY.md` (changed by #1960 and #1995), and in `specs/048-harness-variant-laboratory/`:
+  `upstream-adaptation.md` and `research-evidence/source-identity.json`.
 
 Other harness modules changed in the same range under other specs (for example containment, telemetry, pointers and trials).
 They are outside this review.
@@ -98,7 +100,8 @@ They are outside this review.
 ### Review for
 
 1. Correctness bugs and fail-open paths: `executionAuthorization` becomes true, a profile or run reaches `active`, a refusal
-   is skipped, a tampered, stale or forged record is accepted, or a helper runs without the contained executor.
+   is skipped, a tampered, stale or forged record is accepted, or a helper runs without the contained executor (the E3
+   adapter in `harness_tools.py`).
 2. Filesystem safety in `harness_lifecycle.py` and `harness_host_codex.py`: writes or deletes outside the caller root, races
    within the stated threat model, updates that are not atomic, incomplete uninstall, purge or recover.
 3. Privacy: private payloads, secrets or prompts in reports, journals, receipts, advisory output, guard decisions, lint
@@ -107,11 +110,12 @@ They are outside this review.
    and protected paths beyond the documented gaps; loops or bypasses in the pre-mutation gate and the stop check; skill
    admission without the floor, term match and margin; quarantined entries served by a query; hook drift that does not reach
    `check_drift` as `stale-tool`.
-5. Test adequacy: guards whose removal no test detects, and tests that pass without testing anything.
+5. Test adequacy: guards whose removal no test detects, tests that pass without testing anything, and the pre-mutation gate
+   trial (72 of 72), whose labels the implementer wrote after the code.
 6. Claims: statements in the reports and records, the refresh of 2026-12-22 included, that the code, tests or sources do not
    support, and gaps that they omit.
-7. Licence and provenance: the Apache-2.0 notice and change list of `harness_search.py` and the MIT notices, compared with
-   `THIRD_PARTY.md`.
+7. Licence and provenance: the Apache-2.0 notice and change list of `harness_search.py` and the MIT notices for ECC and
+   the-forgerdr, compared with `THIRD_PARTY.md`.
 
 Do not propose features or native runs. "No actionable findings" is a valid result.
 
