@@ -549,7 +549,6 @@ REFUSALS = [
     ("changed-after-first-batch", c2.check_freeze_unchanged, brief_refrozen_after_first_batch),
     ("authorization-already-started", c2.check_repeats, started),
     ("evidence-exists", c2.check_repeats, result_exists),
-    ("two-voided-batches", c2.check_repeats, voids),
     ("two-voided-batches", c2.check_repeats, host_voids),
     ("pair-already-used", c2.check_repeats, pair_used),
     ("repeat-not-allowed", c2.check_repeats, repeat_of_scored),
@@ -702,6 +701,12 @@ class GateTests(Scratch):
                 self.assertEqual(c2.command(args)[0], 0)
             with mock.patch.object(c2, "check_lab_dir"):  # mutation control
                 self.assertEqual(c2.command(args)[0], 0)
+
+    def test_a_void_of_another_host_does_not_take_away_the_repeat(self):
+        """S080-D3 counts two voids in a row on one host; C7 and S080-D14 allow the repeat."""
+        w = self.world()
+        voids(w)
+        w.gate()
 
     def test_every_check_has_a_case(self):
         self.assertEqual({owner for _, owner, _ in REFUSALS}, set(c2.CHECKS))

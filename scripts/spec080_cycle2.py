@@ -541,8 +541,7 @@ def check_repeats(b: Batch) -> None:
         if (b.repo / b.evidence_path(host)).exists():
             refuse("evidence-exists", b.evidence_path(host))
     rows = b.ledger["batches"]
-    for tail in [rows[-2:], *([e for e in rows if host in e["hosts"]][-2:] for host in driver.HOSTS)]:
-        # Stricter than S080-D3 ("on one host"): two voids in a row stop T021 also when they are of two hosts.
+    for tail in ([e for e in rows if host in e["hosts"]][-2:] for host in driver.HOSTS):  # S080-D3: on one host
         if [batch_status(e) for e in tail] == ["voided", "voided"]:
             refuse("two-voided-batches", "T021 is inconclusive (declared limit)")
     if b.mode != "dev":
