@@ -26,6 +26,7 @@ from scripts import spec066_record_merge_outcomes as recorder
 from scripts import spec066_s15b_observe as observe_script
 from tests.test_spec066_git_history_replay import OWNER, THIRD, Repo
 from tests.test_spec066_s15b_corpus_gate import make_record as make_consent, wid
+from tests.test_system_one_shadow import still_clock
 
 SECRET = bytes(range(32, 64))
 TODAY = date(2026, 11, 14)
@@ -50,7 +51,8 @@ class Base(unittest.TestCase):
         self.admitted_id = wid(self.repo.path)
         excluded = sorted({wid(self.exc1), wid(self.exc2)})
         for patch in (mock.patch.object(gate, "ADMITTED_WORKSPACE_ID", self.admitted_id),
-                      mock.patch.object(gate, "EXCLUDED_WORKSPACE_IDS", frozenset(excluded))):
+                      mock.patch.object(gate, "EXCLUDED_WORKSPACE_IDS", frozenset(excluded)),
+                      still_clock()):
             patch.start()
             self.addCleanup(patch.stop)
         self.consent = self.base / "consent.json"

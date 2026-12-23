@@ -18,6 +18,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import threading
+import time
 import types
 import unittest
 from unittest.mock import patch
@@ -60,6 +61,16 @@ def counter_uuid():
                                  UUID=__import__('uuid').UUID)
 
 
+def still_clock():
+    """Patch the recorder's budget clock so a slow machine cannot turn an answer into `budget-exceeded`.
+
+    The recorder charges real wall-clock time against its 50 ms budget. Only tests that
+    drive the clock themselves check that budget; the real clock stays for waits.
+    """
+    return patch.object(shadow, 'time', types.SimpleNamespace(
+        monotonic_ns=lambda: 0, monotonic=time.monotonic, sleep=time.sleep))
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -76,6 +87,9 @@ class Base(unittest.TestCase):
         home = patch.dict(os.environ, {'HOME': str(self.base / 'home-dir')})
         home.start()
         self.addCleanup(home.stop)
+        clock = still_clock()
+        clock.start()
+        self.addCleanup(clock.stop)
         with shadow._refusal_lock:
             shadow._refusals.clear()
         self.addCleanup(shadow.flush)  # no worker job outlives the store it writes to
