@@ -1,0 +1,152 @@
+{
+ "schema": "agent-braid-task-evidence/v1",
+ "spec": "080-harness-skill-every-host",
+ "task": "T021",
+ "requirements": [
+  "REQ-011"
+ ],
+ "successCriteria": [
+  "SC-011"
+ ],
+ "date": "2026-12-23",
+ "baseCommit": "9329ef79236fffa84e906611b51e6a60c6639da4",
+ "baseNote": "The develop commit before the pull requests of the decisions and of the T020 freeze. This record needs both on develop first.",
+ "decisions": [
+  "S080-D2",
+  "S080-D3",
+  "S080-D7",
+  "S080-D8",
+  "S080-D13",
+  "S080-D25",
+  "S080-D26",
+  "S080-D27"
+ ],
+ "madeBy": "an agent (Claude Opus 5.6) under the owner's delegation of 2026-12-22; not an approval or a review",
+ "kind": "stop record",
+ "takesEffect": "when the pull request that adds it merges to develop, after T020 is ticked there; on a branch it is a proposal",
+ "case": "B",
+ "state": "blocked on the Codex cap",
+ "result": "T021 did not start. The Codex budget check that comes before any session of any host fails. This is not a result about the skill. Nothing ships from this cycle under OD-6 and REQ-010, and the skill is unreleased.",
+ "statement": "the default build packages an unreleased harness skill; no build of develop is published until the owner decides",
+ "cause": {
+  "count": 1,
+  "id": "codex-budget-check",
+  "text": "The T023 reserve R is above the ceiling C, so no development budget D is left and one Codex batch is not covered (S080-D2, stop rule).",
+  "usd": {
+   "C": 9.0,
+   "pFirst": 0.11,
+   "pRetry": 0.22,
+   "R": 10.23,
+   "D": -1.23,
+   "oneBatch": 2.2
+  },
+  "rule": "C is at most 9.00; R = 31 x p_first + 31 x p_retry; D = C - R; one batch = 20 x p_first",
+  "basis": "The constants of the frozen driver. C is at most USD 9.00 at any exchange rate, and p_first is not below 0.11 without a reading of the lower cache-write tier. The ledger names no reading, and none is needed to name this cause (S080-D26).",
+  "computed": "budget_state of scripts/spec080_cycle2.py, run again for this record on an in-memory copy of the ledger with the two readings of 2026-12-23, for a first batch on 2026-12-24",
+  "check": {
+   "path": "specs/080-harness-skill-every-host/evidence/t021-budget-check-20261223.json",
+   "sha256": "71d0c1a595c501049b5e6f22df947247722aa1577b0778b4889f41c47e517efa"
+  },
+  "otherCases": "No other row of S080-D7 applies: no launcher refusal, declared limit, instrument fault or driver defect was recorded, and no batch ran."
+ },
+ "sessions": {
+  "opencode": 0,
+  "claudeCode": 0,
+  "codex": 0,
+  "author": 0
+ },
+ "spend": {
+  "codexUsd": 0,
+  "other": 0,
+  "note": "No model or provider API call was made for T021."
+ },
+ "inFlight": {
+  "batches": 0,
+  "authorizationRecords": 0,
+  "evidence": "evidence/dev/ledger.json has no reading, no batch and no author session; evidence/dev/authorizations/ does not exist"
+ },
+ "notRun": [
+  "T021: no development batch on OpenCode, Claude Code or Codex. Batches without Codex are not allowed either, because the check comes before any session of any host (S080-D26).",
+  "T022: no brief was filled or sent, no author session, no held-out set.",
+  "T023: no probe and no measured run.",
+  "No iteration log and no evidence/dev/dev-loop-summary.json, because there was no iteration.",
+  "No VERSION change, no build pair (S080-D6 items 5 and 6), no authorization record and no launcher dry run for a batch."
+ ],
+ "taskStates": {
+  "T018": {
+   "ticked": false,
+   "state": "held-out leakage check not possible: no set"
+  },
+  "T019": {
+   "ticked": true
+  },
+  "T020": {
+   "ticked": true
+  },
+  "T021": {
+   "ticked": false,
+   "state": "blocked on the Codex cap"
+  },
+  "T022": {
+   "ticked": false,
+   "state": "not run"
+  },
+  "T023": {
+   "ticked": false,
+   "state": "not run"
+  },
+  "T012": {
+   "ticked": false,
+   "state": "nothing recorded"
+  },
+  "T013": {
+   "ticked": false
+  },
+  "T015": {
+   "ticked": false
+  }
+ },
+ "frozenAtStop": {
+  "driverDigest": "3886c3dfa6aad8ece05c9606306bb57a2781f53c0e6b239914a860088f47f829",
+  "scorer": "spec080-scorer/v2",
+  "t020": {
+   "path": "specs/080-harness-skill-every-host/evidence/t020.json",
+   "sha256": "165a34ef12c9a76649c55dcfc130f3a6787a487dcd7f6fa5a406786b446bf792"
+  },
+  "authorBriefSha256": "8f32d3c1774c81d9683b3408921c8d6838d043d00d956a40e56a7f0b7ec074a5",
+  "note": "The skill is not frozen, because T021 did not finish. The two values below only identify the tree at the stop."
+ },
+ "treeAtStop": {
+  "skillSha256": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d",
+  "cliSourceDigest": "ccce0107f42378caf8509480d8377d40eac0bbc36441237b34a2693c53cd1351"
+ },
+ "version": "VERSION stays 0.1.0-alpha.9, which is published. alpha.10 is not published. The S080-D6 sentence about an unpublished candidate is not used, because VERSION was never raised.",
+ "reopen": {
+  "rule": "One of these two conditions (S080-D7 rule 6, S080-D26), with every frozen hash unchanged unless the owner decides a re-freeze.",
+  "conditions": [
+   {
+    "id": 1,
+    "text": "A recorded price reading lowers p_first and R.",
+    "needs": "The owner's dated record of S080-D25 that shows 30-minute cache writes. The values are then p_first 0.06, p_retry 0.12, R 5.58, D 3.42 and USD 1.20 for one batch, only after conditions a to p of S080-D23, the hand conditions of S080-D24 and the reading of the day before the first batch."
+   },
+   {
+    "id": 2,
+    "text": "The owner raises the Codex cap by a dated record.",
+    "needs": "Also the owner's decision on a driver re-freeze, because the ceiling comes from two constants of the frozen driver (CEILING_USD and CEILING_EUR). At p_first 0.11 one Codex batch needs an accounted ceiling of USD 12.43 and three need USD 16.83, about EUR 12.0 and EUR 16.2 at a rate of 1.069 with the margin of 0.97, before the USD 0.91 of S080-D24."
+   }
+  ],
+  "notACondition": "A hard limit on the provider's side. It is an act of the owner that would allow a new dated decision (S080-D26)."
+ },
+ "milestone": "Nothing moves now. The issues stay open in HAR.3 with this record linked in a comment. The HAR.3 closing pull request moves the whole spec to Deferred, with its ticked tasks pinned to HAR.3 (S080-D8).",
+ "delegationRecord": {
+  "path": "docs/development/plans/har-owner-delegation-20261222.md",
+  "sha256": "49e7efeebd0b87f5b19e2a622c49b70353a15f42ec369877d29f080e728aa331",
+  "commit": "275a2e67",
+  "check": "one commit adds the file, and its bytes at the base commit equal the bytes first merged"
+ },
+ "limits": [
+  "Whether the real cost would fit is not known. Which cache-write tier the provider bills is not known.",
+  "This record says nothing about how well the skill works on any host."
+ ],
+ "executionAuthorization": false
+}
