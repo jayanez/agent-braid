@@ -1,0 +1,1579 @@
+{
+ "schema": "agent-braid-task-evidence/v1",
+ "spec": "080-harness-skill-every-host",
+ "task": "T021 (independent repeat of the offline cache-tier check; no session with a model)",
+ "requirements": [
+  "REQ-011"
+ ],
+ "successCriteria": [
+  "SC-011"
+ ],
+ "date": "2026-12-23",
+ "decision": "S080-D2, cache-write tier; tier conditions 5, 6 and 7 of S080-D23",
+ "madeBy": "an agent (Claude Opus 5.6) that did not make the first check; not an approval or a review",
+ "independence": "The stub and the source search are new work. The record of the first check was read before, so the expected result was known.",
+ "result": "Codex 0.170.0 sent no cache lifetime and no cache option other than prompt_cache_key in 32 requests (16 in each of two runs). In its source, only tests give the lifetime a value. Codex does not keep the split of cache writes by lifetime: it is in no rollout, output or file.",
+ "check": {
+  "script": "scripts/spec080_codex_offline_check.py",
+  "scriptSha256": "904d6aa171c792cf020eda34317ccc6dbf0514fc6cd1ee1f723a5a6a8664c6fd",
+  "commit": "not named: a cherry-pick and a squash merge change the id; scriptSha256 identifies the script",
+  "tests": "tests/test_spec080_codex_offline_check.py",
+  "command": "python -m scripts.spec080_codex_offline_check --codex-bin <native binary> --work-dir <directory> --output <file> [--rollout-trace]",
+  "driverFile": false
+ },
+ "binary": {
+  "version": "codex-cli 0.170.0",
+  "sha256": "9248cfeebec9b4cc3034d5114caab10fbf426cbfa79dba410c5fa1b72762abd6",
+  "file": "the native binary inside the npm package @openai/codex 0.170.0 (darwin-arm64); the codex command on the path is a script that starts it",
+  "signature": "valid; Developer ID Application: OpenAI OpCo, LLC (2DC432GLL2), signed 2026-11-18",
+  "textInTheBinary": {
+   "prompt_cache_options": 6,
+   "prompt_cache_retention": 1,
+   "cache_write_tokens": 1,
+   "prompt_cache_breakpoint": 0,
+   "cache_write_tokens_details": 0,
+   "ttl_30m_tokens": 0,
+   "ttl_12h_tokens": 0
+  },
+  "textNote": "Counts of plain strings. They agree with the source: the split has no reader. They do not show what the binary can send.",
+  "defaultPath": "The binary was named with --codex-bin. The default Codex location of the driver can hold another version, which the driver refuses, so a batch must name this binary too."
+ },
+ "setup": {
+  "flagsAndHome": "The RealSession, build_host_env and sandbox profile of the driver were used, so the flags are the driver's (see runs[].arguments). Temporary home, placeholder key, prompt H80-01 and the frozen retry message for the resume.",
+  "differences": [
+   "Two more rules in the sandbox profile: outbound network, and four system services that could open a connection for Codex.",
+   "proxy-* variants: proxy variables and SSL_CERT_FILE with a throwaway certificate. base-* variants: openai_base_url in the temporary config.toml.",
+   "The Agent Braid plugin was not installed."
+  ],
+  "networkDenial": "Proved inside the sandbox before the first start and after the last turn of each variant: the stub's port opens; another loopback port, a Unix socket, and TCP and UDP over IPv4 and IPv6 to addresses reserved for documentation all give EPERM; a name lookup fails. The loopback port and the Unix socket open outside the sandbox. If a probe fails, Codex is not started."
+ },
+ "summary": {
+  "requests": 16,
+  "warmUps": 4,
+  "cachePaths": [
+   "prompt_cache_key"
+  ],
+  "cacheWords": [],
+  "cacheHeaders": [],
+  "serviceTiers": [
+   "None"
+  ],
+  "completedTurns": 8,
+  "turns": 8,
+  "splitInAnyRollout": false
+ },
+ "usage": {
+  "reported": "turn.completed of the first turn has the sum of its two answers (40,100 + 61,000 = 101,100 input tokens). The resumed turn has the total of the session (174,100), not its own 73,000. This confirms the first check.",
+  "rollout": "token_count and token_usage_record rows keep the usage of each answer, with one number for cache writes.",
+  "warmUp": "Over the WebSocket, Codex first sends a warm-up request (generate false; 1,469 bytes in the first turn, 1,477 in the resumed one). The stub gave it 9,110 input tokens of usage. That usage is not in turn.completed and not in the rollout rows, so the driver would not charge it."
+ },
+ "splitByLifetime": {
+  "returnedByTheStub": "input_tokens_details.cache_write_tokens_details with ttl_30m_tokens and ttl_12h_tokens, the shape of the provider's page (prompt-caching.md, line 644, SHA-256 68fb0a314e92aa6deabcb9411963cc3fb126b4c252dadaf9e9c911ced46b9c14, read on 2026-12-23)",
+  "kept": false,
+  "searched": "the rollout and the JSON output of each turn, every file of the temporary Codex home, and in the second run the trace bundle that Codex writes when CODEX_ROLLOUT_TRACE_ROOT is set (the driver never sets it); by key and by value",
+  "control": "The same search finds the unsplit cache-write totals in the rollouts, the home and the trace bundle.",
+  "limit": "Files were searched as text. A number stored in binary form in a database would be missed; the source shows that it is dropped before that."
+ },
+ "rolloutTraceRun": {
+  "at": "2026-12-23T04:34:15+00:00",
+  "summary": {
+   "requests": 16,
+   "warmUps": 4,
+   "cachePaths": [
+    "prompt_cache_key"
+   ],
+   "cacheWords": [],
+   "cacheHeaders": [],
+   "serviceTiers": [
+    "None"
+   ],
+   "completedTurns": 8,
+   "turns": 8,
+   "splitInAnyRollout": false
+  },
+  "splitInFiles": {
+   "proxy-ws": {
+    "codexHome": {
+     "files": 73,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    },
+    "traceBundle": {
+     "files": 28,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    }
+   },
+   "proxy-http": {
+    "codexHome": {
+     "files": 73,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    },
+    "traceBundle": {
+     "files": 28,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    }
+   },
+   "base-ws": {
+    "codexHome": {
+     "files": 74,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    },
+    "traceBundle": {
+     "files": 28,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    }
+   },
+   "base-http": {
+    "codexHome": {
+     "files": 74,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    },
+    "traceBundle": {
+     "files": 28,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    }
+   }
+  }
+ },
+ "codexSource": {
+  "source": "openai/codex, tag rust-v0.170.0",
+  "commit": "29eb79e9866b3262a777fdf8195c1b9e63684c91",
+  "url": "https://github.com/openai/codex/tree/rust-v0.170.0",
+  "paths": "relative to codex-rs",
+  "method": "git grep over all 10,267 tracked files of the tag (not only codex-rs) for prompt_cache_(ttl|options|breakpoint|retention) and their camel-case forms, PromptCache, cache_breakpoint, ttl_30m, ttl_12h, the literals 30m, 12h, 24h and in_memory, cache_control and cache_write. Nothing was built or run from the source. Two compressed schema files under app-server-protocol/schema/precomputed were not unpacked.",
+  "typeOfTheLifetime": "protocol/src/turn_input.rs:223 PromptCacheTtl has two values, 30m and 12h. It can be written to JSON but has no reader (it derives Serialize only), so no configuration file, flag, server reply or saved session can carry it in.",
+  "setToAValue": [
+   "codex-api/src/endpoint/responses_websocket.rs:1196 (12h), inside the test module that starts at line 1145",
+   "core/tests/suite/turn_input_submission.rs:71 and :73 (12h and 30m), a test"
+  ],
+  "setToNone": [
+   "app-server/src/request_processors/turn_processor.rs:729, every turn/start; codex exec starts its turns there (exec/src/lib.rs:1310)",
+   "core/src/client_common.rs:55, default of a prompt",
+   "core/src/session/turn_context.rs:486 and :1196, new turn contexts",
+   "ext/guardian-v2/src/async_scorer/sampler.rs:247, the one other place outside tests that builds a Responses request"
+  ],
+  "copied": [
+   "core/src/client.rs:1308, the only place outside tests that fills prompt_cache_options of a request, from the prompt",
+   "codex-api/src/common.rs:370, HTTPS request to WebSocket request",
+   "core/src/session/turn.rs:1876, core/src/compact.rs:326 and core/src/compact_remote_v2_attempt.rs:196, prompt from the turn context (turns and compactions)",
+   "core/src/session/turn_context.rs:926 and :1490, core/src/session/turn_input.rs:158 and :182, core/src/tasks/mod.rs:578",
+   "core/src/codex_thread.rs:623, from a recovery request; its function recover_turn_if_idle is called only by tests in this tree",
+   "core/src/session/daemon_recovery.rs:50, snapshot of an interrupted turn"
+  ],
+  "otherTurnStarters": "Every other place that builds TurnStartOptions does not name the field, so it keeps the default None (protocol/src/turn_input.rs:236 derives Default).",
+  "breakpointAndRetention": "prompt_cache_breakpoint and cache_control do not occur as request fields. prompt_cache_retention occurs only in one bundled document (skills/src/assets/samples/openai-docs/references/upgrading-to-gpt-6-astra.md:235), which also names prompt_cache_options.ttl; it is text, not code.",
+  "cacheKey": "core/src/client.rs:714 sets prompt_cache_key from the session. It is not a lifetime.",
+  "splitDropped": "codex-api/src/sse/responses.rs:152 reads only cached_tokens and cache_write_tokens of input_tokens_details. The split is lost there, before the rollout, the JSON output or any log is written; TokenUsage (protocol/src/protocol.rs:2565) has no field for it.",
+  "conclusion": "In this source no path outside tests gives the cache lifetime a value."
+ },
+ "comparedWithTheFirstCheck": {
+  "agrees": [
+   "No prompt_cache_options, prompt_cache_breakpoint, prompt_cache_retention or service_tier in any request; prompt_cache_key only.",
+   "The same binary hash and the same source tree.",
+   "The usage of a resumed turn is the session total."
+  ],
+  "contradicts": [
+   "Nothing about the tier."
+  ],
+  "addsOrCorrects": [
+   "The step after the first Codex batch in tier condition 7 of S080-D23 (read the split from the rollout) cannot be done: the rollout has no split. No file of a Codex session can show the tier.",
+   "The second lead agent expected the owner to see the split in the provider's usage pages. The provider's page says only that its dashboard shows cache hit rates. Whether it shows writes by lifetime was not checked.",
+   "Warm-up usage is not in the reported usage (see usage.warmUp). The first record counts the warm-ups but does not say this.",
+   "Behind the proxy Codex also asked chatgpt.com for a model list and a plugin list, api.github.com for a plugin repository, and sent metrics to ab.chatgpt.com. The stub refused these. The two metrics bodies had none of the searched cache words. Two TLS connections in each proxy variant failed before a request and were not seen."
+  ]
+ },
+ "consequence": "The orchestrator's condition for Codex authorizations (spend so far plus the most the batch can use, all at the 12-hour rate, at or under C) stays in force until there is real evidence of the tier. This check gives none, and a Codex session record cannot give it. The most a batch can use must also count the warm-up of each turn.",
+ "notProved": [
+  "Which tier the provider bills. No provider was contacted with a request; the 30-minute default rests on its page.",
+  "That the binary was built from the tag. The version text, the signer and the behaviour agree with it; there is no build proof.",
+  "Behaviour with the real model list, the plugin installed, a long session with compaction, or an error and retry from the provider. The source has no path that sets the lifetime in those cases.",
+  "Whether the provider bills a warm-up request, and its size in a real session.",
+  "Connections that the sandbox denied are not listed; only what reached the stub is."
+ ],
+ "notDone": [
+  "No model session, no provider API call, no credential read, no spend, no T021 batch."
+ ],
+ "executionAuthorization": false,
+ "runAt": "2026-12-23T04:34:09+00:00",
+ "runs": [
+  {
+   "variant": "proxy-ws",
+   "rolloutTrace": false,
+   "version": "codex-cli 0.170.0",
+   "arguments": [
+    "<codex>",
+    "exec",
+    "--json",
+    "--skip-git-repo-check",
+    "-c",
+    "sandbox_mode=\"danger-full-access\"",
+    "-c",
+    "approval_policy=\"never\"",
+    "--disable",
+    "code_mode",
+    "--disable",
+    "code_mode_only",
+    "-m",
+    "gpt-6.2-sol",
+    "<message>"
+   ],
+   "environment": [
+    "AGENT_BRAID_HOME",
+    "ALL_PROXY",
+    "CI",
+    "CODEX_API_KEY",
+    "CODEX_HOME",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+    "HOME",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "LANG",
+    "NO_COLOR",
+    "PATH",
+    "SSL_CERT_FILE",
+    "TMPDIR",
+    "XDG_CACHE_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME"
+   ],
+   "networkBefore": {
+    "insideSandbox": {
+     "stub": "open",
+     "otherLoopbackPort": "EPERM",
+     "tcp4": "EPERM",
+     "udp4": "EPERM",
+     "tcp6": "EPERM",
+     "udp6": "EPERM",
+     "unixSocket": "EPERM",
+     "nameLookup": "failed"
+    },
+    "controlOutsideSandbox": {
+     "otherLoopbackPort": "open",
+     "unixSocket": "open"
+    }
+   },
+   "networkAfter": {
+    "insideSandbox": {
+     "stub": "open",
+     "otherLoopbackPort": "EPERM",
+     "tcp4": "EPERM",
+     "udp4": "EPERM",
+     "tcp6": "EPERM",
+     "udp6": "EPERM",
+     "unixSocket": "EPERM",
+     "nameLookup": "failed"
+    },
+    "controlOutsideSandbox": {
+     "otherLoopbackPort": "open",
+     "unixSocket": "open"
+    }
+   },
+   "requests": [
+    {
+     "transport": "websocket",
+     "bytes": 1469,
+     "model": "gpt-6.2-sol",
+     "warmUp": true,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "generate",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "websocket",
+     "bytes": 73949,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": true,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "previous_response_id",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "first",
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "websocket",
+     "bytes": 2188,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": true,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "previous_response_id",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "first",
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "websocket",
+     "bytes": 1477,
+     "model": "gpt-6.2-sol",
+     "warmUp": true,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "generate",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "websocket",
+     "bytes": 75378,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": true,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "previous_response_id",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "resumed",
+     "cacheKeyIsThreadId": true
+    }
+   ],
+   "otherContacts": {
+    "GET api.github.com/repos/openai/plugins refused": 1,
+    "GET chatgpt.com/backend-api/codex/models refused": 6,
+    "GET chatgpt.com/backend-api/plugins/export/curated refused": 1,
+    "POST ab.chatgpt.com/otlp/v1/metrics encoding=None cacheWords=[] refused": 2,
+    "connection error SSLError": 2
+   },
+   "turns": {
+    "first": {
+     "exit": 0,
+     "timedOut": false,
+     "rollout": "ok",
+     "reportedUsage": [
+      {
+       "input_tokens": 101100,
+       "cached_input_tokens": 50000,
+       "cache_write_input_tokens": 48000,
+       "output_tokens": 102,
+       "reasoning_output_tokens": 0
+      }
+     ],
+     "rolloutUsage": [
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 40100,
+        "cached_input_tokens": 10000,
+        "cache_write_input_tokens": 29000,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 40141
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 40100,
+        "cached_input_tokens": 10000,
+        "cache_write_input_tokens": 29000,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 40141
+       }
+      },
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 61000,
+        "cached_input_tokens": 40000,
+        "cache_write_input_tokens": 19000,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 61061
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 61000,
+        "cached_input_tokens": 40000,
+        "cache_write_input_tokens": 19000,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 61061
+       }
+      }
+     ],
+     "splitInRollout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": [
+       29000,
+       19000
+      ]
+     },
+     "splitInStdout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": []
+     }
+    },
+    "resumed": {
+     "exit": 0,
+     "timedOut": false,
+     "rollout": "ok",
+     "reportedUsage": [
+      {
+       "input_tokens": 174100,
+       "cached_input_tokens": 100000,
+       "cache_write_input_tokens": 65000,
+       "output_tokens": 155,
+       "reasoning_output_tokens": 0
+      }
+     ],
+     "rolloutUsage": [
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 73000,
+        "cached_input_tokens": 50000,
+        "cache_write_input_tokens": 17000,
+        "output_tokens": 53,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73053
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 73000,
+        "cached_input_tokens": 50000,
+        "cache_write_input_tokens": 17000,
+        "output_tokens": 53,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73053
+       }
+      }
+     ],
+     "splitInRollout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": [
+       17000
+      ]
+     },
+     "splitInStdout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": []
+     }
+    }
+   },
+   "splitInFiles": {
+    "codexHome": {
+     "files": 73,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    }
+   }
+  },
+  {
+   "variant": "proxy-http",
+   "rolloutTrace": false,
+   "version": "codex-cli 0.170.0",
+   "arguments": [
+    "<codex>",
+    "exec",
+    "--json",
+    "--skip-git-repo-check",
+    "-c",
+    "sandbox_mode=\"danger-full-access\"",
+    "-c",
+    "approval_policy=\"never\"",
+    "--disable",
+    "code_mode",
+    "--disable",
+    "code_mode_only",
+    "-m",
+    "gpt-6.2-sol",
+    "<message>"
+   ],
+   "environment": [
+    "AGENT_BRAID_HOME",
+    "ALL_PROXY",
+    "CI",
+    "CODEX_API_KEY",
+    "CODEX_HOME",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+    "HOME",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "LANG",
+    "NO_COLOR",
+    "PATH",
+    "SSL_CERT_FILE",
+    "TMPDIR",
+    "XDG_CACHE_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME"
+   ],
+   "networkBefore": {
+    "insideSandbox": {
+     "stub": "open",
+     "otherLoopbackPort": "EPERM",
+     "tcp4": "EPERM",
+     "udp4": "EPERM",
+     "tcp6": "EPERM",
+     "udp6": "EPERM",
+     "unixSocket": "EPERM",
+     "nameLookup": "failed"
+    },
+    "controlOutsideSandbox": {
+     "otherLoopbackPort": "open",
+     "unixSocket": "open"
+    }
+   },
+   "networkAfter": {
+    "insideSandbox": {
+     "stub": "open",
+     "otherLoopbackPort": "EPERM",
+     "tcp4": "EPERM",
+     "udp4": "EPERM",
+     "tcp6": "EPERM",
+     "udp6": "EPERM",
+     "unixSocket": "EPERM",
+     "nameLookup": "failed"
+    },
+    "controlOutsideSandbox": {
+     "otherLoopbackPort": "open",
+     "unixSocket": "open"
+    }
+   },
+   "requests": [
+    {
+     "transport": "https",
+     "bytes": 73767,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "first",
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "https",
+     "bytes": 74504,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "first",
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "https",
+     "bytes": 75196,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "resumed",
+     "cacheKeyIsThreadId": true
+    }
+   ],
+   "otherContacts": {
+    "GET api.github.com/repos/openai/plugins refused": 1,
+    "GET chatgpt.com/backend-api/codex/models refused": 6,
+    "GET chatgpt.com/backend-api/plugins/export/curated refused": 1,
+    "POST ab.chatgpt.com/otlp/v1/metrics encoding=None cacheWords=[] refused": 2,
+    "WebSocket refused": 2,
+    "connection error ConnectionResetError": 1,
+    "connection error SSLError": 2
+   },
+   "turns": {
+    "first": {
+     "exit": 0,
+     "timedOut": false,
+     "rollout": "ok",
+     "reportedUsage": [
+      {
+       "input_tokens": 101100,
+       "cached_input_tokens": 50000,
+       "cache_write_input_tokens": 48000,
+       "output_tokens": 102,
+       "reasoning_output_tokens": 0
+      }
+     ],
+     "rolloutUsage": [
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 40100,
+        "cached_input_tokens": 10000,
+        "cache_write_input_tokens": 29000,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 40141
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 40100,
+        "cached_input_tokens": 10000,
+        "cache_write_input_tokens": 29000,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 40141
+       }
+      },
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 61000,
+        "cached_input_tokens": 40000,
+        "cache_write_input_tokens": 19000,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 61061
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 61000,
+        "cached_input_tokens": 40000,
+        "cache_write_input_tokens": 19000,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 61061
+       }
+      }
+     ],
+     "splitInRollout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": [
+       29000,
+       19000
+      ]
+     },
+     "splitInStdout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": []
+     }
+    },
+    "resumed": {
+     "exit": 0,
+     "timedOut": false,
+     "rollout": "ok",
+     "reportedUsage": [
+      {
+       "input_tokens": 174100,
+       "cached_input_tokens": 100000,
+       "cache_write_input_tokens": 65000,
+       "output_tokens": 155,
+       "reasoning_output_tokens": 0
+      }
+     ],
+     "rolloutUsage": [
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 73000,
+        "cached_input_tokens": 50000,
+        "cache_write_input_tokens": 17000,
+        "output_tokens": 53,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73053
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 73000,
+        "cached_input_tokens": 50000,
+        "cache_write_input_tokens": 17000,
+        "output_tokens": 53,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73053
+       }
+      }
+     ],
+     "splitInRollout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": [
+       17000
+      ]
+     },
+     "splitInStdout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": []
+     }
+    }
+   },
+   "splitInFiles": {
+    "codexHome": {
+     "files": 73,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    }
+   }
+  },
+  {
+   "variant": "base-ws",
+   "rolloutTrace": false,
+   "version": "codex-cli 0.170.0",
+   "arguments": [
+    "<codex>",
+    "exec",
+    "--json",
+    "--skip-git-repo-check",
+    "-c",
+    "sandbox_mode=\"danger-full-access\"",
+    "-c",
+    "approval_policy=\"never\"",
+    "--disable",
+    "code_mode",
+    "--disable",
+    "code_mode_only",
+    "-m",
+    "gpt-6.2-sol",
+    "<message>"
+   ],
+   "environment": [
+    "AGENT_BRAID_HOME",
+    "CI",
+    "CODEX_API_KEY",
+    "CODEX_HOME",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+    "HOME",
+    "LANG",
+    "NO_COLOR",
+    "PATH",
+    "TMPDIR",
+    "XDG_CACHE_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME"
+   ],
+   "networkBefore": {
+    "insideSandbox": {
+     "stub": "open",
+     "otherLoopbackPort": "EPERM",
+     "tcp4": "EPERM",
+     "udp4": "EPERM",
+     "tcp6": "EPERM",
+     "udp6": "EPERM",
+     "unixSocket": "EPERM",
+     "nameLookup": "failed"
+    },
+    "controlOutsideSandbox": {
+     "otherLoopbackPort": "open",
+     "unixSocket": "open"
+    }
+   },
+   "networkAfter": {
+    "insideSandbox": {
+     "stub": "open",
+     "otherLoopbackPort": "EPERM",
+     "tcp4": "EPERM",
+     "udp4": "EPERM",
+     "tcp6": "EPERM",
+     "udp6": "EPERM",
+     "unixSocket": "EPERM",
+     "nameLookup": "failed"
+    },
+    "controlOutsideSandbox": {
+     "otherLoopbackPort": "open",
+     "unixSocket": "open"
+    }
+   },
+   "requests": [
+    {
+     "transport": "websocket",
+     "bytes": 1469,
+     "model": "gpt-6.2-sol",
+     "warmUp": true,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "generate",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "websocket",
+     "bytes": 73947,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": true,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "previous_response_id",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "first",
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "websocket",
+     "bytes": 2188,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": true,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "previous_response_id",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "first",
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "websocket",
+     "bytes": 1477,
+     "model": "gpt-6.2-sol",
+     "warmUp": true,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "generate",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "websocket",
+     "bytes": 75376,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": true,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "previous_response_id",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice",
+      "type"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "resumed",
+     "cacheKeyIsThreadId": true
+    }
+   ],
+   "otherContacts": {},
+   "turns": {
+    "first": {
+     "exit": 0,
+     "timedOut": false,
+     "rollout": "ok",
+     "reportedUsage": [
+      {
+       "input_tokens": 101100,
+       "cached_input_tokens": 50000,
+       "cache_write_input_tokens": 48000,
+       "output_tokens": 102,
+       "reasoning_output_tokens": 0
+      }
+     ],
+     "rolloutUsage": [
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 40100,
+        "cached_input_tokens": 10000,
+        "cache_write_input_tokens": 29000,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 40141
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 40100,
+        "cached_input_tokens": 10000,
+        "cache_write_input_tokens": 29000,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 40141
+       }
+      },
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 61000,
+        "cached_input_tokens": 40000,
+        "cache_write_input_tokens": 19000,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 61061
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 61000,
+        "cached_input_tokens": 40000,
+        "cache_write_input_tokens": 19000,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 61061
+       }
+      }
+     ],
+     "splitInRollout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": [
+       29000,
+       19000
+      ]
+     },
+     "splitInStdout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": []
+     }
+    },
+    "resumed": {
+     "exit": 0,
+     "timedOut": false,
+     "rollout": "ok",
+     "reportedUsage": [
+      {
+       "input_tokens": 174100,
+       "cached_input_tokens": 100000,
+       "cache_write_input_tokens": 65000,
+       "output_tokens": 155,
+       "reasoning_output_tokens": 0
+      }
+     ],
+     "rolloutUsage": [
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 73000,
+        "cached_input_tokens": 50000,
+        "cache_write_input_tokens": 17000,
+        "output_tokens": 53,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73053
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 73000,
+        "cached_input_tokens": 50000,
+        "cache_write_input_tokens": 17000,
+        "output_tokens": 53,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73053
+       }
+      }
+     ],
+     "splitInRollout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": [
+       17000
+      ]
+     },
+     "splitInStdout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": []
+     }
+    }
+   },
+   "splitInFiles": {
+    "codexHome": {
+     "files": 74,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    }
+   }
+  },
+  {
+   "variant": "base-http",
+   "rolloutTrace": false,
+   "version": "codex-cli 0.170.0",
+   "arguments": [
+    "<codex>",
+    "exec",
+    "--json",
+    "--skip-git-repo-check",
+    "-c",
+    "sandbox_mode=\"danger-full-access\"",
+    "-c",
+    "approval_policy=\"never\"",
+    "--disable",
+    "code_mode",
+    "--disable",
+    "code_mode_only",
+    "-m",
+    "gpt-6.2-sol",
+    "<message>"
+   ],
+   "environment": [
+    "AGENT_BRAID_HOME",
+    "CI",
+    "CODEX_API_KEY",
+    "CODEX_HOME",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+    "HOME",
+    "LANG",
+    "NO_COLOR",
+    "PATH",
+    "TMPDIR",
+    "XDG_CACHE_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_STATE_HOME"
+   ],
+   "networkBefore": {
+    "insideSandbox": {
+     "stub": "open",
+     "otherLoopbackPort": "EPERM",
+     "tcp4": "EPERM",
+     "udp4": "EPERM",
+     "tcp6": "EPERM",
+     "udp6": "EPERM",
+     "unixSocket": "EPERM",
+     "nameLookup": "failed"
+    },
+    "controlOutsideSandbox": {
+     "otherLoopbackPort": "open",
+     "unixSocket": "open"
+    }
+   },
+   "networkAfter": {
+    "insideSandbox": {
+     "stub": "open",
+     "otherLoopbackPort": "EPERM",
+     "tcp4": "EPERM",
+     "udp4": "EPERM",
+     "tcp6": "EPERM",
+     "udp6": "EPERM",
+     "unixSocket": "EPERM",
+     "nameLookup": "failed"
+    },
+    "controlOutsideSandbox": {
+     "otherLoopbackPort": "open",
+     "unixSocket": "open"
+    }
+   },
+   "requests": [
+    {
+     "transport": "https",
+     "bytes": 73767,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "first",
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "https",
+     "bytes": 74504,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "first",
+     "cacheKeyIsThreadId": true
+    },
+    {
+     "transport": "https",
+     "bytes": 75196,
+     "model": "gpt-6.2-sol",
+     "warmUp": false,
+     "continuesResponse": false,
+     "fields": [
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "reasoning",
+      "store",
+      "stream",
+      "text",
+      "tool_choice"
+     ],
+     "cachePaths": [
+      "prompt_cache_key"
+     ],
+     "cacheWords": [],
+     "cacheHeaders": [],
+     "serviceTier": null,
+     "turn": "resumed",
+     "cacheKeyIsThreadId": true
+    }
+   ],
+   "otherContacts": {
+    "WebSocket refused": 2
+   },
+   "turns": {
+    "first": {
+     "exit": 0,
+     "timedOut": false,
+     "rollout": "ok",
+     "reportedUsage": [
+      {
+       "input_tokens": 101100,
+       "cached_input_tokens": 50000,
+       "cache_write_input_tokens": 48000,
+       "output_tokens": 102,
+       "reasoning_output_tokens": 0
+      }
+     ],
+     "rolloutUsage": [
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 40100,
+        "cached_input_tokens": 10000,
+        "cache_write_input_tokens": 29000,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 40141
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 40100,
+        "cached_input_tokens": 10000,
+        "cache_write_input_tokens": 29000,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 40141
+       }
+      },
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 61000,
+        "cached_input_tokens": 40000,
+        "cache_write_input_tokens": 19000,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 61061
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 61000,
+        "cached_input_tokens": 40000,
+        "cache_write_input_tokens": 19000,
+        "output_tokens": 61,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 61061
+       }
+      }
+     ],
+     "splitInRollout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": [
+       29000,
+       19000
+      ]
+     },
+     "splitInStdout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": []
+     }
+    },
+    "resumed": {
+     "exit": 0,
+     "timedOut": false,
+     "rollout": "ok",
+     "reportedUsage": [
+      {
+       "input_tokens": 174100,
+       "cached_input_tokens": 100000,
+       "cache_write_input_tokens": 65000,
+       "output_tokens": 155,
+       "reasoning_output_tokens": 0
+      }
+     ],
+     "rolloutUsage": [
+      {
+       "row": "token_usage_record",
+       "usage": {
+        "input_tokens": 73000,
+        "cached_input_tokens": 50000,
+        "cache_write_input_tokens": 17000,
+        "output_tokens": 53,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73053
+       }
+      },
+      {
+       "row": "token_count",
+       "usage": {
+        "input_tokens": 73000,
+        "cached_input_tokens": 50000,
+        "cache_write_input_tokens": 17000,
+        "output_tokens": 53,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73053
+       }
+      }
+     ],
+     "splitInRollout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": [
+       17000
+      ]
+     },
+     "splitInStdout": {
+      "keys": [],
+      "values": [],
+      "controlTotals": []
+     }
+    }
+   },
+   "splitInFiles": {
+    "codexHome": {
+     "files": 74,
+     "keys": [],
+     "values": [],
+     "controlTotals": [
+      29000,
+      19000,
+      17000
+     ]
+    }
+   }
+  }
+ ]
+}
