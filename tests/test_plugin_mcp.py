@@ -12,7 +12,7 @@ import importlib.util
 from tests import test_plugin_registry as registry_tests
 from agent_braid import plugin_mcp
 from agent_braid.plugin_mcp import PluginRouter
-from agent_braid.plugin_registry import RegistryStale, load, plan_setup, apply
+from agent_braid.plugin_registry import RegistryError, RegistryStale, load, plan_setup, apply
 from tests.spec060_golden import golden, normalize
 
 
@@ -262,6 +262,48 @@ class PluginRouterTests(unittest.TestCase):
         with patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 0):
             out['full-inventory'] = router.invoke('analyze-work', sample, threading.Event())
         return out
+
+    def test_router_refusals_name_their_cause(self):
+        from agent_braid import telemetry_audit as audit
+        self.install()
+        router = PluginRouter(self.home)
+        identifier = load(self.home)['workspaces'][0]['workspaceId']
+        refusals = self.router_refusals(router, identifier)
+        deep = {}
+        for _ in range(200):
+            deep = {'a': deep}
+        for cause, request in (('oversized', 'x' * (1 << 20)), ('too-deep', deep), ('non-finite', float('nan')),
+                               ('surrogate', '\ud800'), ('non-string-key', {1: 2})):
+            refusals[cause] = router.invoke('analyze-work', {'workspaceId': identifier, 'request': request}, threading.Event())
+        router._unavailable_codes['gone'] = 'registry-root-missing'
+        refusals['unavailable-workspace'] = router.invoke('analyze-work', {'workspaceId': 'gone'}, threading.Event())
+        codes = {'oversized': 'arguments-invalid', 'too-deep': 'arguments-invalid', 'non-finite': 'arguments-invalid',
+                 'surrogate': 'arguments-invalid', 'non-string-key': 'arguments-invalid',
+                 'unavailable-workspace': 'registry-root-missing', 'unknown-workspace': 'workspace-unregistered', 'malformed-arguments': 'arguments-invalid',
+                 'bootstrap-arguments': 'arguments-invalid', 'busy-admission': 'admission-busy',
+                 'full-inventory': 'inventory-full'}
+        for cause, result in refusals.items():
+            with self.subTest(cause=cause):
+                self.assertEqual(result['result'], {'code': codes[cause]})
+                self.assertNotIn('check workspace, arguments', result['summary'])
+                served = cause not in {'unknown-workspace', 'unavailable-workspace', 'malformed-arguments', 'bootstrap-arguments'}
+                self.assertEqual(result['workspaceId'], identifier if served else None)
+                self.assertEqual(audit.classify_call_failure(result['summary']), 'router-refused')
+
+    def test_other_errors_keep_the_generic_summary(self):
+        from unittest.mock import patch
+        from agent_braid import tooling_mcp as core
+        self.install()
+        router = PluginRouter(self.home)
+        identifier = load(self.home)['workspaces'][0]['workspaceId']
+        for error in (RegistryError('/secret/registry', code='registry-shape'), RegistryError('/secret/request', code='arguments-invalid'),
+                      core.ToolingError('/secret/request', code='arguments-invalid'), OSError(13, 'denied', '/secret/file'),
+                      ValueError('/secret/value')):
+            with self.subTest(error=repr(error)), patch.object(router, '_require_current', side_effect=error):
+                result = router.invoke('analyze-work', {'workspaceId': identifier}, threading.Event())
+                self.assertEqual(result['summary'], 'Plugin request refused: check workspace, arguments, registry and reconnect state')
+                self.assertIsNone(result['result'])
+                self.assertNotIn('secret', json.dumps(result))
 
     def assert_router_refusals_write_no_telemetry(self, consent, stale):
         # Consent off only: with consent local the refusals are counted (tests/test_plugin_mcp_telemetry.py).
