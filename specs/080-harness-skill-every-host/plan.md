@@ -57,6 +57,24 @@ registry. Cycle 2 repairs the surface and the skill and measures once on a new s
 - **Estimate (a guess, not a measurement).** About 155 to 425 sessions in total, Codex about
   EUR 8 to 22 within the EUR 25 limit, 6 to 10 working days of calendar.
 
+**Amendment 2026-12-22.** Decided by the tech lead agent under the owner's delegation of
+2026-12-22 ([decisions](evidence/delegated-decisions-20261222.md)). The owner yes lines named
+above are replaced by a batch authorization record and conditions that a new launcher,
+`scripts/spec080_cycle2_run.sh`, verifies. Codex spend is at most EUR 10 for T021 and T023
+together, with the T023 worst case reserved first; this takes the place of the EUR 10
+development cap and of the EUR 8 to 22 estimate. T020 delivers the driver, the ledger, the
+budget stop and the launcher, and freezes them before T021. The T022 author brief is frozen
+before the first T021 session. T012, T013 and T015 follow the release rule in the amendment of
+the same date in `spec.md`. Before the T020 freeze, one pull request adds the neutral paragraph of S080-D11
+to the `harness_cli.py` docstring. After it and before the first T021 authorization, another sets the plugin
+version to alpha.10 and the two build comparisons of S080-D6 item 6 are made (one commit on two
+days; two commits with equal digests); after it, the
+inputs of the CLI source digest (S080-D6) are frozen except for the single change of an iteration.
+S4 of S080-D5 is checked before the probe authorization exists. Publication waits for gate P-079
+(S080-D6 item 2) and for every "before the tag" step of the T015 checklist. The gate cannot hold
+under this delegation, so a pass ends in case H and case I cannot occur. S080-D7 gives the end state
+of every stop.
+
 ## Technical context
 
 - Language and runtime: Python 3.12 or later (`requires-python` in `pyproject.toml`)
