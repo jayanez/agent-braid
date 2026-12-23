@@ -275,6 +275,16 @@ class TrackingTests(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertEqual("closed", by_key[key]["state"])
 
+    def test_complete_har4_parents_are_closed_in_the_source(self):
+        # Closure order, HAR4-close-scope condition 4: tracking closure; human_review pending; not approved.
+        config, desired = source_inventory()
+        for folder in ("085-harness-promotion-pointers", "086-harness-otel-telemetry", "092-harness-integrity-guards"):
+            with self.subTest(folder):
+                self.assertEqual({"milestone": "HAR.4 — Harness evaluation platform", "state": "closed"},
+                                 config["specs"][folder])
+                self.assertEqual({"closed"}, {item["state"] for item in desired
+                                              if item["parent"] == f"SPEC-{folder[:3]}"})
+
     def test_har3_spend_text_is_the_same_in_every_public_place(self):
         config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
         texts = {"milestone": config["milestones"]["HAR.3 — Braid Harness adaptation and integration"]}
