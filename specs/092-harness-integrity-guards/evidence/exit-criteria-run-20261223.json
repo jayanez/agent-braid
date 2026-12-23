@@ -1,0 +1,173 @@
+{
+  "format": "braid-har-task-evidence/v0.1",
+  "spec": "SPEC-092",
+  "requirements": [
+    "REQ-014",
+    "REQ-015",
+    "REQ-017"
+  ],
+  "kind": "run of the seven test modules and the quick profile that the exit criteria name",
+  "date": "2026-12-23",
+  "obtainedBy": "Claude Opus 5.6 agent, on one machine; not a human review or an approval",
+  "candidateCommit": "076876a781ccf01a47b5a6198888b66185a4e817",
+  "base": "9329ef79236fffa84e906611b51e6a60c6639da4",
+  "boundaryCommitPresent": "5d20247d",
+  "started": "2026-12-23T06:08:16Z",
+  "ended": "2026-12-23T07:39:46Z",
+  "environment": {
+    "platform": "macOS 27.2",
+    "python": "3.13.11",
+    "checkout": "a full clone of the candidate, clean before and after the run",
+    "settings": [
+      "python3 on PATH is the same Python 3.13",
+      "TMPDIR is the default directory of macOS, named by its real path and not through the symbolic link /var",
+      "AGENT_BRAID_SPEC_KIT_PYTHON names an environment that already had specify-cli 1.0.7"
+    ]
+  },
+  "runs": [
+    {
+      "command": "python3 -m unittest tests.test_harness_integrity tests.test_harness_skill_admission tests.test_harness_config_lint tests.test_skill_gate_lint tests.test_harness_search tests.test_harness_host_codex tests.test_harness_spec092_portfolio -v",
+      "exit": 0,
+      "tests": 268,
+      "skipped": 0,
+      "outcome": "OK"
+    },
+    {
+      "command": "python3 scripts/validate_change.py --base develop --profile quick",
+      "exit": 0,
+      "requestedProfile": "quick",
+      "effectiveProfile": "sensitive",
+      "commands": [
+        {
+          "id": "repository",
+          "argv": "python3 scripts/validate_repository.py",
+          "result": "passed"
+        },
+        {
+          "id": "contracts",
+          "argv": "python3 scripts/validate_contracts.py",
+          "result": "passed"
+        },
+        {
+          "id": "release-records",
+          "argv": "python3 scripts/validate_release_records.py",
+          "result": "passed"
+        },
+        {
+          "id": "publication",
+          "argv": "python3 scripts/validate_publication.py --portable",
+          "result": "passed"
+        },
+        {
+          "id": "research-radar",
+          "argv": "python3 scripts/validate_research_radar.py --milestone M0.5",
+          "result": "passed"
+        },
+        {
+          "id": "adoption-tracks",
+          "argv": "python3 scripts/validate_adoption_tracks.py",
+          "result": "passed"
+        },
+        {
+          "id": "market-model",
+          "argv": "python3 scripts/market_sizing.py --check",
+          "result": "passed"
+        },
+        {
+          "id": "cli-smoke",
+          "argv": "python3 -m agent_braid --help",
+          "result": "passed"
+        },
+        {
+          "id": "full-tests",
+          "argv": "python3 -m unittest discover -s tests -v",
+          "result": "passed"
+        },
+        {
+          "id": "scientific-controls",
+          "argv": "python3 -m research.lab.controls",
+          "result": "passed"
+        },
+        {
+          "id": "spec-kit-structure",
+          "argv": "python3 scripts/validate_spec_kit.py",
+          "result": "passed"
+        },
+        {
+          "id": "spec-kit-render",
+          "argv": "<python with specify-cli> scripts/spec_kit.py check",
+          "result": "passed"
+        },
+        {
+          "id": "constitution-replica",
+          "argv": "python3 scripts/constitution_replica.py check",
+          "result": "passed"
+        },
+        {
+          "id": "whitespace",
+          "argv": "git diff --check 9329ef79236fffa84e906611b51e6a60c6639da4 --",
+          "result": "passed"
+        }
+      ],
+      "fullTests": {
+        "tests": 9735,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 42,
+        "resultLine": "OK (skipped=42)",
+        "skipReasons": {
+          "Linux RSS page conversion": 1,
+          "Linux native handle cleanup": 1,
+          "Linux pidfd backend test": 1,
+          "Linux pinned procfd fallback": 1,
+          "Linux procfs backend test": 1,
+          "explicit isolated socat binary required": 4,
+          "explicit private retained console required": 1,
+          "live positive controls run only with BRAID_T007_LIVE_CONTROLS=1 on macOS": 1,
+          "native build requires Python 3.12": 1,
+          "optional mcp==2.3.0 SDK is unavailable": 6,
+          "optional pinned MCP SDK unavailable": 4,
+          "optional pinned mcp SDK absent; direct boundary controls remain separate": 1,
+          "optional tooling extra (mcp==2.3.0) is not installed": 10,
+          "private historical commit objects are intentionally unavailable": 1,
+          "project optional MCP dependency not installed": 1,
+          "the live disk-bound probe runs only with BRAID_T007_LIVE_CONTROLS=1": 2,
+          "the optional mcp SDK is not installed": 1,
+          "the screening is frozen; the committed freeze is checked by test_committed_freeze_holds": 3,
+          "the wheel and sdist build tests need Python 3.12+ and setuptools 68+ (the declared build backend): run `python -m pip install 'setuptools>=68'` to run them. Set AGENT_BRAID_REQUIRE_BUILD_TESTS=1 to fail instead of skip, as an environment that claims the wheel evidence (SC-012) must.": 1
+        }
+      }
+    }
+  ],
+  "earlierAttempts": {
+    "commit": "076876a781ccf01a47b5a6198888b66185a4e817",
+    "count": 3,
+    "note": "each one was red and was stopped by the agent before its end; the cause was the environment: the three modules pass on an earlier commit (769024f4) with the settings above, and there each one fails with the setting that caused it",
+    "attempts": [
+      {
+        "started": "2026-12-23T05:05:49Z",
+        "red": "3 failures in tests.test_git_counterexamples",
+        "cause": "the child processes start python3 from PATH, which was the system Python 3.9; the project needs 3.12 or later"
+      },
+      {
+        "started": "2026-12-23T05:16:42Z",
+        "red": "2 errors in tests.test_har_otel_loopback",
+        "cause": "the default temporary directory went through the symbolic link /var, and the span store refuses such a path (store-unsafe)"
+      },
+      {
+        "started": "2026-12-23T05:37:07Z",
+        "red": "14 errors in tests.test_harness_qualification_probes",
+        "cause": "the temporary directory chosen for this attempt had a long path, and the probe arena refuses it (arena-path-too-long)"
+      }
+    ]
+  },
+  "outcome": "OK",
+  "limits": [
+    "quick escalates here to the effective profile sensitive by the rule of the script; the commands above are what ran.",
+    "The commit after the candidate adds only evidence records of SPEC-092, so it is not in this run; the CI of the pull request covers the last commit.",
+    "No test was edited, excluded or skipped by hand to reach green. The skipped tests of the full suite skip by their own conditions, listed above; none is in the seven modules.",
+    "One run on one machine; the CI of the pull request is a separate check.",
+    "Passing commands are not human review, founder approval, qualification or activation."
+  ],
+  "executionAuthorization": false
+}
