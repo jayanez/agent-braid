@@ -1,0 +1,259 @@
+{
+ "schema": "spec080-probe-usage/v1",
+ "spec": "080-harness-skill-every-host",
+ "task": "T021 (usage counters of the T010 probes; no session)",
+ "requirements": [
+  "REQ-011"
+ ],
+ "successCriteria": [
+  "SC-011"
+ ],
+ "date": "2026-12-23",
+ "madeBy": "an agent (Claude Opus 5.6) that did not make the first extraction; not an approval or a review",
+ "result": "The second extraction equals the first one in every value that both hold. The highest first turn with usage of gpt-6.2-sol on Codex 0.170.0 costs USD 0.058869 at the 30-minute cache-write price and USD 0.106674 at the 12-hour price. p_first stays at USD 0.11: this record alone does not lower it.",
+ "extraction": {
+  "script": "scripts/spec080_probe_usage.py",
+  "scriptSha256": "50bfece9d616439c954185a0001745b0d7818d16cd4968d7436fb42e9c368e79",
+  "command": "python -m scripts.spec080_probe_usage extract",
+  "source": "The private lab directory that the probe mode of scripts/spec080_t010_run.sh creates, on the owner's machine. The script read every .jsonl file of every probe run there, not only the four named before, and the probe result file for the model id and the version. The agent opened the files in no other way and saw no transcript text. File names, sizes and times were listed once, before the script was written.",
+  "codexFileRule": "A file is a Codex file by its directory or because it holds a turn.completed row. No turn.completed row was found outside the Codex directories.",
+  "dates": "Time of the file on disk, as a UTC date. The stream was not searched for a time. The script also prints a local date; it is left out here, and no counter, hash or price was changed."
+ },
+ "found": {
+  "probeRuns": 7,
+  "probeRunsWithoutCodexStream": 1,
+  "codexStreams": 6,
+  "codexStreamsWithUsage": 4,
+  "codexStreamsWithoutUsage": 2,
+  "codexRetries": 0,
+  "codexRollouts": 5,
+  "codexRolloutsWithTurnCompleted": 0,
+  "otherHostStreams": 21
+ },
+ "codexFiles": [
+  {
+   "kind": "stream",
+   "attempt": "first",
+   "dateUtc": "2026-12-17",
+   "model": "gpt-6.1-sol",
+   "codexVersion": "0.178.0-alpha.5",
+   "sha256": "10b8fafa4f77a638a0aa7663f0ccc84248c8e2d925957fbaf8835e606b79ee27",
+   "unreadableLines": 0,
+   "turnCompletedUsage": [
+    {
+     "input_tokens": 37347,
+     "cached_input_tokens": 23115,
+     "cache_write_input_tokens": 14223,
+     "output_tokens": 410,
+     "reasoning_output_tokens": 0
+    }
+   ]
+  },
+  {
+   "kind": "stream",
+   "attempt": "first",
+   "dateUtc": "2026-12-18",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "ca750474dea0dcc50b79b48fd2d747bba12cb2bbbfb242d801d4c000e91f9566",
+   "unreadableLines": 0,
+   "turnCompletedUsage": [
+    {
+     "input_tokens": 48201,
+     "cached_input_tokens": 30626,
+     "cache_write_input_tokens": 17566,
+     "output_tokens": 337,
+     "reasoning_output_tokens": 0
+    }
+   ]
+  },
+  {
+   "kind": "stream",
+   "attempt": "first",
+   "dateUtc": "2026-12-18",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "f08ff554379f82fa2e598a9b295688f3e6cf755123535012a68ad35567e8f436",
+   "unreadableLines": 0,
+   "turnCompletedUsage": []
+  },
+  {
+   "kind": "stream",
+   "attempt": "first",
+   "dateUtc": "2026-12-18",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "dc6522f155123893dc8fe64d3955a55e5717131bcfb58c2579298eec00e3f2d4",
+   "unreadableLines": 0,
+   "turnCompletedUsage": []
+  },
+  {
+   "kind": "stream",
+   "attempt": "first",
+   "dateUtc": "2026-12-19",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "4eb5b49437f8c290a2260a747928fb752d5e1e7b9a84095d05cfe2fa260e348c",
+   "unreadableLines": 0,
+   "turnCompletedUsage": [
+    {
+     "input_tokens": 69353,
+     "cached_input_tokens": 50231,
+     "cache_write_input_tokens": 19110,
+     "output_tokens": 604,
+     "reasoning_output_tokens": 0
+    }
+   ]
+  },
+  {
+   "kind": "stream",
+   "attempt": "first",
+   "dateUtc": "2026-12-19",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "5c59086b195f808e936cbc7a433fdff4d13bfc198169173957a18168e4ac4916",
+   "unreadableLines": 0,
+   "turnCompletedUsage": [
+    {
+     "input_tokens": 83292,
+     "cached_input_tokens": 65161,
+     "cache_write_input_tokens": 18054,
+     "output_tokens": 595,
+     "reasoning_output_tokens": 0
+    }
+   ]
+  },
+  {
+   "kind": "rollout",
+   "attempt": "first",
+   "dateUtc": "2026-12-18",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "7bbdf8ac079794eef0ef19c0718cc6f561764f6191736d8c2e59b8361749176d",
+   "unreadableLines": 0,
+   "turnCompletedUsage": []
+  },
+  {
+   "kind": "rollout",
+   "attempt": "first",
+   "dateUtc": "2026-12-18",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "15bfb98e0dd801e01a086d3ad794e9f8553927c85f317e081451fae807f3a9c8",
+   "unreadableLines": 0,
+   "turnCompletedUsage": []
+  },
+  {
+   "kind": "rollout",
+   "attempt": "first",
+   "dateUtc": "2026-12-18",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "337d97bdfdfa19b7c1be9a1205f65efe3be92c485becf15fdc4d9caa6428f2a4",
+   "unreadableLines": 0,
+   "turnCompletedUsage": []
+  },
+  {
+   "kind": "rollout",
+   "attempt": "first",
+   "dateUtc": "2026-12-19",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "584dd75f8d37cf0b3355ee5273bae392a7e79dacbc7a134778d8e96c15c09223",
+   "unreadableLines": 0,
+   "turnCompletedUsage": []
+  },
+  {
+   "kind": "rollout",
+   "attempt": "first",
+   "dateUtc": "2026-12-19",
+   "model": "gpt-6.2-sol",
+   "codexVersion": "0.170.0",
+   "sha256": "4a450e9219c48712f4b2c3c4d4c54a489a62980f12fa1133d29748f7bae6e749",
+   "unreadableLines": 0,
+   "turnCompletedUsage": []
+  }
+ ],
+ "comparison": {
+  "with": "The counters of the first extraction, in a commit of 2026-12-23 that was not published.",
+  "outcome": "match",
+  "equal": "All four turns: date (the first extraction gives local dates, so the local dates were compared), model id, Codex version, the first 16 characters of the stream SHA-256, input, cached input, cache-write and output tokens, and both prices. The counts also agree: six streams, four with usage, two without, no retry.",
+  "mismatches": [],
+  "notInTheFirst": "The rest of each SHA-256, the hashes of the two streams without usage and of the rollouts, the UTC dates, and the reasoning token counter (0 in all four turns). There is nothing to compare these with."
+ },
+ "price": {
+  "command": "python -m scripts.spec080_probe_usage price RECORD --cache-write 2.50 (or 5.00)",
+  "formula": "codex_cost of scripts/spec080_cycle2.py: every uncached input token at the cache-write price",
+  "usdPerMillionTokens": {
+   "input": 2.0,
+   "cachedInput": 0.1,
+   "output": 10.0,
+   "cacheWrite30m": 2.5,
+   "cacheWrite12h": 5.0
+  },
+  "turns": [
+   {
+    "sha256": "10b8fafa4f77a638a0aa7663f0ccc84248c8e2d925957fbaf8835e606b79ee27",
+    "model": "gpt-6.1-sol",
+    "usdAt30mWrite": 0.041992,
+    "usdAt12hWrite": 0.077572,
+    "usedForPFirst": false
+   },
+   {
+    "sha256": "ca750474dea0dcc50b79b48fd2d747bba12cb2bbbfb242d801d4c000e91f9566",
+    "model": "gpt-6.2-sol",
+    "usdAt30mWrite": 0.050371,
+    "usdAt12hWrite": 0.094308,
+    "usedForPFirst": true
+   },
+   {
+    "sha256": "4eb5b49437f8c290a2260a747928fb752d5e1e7b9a84095d05cfe2fa260e348c",
+    "model": "gpt-6.2-sol",
+    "usdAt30mWrite": 0.058869,
+    "usdAt12hWrite": 0.106674,
+    "usedForPFirst": true
+   },
+   {
+    "sha256": "5c59086b195f808e936cbc7a433fdff4d13bfc198169173957a18168e4ac4916",
+    "model": "gpt-6.2-sol",
+    "usdAt30mWrite": 0.057794,
+    "usdAt12hWrite": 0.103122,
+    "usedForPFirst": true
+   }
+  ],
+  "highest": {
+   "sha256": "4eb5b49437f8c290a2260a747928fb752d5e1e7b9a84095d05cfe2fa260e348c",
+   "usdAt30mWrite": 0.058869,
+   "usdAt12hWrite": 0.106674,
+   "roundedUpAt30m": 0.06,
+   "roundedUpAt12h": 0.11
+  }
+ },
+ "pFirst": {
+  "now": 0.11,
+  "valueIfEveryConditionHolds": 0.06,
+  "stillOpen": [
+   "The dated decision with its independent refutation on develop (S080-D22 condition 7).",
+   "The review of S080-D2 and the C4 review of the readings, with zero open confirmed findings (S080-D22 condition 8).",
+   "The lower cache-write tier with its own conditions (S080-D22 condition 10, S080-D23). Without it the value is 0.11.",
+   "The decision on the warm-up requests, whose usage Codex does not report (S080-D23, row p).",
+   "A price reading that names this record by SHA-256 in pFirstBasis."
+  ]
+ },
+ "limits": [
+  "That these are the four turns behind the starting value of S080-D2 is inferred from the count and from 0.106674 rounding up to 0.11. No record names those turns.",
+  "The counters cannot be checked from the repository. Someone with access to the lab directory can check them against the hashes.",
+  "Two of the six Codex streams have no turn.completed row, so what they used is not known here and the highest is over the other streams only. Both are gpt-6.2-sol on Codex 0.170.0.",
+  "The five rollouts have no turn.completed row. The script did not look for counters in any other kind of row.",
+  "All turns ran one prompt (H80-01, by the file names) with the cycle 1 skill. A development or held-out prompt may cost more. p_first then rises after the batch.",
+  "The gpt-6.1-sol turn, on another Codex version, is listed but not used.",
+  "The Codex turns of the T010 measured run have no usage on record.",
+  "The model id and the version come from the probe result file of the same run, not from the stream.",
+  "The prices are the list prices that the lead decision names. This work did not read them again. They are not an invoice, and the counters do not say which cache-write tier was billed.",
+  "Both extractions were made by agents of the same model, on the same files."
+ ],
+ "notDone": [
+  "No model session, no provider call, no spend, no change to the ledger, a reading or the driver."
+ ],
+ "executionAuthorization": false
+}

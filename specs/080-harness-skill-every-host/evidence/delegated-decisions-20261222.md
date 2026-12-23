@@ -24,6 +24,11 @@ Decided by the tech lead agent under the owner's delegation of 2026-12-22.
   same day the second agent refuted the two-stage text of gate P-079 (S080-D6 item 2).
 - S080-D20 was decided on 2026-12-23, before the T020 freeze and before any session, and the texts that it changes already read as
   changed.
+- S080-D21 to S080-D23 were decided on 2026-12-23, before the T020 freeze and before any session. They change no earlier text. A
+  line that starts with "Pointer, 2026-12-23" marks each earlier decision that they make more precise.
+- S080-D24 to S080-D27 were decided last on 2026-12-23, also before the T020 freeze and before any session. The leads wrote S080-D24 to
+  S080-D26 under one number; the transcription gave each question its own. They correct statements of S080-D20 to S080-D23. The
+  corrections are dated lines there, and rows o and p of the S080-D23 table have new text.
 - The commits 711ac7d0, afa92496, 6f9caa70 and 8cf50108 are commits of the T020 branch, which is the local branch
   `har-080-t020-import`. They are not on `develop` at this date and not on origin, and a squash merge gives the change another id.
   The T020 pull request re-checks every statement here that cites them. The branch tip, 8cf50108 on 2026-12-23, implements
@@ -69,6 +74,13 @@ The normative text is the amendment of 2026-12-22 in [spec.md](../spec.md) and t
 | S080-D18 | Rows of six refusal codes | amend |
 | S080-D19 | Recorded discard before a second author session | amend |
 | S080-D20 | The per-turn Codex stop and its declared limit | amend |
+| S080-D21 | The retry charge of a resumed Codex turn, a declared limit | stands, with one addition |
+| S080-D22 | Use of the probe usage counters for p_first | stands, with four additions |
+| S080-D23 | Cache-write tier; states, order and conditions before the first session | stands, with corrections and additions |
+| S080-D24 | Warm-up requests of Codex and the long-context price, a declared limit | stands, with a corrected wording |
+| S080-D25 | The check at the 12-hour rate, its method and the evidence that ends it | stands, with additions |
+| S080-D26 | T021 does not start, case B | did not stand as written; the corrected text applies |
+| S080-D27 | The T020 freeze, its order and the states that follow | stands, with one addition |
 
 ## S080-D1: start conditions for T021 and T023
 
@@ -145,6 +157,9 @@ record. The owner's quoted words in sections 3 and 4 of the delegation record co
 Codex spend and the merge. The terminal line rests on reading 2, which is agent-written text approved by the owner. A later
 review found that C1 asked a file to name the commit that adds it; the record now names its parent. S080-D9 replaced the
 one-line ancestry rule of this decision.
+
+Pointer, 2026-12-23: S080-D21 says what the per-turn Codex usage record of T020 holds for a retry. S080-D23 lists every condition
+before the first session, with the review records of C4 and the place of the Codex binary hash.
 
 ## S080-D2: sessions, Codex budget, reserve and stop rule
 
@@ -223,6 +238,9 @@ not in the repository, so it cannot be re-derived from it.
 **What the second agent changed.** The exchange-rate reading became mandatory, the retry turn got its own price and the reserve
 grew accordingly, and the block before any session was stated. It also asked that the confirmation reading be put to the owner;
 reading 4 settles it.
+
+Pointer, 2026-12-23: S080-D21 (p_retry and retry readings), S080-D22 (how p_first may fall) and S080-D23 (what counts as a recorded
+reading of the lower tier, and one more check before each Codex authorization) make this decision more precise.
 
 ## S080-D3: a cap reached without passing
 
@@ -753,6 +771,12 @@ has its own dated line there. Placing as rule 11 confirmed by the tech lead agen
 exception and the widening of row J for a measured run refused after a probe that exited 0: decided by the tech lead agent (Claude
 Fable 5.2) on 2026-12-23, as written. A second agent checked these the same day; they stand, and it added the `codex-cap` case of
 the measured run to row J of the S080-D13 list.
+
+Pointer, 2026-12-23: S080-D23 gives the state of T018 and T021 to T023 while the budget check is pending, and says that T020 is
+ticked before any case of the table is recorded. S080-D21 adds one figure to a T023 budget stop record.
+
+Pointer, 2026-12-23: S080-D26 places T021 in case B and says what the two reopen conditions of rule 6 need. The table and the rules do not
+change.
 
 ## S080-D8: how open tasks move to Deferred
 
@@ -1448,3 +1472,642 @@ D), because one timeout can now lead to it with money left. The probe case and t
 count over the whole cycle to the declared limit.
 
 Texts changed: S080-D1 (T020 scope), S080-D2 (stop rule), S080-D3 (table), S080-D7 (rows B and D), S080-D13 (rows B and D).
+
+Pointer, 2026-12-23: S080-D21 declares one more limit of the accounted total (it can overstate a retry), and S080-D23 names one
+source of the difference between list prices and the invoice, with its size.
+
+Pointer, 2026-12-23, open finding on warm-up requests. The repeated offline check, made after this decision, saw that Codex 0.170.0
+sends a warm-up request before each turn over the WebSocket, and that the usage of that request is in no `turn.completed` row and no
+rollout. The driver does not charge it. Whether the provider bills it, and its size in a real session, are not known. If it is billed,
+the accounted total is too low by one warm-up for each turn, which the declared limit above does not list. The record of the check is on
+the T020 branch and not on `develop` at this date. S080-D23, row p, says what must be decided first.
+
+Correction, 2026-12-23 (S080-D24). The warm-up request is now a declared limit, and the list of what is unbounded above gains two entries:
+what the provider bills for warm-up requests, and the price of a request above 272,000 input tokens, which was not read. The statement
+that the distance between C and EUR 10 "covers the expected case of at most one runaway turn in the cycle at a rate of 1.05 or more" is
+withdrawn, and so is "the distance covers one, probably two at a rate of 1.05 or more". After the USD 0.91 of S080-D24, USD 0.59 is left at
+a rate of 1.05 and USD 0.78 at 1.069. Nobody measured the cost of a runaway turn, so no cover is claimed.
+
+## S080-D21: the retry charge of a resumed Codex turn, a declared limit
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-22, on 2026-12-23. Decision, Claude Fable 5.2; independent
+refutation, Claude Fable 5.2 in a separate session; transcription, Claude Opus 5.6.
+
+**Question.** For a resumed turn, Codex 0.170.0 reports the usage of the whole session, so the driver charges the first turn twice on
+a retry. Is this fixed before the T020 freeze, frozen as it is with the overcharge declared, or is T020 held?
+
+**Decision as applied** (2026-12-23). The driver is to be frozen as it is, with the overcharge declared. No driver file changes. The
+freeze is made in the T020 pull request; it is not made at this date.
+
+Declared limit:
+
+1. For a resumed Codex turn the ledger holds the usage and the charge of the whole session, as Codex 0.170.0 reports it.
+2. Every Codex retry therefore pays its first turn twice.
+3. The error only overcharges. If a resumed turn reported only its own usage, the charge would be exact. It is not too low in either
+   case.
+4. p_retry is the price of that charged amount (first turn plus own usage). The default of 2 x p_first therefore assumes that the own
+   usage of a retry costs no more than one first turn. S080-D2 meant up to two.
+5. No state, row or criterion changes.
+
+Meaning of "a per-turn Codex usage record" (S080-D1, T020 scope): one ledger row per turn, written after that turn, with the usage
+that Codex reported for it. For a retry that is the session total. The own usage of the retry follows by subtracting the first row
+of the same session.
+
+Conditions:
+
+1. This decision, with its refutation, is on `develop` before the freeze and before any session.
+2. `evidence/t020.json` changes to frozen, with the driver digest
+   `3886c3dfa6aad8ece05c9606306bb57a2781f53c0e6b239914a860088f47f829`, and names this limit. T020 is ticked in a pull request with an
+   independent model review, zero open confirmed findings and green CI.
+3. Any T023 stop record caused by the budget (cases F, G and J of S080-D7) states, from the ledger, the sum of the first-turn charges
+   of the retried Codex sessions, so that the owner can see how much of the accounted total was not spent. That figure does not
+   change the class of the stop.
+4. The second agent was asked whether a session total for a retry still meets "a per-turn Codex usage record". Its answer is yes, on
+   the condition that this decision states the meaning before the freeze, so that it is a declared limit and not a defect found
+   later (C9).
+5. Added by the second agent: no retry reading (`pRetryUsd`) is written under this delegation, except one that prices the charged
+   amount (first turn plus own usage) and is not below 2 x p_first. `budget_state` accepts any retry reading of at least the
+   starting p_first, so this is a hand rule. A reading that priced only the own usage would reserve too little for T023 and could
+   stop the measured run, with the set spent.
+
+**Reason.** Safety ranks first. A charge of the difference is correct only if the report is always cumulative. No real Codex retry is
+on record, and the first one would come in the T023 probe, after the freeze. If the report were per turn in some real case, a
+difference charge would be too low by up to one first turn per retry: up to 31 x p_first in T023, USD 1.86 at p_first 0.06, more than
+the USD 1.69 between the ceiling and EUR 10 at a rate of 1.069. The fix would also be new code in the money path just before a freeze
+that cannot be reopened. The cost of no fix is reliability, which ranks lower: the margin for a retry halves. No result is biased,
+because a budget stop is "inconclusive" or "blocked" and never a statement about the skill. T021 is not affected: Codex development
+runs without retries.
+
+**Alternatives discarded.** Fix, then freeze (can undercharge, and no real retry can test it before the freeze). A fix checked against
+the last-usage row of the rollout (more code in the frozen money path, tied to the rollout format). Hold: T020 unticked and not
+frozen, with the missing act "owner decision on the retry accounting", and the Step 5 stop rule of the closure order. The hold was
+the fallback if the second agent refuted condition 4. It did not. The fix was never a fallback.
+
+**Risk.** A probe retry charged above 2 x p_first raises p_retry and R, and the measured run is refused `codex-cap` (row J, set
+unspent). A budget stop inside the measured run ends T023 "inconclusive" with the set spent (case G), possibly for money that was not
+spent. The accounted total overstates the real spend by one first turn for each Codex retry.
+
+**How to undo it.** Before the freeze: a dated line that supersedes this decision, then the fix with its test, mutation control, new
+hashes and review. After the freeze there is no undo under this delegation (C9; S080-D7 rule 4); only an owner decision on a
+re-freeze.
+
+**What forces a review.** Before the freeze, evidence that a resumed turn can report less than the session total. A retry reading that
+would replace 2 x p_first. The first real retry charge of the T023 probe, read before the measured-run authorization.
+
+**Evidence.** `scripts/spec080_cycle2.py`: `codex_cost` prices the `turn.completed` usage as reported, `MeteredSession._turn` charges it
+to the turn and subtracts nothing, `budget_state` checks a retry reading only against the starting p_first. Public Codex source at tag
+rust-v0.170.0, `exec/src/event_processor_with_jsonl_output.rs`, read by the first lead: it keeps and writes the thread total. The
+transcription recomputed the driver digest above from the eight driver files at `develop` 23d72bc7; it is equal, and the files equal
+`evidence/cycle2-manifest.json`.
+
+Not verified by the first lead: the test suites, the mutants, and the offline stub run, which cannot be repeated from the repository.
+Its statement that the own usage of a retry costs well below a first turn is an estimate. Not verified by the second lead: the test
+suites, the mutants and the stub run. The transcription ran no Codex.
+
+**What the second agent changed.** It tried to refute the decision and it stands. It added condition 5 and the condition in 4.
+
+Pointer, 2026-12-23, open finding on warm-up requests. Item 3 of the declared limit says that the charge is not too low in either case. That
+holds for the usage that Codex reports. It is not shown for a warm-up request, whose usage Codex does not report (pointer under
+S080-D20). Neither lead had this finding. T020 is not frozen before S080-D23, row p, holds.
+
+Correction, 2026-12-23 (S080-D24). Item 3 of the declared limit ("It is not too low in either case") holds only for usage that Codex
+reports. A warm-up request is not reported and not charged. S080-D24 declares that limit and settles row p, and S080-D27 gives the order
+of the freeze.
+
+## S080-D22: use of the probe usage counters for p_first
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-22, on 2026-12-23. Decision, Claude Fable 5.2; independent
+refutation, Claude Fable 5.2 in a separate session; transcription, Claude Opus 5.6.
+
+**Question.** May the usage counters of the T010 probe turns, taken from the owner's private laboratory transcripts, be used and
+recorded in the public repository to set p_first?
+
+**Decision as applied** (2026-12-23). Yes, under the conditions below. Until all of them hold, p_first stays at USD 0.11. This record
+gives no counter, and no price precise enough to replace one, because condition 1 is not met at this date.
+
+Conditions:
+
+1. **Independent extraction.** An agent other than the implementer lists every Codex stream in the lab directory itself; it does not
+   only confirm the four that were named to it. It runs a script that prints only the `usage` object of each `turn.completed` row and
+   the SHA-256 of each stream file, and it opens the files in no other way. No transcript text enters a model context. The numbers
+   must equal those of the local commit 108d3d9d exactly. Any mismatch in a counter or a hash leaves p_first at 0.11.
+2. **The script is committed** (second agent).
+3. **Content of the record.** Only token counters, model id, Codex version, date and the full SHA-256 of each stream, not a prefix. No
+   path and no transcript text.
+4. **Value.** p_first is the highest first turn with usage of the batch model and version (gpt-6.2-sol, Codex 0.170.0) that the
+   independent extraction finds, priced by `codex_cost` of the driver at the recorded prices and rounded up to the cent. The expected
+   value is USD 0.06. A higher turn replaces it. A turn of another model (gpt-6.1-sol) is listed and not used. No mean and no other
+   margin.
+5. **Declared limits in the record.** That these are the four turns of S080-D2 is inferred, from their count and from the highest one
+   rounding to 0.11 at the 12-hour price. The evidence cannot be checked from the repository; it can be checked only against the
+   hashes, by someone with access to the lab directory. All turns ran one prompt (H80-01) with the cycle 1 skill. The Codex turns of
+   the T010 measured run have no usage on record. Two of the six probe streams have no usage (second agent).
+6. **Pin.** The price reading names the probe-usage record by its SHA-256 in `pFirstBasis` (second agent). The C4 `readings` review
+   covers the hashes of the reading files only, so without the pin it would not cover the counters.
+7. **Decision record.** This decision, with its refutation, is on `develop` before the first T021 session.
+8. **Review.** The review that S080-D2 forces when a reading differs from the starting values, and the C4 review record of the
+   readings, both with zero open confirmed findings.
+9. **History.** Commit 108d3d9d is not pushed or merged as it is. The counters are published only in the form of condition 3, after
+   condition 1.
+10. **Tier.** S080-D23 holds. At the 12-hour price the same turn rounds to 0.11 and p_first does not fall.
+
+The answer does not depend on its effect. Counters that gave a 30-minute price above USD 0.0796 would be recorded under the same
+conditions, and T021 would stay blocked. A turn above 0.11 would raise p_first at once, with none of these conditions. That asymmetry
+is the rule of S080-D2: p_first can rise, and it falls only on a recorded price-tier reading.
+
+**Reason.** S080-D2 already lets p_first fall on a recorded price-tier reading. A tier reading alone gives only a range, 0.055 to 0.11,
+because only cache writes change price; where the turn lies in it needs its token counts. The rule leaves no free choice: same cost
+function, highest turn, rounded up as the starting value was. The counters are cost data, not validity outcomes. A p_first that is too
+low cannot pass the ceiling, because the stop before each turn uses the accounted total and the price rises with what the batch shows
+(S080-D20). Private artefacts pinned by hash are already an accepted form of evidence here (T010, the author record). The publication
+limit of the delegation names the private corpus store, not the probe lab directory.
+
+**Alternatives discarded.** No, p_first stays at 0.11: valid, and it is the fallback. Yes without conditions, as in 108d3d9d: one
+unrepeated reading of a private store with a hash prefix is not a recorded reading. Waiting for the owner to confirm the identity of
+the turns: the value does not depend on it, and the limit is stated. A value between 0.06 and 0.11 as a margin: a number chosen
+against the threshold.
+
+**Fallback.** If a condition fails, no counter is published, p_first stays 0.11 and, after T020 is ticked, T021 is recorded "blocked on
+the Codex cap" (S080-D7 case B) with no session and no spend.
+
+**Risk.** The cycle 2 skill and the development prompts may cost more than H80-01 did; p_first then rises, and Codex may stop in case B
+after spending up to D, with the OpenCode and Claude Code sessions already used. A reader of the public repository cannot reproduce the
+value. Published counters cannot be taken back. The repository does not say whether the owner lets agents read the lab directory; it
+rests on precedent.
+
+**How to undo it.** Before the first T021 session: a dated ledger note that sets `pFirstUsd` back to 0.11; T021 is then case B. After it,
+only observed turns move p_first, and only upward.
+
+**What forces a review.** The extraction differs in a counter or a hash; the review confirms a finding; the owner says that the lab
+directory is not to be read or cited; a Codex development turn is charged above the recorded p_first (read before the next Codex
+authorization, before T022 and before the probe).
+
+**Evidence.** S080-D2 (rule, consequence, "cannot be re-derived"); `budget_state` (a lower `pFirstUsd` only with `lower-verified`, and not
+below 0.11 x the tier ratio) and `codex_cost` in `scripts/spec080_cycle2.py`; delegation record, section 2;
+`owner-decisions-20261219b-t010-seventh-probe.md` (an earlier public fact read from those transcripts). At p_first 0.06: p_retry 0.12,
+R 5.58, D 3.42, one batch 1.20. At 0.11: R 10.23, D -1.23. The limit is 9.00 / 113, about 0.0796. Both leads repeated the price
+arithmetic from the counters of 108d3d9d; the transcription repeated the budget arithmetic.
+
+Not verified by the first lead: the transcripts and the counters, which rest on the implementer until condition 1; nothing public gives
+the origin of 0.11. Not verified by the second lead: the transcripts, the counters, and that the turns are the four of S080-D2.
+
+**What the second agent changed.** It tried to refute the decision on four grounds and it stands. It added the listing of every stream
+and the higher-turn rule (conditions 1 and 4), the committed script (2), the two streams without usage (5) and the pin (6).
+
+Pointer, 2026-12-23, open finding on warm-up requests. The reason says that a p_first that is too low cannot pass the
+ceiling, because the stop before each turn uses the accounted total. That needs a total that is never too low, which is not shown if the
+provider bills warm-up requests (pointer under S080-D20). p_first stays at 0.11 until S080-D23, row p, holds.
+
+Correction, 2026-12-23 (S080-D24, S080-D25). The reason above ("cannot pass the ceiling") holds only for usage that Codex reports and at the
+prices of the reading. S080-D24 settles row p. p_first stays at 0.11, because the tier (condition 10) does not hold without the owner's
+record of S080-D25.
+
+Pointer, 2026-12-23, usage record. The extraction of condition 1 is `evidence/t010-probe-usage-20261223.json`, made with
+`scripts/spec080_probe_usage.py` (condition 2). It equals the first extraction, and its highest first turn costs USD 0.058869 at 2.50 and
+USD 0.106674 at 5.00. It was written before S080-D24, so its list of open points still names the decision on warm-up requests.
+
+## S080-D23: cache-write tier; states, order and conditions before the first session
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-22, on 2026-12-23. Decision, Claude Fable 5.2; independent
+refutation, Claude Fable 5.2 in a separate session; transcription, Claude Opus 5.6. The part "Constraint of the orchestrator" is not a
+decision of either lead.
+
+**Question.** Does the lower cache-write tier (30 minutes, USD 2.50 per million) count as shown by a recorded reading under S080-D2? What
+are the states of T018 and T021 to T023 until then, and what is the order of the steps that remain?
+
+**Decision as applied, tier** (2026-12-23). Yes, under the conditions below. Until they hold, cache writes are priced at the 12-hour rate,
+USD 5.00 per million.
+
+1. The review that S080-D2 forces and the C4 `readings` review cover the basis of the tier, with zero open confirmed findings.
+2. The provider pages are read again the day before the first batch. That reading must show again the 30-minute default when no ttl is
+   sent, and the same prices. Otherwise the higher tier applies.
+3. At every Codex batch the installed binary has SHA-256 `9248cfeebec9b4cc3034d5114caab10fbf426cbfa79dba410c5fa1b72762abd6` and version
+   0.170.0, and the driver's flags and temporary home are those of the offline check. This is a hand check. Any other binary puts cache
+   writes back at 5.00 until the offline check is repeated on it.
+4. The hash of condition 3 goes in a separate evidence file in the base commit (second agent). The first lead asked for it "with the
+   authorization", which cannot be done: `parse_authorization` accepts only its exact fields, and the authorization commit may change no
+   other file.
+5. The offline check is repeated by an agent other than the implementer, on that binary, with the driver's flags and temporary home, from
+   a stub that is committed to the repository outside the hashed driver files (second agent). The stub of the first check is not in the
+   repository, so a reviewer cannot repeat it. If this check or the review finds a request with a cache lifetime, cache writes stay at
+   5.00 and p_first stays at 0.11 (second agent).
+6. The review searches the whole Codex source tree at the tag for every place that sets `prompt_cache_ttl` or `prompt_cache_options`
+   (second agent). Neither lead did that.
+7. The same offline run checks whether Codex 0.170.0 keeps the split of cache writes by lifetime in its rollout when the stub returns it.
+   If it does, the split is read by hand after the first Codex batch and before the next Codex authorization (second agent).
+   Replaced on 2026-12-23 by S080-D25: Codex does not keep the split, so there is nothing to read. The condition is now the owner's dated
+   record from the provider's side that S080-D25 describes. It does not hold at this date.
+8. The record keeps its limits: list price and provider documentation, not an invoice.
+9. The owner is told, not asked, before the first Codex authorization: the tier rests on the provider's documentation and on the client
+   source; the invoice may differ, by the size given under "Risk"; a hard bound exists only as a provider-side limit; and a stop
+   "blocked on the Codex cap" after real spend is a likely outcome.
+
+Correction of two statements. The price reading prepared on the T020 branch, and the first lead, say that no session can confirm the
+tier. That is true only of the Codex `turn.completed` row. The provider's prompt-caching page says that its response reports cache writes
+split by lifetime (`ttl_30m_tokens`, `ttl_12h_tokens`), and the second lead concludes that the owner can see the split in the provider's
+usage pages after the first Codex batch. The limit in the reading is reworded to say this.
+
+The answer does not depend on its effect. The same sources would be accepted to conclude that the higher tier applies, at once and with
+no review. That asymmetry is in S080-D2.
+
+**Constraint of the orchestrator** (2026-12-23). It comes from the orchestrator agent and rests on the owner's cap of EUR 10, which no
+agent may exceed. The second lead did not review it. It adds one condition and relaxes none.
+
+- Until real evidence of a Codex session shows which cache-write tier was used, every Codex authorization also needs this check, made by
+  hand and recorded: the spend so far plus the most that the batch can use, all priced at the 12-hour rate (USD 5.00 per million for
+  cache writes), is at or under the ceiling C.
+- The launcher does not make this check. It prices at the recorded reading.
+
+Pointer, 2026-12-23: S080-D25 decides the three points below. The method is the reading at 5.00 in the ledger, not the one proposed below;
+only a record of the owner ends the constraint; and S080-D26 places the stop in case B. The text below, up to the states, is kept as it
+was written before that decision.
+
+**The check has no method yet, so it cannot be recorded as made.** A dated decision with an independent refutation fixes the method
+before the first Codex authorization. Until then row o of the table below is not met and no Codex batch is authorized. That decision
+settles three points:
+
+1. How "the most that the batch can use" is computed. Sessions x planned price is not an answer. The driver does not stop at the planned
+   price of a batch: before each turn it compares the accounted total plus the price of that turn with D in development and with C in the
+   probe and the measured run, and a turn is charged what it reports, which can be more than planned.
+2. What evidence ends this constraint, and who records it. An inference by an agent is not evidence. A Codex session record is not
+   either: the repeated offline check found that Codex 0.170.0 drops the split of cache writes by lifetime, so tier condition 7 gives
+   nothing to read (record on the T020 branch, not on `develop` at this date). What is left is evidence from the provider's side of the
+   tier that it billed, which no agent can read and only the owner can supply.
+3. Which row of S080-D7 holds a stop caused by this check alone. Until it is placed in one row, rule 7 of S080-D7 applies.
+
+Method proposed by an independent reviewer on 2026-12-23. It is not decided. The most that a batch can use = (the limit that the driver
+enforces for that mode - the accounted total so far) x (12-hour cache-write price / recorded cache-write price), plus one turn above its
+planned price, plus one warm-up request for each turn. The spend so far is priced again at the 12-hour rate from the recorded usage. The
+real cost of a turn without usage stays unbounded (S080-D20) and has to be named.
+
+What that method gives, computed by the transcription with C 9.00, a recorded price of 2.50 and nothing spent yet. This is an illustration
+and it authorizes nothing.
+
+- Development, at p_first 0.06: at most 2 x D = 2 x 3.42 = USD 6.84, plus the one turn and the warm-up requests. That leaves USD 2.16 under
+  C for them. At p_first 0.11 there is no development budget.
+- Probe and measured run: the driver enforces only C, so the figure is 2 x 9.00 = USD 18.00. With an accounted total S before the batch it
+  is at least 18.00 - S, above C for every S below 9.00. Neither can be authorized until evidence of point 2 exists. For these two modes
+  the driver alone does not keep the 12-hour cost under EUR 10, so this hand check is the only protection.
+- Development could then spend money for a cycle that cannot reach its measured run. The decision on the method also says whether a Codex
+  development batch is authorized in that case.
+
+**Decision as applied, states.**
+
+- T020 is ticked first, whatever the outcome. The closure order says that T019 and T020 are ticked before any case of the S080-D7 table
+  can start. The case B text prepared on the T020 branch (local commit 3fc7613b) is out of order and is not merged as a stop record.
+- T021: unticked, not started, no case of the table. Its budget check is pending the conditions of S080-D22 and S080-D23. At p_first 0.06
+  two Codex batches are covered at the planned price, and a third only if turns cost less. Pointer, 2026-12-23: S080-D26 replaces this
+  state. T021 does not start, and case B is recorded after T020 is ticked on `develop`.
+- T018: unticked and open. The check against the development set is done on the T020 branch, and the check against the T022 set is
+  missing. "Held-out leakage check not possible: no set" is a stop state and is not written now.
+- T022 and T023: unticked, not started, waiting for T021. "Not run" is a stop state and is not written now.
+- If any condition of S080-D22 or of the tier fails, p_first stays 0.11. After T020 is frozen and ticked, T021 is recorded "blocked on the
+  Codex cap" (case B), with T018, T022, T023, T012, T013 and T015 as row B says and the sentence of rule 4. Then there is no `VERSION`
+  change, no authorization record and no session.
+
+**Order of the steps, as corrected by the second agent.**
+
+1. The decision records with their refutation (S080-D21 to S080-D23).
+2. The independent extraction of the probe usage and the repeated offline check.
+3. The T020 freeze and tick, in a reviewed pull request.
+4. The `VERSION` pull request and the two build pairs.
+5. The review records for T019, T020 and the pair.
+6. The day before the first batch: the price and rate pages are read again, the readings and R go into the ledger, `budget_state` is run
+   on it, and the readings are reviewed in a pull request.
+7. The binary hash record in the base commit, the note to the owner, the authorization record in a commit of its own and pushed, the dry
+   run of that day, then the first session. Host order: OpenCode, Claude Code, Codex.
+
+The first lead had put the review of the readings before the last reading. `check_reviews` needs a review record that covers the exact
+SHA-256 of the reading files in the ledger and names a pull request, so the launcher would have refused with `review-stale`.
+
+**Every condition before the first session.** None is stated here as met, except where a line says what was checked.
+
+| Id | Condition |
+|---|---|
+| a | S080-D21, S080-D22 and S080-D23 are on `develop`, each with a refutation that stands. |
+| b | The independent extraction equals 108d3d9d and is recorded with full hashes (S080-D22, conditions 1 to 6). |
+| c | T020 is frozen and ticked; `evidence/t020.json` has the declared limit and the driver digest (S080-D21). Checked: T020 is unticked at `develop` 23d72bc7. |
+| d | The C4 review records exist with zero open confirmed findings, one for each key of the launcher: `T019`, `T020` (driver, launcher included, and author brief), `pair` (skill SHA-256 and CLI source digest, as they are after the `VERSION` pull request) and `readings`. The review that S080-D2 forces is made too, on the reading of the day before the first batch. The first lead's list had no `pair`. |
+| e | A price reading dated the day before the first batch, with `pFirstUsd` 0.06 (or the higher value of S080-D22 condition 4), its basis with the pin, and `lower-verified`; a rate reading of that day or of the day before the batch; both in the ledger with a dated note; R fixed in the ledger. Checked: the ledger at 23d72bc7 has no reading and no batch. |
+| f | `budget_state` on that ledger shows that the batch is covered. |
+| g | `VERSION` is 0.1.0-alpha.10, by its own pull request (S080-D6 item 5). Checked: it is 0.1.0-alpha.9 at 23d72bc7. |
+| h | The two build pairs of S080-D6 item 6 are compared, one of them built on two different days. |
+| i | The T022 author brief is committed with its hash, and the supersession note of the closure order is on `develop`. Checked at 23d72bc7: the brief has SHA-256 `8f32d3c1774c81d9683b3408921c8d6838d043d00d956a40e56a7f0b7ec074a5`, as in the cycle manifest, and the note is there. |
+| j | The Codex binary has the SHA-256 and version of tier condition 3, recorded as condition 4 says; OpenCode is 2.6.3 or the offline check is repeated on its version; host and toolchain versions are recorded (C6). |
+| k | The offline check is repeated from a committed stub, and the whole source tree is searched (tier conditions 5 to 7). |
+| l | The owner has been told what tier condition 9 lists. |
+| m | A batch authorization record is committed alone and pushed, the tree is clean, a dry run of the same day passes, and C0 to C8 pass in the launcher, the subscription route of Claude Code and OpenCode and the SPEC-065 paths of C8 included. |
+| n | Commit 108d3d9d is not pushed in its present form. |
+| o | Text of 2026-12-23 (S080-D25). Until the owner's record of S080-D25 exists, the price reading in the ledger has `cacheWrite` 5.00, `cacheWriteTier` "higher" and `pFirstUsd` 0.11, so the driver itself holds C at the 12-hour rate. Before each Codex authorization the hand conditions of S080-D24 are met and recorded. The method is decided. The condition is met batch by batch, and no batch is proposed. |
+| p | Text of 2026-12-23 (S080-D24). Before the T020 freeze, and before p_first falls, the finding on warm-up requests is settled by a dated decision with an independent refutation. Met by S080-D24 as a declared limit with a bound on the request body. What the provider bills for a warm-up is not bounded, and S080-D24 says so. |
+
+**Reason.** Three sources agree on the tier. The provider's page says that without a ttl the 30-minute default applies. The public source
+of Codex 0.170.0 sets the option to none for every turn that `codex exec` starts. The installed binary sent no cache option in 24 offline
+requests and in the repeat. The price of cache writes matters for the cap and not only for p_first, because the driver prices every
+uncached input token at it; so the binary hash and the new reading are conditions. On the order: T021 depends on T020, C2 needs the frozen
+driver hash, and a stop record written while the decision that could lift the stop is open would name a cause that is not settled
+(S080-D7 rule 7). The irreversible step comes after the decision that governs it, and the steps tied to a date come last.
+
+**Alternatives discarded.** Keeping 5.00 until an invoice shows the tier: no agent can read an invoice, and S080-D2 asks for a recorded
+reading. It stays the fallback, because only then does the EUR 10 bound not depend on the tier that the provider bills. The lower tier
+without conditions. Merging the case B record now, with T020 unticked. Starting the authorization or `VERSION` work before the freeze.
+Recording case B now and reopening it later under rule 6.
+
+**Risk.** Size of the tier risk: in the highest probe turn about 81 % of the accounted cost is uncached input. If the provider billed the
+12-hour rate, the invoice would be about 1.81 times the accounted total: for an accounted USD 9.00, about USD 16.3, or EUR 15.3 at a rate
+of 1.069. That is above the owner's EUR 10. S080-D20 already says that the difference between list prices and the invoice is unbounded;
+this is a named source of it.
+
+Little headroom: 0.06 is only slightly above the highest of three turns of the same model on one prompt. By the second lead's arithmetic,
+a second Codex batch needs every turn of the first at or below about USD 0.070, and the T023 reserve fails if a development turn passes
+about 0.073 to 0.085. Ending "blocked on the Codex cap" after real spend is a likely outcome, and a valid one. A third change of the pair
+may leave Codex unable to confirm. The chain of steps is long and tied to dates; a slip of a day needs a new price reading, and a late
+failure wastes the `VERSION` and build work.
+
+**How to undo it.** Tier, before the first batch: a dated reading with `cacheWrite` 5.00 and without `lower-verified`; p_first returns to
+0.11. After a batch `budget_state` refuses that change with `readings-changed`, so a return to the higher tier is a stop for the owner.
+States and order: until the first session every step is a record or a pull request that can be reverted, except the freeze (S080-D21).
+
+**What forces a review.** The provider page or a price changes at the new reading; a Codex binary with another hash or version; a request,
+a rollout, a usage page or an owner invoice that shows a 12-hour write; a finding on the source reading; a condition of the table that
+cannot be met without changing a version, a hash or a condition (T021 is then case K or B as S080-D7 says, and nothing is adjusted); an
+owner instruction about cycle 2; a change of the delegation record on `develop`.
+
+**Evidence.** Provider prompt-caching page, read by both leads on 2026-12-23 with no account; the second lead's copy has SHA-256
+`68fb0a314e92aa6deabcb9411963cc3fb126b4c252dadaf9e9c911ced46b9c14`, equal to the one in the reading prepared on the T020 branch. Codex
+source at tag rust-v0.170.0, read by the first lead: `app-server/src/request_processors/turn_processor.rs:729`,
+`core/src/client.rs:1308-1309`, `exec/src/lib.rs:1312`. `scripts/spec080_cycle2.py`: `budget_state`, `check_reviews`, `REVIEWS`,
+`parse_authorization`, `check_authorization_commit`, checked again by the transcription. Closure order, "End states of SPEC-080 (O2)" and
+Step 5 item 2. The readings, the budget check and `evidence/t020.json` that the leads cite are on the local branch
+`har-080-t020-freeze`, not on `develop` at this date.
+
+Not verified by the first lead: the price table, the offline requests, the rest of the source tree, and that the binary was built from the
+tag. Not verified by the second lead: the price table, the Codex source and the offline requests. The transcription read no provider page
+and no Codex source.
+
+**What the second agent changed.** The tier and the states stand. It corrected the statement that no session can confirm the tier, gave
+the size of the tier risk, added tier conditions 4 to 7, corrected the order (the readings are reviewed after the last reading) and added
+the `pair` review.
+
+Pointer, 2026-12-23: S080-D24 to S080-D27 follow from this decision. Step 1 of the order and row a now cover S080-D21 to S080-D27. Steps 4 to
+7 do not start while S080-D26 holds.
+
+## S080-D24: warm-up requests of Codex and the long-context price, a declared limit
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-22, on 2026-12-23. Decision, Claude Fable 5.2; independent
+refutation, Claude Fable 5.2 in a separate session; transcription, Claude Opus 5.6.
+
+**Question.** Codex 0.170.0 sends a warm-up request before each turn over the WebSocket and does not report its usage. Is this a declared
+limit with a stated bound, or a driver change before the T020 freeze?
+
+**Decision as applied** (2026-12-23). A declared limit. No driver file changes. The driver digest stays
+`3886c3dfa6aad8ece05c9606306bb57a2781f53c0e6b239914a860088f47f829`.
+
+Declared limit:
+
+1. The driver does not charge the warm-up request. If the provider bills it, the accounted total is too low by one warm-up for each Codex
+   turn, first turns and retries.
+2. **What the provider bills for a warm-up is not bounded, and no agent can see it.** The figures of item 3 bound only the body of the
+   request. The turn request continues the response of the warm-up, so what the provider's server counts for it cannot be seen from the
+   client.
+3. Bound on the request body, W: the largest warm-up body seen offline, 1,477 bytes, counted as one token per byte, at the 12-hour
+   cache-write price of USD 5.00 per million, with no output (`generate` is false). W is USD 0.0074 for each turn. The cycle has at most 60
+   Codex turns in T021 (no retries) and 62 in T023, 122 in all, which gives USD 0.91.
+4. One warm-up for each turn is what four WebSocket turns against a stub showed. A new connection inside a turn could send more. This was
+   not measured.
+5. The USD 0.91 is taken from the distance between C and EUR 10. At a rate of 1.069 that distance is USD 1.69, and USD 0.78 is left for the
+   runaway turn of S080-D20. At 1.05 it is USD 1.50, and USD 0.59 is left.
+6. **Long-context price not read.** The price reading covers requests of up to 272,000 input tokens, and the driver has one set of prices.
+   The driver sees the total of a turn and not its single requests. A request above 272,000 input tokens needs a turn whose reported
+   `input_tokens` is above 272,000. Such a turn is a runaway turn under S080-D20, its real cost is not known, and the lead reads it before
+   the next Codex authorization.
+
+Hand conditions before any Codex authorization, recorded in a file of the base commit:
+
+1. The rate reading gives 10 x rate - C of at least USD 0.91. With C at 9.00 that is a rate at or above 0.991.
+2. The offline check is repeated with the plugin installed as in the batch, and W is computed again from the largest warm-up body. A
+   larger body raises W and the USD 0.91.
+3. The price reading of the day before the first batch also reads and records the long-context prices (second agent).
+
+**Reason.** No driver change can know whether the provider bills the warm-up. A surcharge would put a constant that nobody measured in the
+frozen money path. Turning off the WebSocket would change the instrument, and nobody has tested that against the real provider. Both need
+a test, a mutation control, new hashes and a review, and neither protects more than the hand conditions. A limit that is declared before
+the freeze is not a defect found later (C9), as in condition 4 of S080-D21. This error understates, unlike the one of S080-D21, so it
+carries a number and hand conditions. S080-D25 and S080-D26 allow no Codex authorization now, so the limit costs nothing today.
+
+**Alternatives discarded.** A surcharge in the driver for each turn. Forcing HTTPS in the driver. Taking W out of C, which is a constant of
+the driver. Holding T020 unfrozen with the missing act "owner decision on warm-up accounting": this was the fallback if the refutation had
+stood against the decision.
+
+**Risk.** If the provider bills more than the body, the real shortfall is unknown. The cover for a runaway turn is smaller than S080-D20
+said.
+
+**How to undo it.** Before the freeze: a dated line that supersedes this decision, then the driver change with its test, mutation control,
+new hashes and review. After the freeze: only an owner decision on a re-freeze (C9; S080-D7 rule 4).
+
+**What forces a review.** Evidence that the warm-up carries the context of the session. A warm-up body larger than 1,477 bytes. More than
+one warm-up in a turn. Owner evidence from the provider's side that warm-ups are billed above W. A Codex turn with reported `input_tokens`
+above 272,000.
+
+**Evidence.** `evidence/codex-offline-tier-20261223.json`: `usage.warmUp` and `runs` (bodies of 1,469 and 1,477 bytes, WebSocket only; no
+`previous_response_id`, also in the resumed turn, so the body carries no context of the session). `scripts/spec080_cycle2.py`: `codex_cost`
+prices only `turn.completed` rows. `evidence/dev/readings/price-20261223.json`, `unit`. Arithmetic: 1,477 x 5.00 / 1,000,000 = 0.007385;
+x 122 = 0.901, rounded up to 0.91. The second agent read no provider page and no
+Codex source.
+
+**What the second agent changed.** It tried to refute the decision and it stands, with a corrected wording: the bound is named as a bound on
+the request body only (items 2 and 3), the count for each turn is stated as an observation (item 4), and a cost factor for requests above
+272,000 tokens was removed, because no file here gives one (item 6 and hand condition 3). It also asked for the correction of the cover
+statement of S080-D20.
+
+## S080-D25: the check at the 12-hour rate, its method and the evidence that ends it
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-22, on 2026-12-23. Decision, Claude Fable 5.2; independent
+refutation, Claude Fable 5.2 in a separate session; transcription, Claude Opus 5.6.
+
+**Question.** For the constraint of the orchestrator in S080-D23: what is the method, what evidence ends it, who can give that evidence, and
+does the constraint stand?
+
+**Decision as applied** (2026-12-23). The constraint stands, because the cap is the owner's and no agent can see which tier was billed.
+
+*Method.* It is not a hand computation. Until the evidence below exists, the price reading that enters the ledger keeps `cacheWrite` 5.00,
+`cacheWriteTier` "higher" and `pFirstUsd` 0.11. `budget_state` and the per-turn stop of the driver then hold C at the 12-hour price in
+development, in the probe and in the measured run, for all usage that Codex reports. Turns without usage stay with S080-D20, and warm-up
+requests with S080-D24. The method that the independent reviewer proposed in S080-D23 is not used.
+
+*Evidence that ends it.* A dated record of the owner, from the usage or cost pages or an export of the provider, that shows cache writes by
+lifetime (30 minutes or 12 hours). The record:
+
+1. states its window;
+2. is limited to gpt-6.2-sol on Codex 0.170.0;
+3. says whether the key or the project had any other use in that window;
+4. holds counters or amounts only, and no credential.
+
+A 12-hour write in it, or a window that cannot be attributed to those sessions, leaves 5.00 in force. The T010 probes already hold such
+sessions, so no new spend is needed. The dates in `evidence/t010-probe-usage-20261223.json` (2026-12-18 and 2026-12-19) are times of files
+as UTC dates, not times of sessions, and the stream of 2026-12-17 is another model and another Codex version.
+
+*Who.* Only the owner. An agent may transcribe the owner's record and asserts nothing.
+
+*Not evidence.* An inference by an agent, the provider's documentation, the client source, the offline stub, any Codex session record.
+
+*What follows.* Tier condition 7 of S080-D23 has nothing to read, because Codex drops the split by lifetime. This evidence replaces it.
+Until it exists the tier conditions do not hold, and the fallback of S080-D22 and S080-D23 applies (S080-D26). After it, the lower reading
+still needs every condition of S080-D22 and S080-D23, the hand conditions of S080-D24 and the reading of the day before the first batch.
+
+**Reason.** If the provider billed the 12-hour price, an accounted USD 9.00 would be about EUR 15.3. The method of the reviewer cannot
+authorize the probe or the measured run (2 x 9.00 = 18.00, above C), so it would let development spend money on a cycle that cannot be
+measured. Pricing at 5.00 is the fallback that S080-D23 names as the only one where the EUR 10 bound does not depend on the billed tier.
+
+**Alternatives discarded.** Dropping the constraint and using 0.06 on documentation and source alone. The method of the reviewer. A hand check
+of sessions x planned price. Asking the owner now, which the delegation excludes during the plan.
+
+**Risk.** T021 is blocked although the real cost very likely fits. Nobody checked that the provider's pages split writes by lifetime. If they
+do not, there is no such evidence and the constraint stays until the owner decides otherwise.
+
+**Declared limits.** The owner's record would show the tier of past sessions. That it also holds for cycle 2 rests on tier conditions 2, 3
+and 5 of S080-D23, and the hash of the Codex binary of the probe days is not on record. Two of the six probe streams have no usage on
+record, so a cost total for those days cannot show the tier or the billing of warm-ups; only a split by lifetime or the usage of each
+request can.
+
+**How to undo it.** Before any session: a later dated decision with a refutation, or the owner's record. Nothing was spent.
+
+**What forces a review.** The owner's record on the billed tier; an owner instruction on cycle 2 or on the cap; a provider page or a price that
+changes at a new reading.
+
+**Evidence.** S080-D23 (constraint, open points, "Alternatives discarded", "Risk"); `evidence/t010-probe-usage-20261223.json` (highest turn
+USD 0.058869 at 2.50 and 0.106674 at 5.00); `evidence/codex-offline-tier-20261223.json` (32 requests with no lifetime, `splitByLifetime.kept`
+false, `notProved`); `evidence/dev/readings/price-20261223.json`; `codex_cost` and `budget_state` in `scripts/spec080_cycle2.py`.
+
+**What the second agent changed.** It tried to refute the decision and it stands. It added what the owner's record must state (items 1 to 3),
+the case that leaves 5.00 in force, the note on the dates, the declared limits, and that the method does not cover turns without usage or
+warm-ups.
+
+Pointer, 2026-12-23: `evidence/codex-offline-tier-20261223.json` was written before this decision. Its `consequence` field still
+describes the hand check that the method above replaces.
+
+## S080-D26: T021 does not start, case B
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-22, on 2026-12-23. Decision, Claude Fable 5.2; independent
+refutation, Claude Fable 5.2 in a separate session; transcription, Claude Opus 5.6.
+
+**Question.** May T021 start? If not, which row of S080-D7 applies, for which cause and with which reopen conditions, and is partial work
+without Codex allowed or useful?
+
+**Decision as applied** (2026-12-23). T021 does not start. Its end state is case B of S080-D7, "blocked on the Codex cap" (S080-D13, row B).
+
+*Cause.* The budget check that S080-D2 places before any T021 session of any host. At the reading in force (cache writes at 5.00, p_first
+0.11, p_retry 0.22), R is 31 x 0.11 + 31 x 0.22 = USD 10.23, above C, which is USD 9.00. D is USD -1.23 and one Codex batch needs USD 2.20.
+The reserve for T023, which the owner wants set aside before T021, cannot be set aside. The block does not depend on the rate reading,
+because C is at most 9.00 at any rate.
+
+The cause follows from the constants of the frozen driver (C is at most USD 9.00, and p_first is not below 0.11 without a
+`lower-verified` reading). The stop record therefore needs no reading in the ledger and no C4 review of the readings to name it.
+
+*What is not done.* No session of any host, no spend, no `VERSION` change, no build pair and no authorization record.
+
+*Stop record.* It is written only after T020 is ticked on `develop`, in a pull request of its own. It carries the sentence of rule 4 of
+S080-D7 and says that this is not a result about the skill. This decision is not the stop record.
+
+*Reopen conditions.* Exactly those of rule 6 of S080-D7 for case B, with every frozen hash unchanged unless the owner decides a re-freeze:
+
+1. A recorded price reading lowers p_first and R. That needs the owner's record of S080-D25 showing 30-minute writes. Then p_first 0.06,
+   p_retry 0.12, R 5.58, D 3.42 and USD 1.20 for a batch apply, only after conditions a to p of S080-D23, the hand conditions of S080-D24
+   and the reading of the day before the first batch.
+2. The owner raises the Codex cap by a dated record. C comes from two constants of the frozen driver (`CEILING_USD` and `CEILING_EUR`), so
+   this also needs the owner's decision on a driver re-freeze. At p_first 0.11 one Codex batch needs an accounted ceiling of USD 12.43 and
+   three need USD 16.83, about EUR 12.0 and EUR 16.2 at a rate of 1.069 with the margin of 0.97, before the USD 0.91 of S080-D24.
+
+A hard limit on the provider's side is not a reopen condition. It is an act of the owner that would allow a new dated decision, and the
+exit package names it as such.
+
+*Partial work.* OpenCode and Claude Code sessions are not allowed, because S080-D2 places the check before any session of any host. They are
+not useful either: T021 needs passing batches of all three hosts on one unchanged pair, the sessions would use the caps of 120 and 60, and
+a later change of the pair sends every host back.
+
+**Reason.** S080-D22 and S080-D23 state this fallback in advance: if a tier condition fails, p_first stays 0.11 and T021 is recorded as case B
+after T020 is ticked. No price, cap or criterion is adjusted. The delegation says that a task that depends on the spend cap is left
+prepared and recorded as blocked.
+
+**Alternatives discarded.** Starting at 0.06 on documentation alone. Running OpenCode and Claude Code first and stopping at Codex. Case K,
+because the cause is the budget check and not a launcher condition. Leaving T021 pending with no row, because HAR.3 could then not close
+(rule 7).
+
+**Risk.** HAR.3 closes with all of cycle 2 parked and no measurement, which S080-D7 names as the expected outcome at the starting prices. The
+default build keeps packaging a harness skill that was not released.
+
+**How to undo it.** A later dated record under one of the two reopen conditions. If the spec has already moved, reverting the tracking change
+of S080-D8 returns it to HAR.3.
+
+**What forces a review.** One of the owner acts above; a stop whose cause is disputed; a change of the delegation record on `develop` (rule 9).
+
+**Evidence.** `evidence/t021-budget-check-20261223.json`, `budget.inForce`; `budget_state` and the constants of `scripts/spec080_cycle2.py`;
+S080-D2, stop rule; S080-D7, row B and rules 4, 6 and 7; the ledger, which has no reading and no batch.
+
+**What the second agent changed.** The first text did not stand as written, and the text above is its corrected one. The block, the row and the
+ban on partial work stand. It removed a third reopen condition, a hard limit on the provider's side: rule 6 does not have it, and the
+frozen driver would still refuse `codex-cap` at p_first 0.11. It tied reopen condition 1 to the owner's record of S080-D25. It added to
+condition 2 that both constants have to change, and the amount for three batches.
+
+## S080-D27: the T020 freeze, its order and the states that follow
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-22, on 2026-12-23. Decision, Claude Fable 5.2; independent
+refutation, Claude Fable 5.2 in a separate session; transcription, Claude Opus 5.6.
+
+**Question.** May T020 be frozen and ticked, what must be on `develop` first, which final states follow, and what does HAR.3 then need to
+close?
+
+**Decision as applied** (2026-12-23). T020 may be frozen and ticked with the driver unchanged: the digest of S080-D24, eight files, scorer
+`spec080-scorer/v2`. Order:
+
+1. S080-D21 to S080-D27, with their refutations and the dated correction lines in the earlier decisions, are on `develop`. They may be one
+   pull request.
+2. The T020 pull request follows, from that `develop`. `evidence/t020.json` changes to frozen, loses `heldBack` and carries the declared
+   limits of S080-D21 and S080-D24 in their corrected wording; T020 is ticked in `tasks.md`. It needs an independent model review with zero
+   open confirmed findings, green CI, the eight driver hashes computed again on its head and equal to `evidence/cycle2-manifest.json`, and
+   no change to a frozen path of SPEC-065 (C8).
+3. Only then, in a further reviewed pull request, the T021 stop record of S080-D26, with the dated lines in `tasks.md`. The text prepared
+   earlier (local commit 3fc7613b) is not merged as it is.
+
+Final states after step 3 (row B):
+
+| Task | State |
+|---|---|
+| T019, T020 | ticked |
+| T021 | unticked, "blocked on the Codex cap" |
+| T022, T023 | unticked, "not run" |
+| T012 | unticked, nothing recorded |
+| T013, T015 | unticked |
+| T018 | unticked, "held-out leakage check not possible: no set" |
+
+alpha.10 is not published and `VERSION` stays 0.1.0-alpha.9.
+
+*What HAR.3 then needs.* What Step 5 of the closure order and S080-D8 list: the stop record on `develop` with exactly one cause, no batch in
+flight, the delegation record byte-identical to its first merge, and #879 closed by the earlier tracking pull request. In the closing pull
+request: SPEC-050 parked with its eleven pins; SPEC-080 moved whole to Deferred with one pin for each ticked task (16 after T020, counted
+at the head) and the three assertions; the Deferred description, the STATUS row and the milestone index row, with the sentence of rule 4
+and the two reopen conditions of S080-D26. Then the moves by hand, read back, the scoped audits of #23 and #24 and the guarded apply.
+
+**Reason.** The closure order and S080-D23 put the tick of T020 before any row of S080-D7. Condition 1 of S080-D21 puts the decisions on
+`develop` before the freeze. S080-D24 settles row p of S080-D23. With both limits declared before the freeze, no finding known at this
+date is left as a defect under C9. S080-D25 and S080-D26 leave no Codex spend possible without an act of the owner, who can decide a
+re-freeze in the same act.
+
+**Alternatives discarded.** Holding T020 for an owner decision on the warm-up, which was the fallback if S080-D24 did not stand. The freeze
+and case B in one pull request, which is out of order under S080-D23. A driver change before the freeze (S080-D24).
+
+**Risk.** The freeze cannot be undone under this delegation. `tests/test_github_tracking.py` changed on `develop`, so the pin count of S080-D8
+is computed at the head of the closing pull request. One mutant survives (`teardownClean`), as `evidence/t020.json` says.
+
+**How to undo it.** Before the merge of the T020 pull request: do not merge it. After it: only an owner decision on a re-freeze. The stop
+record and the tracking move can be reverted by pull request.
+
+**What forces a review.** A confirmed finding on the T020 pull request; a driver hash that differs; an owner instruction before the closing
+pull request.
+
+**Evidence.** `evidence/t020.json`; `tasks.md`, with 15 ticked and 8 open tasks before the freeze; the diff of `develop` from 23d72bc7 to
+9329ef79, which touches no driver file; closure order, Step 5; S080-D7, row B and rules 4 to 7; S080-D8. The second agent computed the
+eight hashes again and ran four of the nine SPEC-080 test modules (92 tests). Neither lead ran the other modules, the mutants or CI.
+
+**What the second agent changed.** It tried to refute the decision and it stands. It added that the frozen record carries the limit of
+S080-D24 in its corrected wording, and that the Deferred and STATUS rows carry two reopen conditions.

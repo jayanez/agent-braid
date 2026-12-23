@@ -1,0 +1,182 @@
+{
+ "schema": "agent-braid-task-evidence/v1",
+ "spec": "080-harness-skill-every-host",
+ "task": "T020",
+ "requirements": [
+  "REQ-011"
+ ],
+ "successCriteria": [
+  "SC-011"
+ ],
+ "procedure": "procedure_011",
+ "date": "2026-12-23",
+ "baseCommit": "9329ef79236fffa84e906611b51e6a60c6639da4",
+ "madeBy": "an agent (Claude Opus 5.6); not an approval or a review",
+ "status": "not frozen",
+ "result": "Everything that the freeze record needs is here: the driver hashes, computed again, and the declared limits of S080-D21 and S080-D24. The freeze itself is not made in this version of the record. T020 stays unticked and no T021 authorization is written.",
+ "heldBack": {
+  "reasons": [
+   {
+    "id": "decisions-first",
+    "detail": "S080-D21 condition 1 and S080-D27: the decisions, with their refutations, are on develop before the freeze. This version of the record comes in the pull request that brings them there, so it does not freeze."
+   },
+   {
+    "id": "review-and-ci",
+    "detail": "S080-D21 condition 2 and S080-D27: T020 is ticked in a pull request of its own, with an independent model review, zero open confirmed findings and green CI."
+   }
+  ],
+  "why": "After the freeze a driver defect is not fixed (C9), and there is no undo under the delegation.",
+  "settled": "The finding on warm-up requests, which held the freeze before, is a declared limit since S080-D24. The driver does not change."
+ },
+ "conditions": [
+  {
+   "source": "S080-D21 (retry charge)",
+   "holds": false,
+   "evidence": "the limit is declared below and the digest is equal; conditions 1 and 2 are not met, see heldBack"
+  },
+  {
+   "source": "S080-D23 row p and S080-D24 (warm-up requests)",
+   "holds": true,
+   "evidence": "a dated decision with an independent refutation; the limit is declared below. The hand conditions of S080-D24 belong to a Codex authorization, not to the freeze"
+  },
+  {
+   "source": "S080-D12 item 6 (item 5 on develop with its tests)",
+   "holds": true,
+   "evidence": "commit 0f5f5592 (#2014): ledger fields exit and teardownClean, cleanup-failed marker, probe-not-clean, development-not-confirmed, lab-dir-not-default; tests and mutants below"
+  },
+  {
+   "source": "S080-D6 item 4 (CLI source digest)",
+   "holds": true,
+   "evidence": "the test vector at ba7588d4 passes: 285 files, 26db7f7abdff5a7a4c5a7bda04d321e54a90ee64529247e4070f62cfb598a4b0"
+  },
+  {
+   "source": "S080-D6 item 8 and S080-D11 (docstring paragraph before the freeze)",
+   "holds": true,
+   "evidence": "commit b0c1bfe0 (#2015), five lines in agent_braid/harness_cli.py and no other file; its text is the one of S080-D11 item 1"
+  },
+  {
+   "source": "S080-D13 (every refusal code placed)",
+   "holds": true,
+   "evidence": "91 codes read from the calls in scripts/spec080_cycle2.py and scripts/spec080_heldout_runs.py; none is missing from the list, which also names the three cycle 1 codes that have no row"
+  },
+  {
+   "source": "C2 (manifest hashes equal the tree)",
+   "holds": true,
+   "evidence": "driver files and author brief, tests.test_spec080_cycle2 FrozenFileTests"
+  },
+  {
+   "source": "S080-D6 items 5 and 6 (VERSION, build pairs)",
+   "holds": null,
+   "evidence": "not conditions of the freeze but of the first T021 authorization; VERSION is still 0.1.0-alpha.9 and no build pair was compared here"
+  },
+  {
+   "source": "C4 (review records)",
+   "holds": null,
+   "evidence": "condition of a batch; no spec080-review-record/v1 file is in the repository"
+  }
+ ],
+ "driver": {
+  "digest": "3886c3dfa6aad8ece05c9606306bb57a2781f53c0e6b239914a860088f47f829",
+  "files": {
+   "scripts/spec069_native_runs.py": "9d0394fa915fd252d8b4456ad7b7ea45277a0d2cd26f4cc62842b7bd786509d2",
+   "scripts/spec080_codex_sandbox.py": "29b87b6f555cb880fe5d87be2220c5d6f3fd78b8414b3f2990434ccee1d8ce84",
+   "scripts/spec080_cycle2.py": "4dfb6f9e5556d4436f493021fd6273c59425e646acff6f406ba7a9fe4f28ef92",
+   "scripts/spec080_cycle2_run.sh": "cb7d1fa8bbc71d13f8b9ac67e9786efc5eca109727d087391d6de47139b2a4bd",
+   "scripts/spec080_dev_fixture.py": "cff55feb9928c3cce716626932b20fc9c54bad5592ae5d6ad63da1cd981b7e73",
+   "scripts/spec080_heldout_runs.py": "266a96cb23851c2c386e87841279367946216e0be55be1f711e31b6b992f184c",
+   "scripts/spec080_js_cells.py": "a5da2b2c720b3f820490cb23360967faab31bd7d78a69c3acc0ebf426b3ad438",
+   "scripts/spec080_prompt_set.py": "c32ba2ac64642ff0360602fa3da69f91ed2fdb58e4285cc7d8de76f1aae937c6"
+  },
+  "scorer": "spec080-scorer/v2",
+  "note": "computed again on 2026-12-23 on the branch that adds this version; the eight files equal the base commit and cycle2-manifest.json. Not a freeze yet"
+ },
+ "declaredLimits": [
+  {
+   "decision": "S080-D21",
+   "id": "resumed-turn-usage-is-cumulative",
+   "text": [
+    "For a resumed Codex turn the ledger holds the usage and the charge of the whole session, as Codex 0.170.0 reports it.",
+    "Every Codex retry therefore pays its first turn twice. This error only overcharges.",
+    "p_retry is the price of that charged amount (first turn plus own usage). The default of 2 x p_first assumes that the own usage of a retry costs no more than one first turn.",
+    "No state, row or criterion changes."
+   ],
+   "usageRecord": "One ledger row per turn, written after that turn, with the usage that Codex reported for it. For a retry that is the session total; its own usage follows by subtracting the first row of the same session.",
+   "handRules": [
+    "No retry reading (pRetryUsd) is written, except one that prices the charged amount and is not below 2 x p_first.",
+    "A T023 stop record caused by the budget states the sum of the first-turn charges of the retried Codex sessions."
+   ],
+   "evidence": "evidence/t021-budget-check-20261223.json, findings; confirmed by the repeated offline check"
+  },
+  {
+   "decision": "S080-D24",
+   "id": "warm-up-not-charged",
+   "text": [
+    "Over the WebSocket, Codex 0.170.0 sends a warm-up request before each turn and does not report its usage. The driver does not charge it.",
+    "What the provider bills for a warm-up is not bounded, and no agent can see it. If it is billed, the accounted total is too low by one warm-up for each Codex turn, first turns and retries.",
+    "The bound that is stated is on the request body only: 1,477 bytes counted as one token per byte at USD 5.00 per million, USD 0.0074 for each turn and USD 0.91 for the 122 Codex turns of the cycle.",
+    "One warm-up for each turn is what four WebSocket turns against a stub showed. A new connection inside a turn could send more; this was not measured."
+   ],
+   "handRules": [
+    "Before any Codex authorization, in a file of the base commit: 10 x rate - C is at least USD 0.91 (a rate at or above 0.991 with C at 9.00).",
+    "Before any Codex authorization, in the same way: the offline check is repeated with the plugin installed as in the batch, and the bound is computed again from the largest warm-up body."
+   ],
+   "evidence": "evidence/codex-offline-tier-20261223.json, usage.warmUp and runs"
+  },
+  {
+   "decision": "S080-D24",
+   "id": "long-context-price-not-read",
+   "text": [
+    "The price reading covers requests of up to 272,000 input tokens, and the driver has one set of prices. The price of a longer request was not read.",
+    "The driver sees the total of a turn, not its single requests. A turn with reported input_tokens above 272,000 is a runaway turn under S080-D20 and its real cost is not known."
+   ],
+   "handRules": [
+    "The price reading of the day before the first batch records the long-context prices.",
+    "The lead reads a turn above 272,000 input tokens before the next Codex authorization."
+   ],
+   "evidence": "evidence/dev/readings/price-20261223.json, unit and limits"
+  }
+ ],
+ "authorBrief": {
+  "path": "specs/080-harness-skill-every-host/evidence/t022-author-brief.md",
+  "sha256": "8f32d3c1774c81d9683b3408921c8d6838d043d00d956a40e56a7f0b7ec074a5"
+ },
+ "digestsAtBase": {
+  "cliSource": "ccce0107f42378caf8509480d8377d40eac0bbc36441237b34a2693c53cd1351",
+  "skill": "d8827f40e9df17e48e00f505e08d7a0c9c73f156d96fc7a30410bb58a1001f1d"
+ },
+ "tests": {
+  "python": "3.13.11",
+  "run": {
+   "tests.test_spec080_cycle2": "65 tests, OK",
+   "tests.test_spec080_cycle2_run": "12 tests, OK",
+   "tests.test_spec080_heldout_runs": "130 tests, OK",
+   "tests.test_spec080_dev_set": "25 tests, OK",
+   "tests.test_spec080_js_cells": "54 tests, OK",
+   "tests.test_spec080_codex_sandbox": "49 tests, OK",
+   "tests.test_spec080_t010_run": "7 tests, OK",
+   "tests.test_spec080_probe_usage": "5 tests, OK",
+   "tests.test_spec080_codex_offline_check": "10 tests, OK"
+  },
+  "mutants": {
+   "method": "one change in a throwaway clone, with the driver hashes of the manifest regenerated so that the hash check does not hide the result; an unchanged-behaviour control passed",
+   "killed": [
+    "a batch counts as clean whatever its exit",
+    "the marker of a confirmation batch is ignored",
+    "the marker of the probe is ignored",
+    "an unclean teardown exits 0",
+    "any lab directory is accepted",
+    "scorer v2 ignores the expected command (run without new hashes)",
+    "scorer v2 ignores the missing-target rule (run without new hashes)"
+   ],
+   "survived": [
+    "a batch counts as clean whatever its teardownClean: the driver never writes exit 0 with an unclean teardown, so only a ledger edited by hand could show the difference; no test covers that"
+   ]
+  },
+  "note": "All modules were run on the branch that adds this record. The mutants below were run earlier the same day on the same driver hashes and were not repeated."
+ },
+ "limits": [
+  "No host session, no model call and no spend. The tests use scripted hosts; they do not show how a real host behaves.",
+  "The usage findings rest on loopback stubs with Codex 0.170.0 and on the public source of that version. The stub of the repeated check is scripts/spec080_codex_offline_check.py. No real Codex retry is on record."
+ ],
+ "executionAuthorization": false
+}

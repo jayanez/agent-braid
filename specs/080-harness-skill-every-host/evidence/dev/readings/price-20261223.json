@@ -1,0 +1,49 @@
+{
+ "schema": "spec080-price-reading/v1",
+ "spec": "080-harness-skill-every-host",
+ "date": "2026-12-23",
+ "readAt": "2026-12-23T03:13:58+00:00",
+ "model": "gpt-6.2-sol",
+ "source": "https://developers.openai.com/api/docs/pricing",
+ "method": "The provider's own pages were fetched with curl, with no account and no key, and read verbatim. The Markdown form of each page (address plus .md) holds the tables.",
+ "pages": [
+  {
+   "url": "https://developers.openai.com/api/docs/pricing.md",
+   "sha256": "6afeb283f6b6c552a91a5157be8b1c81dc9090d0f189e1f7ad8988fbf4917030",
+   "read": "Standard table, row gpt-6.2-sol, short context: input $2.00, cached input $0.10, 30m write $2.50, 12h write $5.00, output $10.00"
+  },
+  {
+   "url": "https://developers.openai.com/api/docs/models/gpt-6.2-sol.md",
+   "sha256": "ebd7db535c5f8c88a11a0dd4cf87f22ab4fa8527d5ce53b0c7c1d8ae33cc7a11",
+   "read": "Standard rates, short context: input $2, cached input $0.1, cache writes $2.5 (30 minutes of retention), output $10; a 12-hour cache write is $5"
+  },
+  {
+   "url": "https://developers.openai.com/api/docs/guides/prompt-caching.md",
+   "sha256": "68fb0a314e92aa6deabcb9411963cc3fb126b4c252dadaf9e9c911ced46b9c14",
+   "read": "GPT-5.6 and later: \"Omitting both settings preserves the default \\\"30m\\\" behavior.\" The two settings are the ttl of the request and the ttl of a breakpoint."
+  }
+ ],
+ "unit": "USD per million tokens, Standard processing, short context (up to 272K input tokens in a request)",
+ "perMillionTokens": {
+  "input": 2.0,
+  "cachedInput": 0.1,
+  "cacheWrite": 5.0,
+  "output": 10.0
+ },
+ "cacheWriteBilling": "Cache writes are billed at their own rate instead of the input rate, not on top of it. The driver charges every uncached input token at the cache-write price, so it never charges less than that.",
+ "cacheWriteTier": "higher",
+ "cacheWriteHigherTier": 5.0,
+ "cacheWriteLowerTier": 2.5,
+ "tierBasis": "The 12-hour price needs a ttl of 12h in the request; without one the provider's default of 30 minutes applies (third page). Codex 0.170.0 sends prompt_cache_options only when the turn was started with the internal option prompt_cache_ttl. In the public source of that version codex exec starts every turn, resumed ones included, through the app server, which sets that option to None; no flag, configuration key or model setting reaches it, and nothing outside the tests gives it a value. The source has no prompt_cache_breakpoint. The offline requests agree: none carried either field. See codexSource and codexOffline in evidence/t021-budget-check-20261223.json, and the independent repeat with a committed stub and a search of the whole source tree in evidence/codex-offline-tier-20261223.json.",
+ "pFirstUsd": 0.11,
+ "pFirstBasis": "The starting value of S080-D2, unchanged, because the conditions of S080-D22 do not all hold yet. The usage record is specs/080-harness-skill-every-host/evidence/t010-probe-usage-20261223.json, SHA-256 7ee7f96ca29efb23051886a5f8744f2101cc0ee778a2b89fd9d4aa8f581ef12a. By that record the value is USD 0.06 if every condition holds: the highest first turn with usage of gpt-6.2-sol on Codex 0.170.0, priced by codex_cost at the 30-minute cache-write price and rounded up to the cent.",
+ "limits": [
+  "List prices, not an invoice.",
+  "Only the short-context prices were read. The prices of a request above 272K input tokens are not in this reading, and the driver has one set of prices. S080-D24 declares this limit and asks for the long-context prices in the reading of the day before the first batch.",
+  "The source was read at the public tag of the version. That the installed binary was built from that tag is taken from its version string, not proved. The provider's prompt-caching page says that its API response splits cache writes by lifetime (ttl_30m_tokens, ttl_12h_tokens). Codex 0.170.0 drops that split: it is in no turn.completed row, rollout or other file of a Codex session, so a session record cannot show the tier. The second lead agent expects the owner to see the split in the provider's usage pages; the page says only that its dashboard shows cache hit rates, and this was not checked.",
+  "The driver accepts a price reading only if it was read the day before the first batch, so the prices are read again before any batch on another day than 2026-12-24 (UTC).",
+  "S080-D2 asks for a review when a reading differs from the starting values. Neither that review nor the C4 review of the readings has been made, and the reading is not in the ledger."
+ ],
+ "executionAuthorization": false,
+ "inForce": "The two values that the driver would read here are the ones in force: cache writes at USD 5.00 (S080-D23, until its tier conditions hold) and p_first at USD 0.11 (S080-D22, until its conditions hold). The lower tier, USD 2.50, was read on the same pages and is in cacheWriteLowerTier, which the driver does not read. It can take effect only by the reading of the day before the first batch, after its review. This file is not in the ledger."
+}
