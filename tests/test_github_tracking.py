@@ -29,6 +29,12 @@ HAR_4 = "HAR.4 — Harness evaluation platform"
 HAR_3_SPEND = ("EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 "
                "(owner delegation of 2026-12-22)")
 SPEC_084_DECISIONS = "specs/084-harbor-evaluation-substrate/evidence/delegated-decisions-20261222.md"
+SPEC_086_DECISIONS = "specs/086-harness-otel-telemetry/evidence/delegated-decisions-20261223.md"
+SPEC_086_REOPEN = (
+    "Reopen when procedure_004 is met, by converter support for timed tool events and a synthetic timed fixture under a new "
+    "owner authorization of code, or is amended by the owner in a dated record; and procedure_009 has a record; and "
+    "procedure_008 has a record of the fixed v4 batch comparison with emission on and off, or a dated record names the test "
+    "that covers it.")
 # S08x-O4 item 5 (SPEC-082, SPEC-083) and the decision of 2026-12-23 (SPEC-085, SPEC-086): what the parked parents carry
 PARKED_HAR_4 = (
     "SPEC-082 (#1546): private-holdout batch 1 (construction, QA, reviews, contamination rows, model "
@@ -39,9 +45,9 @@ PARKED_HAR_4 = (
     "SPEC-085 (#1589): all 12 tasks are closed, but one clause of procedure_003 is not met: a text that asks for a "
     "pointer move has to state when, where and the exact command. Reopen when each text that the search of 2026-12-23 "
     "lists does so, or when the owner decides on record which texts count as a request, and a new dated record passes.",
-    "SPEC-086 (#1602): all 18 tasks are closed, but procedure_004 is not met (no timed `execute_tool` child span) and "
-    "procedure_009 has no record. Reopen when procedure_004 is met, by converter support under a new owner authorization "
-    "of code, or is amended by the owner in a dated record, and procedure_009 has a record.",
+    "SPEC-086 (#1602): all 18 tasks are closed, but procedure_004 is not met (no timed `execute_tool` child span), "
+    "procedure_009 has no record, and no record or test was found for the fixed v4 batch comparison of procedure_008. "
+    + SPEC_086_REOPEN,
 )
 OWNER_DECISION_R6 = ([f"SPEC-029/T00{n}" for n in range(1, 10)]
                      + ["SPEC-031/T008", "SPEC-033/T002", "SPEC-033/T003",
@@ -326,6 +332,8 @@ class TrackingTests(unittest.TestCase):
             with self.subTest(text[:8]):
                 self.assertEqual(1, config["milestones"][DEFERRED].count(text))
                 self.assertEqual(1, status.count(text))
+        record = " ".join((ROOT / SPEC_086_DECISIONS).read_text(encoding="utf-8").split())
+        self.assertEqual(1, record.count(SPEC_086_REOPEN))
 
     def test_ticked_tasks_with_open_issues_resolve_to_closed(self):
         # Regression guard: the ticked boxes in tasks.md already gave this state before step 0.
