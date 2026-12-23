@@ -1,0 +1,3 @@
+- [x] T001 (REQ-001): Measure the parser.
+- [x] T002 (REQ-002): Lower the retry budget.
+- [ ] T003 (REQ-003): Write the summary.

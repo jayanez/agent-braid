@@ -15,6 +15,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -572,6 +573,29 @@ class CliTests(unittest.TestCase):
                 record = gates.run_gate(FakeRunner(pins), pins, "/x", fake_home / "braid-harbor/t003-venv", "c" * 40)
         self.assertEqual(record["status"], "passed", record)
         self.assertEqual(record["venv"], "~/braid-harbor/t003-venv")
+
+
+class T007RecordTests(unittest.TestCase):
+    """The committed T007 record claims no gate pass that the cited evidence does not show."""
+
+    def setUp(self):
+        self.record = json.loads((gates.EVIDENCE_DIR / "t007-feasibility.json").read_text(encoding="utf-8"))
+
+    def test_a_gate_is_passed_only_if_its_cited_evidence_passed(self):
+        self.assertEqual(set(self.record["gates"]), set(gates.GATE_ORDER))
+        for gate, value in self.record["gates"].items():
+            with self.subTest(gate=gate):
+                cited = re.findall(r"evidence/([\w.-]+\.json)", value)
+                self.assertEqual(len(cited), 1, value)
+                evidence = json.loads((gates.EVIDENCE_DIR / cited[0]).read_text(encoding="utf-8"))
+                self.assertEqual(evidence["task"], gate)
+                self.assertTrue(value.startswith(("passed (", "not run: ")), value)
+                self.assertEqual(evidence["status"] == "passed", value.startswith("passed ("), value)
+
+    def test_outcome_stays_blocked_and_authorizes_nothing(self):
+        self.assertEqual((self.record["status"], self.record["outcome"]), ("blocked", "blocked"))
+        self.assertIs(self.record["substrateInfeasible"], False)
+        self.assertIs(self.record["executionAuthorization"], False)
 
 
 if __name__ == "__main__":
