@@ -39,7 +39,7 @@ STARTUP_CLASSES = REFUSAL_REASONS
 CANNOT_SEE = (
     'Startup failures before the registry passed validation or without consent local: serve-start leaves no trace.',
     'Calls from sessions whose workspace has telemetry off, or made before consent was enabled.',
-    'The precise reason of most router-level refusals: the host log shows one generic summary (only reconnect-required is spelled out), so only the store has the bucket.',
+    'The cause of a router-level refusal: this audit groups them as router-refused (only reconnect-required is separate), and logs from earlier builds carry one generic summary; read the exact bucket from the store report.',
     'Calls the host never forwarded (permission prompts, tool lists, a server that never connected).',
     'Other hosts (for example Codex), logs the host already rotated away, and any process death before the store write.',
     'Durations, user intent, cause, approval and whether a refusal was the correct outcome.',
@@ -64,11 +64,19 @@ _CONNECTED = re.compile(r"^Successfully connected \(transport: stdio\)")
 _CONNECTION_FAILED = re.compile(r"^Connection failed after .*\(CONNECTION_CLOSED\)")
 _DAY = re.compile(r'^(\d{4}-\d{2}-\d{2})T')
 _GENERIC_ROUTER = 'Plugin request refused: check workspace, arguments, registry and reconnect state'
+# The fixed texts of `plugin_mcp._RouterRefusal`; host logs written before them carry the generic one.
+_ROUTER_SUMMARIES = frozenset({
+    _GENERIC_ROUTER, 'Tool arguments must be an object', 'Bootstrap tools accept no arguments',
+    'Input is not bounded JSON data', 'Object keys must be strings', 'Input exceeds the 1 MiB adapter limit', 'Input exceeds the maximum nesting depth', 'Non-finite numbers are not supported',
+    'Select an explicitly registered workspaceId using workspaces; run setup if none exists',
+    'This registered workspace is unavailable; read plugin-status, then repair or remove it with setup',
+    'Plugin admission is busy; inspect existing work before retrying',
+    'Plugin evidence inventory is full; inspect evidence before reconnecting'})
 
 
 def classify_call_failure(summary: str) -> str:
     lowered = summary.lower()
-    if summary == _GENERIC_ROUTER:
+    if summary in _ROUTER_SUMMARIES:
         return 'router-refused'
     for needle, label in (('reconnect', 'reconnect-required'), ('allowlist', 'worktree-allowlist'),
                           ('shape is invalid', 'request-shape'), ('do not match the declared input schema', 'arguments-invalid'),
@@ -97,9 +105,13 @@ def default_cache_root() -> Path | None:
     return None
 
 
+def _readable_root(cache_root: Path) -> bool:
+    return cache_root.is_dir() and not cache_root.is_symlink()
+
+
 def _log_files(cache_root: Path):
     """Yield (regular, non-symlink) plugin log files; names of project directories are never reported."""
-    if cache_root.is_symlink() or not cache_root.is_dir():
+    if not _readable_root(cache_root):
         return
     for project in itertools.islice(cache_root.iterdir(), MAX_ENTRIES):
         logs = project / LOG_DIR_NAME
@@ -318,9 +330,11 @@ def audit(cache_root: Path | None, report: dict | None, today: datetime.date | N
           since: str | None = None, salt: bytes | None = None, spans: dict | None = None) -> dict:
     today = today or datetime.datetime.now(datetime.timezone.utc).date()
     since = since or (today - datetime.timedelta(days=DEFAULT_WINDOW_DAYS - 1)).isoformat()
-    logs = read_logs(cache_root, since, salt or os.urandom(8)) if cache_root else None
+    logs = read_logs(cache_root, since, salt or os.urandom(8)) if cache_root and _readable_root(cache_root) else None
     days = logs['days'] if logs else {}
     reconciliation = reconcile(days, report, today, since)
+    if logs is None and reconciliation['status'] == 'compared':  # no log side: every store call would look like a gap
+        reconciliation = {'status': 'unavailable', 'reason': 'logs-unavailable', 'rows': [], 'startup': [], 'flagged': 0}
     startup_total = sum(sum(day['startupRefusals'].values()) for day in days.values())
     alerts = []
     if startup_total:

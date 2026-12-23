@@ -246,6 +246,13 @@ class WorkspaceService(core.ToolingService):
         return value
 
 
+class _RouterRefusal(RegistryError):
+    """A refusal the router raises itself, with fixed text that names no path: the caller gets its text and code.
+
+    Every other registry, OS or value error keeps the generic summary, because its text can name a path.
+    """
+
+
 def _reason_code(exc):
     """The stable refusal code of a registry or tooling error; any other exception is `other`. Never read from text."""
     return exc.code if isinstance(exc, (RegistryError, core.ToolingError)) else 'other'
@@ -402,12 +409,15 @@ class PluginRouter:
 
     def _dispatch(self, name, args, cancelled, observation):
         try:
-            core._bounded_input(args)
+            try:
+                core._bounded_input(args)
+            except core.ToolingError as exc:
+                raise _RouterRefusal(str(exc), code=exc.code) from exc
             if not isinstance(args, dict):
-                raise RegistryError('Tool arguments must be an object', code='arguments-invalid')
+                raise _RouterRefusal('Tool arguments must be an object', code='arguments-invalid')
             if name in {'plugin-status', 'workspaces'}:
                 if args:
-                    raise RegistryError('Bootstrap tools accept no arguments', code='arguments-invalid')
+                    raise _RouterRefusal('Bootstrap tools accept no arguments', code='arguments-invalid')
                 return {'schemaVersion': SCHEMA, 'workspaceId': None, 'operation': name,
                         'status': 'ok', 'summary': 'Read-only plugin configuration status',
                         'result': self.status(), 'evidenceRefs': [], 'limits': ['Registration is not execution authority'],
@@ -415,22 +425,24 @@ class PluginRouter:
             self._require_current()
             identifier = args.get('workspaceId')
             if not isinstance(identifier, str) or identifier not in self.services:
-                code = ('arguments-invalid' if not isinstance(identifier, str)
-                        else self._unavailable_codes.get(identifier, 'workspace-unregistered'))
-                raise RegistryError('Select an explicitly registered workspaceId using workspaces; run setup if none exists', code=code)
+                code = 'workspace-unregistered' if isinstance(identifier, str) else 'arguments-invalid'
+                if code == 'workspace-unregistered' and identifier in self._unavailable_codes:
+                    raise _RouterRefusal('This registered workspace is unavailable; read plugin-status, then repair or remove it with setup',
+                                         code=self._unavailable_codes[identifier])
+                raise _RouterRefusal('Select an explicitly registered workspaceId using workspaces; run setup if none exists', code=code)
             service = self.services[identifier]
             if not self.admission.acquire(blocking=False):
-                raise RegistryError('Plugin admission is busy; inspect existing work before retrying', code='admission-busy')
+                raise _RouterRefusal('Plugin admission is busy; inspect existing work before retrying', code='admission-busy')
             try:
                 size = sum(sum(len(a.data) for a in item.artifacts.values()) for item in self.services.values())
                 count = sum(len(item.artifacts) for item in self.services.values())
                 if size + core.MAX_ARTIFACT_BYTES > core.MAX_INVENTORY_BYTES or count >= core.MAX_INVENTORY_ARTIFACTS:
-                    raise RegistryError('Plugin evidence inventory is full; inspect evidence before reconnecting', code='inventory-full')
+                    raise _RouterRefusal('Plugin evidence inventory is full; inspect evidence before reconnecting', code='inventory-full')
                 value = service.invoke(name, {k: v for k, v in args.items() if k != 'workspaceId'}, cancelled, observation)
                 return dict(value, schemaVersion=SCHEMA, workspaceId=identifier)
             finally:
                 self.admission.release()
-        except RegistryStale as exc:
+        except (RegistryStale, _RouterRefusal) as exc:
             if observation is not None:
                 observation.reason = exc.code
             identifier = args.get('workspaceId') if isinstance(args, dict) else None

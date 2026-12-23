@@ -199,6 +199,19 @@ class AuditAndCliTests(Fixture):
         self.assertEqual(result['reconciliation']['status'], 'unavailable')
         self.assertEqual(result['since'], '2026-10-28')
 
+    def test_store_calls_without_logs_are_not_a_gap(self):
+        report = report_rows(('2026-11-02', 'mcp', 'analyze-work', 'ok', 'calls', 'all', 3))
+        self.cache.mkdir(parents=True, exist_ok=True)
+        link = Path(self._tmp.name) / 'link'
+        link.symlink_to(self.cache)
+        for cache_root in (None, self.cache / 'missing', link):
+            with self.subTest(cache_root=cache_root):
+                result = audit.audit(cache_root, report, today=TODAY)
+                self.assertFalse(result['logsAvailable'])
+                self.assertEqual((result['alerts'], result['reconciliation']['status'], result['reconciliation']['reason']),
+                                 ([], 'unavailable', 'logs-unavailable'))
+        self.assertEqual(audit.audit(None, report_rows(), today=TODAY)['alerts'], ['store-empty'])
+
     def run_cli(self, *argv):
         parser = __import__('argparse').ArgumentParser()
         tooling_telemetry_cli.add_parser(parser.add_subparsers(dest='command', required=True))

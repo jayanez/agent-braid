@@ -620,6 +620,24 @@ class FullRunTests(GateCase):
         self.assertIn("conflicting-pair", envelope["prepare"]["notPreparedReasons"])
         self.assertIn("baseline-conflict", envelope["prepare"]["notPreparedReasons"])
 
+    def test_cut_paths_and_messages_say_so(self) -> None:
+        def pair(count, message, prefix="p"):
+            pairs = [{"left": "ind1", "right": "ind2", "result": "conflicted", "message": message,
+                      "conflictedPaths": [f"{prefix}{i}" for i in range(count)]}]
+            chain = {"outcome": "conflicted", "finalTree": None, "message": ""}
+            return self.gate(["ind1", "ind2"], patch={"baseline": {"pairs": pairs, "chain": chain}})["envelope"]["baseline"]["pairs"][0]
+        cut = pair(201, "m" * 600)
+        self.assertEqual(len(cut["conflictedPaths"]), 200)
+        self.assertTrue(cut["message"].startswith("conflictedPaths lists the first 200 of 201 reported paths. "))
+        self.assertTrue(cut["message"].endswith(" [truncated]"))
+        self.assertEqual(len(cut["message"]), 512)
+        whole = pair(200, "m" * 512)
+        self.assertEqual((len(whole["conflictedPaths"]), whole["message"]), (200, "m" * 512))
+        # Percent-escaping makes 60 CJK characters 540 long: the cut path must not read as another path.
+        path = pair(1, "", "\u4e2d" * 60)["conflictedPaths"][0]
+        self.assertEqual(len(path), 512)
+        self.assertTrue(path.endswith(" [truncated]"))
+
     def test_deletion_is_an_unknown_effect_with_partial_coverage(self) -> None:
         envelope = self.run_pair("del", "ind1")["envelope"]
         self.assertEqual(envelope["status"], "hazards-found")
@@ -828,6 +846,8 @@ class DegradationTests(GateCase):
         self.assertEqual(self.labels(record), ["validate", "analyze"])
         self.assertEqual([p["status"] for p in envelope["phases"]], ["ok", "busy", "not-run", "not-run", "ok"])
         self.assertIn("busy", envelope["phases"][1]["detail"])
+        self.assertIn("busy when result.code is admission-busy", record["calls"][1]["prompt"])
+        self.assertIn("limit-exceeded when result.code is inventory-full", record["calls"][1]["prompt"])
         self.assertIsNone(envelope["analysis"])
         self.assertEqual(envelope["pinned"]["pinnedInPhase"], "validate")
 
@@ -918,6 +938,7 @@ class DegradationTests(GateCase):
     @needs_merge_tree
     def test_busy_replay_in_finalize_is_busy_and_prepare_is_not_attempted(self) -> None:
         record = self.run_with(mcp={"analyze": {"outcome": "busy", "message": "held"}})
+        self.assertIn("busy when result.code is admission-busy", record["calls"][3]["prompt"])
         envelope = record["envelope"]
         self.assertEqual(envelope["status"], "busy")
         self.assertEqual(envelope["replay"]["status"], "inconclusive")

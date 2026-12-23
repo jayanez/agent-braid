@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Pinned stdio transport controls and real owned Git policy round trips."""
+from concurrent.futures import Future
 import io
 import json
 import os
@@ -229,5 +230,17 @@ raise SystemExit(mcp.main())
         verified=self.peer.tool('verify',{'plan':plan});self.assertFalse(verified['isError'])
         self.assertEqual('verified-completed',verified['structuredContent']['runtime']['status'])
         self.assertEqual(self.fixture.before,self.fixture.snapshot(self.fixture.repo))
+
+class ErrorTextTests(unittest.TestCase):
+    def test_a_cut_error_message_says_so(self):
+        for size,expected in ((2048,'x'*2048),(2049,'x'*2036+' [truncated]')):
+            with self.subTest(size=size):
+                output=io.BytesIO();server=mcp.StdioServer(None,output);self.addCleanup(server.pool.shutdown)
+                future=Future();future.set_exception(mcp.InvalidMcpRuntime('x'*size))
+                server.active[1]=threading.Event();server._finish(1,future)
+                result=json.loads(output.getvalue())['result']
+                self.assertTrue(result['isError'])
+                self.assertEqual(expected,result['content'][0]['text'])
+
 
 if __name__=='__main__':unittest.main()

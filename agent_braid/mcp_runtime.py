@@ -179,7 +179,10 @@ class StdioServer:
         except (InvalidMcpRuntime,runtime_policy.InvalidRuntimePolicy,git_runtime.InvalidGitRuntime,
                 git_replay.InvalidGitReplay,runtime_scheduler.InvalidRuntimeSchedule,
                 GitInfrastructureFailure,Invalid,OSError,UnicodeError) as exc:
-            result={'content':[{'type':'text','text':str(exc)[:2048]}],'isError':True}
+            text=str(exc)
+            marker=' [truncated]'
+            if len(text)>2048: text=text[:2048-len(marker)]+marker
+            result={'content':[{'type':'text','text':text}],'isError':True}
         except Exception:
             # Unexpected defects are explicit failures; diagnostics stay off the tool surface.
             result={'content':[{'type':'text','text':'Internal runtime failure; inspect private state before retry'}],'isError':True}

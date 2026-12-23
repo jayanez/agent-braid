@@ -278,6 +278,12 @@ When a connection is stale:
 
 With consent `local`, the plugin router counts these refusals like any other call (surface `mcp`, outcome `refused`) and records only a closed `refusal-reason` bucket for each (`reconnect-required`, `workspace-unregistered`, `admission-busy`, `inventory-full`, `arguments-invalid` and the others in the [telemetry contract](TELEMETRY.md)); no message, path or workspace identifier is stored. A stale connection therefore shows up as `refused` with reason `reconnect-required`, which tells it apart from other failures.
 
+The other refusals the router raises itself return a fixed summary that names the
+cause, and its closed code in `result.code`: `arguments-invalid`,
+`workspace-unregistered`, `admission-busy`, `inventory-full`, or the reason a
+registered workspace is unavailable. Any other error keeps the generic summary
+with `result: null`, because its text can name a path. Unreleased.
+
 Registration is not execution authority and the stale connection keeps its
 original immutable roots and grants until it is replaced.
 
