@@ -77,7 +77,7 @@ assurance record and the [roadmap](../../ROADMAP.md) for those boundaries.
 | [SPEC-065: native-claude-containment](../../specs/065-native-claude-containment/spec.md) | [HAR.1 — Braid Harness laboratory](https://github.com/jayanez/agent-braid/milestone/21) |
 | [SPEC-067: assurance-profiles](../../specs/067-assurance-profiles/spec.md) | [HAR.3 — Braid Harness adaptation and integration](https://github.com/jayanez/agent-braid/milestone/23) |
 | [SPEC-077: harness-mcp-readonly](../../specs/077-harness-mcp-readonly/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
-| [SPEC-080: harness-skill-every-host](../../specs/080-harness-skill-every-host/spec.md) | [HAR.3 — Braid Harness adaptation and integration](https://github.com/jayanez/agent-braid/milestone/23) |
+| [SPEC-080: harness-skill-every-host](../../specs/080-harness-skill-every-host/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
 | [SPEC-081: pi-thinkrail-host-integration](../../specs/081-pi-thinkrail-host-integration/spec.md) | [M4.9 — AI tooling integration for Pi and ThinkRail](https://github.com/jayanez/agent-braid/milestone/38) |
 | [SPEC-082: harness-task-qa-infra-controls](../../specs/082-harness-task-qa-infra-controls/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
 | [SPEC-083: capability-regression-evals](../../specs/083-capability-regression-evals/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
@@ -120,7 +120,7 @@ repository use SPEC-057 to SPEC-059. Historical commit messages are not rewritte
 |---|---|
 | [SPEC-048: harness-variant-laboratory](../../specs/048-harness-variant-laboratory/spec.md) | [HAR.1 — Braid Harness laboratory](https://github.com/jayanez/agent-braid/milestone/21) |
 | [SPEC-049: harness-evaluation-learning](../../specs/049-harness-evaluation-learning/spec.md) | [HAR.2 — Braid Harness evaluation and learning](https://github.com/jayanez/agent-braid/milestone/22) |
-| [SPEC-050: braid-harness-adaptation](../../specs/050-braid-harness-adaptation/spec.md) | [HAR.3 — Braid Harness adaptation and integration](https://github.com/jayanez/agent-braid/milestone/23) |
+| [SPEC-050: braid-harness-adaptation](../../specs/050-braid-harness-adaptation/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
 
 [Program and gates](../../specs/048-harness-variant-laboratory/program.md). Planning
 and tracking do not admit native execution or automatic promotion.

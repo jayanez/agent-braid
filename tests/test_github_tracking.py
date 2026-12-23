@@ -50,6 +50,16 @@ PARKED_HAR_4 = (
     "procedure_009 has no record, and no record or test was found for the fixed v4 batch comparison of procedure_008. "
     + SPEC_086_REOPEN,
 )
+# S080-D8 item 4: the end state (S080-D7, case B), the sentence of its rule 4 and the reopen conditions of S080-D26
+PARKED_SPEC_080 = (
+    "SPEC-080 (#1519): cycle 2 ended before any session. T021 is blocked on the Codex cap (case B): the T023 reserve of "
+    "USD 10.23 is above the ceiling of USD 9.00. T022 and T023 are not run; T012 has nothing recorded; T013 and T015 are "
+    "not run; T018: held-out leakage check not possible: no set. This is not a result about the skill, and cycle 2 has no "
+    "measurement. The default build packages an unreleased harness skill; no build of develop is published until the owner "
+    "decides. Reopen only when (1) a recorded price reading lowers p_first and R, which needs the owner's dated record of "
+    "30-minute cache writes (S080-D25), and then the conditions of S080-D23 and S080-D24 hold; or (2) the owner raises the "
+    "Codex cap by a dated record, which also needs the owner's decision on a driver re-freeze. Every frozen hash stays "
+    "unchanged unless the owner decides a re-freeze.")
 OWNER_DECISION_R6 = ([f"SPEC-029/T00{n}" for n in range(1, 10)]
                      + ["SPEC-031/T008", "SPEC-033/T002", "SPEC-033/T003",
                         "SPEC-033/T004", "SPEC-033/T006", "SPEC-033/T008"])
@@ -188,8 +198,8 @@ class TrackingTests(unittest.TestCase):
         self.assertIn(M4_5, config["closed_milestones"])  # closed again 2026-12-10 after #425
         pinned = set(overrides) - moved - {RESCUED_T008}
         # 98, plus the ticked tasks of the HAR.4 specs parked in Deferred: SPEC-082 12, SPEC-083 7, SPEC-084 4,
-        # SPEC-085 12 and SPEC-086 18
-        self.assertEqual(98 + 12 + 7 + 4 + 12 + 18, len(pinned))
+        # SPEC-085 12 and SPEC-086 18; and of the HAR.3 specs parked there: SPEC-050 11 and SPEC-080 16
+        self.assertEqual(98 + 12 + 7 + 4 + 12 + 18 + 11 + 16, len(pinned))
         for key in pinned:
             self.assertEqual("closed", by_key[key]["state"])
             self.assertIn(overrides[key], config["closed_milestones"])
@@ -335,6 +345,55 @@ class TrackingTests(unittest.TestCase):
                 self.assertEqual(1, status.count(text))
         record = " ".join((ROOT / SPEC_086_DECISIONS).read_text(encoding="utf-8").split())
         self.assertEqual(1, record.count(SPEC_086_REOPEN))
+
+    def test_har3_closes_with_its_actual_scope(self):
+        # Closure order, Step 5; S050-carry and S080-D8: whole-spec moves, the ticked tasks pinned to HAR.3, nothing ticked.
+        config, desired = source_inventory()
+        by_key = {item["key"]: item for item in desired}
+        self.assertIn(HAR_3, config["closed_milestones"])
+        # A closed milestone holds no open item, and SPEC-067 is the only parent that closes in it.
+        in_har3 = [item for item in desired if item["milestone"] == HAR_3]
+        self.assertEqual([], [item["key"] for item in in_har3 if item["state"] == "open"])
+        self.assertEqual(["SPEC-067"], [item["key"] for item in in_har3 if item["kind"] == "spec"])
+        description = config["milestones"][HAR_3]
+        index = (ROOT / "docs/development/SPEC_MILESTONE_INDEX.md").read_text(encoding="utf-8")
+        for text in ("delegated tracking closure, not approval", "nothing qualified, promoted or activated",
+                     "the target was not met on any host and the skill is not released", "cycle 2 has no measurement"):
+            self.assertIn(text, description)
+        for folder in ("050-braid-harness-adaptation", "080-harness-skill-every-host"):
+            spec_id = f"SPEC-{folder[:3]}"
+            self.assertEqual({"milestone": DEFERRED, "state": "open"}, config["specs"][folder])
+            boxes = re.findall(r"^- \[([ x])\] (T\d{3})\b", (ROOT / "specs" / folder / "tasks.md").read_text(encoding="utf-8"),
+                               re.MULTILINE)
+            ticked = {f"{spec_id}/{task}" for box, task in boxes if box == "x"}
+            unticked = [task for box, task in boxes if box == " "]
+            self.assertEqual({key: HAR_3 for key in ticked}, {key: name for key, name in config["task_milestone_overrides"].items()
+                                                              if key.startswith(f"{spec_id}/")})
+            for task in unticked:
+                with self.subTest(key=f"{spec_id}/{task}"):
+                    item = by_key[f"{spec_id}/{task}"]
+                    self.assertEqual((DEFERRED, "open"), (item["milestone"], item["state"]))
+            self.assertRegex(description, rf"{spec_id}[^:]*: {len(ticked)} tasks closed")
+            self.assertIn(f"{len(unticked)} moved to Deferred and not done ({', '.join(unticked)})", description)
+            with self.subTest(index=spec_id):
+                rows = [line for line in index.splitlines() if f"(../../specs/{folder}/spec.md)" in line]
+                self.assertEqual(1, len(rows))
+                self.assertTrue(rows[0].endswith("| [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |"), rows[0])
+        self.assertIn("SPEC-050", config["project_review_pending"])
+
+    def test_parked_har3_texts_are_the_same_in_every_public_place(self):
+        config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
+        status = (ROOT / "docs/STATUS.md").read_text(encoding="utf-8")
+        quote = (ROOT / "specs/050-braid-harness-adaptation/evidence/delegated-decisions-20261222.md").read_text(encoding="utf-8")
+        quote = quote[quote.index("> SPEC-050 T012 (portfolio validation)"):].split("\n\n")[0]
+        for text in (" ".join(line.removeprefix("> ") for line in quote.splitlines()), PARKED_SPEC_080):
+            with self.subTest(text[:8]):
+                self.assertEqual(1, config["milestones"][DEFERRED].count(text))
+                self.assertEqual(1, status.count(text))
+        stop = json.loads((ROOT / "specs/080-harness-skill-every-host/evidence/t021-stop-20261223.json").read_text(encoding="utf-8"))
+        self.assertIn(stop["statement"], PARKED_SPEC_080.replace("The default", "the default"))
+        for text in (stop["state"], stop["taskStates"]["T018"]["state"], f"case {stop['case']}"):
+            self.assertIn(text, PARKED_SPEC_080)
 
     def test_ticked_tasks_with_open_issues_resolve_to_closed(self):
         # Regression guard: the ticked boxes in tasks.md already gave this state before step 0.
