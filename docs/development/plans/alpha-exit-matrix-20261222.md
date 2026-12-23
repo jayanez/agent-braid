@@ -16,6 +16,7 @@ Decided by the tech lead agent under the owner's delegation of 2026-12-22.
 - Method: the second agent asked for an amendment on all 16 decisions. Its conservative text replaces the first decision
   wherever they differ. Where the owner's instruction or an approved reading settles a point, that reading applies and is
   named.
+- **Addition by the transcription:** the narrowing of (b) in AXM-11, confirmed on 2026-12-23 with a dated line in the decision.
 - Citations of the form `path:line` are at commit `ba7588d4`. GitHub facts were read on 2026-12-22, read-only.
 
 ## 1. Freeze
@@ -165,7 +166,8 @@ The package must not change a badge, classifier, version, published `softwareMat
 repository description; edit `GOVERNANCE.md`, `ARCHITECTURE.md`, `docs/adr` or `schemas`; touch a path hashed or pinned by
 SPEC-065 before 2027-01-14T14:51:03Z; contain private corpus content, secrets, account names or e-mail addresses; set
 `executionAuthorization` true; or present a model review or a simulated observation as human. The JSON value
-`"softwareMaturity": "beta"` appears in exactly one file, the draft record. A screen for private content, secrets, account
+`"softwareMaturity": "beta"` appears in exactly one JSON file, the draft record; of the other files, only this matrix and the
+evaluation record may name it, in prose. A screen for private content, secrets, account
 names and e-mail addresses is run, and its command and result are recorded, before the pull request opens.
 
 Publishing alpha.10 is a separate act with its own rule (reading 3 of the delegation record and the [SPEC-080 delegated
@@ -197,7 +199,7 @@ means that an agent can declare the row for the founder.
 |---|---|---|---|---|
 | AXM-01 | Release record | 6 of 6 items, 0 validator failures | agent drafts, founder approves | no open milestone |
 | AXM-02 | Honest public state | 0 open contradictions, audit green | agent; owner for two GitHub texts and for items under decision 11 | partly HAR; rest BL.6, Host parity, M4.9, S1.5, VIS.1 |
-| AXM-03 | One confirmed preregistered target | at least 1 capability, its own target | agent, inside the delegation | HAR.3 (SPEC-080) |
+| AXM-03 | One confirmed preregistered target | at least 1 capability, its own target | agent for T023 only; the run at the candidate needs a new owner authorization | HAR.3 (SPEC-080) for T023 only; the run at the candidate is covered by no milestone |
 | AXM-04 | Request validity per host | SPEC-069 D4 and D9, every supported host | owner definition, then agent | Host parity #39 (SPEC-089) |
 | AXM-05 | False-safe answers | 0 on the frozen corpus | agent | no open milestone |
 | AXM-06 | Security | 0 open confirmed defects in packaged files, 1 review | agent, founder accepts | not HAR |
@@ -274,11 +276,15 @@ means that an agent can declare the row for the founder.
 - **Evidence.** The freeze record with hashes, the run files, the verdict record, and proof that every artifact hashed at the
   T022 freeze is byte-identical in the candidate. Without that identity the row is not evaluable, and a new preregistered run
   on a new set is needed.
-- **Who can satisfy it.** An agent, inside the delegation. T021 and T023 start under the checkable conditions that replace
-  the per-batch yes lines (reading 2). Caps: 120 OpenCode, 60 Claude Code and 60 Codex development sessions, and at most EUR
+- **Who can satisfy it.** Nobody under this delegation. An agent runs T021 and T023 under the checkable conditions that replace
+  the per-batch yes lines (reading 2), but that result cannot meet this row (see Coverage). The run at the candidate needs a
+  new owner authorization. Caps for T021 and T023: 120 OpenCode, 60 Claude Code and 60 Codex development sessions, and at most EUR
   10 of Codex spend for T021 and T023 together, with the T023 need reserved before T021 starts (section 3 of the delegation
   record).
-- **Coverage.** HAR.3, SPEC-080 T019 to T023. SPEC-089 (Host parity #39) has no measurement design.
+- **Coverage.** HAR.3, SPEC-080 T019 to T023, for the measurement only. AXM-06(a) puts two inputs of the CLI source digest into
+  every candidate, so a T023 result cannot meet the byte-identity rule of this row. The row needs a new preregistered run on a
+  new set at the candidate, which no open milestone covers and the delegation does not authorize. SPEC-089 (Host parity #39)
+  has no measurement design.
 - **Why this threshold.** The number is the spec's own and was fixed before the data, so it is not set from what passes. One
   capability is the minimum at which the label rests on a confirmed result.
 - **How a pass is worded.** With the spec's limit, a descriptive result on one model per host and one machine
@@ -544,13 +550,16 @@ means that an agent can declare the row for the founder.
 - **If the harness skill does not ship.** (a) is not evaluable and the row is not met.
 - **Alternatives discarded.** The three-case Loom comparison (another product, not D6). An agent playing the observer (barred
   by the delegation). N of 5 external users (no such group exists).
-- **Risk.** The row depends on T023 and on the alpha.10 publication, which also needs the SPEC-079 T009 review and T010
-  converge record, owner acts (gate P-079, S080-D6 item 2). A pass without them publishes nothing and leaves (a) not evaluable. **Undo.** None for a criterion.
+- **Risk.** The row depends on T023 and on the alpha.10 publication, which also needs SPEC-079 T009 and T010, owner acts (gate
+  P-079, S080-D6 item 2). That gate cannot hold under the delegation, so a pass publishes nothing and leaves (a) not
+  evaluable. **Undo.** None for a criterion.
   **Review if** the
   founder records another D6 definition.
 - **What the second agent changed.** Both D6 records are cited, the finding rule is marked as proposed, and roles are
   disclosed. The transcription narrowed (b), because section 6 of the delegation record leaves the Luna review with the
   owner.
+- Narrowing of (b) confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23, under the owner's delegation of
+  2026-12-22. Not an owner approval. A second agent checked it the same day and it stands.
 
 ### AXM-12: safe defaults
 
@@ -680,6 +689,7 @@ number is under `specs/`.
     `080-harness-skill-every-host/spec.md:302` name REQ-008. `080-harness-skill-every-host/spec.md:399-401` names REQ-011.
 31. **SPEC-080 validation plan.** `080-harness-skill-every-host/validation-plan.md:9-18` ends at procedure_010 and
     `080-harness-skill-every-host/assurance.json:306` at SC-010. SC-011 is at `080-harness-skill-every-host/spec.md:264`.
+    Resolved by the pull request that adds this file (procedure_011 and SC-011 added); the evaluation cites its merge commit.
 32. **OD-31.** `082-harness-task-qa-infra-controls/spec.md:470-479` against the older rule in
     `082-harness-task-qa-infra-controls/plan.md:103-107` and `083-capability-regression-evals/tasks.md:93`.
 33. **SPEC-083 stopped runs.** `083-capability-regression-evals/spec.md:190-193` says inconclusive or invalid.
@@ -714,6 +724,9 @@ number is under `specs/`.
 45. **SPEC-083 T008.** #1571 is open. `083-capability-regression-evals/tasks.md:79-80` records "Not done by owner decision".
 46. **Release condition of the SPEC-079 tool change.** `docs/tooling/NATIVE_PLUGINS.md:615-616` gives one condition, the
     recorded v4 result. `079-kind-choice-tool-fix/tasks.md:31` also requires a passing real-session shadow check.
+47. **HAR.3 spend.** TRACK:27 (and the GitHub description of milestone 23), `docs/tooling/HARNESSING.md:19-20` and
+    `ROADMAP.md:644` say EUR 0 extra spend. The delegation record (section 3 and reading 2) and S080-D2 allow up to EUR 10 of
+    Codex spend for SPEC-080 T021 and T023.
 
 ### 4.2 Not on the list
 
@@ -726,15 +739,14 @@ and adds them to the addendum.
 - A reference to an old issuance in the SPEC-050 Luna packet.
 - Whether the retention text of the SPEC-050 capability report conflicts with the 30 days of D4.
 - Whether the quota field asked for in SPEC-084 landed completely with #1981.
-- Whether the HAR.3 milestone description conflicts with the Codex spend that the delegation allows.
 - What `scripts/` validation does with item 35; the refusal was not run.
 
 **Checked and not a contradiction.**
 
 - No commit holds a passing T005 or T006 record of SPEC-084: `git log --all` over `evidence/t005-cost.json` (d1e1658c, 5d759473,
   08faad34, 4af1f700) and `evidence/t006-network.json` (d1e1658c) shows status `planned` in every version.
-- EUR 0, per-batch yes lines and the typed terminal line for SPEC-080 T021 and T023: replaced by section 3 and readings 2 and
-  4 of the delegation record.
+- EUR 0, per-batch yes lines and the typed terminal line for SPEC-080 T021 and T023: replaced by sections 3 and 4 and
+  reading 2 of the delegation record. The public texts that still say EUR 0 for HAR.3 are item 47 of 4.1.
 - SPEC-065 file lists: reconciled by the later packet of 2026-12-22.
 - SPEC-083 T009 descriptive and T010 closure: a consequence of the design.
 - SPEC-085 T001 kept alpha.10 for the SPEC-080 skill only
@@ -825,7 +837,7 @@ and an evaluation must collect its own evidence on the candidate.
 | Row | Known on 2026-12-22 |
 |---|---|
 | AXM-01 | No plugin release from alpha.2 to alpha.9 has a release-validation record. The four existing records are all `pending`. |
-| AXM-02 | The push-triggered tracking audit fails on `ba7588d4`. Section 4.1 has 46 items. |
+| AXM-02 | The push-triggered tracking audit fails on `ba7588d4`. Section 4.1 has 47 items; the pull request that adds this file resolves item 31. |
 | AXM-03 | SPEC-080 cycle 1 missed on every host. Cycle 2 has run no session. |
 | AXM-04 | D4 was missed in alpha.8 (`specs/069-aim-request-authoring/release-acceptance-alpha8.md:78`). SPEC-089 T001 is open and the spec has no measurement design. In the alpha.9 smoke test OpenCode's first `aim` request was refused (`specs/066-system-one-shadow/release-acceptance-alpha9.md:66-73`). |
 | AXM-05 | No combined corpus or command exists. The two partial benchmarks were read and not run. |

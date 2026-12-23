@@ -283,7 +283,7 @@ Opus 5.6). The authority is the
 [delegation record](../../docs/development/plans/har-owner-delegation-20261222.md), sections 3
 and 5; the decisions, their reasons and what the second agent changed are in
 [delegated-decisions-20261222.md](evidence/delegated-decisions-20261222.md) (S080-D1 to
-S080-D15). This is not an approval, a review or an answer of the owner. The amendment is written
+S080-D19). This is not an approval, a review or an answer of the owner. The amendment is written
 before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are unchanged.
 `executionAuthorization` stays `false`.
 
@@ -302,7 +302,8 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
   the results commit.
 - **Confirmation (S080-D2).** Three complete passing batches, one per host, on one unchanged
   (skill SHA-256, CLI source digest) pair count as the one confirmation iteration of T021. A
-  batch whose ledger exit is not 0 is not a passing batch (S080-D12). Any
+  batch whose ledger exit is not 0, or whose record has a cleanup-failed marker, is not a passing
+  batch (S080-D12, S080-D17). Any
   change to the pair sends every host back.
 - **Spend (S080-D2).** The EUR 0 extra-cash rule is lifted for Codex spend in T021 and T023 only,
   up to EUR 10 in total, inside a USD ceiling set from a recorded exchange-rate reading. The
@@ -315,21 +316,28 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
   nothing is recorded for T012; that includes a cap reached after a declared limit voided or left
   incomplete a batch of that host, or after an instrument fault (S080-D12). A driver or scorer defect found after the T020 freeze is a
   recorded stop and is not fixed inside T021.
-- **End states (S080-D7, S080-D8).** Every stop of cycle 2 has one pre-declared row (cases A to K)
+- **End states (S080-D7, S080-D8).** Every stop of cycle 2 has one pre-declared row (cases A to K, and rule 11 of S080-D7)
   that says which tasks are ticked and with what state. A task that did not run, or that stopped
   for money, a provider limit, a defect or a block, stays unticked. One exception: a T023 that
   ends in case G (a probe finding, or a measured run that started and does not meet S1 to S5) is
   ticked with its class, negative or inconclusive. Nothing moves when the stop happens.
-  If any task is unticked when HAR.3 closes, the whole spec moves to Deferred and its ticked tasks are pinned to HAR.3. A stop that does not match exactly one row keeps HAR.3 open, and so does a delegation record that
+  If any task is unticked when HAR.3 closes, the whole spec moves to Deferred and its ticked tasks are pinned to HAR.3. A stop that does not match exactly one row (rule 11 counts as one) keeps HAR.3 open, and so does a delegation record that
   changed on `develop` (S080-D13).
 - **Held-out author (S080-D4).** The brief is frozen by hash before the first T021 session, the
   slots are picked by a published hash rule, acceptance is mechanical, and an overlap between the
-  brief and the skill or the earlier sets blocks T022 instead of prompting a rewording.
+  brief and the skill or the earlier sets blocks T022 instead of prompting a rewording. An
+  accepted set is replaced only through a recorded discard for a listed cause, before the second
+  author session opens (S080-D19).
 - **Rejected words (S080-D10).** A prompt of the new held-out set or of the development set that
   contains `harness` or the name of a read command as a word, in any letter case and joined or
   separated, is rejected with class `names-command` after a fixed Unicode normalization. The brief
   states the words. This makes both sets less natural than cycle 1; the verdict record says so.
 - **Release rule (S080-D5).** For cycle 2, "REQ-008" in REQ-010 and OD-7 is read as "REQ-011".
+  S4 (the evidence of REQ-002 to REQ-007 holds for the frozen skill and the confirmed T002 findings
+  are fixed) is a start condition: it is checked and recorded in `evidence/t022.json` before the
+  probe authorization exists; if it does not hold, no probe starts, the set stays unspent and T023
+  is "blocked (S4)" (case J). The check is made by hand; the launcher verifies only its
+  record in `evidence/t022.json` and refuses with `release-condition-missing` without it.
   T012 is "ship in alpha.10" only when conditions S1 to S5 hold; every other end of
   T023 in case G is "not shipped", with no partial ship per host. Once a host session of the probe
   has started, any driver exit other than 0 and any uncaught exception end T023 with no measured run and spend the
@@ -340,17 +348,18 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
   crash) is "inconclusive (instrument)" and does not ship, also when its files are complete
   (S080-D12). For the exact
   measured candidate that meets the rule, the delegation record (section 5, item 3) gives the advance acceptance that
-  REQ-010 asks for and authorizes the alpha.10 tag, pre-release and `plugin-dist` push.
+  REQ-010 asks for and authorizes the alpha.10 tag, pre-release and `plugin-dist` push, if the
+  publication checks below hold; gate P-079 cannot hold under this delegation.
 - **Publication (S080-D5).** T015 follows the checklist in the decision record. A "before the tag"
   step without its own evidence for alpha.10 blocks publication; T015 is ticked "published" only
   when every step has it.
-- **Publication gate P-079 (S080-D6).** The gate has two stages, and S080-D6 item 2 holds their only
-  full text and the condition under which it applies. Stage 1, before the tag: the SPEC-079 T009
-  review, the passing REQ-012 shadow report, the T010 converge record and the release notes entry.
-  Stage 2, after publication: the release record entry (SPEC-079 REQ-005) and T010 ticked. Note of
-  2026-12-22: this gate replaces the first text of this amendment, which required the candidate to
-  exclude the SPEC-079 tool change. While stage 1 does not hold the outcome is the same: nothing is
-  published, and T015 is "blocked on SPEC-079 T009 and the T010 converge record (owner acts)".
+- **Publication gate P-079 (S080-D6).** S080-D6 item 2 holds the only full text. alpha.10 is
+  published only with SPEC-079 T009 and T010 ticked, the T009 review record, a passing SPEC-079
+  REQ-012 shadow report and the release record entry (SPEC-079 REQ-005). T010 includes the release
+  itself, so the gate cannot hold under this delegation: nothing is published, a pass ends in case
+  H, and T015 is "blocked on SPEC-079 T009 and T010 (owner acts)". Note of 2026-12-22: this gate
+  replaces the first text of this amendment, which required the candidate to exclude the SPEC-079
+  tool change; the outcome is the same.
 - **Candidate bytes (S080-D6).** The CLI source digest covers every source that the default build
   packages except the skill, which has its own SHA-256. The version is set to alpha.10 before the
   first T021 authorization, so that the release changes no digest input. The release build must
@@ -495,7 +504,9 @@ amendment (REQ-011, SC-011) the release decision takes the T023 measured run, no
 its held-out input; a miss there is also a negative result. If cycle 2 stops before a measured
 run (S080-D7), procedure_011 has no obtained evidence: verification of SC-011 is then not
 complete, and the stop record is the recorded end state (negative, inconclusive, blocked or
-moved to Deferred). A "not shipped" record with the class "inconclusive" (S080-D5; S080-D7 case G)
+moved to Deferred). A "not shipped" record that does not rest on a measured run (S080-D7 case D, or a
+probe end in case G) completes verification of REQ-010 only; SC-011 then has no obtained evidence
+and its verification is not complete, whatever the class. A "not shipped" record with the class "inconclusive" (S080-D5; S080-D7 case G)
 is not a negative result about the skill and does not complete verification of SC-011; the T012
 record and the verdict record state the class.
 

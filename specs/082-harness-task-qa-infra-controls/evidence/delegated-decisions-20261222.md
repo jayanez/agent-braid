@@ -15,6 +15,10 @@ the owner, the founder or any person. This record runs nothing, ticks no task an
 `executionAuthorization` stays false. Where the two agents differed, the more conservative option is
 the one written here, as the delegation requires.
 
+Additions by the transcription: the correction of the supplementary Codex pass in S082-D2
+("Correction found at transcription") and the reading of condition (d) in S08x-D4 ("Transcription
+note"). Both were confirmed on 2026-12-23, with a dated line in the decision.
+
 Paths are relative to this spec folder unless they start with `docs/`, `schemas/`, `agent_braid/`,
 `tests/` or `specs/`. Line numbers were checked on 2026-12-22.
 
@@ -152,6 +156,9 @@ the other 14 describe statements that were later rebuilt and were moved, unedite
 is not rerun on the rebuilt tasks. The applied text of (b) is therefore: "supplementary pass run on
 27 of 27 tasks; 13 records live, 14 superseded by rebuilt statements; not rerun; not required by
 REQ-008". The effect is the same: no session is spent.
+
+Confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23; counts re-read in the
+tree: 13 live, 14 superseded, `notRun` empty. A second agent checked it the same day and it stands.
 
 **Reason.** REQ-008 names the owner as the one who settles disagreements and refuses a model review
 labelled human, and the delegation does not let a simulation count as a human review. In the public
@@ -365,6 +372,10 @@ literally it would count the T009 and T010 QA runs, which T016 requires to exist
 that the outcome meant is a trial outcome, the sense in which REQ-004 and REQ-009 use the word
 (`spec.md:98-100`, `:167`, `:530`).
 
+Confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23. A QA run of a
+reference or exploit solution is not a trial outcome; any candidate trial outcome of an affected
+task makes (d) false. A second agent checked it the same day and it stands.
+
 ## S08x-D8: record contradictions and stale issues
 
 **Question.** How are the remaining record contradictions and stale issues of SPEC-082 and SPEC-083
@@ -470,8 +481,8 @@ stand.
    - #1563: the T009 pre-seal sheet is a proposal; the subset-reporting gap; the REQ-011 wording
      conflict; reopen when SPEC-084 T007 is unblocked, or when a laboratory bridge is admitted after
      2027-01-14 with a new SPEC-065 qualification.
-6. #1555, #1556 and #1557, whose tasks are ticked, close through the scoped apply with the comments of
-   item 1 of S08x-D8.
+6. #1555, #1556 and #1557, whose tasks are ticked, close through the scoped apply of #37 in step 0 of the closure
+   order. The comments of item 1 of S08x-D8 are posted before that apply.
 7. The dated lines in `tasks.md` say "moved to Deferred with its issue #`<n>` open".
 
 T016 is not ticked to avoid the move. The HAR.4 description names both specs as moved, with each open

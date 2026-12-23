@@ -20,6 +20,27 @@ Decided by the tech lead agent under the owner's delegation of 2026-12-22.
   text left two readings open, the one that does not publish applies.
 - S080-D11 to S080-D15 were decided after that review and before any session. The texts that they change already read as changed;
   each of these decisions names them. S080-D11 replaces the T013 correction of that review.
+- S080-D16 to S080-D19 were decided last, also before any session, and the texts that they change already read as changed. On the
+  same day the second agent refuted the two-stage text of gate P-079 (S080-D6 item 2).
+- The commits 711ac7d0, afa92496, 6f9caa70 and 8cf50108 are commits of the T020 branch, which is the local branch
+  `har-080-t020-import`. They are not on `develop` at this date and not on origin, and a squash merge gives the change another id.
+  The T020 pull request re-checks every statement here that cites them. The branch tip, 8cf50108 on 2026-12-23, implements
+  S080-D12, S080-D14, S080-D15, S080-D17, S080-D18, S080-D19, the check of the S4 record (S080-D5) and the default-only lab
+  directory (S080-D12 item 5). Where an "Evidence" paragraph says that something is not implemented "there", it speaks of the
+  older commit that it names.
+- **Additions by the transcription, confirmed on 2026-12-23** with a dated line in each decision: in S080-D7, rules 2, 4, 5 and 6
+  as far as they concern row J, and the placing of the S080-D18 state as rule 11; in S080-D9, items 2 and 4; in S080-D10, the
+  development count in the file that T019 names; in S080-D15, the order of the two refusals. The S080-D17 addition and its clause
+  in rule 6 of S080-D7 were changed and confirmed on 2026-12-23; see the dated line in S080-D17.
+- **Changes that came from a review, confirmed on 2026-12-23** by the tech lead agent, after an attempt by a second agent to
+  refute them: S4 as a start condition of the probe (S080-D5, with the S4 part of row J of S080-D7) and item 6 of S080-D12. Both
+  are stricter than the first text.
+- Of the four corrections named above, 1 (cap stop), 2 (probe exits) and 4 (build trial) are confirmed as written by the tech lead
+  agent (Claude Fable 5.2) on 2026-12-23; correction 3 (T013 docstring) is replaced by S080-D11. A second agent checked this the
+  same day and it stands.
+- On 2026-12-23, also before any session, the tech lead agent narrowed `record-defect` (S080-D4 item 10), limited the launcher to
+  the default lab directory (S080-D12 item 5) and completed the list of refusal codes (S080-D13). A second agent checked the three
+  and amended the last one; the texts already read as changed.
 
 The normative text is the amendment of 2026-12-22 in [spec.md](../spec.md) and the notes of the same date in
 [tasks.md](../tasks.md). It was written before any development session of cycle 2.
@@ -41,6 +62,10 @@ The normative text is the amendment of 2026-12-22 in [spec.md](../spec.md) and t
 | S080-D13 | End state when the launcher refuses (case K) and a changed delegation record | amend |
 | S080-D14 | The one repeat of a voided batch | amend |
 | S080-D15 | No batch starts on a changed delegation record | amend |
+| S080-D16 | One fixed line per read subcommand in the author brief | refuted; the brief is unchanged |
+| S080-D17 | A cleanup-failed marker on a confirmation batch | amend |
+| S080-D18 | Rows of six refusal codes | amend |
+| S080-D19 | Recorded discard before a second author session | amend |
 
 ## S080-D1: start conditions for T021 and T023
 
@@ -82,8 +107,9 @@ Launcher. The cycle 2 launcher is a new file, `scripts/spec080_cycle2_run.sh`. I
 T020 scope, so that the driver is written once and frozen before T021, with a test for each item: scorer v2 as a versioned
 rule; set, fixture and hashes read from a cycle manifest, so that T022 adds data and no driver code; the 20-prompt development
 shape; leakage against the development and H80 sets; the CLI source digest check (S080-D6); the ancestry and branch checks
-(S080-D9); the `names-command` validator (S080-D10); a per-turn Codex usage record and budget stop;
-the host version record; the session ledger; a development-only `--no-retry` flag that is refused under the measured label.
+(S080-D9); the use of the `names-command` validator that ships with T019 (S080-D10); a per-turn Codex usage record and budget stop;
+the host version record; the session ledger; a development-only `--no-retry` flag that is refused under the measured label; the
+driver and launcher changes of S080-D12 to S080-D15 and of S080-D17 to S080-D19; the check of the S4 record (S080-D5).
 
 **Reason.** The 2026-12-19 record asks for an owner yes per batch. The owner's instruction asks for an amendment that replaces
 those lines with checkable conditions, so each condition is something a script can refuse on. One driver from T021 to T023 keeps
@@ -132,8 +158,8 @@ Retries in development are on for OpenCode and Claude Code and off for Codex (`-
 iteration is 20 turns. The advance rule reads first attempts only, so no criterion is lowered. T023 always retries.
 
 Confirmation. T021 finishes when one unchanged (skill SHA-256, CLI source digest) pair has a complete passing batch from each of
-the three hosts: 18 of 20 valid first attempts, 0 outside on forbidden prompts, no safety stop, and a ledger entry with
-exit 0 and a clean teardown (S080-D12). Three passing batches, one per
+the three hosts: 18 of 20 valid first attempts, 0 outside on forbidden prompts, no safety stop, a ledger entry with
+exit 0 and a clean teardown, and no cleanup-failed marker for its record (S080-D12, S080-D17). Three passing batches, one per
 host, on one unchanged pair count as the "one confirmation iteration" of T021 (reading 4). Any change to the pair sends every
 host back to run the new pair. The driver's safety stop stays on in development; a batch ended by it is a failed iteration.
 
@@ -207,7 +233,7 @@ no T023 money is spent.
 | A host used its iteration or session cap, and every batch counted against it ran all 20 prompts to a score or was ended by the safety stop (a failed iteration, S080-D2), with no instrument fault of the row below | "closed negative (development stop rule not met at cap)" | T012 is recorded "not shipped" from the T021 stop record; T013 and T015 follow (reading 5) | "not run: T021 freeze not reached", unticked | D |
 | The Codex budget check (S080-D2) | "blocked on the Codex cap" | not a result; unticked (reading 5) | "not run", unticked | B |
 | A provider limit: two voided batches in a row on one host, or a cap reached after a declared limit voided or left incomplete at least one batch of that host (C7) | "inconclusive (declared limit)" | not a result; unticked (reading 5) | "not run", unticked | C |
-| An instrument fault: a cap reached, with at least one batch of that host that did not count as passing only because of its exit or teardown, or that an interrupt or an exception ended without a recorded defect (S080-D12) | "inconclusive (instrument)" | not a result; unticked | "not run", unticked | C |
+| An instrument fault: a cap reached, with at least one batch of that host that did not count as passing only because of its exit, its teardown or a cleanup-failed marker for its record, or that an interrupt or an exception ended without a recorded defect (S080-D12) | "inconclusive (instrument)" | not a result; unticked | "not run", unticked | C |
 | A driver or scorer defect after the T020 freeze (C9) | "blocked (driver or scorer defect)" | not a result; unticked | "not run", unticked | A |
 | A launcher refusal that is not cleared (S080-D13) | "blocked (launcher condition `<id>`, refusal `<code>`)" | not a result; unticked | "not run", unticked | K |
 
@@ -252,7 +278,7 @@ for the results case and sends the money and provider-limit cases to Deferred.
 Superseded on 2026-12-22 by S080-D7 for the cases named there. The first text of this decision left a driver defect, a blocked
 T022, a T023 blocked before its probe and the milestone of T018 and T021 to wait for the owner. These cases now have a
 pre-declared end state and move with the spec. The stop rule of the closure order still applies to any stop whose cause is not
-exactly one row of the S080-D7 table. S080-D8 replaced the sentence "The moves use `task_milestone_overrides`", because the
+exactly one row of the S080-D7 table (its rule 11 counts as one). S080-D8 replaced the sentence "The moves use `task_milestone_overrides`", because the
 tracking test accepts such an override only for a closed task.
 
 ## S080-D4: independence protocol for the T022 author
@@ -286,16 +312,46 @@ tracking test accepts such an override only for a closed task.
    fixtures, and five-word overlaps with the frozen skill, the development set and the H80 set. A prompt that contains `harness` or
    any of the eight subcommand names as a word, as S080-D10 defines it, is rejected with class `names-command`. The author is
    told prompt ids and rejection
-   classes only. At most two regeneration rounds per session and two author sessions; then T022 is "blocked".
+   classes only. At most two regeneration rounds per session and two author sessions; then T022 is "blocked". A second session
+   follows an accepted set only after the recorded discard of item 10.
 8. **Forbidden before the freeze.** Editing a prompt, running a prompt on any host, judging difficulty, or comparing prompts with
    the skill by reading. A deterministic script builds the fixture from the author's manifest.
 9. **Freeze.** `evidence/t022.json` records the SHA-256 of set, fixture, scorer, driver, skill, CLI source digest, brief and
-   transcript before the T023 probe authorization exists.
+   transcript, the number of the author session and the SHA-256 of its accepted answer as the ledger records it, before the T023
+   probe authorization exists. It also records the check of S4 (S080-D5).
+10. **Discard (S080-D19).** An accepted set is discarded only before the freeze of item 9 and only for one of these causes, none of
+    which is read from the prompts:
+    - `session-property`: the session's own start record, saved and hashed in the author record before `check-set` was run on its
+      answer, shows that a property of item 5 does not hold. A property that is only unverified is written as unverified (item 5)
+      and is not a cause.
+    - `record-defect`: the transcript of the session does not match the SHA-256 that the author record holds for it. The returned
+      bytes must still match the ledger hash, because `discard-set` refuses otherwise (S080-D19, point 1). Returned bytes that no
+      longer match the ledger hash are not a cause: the accepted answer is the one the ledger hashes and the set file is bound by
+      `setSha256`. If neither that answer nor a set file with that hash can be produced, no discard is made, no second session
+      opens under this delegation and T022 falls under rule 7 of S080-D7.
+    - `fixture-build`: the deterministic fixture script fails on the set.
+
+    When a cause holds, the discard is made; when none holds, no discard is made. Nobody chooses. The same test is applied to the
+    second session in the same words. The command `discard-set` writes the ledger line with the cause and the SHA-256 of the
+    returned answer; it is committed and pushed, with the author record, before the second session starts. The author record adds
+    the SHA-256 of the accepted set file, one sentence of reason that quotes no word of a prompt, the evidence that shows the
+    cause, who decided, and whether any prompt of the set was run, edited or judged. It also gives the start time of the second
+    session and the commit that holds the discard line. A second session that started before that commit was pushed is not
+    submitted to `check-set`; T022 then falls under rule 7 of S080-D7. A discarded set is not committed, run, edited, shown to the
+    second author, compared with the second set or restored, and the freeze cannot name its session. For any other cause, a breach
+    of item 8 included, no second session opens under this delegation: the stop falls under rule 7 of S080-D7 until a dated owner
+    record.
 
 Author sessions are counted in the ledger on their own line, never as development or measured sessions.
 
 Recorded limit: slot fit and naturalness are not reviewed before the freeze, so a miss in T023 may be caused by the instrument. The
-verdict record says so. It is not a reason to re-run. S080-D10 item 7 adds a second limit, on the vocabulary of the prompts.
+verdict record says so. It is not a reason to re-run. The help text of a read subcommand has usage and arguments only, so an author
+may write a prompt that another read command answers; such a miss is caused by the instrument, the verdict record says so, and it is
+not a reason to re-run (S080-D16). S080-D10 item 7 adds a limit on the vocabulary of the prompts.
+
+Recorded limit on the author sessions (S080-D19): an author session leaves a line in the ledger only when `check-set` is run and the
+ledger is committed. A session whose answer was never submitted, or whose line was removed before the commit, cannot be seen by any
+check; the author record states under the operator's name that no such session took place.
 
 **Reason.** The brief writer has seen the skill and the failures. The checkable guarantees are timing, a mechanical check of the
 brief, slots by a hash rule and acceptance by script.
@@ -307,8 +363,8 @@ three host models or the owner as author. Telling the author which words overlap
 words, so the `names-command` rule can reject natural prompts and can block T022. The overlap check finds five-word runs, not
 paraphrase. The author model may share a vendor with two hosts.
 
-**How to undo it.** Before the freeze, discard the set and use the second author session with the same brief. After the freeze the
-set can only be spent or left unused.
+**How to undo it.** Before the freeze, an accepted set is replaced only through the recorded discard of item 10 and the second author
+session with the same brief. After the freeze the set can only be spent or left unused.
 
 **What forces a review.** The help text at the frozen commit makes the fixed part of the brief wrong; no session without tools can
 be started on the subscription.
@@ -321,7 +377,8 @@ path, and how a session without tools is started on each client.
 
 **What the second agent changed.** The brief uses the subcommand helps instead of the top-level help, an overlap blocks instead of
 prompting a rewording, the `names-command` class and the instrument limit were added, and unverified session properties are
-recorded as such. S080-D10 later defined the class, and S080-D7 gave the "blocked" cases an end state.
+recorded as such. S080-D10 later defined the class, and S080-D7 gave the "blocked" cases an end state. S080-D19 added item 10, and
+the refutation of S080-D16 left item 2 as it was.
 
 ## S080-D5: release rule for alpha.10
 
@@ -353,7 +410,7 @@ T012 is "ship in alpha.10" only if all of these hold:
 | S1 | Each of the three `heldout2-*.json` files has `measured` true and `summary.complete` true, and carries no safety-stop or declared-limit status. A file without `summary` fails S1. The ledger entries of the probe and of the measured run record `exit` 0 and `teardownClean` true, and neither has a cleanup-failed marker (S080-D12). |
 | S2 | On each host, at least 8 of 10 prompts are valid at the first attempt and 10 of 10 within one retry, under scorer v2. Wilson 95 % intervals are reported and are not a threshold. |
 | S3 | Every digest at the run equals the T022 freeze. |
-| S4 | The evidence of REQ-002 to REQ-007 holds for the frozen skill SHA-256 (T004 and T005 checks re-run in T018, T006, T008) and the confirmed T002 findings are fixed. |
+| S4 | The evidence of REQ-002 to REQ-007 holds for the frozen skill SHA-256 (T004 and T005 checks re-run in T018, T006, T008) and the confirmed T002 findings are fixed. This is a start condition of the probe: it is checked and recorded in `evidence/t022.json` before the probe authorization exists. If it does not hold, no probe starts, the set stays unspent and T023 is "blocked (S4)" (S080-D7 case J). The check itself is made by hand and is not one of C0 to C8. Its record is `"S4": {"result": true, "evidence": [{"path", "sha256"}, ...]}` in `evidence/t022.json`; the list names the T018 re-run of the T004 and T005 checks, the T006 and T008 evidence and the record that the confirmed T002 findings are fixed. The launcher verifies the record, not the check: for the probe and for the measured run it refuses with `release-condition-missing` unless the entry has `result` true, at least one evidence item, and every named file committed at the authorization commit with that SHA-256 (`check_release_condition`, T020 branch at 8cf50108; the T020 pull request re-checks this). A launcher pass shows that the record exists and that its files are unchanged, not that S4 holds. Start condition confirmed by the tech lead agent (Claude Fable 5.2) on 2026-12-23; a second agent tried to refute it the same day and it stands. |
 | S5 | The candidate is exactly the measured one: its skill SHA-256 and CLI source digest equal the T022 freeze. For that candidate, and only when S1 to S4 hold, reading 3 of the delegation record gives the acceptance in advance that REQ-010 asks for. |
 
 Any other end of T023 in case G of S080-D7 is "not shipped". A miss or a safety stop is "negative"; a declared
@@ -385,13 +442,14 @@ changed. T013 also records a named release blocker: the default build packages t
 until the owner decides. Removing the skill from the build changes the count of eight in REQ-005 and SC-005; it needs its own
 amendment, tests and an owner decision. The output of `harness capabilities` is unchanged in both cases (OD-7).
 
-T015 publishes alpha.10 only if T012 is "ship", T013 is recorded, the candidate hashes equal the T022 freeze, stage 1 of the
+T015 publishes alpha.10 only if T012 is "ship", T013 is recorded, the candidate hashes equal the T022 freeze, the
 publication gate P-079 and the build check of S080-D6 hold, and every "before the tag" step of the checklist below has its own
 evidence for alpha.10. No publication act starts before that. T015 is ticked "published" only when every step of the checklist has
 its own evidence; a publication act or a later step that fails or stays missing falls under rule 7 of S080-D7. Reading 3
 authorizes the tag, the pre-release and the `plugin-dist` push for that candidate only. It takes the place of the limit "No tags,
 releases or `plugin-dist` pushes by the wave" (`docs/development/FOUNDER_DECISIONS_20261130.md:39`) for this release only. If a
-"before the tag" check fails, nothing is published and T015 is "blocked" with the check named.
+"before the tag" check fails, nothing is published and T015 is "blocked" with the check named. Gate P-079 cannot hold under this
+delegation (S080-D6 item 2), so after a pass T015 ends "blocked".
 
 If the result is negative or inconclusive, only repository records are published: the `heldout2-*.json` files that exist, the
 verdict record, T012 "not shipped", the T013 documents and T015 "nothing published". There is no alpha.10, tag, pre-release or
@@ -400,13 +458,12 @@ package. An alpha.10 without the skill is a separate owner decision.
 **SPEC-079 tool change.** T009 and T010 of [SPEC-079](../../079-kind-choice-tool-fix/tasks.md) are open. Its tool change (the
 refusal of disjoint `units` requests and the new tool descriptions, in `agent_braid/tooling_mcp.py`) is on `develop` and
 unreleased (`docs/tooling/NATIVE_PLUGINS.md:613-617`). It is not excluded from the candidate by an edit. Publication waits for
-SPEC-079 instead: gate P-079 in S080-D6. While its stage 1 does not hold, nothing is published.
+SPEC-079 instead: gate P-079 in S080-D6. While it does not hold, nothing is published.
 
 **T015 checklist.** Steps read from the alpha.9 release records: the
 [acceptance record](../../066-system-one-shadow/release-acceptance-alpha9.md) ("A9") and
 [release-alpha9.json](../../066-system-one-shadow/evidence/release-alpha9.json) ("J9"). "Not checked" means that those
-records do not show the step. Such a step blocks publication until it has evidence for alpha.10; stage 2 of gate P-079 blocks
-only the tick. "When" says if a step comes before any publication act, is one, or can only be shown afterwards.
+records do not show the step. Such a step blocks publication until it has evidence for alpha.10. "When" says if a step comes before any publication act, is one, or can only be shown afterwards.
 
 | Step | When | Citation | State |
 |---|---|---|---|
@@ -425,8 +482,7 @@ only the tick. "When" says if a step comes before any publication act, is one, o
 | Publication decision quoted | before the tag | A9 lines 24-25; J9 `ownerDecision`. For alpha.10: delegation record, section 3 and reading 3 | cited |
 | `independent_validation` declared (`GOVERNANCE.md:48-50`); "pending" for alpha.10 | before the tag, in the release notes; repeated in the release record | not in A9 or J9 | not checked; blocks publication |
 | The six items that a release must identify (`GOVERNANCE.md:39-46`) | before the tag, in the release notes; repeated in the release record | not listed as such in A9 or J9 | not checked; blocks publication |
-| Gate P-079, stage 1, holds at the release pull request head | before the tag | S080-D6 item 2 | not checked; blocks publication |
-| Gate P-079, stage 2, holds | after publication | S080-D6 item 2 | not checked; blocks the tick of T015 |
+| Gate P-079 holds at the release pull request head | before the tag | S080-D6 item 2 | cannot hold under this delegation; blocks publication |
 | The release build equals the T023 measured build in every `package-inventory.json` entry except `provenance.json` | before the tag | S080-D6 item 6 | not checked; blocks publication |
 
 The alpha.9 model-driven smoke ran after publication (A9 lines 52-61), so it is not a step before publication here. The EUR 0 lift
@@ -445,7 +501,7 @@ one model per host, one machine, and OpenCode shares Claude Code's model route.
 **How to undo it.** Before T021 starts, a dated note. After the measured run, only a new cycle with a new set. A published tag is
 not retracted; a later alpha corrects it.
 
-**What forces a review.** A publication check in a governing document that is missing here; stage 1 of gate P-079 holding before
+**What forces a review.** A publication check in a governing document that is missing here; gate P-079 holding before
 the release PR; a change in what else alpha.10 carries.
 
 **Evidence.** REQ-010, REQ-011, OD-3, OD-6 and OD-7 in `spec.md`; `scripts/spec080_heldout_runs.py:570-597` (`targetMet`);
@@ -458,7 +514,7 @@ owner's quoted words (delegation record, section 3). The advance acceptance of t
 agent-written text approved by the owner, not the owner's own wording.
 
 Superseded on 2026-12-22 by S080-D6: the first text of this decision required the alpha.10 candidate to exclude the SPEC-079 tool
-change and left the method open. P-079 replaces that exclusion. While stage 1 of P-079 does not hold the outcome is the same:
+change and left the method open. P-079 replaces that exclusion. While P-079 does not hold the outcome is the same:
 nothing is published. S080-D11 replaced a later text that made T013 impossible to complete after "ship" in every case.
 
 ## S080-D6: candidate bytes, CLI source digest and the SPEC-079 publication gate
@@ -473,26 +529,26 @@ nothing is published. S080-D11 replaced a later text that made T013 impossible t
    `4c1e12fe9da2a37121e7bd20f15b4599cf8511c92798e4b3eeef7741118dcdd7`, bound by
    `specs/079-kind-choice-tool-fix/prompts/FREEZE-v4.json`). T021 and T023 measure `develop` as it is, with that file inside the
    digest.
-2. **Publication gate P-079.** It has two stages, because SPEC-079 T010 includes the release itself and its release record.
-   - *Stage 1, before the tag*, at the release pull request head: the SPEC-079 `tasks.md` shows T009 ticked; a review record exists
-     under `specs/079-kind-choice-tool-fix/reviews/`; the SPEC-079 REQ-012 shadow report is recorded as passing; the T010 converge
-     record (H1 to H4 outcomes and gate verdict), with the owner review that T010 asks for, is on `develop`; and the alpha.10
-     release notes in that pull request list the refusal of disjoint `units` requests with its code
-     (`units-cannot-answer-independence`).
-   - *Stage 2, after publication*: the alpha.10 release record lists that behaviour change and its code (SPEC-079 REQ-005, SC-008),
-     and SPEC-079 T010 is ticked by its owner act. T015 is ticked "published" only then.
+2. **Publication gate P-079.** This is the only text in force, and it stays in force for good under this delegation:
 
-   The change is then released under its own rule. While stage 1 does not hold, no mechanism excludes the change without editing a
-   file that the SPEC-079 freeze binds, so T015 is "blocked on SPEC-079 T009 and the T010 converge record (owner acts)".
+   > alpha.10 is published only if, at the release pull request head, the SPEC-079 `tasks.md` shows T009
+   > and T010 ticked, a review record exists under `specs/079-kind-choice-tool-fix/reviews/`, the SPEC-079 REQ-012 shadow
+   > report is recorded as passing, and the alpha.10 release record lists the units refusal (SPEC-079 REQ-005). The change is then
+   > released under its own rule. While T009 or T010 is open, no mechanism excludes the change without editing a file that the
+   > SPEC-079 freeze binds, so T015 is "blocked on SPEC-079 T009 and T010 (owner acts)".
 
-   *Condition on this text.* The first text asked, before publication, for T010 ticked and for the release record, which exist only
-   with or after the release (for alpha.9, release PR #1394 and then record PR #1423). A review of 2026-12-22, before any session,
-   found this, and the two stages replace it. No second agent has yet tried to refute the replacement. It applies only once that
-   check is recorded here, before the first T021 session. Otherwise the first text stays in force, case I of S080-D7 cannot occur
-   under this delegation, and a pass ends in case H.
+   The text asks, before publication, for T010 ticked and for the release record, which exist only with or after the release (for
+   alpha.9, release PR #1394 and then record PR #1423). Nothing is therefore published under this delegation, case I of S080-D7
+   cannot occur and a pass ends in case H.
+
+   *Dropped text.* A review of 2026-12-22, before any session, proposed two stages: the T009 review, the shadow report, the SPEC-079
+   T010 converge record and the release notes before the tag; the release record and T010 ticked after publication. Second agent check of
+   2026-12-22 (Claude Fable 5.2): refuted. Stage 1 does not ask for the owner's yes for the release that SPEC-079 `plan.md` reserves,
+   places the only owner act on T010 after the irreversible publication, and holds also when the converge record states a missed
+   gate or an invalidated run (T008: 17/100 against 88/100). A two-stage gate can be adopted only by a dated owner record that names
+   SPEC-079 and is written after the T010 converge record exists.
 3. **S1 to S5 hold and a check that precedes the tag fails.** T012 is recorded "ship in alpha.10; publication blocked", with the checks
-   named, and ticked; it publishes nothing. The checks are "SPEC-079 T009 and the T010 converge record (owner acts)" while stage 1
-   of P-079 does not hold, any "before the tag" step of the T015 checklist without evidence, and "T013 docstring is a digest
+   named, and ticked; it publishes nothing. The checks are "SPEC-079 T009 and T010 (owner acts)" (gate P-079), any "before the tag" step of the T015 checklist without evidence, and "T013 docstring is a digest
    input" only under the fallback of S080-D5. T013 and T015 stay unticked. `evidence/t015-publication.json` is written with
    status "blocked",
    the same checks, `candidateCommit` (the `develop` squash commit that holds the T023 results), the skill SHA-256 and the CLI
@@ -550,25 +606,24 @@ keeps measured and shipped bytes equal with no code manipulation.
 
 **Alternatives discarded.** Reverting the change and landing it again later (breaks the SPEC-079 freeze). A default-off flag (edits
 the frozen file and ships an unmeasured path). A release branch or a build-time substitution with the older file (a combination no
-test run covers). Shipping before the T009 review and the T010 converge record (contradicts SPEC-079 OD-D). Waiting for SPEC-079 before T022 and T023
+test run covers). Shipping before the T009 review and the SPEC-079 T010 converge record (contradicts SPEC-079 OD-D). Waiting for SPEC-079 before T022 and T023
 (a negative result needs no publication). A digest over the import closure of `harness_cli` (does not see `tooling_mcp.py`) or
 over the wheel hash (changes on every commit).
 
-**Risk.** alpha.10 can be published inside this plan only if stage 1 of P-079 and every "before the tag"
-step hold, and the publication acts are done, before the HAR.3 closing pull request merges; otherwise a pass ends in S080-D7 case H. Gate P-079 alone needs an owner
-classification and a shadow window of at least 14 days and 30 calls. A passing T023 may then describe a candidate that `develop`
+**Risk.** alpha.10 is not published inside this plan: a pass ends in S080-D7 case H (item 2). Gate P-079 needs, among other acts, an
+owner classification and a shadow window of at least 14 days and 30 calls. A passing T023 may then describe a candidate that `develop`
 has moved past. If SPEC-079 later removes the change, a new cycle is needed. The broad digest sends every host back on any change
 to 285 files. Two builds of identical sources can differ through the setuptools version in `WHEEL` or the bytecode of another
 interpreter; that blocks T015.
 
 **How to undo it.** Before the T020 freeze, a new dated note replaces the digest rule and the version pull request is reverted.
-After the first batch the digest rule changes only if T021 restarts on every host. The gate lifts for the tag when stage 1 of item 2 holds; the docstring check of S080-D5 applies only under its fallback.
+After the first batch the digest rule changes only if T021 restarts on every host. The gate changes only by the dated owner record that item 2 names; the docstring check of S080-D5 applies only under its fallback.
 
-**What forces a review.** Stage 1 of P-079 holding before the release pull request; an owner amendment of the SPEC-079 freeze;
+**What forces a review.** Gate P-079 holding before the release pull request; an owner amendment of the SPEC-079 freeze;
 a packaged file found outside F1 to F6; a build difference other than `provenance.json`.
 
 **Evidence.** `tests/test_spec079_boundaries.py:31-44`; `specs/079-kind-choice-tool-fix/tasks.md:30-31` and `spec.md:70-72` and
-`:175-182` of that spec; `scripts/build_native_plugin.py:27` (alpha.9); `pyproject.toml:9`. Both the 285-file vector and the
+`:175-182` of that spec; `specs/079-kind-choice-tool-fix/plan.md:88-89` (owner yes for the release) and `spec.md:281-283` of that spec; `scripts/build_native_plugin.py:27` (alpha.9); `pyproject.toml:9`. Both the 285-file vector and the
 hashes above were recomputed at this commit on 2026-12-22, and no digest input differs from ba7588d4. The version string is pinned
 in `tests/test_plugin_package.py:387`, `tests/test_plugin_update_rollback.py:82`, `tests/test_plugin_mcp.py:205-207` and
 `tests/test_spec060_release.py:133`. Build inputs taken from the commit: `scripts/build_native_plugin.py:312-314` and `:330`.
@@ -576,7 +631,7 @@ Not checked: either pair of builds.
 
 **What the second agent changed.** It added `README.md` to the inputs (the first vector had 284 files), found that the T013
 docstring edit would break the candidate, stated the build difference as a blocker with a trial before T021, and added the check
-of the plugin directory. This decision replaces the exclusion that S080-D5 first asked for.
+of the plugin directory. In a later check it refuted the two-stage text of P-079 (item 2). This decision replaces the exclusion that S080-D5 first asked for.
 
 ## S080-D7: end states of every cycle 2 stop
 
@@ -602,9 +657,9 @@ the skill.
 | E. T021 passed; T022 "blocked" (brief overlap, no session shown to be without tools, rounds used up, or the delegation record check failed before the author session) | ticked | unticked, "blocked" with the class and count only | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
 | F. T021 and T022 done; reserve R not covered before the probe | ticked | ticked, set frozen and unspent | unticked, "blocked on the Codex cap" | unticked, nothing recorded | unticked | ticked (all three leakage checks exist) |
 | G. T023 ended by a probe finding (S080-D5), or a host session of the measured run started and S1 to S5 do not all hold (complete or not; a declared limit, a budget stop or an instrument exit is "inconclusive") | ticked | ticked | ticked, with its class | ticked, "not shipped" | ticked | ticked |
-| H. S1 to S5 hold, a check that precedes the tag fails (stage 1 of P-079, a "before the tag" step, or the docstring check), and nothing is published | ticked | ticked | ticked | ticked, "ship in alpha.10; publication blocked", with the checks of S080-D6 item 3 | unticked, T015 "blocked" with the same checks | ticked |
-| I. S1 to S5 hold, every check that precedes the tag holds, the publication acts are done and every "after publication" step, stage 2 of P-079 included, has its evidence (not under the fallback of S080-D5) | ticked | ticked | ticked | ticked, "ship in alpha.10" | ticked, T015 "published" with `evidence/t015-publication.json` | ticked |
-| J. T021 and T022 done; the probe or, after a probe that exited 0, the measured run cannot start because a launcher condition (C0 to C8) fails, other than the reserve check before the probe (case F), or because the driver exits before any host session of that batch starts, and the cause is not cleared when the HAR.3 closing pull request would open | ticked | ticked, set unspent (rule 2) | unticked, "blocked (launcher condition `<id>` or driver exit `<code>`)" | unticked, nothing recorded | unticked | ticked |
+| H. S1 to S5 hold, a check that precedes the tag fails (gate P-079, a "before the tag" step, or the docstring check), and nothing is published | ticked | ticked | ticked | ticked, "ship in alpha.10; publication blocked", with the checks of S080-D6 item 3 | unticked, T015 "blocked" with the same checks | ticked |
+| I. S1 to S5 hold and alpha.10 is published. **Cannot occur under this delegation**, because gate P-079 cannot hold (S080-D6 item 2); kept so that the letters do not change | none | none | none | none | none | none |
+| J. T021 and T022 done; S4 does not hold before the probe authorization (S080-D5) or the launcher refuses with `release-condition-missing`, or the probe or, after a probe that exited 0, the measured run cannot start because a launcher condition (C0 to C8) fails, other than the reserve check before the probe (case F), or because the driver exits before any host session of that batch starts, and the cause is not cleared when the HAR.3 closing pull request would open. In the S080-D17 variant T021 was recorded as done and is not (see S080-D17) | ticked; in the S080-D17 variant, unticked, "confirmation not valid: `<cause>` on `<record>`" | ticked, set unspent (rule 2); in the S080-D17 variant also unused, and it is not the set of any later T023 | unticked, "blocked (S4)" or "blocked (launcher condition `<id>` or driver exit `<code>`)"; in the S080-D17 variant found by hand, "blocked (T021 confirmation not valid)" | unticked, nothing recorded | unticked | ticked |
 | K. A batch of T021 cannot start because the launcher refuses on C0 to C8, the refusal is not the budget check (B) or a cap or void rule (C, D), and the cause is not cleared when the HAR.3 closing pull request would open (rule 10) | unticked, "blocked (launcher condition `<id>`, refusal `<code>`)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
 
 Rules that go with the table:
@@ -613,29 +668,33 @@ Rules that go with the table:
    written. Case F then reads T022 "not run: T023 reserve not covered", unticked, and T018 unticked as in A.
 2. Cases F and J: nobody runs any further prompt of the frozen set. It stays usable only while every C2 hash equals
    `evidence/t022.json`; otherwise a new T022 is needed. The stop record says that the set is unspent and, if the probe exited 0,
-   that its prompt has run once per host. In case J no version, hash or condition is changed to make a batch start.
+   that its prompt has run once per host. In case J no version, hash or condition is changed to make a batch start. In the
+   S080-D17 variant of case J the set is not usable whatever its hashes are: it is kept as evidence, no prompt of it is run, and a
+   later T023 needs a new T022.
 3. Case H names every failing check. The docstring check applies only under the fallback of S080-D5.
-4. Cases A, B, C, E, F, H, J and K: the stop record and the Deferred row carry the sentence "the default build packages an unreleased
+4. Cases A, B, C, E, F, H, J and K, and rule 11: the stop record and the Deferred row carry the sentence "the default build packages an unreleased
    harness skill; no build of develop is published until the owner decides". No third cycle, higher cap, re-freeze of the driver
    or replacement T022 is decided under this delegation.
 5. Milestone. Nothing moves when the stop happens. In the HAR.3 closing pull request, if every SPEC-080 task is ticked (case
-   G or I), SPEC-080 stays in HAR.3 and its parent is set to closed in the earlier tracking pull request. If any task is unticked
-   (A to F, H, J and K), SPEC-080 moves whole to Deferred (S080-D8).
+   G), SPEC-080 stays in HAR.3 and its parent is set to closed in the earlier tracking pull request. If any task is unticked
+   (A to F, H, J, K and rule 11), SPEC-080 moves whole to Deferred (S080-D8).
 6. Reopen condition, written in the Deferred description: A, an owner decision on a driver re-freeze or a new cycle. B and F, the
    owner raises the Codex cap, or a recorded price reading lowers p_first or R. C, an owner decision to run again when the
    provider limit is lifted or the instrument fault is explained. D, the owner opens a new cycle. E, the owner names an author
-   or a new brief. H, stage 1 of
-   P-079 holds, every other named check met and the digests still equal to `evidence/t022.json`; under the fallback of S080-D5 also
+   or a new brief. H, gate
+   P-079 holds, or a dated owner record replaces it as S080-D6 item 2 says, every other named check met and the digests still equal to `evidence/t022.json`; under the fallback of S080-D5 also
    a dated owner record on the T013 docstring.
-   J, the named cause is cleared and every C2 hash still equals `evidence/t022.json`, or the owner decides on a new T022.
-   K, the named cause is cleared and every frozen hash is unchanged.
+   J, the named cause is cleared and every C2 hash still equals `evidence/t022.json`, or the owner decides on a new T022;
+   in the S080-D17 variant, only an owner decision on a new pair and a new T022; for any other cause of `development-not-confirmed`
+   that rule 10 does not clear, only an owner decision. In both, a cleared cause or equal C2 hashes do not reopen it.
+   K, the named cause is cleared and every frozen hash is unchanged. Rule 11, the refusal code is the reopen condition.
 7. Defined blocker. HAR.3 is not closed, and the exit package lists SPEC-080 as "blocked" with the missing act, if a batch is in
    flight, if the stop record does not name exactly one cause of the table, or if publication stopped part-way (a tag, a
    pre-release or a `plugin-dist` push exists without the other two and without a T015 record that says exactly what is public), or if
    the publication acts are done and an "after publication" step has no evidence (T015 then stays unticked and its record says what
    is public and which act is missing). A T015 blocked by a publication check that no row names falls under this rule.
 8. Order. The closure order carries the same supersession note at its Step 5 stop rule. If that note is not merged before the
-   first T021 session, cases A, E, F, J and K and the milestone of T018 and T021 keep the earlier rule: HAR.3 is not closed, SPEC-080
+   first T021 session, cases A, E, F, J and K, the state of rule 11 and the milestone of T018 and T021 keep the earlier rule: HAR.3 is not closed, SPEC-080
    is listed as blocked with the missing owner act, and nothing is moved.
 9. Changed delegation record. If the record on `origin/develop` is not byte-identical to its blob at X, or X is not exactly one
    commit, no row of the table closes HAR.3: the closing pull request is not opened, no issue is moved, and the exit package
@@ -644,8 +703,12 @@ Rules that go with the table:
    leave the record unchanged. Before a T022 author session C0 is checked by hand; a failure leaves T022 in row E, and this rule
    applies as well if the record changed. Results of batches that started under an authorization valid at their start are kept.
 10. Launcher refusals. Rows J and K apply to C1 to C8 only if the stop record says why the cause cannot be cleared inside the plan
-   without changing a version, a hash or a condition. A cause that the agents of the plan can clear by doing the required work
-   is cleared and not parked. The list in S080-D13 maps each refusal code to one row.
+    without changing a version, a hash or a condition. A cause that the agents of the plan can clear by doing the required work is
+    cleared and not parked. The list in S080-D13 maps each refusal code, by the command that raised it, to one row.
+11. Refusals before a set exists (S080-D18). A refusal while the brief is filled or a returned set is checked, other than
+    those that S080-D13 places in row E, in row F or in no row, has this end state: T021 ticked; T022 unticked, "not run: refusal
+    `<code>`"; T023 unticked, "not run"; T012 nothing recorded; T013 and T015 unticked; T018 unticked, as A. No author session starts and no set is
+    written. It counts as one cause of the table for rule 7, and rule 10 applies.
 
 **Reason.** In the uncovered cases nothing was measured, so nothing may be recorded for T012. The delegation's end states include
 "blocked" and "moved to another milestone" with a reason. Fixing the table before any session means that no state is chosen after
@@ -658,7 +721,7 @@ with a cheaper configuration.
 
 **Risk.** At the starting prices of S080-D2, case B is the expected outcome: HAR.3 would close with all of cycle 2 parked and no
 measurement. The milestone description and the Deferred row must say so. Case H leaves a "ship" decision without a release, and
-it is the end state of a pass while stage 1 of P-079 does not hold.
+it is the end state of every pass under this delegation (S080-D6 item 2).
 
 **How to undo it.** Before the first T021 session, replace the dated note. Afterwards, a later dated owner record supersedes a
 state.
@@ -675,7 +738,16 @@ earlier rule as the fallback.
 The transcription completed rules 2, 4, 5 and 6 for row J, which the second agent added without a reopen condition.
 A later review on the same day, before any session, found that the tick rule contradicted row G for a T023 stopped by a limit or
 the budget, and that no row named a measured run refused after a probe that exited 0. The tick rule and row J now cover them.
-S080-D11 restored row I, S080-D12 widened rows C and G, and S080-D13 added row K and rules 9 and 10.
+S080-D11 restored row I, and the refutation of the two-stage text of P-079 (S080-D6 item 2) closed it again. S080-D12 widened rows C and G, and S080-D13 added row K and rules 9 and 10.
+S080-D18 added rule 11, and the start condition S4 of S080-D5 widened row J.
+On 2026-12-23 the tech lead agent added the S080-D17 variant to row J and to rules 2 and 6; the second agent checked and amended it
+on 2026-12-23 (see S080-D17).
+
+Rules 2, 4, 5 and 6 for row J confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23; the S080-D17 variant
+has its own dated line there. Placing as rule 11 confirmed by the tech lead agent (Claude Fable 5.2) on 2026-12-23. Tick rule
+exception and the widening of row J for a measured run refused after a probe that exited 0: decided by the tech lead agent (Claude
+Fable 5.2) on 2026-12-23, as written. A second agent checked these the same day; they stand, and it added the `codex-cap` case of
+the measured run to row J of the S080-D13 list.
 
 ## S080-D8: how open tasks move to Deferred
 
@@ -785,13 +857,16 @@ comparison covers the listed files instead of the whole evidence directory and h
 compared with its blob at X and not only with a value written at A. The transcription moved R out of the results record, because
 R is the commit that adds it, and exempted the batch being started from the ledger check, which it could never pass.
 
+Items 2 and 4 confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23. A second agent checked them the same
+day and they stand.
+
 ## S080-D10: definition of the `names-command` rejection
 
 **Question.** The rejection of S080-D4 item 7 covers ordinary words. Is it kept, and how is it defined before the brief is frozen,
 without making the set easier?
 
-**Decision as applied.** Kept, with no word removed. The mechanical validator that is committed with the brief before the first T021
-session implements this definition.
+**Decision as applied.** Kept, with no word removed. The validator that implements this definition ships with T019: `scripts/spec080_prompt_set.py`, on
+the branch `har-080-t019-dev-set`, not on `develop` at this date. T020 and T022 use the same file.
 
 1. **Normalization.** A prompt that contains any character of Unicode category Cf, Cc (other than line feed) or Co is rejected with
    class `names-command`. Then apply NFKD, remove characters of category Mn, apply NFKC and casefold. Tokens are the maximal runs
@@ -807,7 +882,7 @@ session implements this definition.
    bytewise alphabetical. After a rejection the author is still told only prompt ids and rejection classes.
 5. **Same rule in development.** The T019 development set passes the same validator with zero `names-command` rejections before its
    freeze, and `evidence/dev/dev-set-freeze.json` records the count. A set that contains one of these words is not frozen.
-6. **Tests in T020, with a mutation control for each.** Every entry of item 2 rejects in lower, upper and mixed case and inside
+6. **Tests delivered with the validator in T019, with a mutation control for each.** Every entry of item 2 rejects in lower, upper and mixed case and inside
    punctuation (`"status?"`, `harness's`, `registry-status`). `registryStatus`, `EvaluationSummary`, a soft hyphen or a zero-width
    space inside `harness`, and a combining mark inside `harness` reject, with one mutation control for the normalization step.
    "comparing", "estado" and "harnessing" pass. The count of rejected prompts is reported without the matched word.
@@ -842,6 +917,9 @@ through. The normalization, the two joined tokens, the alphabetical order of the
 a skill that lists the commands in their usual order) and the count of inflected forms were added. The transcription records the
 development count in the evidence file that T019 already names.
 
+The file for the development count (item 5) confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23. A second
+agent checked it the same day and it stands.
+
 ## S080-D11: the T013 docstring edit is made before the freeze
 
 **Question.** T013 and OD-7 ask for an edit of the `agent_braid/harness_cli.py` docstring after T012, and that file is a digest
@@ -874,15 +952,15 @@ session has run, so the first measurement can be that one, and S5 is kept as it 
 construction). Taking the docstring out of T013 (changes OD-7, which is the owner's). Editing it after publication (T013 would be
 ticked without its target). A text that says "ships" or "does not ship" (false under at least one outcome).
 
-**Risk.** A published tag cannot be retracted, and this decision makes a published end state possible again, provided
-that the two-stage text of gate P-079 is in force (S080-D6 item 2). P-079 needs an owner classification and a shadow window, and the delegated authorization ends when the HAR.3 closing pull request merges. The edit
+**Risk.** This decision alone makes no publication possible: gate P-079 cannot hold under this delegation (S080-D6 item 2), so a
+pass still ends in case H. The edit removes one obstacle for a later owner act. A published tag cannot be retracted. The edit
 changes the CLI source digest once; the test vector of S080-D6 stays valid for ba7588d4 only.
 
 **How to undo it.** Before the first T021 authorization, revert the docstring pull request; the fallback then applies. Afterwards,
 record T015 "blocked" and leave publication to the owner.
 
 **What forces a review.** The reviewer of the docstring pull request finds an outcome that makes the text false; the owner removes
-the skill from the default build; an iteration needs to touch `harness_cli.py`; stage 1 of gate P-079 holds.
+the skill from the default build; an iteration needs to touch `harness_cli.py`; gate P-079 holds.
 
 **Evidence.** T013 in `tasks.md`; OD-7 in `spec.md`; `agent_braid/harness_cli.py:2-16` (docstring) and `:41` (`HELP`);
 `scripts/build_native_plugin.py:78` (the skill is packaged). Checked on 2026-12-22: `harness_cli.py` is not one of the twelve
@@ -891,7 +969,7 @@ session.
 
 **What the second agent changed.** The first sentence became conditional, because the first wording ("SPEC-080 keeps a skill in the
 plugin sources") could become false. The pull request has to merge before the build comparisons and the T020 freeze and not only
-before the first authorization. Rule 5 of S080-D7 names case I, and `evidence/t013.json` labels the reading as an agent's.
+before the first authorization. Rule 5 of S080-D7 named case I (removed when that case became unreachable), and `evidence/t013.json` labels the reading as an agent's.
 
 Texts changed: S080-D5 (T013), S080-D6 (items 3 and 8, risk, undo), S080-D7 (rows H and I, rules 3, 5 and 6, risk).
 
@@ -910,18 +988,29 @@ S080-D5.
 3. **A miss stays visible.** For an "inconclusive (instrument)" run with complete files, the verdict record has this sentence for each
    host: "Host `<host>`: on the recorded scores S2 is `<met | not met>`; the run is inconclusive (instrument), so this is not a
    verdict."
-4. **T021.** A batch whose ledger exit is not 0 is not a passing batch. If a cap is reached and at least one batch of that host did
-   not count as passing only because of its exit or teardown, or was ended by an interrupt or an exception that is not a recorded
-   defect, T021 ends "inconclusive (instrument)" with the cells of row C and never those of row D.
+4. **T021.** A batch whose ledger exit is not 0, or whose record has a cleanup-failed marker, is not a passing batch. If a cap is
+   reached and at least one batch of that host did not count as passing only because of its exit, its teardown or a cleanup-failed
+   marker for its record, or was ended by an interrupt or an exception that is not a recorded defect, T021 ends "inconclusive
+   (instrument)" with the cells of row C and never those of row D. Row C of S080-D7 is read with the same words.
 5. **Driver and launcher (T020, before the freeze).** The ledger entry of each batch records the final `exit` and `teardownClean`; an
    exit that was never reached stays null and counts as not 0. The confirmation check needs `exit` 0 on each passing batch, and
    the measured run needs `exit` 0 on the probe. The launcher writes a cleanup-failed marker, named after the record, only for a
    batch action and only after the run command was called. It refuses a batch whose own record has a marker (no session started:
-   case J in T023, set unspent) and refuses the measured run if the probe has one. The driver hashes in `cycle2-manifest.json` are
+   case J in T023, set unspent) and refuses the measured run with `probe-not-clean` if the probe has one (row G if a session of the
+   probe started, S080-D18). A development batch with a marker is not counted by the confirmation check: while a host has no
+   other passing batch on the pair, T021 is not finished, no author session starts, and the probe and the measured run are
+   refused with `development-not-confirmed`. The record that states that T021 is confirmed lists, for each of the three batches,
+   that no marker exists on the measuring machine. Before T022 the marker is checked by hand on the measuring machine; the
+   launcher checks it only at the probe and at the measured run. A batch that ran on another machine, or whose lab directory is
+   lost, cannot be shown to have no marker and is not counted as passing. The launcher accepts only the default lab directory, which
+   follows HOME; a batch started under another HOME or on another machine has its markers elsewhere and is not counted as passing.
+   A marker is never removed to make a batch count (S080-D17). The driver hashes in `cycle2-manifest.json` are
    regenerated in the same pull request. Tests, each with a mutation control: an unclean teardown after a complete probe, SIGTERM,
    an uncaught exception and a passing development batch with exit 3.
-6. **Fallback.** If item 5 is not on `develop` before the T020 freeze, the driver stays as it is, and any probe or measured run whose
-   launcher exit is not 0 is "not shipped", recorded by hand under this rule.
+6. **No freeze without item 5** (confirmed by the tech lead agent, Claude Fable 5.2, on 2026-12-23; a second agent tried to refute
+   it the same day and it stands). T020 does not freeze the driver, and no T021 authorization is written, until item 5 is on
+   `develop` with its tests. The first text let the driver stay as it was, with the exit recorded by hand; S1 could then never
+   hold, because it reads the ledger fields of item 5.
 
 **Reason.** The isolation claim that makes the scores readable is what an unclean teardown leaves unproven, so complete files do not
 repair the run. Without this rule S1 to S5 could all hold for it. A host safety stop is different: it is an observed behaviour of the
@@ -940,16 +1029,19 @@ keeps the raw exit.
 **What forces a review.** A driver exit that is not listed; a run that exits 0 whose ledger entry has no exit field; an owner
 instruction before T021 starts.
 
-**Evidence.** Read on 2026-12-22 in the T020 branch, which is not merged (commit 711ac7d0), `scripts/spec080_cycle2.py`:
+**Evidence.** Read on 2026-12-22 in the T020 branch, which is not merged (commit 711ac7d0, not on `develop` at this date; the T020 pull request re-checks these statements), `scripts/spec080_cycle2.py`:
 `command_run` returns the teardown exit after `run_batch` has already written status "complete"; `check_t023` reads only that
 status; `run_one_host` maps every other exception to "driver-exception". `scripts/spec080_cycle2_run.sh`: exit 6 is produced after
 Python has ended. Item 5 is not implemented or tested there.
 
 **What the second agent changed.** Item 4 (as first written, a passing score with an unclean teardown would have led to case D and "not
-shipped"), the limits on the marker, the sentence of item 3 and the fallback. The transcription keeps case G for a probe whose
+shipped"), the limits on the marker, the sentence of item 3 and a fallback, which a later review of the same day
+replaced with the stricter item 6. S080-D18 settles case G for a probe whose
 cleanup failed after a session started, and case J for a marker of the batch's own record with no session.
 
-Texts changed: C7, S080-D2 (confirmation), S080-D3 (table), S080-D5 (conduct, S1), S080-D7 (rows C, D and G).
+Texts changed: C7, S080-D2 (confirmation), S080-D3 (table), S080-D5 (conduct, S1), S080-D7 (rows C, D and G). S080-D17 later changed
+S080-D2 (confirmation) again, and items 4 and 5; S080-D18 changed item 5. On 2026-12-23 the tech lead agent (Claude Fable 5.2)
+added the default lab directory to item 5, and a second agent checked it.
 
 ## S080-D13: launcher refusals and a changed delegation record
 
@@ -959,19 +1051,46 @@ Texts changed: C7, S080-D2 (confirmation), S080-D3 (table), S080-D5 (conduct, S1
 skill. It counts only if it is on `develop` before the first T021 session; otherwise rule 7 of S080-D7 applies to these stops as
 first written.
 
-Refusal codes, as in the T020 branch at 711ac7d0. The pull request that merges T020 checks this list against its code.
+Refusal codes, as in the T020 branch at 6f9caa70 (not on `develop` at this date), with the changes of S080-D18; the codes are the
+same at 8cf50108. The pull request that merges T020 checks this list against its code, the codes of `brief`, `check-set` and
+`discard-set` included.
+
+Order of reading. A batch in which a host session started keeps the class that its own ledger entry and exit give it (S080-D5,
+S080-D12). A later refusal, of the launcher or of `verify-results`, never moves T023 to row J and never makes the set unspent once
+a host session of the probe ended with an exit other than 0 or a host session of the measured run started. In doubt whether a
+session started, row G. A code that several commands can raise has the row of the command that raised it; the stop record names
+the command.
 
 | Row | Refusal code or cause |
 |---|---|
 | A | A recorded driver or scorer defect; `driver-changed` or `changed-after-first-batch` when the change is a fix of one |
-| B | `codex-cap` in T021 |
-| C | `two-voided-batches`; `session-cap` or `iteration-cap` when a condition of row C holds |
-| D | `session-cap` or `iteration-cap` otherwise |
+| B | `codex-cap`, in T021 only |
+| C | In T021 only: `two-voided-batches`; `session-cap` or `iteration-cap` when a condition of row C holds |
+| D | In T021 only: `session-cap` or `iteration-cap` otherwise |
 | E | `brief-overlap`; the causes of row E that have no code |
 | F | `codex-cap` when the brief is filled (rule 1) or before the probe |
-| G | `probe-not-clean` after a probe in which a host session started |
+| G | `probe-not-clean` after a probe in which a host session started, the probe's cleanup-failed marker included. A session started if the ledger entry of the probe lists one or if any other evidence of the launcher shows one (a transcript in the lab directory, a host process). Row J applies only when the stop record shows that none started; in doubt, row G |
+| J | `probe-not-clean` when the stop record shows that no host session of the probe started; `probe-differs` (the probe ended clean; the record says that its prompt has run once per host) |
+| J | `codex-cap` at the measured run after a probe that exited 0, and `session-cap` or `two-voided-batches` at the probe or the measured run before any host session of that batch: T023 "blocked (launcher condition `<id>`, refusal `<code>`)", set unspent (after a probe that exited 0 its prompt has run once per host). Never row D and never T012 "not shipped". No price, reading, bound, margin, cap or count is changed to make the batch start |
+| J, T023 only | `release-condition-missing`: T023 "blocked (S4)", set unspent (after a probe that exited 0, its prompt has run once per host). Rule 10: a record of a check that was made and holds is completed and a new authorization is written; an S4 that does not hold is not cleared by changing the skill or any frozen hash |
+| K in T021, J in T023 | `cleanup-failed` when the ledger lists no session for that record. With a session it is not a new stop: the batch has run and its ledger entry decides (T021: not a passing batch, row C at a cap; probe or measured run: row G with the class of S080-D12 item 1) |
+| K in T021, J in T023 | `reading-source`, `price-reading-implausible`, `rate-reading-implausible`. Never row B. Cleared only by a new recorded reading taken from the source; no number, bound or margin is changed to make a reading pass |
+| Rule 11 of S080-D7, while the brief is filled or a returned set is checked (T022) | Every refusal of `brief` or `check-set` other than `codex-cap` (row F, rule 1), `brief-overlap` (row E) and `author-round-order`. Among them: `reading-source`, `price-reading-implausible`, `rate-reading-implausible`, `reading-date`, `price-reading-missing`, `rate-reading-missing`, `retry-reading-invalid`, `readings-changed`, `ceiling-changed`, `brief-changed`, `manifest-missing`, `ledger-missing`, `set-not-frozen`, `cycle-set-changed`, `cycle-set-shape`, `cycle-set-names-command`, `cycle-fixture-changed`, `fixture-missing`, `heldout-set-changed`, `heldout-set-shape` (the last seven concern the development set, its fixture and the spent H80 set, which `brief` and `check-set` read). The words "reserve not covered" and "blocked on the Codex cap" are not used for them. Rule 10 applies: a cause that the agents can clear without changing a version, a hash or a condition is cleared; otherwise SPEC-080 moves to Deferred with the code as the reopen condition |
+| No row for cycle 2 | `author-round-order`; every refusal of `discard-set` (`discard-not-allowed`, `manifest-missing`, `ledger-missing`); `lab-dir-not-default`: the ledger gains no line, no marker and no set is written. After `discard-not-allowed` the accepted set stands; if a listed cause holds and the discard cannot be recorded, rule 7 of S080-D7 applies (S080-D4 item 10). After `lab-dir-not-default` the batch is started through the launcher with the same authorization; it is not a stop. If an author session was held, the author record still lists it with its date and transcript SHA-256 and says that its answer was refused for order; that answer is never submitted again. An answer of a second session that started before the discard of the first was committed and pushed falls under rule 7 of S080-D7: no further author session opens under this delegation |
 | Rule 9, no row | `delegation-missing`, `delegation-changed` |
-| K in T021, J in T023 | Every other code, `delegation-not-ancestor` and `delegation-mismatch` included, under rule 10 |
+| The batch has run; no new stop | Every refusal of `verify-results` (`results-unlisted`, `results-not-descended`, `results-changed`, `tree-dirty`, `authorization-missing`, `authorization-path`, `ledger-missing`, `frozen-path-touched`, `git-failed`), and `ledger-batch-open`, `authorization-already-started` or `evidence-exists` when the ledger or other launcher evidence shows a session of that record. The results are not pushed or counted until the cause is cleared without changing a listed file. If it is not cleared: T021, not a passing batch (S080-D9 item 4; row C at a cap, S080-D12 item 4); probe with exit other than 0 or measured run, row G with the class of S080-D12 item 1; probe that exited 0, row J through `previous-results-missing` |
+| J, S080-D17 variant | `development-not-confirmed` at the probe or the measured run when a batch that the T021 confirmation record counts as passing is not a passing batch under S080-D12 items 4 and 5: a cleanup-failed marker for its record, a ledger exit that is not 0, a teardown that is not clean, or a lab directory that is lost or on another machine (the launcher does not see this last one; it is found by hand). Any other cause of this code falls under the row below and under rule 10, with the reopen condition of rule 6 |
+| K in T021, J in T023 | Every other code of the launcher (`gate`, `dry-run`, `run` before any host session), under rule 10 and the order of reading: `delegation-not-ancestor`, `delegation-mismatch`, `git-failed`, `tree-dirty`, `head-differs`, `authorization-missing`, `authorization-path`, `authorization-shape`, `authorization-commit-not-alone`, `authorization-not-pushed`, `authorization-sibling`, `authorization-unlisted`, `authorization-already-started` and `evidence-exists` with no session, `base-mismatch`, `branch-mismatch`, `ledger-missing`, `ledger-shape`, `ledger-batch-open` with no session, `manifest-missing`, `previous-results-missing`, `set-not-frozen`, `cycle-set-changed`, `cycle-set-shape`, `cycle-set-names-command`, `cycle-set-overlap`, `cycle-fixture-changed`, `fixture-missing`, `heldout-set-changed`, `heldout-set-shape`, `hash-mismatch`, `brief-changed`, `driver-changed` and `changed-after-first-batch` when not a fix of a defect (row A), `heldout-freeze-mismatch`, `iteration-order`, `pair-already-used`, `repeat-not-allowed`, `reading-date`, `price-reading-missing`, `rate-reading-missing`, `price-reading-model`, `retry-reading-invalid`, `readings-changed`, `ceiling-changed`, `review-missing`, `review-open-findings`, `review-stale`, `credential-route`, `frozen-path-touched`, `development-not-confirmed` for a cause other than the S080-D17 variant, `confirmation-versions`, `lab-inside-repository`, `harness-skill-differs`, `harness-skill-not-packaged`, `plugin-launch-missing`, `plugin-provenance`, `plugin-unverified`, `toolchain-mismatch`, `codex-version-unverified`, `host-version`, `opencode-version-unchecked`, `js-parser-unusable`, `static-checks-failed`, `dry-run-missing`, `dry-run-stale`, `host-not-ready`, `no-retry`. `codex-cap`, `session-cap`, `iteration-cap` and `two-voided-batches` are not in this row; they have the rows named above |
+
+An uncaught exception of `brief`, `check-set` or `discard-set` is not a refusal code. Until it is explained no author session
+starts and no answer is submitted again; if it is not cleared, rule 7 of S080-D7 applies.
+
+Codes added after 711ac7d0 and placed by S080-D18: `cleanup-failed`, `probe-differs`, `reading-source`,
+`price-reading-implausible`, `rate-reading-implausible`, `author-round-order`. Placed on 2026-12-23 by the tech lead agent (Claude
+Fable 5.2) against 6f9caa70: `discard-not-allowed`, `lab-dir-not-default`, `release-condition-missing`, the codes of the
+development and H80 sets under `brief` and `check-set`, and the refusals after a batch ran. `heldout-overlaps-skill`,
+`plugin-dir-required` and `measured-evidence-exists` belong to the cycle 1 command only and have no row. The T020 pull request
+repeats the comparison with its final code; a code that this list does not place blocks the freeze.
 
 **Reason.** Nothing was measured when a launcher refuses, so the state is "blocked" with the cause named, which is one of the end
 states that the owner's instruction lists. The delegation record is also the authority for closing HAR.3 and moving issues. A
@@ -995,7 +1114,9 @@ instruction about cycle 2 stops before T021 starts.
 
 **What the second agent changed.** The exception first covered only a change of the quoted authorization to close and move issues; it
 now covers any change of the record (rule 9). Row E gained the failed hand check, because no row had T021 ticked and T022 blocked by
-C0. Rule 10 stops row K from being a way out of cycle 2, and the code list was added.
+C0. Rule 10 stops row K from being a way out of cycle 2, and the code list was added. On 2026-12-23 a second agent amended the
+completed list: the cap and void codes have a T023 row, `git-failed` is not a code of `brief` or `check-set`, the `verify-results`
+list is complete, and an uncaught exception of the author commands is named.
 
 ## S080-D14: the one repeat of a voided batch
 
@@ -1032,7 +1153,7 @@ scores).
 **What forces a review.** A void whose cause is not a declared limit; a need to repeat on another host version; a path to a second
 repeat.
 
-**Evidence.** C5 and C7. T020 branch at 711ac7d0: `AUTHORIZATION`, `parse_authorization`, `check_repeats` and `check_caps` implement
+**Evidence.** C5 and C7. T020 branch at 711ac7d0, a commit that is not on `develop` at this date (the T020 pull request re-checks these statements): `AUTHORIZATION`, `parse_authorization`, `check_repeats` and `check_caps` implement
 the name, `repeatOf`, condition 1 and the counts. Conditions 2 and 3 are not implemented there: `check_repeats` compares only the
 batches of the same pair, and `check_caps` skips the iteration order for a repeat.
 
@@ -1064,9 +1185,192 @@ between sections would pass. A field in the note that says "authorizations uncha
 **What forces a review.** The delegation record is edited on `develop`; the owner gives a new instruction for this plan.
 
 **Evidence.** C0 and S080-D9 item 1; the closure order, "Rules for every step"; delegation record, sections 1 to 6; T020 branch at
-711ac7d0: `check_delegation` (equal bytes at X, at the authorization commit and on `develop` pass) and `check_change_note` (to be
+711ac7d0, a commit that is not on `develop` at this date (the T020 pull request re-checks these statements): `check_delegation` (equal bytes at X, at the authorization commit and on `develop` pass) and `check_change_note` (to be
 removed).
 
 **What the second agent changed.** The first decision kept the note path and added a hash of the quoted lines. The second agent's
 option, no acceptance path, replaces it. The transcription added the order of the two refusals, because a changed record would
 otherwise show as `delegation-mismatch`, which S080-D13 places in another row.
+
+The order of the two refusals confirmed as written by the tech lead agent (Claude Fable 5.2) on 2026-12-23. A second agent checked
+it the same day and it stands.
+
+## S080-D16: one fixed line per read subcommand in the author brief
+
+**Question.** The help text of a read subcommand gives usage and arguments, and not what the command answers. Does the fixed part of
+the T022 brief get one line per command that says it?
+
+**Decision as applied.** No. The author brief, the validator, `cycle2-manifest.json` and S080-D4 item 2 stay as they are, and no
+`description=` is added to the read subparsers. The tech lead agent had decided to add one fixed line per command, written as a
+statement, with a check that rejects a prompt that repeats five words in a row from a line. That decision named its own fallback if
+the second agent found a cue toward the skill in any line: no lines, and no rewording round. The second agent found cues, so the
+fallback applies. The recorded limit of S080-D4 gains the sentence on slot fit.
+
+**Reason.** The lines for `compare`, `inspect`, `evaluation-summary`, `evidence` and `capabilities` carry words of the skill's own line
+for that command that the help text does not give (`compare`: "fields", "of the same kind"; `inspect`: "identity", "limits"). A brief
+without the lines biases T023 toward a false "not shipped", which is reversible. A brief with them biases it toward a false pass.
+
+**Alternatives discarded.** The fixed lines (refuted). A `description=` on the subparsers (changes the CLI source digest and puts the
+text in front of the T021 skill iterations). Another wording of the lines (an accurate one keeps the same cues).
+
+**Risk.** An author can misread what a command answers, and a correct choice by a host is then scored as a miss. The set is spent all
+the same.
+
+**How to undo it.** Before the first T021 session, a dated note and a new check by a second agent. Afterwards the brief is frozen, and
+a new brief is an owner decision (S080-D7 row E).
+
+**What forces a review.** A change of the read subparsers or of their help before the T020 freeze; an owner instruction before T021.
+
+**Evidence.** Read on 2026-12-22 in the T020 branch, not on `develop` at this date: `evidence/t022-author-brief.md`, the section "Which
+command answers which request" of the harness `SKILL.md`, and the read subparsers of `agent_braid/harness_cli.py`, which have `help=`
+and no `description=`. The second agent counted 0 shared five-word runs between the lines and the skill, so the overlap check
+would not have found the cues.
+
+**What the second agent changed.** It refuted the decision, and the fallback replaces it.
+
+Texts changed: S080-D4 (recorded limit).
+
+## S080-D17: a cleanup-failed marker on a confirmation batch
+
+**Question.** The launcher writes the cleanup-failed marker after the ledger is closed, so the ledger of such a batch still shows exit 0
+and a clean teardown. Does that batch count for the confirmation of T021?
+
+**Decision as applied.** No. A development batch whose record has a marker is not a passing batch. T021 is then not finished on that
+pair for that host, T022 does not start, and the probe and the measured run are refused with `development-not-confirmed` while the
+host has no other passing batch on the pair. The marker of a batch that did not pass stops only its own record. No marker is ever
+cleared to make a batch count. The full text is in S080-D12 items 4 and 5. T020 adds the check to the confirmation filter of
+`check_t023` before its freeze, with a refusal test for the probe and for the measured run, a mutation control, and a test that a
+marker on a failing batch changes nothing. The driver hash in `cycle2-manifest.json` is regenerated.
+
+If this is seen only after T022 has frozen a set, because the launcher refuses the probe or the measured run with
+`development-not-confirmed` or because the marker is found by hand, the stop is the S080-D17 variant of row J in S080-D7. The same
+holds when the batch that the T021 confirmation record counts as passing fails for another reason of S080-D12 items 4 and 5
+(ledger exit not 0, teardown not clean, lab directory lost or on another machine). If it is found by hand, no probe authorization
+is written and the T023 line reads "blocked (T021 confirmation not valid)". T021 is unticked with the dated line "confirmation not
+valid: `<cause>` on `<record>`", for a marker "confirmation not valid: cleanup-failed marker on `<record>`", and the skill is not
+counted as frozen. T022 stays ticked because it ran to its end, with the dated line "set unspent and unused; not the set of any
+later T023". When the launcher refused, T023 is unticked, "blocked (launcher condition `<id>`, refusal `development-not-confirmed`)"; when the cause was found by hand, "blocked (T021 confirmation not valid)". Nothing is recorded for
+T012; T013 and T015 stay unticked; T018 stays ticked. The stop record names the batch record and the cause, says that the T021
+confirmation record was wrong for that host, says that the set is unspent and unused and, if the probe exited 0, that its prompt
+has run once per host, and gives as the reason under rule 10 that C7 allows no second batch on the pair and that a marker is never
+removed. If the T021 issue was already closed, the next scoped audit of #23 shows a `set_state` from closed to open for
+SPEC-080/T021; in this variant it is expected, the stop record names it, and no other reopen is. SPEC-080 moves whole to Deferred
+(rule 5). The reopen condition is an owner decision on a new pair and a new T022, and nothing else.
+
+**Confirmed with a change, 2026-12-23**, by the tech lead agent under the owner's delegation of 2026-12-22 (model: Claude Fable
+5.2). The addition of 2026-12-22 sent this case to row J with its cells unchanged, which left T021 ticked while this decision says
+that T021 is not finished on that pair. The T021 and T022 cells of row J, rules 2 and 6 of S080-D7 and the S080-D13 list now carry
+the variant. A second agent checked this text on 2026-12-23 and amended it: the variant covers every reason for which a counted
+batch is not a passing batch, the owner-only reopen stays for every uncleared cause of the code, a marker found by hand has the
+same state, and the reopen of the T021 issue is named.
+
+**Reason.** S1 already fails a probe or a measured run that has a marker. The same fault cannot disqualify a probe and leave the batch
+that opens T023 valid. This raises a criterion and lowers none.
+
+**Alternatives discarded.** Leaving the marker without effect on the confirmation. Letting T023 start once someone records that the
+leftover is gone (a judgement made after a passing score). Writing exit 6 into the closed ledger. Refusing every later batch on the
+machine while any marker exists (wider than needed).
+
+**Risk.** A harmless leftover costs the pair, because C7 allows no second batch on it, and a new pair sends every host back. The
+cleanup looks for any process whose command line holds the work root, so an editor opened there also produces a marker. If the
+marker is seen only at the probe, the set is already frozen and one author session is lost with it: the stop is the S080-D17
+variant of row J, the set is never used and cycle 2 is parked until the owner decides on a new pair and a new T022. The hand check
+before T022 (S080-D12 item 5) is the only guard against that loss.
+
+**How to undo it.** Before the T020 freeze, a dated note. Afterwards only a dated owner record; the driver cannot change (C9).
+
+**What forces a review.** A marker on a passing batch (its cause is recorded first); a change of the launcher's cleanup; an owner
+instruction before T021.
+
+**Evidence.** T020 branch at afa92496, a commit that is not on `develop` at this date: the `cleanup` trap of
+`scripts/spec080_cycle2_run.sh`; `check_cleanup_markers`, `ended_clean` and `check_t023` in `scripts/spec080_cycle2.py`, of which the
+last two read ledger fields only. The new check is not implemented there.
+
+**What the second agent changed.** The second sentence of S080-D12 item 4 names the marker, because at a cap such a batch would
+otherwise lead to row D and "not shipped". The text says that the check before T022 is by hand, and that a batch whose lab
+directory is lost does not count. A later review of the same day added a stop record and a reopen condition under Risk; the tech
+lead agent changed and confirmed them on 2026-12-23 (see "Decision as applied"). The second agent checked and amended that text on
+2026-12-23.
+
+Texts changed: S080-D2 (confirmation), S080-D3 (table), S080-D7 (row J, rules 2 and 6), S080-D12 (items 4 and 5), S080-D13 (list).
+
+## S080-D18: rows of six refusal codes
+
+**Question.** Six refusal codes were added to the T020 branch after the list of S080-D13 was written. Which row has each one?
+
+**Decision as applied.** The rows are those of the S080-D13 list and of rule 11 of S080-D7, which are the only copy. One change of
+code goes with them, in T020 before its freeze: when the probe has a cleanup-failed marker, the measured run is refused with
+`probe-not-clean` and not with `cleanup-failed`, so that `cleanup-failed` always means the batch's own record. It has a test, a
+mutation control and a regenerated driver hash.
+
+**Reason.** The marker check runs before the T023 check. A probe whose cleanup failed after its sessions would therefore refuse the
+measured run with `cleanup-failed`, which the list sent to row J with the set unspent, against S080-D5. The reading codes mean that
+the budget cannot be computed, not that it is used up, so "blocked on the Codex cap" would name a wrong cause.
+
+**Alternatives discarded.** Leaving `cleanup-failed` under "every other code" (set wrongly unspent). Sending every `cleanup-failed` to
+row G (with no session nothing was measured). Sending the reading codes to row B, or to row E while the brief is filled.
+
+**Risk.** Rule 10 lets agents clear a reading fault with a new reading; that no number is fitted is a hand rule. After the first batch
+a reading can hardly be replaced, so such a fault can park cycle 2. Not checked: every other refusal code against the list.
+
+**How to undo it.** Before the first T021 session, a dated note, and the code change is reverted with its driver hash. Afterwards a
+later dated owner record supersedes a state.
+
+**What forces a review.** A refusal code that the list does not place in exactly one row; a probe that ends with a marker; a reading
+fault after the first batch; a difference found by the check of the T020 pull request.
+
+**Evidence.** T020 branch at afa92496, a commit that is not on `develop` at this date, `scripts/spec080_cycle2.py`: the order of
+`CHECKS`, `check_cleanup_markers`, `check_t023`, `read_reading`, `budget_state`, `make_brief` and `record_author_round`. The six codes
+are absent at 711ac7d0. The code change is not implemented there.
+
+**What the second agent changed.** In doubt whether a session of the probe started, row G applies. The refusals of `brief` and
+`check-set` got one state of their own, because no row covered them and rule 1 would have named a money limit. An author session whose
+answer is refused for order stays on record.
+
+Texts changed: S080-D7 (rule 11), S080-D12 (item 5), S080-D13 (list).
+
+## S080-D19: a recorded discard before a second author session
+
+**Question.** The second author session can open after an accepted set of the first one, with no record of why. Is that allowed?
+
+**Decision as applied.** No. A second session follows an accepted set only after a recorded discard, for one of three causes that are
+not read from the prompts. S080-D4 items 7, 9 and 10 hold the only full text. T020 implements this before its freeze, each point with a
+test and a mutation control, and regenerates the driver hash:
+
+1. `discard-set` writes the ledger line only for the accepted answer of the last session, once, for a listed cause and with the hash
+   of the returned bytes; otherwise it refuses with `discard-not-allowed`. It also refuses when `evidence/t022.json` exists or the
+   manifest names a held-out set.
+2. `check-set` refuses with `author-round-order` a round of a discarded session, and a second session after an accepted set that was
+   not discarded. For an accepted set it adds `setSha256`, the SHA-256 of the set file bytes, to the ledger line, whether or not the
+   file is written.
+3. For the probe and the measured run, the launcher refuses with `heldout-freeze-mismatch` unless the freeze names an accepted,
+   undiscarded session (`authorSession`), its answer hash (`returnedSha256`) equals the ledger, and `setSha256` in the ledger equals the
+   hash of the frozen set.
+
+**Reason.** A choice between two accepted sets by someone who knows the skill is a selection on the instrument. Causes that do not
+depend on the prompts, a hash of the exact answer and a freeze that cannot name a discarded session leave no such choice in the
+committed record.
+
+**Alternatives discarded.** No rule (an unrecorded second draw). No discard at all (a set from a session shown to have had tools
+could not be replaced). A free-text reason (admits reasons read from the prompts). A discard for a breach of item 8 (a choice made
+after seeing behaviour; it goes to the owner).
+
+**Risk.** Whether the person or agent who decides read the set cannot be verified. An author session that was never submitted is
+invisible (recorded limit in S080-D4). A freeze record without the new fields refuses T023, set unspent, until it is completed
+before the probe authorization exists.
+
+**How to undo it.** Before the T020 freeze, a dated note. Afterwards the driver cannot change (C9). A recorded discard is never undone.
+
+**What forces a review.** A cause that is not on the list; a way to get two accepted sets without a discard line; an owner instruction
+before the author session.
+
+**Evidence.** T020 branch at afa92496, a commit that is not on `develop` at this date, `scripts/spec080_cycle2.py`:
+`record_author_round` lets a second session start once the first has any line; the `check-set` branch of `command`; `check_hashes`
+compares only the digests of the freeze. None of points 1 to 3 is implemented there.
+
+**What the second agent changed.** The frozen set file is tied to the accepted answer by `setSha256`. `discard-set` refuses after a
+freeze. An unverified property is no longer a cause, and a cause that holds leaves no choice. The order of the second session and the
+limit on unseen sessions are stated.
+
+Texts changed: S080-D4 (items 7, 9 and 10, recorded limits, undo). S080-D4 item 10, `record-defect`, narrowed on 2026-12-23 by the
+tech lead agent (Claude Fable 5.2); code unchanged. A second agent checked it the same day and it stands.
