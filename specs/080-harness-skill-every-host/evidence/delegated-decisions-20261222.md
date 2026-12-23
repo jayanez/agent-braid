@@ -236,7 +236,7 @@ no T023 money is spent.
 | Cause of the stop | T021 end state | T012, T013, T015 | T022, T023 | Case in S080-D7 |
 |---|---|---|---|---|
 | A host used its iteration or session cap, and every batch counted against it ran all 20 prompts to a score or was ended by the safety stop (a failed iteration, S080-D2), with no instrument fault of the row below | "closed negative (development stop rule not met at cap)" | T012 is recorded "not shipped" from the T021 stop record; T013 and T015 follow (reading 5) | "not run: T021 freeze not reached", unticked | D |
-| The Codex budget check (S080-D2); or a Codex iteration or session cap reached when a Codex batch counted against it ended with `budget-stop` and no condition of row C of S080-D7 holds (S080-D20) | "blocked on the Codex cap" | not a result; unticked (reading 5) | "not run", unticked | B |
+| The Codex budget check (S080-D2); or a Codex iteration or session cap reached when a Codex batch counted against it has `cause: budget-stop` in its ledger host line and no condition of row C of S080-D7 holds (S080-D20) | "blocked on the Codex cap" | not a result; unticked (reading 5) | "not run", unticked | B |
 | A provider limit: two voided batches in a row on one host, or a cap reached after a declared limit voided or left incomplete at least one batch of that host (C7) | "inconclusive (declared limit)" | not a result; unticked (reading 5) | "not run", unticked | C |
 | An instrument fault: a cap reached, with at least one batch of that host that did not count as passing only because of its exit, its teardown or a cleanup-failed marker for its record, or that an interrupt or an exception ended without a recorded defect (S080-D12) | "inconclusive (instrument)" | not a result; unticked | "not run", unticked | C |
 | A driver or scorer defect after the T020 freeze (C9) | "blocked (driver or scorer defect)" | not a result; unticked | "not run", unticked | A |
@@ -656,7 +656,7 @@ the skill.
 | Case | T021 | T022 | T023 | T012 | T013, T015 | T018 |
 |---|---|---|---|---|---|---|
 | A. Defect after the T020 freeze (C9) | unticked, "blocked (driver or scorer defect)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, "held-out leakage check not possible: no set" |
-| B. Codex budget check, before or during T021; or a Codex cap reached when a Codex batch counted against it ended with `budget-stop` and no condition of row C holds (S080-D20) | unticked, "blocked on the Codex cap" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
+| B. Codex budget check, before or during T021; or a Codex cap reached when a Codex batch counted against it has `cause: budget-stop` in its ledger host line and no condition of row C holds (S080-D20) | unticked, "blocked on the Codex cap" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
 | C. Two voided batches in a row, or a cap reached after a declared limit voided or left incomplete at least one batch of that host (C7); or a cap reached after an instrument fault as S080-D12 item 4 defines it | unticked, "inconclusive (declared limit)" or "inconclusive (instrument)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
 | D. Cap used, every batch counted against it ran all 20 prompts to a score or was ended by the safety stop, and neither case C nor the Codex cap of case B applies | ticked, "closed negative (development stop rule not met at cap)" | unticked, "not run: T021 freeze not reached" | unticked, as T022 | ticked, "not shipped" from the T021 stop record | ticked | unticked, as A |
 | E. T021 passed; T022 "blocked" (brief overlap, no session shown to be without tools, rounds used up, or the delegation record check failed before the author session) | ticked | unticked, "blocked" with the class and count only | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
@@ -1069,7 +1069,7 @@ the command.
 | Row | Refusal code or cause |
 |---|---|
 | A | A recorded driver or scorer defect; `driver-changed` or `changed-after-first-batch` when the change is a fix of one |
-| B | `codex-cap`, in T021 only; `iteration-cap` or `session-cap` of Codex when a Codex batch counted against the cap ended with `budget-stop` and no condition of row C holds (S080-D20) |
+| B | `codex-cap`, in T021 only; `iteration-cap` or `session-cap` of Codex when a Codex batch counted against the cap has `cause: budget-stop` in its ledger host line and no condition of row C holds (S080-D20) |
 | C | In T021 only: `two-voided-batches`; `session-cap` or `iteration-cap` when a condition of row C holds |
 | D | In T021 only: `session-cap` or `iteration-cap` otherwise, and not the Codex case of row B |
 | E | `brief-overlap`; the causes of row E that have no code |
@@ -1395,7 +1395,8 @@ each with a test and a mutation control, and with a regenerated driver hash.
 2. A turn with no usable usage is charged at the price of item 1. The host stops before its next turn when the batch holds one Codex
    turn that timed out without usage, or two Codex turns without usage, in a row or not. The turn that causes the stop is kept and
    scored. The ledger turn of a turn that timed out without usage records `timedOut: true`.
-3. Both stops are the existing budget stop: status `budget-stop`, exit 8. No refusal code and no status is added.
+3. Both stops are the existing budget stop: `status: incomplete` with `cause: budget-stop` in the ledger host line, `status: budget-stop`
+   in the host evidence file, exit 8. No refusal code and no status is added.
 
 **Declared limit.** The ceiling C bounds the accounted total at the start of each turn. It does not bound the invoice. Unbounded after
 this decision: the cost of the one turn that is running, up to the turn timeout; the real cost of at most two usage-less turns per
@@ -1412,9 +1413,9 @@ next Codex authorization is written.
 
 **End states.** A stop inside a T021 batch: the batch is incomplete, it is not a passing batch and it uses one Codex iteration. A
 later Codex batch that does not fit is refused `codex-cap` (S080-D13 row B, S080-D7 case B). If Codex is refused `iteration-cap` or
-`session-cap` and at least one Codex batch counted against that cap ended with status `budget-stop`, the refusal is read in S080-D13
-row B (S080-D7 case B, "blocked on the Codex cap"), unless a condition of row C holds; never row D and never T012 "not shipped". The
-stop record names the batch and says whether the stop was for the limit or for a turn without usage. A stop inside the probe: exit 8,
+`session-cap` and at least one Codex batch counted against that cap has `cause: budget-stop` in its ledger host line, the refusal is
+read in S080-D13 row B (S080-D7 case B, "blocked on the Codex cap"), unless a condition of row C holds; never row D and never T012
+"not shipped". The stop record names the batch and says whether the stop was for the limit or for a turn without usage. A stop inside the probe: exit 8,
 "inconclusive (probe finding)"; a later measured run is refused `probe-not-clean` (S080-D13 row G). A stop inside the measured run:
 S080-D7 case G, class "inconclusive" (S080-D5); the batch has run and there is no refusal. Prices raised by probe turns that leave the
 reserve short: `codex-cap` at the measured run after a probe that exited 0 (S080-D13 row J, set unspent), as before.
