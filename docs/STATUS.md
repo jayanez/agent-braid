@@ -93,6 +93,8 @@ none is accepted, cancelled or authorized by being parked). The full wording is
 only in the [triage record](development/deferred-triage-20261126.md); this table is
 a pointer. A review date raises a warning in the weekly tracking audit until it is
 removed (see [GitHub tracking](development/GITHUB_TRACKING.md#parked-work-review-dates)).
+The SPEC-084 row was added on 2026-12-23 by a delegated decision of a model agent, not
+an owner act; its review date means "read the provider terms again", a check only.
 
 | Group | Issues | Reopen when | Review by | Decision |
 | --- | --- | --- | --- | --- |
@@ -105,6 +107,7 @@ removed (see [GitHub tracking](development/GITHUB_TRACKING.md#parked-work-review
 | SPEC-043 tasks | #440, #442, #447 | the observation criteria of the 2026-10-31 M4.5 record | – | [Q7](development/deferred-triage-20261126.md#q7-spec-043-440-442-447--parked-con-criterio-del-record-recomendado) |
 | Parents SPEC-041, SPEC-043 | #417, #439 | follow their child tasks | – | [Q8](development/deferred-triage-20261126.md#q8-parents-417-spec-041-439-spec-043-321-spec-033) |
 | Codex/OpenCode `analyze-work` validity | [#1700](https://github.com/jayanez/agent-braid/issues/1700) | SPEC-079 T010 (#1513) converges and the owner authorizes the measurement | – | [Q3](development/deferred-triage-20261126.md#q3-1343-analyze-work-d4--cerrar-superado-por-079-recomendado) |
+| SPEC-084 Harbor substrate | #1574, #1578–#1580, #1582–#1588, #1641 | SPEC-084 (Harbor substrate): reopens only when (1) a new provider-terms check shows the chosen credential route is permitted, or the route changes, AND (2) a new owner decision is recorded; then T006, T005 and T004 must pass in that order on current inputs, each with its own owner go, before T008-T015 start. T013 and T015 additionally need a SPEC-065 re-qualification by the founder. Open owner question: whether the never-run T005 and T006 leave T007 blocked or make the substrate infeasible under ADR 0045 point 4; if the owner chooses infeasible, the parked tasks get owner-adopted cancellation records instead. No review date implies permission. | 2027-04-25 (T004) | [S084-4](../specs/084-harbor-evaluation-substrate/evidence/delegated-decisions-20261222.md#s084-4-spec-084-moves-to-deferred) |
 
 ## Work merged by 2026-10-24
 

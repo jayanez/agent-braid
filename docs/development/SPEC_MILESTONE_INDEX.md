@@ -81,7 +81,7 @@ assurance record and the [roadmap](../../ROADMAP.md) for those boundaries.
 | [SPEC-081: pi-thinkrail-host-integration](../../specs/081-pi-thinkrail-host-integration/spec.md) | [M4.9 — AI tooling integration for Pi and ThinkRail](https://github.com/jayanez/agent-braid/milestone/38) |
 | [SPEC-082: harness-task-qa-infra-controls](../../specs/082-harness-task-qa-infra-controls/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
 | [SPEC-083: capability-regression-evals](../../specs/083-capability-regression-evals/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
-| [SPEC-084: harbor-evaluation-substrate](../../specs/084-harbor-evaluation-substrate/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
+| [SPEC-084: harbor-evaluation-substrate](../../specs/084-harbor-evaluation-substrate/spec.md) | [Deferred](https://github.com/jayanez/agent-braid/milestone/24) |
 | [SPEC-085: harness-promotion-pointers](../../specs/085-harness-promotion-pointers/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
 | [SPEC-086: harness-otel-telemetry](../../specs/086-harness-otel-telemetry/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
 | [SPEC-087: host-registry](../../specs/087-host-registry/spec.md) | [Host parity](https://github.com/jayanez/agent-braid/milestone/39) |

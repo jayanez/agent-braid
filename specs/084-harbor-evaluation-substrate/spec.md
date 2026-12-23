@@ -8,6 +8,12 @@ this specification's first PR. It implements owner decision F2 of the
 [ADR 0045](../../docs/adr/0045-hybrid-harness-evaluation-substrate.md) (Proposed).
 The founder accepts or rejects ADR 0045 in T001.
 
+**Status line 2026-12-23** (decision S084-4,
+[record](evidence/delegated-decisions-20261222.md)): ADR 0045 accepted on 2026-11-30;
+T003 passed; T007 closed blocked by the owner on 2026-12-13, record corrected
+2026-12-22; T005 and T006 not run; parked in Deferred by delegated decision, not
+approved.
+
 ## Purpose and scope
 
 Each host today needs its own qualified native laboratory before it can be evaluated

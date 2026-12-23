@@ -27,6 +27,7 @@ RESCUED_T008 = "SPEC-041/T008"
 HAR_1 = "HAR.1 — Braid Harness laboratory"
 HAR_3_SPEND = ("EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 "
                "(owner delegation of 2026-12-22)")
+SPEC_084_DECISIONS = "specs/084-harbor-evaluation-substrate/evidence/delegated-decisions-20261222.md"
 OWNER_DECISION_R6 = ([f"SPEC-029/T00{n}" for n in range(1, 10)]
                      + ["SPEC-031/T008", "SPEC-033/T002", "SPEC-033/T003",
                         "SPEC-033/T004", "SPEC-033/T006", "SPEC-033/T008"])
@@ -241,6 +242,29 @@ class TrackingTests(unittest.TestCase):
         # Leaving the pending list follows from the closed issue; it records no review.
         self.assertNotIn("SPEC-048", config["project_review_pending"])
         self.assertIn("SPEC-050", config["project_review_pending"])
+
+    def test_spec084_is_parked_whole_in_deferred(self):
+        # Delegated decisions S084-3 and S084-4 (2026-12-22): parked, not cancelled and not approved.
+        config, desired = source_inventory()
+        self.assertEqual({"milestone": DEFERRED, "state": "open"},
+                         config["specs"]["084-harbor-evaluation-substrate"])
+        tasks = [item for item in desired if item["parent"] == "SPEC-084"]
+        for item in tasks:
+            with self.subTest(key=item["key"]):
+                self.assertEqual(DEFERRED, item["milestone"])
+        self.assertEqual({"SPEC-084/T001", "SPEC-084/T002", "SPEC-084/T003", "SPEC-084/T007"},
+                         {item["key"] for item in tasks if item["state"] == "closed"})
+        self.assertFalse(any(key.startswith("SPEC-084/") for key in config["task_cancellations"]))
+        self.assertEqual({"review_by": "2027-04-25", "source": SPEC_084_DECISIONS},
+                         config["parked_reviews"]["SPEC-084/T004"])
+
+    def test_spec084_reopen_condition_is_the_same_in_every_public_place(self):
+        quote = (ROOT / SPEC_084_DECISIONS).read_text(encoding="utf-8")
+        quote = quote[quote.index("> SPEC-084 (Harbor substrate): reopens only when"):].split("\n\n")[0]
+        condition = " ".join(line.removeprefix("> ") for line in quote.splitlines())
+        config = json.loads((ROOT / "docs/development/github-tracking.json").read_text(encoding="utf-8"))
+        self.assertEqual(1, config["milestones"][DEFERRED].count(condition))
+        self.assertEqual(1, (ROOT / "docs/STATUS.md").read_text(encoding="utf-8").count(condition))
 
     def test_ticked_tasks_with_open_issues_resolve_to_closed(self):
         # Regression guard: the ticked boxes in tasks.md already gave this state before step 0.

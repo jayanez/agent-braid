@@ -60,6 +60,15 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
   Dependencies: T003, T006 passed (OQ-1), an owner go for this task. Target files: `scripts/har_harbor_gates.py`
   (reads `agent_braid/harness_quota.py`). Verification: procedure_005.
   Planned evidence: `evidence/t005-cost.json`; obtained: none.
+  Dated line 2026-12-23 (decision S084-3, `evidence/delegated-decisions-20261222.md`; a delegated
+  decision of a model agent, not an owner act): not run; moved to Deferred with its issue #1579
+  open. If the spec reopens, T006 runs first and then this task, each with its own owner go naming
+  the config hash, the scope and at most one run (OQ-7), on the inputs current at that time. The
+  `configSha256` values of today do not count as a pass. This task may use the gate-level `{account,
+  reading}` envelope that the owner chose on 2026-12-02. Its box is ticked only on obtained run
+  evidence. The account field of the quota record lands only in a SPEC-065 re-qualification whose
+  trigger is SPEC-084. The readings are typed by the owner; an agent may not produce them. This box
+  stays unticked.
 - [ ] T006 (REQ-006 / SC-006): Network policy gate: install public, run allowlist per REQ-006 (the host-side proxy alone under OD-3 (a)),
   verifier no-network; check enforcement inside the runtime VM on macOS against a
   reachable control endpoint; missing or inconclusive enforcement evidence fails the gate.
@@ -67,6 +76,11 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
   Dependencies: T003, an owner go for this task. Target files: `scripts/har_harbor_gates.py`.
   Verification: procedure_006.
   Planned evidence: `evidence/t006-network.json`; obtained: none.
+  Dated line 2026-12-23 (decision S084-3, `evidence/delegated-decisions-20261222.md`; a delegated
+  decision of a model agent, not an owner act): not run; moved to Deferred with its issue #1580
+  open. If the spec reopens, this task runs first and then T005, each with its own owner go naming
+  the config hash, the scope and at most one run (OQ-7), on the inputs current at that time. The
+  `configSha256` values of today do not count as a pass. This box stays unticked.
 - [x] T007 (REQ-002 / SC-002 REQ-003 / SC-003 REQ-004 / SC-004 REQ-006 / SC-006): Record the gate outcome: feasible, infeasible with the failing gate, or blocked (OD-6, amended 2026-12-13).
   A failed gate stops P2 to P5: it closes this task with its evidence and the
   remaining gates marked not run, and that infeasible record is the final result
@@ -109,6 +123,11 @@ of runs (owner, OQ-7, 2026-11-30). `executionAuthorization` stays false througho
   Its trials use the T008 image: a custom image with claude-code preinstalled and verified against the pinned release-manifest checksum is required before any Harbor result counts as evidence; no verdict may use trials with an unverified network install (owner, 2026-12-01, `evidence/owner-decisions-20261201.md`).
   Target files: `scripts/har_harbor_job.py`. Verification: procedure_010.
   Planned evidence: `evidence/t010-job.json`, `evidence/t010-rerun.json`; obtained: none.
+  Handoff 2026-12-23 (SPEC-082 T016, a delegated decision of a model agent, not an owner act): the
+  SPEC-082 corpus manifest is `frozen` with SHA-256
+  `abb4660ad734132096b3f438c2737c4e42013c53db31ce407f95ddf5ab905d37`
+  (`specs/082-harness-task-qa-infra-controls/evidence/t016-freeze.json`). Zero tasks are eligible
+  for gate use. This handoff starts no job and changes no dependency of this task.
 - [ ] T011 (REQ-010 / SC-010): Negative controls: blocked network, missing credential, stale image, one trial
   each; each must end as an infra error with its reason code. Dependencies: T010.
   Target files: `scripts/har_harbor_job.py`. Verification: procedure_011.
