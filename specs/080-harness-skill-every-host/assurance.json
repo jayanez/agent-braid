@@ -313,6 +313,22 @@
         }
       ],
       "text": "Conditional release. The skill ships in the next alpha after approval only when REQ-002 to REQ-007 pass, REQ-008 meets the OD-3 target under the OD-6 rule, the Codex review's confirmed findings are fixed and the owner accepts the candidate. Otherwise a no-ship outcome is recorded and the CLI-only fallback stands. Publication is a separate step: it starts only after the decision is recorded and the documentation check passes."
+    },
+    {
+      "id": "REQ-011",
+      "scenarios": [
+        {
+          "given": "the frozen new set, fixture, scorer v2, driver and skill",
+          "id": "SC-011",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record (evidence/t020.json, evidence/dev/dev-loop-summary.json, evidence/t022.json, evidence/heldout2-claude.json, evidence/heldout2-codex.json, evidence/heldout2-opencode.json and a verdict record): command, hashes, environment, expected and actual outcome, negative controls and limits. No evidence obtained as of 2026-12-22.",
+          "test_file": "specs/080-harness-skill-every-host/validation-plan.md",
+          "test_name": "procedure_011",
+          "then": "per-host validity with Wilson 95 % intervals, per-prompt outcomes and failure signatures are recorded under the same OD-3 target and OD-6 rule; a relevant attempt that runs only allowlisted commands, none of whose subcommands is in `expectedReadCommands`, is invalid; a launcher-variable or compound form is `outside-allowlist`; a driver run with a changed hash (including the CLI build) or a five-word overlap is refused; development evidence is absent from the measured report; and a miss is a negative result that is not tuned on the same set.",
+          "when": "the measured run completes"
+        }
+      ],
+      "text": "Held-out validity, cycle 2 (hypothesis H1, same target; amendment of 2026-12-19). A revised skill is measured on a new held-out set under the OD-3 target and the OD-6 rule, with the preregistration of REQ-011 in spec.md: freeze order with an independent author and a recorded brief, scorer v2, development results never reported as held-out evidence, the new held-out shape and no change after the freeze. The start conditions and the release rule are in the spec amendment of 2026-12-22."
     }
   ],
   "scientific_limits": "H1 is a hypothesis. One model per host and a small held-out set: validity results are descriptive, with Wilson intervals. Telemetry cannot separate skill-initiated from manual CLI calls. A Codex review is independent model review, not human review or approval. Engineering only; no claim that the harness is useful.",
