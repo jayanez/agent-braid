@@ -32,6 +32,8 @@ Limits of the whole set:
 - The tasks T004, T005, T006 and T008 say "then `quick`". No record shows a `quick` run.
 - Some files changed after their record was taken, so the hashes in the older records describe the text
   of that date.
+- The base commit `09cd3267` (row 012) is from before a squash merge and is not in the history of `develop`. The
+  record was merged in #1959.
 - Old text, not edited: the Status line of the validation plan still says that only procedures 001 and 010
   have evidence, and the Status line of `spec.md` still calls the spec a draft and describes only its first
   pull request.

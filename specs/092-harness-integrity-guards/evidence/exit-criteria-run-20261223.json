@@ -19,7 +19,7 @@
     "python": "3.13.11",
     "checkout": "a full clone of the candidate, clean before and after the run",
     "settings": [
-      "python3 on PATH is the same Python 3.13",
+      "python3 on PATH is the same Python 3.13; the commands were started with the interpreter of that virtual environment by its path",
       "TMPDIR is the default directory of macOS, named by its real path and not through the symbolic link /var",
       "AGENT_BRAID_SPEC_KIT_PYTHON names an environment that already had specify-cli 1.0.7"
     ]
@@ -142,7 +142,7 @@
   "earlierAttempts": {
     "commit": "076876a781ccf01a47b5a6198888b66185a4e817",
     "count": 3,
-    "note": "each one was red and was stopped by the agent before its end; the cause was the environment: the three modules pass on an earlier commit (769024f4) with the settings above, and there each one fails with the setting that caused it",
+    "note": "each one was red and was stopped by the agent before its end; each cause is as diagnosed by the agent: the logs of the stopped runs hold no traceback, and the logs of the diagnosis were not kept. As the agent reports, the fourth run differs from them only in PATH, TMPDIR and AGENT_BRAID_SPEC_KIT_PYTHON; it is on the same commit and a clean tree",
     "attempts": [
       {
         "started": "2026-12-23T05:05:49Z",
@@ -164,7 +164,7 @@
   "outcome": "OK",
   "limits": [
     "quick escalates here to the effective profile sensitive by the rule of the script; the commands above are what ran.",
-    "The commit after the candidate adds only evidence records of SPEC-092, so it is not in this run; the CI of the pull request covers the last commit.",
+    "The commits after the candidate change only evidence records of SPEC-085, SPEC-086 and SPEC-092, so they are not in this run; the CI of the pull request covers the last commit.",
     "No test was edited, excluded or skipped by hand to reach green. The skipped tests of the full suite skip by their own conditions, listed above; none is in the seven modules.",
     "One run on one machine; the CI of the pull request is a separate check.",
     "Passing commands are not human review, founder approval, qualification or activation."

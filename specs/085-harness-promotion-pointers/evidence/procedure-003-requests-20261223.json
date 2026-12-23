@@ -77,7 +77,8 @@
   ],
   "whyNotMet": [
     "HARNESSING.md 113-115 and SKILL.md 52 lack all three items, and the decision of 2026-12-23 counts both as requests",
-    "with the narrowest reading, where only a text that tells the owner to act counts, har_pointer_check.py 9-10 still lacks where and the exact command"
+    "with the narrowest reading, where only a text that tells the owner to act counts, har_pointer_check.py 9-10 still lacks where and the exact command",
+    "that text is a sentence in a module docstring; it is counted as a request by choice, while code comments are not counted"
   ],
   "notRequests": "other matches: ADR 0045 and the plans (limits), founder decision tables, STATUS and ROADMAP (state), HARNESSING_BENCHMARK (other products), Lightning gate texts (they change no pointer), the CI step and code comments",
   "consequence": "SPEC-085 moves to Deferred with its 12 ticked tasks pinned to HAR.4, as the decision fixed in advance (../../086-harness-otel-telemetry/evidence/delegated-decisions-20261223.md). No document was edited to change this result.",

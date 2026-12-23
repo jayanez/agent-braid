@@ -3,8 +3,9 @@
 Decided by the tech lead agent under the owner's delegation of 2026-12-22
 ([delegation record](../../../docs/development/plans/har-owner-delegation-20261222.md), sections 1
 and 2). Models: decision, Claude Fable 5.2; transcription and evidence collection, Claude Opus 5.6.
-No second agent has checked this record at the time of writing; the pull request that carries it needs
-an independent review before it merges.
+The pull request that carries this record needs an independent review before it merges. A first review
+on 2026-12-23, by a model agent, had no blocking finding. It added procedure_008 to the reopen condition of
+SPEC-086, which had named only procedures 004 and 009.
 
 This is a decision of a model agent. It is not an answer, review or approval by the owner, the founder
 or any other person. `executionAuthorization` stays false.
@@ -49,6 +50,9 @@ The pending owner run on a real terminal is not the reason. No procedure and no 
 the owner decides on record which texts count as a request; then a new dated record of procedure_003
 passes.
 
+One question is only for the owner, and the exit package (step 7 of the closure order) lists it: which
+repository texts count as a request for a pointer move under procedure_003.
+
 ## SPEC-086
 
 The exit criteria ask for obtained evidence for procedures 001 to 016. Missing:
@@ -61,7 +65,8 @@ The exit criteria ask for obtained evidence for procedures 001 to 016. Missing:
 2. **procedure_009.** No obtained record names it as run. [t010.json](t010.json) says that T006 covers
    it, and `evidence/t006.json` was never committed. Tests exist in `tests/test_harness_otel.py`.
 3. **procedure_008.** No record or test was found for a fixed v4 batch file compared with emission on
-   and off. This item is secondary and does not carry the decision.
+   and off. [t007.json](t007.json) and [t010.json](t010.json) cover only the route and the store. This item is
+   secondary and does not carry the decision, but the exit criteria need it.
 4. `evidence/t006.json` and `evidence/t018-launch.json`, planned in `tasks.md`, do not exist. The launch
    evidence of T018 is in the measurement of 2026-12-17.
 5. The `quick` step of T010 was not run locally ([t010.json](t010.json), limits).
@@ -73,9 +78,12 @@ about a procedure whose pass condition is not met.
 The 18 tasks stay ticked and are pinned to HAR.4. The owner's adoption decision and ADR 0047 are not
 changed.
 
-**Reopen condition.** procedure_004 is met, which needs converter support for timed tool events and a
-synthetic timed fixture under a new owner authorization of code, or the owner amends procedure_004 in a
-dated record; and procedure_009 has a record.
+**Reopen condition.** Reopen when procedure_004 is met, by converter support for timed tool events and a
+synthetic timed fixture under a new owner authorization of code, or is amended by the owner in a dated
+record; and procedure_009 has a record; and procedure_008 has a record of the fixed v4 batch comparison
+with emission on and off, or a dated record names the test that covers it.
+
+The same words are in the Deferred description, in `docs/STATUS.md` and in the comment on #1602.
 
 ## SPEC-092
 

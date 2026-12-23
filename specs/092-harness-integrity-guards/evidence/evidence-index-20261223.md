@@ -22,7 +22,7 @@ It repeats what the records say; it is not a review or an approval. `executionAu
 | 011 | [t009.json](t009.json) | `46146935` | OK; each threshold fires once; entry quarantined | A jump past both thresholds gives one record |
 | 012 | [t010.json](t010.json) | `46146935` | OK; each finding class reported; changed hook is drift | A pattern lint; a clean result is no guarantee |
 | 013 | [t011.json](t011.json) | `46146935` | OK; the planted ungated line fails | Line oriented; only the listed action words |
-| 014 | [t012.json](t012.json), [exit-criteria-run-20261223.json](exit-criteria-run-20261223.json) | `44f9906f`, `076876a7` | Boundary files and hooks unchanged; C6 admission `blocked` | Some sub-checks need commit `5d20247d` in the clone; it was there in the second run |
+| 014 | [t012.json](t012.json), [exit-criteria-run-20261223.json](exit-criteria-run-20261223.json) | `44f9906f`, `076876a7` | At T012 (2026-12-13) the 9 files and the hooks were unchanged. On `076876a7`, 7 of the 9 equal their base or pinned value; `harness_containment_macos.py` and `harness_host_claude.py` were changed later by SPEC-065 T012 (#1981, owner decisions of 2026-12-13 and 2026-12-15) and equal the hashes of [its record](../../065-native-claude-containment/evidence/requal/t012-review-fixes-20261214.json); the SPEC-092 change did not modify them; hooks unchanged; C6 admission `blocked` | Some sub-checks need commit `5d20247d` in the clone; it was there in the second run |
 | 015 | [t012.json](t012.json) | `44f9906f` | Standard library only; MIT sources named with commit | |
 | 016 | [t005.json](t005.json), [t010.json](t010.json) | `46146935` | Token bytes and their hash absent from all outputs | Synthetic tokens |
 | 017 | [t012.json](t012.json) | `44f9906f` | 11 of 11 portfolio controls detected; the report lists the gaps | One guard patched at a time; not a mutation-testing tool |
@@ -40,3 +40,10 @@ Notes on the older records:
 - Old text, not edited: the Status line of the validation plan says that no procedure has obtained
   evidence, the Status line of `spec.md` says draft, and [t012.json](t012.json) and the capability
   report say that `quick` was not run by that task.
+- Old text, not edited: lines 40 to 42 of the [capability report](../capability-report.md) and the first limit
+  of [t012.json](t012.json) say that the 5 SPEC-065 files equal their bytes at `5d20247d`. Since #1981, two of them
+  are accepted by the SPEC-065 T012 record instead (row 014).
+- The base commits `46146935`, `7716037b`, `d4aa8e28` and `44f9906f`, and the `registrationCommit` `6f32bca2` of
+  [t007-trial.json](t007-trial.json), are from before the squash merge and are not in the history of `develop`. The
+  records were merged in #1960. For procedure_008, the order of registration and trial is shown by
+  `registrationSha256` and `corpusSha256`, not by the commit history.
