@@ -21,7 +21,7 @@ dated obligations of the [alpha exit matrix](alpha-exit-matrix-20261222.md).
 
 | Id | Subject | Record of the spec | Second agent |
 |---|---|---|---|
-| O2 | End state of every SPEC-080 task for each way cycle 2 can stop ([Step 5](#step-5-har3)) | [S080-D7, with S080-D11 to S080-D19](../../../specs/080-harness-skill-every-host/evidence/delegated-decisions-20261222.md) | amended |
+| O2 | End state of every SPEC-080 task for each way cycle 2 can stop ([Step 5](#step-5-har3)) | [S080-D7, with S080-D11 to S080-D20](../../../specs/080-harness-skill-every-host/evidence/delegated-decisions-20261222.md) | amended |
 | O3 | SPEC-080 moves whole to Deferred, with pins, if any of its tasks is unticked ([Step 5](#step-5-har3)) | [S080-D8](../../../specs/080-harness-skill-every-host/evidence/delegated-decisions-20261222.md) | stands, one addition |
 | O4 | SPEC-082 and SPEC-083 move whole to Deferred with their open issues ([HAR4-close-scope](#har4-close-scope-what-har4-closes-with)) | [S08x-O4](../../../specs/082-harness-task-qa-infra-controls/evidence/delegated-decisions-20261222.md) | amended |
 | O5 | The SPEC-050 delta model review is not run (step 2) | [S050-O5](../../../specs/050-braid-harness-adaptation/evidence/delegated-decisions-20261222.md) | refuted; its conservative option applies |

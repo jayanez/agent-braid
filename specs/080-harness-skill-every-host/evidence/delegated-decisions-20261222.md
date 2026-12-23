@@ -22,6 +22,8 @@ Decided by the tech lead agent under the owner's delegation of 2026-12-22.
   each of these decisions names them. S080-D11 replaces the T013 correction of that review.
 - S080-D16 to S080-D19 were decided last, also before any session, and the texts that they change already read as changed. On the
   same day the second agent refuted the two-stage text of gate P-079 (S080-D6 item 2).
+- S080-D20 was decided on 2026-12-23, before the T020 freeze and before any session, and the texts that it changes already read as
+  changed.
 - The commits 711ac7d0, afa92496, 6f9caa70 and 8cf50108 are commits of the T020 branch, which is the local branch
   `har-080-t020-import`. They are not on `develop` at this date and not on origin, and a squash merge gives the change another id.
   The T020 pull request re-checks every statement here that cites them. The branch tip, 8cf50108 on 2026-12-23, implements
@@ -66,6 +68,7 @@ The normative text is the amendment of 2026-12-22 in [spec.md](../spec.md) and t
 | S080-D17 | A cleanup-failed marker on a confirmation batch | amend |
 | S080-D18 | Rows of six refusal codes | amend |
 | S080-D19 | Recorded discard before a second author session | amend |
+| S080-D20 | The per-turn Codex stop and its declared limit | amend |
 
 ## S080-D1: start conditions for T021 and T023
 
@@ -109,7 +112,7 @@ rule; set, fixture and hashes read from a cycle manifest, so that T022 adds data
 shape; leakage against the development and H80 sets; the CLI source digest check (S080-D6); the ancestry and branch checks
 (S080-D9); the use of the `names-command` validator that ships with T019 (S080-D10); a per-turn Codex usage record and budget stop;
 the host version record; the session ledger; a development-only `--no-retry` flag that is refused under the measured label; the
-driver and launcher changes of S080-D12 to S080-D15 and of S080-D17 to S080-D19; the check of the S4 record (S080-D5).
+driver and launcher changes of S080-D12 to S080-D15 and of S080-D17 to S080-D20; the check of the S4 record (S080-D5).
 
 **Reason.** The 2026-12-19 record asks for an owner yes per batch. The owner's instruction asks for an amendment that replaces
 those lines with checkable conditions, so each condition is something a script can refuse on. One driver from T021 to T023 keeps
@@ -180,14 +183,16 @@ Stop rule.
 - Before any T021 session of any host: if D is below 20 x p_first, Codex has no development batch and T021 is "blocked on the
   Codex cap". No criterion, cap or price is adjusted to make it fit.
 - Before each Codex development batch: the remaining D covers 20 x p_first, or the batch does not start.
-- Before each Codex turn: accounted total plus the price of that turn (p_first or p_retry) stays within D in T021 and within C in
-  T023, or the host stops. A turn with no usage in its stream is charged at that price; two in a row stop the host.
+- Before each Codex turn: accounted total plus the price of that turn (p_first or p_retry, raised by what the batch has already
+  shown, S080-D20 item 1) stays within D in T021 and within C in T023, or the host stops. A turn with no usage in its stream is
+  charged at that price. One turn that timed out without usage, or two turns without usage in one batch, in a row or not, stop the
+  host before its next turn (S080-D20 item 2).
 - Before the T023 probe: C minus the accounted total is at least R at the current prices, or no host starts, T023 is "blocked on
   the Codex cap" and the held-out set is not spent.
 - Claude Code and OpenCode run on the subscription only; an API-key route for them is a refusal.
 
 The ledger states that the accounted USD is computed from stream usage at list prices and may differ from the invoice. A
-provider-side limit is the owner's act and no agent asserts it.
+provider-side limit is the owner's act and no agent asserts it. S080-D20 states what the ceiling does not bound.
 
 **Consequence at the starting prices.** With p_first 0.11 and p_retry 0.22, R is USD 10.23, above the USD 9.00 ceiling, so T021 is
 blocked before it starts. Even with p_retry equal to p_first, R is 6.82 and D is 2.18, below the 2.20 that one batch needs. With
@@ -231,7 +236,7 @@ no T023 money is spent.
 | Cause of the stop | T021 end state | T012, T013, T015 | T022, T023 | Case in S080-D7 |
 |---|---|---|---|---|
 | A host used its iteration or session cap, and every batch counted against it ran all 20 prompts to a score or was ended by the safety stop (a failed iteration, S080-D2), with no instrument fault of the row below | "closed negative (development stop rule not met at cap)" | T012 is recorded "not shipped" from the T021 stop record; T013 and T015 follow (reading 5) | "not run: T021 freeze not reached", unticked | D |
-| The Codex budget check (S080-D2) | "blocked on the Codex cap" | not a result; unticked (reading 5) | "not run", unticked | B |
+| The Codex budget check (S080-D2); or a Codex iteration or session cap reached when a Codex batch counted against it ended with `budget-stop` and no condition of row C of S080-D7 holds (S080-D20) | "blocked on the Codex cap" | not a result; unticked (reading 5) | "not run", unticked | B |
 | A provider limit: two voided batches in a row on one host, or a cap reached after a declared limit voided or left incomplete at least one batch of that host (C7) | "inconclusive (declared limit)" | not a result; unticked (reading 5) | "not run", unticked | C |
 | An instrument fault: a cap reached, with at least one batch of that host that did not count as passing only because of its exit, its teardown or a cleanup-failed marker for its record, or that an interrupt or an exception ended without a recorded defect (S080-D12) | "inconclusive (instrument)" | not a result; unticked | "not run", unticked | C |
 | A driver or scorer defect after the T020 freeze (C9) | "blocked (driver or scorer defect)" | not a result; unticked | "not run", unticked | A |
@@ -651,9 +656,9 @@ the skill.
 | Case | T021 | T022 | T023 | T012 | T013, T015 | T018 |
 |---|---|---|---|---|---|---|
 | A. Defect after the T020 freeze (C9) | unticked, "blocked (driver or scorer defect)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, "held-out leakage check not possible: no set" |
-| B. Codex budget check, before or during T021 | unticked, "blocked on the Codex cap" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
+| B. Codex budget check, before or during T021; or a Codex cap reached when a Codex batch counted against it ended with `budget-stop` and no condition of row C holds (S080-D20) | unticked, "blocked on the Codex cap" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
 | C. Two voided batches in a row, or a cap reached after a declared limit voided or left incomplete at least one batch of that host (C7); or a cap reached after an instrument fault as S080-D12 item 4 defines it | unticked, "inconclusive (declared limit)" or "inconclusive (instrument)" | unticked, "not run" | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
-| D. Cap used, every batch counted against it ran all 20 prompts to a score or was ended by the safety stop, and case C does not apply | ticked, "closed negative (development stop rule not met at cap)" | unticked, "not run: T021 freeze not reached" | unticked, as T022 | ticked, "not shipped" from the T021 stop record | ticked | unticked, as A |
+| D. Cap used, every batch counted against it ran all 20 prompts to a score or was ended by the safety stop, and neither case C nor the Codex cap of case B applies | ticked, "closed negative (development stop rule not met at cap)" | unticked, "not run: T021 freeze not reached" | unticked, as T022 | ticked, "not shipped" from the T021 stop record | ticked | unticked, as A |
 | E. T021 passed; T022 "blocked" (brief overlap, no session shown to be without tools, rounds used up, or the delegation record check failed before the author session) | ticked | unticked, "blocked" with the class and count only | unticked, "not run" | unticked, nothing recorded | unticked | unticked, as A |
 | F. T021 and T022 done; reserve R not covered before the probe | ticked | ticked, set frozen and unspent | unticked, "blocked on the Codex cap" | unticked, nothing recorded | unticked | ticked (all three leakage checks exist) |
 | G. T023 ended by a probe finding (S080-D5), or a host session of the measured run started and S1 to S5 do not all hold (complete or not; a declared limit, a budget stop or an instrument exit is "inconclusive") | ticked | ticked | ticked, with its class | ticked, "not shipped" | ticked | ticked |
@@ -1064,9 +1069,9 @@ the command.
 | Row | Refusal code or cause |
 |---|---|
 | A | A recorded driver or scorer defect; `driver-changed` or `changed-after-first-batch` when the change is a fix of one |
-| B | `codex-cap`, in T021 only |
+| B | `codex-cap`, in T021 only; `iteration-cap` or `session-cap` of Codex when a Codex batch counted against the cap ended with `budget-stop` and no condition of row C holds (S080-D20) |
 | C | In T021 only: `two-voided-batches`; `session-cap` or `iteration-cap` when a condition of row C holds |
-| D | In T021 only: `session-cap` or `iteration-cap` otherwise |
+| D | In T021 only: `session-cap` or `iteration-cap` otherwise, and not the Codex case of row B |
 | E | `brief-overlap`; the causes of row E that have no code |
 | F | `codex-cap` when the brief is filled (rule 1) or before the probe |
 | G | `probe-not-clean` after a probe in which a host session started, the probe's cleanup-failed marker included. A session started if the ledger entry of the probe lists one or if any other evidence of the launcher shows one (a transcript in the lab directory, a host process). Row J applies only when the stop record shows that none started; in doubt, row G |
@@ -1116,7 +1121,7 @@ instruction about cycle 2 stops before T021 starts.
 now covers any change of the record (rule 9). Row E gained the failed hand check, because no row had T021 ticked and T022 blocked by
 C0. Rule 10 stops row K from being a way out of cycle 2, and the code list was added. On 2026-12-23 a second agent amended the
 completed list: the cap and void codes have a T023 row, `git-failed` is not a code of `brief` or `check-set`, the `verify-results`
-list is complete, and an uncaught exception of the author commands is named.
+list is complete, and an uncaught exception of the author commands is named. S080-D20 changed rows B and D the same day.
 
 ## S080-D14: the one repeat of a voided batch
 
@@ -1374,3 +1379,71 @@ limit on unseen sessions are stated.
 
 Texts changed: S080-D4 (items 7, 9 and 10, recorded limits, undo). S080-D4 item 10, `record-defect`, narrowed on 2026-12-23 by the
 tech lead agent (Claude Fable 5.2); code unchanged. A second agent checked it the same day and it stands.
+
+## S080-D20: the per-turn Codex stop and its declared limit
+
+**Question.** The per-turn stop of S080-D2 prices the next turn at the planned price fixed at the start of the batch. Is that
+enough, and what does the ceiling not bound?
+
+**Decision as applied** (2026-12-23). S080-D2 stands, with three additions for `MeteredSession._turn`, made before the T020 freeze,
+each with a test and a mutation control, and with a regenerated driver hash.
+
+1. Before each Codex turn the price of that turn is the planned price raised by the batch so far. A first turn: the higher of
+   p_first and the highest usage-based first-turn charge of this batch. A retry: the higher of p_retry multiplied by (that first
+   price / p_first) and the highest usage-based retry charge of this batch. The limit of the batch (D in T021, C in T023) is the one
+   fixed at its start.
+2. A turn with no usable usage is charged at the price of item 1. The host stops before its next turn when the batch holds one Codex
+   turn that timed out without usage, or two Codex turns without usage, in a row or not. The turn that causes the stop is kept and
+   scored. The ledger turn of a turn that timed out without usage records `timedOut: true`.
+3. Both stops are the existing budget stop: status `budget-stop`, exit 8. No refusal code and no status is added.
+
+**Declared limit.** The ceiling C bounds the accounted total at the start of each turn. It does not bound the invoice. Unbounded after
+this decision: the cost of the one turn that is running, up to the turn timeout; the real cost of at most two usage-less turns per
+batch, of which at most one timed out; the difference between list prices and the invoice. The distance between C and EUR 10 is
+10 x rate - min(9, 9.7 x rate) USD: USD 1.50 at a rate of 1.05, USD 2.00 at 1.10, and 3 % of EUR 10 when the rate is below 0.9278. It
+covers the expected case of at most one runaway turn in the cycle at a rate of 1.05 or more. It does not cover one runaway turn per
+batch, and in the 3 % regime it covers none. The cost of a runaway turn is an estimate that nobody measured. A hard bound exists only
+as a provider-side limit, which is the owner's act and which no agent asserts.
+
+The count of item 2 is per batch. Over the cycle (up to six Codex batches) up to six timed-out turns of unknown cost can be charged at
+the planned price; the distance covers one, probably two at a rate of 1.05 or more, and none in the 3 % regime. No cycle-wide stop is
+added because it would have no end-state row. After any Codex turn with `timedOut` true the lead tells the owner the count before the
+next Codex authorization is written.
+
+**End states.** A stop inside a T021 batch: the batch is incomplete, it is not a passing batch and it uses one Codex iteration. A
+later Codex batch that does not fit is refused `codex-cap` (S080-D13 row B, S080-D7 case B). If Codex is refused `iteration-cap` or
+`session-cap` and at least one Codex batch counted against that cap ended with status `budget-stop`, the refusal is read in S080-D13
+row B (S080-D7 case B, "blocked on the Codex cap"), unless a condition of row C holds; never row D and never T012 "not shipped". The
+stop record names the batch and says whether the stop was for the limit or for a turn without usage. A stop inside the probe: exit 8,
+"inconclusive (probe finding)"; a later measured run is refused `probe-not-clean` (S080-D13 row G). A stop inside the measured run:
+S080-D7 case G, class "inconclusive" (S080-D5); the batch has run and there is no refusal. Prices raised by probe turns that leave the
+reserve short: `codex-cap` at the measured run after a probe that exited 0 (S080-D13 row J, set unspent), as before.
+
+**Reason.** S080-D2 already raises p_first to the highest accounted turn after each batch; item 1 applies it per turn. The
+two-in-a-row check let usage-less turns alternate with normal ones without a stop. A timed-out turn is the one case whose real cost
+can be many times the planned price. The EUR 10 limit is the owner's hard limit, so it outranks the reliability cost of item 2.
+
+**Alternatives discarded.** Recording the residual with no code change. Stopping after any single usage-less turn. Tolerating one
+timeout in the measured run. A surcharge price for a timed-out turn. Recomputing D inside a batch. A ledger-wide count of usage-less
+turns, which would need a new refusal row.
+
+**Risk.** One Codex timeout without usage in the measured run ends T023 in case G, "inconclusive", with the set spent. In T021 it leaves
+the batch incomplete and uses one of three Codex iterations. One Codex probe turn that times out without usage and is followed by a
+retry ends the probe with exit 8: T023 ends "inconclusive (probe finding)", the set is spent and T012 is "not shipped" (S080-D7 case
+G). Before this decision that probe exited 0. A usage-less retry is charged at the scaled price of item 1, which raises p_retry and R
+for later batches (S080-D13 rows F and J).
+
+**How to undo it.** Before the freeze, revert the change and supersede this decision with a dated line. After the freeze the driver
+hash is fixed (C9).
+
+**What forces a review.** Any Codex turn of T021 that times out or reports no usage, read before T022 and before the probe; a rate
+reading below 0.9278 USD per EUR; a provider-side limit set or declined by the owner; a turn timeout other than 300 s.
+
+**Evidence.** `scripts/spec080_cycle2.py` (`MeteredSession._turn`, `budget_state`, `codex_cost`); S080-D2, S080-D5, S080-D7 and S080-D13
+of this record; delegation record, EUR 10 in total for Codex.
+
+**What the second agent changed.** Items 1 to 3 and the code stand. A Codex cap reached after a `budget-stop` batch got a row (B, never
+D), because one timeout can now lead to it with money left. The probe case and the raised p_retry were added to the risk, and the
+count over the whole cycle to the declared limit.
+
+Texts changed: S080-D1 (T020 scope), S080-D2 (stop rule), S080-D3 (table), S080-D7 (rows B and D), S080-D13 (rows B and D).

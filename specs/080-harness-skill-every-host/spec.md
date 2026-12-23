@@ -283,7 +283,7 @@ Opus 5.6). The authority is the
 [delegation record](../../docs/development/plans/har-owner-delegation-20261222.md), sections 3
 and 5; the decisions, their reasons and what the second agent changed are in
 [delegated-decisions-20261222.md](evidence/delegated-decisions-20261222.md) (S080-D1 to
-S080-D19). This is not an approval, a review or an answer of the owner. The amendment is written
+S080-D20). This is not an approval, a review or an answer of the owner. The amendment is written
 before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are unchanged.
 `executionAuthorization` stays `false`.
 
@@ -309,12 +309,15 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
   up to EUR 10 in total, inside a USD ceiling set from a recorded exchange-rate reading. The
   worst case of T023, with retry turns priced separately, is reserved before the first T021
   session. If the rest does not pay for one Codex batch, T021 is "blocked on the Codex cap"
-  before any session of any host.
+  before any session of any host. Codex also stops before its next turn when the batch holds one
+  turn that timed out without usage, or two turns without usage. The ceiling is not a hard bound
+  on the invoice; only a provider-side limit, the owner's act, is one (S080-D20).
 - **T021 without success (S080-D3).** If a host uses its iterations or sessions on scored
   results, T012 is recorded "not shipped" from the T021 stop record, T013 and T015 follow, and
   T022 and T023 do not run. If money or a provider limit stops T021, that is not a result, and
   nothing is recorded for T012; that includes a cap reached after a declared limit voided or left
-  incomplete a batch of that host, or after an instrument fault (S080-D12). A driver or scorer defect found after the T020 freeze is a
+  incomplete a batch of that host, or after an instrument fault (S080-D12), and a Codex cap reached
+  after a budget stop ended a Codex batch (S080-D20). A driver or scorer defect found after the T020 freeze is a
   recorded stop and is not fixed inside T021.
 - **End states (S080-D7, S080-D8).** Every stop of cycle 2 has one pre-declared row (cases A to K, and rule 11 of S080-D7)
   that says which tasks are ticked and with what state. A task that did not run, or that stopped
