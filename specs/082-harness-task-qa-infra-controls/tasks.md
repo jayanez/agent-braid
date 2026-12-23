@@ -218,3 +218,34 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   `evidence/t016-freeze.json`. Verification: procedure_013. Planned evidence:
   `evidence/t016-freeze.json`; obtained: none. The freeze packet must cite
   `evidence/t009-ablation.json` (OD-13, the descriptive ungraded-hunk fraction per task).
+  Amendment 2026-12-22 (owner delegation recorded in
+  `docs/development/plans/har-owner-delegation-20261222.md`, sections 1 and 4, and reading 6
+  of section 5; decision S08x-D4 in `evidence/delegated-decisions-20261222.md`): the schema reserves the
+  manifest status `frozen` to the owner; for T016 a delegated freeze is admitted only if
+  all of (a) to (h) hold and each is cited in `evidence/t016-freeze.json`:
+  (a) the record carries label `model`, the model id and version, and the words
+  "delegated decision", and is never labelled human or owner;
+  (b) `executionAuthorization` is false;
+  (c) no requirement, success criterion, threshold or fixed constant is changed;
+  (d) no measured outcome of the affected tasks exists at decision time (a trial outcome;
+  the T009 and T010 QA runs are not trials);
+  (e) the act needs no read or write in the private store;
+  (f) no SPEC-065-hashed file changes before 2027-01-14T14:51:03Z;
+  (g) the act is reversible by reverting one commit;
+  (h) each of these suites finishes with 0 failures, 0 errors and 0 skipped tests, run with
+  the development dependencies installed (`jsonschema`), and `evidence/t016-freeze.json`
+  records the run counts per suite or cites the CI `validate` run:
+  `tests.test_harness_task_schemas`, `tests.test_harness_task_corpus`,
+  `tests.test_harness_trials`, `tests.test_harness_regression`, `tests.test_har_task_qa` and
+  `tests.test_har_corpus_partition`.
+  If any condition fails, the freeze stays the owner's act and this box stays unticked.
+  A dated line here then says "freeze record written, status flip awaiting owner".
+  This amendment does not cover REQ-008 adjudication, SPEC-065 issuance, the alpha exit,
+  activation, promotion, the constitution, or SPEC-083 sealing and any ledger entry.
+  The delegated freeze does not tick this box. T012 and T013 are open, with their private
+  scope moved and not done, so the dependency "T009–T015" is not met as written. After a
+  delegated freeze the box is ticked only when (a) to (h) hold and either T012 and T013 are
+  ticked or the owner has confirmed on record that "each of T009 to T015 has a recorded end
+  state" is enough. Until then a dated line here says "freeze recorded; tick awaits the
+  owner's confirmation of the dependency reading". A freeze made by the owner is ticked
+  under the task text above, without (a) to (h).
