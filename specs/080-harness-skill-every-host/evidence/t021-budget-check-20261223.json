@@ -178,7 +178,7 @@
  "codexSource": {
   "source": "openai/codex, tag rust-v0.170.0, directory codex-rs",
   "url": "https://github.com/openai/codex/tree/rust-v0.170.0/codex-rs",
-  "tree": "29eb79e9866b3262a777fdf8195c1b9e63684c91",
+  "commit": "29eb79e9866b3262a777fdf8195c1b9e63684c91",
   "readOn": "2026-12-23",
   "method": "The public source archive of the tag was read and searched. Nothing was built or run from it.",
   "cacheTtl": [

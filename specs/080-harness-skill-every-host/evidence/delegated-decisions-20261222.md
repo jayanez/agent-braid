@@ -1983,6 +1983,9 @@ false, `notProved`); `evidence/dev/readings/price-20261223.json`; `codex_cost` a
 the case that leaves 5.00 in force, the note on the dates, the declared limits, and that the method does not cover turns without usage or
 warm-ups.
 
+Pointer, 2026-12-23: `evidence/codex-offline-tier-20261223.json` was written before this decision. Its `consequence` field still
+describes the hand check that the method above replaces.
+
 ## S080-D26: T021 does not start, case B
 
 Decided by the tech lead agent under the owner's delegation of 2026-12-22, on 2026-12-23. Decision, Claude Fable 5.2; independent
@@ -1997,6 +2000,9 @@ without Codex allowed or useful?
 0.11, p_retry 0.22), R is 31 x 0.11 + 31 x 0.22 = USD 10.23, above C, which is USD 9.00. D is USD -1.23 and one Codex batch needs USD 2.20.
 The reserve for T023, which the owner wants set aside before T021, cannot be set aside. The block does not depend on the rate reading,
 because C is at most 9.00 at any rate.
+
+The cause follows from the constants of the frozen driver (C is at most USD 9.00, and p_first is not below 0.11 without a
+`lower-verified` reading). The stop record therefore needs no reading in the ledger and no C4 review of the readings to name it.
 
 *What is not done.* No session of any host, no spend, no `VERSION` change, no build pair and no authorization record.
 
