@@ -60,6 +60,15 @@ Constant                        Reason code                Class of the pair
 ``SOURCE_ANCESTRY``             ``source-ancestry``        ``ordered``
 ==============================  =========================  =================
 
+``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
+was not available. For the merge of the pair's two sources (``textual_merge``)
+the class is unchanged, as the table says. For the merge of a source with the
+base tip (a moved base) no pair with that source is ``independent-candidate``:
+it becomes ``unknown``. The sentence does not say which one applied; the
+provenance does: ``operations[].baseTextualMerge`` with status
+``MERGE_UNAVAILABLE`` is the second effect, and ``textualMerge`` (of the pair)
+is the first.
+
 ``REASON_CODES`` maps every sentence of this module to its code. The class
 column is the intended use; the table itself only fixes the sentence and the
 code. Constraint tokens are a closed vocabulary too

@@ -31,6 +31,60 @@ workspace's private result root, for the read-only activity viewer
 ([SPEC-061](../../specs/061-activity-viewer/spec.md)). Copies are never uploaded and are removed
 after 30 days, or oldest first beyond 64 MiB or 1,500 copies.
 
+Git analysis (`analyze-work` with kind `git`, and `agent-braid analyze-git`) runs
+local Git commands in the selected repository. They get an environment built from
+an allowlist: inherited `GIT_*` variables are dropped, system and user Git
+configuration and the user attributes file are not read, pathspecs are literal,
+replace refs are ignored, no missing object is fetched and the index is not
+rewritten. No hook, file-system monitor, external diff or text conversion program
+runs. The repository's own configuration is still read and trusted. A working
+tree whose repository configuration defines a clean or process filter is refused
+with that reason; commits of the same repository can still be analyzed. A working
+tree is read without entering its submodules, so nothing a submodule configures
+runs: a submodule checked out at another commit counts as a change of its path,
+and uncommitted changes inside a submodule are not observed. A repository that
+Git accepts only through a user-level `safe.directory` entry is refused.
+
+One value is taken from user configuration: the location of the user's ignore
+file (`core.excludesFile`, or Git's default location), read once with
+`git config --global` outside the analysis environment. It is applied to the
+untracked files of a working tree as Git applies it, so a file ignored only
+there is not reported as a change. An ignore file named in a file that the
+user configuration includes unconditionally (`include.path`) is found too.
+Conditional includes (`includeIf`) are evaluated outside the analysed
+repository, where their conditions normally do not match: an ignore file named
+only in a conditionally included file is not applied, and a file ignored only
+there is reported as a change. Nothing else is read from user configuration. A
+filter or line-ending setting defined only there, such as a standard Git LFS
+installation or a user-level `core.autocrlf`, is therefore not applied, and a
+working-tree file it would normalize can count as changed.
+
+A report with a working-tree source carries two limit sentences. The submodule
+sentence is in every such report. The user-configuration sentence is added
+only for the default environment: a caller that passes its own environment
+(replay and the runtime) gets no user ignore file, and its report does not
+carry that sentence, which says nothing of an environment the caller built.
+
+The optional textual merge check (`analyze-git --textual-merge`, and the base
+check of `--allow-moved-base`) runs Git `merge-tree` in a temporary bare
+repository that only reads the selected repository's objects. It writes no
+object, ref or file to the selected repository and deletes the temporary
+repository afterwards. It applies no `.gitattributes`, merge driver or
+repository merge setting, so its result can differ from a merge in the
+repository; a clean result is not evidence that two changes are independent,
+and an unavailable result (old Git, a time limit, an unexpected exit) is never
+reported as clean. A moved base is accepted for analysis only. Behind a moved
+base, a source whose merge with the base tip is not available is never an
+independent candidate; a working tree is such a source, because only commits
+can be merged this way.
+
+Replace refs are ignored when Git reads objects, with or without the option. With
+`--allow-moved-base` their presence still counts: a repository that has any
+replace ref (`refs/replace/`), or a grafts file, has the history of every
+source reported as incomplete, whichever object the ref replaces. No pair of
+that analysis is then an independent candidate, and no merge base is recorded.
+Without the option a replace ref changes nothing in the result.
+
 An optional, Claude-only `braid-gate` workflow is specified but unreleased
 ([recipe](CLAUDE_WORKFLOWS.md)); Codex ignores it and the product skills and setup
 skill are unchanged. If present, its agents read the committed file contents and

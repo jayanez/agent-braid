@@ -131,6 +131,10 @@ def main(argv: list[str] | None = None) -> int:
     git_parser.add_argument("--provenance-output", type=Path, required=True,
                             help="explicit path for the required Git provenance artifact")
     git_parser.add_argument("--telemetry", choices=("off", "local"), default="off", help="explicit local numeric telemetry; default off")
+    git_parser.add_argument("--allow-moved-base", action="store_true",
+                            help="analysis only: compare each source from its merge base with the base revision")
+    git_parser.add_argument("--textual-merge", action="store_true",
+                            help="add a Git textual merge result to every pair")
     verify_parser = subparsers.add_parser("verify", help="verify a bounded certificate bundle")
     verify_parser.add_argument("input", type=Path)
     plan_git_parser = subparsers.add_parser(
@@ -364,7 +368,8 @@ def _run_command(args, observation=None) -> int:
             if args.command == "analyze":
                 report = analyze(data)
             else:
-                report, provenance = analyze_git_with_provenance(data)
+                report, provenance = analyze_git_with_provenance(
+                    data, allow_moved_base=args.allow_moved_base, textual_merge=args.textual_merge)
                 args.provenance_output.write_text(
                     json.dumps(provenance, sort_keys=True, indent=2) + "\n", encoding="utf-8"
                 )

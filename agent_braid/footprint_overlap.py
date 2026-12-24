@@ -13,8 +13,19 @@ Public contract
 
 ``compare(left: str, right: str) -> tuple[str, str]``
     The same decision with its cause, a token from ``CAUSES``. Symmetric in
-    its arguments too: when both resources are ambiguous, the cause is the one
-    that comes first in ``UNKNOWN_CAUSES``.
+    its arguments too. The cause of an unknown pair is the first that applies
+    in this order, which is the order of the checks and not the order of
+    ``UNKNOWN_CAUSES``:
+
+    1. ``scheme``;
+    2. the per-resource causes (``parent-segment``, ``glob``,
+       ``percent-encoding``, ``backslash``, ``fragment``): when several
+       apply, to one resource or to both, the one that comes first in
+       ``UNKNOWN_CAUSES``. The precedence of ``UNKNOWN_CAUSES`` covers these
+       five only;
+    3. ``authority``;
+    4. ``absolute-path``;
+    5. ``case-or-unicode``.
 
 ``CONFLICT = "conflict"``
     The two resources are the same path, or one contains the other (a file
@@ -57,12 +68,16 @@ Rules, in order
 4. ``git://`` paths are literal, as Git observed them: no fragment or query is
    cut and ``* ? [ ] { } % # \\`` and ``..`` are ordinary characters. Every
    other resource follows the general rules. With a scheme it is read as a
-   URI: the text from the first ``#`` or ``?`` is dropped. A plain path is
-   read as a file path, where ``#`` is a legal character: nothing is dropped,
-   and a ``#`` makes the pair unknown. Then a ``..`` segment, a glob
-   character, ``%`` or a backslash makes the pair unknown. When several of
-   these apply, to one resource or to both, the cause is the first of them in
-   ``UNKNOWN_CAUSES``.
+   URI: the text from the first ``#`` or ``?`` is dropped, before the scope
+   of rule 5 is read, so ``repo://app?q=a/b`` is the root of scope ``app``.
+   A plain path is read as a file path, where ``#`` is a legal character:
+   nothing is dropped, and a ``#`` makes the pair unknown. Then a ``..``
+   segment, a glob character, ``%`` or a backslash makes the pair unknown.
+   When several of these per-resource causes apply, to one resource or to
+   both, the cause is the first of them in ``UNKNOWN_CAUSES``. That
+   precedence covers these causes only: two schemes are decided before them
+   (rule 3), and scope (rule 5), an absolute path (rule 6) and folding
+   (rule 7) after them, in that order.
 5. ``repo://``, ``git://`` and ``git-unsupported://`` scopes that differ are
    unknown: the strings do not show whether two scopes are the same checkout.
    A ``file://`` host that is empty or ``localhost`` is the local host, so
@@ -85,7 +100,27 @@ Rules, in order
      ``\u202a``-``\u202e``, ``\u206a``-``\u206f``, ``\ufeff``);
    - drops trailing dots and spaces, as NTFS does.
 
-   Two segments that fold to nothing are the same segment.
+   A segment that folds to nothing (only dots or spaces, only ignored code
+   points, ``:stream``) is no segment on a file system that folds it away, so
+   it is dropped from the folded comparison: ``a/...`` is then ``a``, and it
+   is unknown against ``a/b``. The exact comparison keeps such a segment.
+
+   Compatibility normalization can turn one character into ``/`` (full-width
+   ``\uff0f``), ``:`` (``\uff1a``) or dots (``\uff0e``, ``\u2025``). The folded
+   comparison reads them in the direction that joins more paths:
+
+   - a normalized segment is split again on ``/``, and each piece is cut at
+     its ``:``, stripped and dropped when empty like a segment, so
+     ``a\uff0fb`` is ``a/b``;
+   - when a segment that was split holds a ``:``, the folded path ends at the
+     name before that ``:``. The text after it is a stream name under one
+     reading and further segments under the other, and the shorter path is
+     not disjoint from anything either reading reaches;
+   - a piece that is ``..`` once its ``:`` text, ignored code points and
+     trailing spaces are gone (``..\u200c``, ``\uff0e\uff0e``, ``\u2025``,
+     ``..:s``, and a literal ``..`` in a ``git://`` path) makes the folded
+     path the root of its scope: the path may name anything there, so it is
+     unknown against every path of the same scheme and scope.
 
 Containment is the shared prefix rule of ``path_overlap.paths_overlap``.
 
@@ -122,7 +157,8 @@ DECISIONS = (CONFLICT, DISJOINT, UNKNOWN)
 
 CONFLICT_CAUSES = ("equal", "contains")
 DISJOINT_CAUSES = ("distinct",)
-# The order is the precedence of the per-resource causes (from ``parent-segment`` on).
+# The order is the precedence of the per-resource causes only (from ``parent-segment`` on).
+# ``compare`` decides ``scheme`` before them and the other three after them.
 UNKNOWN_CAUSES = ("case-or-unicode", "scheme", "authority", "absolute-path",
                   "parent-segment", "glob", "percent-encoding", "backslash", "fragment")
 CAUSES = CONFLICT_CAUSES + DISJOINT_CAUSES + UNKNOWN_CAUSES
@@ -138,10 +174,45 @@ _GLOB = frozenset("*?[]{}")
 _IGNORED = dict.fromkeys([*range(0x200C, 0x2010), *range(0x202A, 0x202F), *range(0x206A, 0x2070), 0xFEFF])
 
 
-def _fold(segment: str) -> str:
-    """One form for the segments that some file system reads as the same name (rule 7)."""
+def _normalized(segment: str) -> str:
+    """Compatibility and case form of a segment, without the code points HFS+ ignores.
+
+    The result can hold ``/``, ``:`` and dots that the segment did not: normalization writes
+    ``\uff0f``, ``\uff1a``, ``\uff0e`` and ``\u2025`` that way.
+    """
     text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
-    return text.split(":", 1)[0].translate(_IGNORED).rstrip(". ")
+    return text.translate(_IGNORED)
+
+
+def _fold(segment: str) -> str:
+    """One form for the segments that some file system reads as the same name (rule 7).
+
+    The result is empty for a segment that such a file system drops, and it can hold a ``/``
+    that normalization produced. It is the form of one name, not of a path: two paths are
+    compared through ``_fold_path``, which splits on that ``/`` and reads ``..`` as rule 7 says.
+    """
+    return _normalized(segment).split(":", 1)[0].rstrip(". ")
+
+
+def _fold_path(segments: list[str]) -> list[str]:
+    """The folded segments of a path (rule 7): none is empty and none holds a ``/``.
+
+    The empty list is the root of the scope. It is returned for a path with no segment left
+    and for a path with a piece that reads as ``..``.
+    """
+    pieces = [normalized.split("/") for normalized in map(_normalized, segments)]
+    if any(piece.split(":", 1)[0].rstrip(" ") == ".." for split in pieces for piece in split):
+        return []
+    folded = []
+    for split in pieces:
+        for piece in split:
+            name, stream, _ = piece.partition(":")
+            name = name.rstrip(". ")
+            if name:
+                folded.append(name)
+            if stream and len(split) > 1:
+                return folded
+    return folded
 
 
 def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str | None]:
@@ -149,6 +220,9 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
     match = _SCHEME.match(resource)
     scheme = match.group(1).lower() if match else None
     rest = resource[match.end():] if match else resource
+    if scheme is not None and scheme not in LITERAL_SCHEMES:
+        # A URI: the query and the fragment end the path, and the scope when it has no path.
+        rest = re.split("[#?]", rest, maxsplit=1)[0]
     scope = None
     if scheme in SCOPED_SCHEMES:
         scope, _, rest = rest.partition("/")
@@ -156,8 +230,6 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
             scope = ""
     ambiguous = None
     if scheme not in LITERAL_SCHEMES:
-        if scheme is not None:
-            rest = re.split("[#?]", rest, maxsplit=1)[0]
         # In the order of UNKNOWN_CAUSES.
         if ".." in rest.split("/"):
             ambiguous = "parent-segment"
@@ -198,7 +270,7 @@ def compare(left: str, right: str) -> tuple[str, str]:
         return UNKNOWN, "absolute-path"
     if _contains(left_segments, right_segments):
         return CONFLICT, "equal" if left_segments == right_segments else "contains"
-    if _contains([_fold(s) for s in left_segments], [_fold(s) for s in right_segments]):
+    if _contains(_fold_path(left_segments), _fold_path(right_segments)):
         return UNKNOWN, "case-or-unicode"
     return DISJOINT, "distinct"
 
