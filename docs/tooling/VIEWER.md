@@ -277,22 +277,24 @@ retained event (at most 50,000, with evicted ranges shown as gaps).
 
 A panel under the tiles lists the agents that wait for a person: a question, an
 approval, a plan, a form, an idle session or a finished turn, oldest first, with the session, the branch, the
-waiting time and where to answer. It appears only while there is a row, and the page title then starts with the
-number of pending rows. It only notifies: you answer in the host session, and no row, button or route of the
-viewer can answer, approve or deny.
+waiting time and where to answer. While there is a pending row the page title starts with the number of them.
+With no row the panel stays in a compact form: it says that nothing reported is waiting, or that no session has
+reported yet, and what it cannot see. It only notifies: you answer in the host session, and no row, button or
+route of the viewer can answer, approve or deny.
 
 - A row leaves only when an event proves that its matter is over. After later activity without proof it stays
   and is marked "not confirmed". It never leaves because of its age, and no row is ever shown as answered.
 - A question leaves when its tool call ends, and every row of a session leaves when the session ends. Both facts
   arrive through the viewer's own hooks (`view env`); without them those rows stay until the viewer restarts.
-- An empty inbox does not mean that no agent waits. The Help tab lists what the inbox cannot see: sessions
+- An empty inbox does not mean that no agent waits. The panel and the Help tab list what the inbox cannot see: sessions
   outside a registered workspace, events from before the viewer started, sessions that never reported, and Codex
   and OpenCode, which do not report.
 - "Notify me" asks the browser for permission and shows a system notification for each new row while the page is
   open. It says only that an agent waits, the row type and the count, and the choice is not remembered.
 - The rows live in memory, at most 256; beyond that the oldest are kept and the rest are counted. Question text
   is discarded unless you start the viewer with `--inbox-text`. With that option every browser that opened the
-  viewer can read the text. It is never written to disk, a recording, an export or a log.
+  viewer can read the text. It is never written to disk, a recording, an export or a log. Line breaks and tabs
+  become spaces; a text with other control characters is not kept, and its row says so.
 
 ## Hosts
 

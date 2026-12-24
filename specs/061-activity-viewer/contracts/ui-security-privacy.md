@@ -178,8 +178,9 @@ OTLP level (resource, scope, log record, metric data point and exemplar):
   `v`, `handler` (`H3` to `H6`), `event`, `notificationType` (one of eight registered types), `toolName`
   (at most 128 letters, digits, `_`, `.`, `-`), `branch` (free-text rule), `sessionId`, `toolUseId` and
   `agentId` (salted on arrival with the key and input form of `/hook/claude`), and `text` on `H4` only:
-  the question strings of an `AskUserQuestion` call, cut to 2,000 characters and discarded on arrival
-  unless `view serve --inbox-text` is on. The inbox also compares the salted `tool_use_id` of an accepted
+  the question strings of an `AskUserQuestion` call, discarded on arrival unless `view serve --inbox-text`
+  is on. When it is on, line breaks and tabs become spaces, the text is cut to 2,000 characters, and a
+  text that still breaks the free-text rule is dropped and its row says that it was not kept. The inbox also compares the salted `tool_use_id` of an accepted
   `PostToolUse` with the call of an open question. At most 256 rows are held, the oldest are kept and the
   rest are counted; at most 256 salted session identifiers are remembered to say which sessions never
   reported.
