@@ -77,6 +77,96 @@ CASES = (
     ("a. .", "a/b", UNKNOWN, "case-or-unicode"),
     ("a/b:stream", "a/b", UNKNOWN, "case-or-unicode"),
     (GIT + "a/b:stream", GIT + "a/b:other", UNKNOWN, "case-or-unicode"),
+    # White space at the ends of a segment, and control and format characters anywhere in it.
+    (" src/a.py", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/ a.py", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/a.py\n", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("\tsrc", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/a.py\u00a0", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/a\u200b.py", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/a\u00ad.py", "src/a.py", UNKNOWN, "case-or-unicode"),
+    (GIT + " a.py", GIT + "a.py", UNKNOWN, "case-or-unicode"),
+    ("a b.py", "ab.py", DISJOINT, "distinct"),
+    # Quotation marks around a segment: a writer that quotes a path leaves them there.
+    ('"src/a.py"', "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("'src/a.py'", "src", UNKNOWN, "case-or-unicode"),
+    ("`src/a.py`", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/`a.py`.", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ('src/"a.py" ', "src/A.py", UNKNOWN, "case-or-unicode"),
+    ('"src"/a.py', "src/b.py/c", DISJOINT, "distinct"),
+    ('"src', "src/a.py", UNKNOWN, "case-or-unicode"),
+    ('"../a.py"', "b.py", UNKNOWN, "case-or-unicode"),
+    ("a/\"\"/b", "a/b", UNKNOWN, "case-or-unicode"),
+    (GIT + '"a.py"', GIT + "a.py", UNKNOWN, "case-or-unicode"),
+    ("repo://app/`a.py`", "repo://app/a.py", UNKNOWN, "case-or-unicode"),
+    ('"a.py"', '"a.py"/b', CONFLICT, "contains"),
+    ('"a.py"', "b.py", DISJOINT, "distinct"),
+    # Closing punctuation after a closing mark goes with it: an item of a list, a quotation in prose.
+    ('"src/a.py",', "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("`src/a.py`,", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("'src/a.py';", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ('("src/a.py")', '"src/a.py', DISJOINT, "distinct"),
+    ('src/"a.py").', "src/a.py", UNKNOWN, "case-or-unicode"),
+    ('src/"a.py", ', "src/a.py", UNKNOWN, "case-or-unicode"),
+    ('"src",/a.py', "src/a.py", UNKNOWN, "case-or-unicode"),
+    ('src/"a.py",;),', "src/a.py/b", UNKNOWN, "case-or-unicode"),
+    ('src/a.py",', 'src/a.py",.', UNKNOWN, "case-or-unicode"),
+    (GIT + "`a.py`,", GIT + "a.py", UNKNOWN, "case-or-unicode"),
+    ('"..",', "a", UNKNOWN, "case-or-unicode"),
+    ('"src/a.py",', "src/b.py", DISJOINT, "distinct"),
+    # A resource of another scheme with white space, an invisible character or a quotation mark
+    # before it reads as a plain path; it is never disjoint from the resources of that scheme.
+    ('"s3://bucket/key"', "s3://bucket/key", UNKNOWN, "scheme"),
+    (" s3://bucket/key", "s3://bucket/key", UNKNOWN, "scheme"),
+    ("\u200bs3://bucket/key", "s3://bucket/key", UNKNOWN, "scheme"),
+    ("\t`S3://bucket/key`", "s3://bucket/other", UNKNOWN, "scheme"),
+    ("\ufeff'tool://search'", "TOOL://fetch", UNKNOWN, "scheme"),
+    (' "s3://bucket/../key*', "s3://bucket/key", UNKNOWN, "scheme"),
+    ('"s3://bucket/key"', " s3://bucket/key", UNKNOWN, "case-or-unicode"),
+    ('"s3://bucket/key"', "gs://bucket/key", DISJOINT, "distinct"),
+    ('"s3://bucket/key"', "src/a.py", DISJOINT, "distinct"),
+    ("x s3://bucket/key", "s3://bucket/key", DISJOINT, "distinct"),
+    # A mark inside a name is part of the name, and so is every other decoration (Known limits).
+    ("it's.md", "its.md", DISJOINT, "distinct"),
+    ("a.py,", "a.py", DISJOINT, "distinct"),
+    ("a.py (lines 1-3)", "a.py", DISJOINT, "distinct"),
+    ("(a.py)", "a.py", DISJOINT, "distinct"),
+    ("a.py@v2", "a.py", DISJOINT, "distinct"),
+    ("a.py;1", "a.py", DISJOINT, "distinct"),
+    ("$HOME/a.py", "a.py", DISJOINT, "distinct"),
+    ("~/a.py", "a.py", DISJOINT, "distinct"),
+    ("\u201ca.py\u201d", "a.py", DISJOINT, "distinct"),
+    # ``file:`` with no ``//``: a file URI of the local host or a plain name with a colon. Two of
+    # them conflict when both readings say so; every other pair with a path scheme is unknown.
+    ("file:a.py", "file:a.py", CONFLICT, "equal"),
+    ("file:src", "file:src/a.py", CONFLICT, "contains"),
+    ("file:docs/", "file:docs", CONFLICT, "equal"),
+    ("file:a.py", "file:a.py/", CONFLICT, "equal"),
+    ("file:/srv", "file:/srv//app/./a.py", CONFLICT, "contains"),
+    ("file:./a", "file:./a/b", CONFLICT, "contains"),
+    ("FILE:src", "FILE:src/a.py", CONFLICT, "contains"),
+    ("file:a.py", "file:b.py", UNKNOWN, "scheme"),
+    ("file:src/a.py", "file:src/b.py", UNKNOWN, "scheme"),
+    # One reading joins them and the other does not.
+    ("FILE:a.py", "file:a.py", UNKNOWN, "scheme"),
+    ("FILE:a.py", "file:./a.py", UNKNOWN, "scheme"),
+    ("file:./a", "file:a", UNKNOWN, "scheme"),
+    ("file:/a", "file:a", UNKNOWN, "scheme"),
+    ("file:", "file:a", UNKNOWN, "scheme"),
+    ("file:A", "file:a", UNKNOWN, "scheme"),
+    # The text after ``file:`` is itself doubtful.
+    ("file:a/../b", "file:a/../b/c", UNKNOWN, "scheme"),
+    ("file:a*", "file:a*/b", UNKNOWN, "scheme"),
+    ("file:a%20", "file:a%20/b", UNKNOWN, "scheme"),
+    ("file:a\\b", "file:a\\b/c", UNKNOWN, "scheme"),
+    ("file:a#x", "file:a#x/b", UNKNOWN, "scheme"),
+    ("file:a?x", "file:a?x/b", UNKNOWN, "scheme"),
+    ("file:/srv/a.py", "file:///srv/a.py", UNKNOWN, "scheme"),
+    ("file:a.py", "file:///b.py", UNKNOWN, "scheme"),
+    ("file:a.py", "a.py", UNKNOWN, "scheme"),
+    ("file:a.py", "file", UNKNOWN, "scheme"),
+    ("file:../a*", "file:b", UNKNOWN, "scheme"),
+    ("file:a.py", "tool://search", DISJOINT, "distinct"),
     # A segment that folds to nothing is no segment on a file system that folds it away, so the
     # path may be the directory above it: never disjoint from what that directory contains.
     ("...", "a", UNKNOWN, "case-or-unicode"),
@@ -231,7 +321,8 @@ class FootprintOverlapTests(unittest.TestCase):
                 "src/*.py", "src/a%2Epy", "src\\a.py", "/src/a.py", "repo://app/src/a.py", "src", "src/", ".",
                 GIT + "src/a.py", GIT + "src", GIT + "SRC/a.py", "file:///src/a.py", "file://localhost/src/a.py",
                 "file://LOCALHOST/SRC/A.PY", "src/a.py.", "src/a.py ", "src/a.py:stream", "s\u200crc/a.py",
-                "\uff53rc/a.py", "src/#a.py#", "src#/a.py", UNSUPPORTED + "src/a.py?operation=one",
+                "\uff53rc/a.py", " src/a.py", "src/a.py\n", "src/\u200ba.py", "src/a.py:12", "src/a.py::name",
+                "file:src/a.py", "src/#a.py#", "src#/a.py", UNSUPPORTED + "src/a.py?operation=one",
                 UNSUPPORTED + "src?operation=two", GIT + "src/a.py.", GIT + "src/a.py:stream")
         for left in same:
             for right in same:
@@ -268,8 +359,10 @@ class FootprintOverlapTests(unittest.TestCase):
 
     def test_every_code_point_hfs_ignores_is_folded_away_and_its_neighbours_are_not(self):
         # The first and last code point of each range, and the code points next to them.
-        ignored = (0x200C, 0x200F, 0x202A, 0x202E, 0x206A, 0x206F, 0xFEFF)
-        kept = (0x200B, 0x2010, 0x2029, 0x202F, 0x2069, 0x2070, 0xFEFE, 0xFF00)
+        # They are format characters, and every control and format character is folded away:
+        # U+200B and U+2069, next to two of the ranges, are format characters too.
+        ignored = (0x200C, 0x200F, 0x202A, 0x202E, 0x206A, 0x206F, 0xFEFF, 0x200B, 0x2069, 0x0009, 0x00AD)
+        kept = (0x2010, 0x2029, 0x202F, 0x2070, 0xFEFE, 0xFF00)
         for point in ignored:
             with self.subTest(point=f"U+{point:04X}"):
                 self.assertEqual(compare(f".g{chr(point)}it/config", ".git/config"), (UNKNOWN, "case-or-unicode"))
@@ -327,6 +420,66 @@ class FootprintOverlapTests(unittest.TestCase):
             for piece in fold_path(["a" + chr(point) + "b"]):
                 if not piece or "/" in piece:
                     self.fail(f"U+{point:04X} leaves {piece!r} in a folded path")
+
+    def test_the_fold_joins_every_pair_that_either_of_the_two_folds_it_replaced_joined(self):
+        # The fold is the union of two earlier ones, copied here: one split a normalized segment
+        # and read "..", the other dropped white space and control and format characters.
+        import random
+        import unicodedata
+        from agent_braid.path_overlap import paths_overlap
+        ignored = dict.fromkeys([*range(0x200C, 0x2010), *range(0x202A, 0x202F), *range(0x206A, 0x2070), 0xFEFF])
+
+        def nfkc(segment):
+            return unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
+
+        def split_fold(segments):
+            pieces = [nfkc(segment).translate(ignored).split("/") for segment in segments]
+            if any(piece.split(":", 1)[0].rstrip(" ") == ".." for split in pieces for piece in split):
+                return []
+            folded = []
+            for split in pieces:
+                for piece in split:
+                    name, stream, _ = piece.partition(":")
+                    name = name.rstrip(". ")
+                    if name:
+                        folded.append(name)
+                    if stream and len(split) > 1:
+                        return folded
+            return folded
+
+        def space_fold(segments):
+            folded = []
+            for segment in segments:
+                text = nfkc(segment).split(":", 1)[0]
+                text = "".join(char for char in text if unicodedata.category(char) not in ("Cc", "Cf"))
+                folded.append(text.strip().rstrip(". "))
+            return folded
+
+        def joined(left, right):
+            return not left or not right or paths_overlap("/".join(left), "/".join(right))
+
+        rng = random.Random(20261224)
+        atoms = ["a", "b", "A", "a.py", ":", ".", "..", " ", "\t", "\n", "\u00a0", "\u200b", "\u200c", "\u00ad",
+                 "\ufeff", "\u2069", "\uff0f", "\uff1a", "\uff0e", "\u2025", "\uff21", "\u0131", "\u3000", "\u1680",
+                 "\u2028", '"', "'", "`", "s"]
+
+        def path():
+            return ["".join(rng.choice(atoms) for _ in range(rng.randrange(1, 5))) for _ in range(rng.randrange(1, 4))]
+
+        fold_path, earlier, later = footprint_overlap._fold_path, 0, 0
+        for _ in range(60000):
+            left = path()
+            right = [("".join(char.swapcase() if rng.random() < 0.3 else char for char in segment)
+                      + (rng.choice(atoms) if rng.random() < 0.3 else "")) for segment in left][:rng.randrange(1, 4)] \
+                if rng.random() < 0.7 else path()
+            now = joined(fold_path(left), fold_path(right))
+            later += now
+            if joined(split_fold(left), split_fold(right)) or joined(space_fold(left), space_fold(right)):
+                earlier += 1
+                self.assertTrue(now, (left, right))
+        # Both sides of the property are well populated, and the new fold is not the trivial one.
+        self.assertGreater(earlier, 10000)
+        self.assertLess(later, 55000)
 
     def test_the_existing_prefix_rule_is_unchanged_for_plain_paths(self):
         from agent_braid.path_overlap import paths_overlap

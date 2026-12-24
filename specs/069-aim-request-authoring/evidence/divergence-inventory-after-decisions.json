@@ -28480,7 +28480,7 @@
  "schemasAt": "working-tree",
  "semanticObservations": [
   {
-   "classification": "independent-candidate",
+   "classification": "conflicting",
    "id": "aim-semantic-alias",
    "input": [
     {
@@ -28569,7 +28569,7 @@
     }
    ],
    "kind": "aim",
-   "observation": "repo://w/README.md and repo://w/./README.md, both written with complete coverage, are classified as above (exact-string resource identity; out of scope for SPEC-069, addressed by the declared-not-observed label T015 and by units normalization if P3 runs)"
+   "observation": "repo://w/README.md and repo://w/./README.md, both written with complete coverage, are classified as above (rule set path-overlap-footprints-v2 compares paths, so the two spellings are one resource; under exact-resource-footprints-v1 this pair was independent-candidate)"
   }
  ],
  "specification": "SPEC-069 T002 / REQ-002",

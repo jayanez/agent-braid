@@ -8,12 +8,13 @@ into its caller, and records only closed-vocabulary values, counts and per-repo
 salted 16-hex pseudonyms: no resource names, identifiers, digests of input or text.
 v0.1 lines written by earlier versions stay readable.
 
-Reason codes come from `REASON_TABLE`, an exact copy of every reason sentence a
-report can carry: the seven of rule set `exact-resource-footprints-v1`
-(`analysis.py`) and those of `analysis_reasons.py` for rule set
-`path-overlap-footprints-v2` and the Git adapter. A sentence outside the table
+Reason codes come from `REASON_TABLE`, an exact copy of
+`analysis_reasons.REASON_CODES`: every reason sentence a report can carry, of
+rule set `exact-resource-footprints-v1`, of rule set
+`path-overlap-footprints-v2` and of the Git adapter. A sentence outside the table
 makes the whole episode `skipped` with `unmapped-reason`, so a new sentence is
-added to `analysis_reasons.py` and to the table in the same change.
+added to `analysis_reasons.py` and to the table in the same change; a test
+holds the two tables equal.
 """
 from __future__ import annotations
 
@@ -81,9 +82,9 @@ _POLL_SECONDS = 0.002
 _OWN_FILES = frozenset({'store.lock', SALT_FILE, SALT_TEMPORARY})
 
 # Exact, versioned mapping of every reason sentence a report can carry. An unmapped
-# sentence is never stored. First the sentences of agent_braid/analysis.py `_interaction`
-# under rule set exact-resource-footprints-v1; then a literal copy of
-# agent_braid/analysis_reasons.py (rule set path-overlap-footprints-v2 and the Git adapter).
+# sentence is never stored. A literal copy of agent_braid/analysis_reasons.py REASON_CODES:
+# first the seven sentences of rule set exact-resource-footprints-v1, then those of rule set
+# path-overlap-footprints-v2 and the Git adapter.
 REASON_TABLE = {
     'An explicit dependency path orders the operations.': 'dependency-order',
     'At least one exact shared resource has a write-like effect.': 'shared-write',

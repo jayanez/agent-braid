@@ -21,7 +21,7 @@
   "authority_snapshot": {
     "commit": null,
     "hashes": {
-      "ARCHITECTURE.md": "8ac3f6c55d13a7e384a55179e2ddb3970abf7b50b1acbf2ebd8ca78c05529402",
+      "ARCHITECTURE.md": "130dbd1674c7e26b1095a65ff732fe112a98ae7f21fbf9630ec016831bed171d",
       "CONSTITUTION.md": "ff7196976a1736a639947c2ab26e8da157fef23c89ba9881312f2a36459964eb",
       "GOVERNANCE.md": "c8eda331d97c42e54be4730ef906dfaad9ae2814e36704302f97afceff037d82",
       "LICENSE": "ee8f22f3903fe3bf61d23f88d334730d4284e7dcf5300a369bcfb575861e0a7d",
