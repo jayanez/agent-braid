@@ -84,7 +84,7 @@ CLAUDE_PAID_ENV = re.compile(
 # for them every name that looks like a credential counts, with the AWS and Google Cloud names that need no key. Unset the harmless
 # ones for the launch (``env -u NAME``).
 OTHER_PAID_ENV = re.compile(
-    r"(\w+_)?(API)?(KEY|TOKEN|PAT)|AWS_(ACCESS_KEY_ID|PROFILE|BEARER_TOKEN_BEDROCK|WEB_IDENTITY_TOKEN_FILE|CONTAINER_CREDENTIALS_\w+)"
+    r"(\w+_)?(API)?(KEY|TOKEN|PAT|SECRET|PASSWORD|CREDENTIALS)|AWS_(ACCESS_KEY_ID|PROFILE|BEARER_TOKEN_BEDROCK|WEB_IDENTITY_TOKEN_FILE|CONTAINER_CREDENTIALS_\w+)"
     r"|GOOGLE_APPLICATION_CREDENTIALS|(GOOGLE_VERTEX|GOOGLE_CLOUD|GCP|GCLOUD)_PROJECT")
 # This product's own, Claude Code's own and the ChatGPT subscription's.
 NOT_PAID_ENV = re.compile(r"(AGENT_BRAID|CLAUDE_CODE)_.*|CODEX_ACCESS_TOKEN")
@@ -403,7 +403,7 @@ def run(ledger: Ledger, host: str, purpose: str, route: str, worst_case_eur: Any
     not: a host can end with the same codes, and with 0 after a signal.
 
     The command gets a session of its own, so that a Ctrl-C in the terminal reaches it once, from here, and not twice. The price: a
-    SIGKILL to the group of the wrapper does not reach it, and it has no controlling terminal."""
+    SIGKILL to the group of the wrapper does not reach it, and it has no controlling terminal, so this is for headless sessions."""
     if not command or shutil.which(command[0]) is None:
         refuse("command-not-found")
     child: subprocess.Popen | None = None

@@ -122,8 +122,8 @@ class Reservations(LedgerCase):
 
     def test_a_credential_that_the_host_could_bill_is_refused(self) -> None:
         claude = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "CLAUDE_CODE_USE_BEDROCK")
-        other = ("OPENAI_API_KEY", "CODEX_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "HF_TOKEN", "AWS_PROFILE",
-                 "AWS_BEARER_TOKEN_BEDROCK", "GOOGLE_CLOUD_PROJECT")
+        other = ("OPENAI_API_KEY", "AZURE_CLIENT_SECRET", "SERVICE_PASSWORD", "CODEX_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY",
+                 "HF_TOKEN", "AWS_PROFILE", "AWS_BEARER_TOKEN_BEDROCK", "GOOGLE_CLOUD_PROJECT")
         harmless = ("PATH", "AGENT_BRAID_VIEW_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_POWERSHELL_TOOL", "CODEX_ACCESS_TOKEN")
         cases = [("claude-code", "subscription", claude, other + harmless)]
         for host in ("codex", "opencode"):
