@@ -50,7 +50,9 @@ Rules, in order
 
 1. Identical strings conflict, whatever they contain.
 2. A resource is ``scheme://authority/path`` or a plain path. Scheme names are
-   compared in lower case.
+   compared in lower case. ``file:path`` with no ``//`` is a ``file`` resource
+   of the local host, so ``file:a.py`` and ``file:b.py`` are two paths and
+   ``file:a.py`` against the plain ``a.py`` is two schemes.
 3. Different schemes: unknown when both are in ``PATH_SCHEMES`` (a plain path,
    ``repo``, ``git``, ``git-unsupported``, ``file``), disjoint otherwise.
    Aliases across other schemes are not inferred.
@@ -81,9 +83,12 @@ Rules, in order
      then case folding, so that ``I``, ``i`` and dotless ``\u0131`` are one
      letter, and so are ``A`` and full-width ``\uff21``;
    - drops the text from the first ``:`` (an NTFS alternate stream);
-   - drops the code points HFS+ ignores (``\u200c``-``\u200f``,
-     ``\u202a``-``\u202e``, ``\u206a``-``\u206f``, ``\ufeff``);
-   - drops trailing dots and spaces, as NTFS does.
+   - drops control and format characters (Unicode categories ``Cc`` and
+     ``Cf``): a tab, a line break, zero-width characters and the code points
+     HFS+ ignores;
+   - drops white space at both ends, a no-break space included, and then
+     trailing dots and spaces, as NTFS does. White space inside a segment
+     stays.
 
    Two segments that fold to nothing are the same segment.
 
@@ -134,14 +139,18 @@ PATH_SCHEMES = frozenset({None, "repo", "git", "git-unsupported", "file"})
 
 _SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*)://")
 _GLOB = frozenset("*?[]{}")
-# Code points HFS+ ignores in a name (the set Git's core.protectHFS checks).
-_IGNORED = dict.fromkeys([*range(0x200C, 0x2010), *range(0x202A, 0x202F), *range(0x206A, 0x2070), 0xFEFF])
+# Control and format characters: never a visible part of a name. The code points HFS+ ignores
+# (the set Git's core.protectHFS checks) are among them.
+_INVISIBLE = ("Cc", "Cf")
 
 
 def _fold(segment: str) -> str:
     """One form for the segments that some file system reads as the same name (rule 7)."""
     text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
-    return text.split(":", 1)[0].translate(_IGNORED).rstrip(". ")
+    text = text.split(":", 1)[0]
+    if not text.isascii() or not text.isprintable():
+        text = "".join(character for character in text if unicodedata.category(character) not in _INVISIBLE)
+    return text.strip().rstrip(". ")
 
 
 def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str | None]:
@@ -150,7 +159,9 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
     scheme = match.group(1).lower() if match else None
     rest = resource[match.end():] if match else resource
     scope = None
-    if scheme in SCOPED_SCHEMES:
+    if not match and resource[:5].lower() == "file:":
+        scheme, scope, rest = "file", "", resource[5:]
+    elif scheme in SCOPED_SCHEMES:
         scope, _, rest = rest.partition("/")
         if scheme == "file" and scope.lower() == "localhost":
             scope = ""

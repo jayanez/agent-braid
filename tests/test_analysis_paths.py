@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import random
+import time
+import tracemalloc
 import unittest
 from unittest import mock
 
@@ -55,7 +57,9 @@ class OverlapTests(unittest.TestCase):
 
     def test_two_spellings_of_one_path_conflict_and_both_are_named(self):
         for left, right in (("./a.py", "a.py"), ("src//a.py", "src/./a.py"), ("docs/", "docs"),
-                            ("docs/a.md#intro", "docs/a.md"), ("repo://app/src/a.py", "repo://app/./src/a.py/")):
+                            ("repo://app/docs/a.md#intro", "repo://app/docs/a.md"),
+                            ("file://localhost/srv/a.py", "file:///srv/a.py"),
+                            ("repo://app/src/a.py", "repo://app/./src/a.py/")):
             with self.subTest(left=left, right=right):
                 interaction = pair([("write", left)], [("write", right)])
                 self.assertEqual(interaction["classification"], "conflicting")
@@ -75,6 +79,13 @@ class OverlapTests(unittest.TestCase):
             ("src/a%20b.py", "src/a b.py", "percent-encoding"), ("src\\a.py", "src/a.py", "backslash"),
             ("repo://app/src/a.py", "src/a.py", "scheme"), ("/src/a.py", "src/a.py", "absolute-path"),
             ("repo://app/src/a.py", "repo://other/src/a.py", "authority"),
+            ("docs/a.md#intro", "docs/a.md", "fragment"),
+            # One name with white space, an invisible character or a suffix that some writers add.
+            ("src/a.py ", "src/a.py", "case-or-unicode"), (" src/a.py", "src/a.py", "case-or-unicode"),
+            ("src/a.py\n", "src/a.py", "case-or-unicode"), ("\tsrc/a.py", "src/a.py", "case-or-unicode"),
+            ("src ", "src/a.py", "case-or-unicode"), ("src/a.py\u00a0", "src/a.py", "case-or-unicode"),
+            ("src/a\u200b.py", "src/a.py", "case-or-unicode"), ("src/\uff41.py", "src/a.py", "case-or-unicode"),
+            ("src/a.py:12", "src/a.py", "case-or-unicode"), ("src/a.py::func", "src/a.py", "case-or-unicode"),
         )
         for left, right, cause in cases:
             for kinds in (("write", "write"), ("read", "write"), ("write", "read")):
@@ -141,6 +152,18 @@ class ReadVersionTests(unittest.TestCase):
                 self.assertEqual(interaction["sharedResources"], sorted({key, "src/a.py"}))
                 self.assertIn("validate-read-versions-at-use", interaction["constraints"])
 
+    def test_a_read_version_that_may_name_the_written_path_is_unknown(self):
+        for key, cause in (("SRC/a.py", "case-or-unicode"), ("src/*.py", "glob"), ("src/a.py ", "case-or-unicode")):
+            for side in ("left", "right"):
+                with self.subTest(key=key, side=side):
+                    versions = {"read_versions": {key: 1}}
+                    interaction = pair([("write", "notes.md")], [("write", "src/a.py")], left=versions) \
+                        if side == "left" else \
+                        pair([("write", "src/a.py")], [("write", "notes.md")], right=versions)
+                    self.assertEqual(interaction["classification"], "unknown")
+                    self.assertEqual(interaction["reasons"][0], analysis_reasons.UNDECIDED_PATH[cause])
+                    self.assertEqual(interaction["sharedResources"], [])
+
     def test_a_read_version_of_an_untouched_resource_changes_nothing(self):
         interaction = pair([("write", "notes.md")], [("write", "src/b.py")], left={"read_versions": {"src/a.py": 1}})
         self.assertEqual(interaction["classification"], INDEPENDENT)
@@ -165,12 +188,25 @@ class NoEffectTests(unittest.TestCase):
         self.assertEqual(interaction["classification"], "unknown")
         self.assertIn(analysis_reasons.NO_EFFECTS, interaction["reasons"])
 
-    def test_an_empty_git_observation_stays_an_observation(self):
-        value = {"analysisInputVersion": "0.1.0-alpha",
-                 "source": {"kind": analysis.GIT_SOURCE_KIND, "description": "Stable read-only Git snapshots"},
-                 "operations": [record("left", []), record("right", [("write", "git://" + "a" * 64 + "/a.txt")])]}
-        interaction, = analyze(value)["interactions"]
+    def envelope(self, kind):
+        return {"analysisInputVersion": "0.1.0-alpha",
+                "source": {"kind": kind, "description": "Stable read-only Git snapshots"},
+                "operations": [record("left", []), record("right", [("write", "git://" + "a" * 64 + "/a.txt")])]}
+
+    def test_no_source_kind_in_a_request_makes_an_empty_operation_an_observation(self):
+        for kind in ("git-worktree-adapter", "aim", "observed", "git"):
+            with self.subTest(kind=kind):
+                report = analyze(self.envelope(kind))
+                interaction, = report["interactions"]
+                self.assertEqual(report["sourceKind"], kind)
+                self.assertEqual(interaction["classification"], "unknown")
+                self.assertEqual(interaction["reasons"], [analysis_reasons.NO_EFFECTS])
+
+    def test_only_the_calling_code_can_say_that_the_records_are_observations(self):
+        interaction, = analyze(self.envelope("git-worktree-adapter"), observed=True)["interactions"]
         self.assertEqual(interaction["classification"], INDEPENDENT)
+        with self.assertRaises(TypeError):
+            analyze(self.envelope("git-worktree-adapter"), True)
 
 
 class ReportTests(unittest.TestCase):
@@ -251,6 +287,24 @@ class PairwiseRuleTests(unittest.TestCase):
                 for kinds in (("read", "read"), ("write", "read"), ("read", "write")):
                     left, right = {one: {kinds[0]}}, {other: {kinds[1]}}
                     self.assertEqual(analysis.footprint_overlaps(left, right), self.brute(left, right), (one, other))
+
+    def test_one_very_deep_resource_costs_time_and_memory_in_proportion_to_its_length(self):
+        deep = "/".join(["d"] * 10000)
+        left, right = {deep: {"write"}, "other/" + deep: {"read"}}, {deep + "/leaf": {"write"}, "d/d": {"read"}}
+        tracemalloc.start()
+        started = time.perf_counter()
+        try:
+            shared, written, causes = analysis.footprint_overlaps(left, right)
+            elapsed = time.perf_counter() - started
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        self.assertEqual((shared, written, causes), (sorted([deep, deep + "/leaf", "d/d"]), True, []))
+        # Linear in the 60,000 bytes of input. The index of every prefix took hundreds of megabytes here.
+        self.assertLess(peak, 8 * 1024 * 1024)
+        self.assertLess(elapsed, 10)
+        interaction = pair([("write", deep)], [("write", deep + "/leaf")])
+        self.assertEqual(interaction["classification"], "conflicting")
 
     def test_two_large_footprints_are_compared_without_a_pair_by_pair_scan(self):
         left = {f"src/pkg{index // 50}/module{index}.py": {"write"} for index in range(4000)}

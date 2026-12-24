@@ -70,6 +70,22 @@ CASES = (
     ("a. .", "a/b", UNKNOWN, "case-or-unicode"),
     ("a/b:stream", "a/b", UNKNOWN, "case-or-unicode"),
     (GIT + "a/b:stream", GIT + "a/b:other", UNKNOWN, "case-or-unicode"),
+    # White space at the ends of a segment, and control and format characters anywhere in it.
+    (" src/a.py", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/ a.py", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/a.py\n", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("\tsrc", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/a.py\u00a0", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/a\u200b.py", "src/a.py", UNKNOWN, "case-or-unicode"),
+    ("src/a\u00ad.py", "src/a.py", UNKNOWN, "case-or-unicode"),
+    (GIT + " a.py", GIT + "a.py", UNKNOWN, "case-or-unicode"),
+    ("a b.py", "ab.py", DISJOINT, "distinct"),
+    # ``file:`` with no ``//`` is a file resource of the local host.
+    ("file:a.py", "file:b.py", DISJOINT, "distinct"),
+    ("file:src", "file:src/a.py", CONFLICT, "contains"),
+    ("FILE:a.py", "file:./a.py", CONFLICT, "equal"),
+    ("file:/srv/a.py", "file:///srv/a.py", CONFLICT, "equal"),
+    ("file:a.py", "a.py", UNKNOWN, "scheme"),
     # A segment that folds to nothing is still a segment: it is not the root.
     ("...", "a", DISJOINT, "distinct"),
     (":a", "b", DISJOINT, "distinct"),
@@ -167,7 +183,8 @@ class FootprintOverlapTests(unittest.TestCase):
                 "src/*.py", "src/a%2Epy", "src\\a.py", "/src/a.py", "repo://app/src/a.py", "src", "src/", ".",
                 GIT + "src/a.py", GIT + "src", GIT + "SRC/a.py", "file:///src/a.py", "file://localhost/src/a.py",
                 "file://LOCALHOST/SRC/A.PY", "src/a.py.", "src/a.py ", "src/a.py:stream", "s\u200crc/a.py",
-                "\uff53rc/a.py", "src/#a.py#", "src#/a.py", UNSUPPORTED + "src/a.py?operation=one",
+                "\uff53rc/a.py", " src/a.py", "src/a.py\n", "src/\u200ba.py", "src/a.py:12", "src/a.py::name",
+                "file:src/a.py", "src/#a.py#", "src#/a.py", UNSUPPORTED + "src/a.py?operation=one",
                 UNSUPPORTED + "src?operation=two", GIT + "src/a.py.", GIT + "src/a.py:stream")
         for left in same:
             for right in same:

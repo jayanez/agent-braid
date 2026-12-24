@@ -8,7 +8,8 @@ pair ``conflicting``. A pair of resources that the strings cannot settle, with
 a write-like effect on either, makes the pair ``unknown``. A key of
 ``readVersions`` counts as a read of that resource against the write-like
 effects of the other operation. An operation with no effect is ``unknown``
-unless the Git adapter observed it. Reports of rule set
+unless the caller of ``analyze`` states, in code, that the records are
+observations. Reports of rule set
 ``exact-resource-footprints-v1`` compared resource strings for equality only;
 their classifications are not comparable with these.
 """
@@ -18,11 +19,12 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections import Counter
+from collections import Counter, deque
 from itertools import combinations
 
 from .analysis_reasons import (
-    NO_EFFECTS, OVERLAPPING_WRITE, PATHS_DISJOINT, PATHS_NO_WRITE_CONFLICT, RULE_SET_PATHS, UNDECIDED_PATH,
+    EVIDENCE_METHODS, NO_EFFECTS, OVERLAPPING_WRITE, PATHS_DISJOINT, PATHS_NO_WRITE_CONFLICT, RULE_SET_PATHS,
+    UNDECIDED_PATH,
 )
 from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold, _parse
 
@@ -30,8 +32,6 @@ from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold, _parse
 REPORT_VERSION = "0.1.0-alpha"
 ANALYZER_VERSION = "0.1.0-alpha"
 RULE_SET = RULE_SET_PATHS
-# The source kind the Git adapter writes; its records are observations, so an empty one is a fact.
-GIT_SOURCE_KIND = "git-worktree-adapter"
 EFFECT_KINDS = {
     "read", "write", "call", "transform", "emit", "delete", "deploy", "unknown"
 }
@@ -270,9 +270,10 @@ def _index(effects: dict[str, set[str]]) -> dict:
     """Group resources by scheme, scope and root so a pair of footprints needs no pair-by-pair scan.
 
     ``{scheme: {count, written, unclear: [(resource, cause, written)], clear: {count, written},
-    scopes: {scope: {count, written, roots: {absolute: {count, written, paths, below}}}}}}``.
+    scopes: {scope: {count, written, roots: {absolute: {count, written, paths, ends}}}}}}``.
     ``paths`` maps the folded segments of a path to its entries ``(resource, segments, written)``
-    and ``below`` maps every proper prefix of those folded segments to the same entries.
+    and ``ends`` maps the last mark of a folded path (``_marks``) to the paths that end on it.
+    No prefix of a path is stored, so the index grows with the length of the resources.
     """
     index = getattr(effects, "index", None)
     if index is not None:
@@ -288,16 +289,38 @@ def _index(effects: dict[str, set[str]]) -> dict:
             continue
         _counted(group["clear"], written)
         scoped = _counted(group["scopes"].setdefault(scope, {"count": 0, "written": 0, "roots": {}}), written)
-        root = _counted(scoped["roots"].setdefault(absolute, {"count": 0, "written": 0, "paths": {}, "below": {}}),
+        root = _counted(scoped["roots"].setdefault(absolute, {"count": 0, "written": 0, "paths": {}, "ends": {}}),
                         written)
         folded = tuple(_fold(segment) for segment in segments)
         entry = (resource, tuple(segments), written)
+        if folded not in root["paths"]:
+            root["ends"].setdefault(deque(_marks(folded), maxlen=1)[0], []).append(folded)
         root["paths"].setdefault(folded, []).append(entry)
-        for length in range(len(folded)):
-            root["below"].setdefault(folded[:length], []).append(entry)
     if isinstance(effects, _Footprint):
         effects.index = index
     return index
+
+
+def _marks(folded: tuple[str, ...]):
+    """A running hash of every prefix of a folded path, from the empty prefix to the whole path."""
+    mark = 0
+    yield mark
+    for segment in folded:
+        mark = hash((mark, segment))
+        yield mark
+
+
+def _above(root: dict, folded: tuple[str, ...], proper: bool = False) -> list:
+    """Entries of ``root`` whose folded path is a prefix of ``folded``; with ``proper``, never ``folded`` itself."""
+    found = []
+    for length, mark in enumerate(_marks(folded)):
+        if proper and length == len(folded):
+            break
+        for candidate in root["ends"].get(mark, ()):
+            # The mark only finds the candidate; equal segments decide.
+            if candidate == folded[:length]:
+                found.extend(root["paths"][candidate])
+    return found
 
 
 def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) -> tuple[list[str], bool, list[str]]:
@@ -307,8 +330,7 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
     ``footprint_overlap.compare`` calls a conflict with a resource of the other side, in every
     spelling given. ``written`` is true when one such pair has a write-like effect on either
     resource. ``causes`` lists, in the order of ``footprint_overlap.UNKNOWN_CAUSES``, the cause of
-    every pair that ``compare`` calls unknown and that has a write-like effect on either resource;
-    for a pair with two causes it is the cause of the resource in ``left``.
+    every pair that ``compare`` calls unknown and that has a write-like effect on either resource.
 
     The result equals a scan of every pair with ``compare``; the index only avoids the scan.
     """
@@ -326,12 +348,17 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
         theirs = other.get(scheme)
         if theirs is None:
             continue
+        doubtful = Counter((cause, write) for _, cause, write in theirs["unclear"])
         for resource, cause, write in mine["unclear"]:
-            same = right.get(resource)
-            rest = theirs["count"] - (same is not None)
-            rest_written = theirs["written"] - (same is not None and bool(same & WRITE_LIKE))
-            if rest and (write or rest_written):
+            if theirs["clear"]["count"] and (write or theirs["clear"]["written"]):
                 causes.add(cause)
+            # Two ambiguous resources: the cause that comes first, as in ``compare``. The same
+            # string on the other side is a conflict and not a doubt.
+            same = right.get(resource)
+            for (facing, facing_write), count in doubtful.items():
+                if (write or facing_write) and count > (same is not None and (facing, facing_write) == (
+                        cause, bool(same & WRITE_LIKE))):
+                    causes.add(min(cause, facing, key=UNKNOWN_CAUSES.index))
         if mine["clear"]["count"]:
             causes.update(cause for _, cause, write in theirs["unclear"] if write or mine["clear"]["written"])
         for scope, scoped in mine["scopes"].items():
@@ -345,12 +372,16 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
                 if opposite and (root["written"] or opposite["written"]):
                     causes.add("absolute-path")
                 facing = match["roots"].get(absolute)
-                for folded, entries in root["paths"].items() if facing else ():
-                    near = list(facing["below"].get(folded, ()))
-                    for length in range(len(folded) + 1):
-                        near.extend(facing["paths"].get(folded[:length], ()))
+                if not facing:
+                    continue
+                # Two paths overlap when one is a prefix of the other: theirs at or above each of
+                # mine, then mine strictly above each of theirs. Both walks follow one path down.
+                near = [(entries, _above(facing, folded)) for folded, entries in root["paths"].items()]
+                near += [(_above(root, folded, proper=True), entries)
+                         for folded, entries in facing["paths"].items()]
+                for entries, candidates in near:
                     for resource, segments, write in entries:
-                        for candidate, others, candidate_write in near:
+                        for candidate, others, candidate_write in candidates:
                             # Folded segments overlap here; the exact ones decide conflict or doubt.
                             short = min(len(segments), len(others))
                             if segments[:short] == others[:short]:
@@ -389,7 +420,7 @@ def _only_declared(record: dict) -> bool:
 def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
                  footprints: dict[str, dict[str, _Footprint]] | None = None, observed: bool = False) -> dict:
     """Classify one pair. ``footprints`` holds each record's footprints by ``instanceId`` so a batch
-    indexes them once; ``observed`` is true when the records are Git observations."""
+    indexes them once; ``observed`` is true when the caller observed the records' effects."""
     left_id, right_id = left["instanceId"], right["instanceId"]
     left_effects, right_effects = _effect_map(left), _effect_map(right)
     mine, theirs = ((footprints or {}).get(name) or _footprints(record)
@@ -448,7 +479,7 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
         "reasons": reasons,
         "constraints": sorted(set(constraints)),
         "evidence": {
-            "method": "exact-resource-footprint",
+            "method": EVIDENCE_METHODS[RULE_SET],
             "assuranceClass": 1 if classification == "independent-candidate" else 0,
             "coverage": sorted(coverage),
             "ruleSet": RULE_SET,
@@ -460,15 +491,20 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
     return interaction
 
 
-def analyze(value: object) -> dict:
-    """Analyze AIM records and return a deterministic, non-authorizing report."""
+def analyze(value: object, *, observed: bool = False) -> dict:
+    """Analyze AIM records and return a deterministic, non-authorizing report.
+
+    ``observed`` says that the records are observations of what each operation did, so one with
+    no effect is a fact and not a missing declaration. Only code can say so: nothing in ``value``,
+    its ``source.kind`` included, sets it. Without it an operation with no effect is ``unknown``.
+    """
     records, source_kind = _records(value)
     _validate_batch(records, _bases(value, len(records)))
     records = sorted(records, key=lambda item: item["instanceId"])
     ancestors = _ancestors(records)
     footprints = {record["instanceId"]: _footprints(record) for record in records}
     interactions = [
-        _interaction(left, right, ancestors, footprints, source_kind == GIT_SOURCE_KIND)
+        _interaction(left, right, ancestors, footprints, observed)
         for left, right in combinations(records, 2)
     ]
     counts = Counter(item["classification"] for item in interactions)

@@ -67,8 +67,7 @@ class GitFalseSafeTests(unittest.TestCase):
                 self.assertEqual(len(interaction["sharedResources"]), 2)
                 self.assertTrue(all(item.startswith("git://") for item in interaction["sharedResources"]))
                 self.assertEqual(report["analyzer"]["ruleSet"], analysis_reasons.RULE_SET_PATHS)
-                # The analyzer exempts Git observations from its no-effect rule by this source kind.
-                self.assertEqual(report["sourceKind"], analysis.GIT_SOURCE_KIND)
+                self.assertEqual(report["sourceKind"], "git-worktree-adapter")
                 self.assertFalse(report["executionAuthorization"])
 
     def test_git_itself_refuses_to_merge_the_file_and_directory_pair(self):
