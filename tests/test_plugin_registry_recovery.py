@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The way back from a bad registry change: rollback to alpha.9, the backup copy, and refusals that name a repair."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import types
+import unittest
+from unittest import mock
+
+from agent_braid.plugin_registry import RegistryError, apply, discover, load, plan_setup
+from tests import test_plugin_registry as registry_tests
+
+ROOT = Path(__file__).resolve().parents[1]
+# agent_braid/plugin_registry.py as packaged for both platforms in the published tag. The source commit holds the same
+# Git blob, so a clone that did not fetch the tag still has it.
+ALPHA9_BLOB = 'f0cd7bd5b0d8551c7e2cdd3e80a33839288ed7f8'
+ALPHA9_PATH = ('agent-braid--v0.1.0-alpha.9:plugins/agent-braid/runtime/{}/lib/python3.12/site-packages/'
+               'agent_braid/plugin_registry.py')
+
+
+def git(*argv):
+    return subprocess.run(['git', '-C', str(ROOT), *argv], capture_output=True, check=False)
+
+
+class RegistryRecoveryTests(unittest.TestCase):
+    setUp = registry_tests.PluginRegistryTests.setUp
+    install = registry_tests.PluginRegistryTests.install
+    second_repo = registry_tests.PluginRegistryTests.second_repo
+
+    def alpha9(self):
+        """The alpha.9 registry module, run from its published bytes."""
+        source = git('cat-file', 'blob', ALPHA9_BLOB)
+        if source.returncode:
+            self.skipTest('the Git history that holds the alpha.9 reader is not available')
+        for platform in ('macos-arm64', 'linux-x86_64'):
+            tagged = git('rev-parse', '--verify', '--quiet', ALPHA9_PATH.format(platform))
+            if tagged.returncode == 0:
+                self.assertEqual(tagged.stdout.decode().strip(), ALPHA9_BLOB)
+        module = types.ModuleType('alpha9_plugin_registry')
+        exec(compile(source.stdout, 'alpha9_plugin_registry.py', 'exec'), module.__dict__)
+        return module
+
+    def test_alpha9_reads_and_changes_what_this_version_writes(self):
+        alpha9 = self.alpha9()
+        other = self.second_repo()
+        worktree = self.base / 'worktree'
+        worktree.mkdir()
+        grants = self.base / 'grants'
+        grants.mkdir()
+        steps = (dict(sources=[self.repo, other]), dict(sources=[self.repo], worktree_roots=[worktree]),
+                 dict(sources=[self.repo], runtime=True, grant_store=grants),
+                 dict(sources=[], telemetry='local', system_one='shadow', lightning='lab'))
+        for step in steps:
+            preview = plan_setup(self.home, **step)
+            apply(self.home, preview, preview['previewDigest'])
+            self.assertEqual(alpha9.load(self.home), load(self.home))
+        self.assertTrue((self.home / 'registry.json.bak').is_file())
+        # After a rollback alpha.9 still previews and applies its own change, and this version reads the result.
+        identifier = load(self.home)['workspaces'][0]['workspaceId']
+        preview = alpha9.plan_setup(self.home, [], remove=[identifier])
+        alpha9.apply(self.home, preview, preview['previewDigest'])
+        self.assertEqual(len(load(self.home)['workspaces']), 1)
+        # The check can fail: alpha.9 refuses a member it does not know.
+        path = self.home / 'registry.json'
+        path.write_text(json.dumps(dict(json.loads(path.read_text()), added=1)))
+        with self.assertRaises(alpha9.RegistryError):
+            alpha9.load(self.home)
+
+    def test_apply_keeps_the_replaced_registry_as_a_private_backup(self):
+        path, backup = self.home / 'registry.json', self.home / 'registry.json.bak'
+        self.install()
+        self.assertFalse(backup.exists())
+        first = path.read_bytes()
+        preview = plan_setup(self.home, [self.second_repo()])
+        self.assertTrue(any('registry.json.bak' in effect for effect in preview['effects']))
+        apply(self.home, preview, preview['previewDigest'])
+        self.assertEqual(backup.read_bytes(), first)
+        self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+        self.install()  # an identical registry does not displace the useful copy
+        self.assertEqual(backup.read_bytes(), first)
+        self.assertEqual(list(self.home.glob('.registry-*')), [])
+
+    def test_a_backup_that_cannot_be_written_leaves_the_registry_as_it_was(self):
+        self.install()
+        before = (self.home / 'registry.json').read_bytes()
+        (self.home / 'registry.json.bak').mkdir()
+        preview = plan_setup(self.home, [], telemetry='local')
+        with self.assertRaises(OSError):
+            apply(self.home, preview, preview['previewDigest'])
+        self.assertEqual((self.home / 'registry.json').read_bytes(), before)
+        self.assertEqual(list(self.home.glob('.registry-*')), [])
+
+    def test_v01_migration_keeps_no_backup(self):
+        self.install()
+        path = self.home / 'registry.json'
+        rows = json.loads(path.read_text())['workspaces']
+        path.write_text(json.dumps({'schema': 'agent-braid-plugin-registry/v0.1', 'workspaces': rows}))
+        preview = plan_setup(self.home, [], telemetry='off')
+        self.assertFalse(any('registry.json.bak' in effect for effect in preview['effects']))
+        apply(self.home, preview, preview['previewDigest'])
+        self.assertFalse((self.home / 'registry.json.bak').exists())
+
+    def test_a_deleted_repository_does_not_block_registering_another(self):
+        self.install()
+        shutil.rmtree(self.repo)
+        self.install([self.second_repo()])
+        self.assertEqual(len(load(self.home)['workspaces']), 2)
+        # A repository that the change does name is still checked again at apply.
+        third = self.base / 'project three'
+        subprocess.run(['git', 'init', '-q', str(third)], check=True)
+        preview = plan_setup(self.home, [third])
+        shutil.rmtree(third / '.git')
+        with self.assertRaisesRegex(RegistryError, 'changed after preview'):
+            apply(self.home, preview, preview['previewDigest'])
+
+    def test_inherited_git_variables_do_not_choose_the_repository(self):
+        plain = self.base / 'not a repository'
+        plain.mkdir()
+        with mock.patch.dict(os.environ, {'GIT_DIR': str(self.repo / '.git'), 'GIT_WORK_TREE': str(plain)}):
+            with self.assertRaisesRegex(RegistryError, 'top-level Git repository'):
+                plan_setup(self.home, [plain])
+            self.assertEqual(discover(self.home, current=plain)['candidates'], [])
+            self.install()
+        self.assertEqual(load(self.home)['workspaces'][0]['sourceRoot'], str(self.repo))
+
+    def test_refusal_text_stays_free_of_paths_and_the_repair_names_them(self):
+        self.install()
+        (self.home / 'registry.json').chmod(0o644)
+        with self.assertRaises(RegistryError) as caught:
+            load(self.home)
+        self.assertNotIn(str(self.home), str(caught.exception))
+        self.assertEqual(caught.exception.repair['path'], str(self.home / 'registry.json'))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shlex
 import stat
 import subprocess
 import sys
@@ -22,6 +23,8 @@ LIGHTNING_MODES = ('off', 'lab')
 OPTIONAL_KEYS = {'systemOne', 'lightning'}
 MAX_BYTES = 256 * 1024
 MAX_WORKSPACES = 64
+REGISTRY_NAME = 'registry.json'
+BACKUP_NAME = 'registry.json.bak'  # the registry the last applied change replaced; no reader serves it
 
 
 class RegistryError(ValueError):
@@ -29,8 +32,11 @@ class RegistryError(ValueError):
 
     `code` is a closed refusal bucket (the telemetry `refusal-reason` vocabulary), chosen where the error
     is raised; it is never derived from the message. Unclassified raise sites keep `other`.
+    `repair`, when known, is {'path', 'note', 'command'} for the setup CLI and doctor. It names a path, so it
+    stays out of the message, which other surfaces show.
     """
     code = 'other'
+    repair: dict | None = None
 
     def __init__(self, message: str = '', code: str | None = None):
         super().__init__(message)
@@ -46,6 +52,13 @@ class RegistryStale(RegistryError):
 class MigrationRequired(RegistryError):
     """A valid alpha.2 registry must be migrated through a setup preview."""
     code = 'migration-required'
+
+
+class GitMissing(RegistryError):
+    """No working git; this says nothing about the selected directory."""
+
+    def __init__(self):
+        super().__init__('Git was not found on PATH or does not run; install Git, then run the same command again')
 
 
 def home_path(value: Path | None = None) -> Path:
@@ -81,6 +94,26 @@ def _private(path: Path, *, directory: bool) -> None:
         raise RegistryError('Owned plugin state must be private to its user', code='registry-unsafe-path')
 
 
+def _repair(path: Path, note: str, *command) -> dict:
+    return {'path': str(path), 'note': note, 'command': shlex.join(str(part) for part in command)}
+
+
+def _mode_repair(path: Path, *, directory: bool) -> dict:
+    mode = '700' if directory else '600'
+    return _repair(path, f'it must have mode {mode}', 'chmod', mode, path)
+
+
+def _owned(path: Path, *, directory: bool) -> None:
+    """`_private` for the registry's own files: a wrong owner or mode also carries its repair."""
+    try:
+        _private(path, directory=directory)
+    except RegistryError as exc:
+        if not path.is_symlink() and path.is_dir() == directory:
+            exc.repair = (_mode_repair(path, directory=directory) if path.stat().st_uid == os.getuid() else
+                          _repair(path, 'it must belong to the current user', 'ls', '-ld', path))
+        raise
+
+
 def _bytes(value) -> bytes:
     return (json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False, indent=2) + '\n').encode()
 
@@ -89,15 +122,15 @@ def _hash(raw: bytes | None) -> str | None:
     return hashlib.sha256(raw).hexdigest() if raw is not None else None
 
 
-def _raw(home: Path) -> bytes | None:
+def _raw(home: Path, name: str = REGISTRY_NAME) -> bytes | None:
     _safe(home, directory=True)
     if home.exists():
-        _private(home, directory=True)
-    path = home / 'registry.json'
+        _owned(home, directory=True)
+    path = home / name
     _safe(path, directory=False)
     if not path.exists():
         return None
-    _private(path, directory=False)
+    _owned(path, directory=False)
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     with os.fdopen(fd, 'rb') as stream:
         raw = stream.read(MAX_BYTES + 1)
@@ -229,9 +262,55 @@ def _inspect(raw: bytes | None, home: Path, *, migrate: bool = False) -> dict:
         raise RegistryError('Malformed workspace registry', code='registry-shape') from exc
 
 
+def _damage_repair(home: Path) -> dict:
+    """How to get past a registry that cannot be decoded; nothing here runs the command or deletes a file."""
+    path = home / REGISTRY_NAME
+    if home.resolve(strict=False) != home:
+        return _repair(home, 'the plugin home must be a path without symbolic links; run this in the shell that starts the host',
+                       'export', f'AGENT_BRAID_HOME={home.resolve(strict=False)}')
+    if home.exists() and not home.is_dir():
+        return _repair(home, 'the plugin home must be a directory', 'ls', '-ld', home)
+    aside = path.with_name(f'{REGISTRY_NAME}.damaged')
+    while os.path.lexists(aside):
+        aside = aside.with_name(f'{aside.name}-next')
+    repair = _repair(path, 'if a newer Agent Braid wrote it, update the plugin instead; otherwise move it aside and '
+                     'register the repositories again (results are kept)', 'mv', path, aside)
+    try:
+        backup = _raw(home, BACKUP_NAME)
+        if backup is None:
+            return repair
+        _inspect(backup, home)
+    except (RegistryError, OSError):
+        return repair
+    return dict(repair, command=f"{repair['command']} && {shlex.join(['cp', '-p', str(home / BACKUP_NAME), str(path)])}",
+                note='if a newer Agent Braid wrote it, update the plugin instead; otherwise restore the registry from '
+                     'before the last change (results are kept), then review it with plugin workspaces: it can hold '
+                     'consent, runtime or repositories withdrawn by that change')
+
+
+def _read(home: Path, *, migrate: bool = False) -> tuple[bytes | None, dict]:
+    """The registry on disk, raw and inspected. A fatal problem carries the file and its repair command."""
+    try:
+        raw = _raw(home)
+        return raw, _inspect(raw, home, migrate=migrate)
+    except MigrationRequired:
+        raise
+    except PermissionError as exc:
+        refusal = RegistryError('Owned plugin state cannot be read by its user', code='registry-unsafe-path')
+        readable = os.access(home, os.R_OK | os.X_OK)
+        refusal.repair = _mode_repair(home / REGISTRY_NAME if readable else home, directory=not readable)
+        raise refusal from exc
+    except RegistryError as exc:
+        exc.repair = exc.repair or _damage_repair(home)
+        raise
+
+
 def _decode(raw: bytes | None, home: Path, *, migrate: bool = False) -> dict:
     """Validate the whole registry: any quarantined row is an error. Only setup may convert a v0.1 registry."""
-    found = _inspect(raw, home, migrate=migrate)
+    return _strict(_inspect(raw, home, migrate=migrate))
+
+
+def _strict(found: dict) -> dict:
     if found['quarantined']:
         first = found['quarantined'][0]
         raise RegistryError(f"Workspace row {first['index']} is unsafe: {first['reason']}", code=found['quarantinedCodes'][0])
@@ -292,25 +371,47 @@ def not_grown(baseline: dict | None, found: dict | None) -> bool:
 
 def inspect_registry(home: Path | None = None) -> dict:
     """Tolerant read for diagnosis, serving and repair; see `_inspect`. Fatal only for structural problems."""
-    selected = home_path(home)
-    return _inspect(_raw(selected), selected)
+    return _read(home_path(home))[1]
 
 
 def load(home: Path | None = None) -> dict:
     """The effective registry; a quarantined (unsafe) row is an error here. Stale worktree roots are not."""
-    selected = home_path(home)
-    return _decode(_raw(selected), selected)
+    return _strict(_read(home_path(home))[1])
+
+
+def _git(*argv: str, timeout: int = 3) -> subprocess.CompletedProcess:
+    """Run git without inherited GIT_* variables: GIT_DIR would make it answer for another repository."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    try:
+        return subprocess.run(['git', *argv], capture_output=True, timeout=timeout, check=False, env=env)
+    except (FileNotFoundError, PermissionError) as exc:
+        raise GitMissing() from exc
+
+
+def git_version() -> str | None:
+    """The version of a git that runs, or None. On macOS a `git` without its developer tools exists but fails."""
+    try:
+        result = _git('--version', timeout=10)
+    except (GitMissing, OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode:
+        return None
+    return os.fsdecode(result.stdout[:256]).strip().removeprefix('git version ')
 
 
 def _repository(path: Path) -> Path | None:
+    """The canonical Git top level holding `path`, or None. Raises GitMissing when git itself does not work."""
     try:
         path = _safe(path, directory=True)
-        result = subprocess.run(['git', '-C', str(path), 'rev-parse', '--show-toplevel'],
-                                capture_output=True, timeout=3, check=False)
+        result = _git('-C', str(path), 'rev-parse', '--show-toplevel')
+        if result.returncode and git_version() is None:
+            raise GitMissing()
         if result.returncode or len(result.stdout) > 8192:
             return None
         root = _safe(Path(os.fsdecode(result.stdout).strip()), directory=True)
         return root if root.is_dir() else None
+    except GitMissing:
+        raise
     except (OSError, subprocess.TimeoutExpired, RegistryError):
         return None
 
@@ -327,8 +428,7 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
                grant_store: Path | None = None, worktree_roots=(), telemetry: str | None = None,
                system_one: str | None = None, prune_stale: bool = False, lightning: str | None = None) -> dict:
     selected = home_path(home)
-    before = _raw(selected)
-    found = _inspect(before, selected, migrate=True)  # tolerant, so a registry with stale roots can be repaired
+    before, found = _read(selected, migrate=True)  # tolerant, so a registry with stale roots can be repaired
     value = found['value']
     migrated = LEGACY_SCHEMA if _legacy(before) else None
     if found['quarantined'] and not prune_stale:
@@ -378,6 +478,8 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
     _decode(_bytes(value), selected)
     effects = ['Replace only the private workspace registry',
                'Create missing private result directories; never delete source/results']
+    if before is not None and not migrated and before != _bytes(value):
+        effects.append(f'Keep the replaced registry as private {BACKUP_NAME} beside it, replacing any earlier copy')
     kept_stale = sum(found['declared'][e['workspaceId']][e['rootIndex']] in rows[e['workspaceId']]['worktreeRoots']
                      for e in found['stale'] if e['workspaceId'] in rows)
     if prune_stale and (found['stale'] or found['quarantined']):
@@ -418,12 +520,12 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
 def _locked(home: Path):
     _safe(home, directory=True)
     home.mkdir(mode=0o700, parents=True, exist_ok=True)
-    _private(home, directory=True)
+    _owned(home, directory=True)
     path = home / 'registry.lock'
     _safe(path, directory=False)
     fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
-        _private(path, directory=False)
+        _owned(path, directory=False)
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield
     except BlockingIOError as exc:
@@ -432,42 +534,52 @@ def _locked(home: Path):
         os.close(fd)
 
 
+def _replace(home: Path, name: str, raw: bytes) -> None:
+    """Write a private file of the plugin home whole or not at all."""
+    fd, temporary = tempfile.mkstemp(prefix='.registry-', dir=home)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, home / name)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+
+
 def apply(home: Path | None, preview: dict, digest: str) -> dict:
     selected = home_path(home)
     body = {key: value for key, value in preview.items() if key != 'previewDigest'}
     if preview.get('previewDigest') != digest or _hash(_bytes(body)) != digest or preview.get('home') != str(selected):
         raise RegistryError('Setup preview digest does not match')
     # Refuse stale previews before creating any owned directories.
-    if _hash(_raw(selected)) != preview['beforeSha256']:
+    before = _raw(selected)
+    if _hash(before) != preview['beforeSha256']:
         raise RegistryError('Registry changed after preview; preview again')
     raw = _bytes(preview['registry'])
     value = _decode(raw, selected)
+    # A row kept as it is gains nothing, so one deleted repository cannot block changes to the others.
+    kept = json.loads(before)['workspaces'] if before is not None else []
     for row in value['workspaces']:
-        if _repository(Path(row['sourceRoot'])) != Path(row['sourceRoot']):
+        if row not in kept and _repository(Path(row['sourceRoot'])) != Path(row['sourceRoot']):
             raise RegistryError('A selected repository changed after preview')
     with _locked(selected):
         if _hash(_raw(selected)) != preview['beforeSha256']:
             raise RegistryError('Registry changed after preview; preview again')
         created = []
-        temporary = None
         try:
             for directory in [selected / 'results', *[Path(r['resultRoot']) for r in value['workspaces']]]:
                 _safe(directory, directory=True)
                 if not directory.exists():
                     directory.mkdir(mode=0o700)
                     created.append(directory)
-                _private(directory, directory=True)
-            fd, name = tempfile.mkstemp(prefix='.registry-', dir=selected)
-            temporary = Path(name)
-            with os.fdopen(fd, 'wb') as stream:
-                stream.write(raw)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temporary, selected / 'registry.json')
-            temporary = None
+                _owned(directory, directory=True)
+            # A v0.1 registry keeps no backup (SPEC-046): the migration is one-way.
+            if before is not None and before != raw and not _legacy(before):
+                _replace(selected, BACKUP_NAME, before)
+            _replace(selected, REGISTRY_NAME, raw)
         except BaseException:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
             for directory in reversed(created):
                 directory.rmdir()
             raise
@@ -489,8 +601,8 @@ def discover(home: Path | None, search_roots=(), *, current: Path | None = None,
             candidates.setdefault(str(root), {'sourceRoot': str(root), 'origin': origin})
     # Discovery never writes, so a v0.1 registry is read like a migration preview.
     selected = home_path(home)
-    raw = _raw(selected)
-    registered = _inspect(raw, selected, migrate=True)['value']  # tolerant: discovery must work to repair
+    raw, found = _read(selected, migrate=True)  # tolerant: discovery must work to repair
+    registered = found['value']
     migration_required = _legacy(raw)
     for row in registered['workspaces']:
         add(row['sourceRoot'], 'registered')
