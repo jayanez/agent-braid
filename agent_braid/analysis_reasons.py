@@ -18,6 +18,12 @@ Rule sets
     Resources are compared with ``footprint_overlap.compare``. The report
     schema accepts both names.
 
+``EVIDENCE_METHODS`` maps each rule set to the ``evidence.method`` of its
+interactions: ``exact-resource-footprint`` and ``path-overlap-footprint``. The
+schema accepts both values and cannot tie them to a rule set, so the analyzer
+writes ``EVIDENCE_METHODS[rule_set]`` and one rule-set name in both
+``analyzer.ruleSet`` and every ``evidence.ruleSet`` of a report.
+
 Sentences of the analyzer (``analysis._interaction``)
 -----------------------------------------------------
 
@@ -91,6 +97,7 @@ from __future__ import annotations
 RULE_SET_EXACT = "exact-resource-footprints-v1"
 RULE_SET_PATHS = "path-overlap-footprints-v2"
 RULE_SETS = (RULE_SET_EXACT, RULE_SET_PATHS)
+EVIDENCE_METHODS = {RULE_SET_EXACT: "exact-resource-footprint", RULE_SET_PATHS: "path-overlap-footprint"}
 
 MERGE_CLEAN = "clean"
 MERGE_CONFLICT = "conflict"
