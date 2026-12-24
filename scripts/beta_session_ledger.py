@@ -58,10 +58,14 @@ from typing import Any, NoReturn
 
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from agent_braid.host_registry import IDENTIFIERS as HOSTS  # noqa: E402
+
 SCHEMA = "agent-braid-beta-session-ledger/v1"
 MICRO = 1_000_000
 
-HOSTS = ("claude-code", "codex", "opencode")
 EUR = "eur"
 CAPS = {**dict.fromkeys(HOSTS, 150), EUR: 40 * MICRO}
 ROUTES = ("subscription", "api")

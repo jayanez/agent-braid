@@ -73,7 +73,7 @@ class Caps(LedgerCase):
         self.assertEqual(self.path.read_bytes(), before)
         self.free("opencode")
         sessions = self.ledger.summary()["sessions"]
-        self.assertEqual([sessions[h]["used"] for h in HOSTS], [0, 150, 1])
+        self.assertEqual({h: sessions[h]["used"] for h in HOSTS}, {"claude-code": 0, "codex": 150, "opencode": 1})
 
     def test_euro_cap_is_shared_by_the_hosts_and_exact(self) -> None:
         self.drop_earmarks()
