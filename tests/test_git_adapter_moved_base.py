@@ -11,7 +11,7 @@ from unittest.mock import patch
 from jsonschema import Draft202012Validator
 
 from agent_braid import analysis_reasons as reasons
-from agent_braid import git_adapter
+from agent_braid import footprint_overlap, git_adapter
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid.system_one_shadow import REASON_TABLE
 
@@ -177,6 +177,13 @@ class MovedBaseTests(unittest.TestCase):
         self.assertTrue(git_adapter._paths_overlap(["a.txt", "b.txt"], ["c.txt", "b.txt"]))
         self.assertFalse(git_adapter._paths_overlap(["a.txt", "src/[id].py"], ["b.txt", "src/id.py"]))
         self.assertFalse(git_adapter._paths_overlap([], ["a.txt"]))
+        paths = ["a.txt", "A.txt", "docs", "docs/guide.md", "Docs/Guide.md", "docs/guide.md/x", "src/[id].py",
+                 "src/id.py", "caf\u00e9/menu", "cafe\u0301/menu", "stra\u00dfe", "STRASSE", "a%20b", "a b",
+                 "x/../y", "y", "b#c", "b", "dir/sub/file", "dir/sub", "dir/other"]
+        for one in paths:
+            for other in paths:
+                expected = footprint_overlap.overlap(f"git://r/{one}", f"git://r/{other}") != "disjoint"
+                self.assertEqual(git_adapter._paths_overlap([one], [other]), expected, (one, other))
 
     def test_an_unavailable_base_merge_does_not_hide_base_drift(self):
         self.commit("left", "x.txt", "left\n", self.first)
