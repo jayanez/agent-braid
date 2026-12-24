@@ -1,0 +1,408 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from jsonschema import Draft202012Validator
+
+from agent_braid import analysis_reasons as reasons
+from agent_braid import git_adapter
+from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
+from agent_braid.system_one_shadow import REASON_TABLE
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMAS = ROOT / "schemas" / "0.1.0-alpha"
+REPORT_SCHEMA = json.loads((SCHEMAS / "analysis-report.schema.json").read_text())
+PROVENANCE_SCHEMA = json.loads((SCHEMAS / "git-analysis-provenance.schema.json").read_text())
+
+
+class MovedBaseTests(unittest.TestCase):
+    """main@1 holds x.txt, y.txt and z.txt; branches fork from it or from a later main."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name).resolve()
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.name", "Agent Braid Test")
+        self.git("config", "user.email", "test@example.invalid")
+        for name in ("x.txt", "y.txt", "z.txt"):
+            (self.repo / name).write_text(f"base {name}\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "base")
+        self.first = self.head()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", "-C", str(cwd or self.repo), *args], text=True,
+                              capture_output=True, check=True).stdout
+
+    def head(self):
+        return self.git("rev-parse", "HEAD").strip()
+
+    def commit(self, branch, path, content, start=None):
+        """Commit one file on ``branch`` (created from ``start`` when given) and return to main."""
+        if start is None:
+            self.git("checkout", "-q", branch)
+        else:
+            self.git("checkout", "-q", "-b", branch, start)
+        target = self.repo / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+        self.git("add", path)
+        self.git("commit", "-q", "-m", f"{branch} {path}")
+        commit = self.head()
+        self.git("checkout", "-q", "main")
+        return commit
+
+    def request(self, left="left", right="right", base="main"):
+        def source(value):
+            return value if isinstance(value, dict) else {"kind": "commit", "revision": value}
+        return {
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(self.repo),
+            "baseRevision": base,
+            "operations": [
+                {"instanceId": "left", "attemptId": "left-1", "source": source(left),
+                 "dependencies": [], "uncertainPaths": []},
+                {"instanceId": "right", "attemptId": "right-1", "source": source(right),
+                 "dependencies": [], "uncertainPaths": []},
+            ],
+        }
+
+    def analyze(self, request=None, **options):
+        report, provenance = analyze_git_with_provenance(request or self.request(), **options)
+        Draft202012Validator(REPORT_SCHEMA).validate(report)
+        Draft202012Validator(PROVENANCE_SCHEMA).validate(provenance)
+        self.assertFalse(report["executionAuthorization"])
+        self.assertFalse(provenance["executionAuthorization"])
+        for interaction in report["interactions"]:
+            for sentence in interaction["reasons"]:
+                self.assertIn(sentence, REASON_TABLE)
+        counts = report["summary"]["classifications"]
+        self.assertEqual(sum(counts.values()), len(report["interactions"]))
+        for interaction in report["interactions"]:
+            self.assertGreaterEqual(counts[interaction["classification"]], 1)
+        self.assertNotIn(str(self.repo), json.dumps([report, provenance]))
+        return report, provenance
+
+    def pair(self, report):
+        self.assertEqual(len(report["interactions"]), 1)
+        return report["interactions"][0]
+
+    # -- the default stays strict -------------------------------------------------
+
+    def test_a_moved_base_is_refused_by_default_with_its_reason(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.commit("main", "z.txt", "main moved\n")
+        with self.assertRaisesRegex(InvalidGitAnalysis, "not an ancestor") as caught:
+            analyze_git_with_provenance(self.request())
+        self.assertEqual(caught.exception.pointer, "/operations/0/source/revision")
+        self.assertIn("moved-base", str(caught.exception))
+
+    def test_default_output_carries_no_new_field(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        report, provenance = self.analyze()
+        self.assertEqual(self.pair(report)["classification"], "independent-candidate")
+        self.assertNotIn("textualMerge", self.pair(report))
+        self.assertNotIn("textualMerge", provenance)
+        for operation in provenance["operations"]:
+            self.assertEqual(set(operation), {"instanceId", "resolvedSource", "snapshot", "changes",
+                                              "uncertainPaths"})
+        self.assertFalse(any(".gitattributes" in limit or "analysis only" in limit
+                             for limit in report["limits"]))
+
+    # -- moved base as an option ----------------------------------------------------
+
+    def test_branches_behind_a_moved_base_are_classified_when_the_option_is_set(self):
+        left = self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        tip = self.commit("main", "z.txt", "main moved\n")
+        report, provenance = self.analyze(allow_moved_base=True)
+        self.assertEqual(self.pair(report)["classification"], "independent-candidate")
+        self.assertEqual(provenance["baseCommit"], tip)
+        operation = provenance["operations"][0]
+        self.assertEqual(operation["resolvedSource"], left)
+        self.assertEqual(operation["mergeBase"], self.first)
+        self.assertEqual(operation["changes"], [{"status": "M", "path": "x.txt"}])
+        self.assertEqual(operation["baseTextualMerge"], {"status": "clean"})
+        self.assertTrue(any("analysis only" in limit for limit in report["limits"]))
+
+    def test_base_changes_to_a_source_path_are_never_independent(self):
+        # The reviewer's case: A forks at main@1 and edits x; main@2 edits x; B forks at main@2 and edits y.
+        self.commit("left", "x.txt", "left\n", self.first)
+        second = self.commit("main", "x.txt", "main\n")
+        self.commit("right", "y.txt", "right\n", second)
+        report, provenance = self.analyze(allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.BASE_DRIFT, pair["reasons"])
+        self.assertIn(reasons.BASE_TEXTUAL_CONFLICT, pair["reasons"])
+        self.assertEqual(pair["evidence"]["assuranceClass"], 0)
+        self.assertIn("serialize-unless-stronger-evidence", pair["constraints"])
+        self.assertNotIn("requires-execution-contract-before-parallelism", pair["constraints"])
+        left, right = provenance["operations"]
+        self.assertEqual((left["mergeBase"], right["mergeBase"]), (self.first, second))
+        self.assertEqual(left["baseTextualMerge"], {"status": "conflict"})
+        self.assertNotIn("baseTextualMerge", right)
+        self.assertEqual(report["summary"]["classifications"]["independent-candidate"], 0)
+
+    def test_base_drift_without_a_textual_conflict_is_still_never_independent(self):
+        (self.repo / "x.txt").write_text("".join(f"line {index}\n" for index in range(40)))
+        self.git("commit", "-q", "-am", "long file")
+        start = self.head()
+        self.commit("left", "x.txt", "top\n" + "".join(f"line {index}\n" for index in range(1, 40)), start)
+        self.commit("right", "y.txt", "right\n", start)
+        self.commit("main", "x.txt", "".join(f"line {index}\n" for index in range(39)) + "bottom\n")
+        report, provenance = self.analyze(allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(provenance["operations"][0]["baseTextualMerge"], {"status": "clean"})
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.BASE_DRIFT, pair["reasons"])
+        self.assertNotIn(reasons.BASE_TEXTUAL_CONFLICT, pair["reasons"])
+
+    def test_base_drift_uses_the_path_overlap_rule(self):
+        self.assertTrue(git_adapter._paths_overlap(["docs/guide.md"], ["docs"]))
+        self.assertTrue(git_adapter._paths_overlap(["Foo.txt"], ["foo.txt"]))
+        self.assertTrue(git_adapter._paths_overlap(["a.txt", "b.txt"], ["c.txt", "b.txt"]))
+        self.assertFalse(git_adapter._paths_overlap(["a.txt", "src/[id].py"], ["b.txt", "src/id.py"]))
+        self.assertFalse(git_adapter._paths_overlap([], ["a.txt"]))
+
+    def test_an_unavailable_base_merge_does_not_hide_base_drift(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.commit("main", "x.txt", "main\n")
+        with patch("agent_braid.git_textual_merge._git_version", return_value=(2, 30)):
+            report, provenance = self.analyze(allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.BASE_DRIFT, pair["reasons"])
+        self.assertNotIn(reasons.BASE_TEXTUAL_CONFLICT, pair["reasons"])
+        self.assertEqual(provenance["operations"][0]["baseTextualMerge"],
+                         {"status": "unavailable", "reason": "git-too-old"})
+
+    def test_an_explicit_dependency_keeps_the_pair_ordered(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.commit("main", "x.txt", "main\n")
+        request = self.request()
+        request["operations"][1]["dependencies"] = ["left"]
+        pair = self.pair(self.analyze(request, allow_moved_base=True)[0])
+        self.assertEqual(pair["classification"], "ordered")
+        self.assertIn(reasons.BASE_DRIFT, pair["reasons"])
+
+    def test_a_source_already_merged_into_the_base_is_unknown(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.git("merge", "-q", "--no-ff", "-m", "merge left", "left")
+        report, provenance = self.analyze(allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.SOURCE_MERGED, pair["reasons"])
+        self.assertEqual(provenance["operations"][0]["changes"], [])
+
+    def test_a_source_equal_to_the_base_is_unknown(self):
+        self.commit("right", "y.txt", "right\n", self.first)
+        pair = self.pair(self.analyze(self.request(left="main"), allow_moved_base=True)[0])
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.SOURCE_MERGED, pair["reasons"])
+
+    def test_several_merge_bases_are_unknown(self):
+        one = self.commit("one", "x.txt", "one\n", self.first)
+        two = self.commit("two", "y.txt", "two\n", self.first)
+        self.git("checkout", "-q", "-b", "left", one)
+        self.git("merge", "-q", "--no-ff", "-m", "one+two", two)
+        self.git("checkout", "-q", "-b", "cross", two)
+        self.git("merge", "-q", "--no-ff", "-m", "two+one", one)
+        self.git("checkout", "-q", "main")
+        self.commit("left", "z.txt", "left\n")
+        self.commit("right", "z.txt", "right\n", self.first)
+        report, provenance = self.analyze(self.request(base="cross"), allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.MERGE_BASE_AMBIGUOUS, pair["reasons"])
+        self.assertNotIn("mergeBase", provenance["operations"][0])
+        self.assertEqual(report["operations"][0]["coverage"]["status"], "unknown")
+
+    def test_no_merge_base_is_refused_with_its_reason(self):
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.git("checkout", "-q", "--orphan", "left")
+        self.git("commit", "-q", "-m", "unrelated root")
+        self.git("checkout", "-q", "main")
+        with self.assertRaisesRegex(InvalidGitAnalysis, "no history") as caught:
+            analyze_git_with_provenance(self.request(), allow_moved_base=True)
+        self.assertEqual(caught.exception.pointer, "/operations/0/source/revision")
+
+    def history_case(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.commit("main", "z.txt", "main moved\n")
+
+    def assert_history_incomplete(self, request=None):
+        report, provenance = self.analyze(request, allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.HISTORY_INCOMPLETE, pair["reasons"])
+        self.assertNotIn("mergeBase", provenance["operations"][0])
+
+    def test_a_grafts_file_makes_the_history_incomplete(self):
+        self.history_case()
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "grafts").write_text(self.head() + "\n")
+        self.assert_history_incomplete()
+
+    def test_a_replace_ref_makes_the_history_incomplete(self):
+        self.history_case()
+        self.git("replace", self.git("rev-parse", "left").strip(), self.first)
+        self.assert_history_incomplete()
+
+    def test_a_shallow_clone_makes_the_history_incomplete(self):
+        self.history_case()
+        self.commit("main", "z.txt", "main moved again\n")
+        shallow = self.root / "shallow"
+        subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-single-branch",
+                        self.repo.as_uri(), str(shallow)], check=True, capture_output=True)
+        for name in ("left", "right"):
+            self.git("branch", "-q", name, f"origin/{name}", cwd=shallow)
+        request = self.request()
+        request["repository"] = str(shallow)
+        report, _ = analyze_git_with_provenance(request, allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.HISTORY_INCOMPLETE, pair["reasons"])
+
+    def test_a_worktree_source_behind_a_moved_base_is_checked_for_drift(self):
+        self.commit("right", "y.txt", "right\n", self.first)
+        tree = self.root / "tree"
+        self.git("worktree", "add", "-q", "-b", "left", str(tree), self.first)
+        (tree / "x.txt").write_text("edited in the worktree\n")
+        self.commit("main", "x.txt", "main\n")
+        report, provenance = analyze_git_with_provenance(
+            self.request(left={"kind": "worktree", "path": str(tree)}), allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.BASE_DRIFT, pair["reasons"])
+        operation = provenance["operations"][0]
+        self.assertEqual(operation["mergeBase"], self.first)
+        self.assertEqual(operation["baseTextualMerge"],
+                         {"status": "unavailable", "reason": "worktree-source"})
+
+    # -- refusals state their reason --------------------------------------------------
+
+    def test_an_unknown_revision_is_refused_with_a_pointer_and_no_echo(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        for request, pointer in (
+            (self.request(left="no-such-branch-4711"), "/operations/0/source/revision"),
+            (self.request(base="no-such-branch-4711"), "/baseRevision"),
+            (self.request(right="--no-such-branch-4711"), "/operations/1/source/revision"),
+        ):
+            with self.subTest(pointer=pointer):
+                with self.assertRaisesRegex(InvalidGitAnalysis, "revision not found") as caught:
+                    analyze_git_with_provenance(request)
+                self.assertEqual(caught.exception.pointer, pointer)
+                self.assertNotIn("4711", str(caught.exception))
+                self.assertNotIn("git observation failed", str(caught.exception).lower())
+
+    def test_a_foreign_worktree_is_refused_with_a_pointer(self):
+        self.commit("right", "y.txt", "right\n", self.first)
+        foreign = self.root / "foreign"
+        foreign.mkdir()
+        self.git("init", "-q", "-b", "main", cwd=foreign)
+        self.git("-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-q",
+                 "--allow-empty", "-m", "root", cwd=foreign)
+        request = self.request(left={"kind": "worktree", "path": str(foreign)})
+        with self.assertRaises(InvalidGitAnalysis) as caught:
+            analyze_git_with_provenance(request, allow_moved_base=True)
+        self.assertEqual(caught.exception.pointer, "/operations/0/source/path")
+        self.assertNotIn(str(foreign), str(caught.exception))
+
+    # -- textual merge between the sources ----------------------------------------------
+
+    def test_textual_merge_reports_clean_without_changing_the_class(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        report, provenance = self.analyze(textual_merge=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "independent-candidate")
+        self.assertEqual(pair["textualMerge"], {"status": "clean"})
+        self.assertIn(reasons.TEXTUAL_CLEAN, pair["reasons"])
+        self.assertEqual(provenance["textualMerge"],
+                         [{"left": "left", "right": "right", "status": "clean"}])
+        self.assertTrue(any(".gitattributes" in limit for limit in report["limits"]))
+        self.assertNotIn("mergeBase", provenance["operations"][0])
+
+    def test_a_textual_conflict_makes_an_unknown_pair_conflicting(self):
+        # Deletions are outside the supported footprint, so the paths alone give unknown.
+        self.git("checkout", "-q", "-b", "left", self.first)
+        self.git("rm", "-q", "x.txt")
+        self.git("commit", "-q", "-m", "delete x")
+        self.git("checkout", "-q", "main")
+        self.commit("right", "x.txt", "right\n", self.first)
+        self.assertEqual(self.pair(self.analyze()[0])["classification"], "unknown")
+        report, provenance = self.analyze(textual_merge=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "conflicting")
+        self.assertEqual(pair["textualMerge"], {"status": "conflict"})
+        self.assertIn(reasons.TEXTUAL_CONFLICT, pair["reasons"])
+        self.assertIn("serialize-or-isolate", pair["constraints"])
+        self.assertEqual(report["summary"]["classifications"]["conflicting"], 1)
+        self.assertEqual(report["summary"]["classifications"]["unknown"], 0)
+        self.assertEqual(provenance["textualMerge"][0]["status"], "conflict")
+
+    def test_an_unavailable_textual_merge_never_reads_as_clean(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        with patch("agent_braid.git_textual_merge._git_version", return_value=(2, 30)):
+            pair = self.pair(self.analyze(textual_merge=True)[0])
+        self.assertEqual(pair["textualMerge"], {"status": "unavailable", "reason": "git-too-old"})
+        self.assertIn(reasons.TEXTUAL_UNAVAILABLE, pair["reasons"])
+        self.assertNotIn(reasons.TEXTUAL_CLEAN, pair["reasons"])
+        tree = self.root / "tree"
+        self.git("worktree", "add", "-q", "-b", "tree", str(tree), self.first)
+        (tree / "z.txt").write_text("edited in the worktree\n")
+        pair = self.pair(self.analyze(self.request(left={"kind": "worktree", "path": str(tree)}),
+                                      textual_merge=True)[0])
+        self.assertEqual(pair["textualMerge"], {"status": "unavailable", "reason": "worktree-source"})
+
+    def test_the_analysis_id_binds_the_amended_report(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        plain, _ = self.analyze()
+        merged, _ = self.analyze(textual_merge=True)
+        self.assertNotEqual(plain["analysisId"], merged["analysisId"])
+        self.assertEqual(merged["analysisId"],
+                         git_adapter._digest({**merged, "analysisId": None}))
+
+    def test_cli_options_reach_the_adapter(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.commit("main", "z.txt", "main moved\n")
+        request = self.root / "request.json"
+        request.write_text(json.dumps(self.request()))
+        provenance = self.root / "provenance.json"
+        command = [sys.executable, "-m", "agent_braid", "analyze-git", str(request),
+                   "--provenance-output", str(provenance)]
+        refused = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("not an ancestor", json.loads(refused.stdout)["reason"])
+        accepted = subprocess.run([*command, "--allow-moved-base", "--textual-merge"], cwd=ROOT,
+                                  capture_output=True, text=True)
+        self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
+        report = json.loads(accepted.stdout)
+        self.assertEqual(report["interactions"][0]["textualMerge"], {"status": "clean"})
+        self.assertEqual(json.loads(provenance.read_text())["operations"][0]["mergeBase"], self.first)
+
+
+if __name__ == "__main__":
+    unittest.main()
