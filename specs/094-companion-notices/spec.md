@@ -236,7 +236,7 @@ Limit of step 4: `hook-check` keeps its symbolic-link test, so the companion is 
 
 **What `hook-check` writes.** It writes nothing to the workspace, to its object store, to its refs or to the registry. It writes in two places only:
 
-- One line appended to the record (REQ-014).
+- One line appended to the record, with the empty marker files that its rotation needs (REQ-014).
 - A temporary directory for the `textualMerge` computation, for H1 and H2 only. The git adapter creates a scratch bare repository there, with the workspace's object store as a read-only alternate, and `git merge-tree` writes the merged trees and blobs into it. Those objects can hold file content of the repository, and the scratch repository holds the path of the workspace object store. The directory is created under the system temporary directory, which is outside every workspace. It is created exclusively, with a fixed name prefix, a random suffix and mode 0700; if the name exists, creation fails and the run returns `{}` with a failure line. It is removed before exit, also at the deadline and on `TERM`. After a `KILL` it can remain. Every later run of `hook-check` in a mode other than `off`, and the product's full-deletion order, sweep leftovers. The sweep removes a directory only after `lstat` shows a real directory that the user owns, with mode 0700, the fixed prefix and an age over 10 minutes, and it never follows a symbolic link (I-9). The data note states what the directory holds and for how long.
 
 The output is one of two shapes and no other, serialized exactly as shown, without spaces:

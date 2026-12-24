@@ -184,8 +184,8 @@ What the tech lead agent decided about them:
   credential.
 - **F3, F4, F5.** Applied through items 5, 7, 2 and 3.
 - **F6, H1.** Applied: H1 is registered as a background (`async`) handler without a host timeout. The
-  specification says that a non-interactive run can lose the recorded line, and that the wrapper accepts
-  no output other than `{}` from H1, because the probe saw the context of a background `Stop` handler
+  specification says that a non-interactive run can lose the recorded line, and that the wrapper prints
+  nothing for H1, because the probe saw the context of a background `Stop` handler
   reach the model on the next turn (O4.4). How to undo: register H1 as a synchronous handler again and
   write the reason in the specification.
 - **F7, the two command forms against rule 2 of item 13.** Not decided here. It is decided when the
