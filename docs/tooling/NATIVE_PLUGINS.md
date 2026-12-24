@@ -270,8 +270,9 @@ one question. Only `y` or `yes` registers; no answer changes nothing.
   no other repository, and removes nothing. A repository with execution enabled gains no worktree in this way.
 - **What it refuses, with the reason.** The root of the file system, your home directory or one above it, a temporary
   directory, a repository inside another one (a submodule, for example), the private Agent Braid directory, and a registry
-  that needs a repair or a migration first. A single worktree in such a place is left out and listed. If you do want one of
-  them, `plugin setup` below still registers it after a preview.
+  that needs a repair or a migration first. A single worktree in such a place is left out and listed. If
+  you do want one of them, `plugin setup` below still registers it after a preview. If Git does not answer in time, the
+  command says so; run it again.
 - **Unsupported platforms.** The command stops before it writes anything and names the platform. The native plugin runs on
   macOS arm64 and on Linux x86_64 with glibc 2.28 or later; elsewhere use the [Python installation](INSTALL.md).
 - **Output.** The list and the question go to standard error. Standard output has one JSON object with `status`
@@ -414,10 +415,10 @@ Two values of `status` mean that every call of the session stops. `doctor` expla
 | `status` | Meaning | What to do |
 |---|---|---|
 | `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version. No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
-| `reconnect-required` | The registry was unusable when this session connected and is repaired now. | Reconnect the MCP server of this session (in Claude Code, `/mcp`) or start a new one. |
+| `reconnect-required` | The session is older than the registry: either the registry could not be used when the session connected and is repaired now (`status` of plugin-status), or the workspace or a consent changed after that (code of a refused call). | Reconnect the Agent Braid MCP server in that session (in Claude Code, `/mcp`) or start a new one. |
 
-A single call can also answer `refused` with the code `reconnect-required`, as in the section above: its workspace or a
-consent changed after the session connected. The remedy is the same.
+As the code of a refused call, `reconnect-required` stops only the calls to that workspace, as in the section above; the
+`status` can then still be `configured`.
 
 | Field of `plugin-status` | Content |
 |---|---|
@@ -870,25 +871,28 @@ it **before** you uninstall the plugin, because the command is part of the plugi
 "/installed/plugin/launch" plugin delete-data             # the list, one question, then the deletion
 ```
 
-`--yes` deletes without the question. The deletion cannot be undone.
+`--yes` deletes without the question. The deletion cannot be undone. The list always has everything: what goes, what stays
+and what blocks the deletion.
 
 | Data | Deleted |
 |---|---|
-| Registry with its backup copy: repositories, worktrees, consents, execution settings | yes |
+| Registry with its backup copy: repositories, worktrees, consents, execution settings; and the owner decisions on System One (`system-one-promotion.json`) | yes |
 | Results: analysis reports and execution runs of every repository | yes |
 | Local telemetry and the tokens of the activity viewer | yes |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
 | Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes; a newer one is listed and stays |
 | The settings of the companion, in the same directory | no: without them, a companion that you turned off would be on again |
 | Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
-| Execution grant stores, forecasting state and another Agent Braid home | no: listed with their paths when they are found |
+| Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |
+| `.DS_Store` files that macOS Finder left in these directories | with their directory: listed, and deleted or kept as it is |
 | Your repositories, files that you exported, receipts of an old Python installation | no |
 | The plugin, and the caches, logs and transcripts of the host | no: the host owns them |
 
-- **It deletes only what it listed.** Before the first deletion, it refuses everything if it finds a symbolic link, a file
-  of another user or a name that Agent Braid does not write in one of these directories. It names the path; look at it, move
-  it, and run the command again. Inside one analysis or run directory of the results, every regular file counts as a
-  result.
+- **It deletes only what it listed.** A symbolic link, a file of another user, a path that cannot be read or a name that
+  Agent Braid does not write in one of these directories blocks the whole deletion. The status is then `blocked`, and the
+  list and `blockers` have every such path with its reason. The dry run ends with exit status 0; without `--dry-run` the
+  command asks nothing, deletes nothing and ends with 2. Look at each path, move or remove it, and run the command again.
+  Inside one analysis or run directory of the results, every regular file counts as a result.
 - **It refuses while Agent Braid is writing,** or when the data changed after the list was shown.
 - **If a file cannot be removed,** the answer is `incomplete` with the paths in `remaining` and exit status 1. The registry
   goes first, so no consent stays configured. Run the command again after you solve the cause.

@@ -282,8 +282,65 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
         self.assertEqual(filters[0], filters[1])
         for path in ('agent_braid/**', 'integrations/agent-braid/**', 'integrations/agent-braid-view/web/**',
                      'scripts/build_native_plugin.py', 'build_support.py', 'MANIFEST.in', 'pyproject.toml',
-                     'requirements-build.txt', 'requirements-native-plugin.txt', '.github/workflows/plugin-build.yml'):
+                     'requirements-build.txt', 'requirements-native-plugin.txt', '.github/workflows/plugin-build.yml',
+                     'scripts/run_false_safe_corpus.py', 'examples/analysis/false-safe-corpus.json'):
             self.assertIn(f'      - "{path}"\n', filters[0])
+
+    # Stands in for the runtime of the build: records its HOME and arguments, prints a corpus result.
+    RUNTIME = """#!/bin/sh
+printf '%s|%s\n' "$HOME" "$*" >> "$CORPUS_LOG"
+printf '{\n  "analyzerSource": "%s",\n  "caseCount": 88,\n  "corpusSha256": "abc",\n  "falseSafeCount": %s,\n' \
+  "$CORPUS_SOURCE" "$CORPUS_FALSE_SAFE"
+printf '  "mismatchCount": %s\n}\n' "$CORPUS_FALSE_SAFE"
+exit "$CORPUS_EXIT"
+"""
+
+    def run_corpus_step(self, **changed):
+        block = self.TEXT.split('      - name: Run the false-safe corpus on the build\n', 1)[1]
+        body = block.split('        run: |\n', 1)[1].split('\n      - name:', 1)[0].split('\n\n      #', 1)[0]
+        script = '\n'.join(line[10:] for line in body.splitlines()).replace('${{ matrix.os }}', 'fixture')
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        base = Path(directory.name)
+        platform = {('Darwin', 'arm64'): 'macos-arm64', ('Linux', 'x86_64'): 'linux-x86_64'}.get(
+            (os.uname().sysname, os.uname().machine))
+        if platform is None:
+            self.skipTest('no packaged runtime for this platform')
+        python = base / 'temp/plugin/first/build/plugins/agent-braid/runtime' / platform / 'bin/python3.12'
+        python.parent.mkdir(parents=True)
+        python.write_text(self.RUNTIME)
+        python.chmod(0o755)
+        environment = {**os.environ, 'HOME': str(base / 'runner'), 'RUNNER_TEMP': str(base / 'temp'),
+                       'GITHUB_STEP_SUMMARY': str(base / 'summary'), 'CORPUS_LOG': str(base / 'log'),
+                       'CORPUS_SOURCE': 'installed', 'CORPUS_FALSE_SAFE': '0', 'CORPUS_EXIT': '0', **changed}
+        result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', script], cwd=base,
+                                env=environment, capture_output=True, text=True)
+        summary = (base / 'summary').read_text() if (base / 'summary').exists() else ''
+        return result, (base / 'log').read_text().splitlines(), summary, str(base / 'runner')
+
+    def test_the_corpus_runs_on_the_runtime_of_the_build_before_the_upload(self):
+        steps = re.findall(r'      - name: (.*)\n', self.TEXT)
+        corpus = steps.index('Run the false-safe corpus on the build')
+        self.assertLess(steps.index('Check the package with its own runtime'), corpus)
+        self.assertLess(corpus, steps.index('Pack the build'))
+        self.assertLess(corpus, steps.index('Upload the build'))
+        self.assertNotIn('continue-on-error', self.TEXT)
+        self.assertNotIn('if: always()', self.TEXT)
+        result, calls, summary, runner_home = self.run_corpus_step()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (call,) = calls
+        home, arguments = call.split('|')
+        self.assertEqual(arguments, '-I -B scripts/run_false_safe_corpus.py --installed')
+        self.assertNotEqual(home, runner_home)
+        self.assertIn('falseSafeCount 0', summary)
+        self.assertIn('cases 88', summary)
+        self.assertIn('corpus "abc"', summary)
+
+    def test_a_false_safe_answer_a_mismatch_or_the_checkout_package_fails_the_step(self):
+        for changed in ({'CORPUS_EXIT': '1', 'CORPUS_FALSE_SAFE': '2'}, {'CORPUS_EXIT': '2'}, {'CORPUS_EXIT': '64'},
+                        {'CORPUS_FALSE_SAFE': '1'}, {'CORPUS_SOURCE': 'checkout'}):
+            with self.subTest(changed):
+                self.assertNotEqual(self.run_corpus_step(**changed)[0].returncode, 0)
 
 
 WORKFLOW_FIXTURE = {'braid-gate.js': b"export const meta = { name: 'braid-gate' }\n",

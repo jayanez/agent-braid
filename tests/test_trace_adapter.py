@@ -43,8 +43,13 @@ class TraceAdapterTests(unittest.TestCase):
         expected = json.loads((FEATURE / "fixtures/direct-aim.json").read_text())
         self.assertEqual(result.projection, expected)
         self.assertEqual(result.report, analyze(expected))
+        # The fixture writes its two resources as file:a and file:b. With no // such a string is a
+        # file URI or a plain name with a colon, so rule set path-overlap-footprints-v2 answers
+        # unknown; under exact-resource-footprints-v1 the pair was an independent candidate.
         self.assertEqual(result.report["summary"]["classifications"], {
-            "independent-candidate": 1, "ordered": 0, "conflicting": 0, "unknown": 0})
+            "independent-candidate": 0, "ordered": 0, "conflicting": 0, "unknown": 1})
+        self.assertEqual(result.report["interactions"][0]["reasons"],
+                         ["At least one pair of resource paths mixes path schemes that cannot be compared."])
         self.assertFalse(result.report["executionAuthorization"])
         self.assertFalse(result.provenance["executionAuthorization"])
         self.assertEqual(result.provenance["sourceFileDigest"], digest_bytes(encode(value)))
@@ -372,7 +377,7 @@ class TraceAdapterCliTests(unittest.TestCase):
                 status = main(["analyze-trace", str(source), "--mapper", MAPPER,
                                "--provenance-output", str(output), "--format", "text"])
             self.assertEqual(status, 0)
-            self.assertIn("left / right: independent-candidate", stdout.getvalue())
+            self.assertIn("left / right: unknown", stdout.getvalue())
             self.assertIn("Execution authorization: false", stdout.getvalue())
             output.unlink()
             stdout = io.StringIO()

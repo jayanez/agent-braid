@@ -533,7 +533,7 @@ def build(schemas_at: str | None = None) -> dict:
         report = analysis.analyze([alias_a, alias_b])
         semantic = {"id": "aim-semantic-alias", "kind": "aim", "input": [alias_a, alias_b],
                     "classification": report["interactions"][0]["classification"],
-                    "observation": "repo://w/README.md and repo://w/./README.md, both written with complete coverage, are classified as above (exact-string resource identity; out of scope for SPEC-069, addressed by the declared-not-observed label T015 and by units normalization if P3 runs)"}
+                    "observation": "repo://w/README.md and repo://w/./README.md, both written with complete coverage, are classified as above (rule set path-overlap-footprints-v2 compares paths, so the two spellings are one resource; under exact-resource-footprints-v1 this pair was independent-candidate)"}
 
         # 3. Git: schema-driven mutations of the request
         gb = git_base()

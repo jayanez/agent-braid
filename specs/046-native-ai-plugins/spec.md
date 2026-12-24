@@ -134,7 +134,7 @@ Added on 2026-12-24. REQ-008 still holds: removing a workspace or the plugin kee
 
 List and, after one confirmation, delete every directory that Agent Braid keeps for the user, and nothing else.
 
-**SC-015:** Given A user with registry, results, telemetry, viewer and companion data, and possibly laboratory stores, grants, links or foreign files beside them, when the user runs plugin delete-data, as a dry run or with one confirmation, then every product directory that is deleted and everything found that is kept is listed first; only the listed files are deleted; a symbolic link, another owner, an unknown name, a store in use or a change after the list refuses before the first deletion; laboratory stores go only when named; grants, companion settings, repositories and host files stay; the commands that remove the plugin are printed.
+**SC-015:** Given A user with registry, results, telemetry, viewer and companion data, and possibly laboratory stores, grants, links or foreign files beside them, when the user runs plugin delete-data, as a dry run or with one confirmation, then every product directory that is deleted and everything found that is kept is listed first; only the listed files are deleted; a symbolic link, another owner or an unknown name is listed as a blocker with everything else, also in the dry run, and a real deletion then refuses before the first file goes, as it does for a store in use or a change after the list; a Finder file (.DS_Store) of the same user goes or stays with its directory; laboratory stores go only when named; grants, companion settings, repositories and host files stay; the commands that remove the plugin are printed.
 
 Verification: [procedure_015](validation-plan.md); T023.
 

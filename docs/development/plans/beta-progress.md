@@ -5,7 +5,7 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-24, with the pull request of T3.
+**Last update:** 2026-12-25, with the pull request of T10.
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -41,9 +41,9 @@ it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-al
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
-| Subagents | 59 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
-| Pull requests of the plan merged | 8 (#2046 to #2053) | none |
-| Pilot conditions met | 0 | 14 that hold the pilot |
+| Subagents | 77 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
+| Pull requests of the plan merged | 10 (#2046 to #2053, #2073, #2074) | none |
+| Pilot conditions met | 2 (T1 and T2) | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
 
@@ -63,17 +63,17 @@ condition closer, the scope is reduced.
 | SPEC-094, notices companion | designed, probed on a host (10 of 12 sessions used) and reviewed (#2053) | T004, after T1 |
 | T0, SPEC-079 freeze check | done (#2047) | none |
 | Shared contracts and ADR 0050, 0051 | code and schemas done (#2051); the two ADRs and SPEC-094 done (#2053) | none |
-| T1, analyzer: false "safe" answers | second review done; it is being adapted to T2 | an independent check, then its pull request |
+| T1, analyzer: false "safe" answers | done (#2074) | none for the pilot; the known limits are in the corpus and in the dated note |
 | T2, Git: environment, moved base, textual merge | done (#2052) | none |
-| T3, server: parallel calls and start | reviewed twice, in this pull request. Eight parallel calls all answer only while the queue empties within 30 s | the checks on real hosts, listed under T7 |
+| T3, server: parallel calls and start | done (#2073). Eight parallel calls all answer only while the queue empties within 30 s | the checks on real hosts, listed under T7 |
 | T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
-| T5, installer, build and CI | pilot part done (#2050) | the CI step of the false "safe" corpus, after T1; the rest after the pilot |
-| T6, service layer and tool texts | not started | waits for T1 and T2 |
+| T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
+| T6, service layer and tool texts | written | first review |
 | T7, qualification script | not started | written in step 5 of the plan, with version and host as parameters; first use is the pilot. It must also check on the built plugin and on real hosts: the time limit of a tool call, eight parallel calls with analyses longer than 10 s, and the deletion of the whole version directory after the tools are listed, on macOS and Linux |
-| T8, notices, pieces 1 to 3 | not started | waits for ADR 0050, T1 and T2 |
+| T8, notices, pieces 1 to 3 | the frame of `hook-check` and the mode files are written and reviewed once; no notice can be sent yet | corrections, then the companion package and the two checks |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
-| T10, setup in one step, guides, deletion | not started | pilot part first |
-| T11, inbox | amendment of SPEC-061 and ADR 0051 done (#2053); no code | T090 of SPEC-061 |
+| T10, setup in one step, guides, deletion | setup in one step, deletion and platform message in this pull request, reviewed twice | the run on a built package and on Linux, with the pilot gate |
+| T11, inbox | panel written and reviewed twice; its own pull request follows | the sender, SPEC-061 T090 |
 | Pilot kit 1: one-page guide | not started | with T10; the gate needs it |
 | Pilot kit 2: administrator guide | not started | managed settings, fixed version, removal |
 | Pilot kit 3: data and licence note | written for alpha.9 | update it for the pilot build, with the deletion command; the gate needs it |
@@ -88,8 +88,8 @@ Conditions 1 to 14 hold the pilot.
 
 | # | Condition | State |
 |---|---|---|
-| 1 | T1 complete | not met |
-| 2 | T2 complete | not met |
+| 1 | T1 complete | met (#2074): 96 cases, 0 false "safe" answers, also on the packaged plugin; the analyzer before it gives 67 |
+| 2 | T2 complete | met (#2052) |
 | 3 | T3 complete | not met |
 | 4 | T6 complete | not met |
 | 5 | T4 and T5: the parts for Claude Code, the build and CI | not met |
@@ -126,6 +126,11 @@ One line for each reversible decision: what, why, how to undo it.
 | 2026-12-24 | A waiting call gives up after 30 s and not after 20 s | It leaves half of the 60 s default of the MCP SDK, and a shorter wait refuses more calls | Change `ADMISSION_WAIT_SECONDS` |
 | 2026-12-24 | `plugin-status` answers `reconnect-required` when the registry was repaired after the start | `setup-required` sent the user to the wrong step | Remove that branch in `status()` |
 | 2026-12-24 | The older host launchers are not used until they pass through the ledger (#2054) | Their sessions would not be counted | Close the issue with its tests |
+| 2026-12-24 | Two resources written as `file:` with no `//` conflict only when both readings of the text join them; the rest are unknown | The text can be a file address or a plain name with a colon | Drop that branch of `_parse` in `footprint_overlap.py` |
+| 2026-12-24 | A source with no change behind a moved base is unknown | The work may already be in the base, so nothing was observed | Remove the check after `BASE_DRIFT` in `git_adapter.py` |
+| 2026-12-25 | The deletion command keeps the spans, Lightning and System One stores unless they are named | They hold laboratory evidence and consented data | Remove the names from `LABORATORY` in `plugin_data.py` |
+| 2026-12-25 | With the inbox on, its panel stays visible in a compact form, also with nothing pending | REQ-041 of SPEC-061 asks for the limits to be always visible | Hide the panel with no rows in `inbox.js` |
+| 2026-12-25 | No agent runs any command on the owner's real installation before the final update | One reviewer ran a read-only dry run of the deletion there; it wrote nothing, and the owner was told | None needed |
 
 Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent
 refutation before it is applied.

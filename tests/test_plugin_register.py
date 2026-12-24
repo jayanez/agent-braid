@@ -199,10 +199,41 @@ class RegisterTests(Base):
         self.assertIsNone(reason(self.repo, self.home))
         self.assertIn('cannot be shown', reason(self.repo.parent / 'a\x1b[2Jb', self.home))
         with mock.patch.dict(os.environ, HOME='/home/someone'):
-            for path in ('/tmp/x', '/var/tmp/x', '/dev/shm/x', self.repo):
+            for path in ('/tmp/x', '/var/tmp/x', '/dev/shm/x', '/run/user/1000/x', self.repo):
                 self.assertIn('temporary', reason(Path(path).resolve(), self.home), path)
+            self.assertIsNone(reason(Path('/run/media/someone/disk/repo'), self.home))  # a removable disk on Linux
             with mock.patch.dict(os.environ, TMPDIR='/srv/scratch'):
                 self.assertIn('temporary', reason(Path('/srv/scratch/x'), self.home))
+
+    def test_a_git_that_does_not_answer_is_not_a_missing_repository(self):
+        (self.repo.parent / 'apart').mkdir()
+        worktree = self.worktree('apart/wt')
+        run = subprocess.run
+        slow, command = str(self.repo), 'rev-parse'
+
+        def timeout(argv, **options):
+            if command in argv and slow in argv:
+                raise subprocess.TimeoutExpired(argv, options['timeout'])
+            return run(argv, **options)
+
+        with mock.patch('agent_braid.plugin_registry.subprocess.run', timeout):
+            err = self.refused('Git did not answer', str(self.repo), repository=self.repo)
+            self.assertNotIn('Not inside', err)
+            command = 'worktree'
+            self.refused('Git did not answer', repository=self.repo)
+            slow, command = str(self.repo.parent), 'rev-parse'  # whether it lies inside another one is then unknown
+            self.refused('Git did not answer', repository=self.repo)
+            slow = str(self.repo)  # from a worktree: the worktree must not take the place of the main checkout
+            self.refused('Git did not answer', repository=worktree)
+            for slow in (str(worktree), str(worktree.parent)):
+                code, output, _ = self.register('--yes')
+                self.assertEqual((code, output['added'], [entry['path'] for entry in output['skipped']]),
+                                 (0, [], [str(worktree)]))
+                self.assertIn('Git did not answer', output['skipped'][0]['reason'])
+            slow = str(self.repo)  # already registered: discovery reports it and goes on
+            code, output, _ = self.run_cli('discover')
+            self.assertEqual((code, output['candidates'], output['unavailable']),
+                             (0, [], [{'directory': slow, 'status': 'unavailable'}]))
 
     def test_a_temporary_worktree_is_left_out_and_shown(self):
         good = self.worktree('good')

@@ -12,6 +12,13 @@ label on declared-only ``independent-candidate`` pairs and the ``analysisId``
 digest that covers it are the only differences (verified by
 ``tests/test_spec069_alpha7_replay.py``, which strips the label and recomputes the
 digest against the alpha.7 reports).
+
+The same two fixtures were regenerated on 2026-12-24 for rule set
+``path-overlap-footprints-v2``: the rule-set name, its evidence method, the sentence of the
+``independent-candidate`` pair, the first limit and the ``analysisId`` digest
+that covers them are the only differences. The classification is unchanged
+(``tests/test_spec069_alpha7_replay.py`` writes a candidate report back in the
+alpha.7 words before comparing it with the alpha.7 hash).
 """
 from __future__ import annotations
 

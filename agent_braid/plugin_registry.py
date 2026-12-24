@@ -66,6 +66,10 @@ class GitMissing(RegistryError):
         super().__init__('Git was not found on PATH or does not run; install Git, then run the same command again')
 
 
+class GitTimeout(RegistryError):
+    """Git did not answer in time; this too says nothing about the selected directory."""
+
+
 def default_home() -> Path:
     if sys.platform == 'darwin':
         return Path.home() / 'Library/Application Support/AgentBraid'
@@ -423,13 +427,16 @@ def _git(*argv: str, timeout: int = 3) -> subprocess.CompletedProcess:
         return subprocess.run(['git', *argv], capture_output=True, timeout=timeout, check=False, env=env)
     except (FileNotFoundError, PermissionError) as exc:
         raise GitMissing() from exc
+    except subprocess.TimeoutExpired as exc:
+        directory = f' for {argv[1]}' if argv[0] == '-C' else ''
+        raise GitTimeout(f'Git did not answer in {timeout} seconds{directory}; run the same command again') from exc
 
 
 def git_version() -> str | None:
     """The version of a git that runs, or None. On macOS a `git` without its developer tools exists but fails."""
     try:
         result = _git('--version', timeout=10)
-    except (GitMissing, OSError, subprocess.TimeoutExpired):
+    except (GitMissing, GitTimeout, OSError):
         return None
     if result.returncode:
         return None
@@ -437,7 +444,7 @@ def git_version() -> str | None:
 
 
 def _repository(path: Path) -> Path | None:
-    """The canonical Git top level holding `path`, or None. Raises GitMissing when git itself does not work."""
+    """The canonical Git top level holding `path`, or None. Raises GitMissing or GitTimeout when git does not answer."""
     try:
         path = _safe(path, directory=True)
         result = _git('-C', str(path), 'rev-parse', '--show-toplevel')
@@ -448,9 +455,9 @@ def _repository(path: Path) -> Path | None:
             return None
         root = _safe(Path(os.fsdecode(result.stdout).strip()), directory=True)
         return root if root.is_dir() else None
-    except GitMissing:
+    except (GitMissing, GitTimeout):
         raise
-    except (OSError, subprocess.TimeoutExpired, RegistryError):
+    except (OSError, RegistryError):
         return None
 
 
@@ -640,7 +647,7 @@ def _checkout(path: Path) -> tuple[Path, Path] | None:
         return None
     try:
         result = _git('-C', str(root), 'rev-parse', '--git-common-dir')
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError:
         return None
     if result.returncode:
         return None
@@ -652,7 +659,7 @@ def _worktrees(root: Path) -> list[Path]:
     for arguments, separator in ((['-z'], b'\0'), ([], b'\n')):  # Git before 2.36 has no -z
         try:
             result = _git('-C', str(root), 'worktree', 'list', '--porcelain', *arguments, timeout=10)
-        except (OSError, subprocess.TimeoutExpired):
+        except OSError:
             break
         if not result.returncode:
             return [Path(os.fsdecode(line.removeprefix(b'worktree '))) for line in result.stdout.split(separator)
@@ -672,7 +679,7 @@ def surprising_root(root: Path, home: Path) -> str | None:
     if not str(root).isprintable():
         return 'its path has characters that cannot be shown'
     # A home that is itself temporary (an isolated trial) does not make everything below it temporary.
-    temporary = ['/tmp', '/var/tmp', '/dev/shm', '/run', '/var/folders', os.environ.get('TMPDIR', '')]
+    temporary = ['/tmp', '/var/tmp', '/dev/shm', '/run/user', '/var/folders', os.environ.get('TMPDIR', '')]
     for path in (Path(item).resolve() for item in temporary if item.startswith('/')):
         if root.is_relative_to(path) and not user.is_relative_to(path):
             return 'it is in a temporary directory, which the system can empty'
@@ -702,7 +709,15 @@ def plan_registration(home: Path | None, directory: Path) -> dict:
         raise RegistryError(f'Not inside a Git repository with a working tree: {directory}')
     current, common = here
     listed = list(dict.fromkeys(_worktrees(current)))
-    usable = [path for path in listed if _checkout(path) == (path, common)]
+    usable, silent = [], set()
+    for path in listed:
+        try:
+            if _checkout(path) == (path, common):
+                usable.append(path)
+        except GitTimeout:
+            if listed[0] not in usable and (path == listed[0] or str(path) in rows):
+                raise  # it can be the main checkout or the registered one, so no other may take its place
+            silent.add(path)
     # A bare repository, or one with a separate Git directory, has no main checkout in Git's list.
     source = next((path for path in listed if path in usable and (path == listed[0] or str(path) in rows)), current)
     reason = surprising_root(source, selected) or _nested(source, common)
@@ -712,17 +727,23 @@ def plan_registration(home: Path | None, directory: Path) -> dict:
     known = rows.get(str(source))
     declared = found['declared'][known['workspaceId']] if known else []
     added, skipped = [], []
+    unanswered = 'Git did not answer in time for it; run the same command again'
     for path in sorted(listed, key=lambda item: item != current):  # the one in use comes first under the limit
         if path == source or str(path) in declared:
             continue
-        if path not in usable:
+        if path in silent:
+            reason = unanswered
+        elif path not in usable:
             reason = 'it is missing, bare or not a checkout of this repository at its canonical path'
         elif known and known['runtimeEnabled']:
             reason = 'execution is enabled for this repository, so change it with plugin setup --worktree-root'
         elif len(declared) + len(added) >= MAX_WORKSPACES:
             reason = f'a repository holds at most {MAX_WORKSPACES} worktrees; plugin setup --prune-stale removes deleted ones'
         else:
-            reason = surprising_root(path, selected) or _nested(path, common)
+            try:
+                reason = surprising_root(path, selected) or _nested(path, common)
+            except GitTimeout:
+                reason = unanswered
         if reason:
             skipped.append({'path': str(path).encode(errors='backslashreplace').decode(), 'reason': reason})
         else:
@@ -744,7 +765,11 @@ def discover(home: Path | None, search_roots=(), *, current: Path | None = None,
     inspected = 0
     truncated = False
     def add(path, origin):
-        root = _repository(Path(path))
+        try:
+            root = _repository(Path(path))
+        except GitTimeout:
+            errors.append({'directory': str(path), 'status': 'unavailable'})
+            return
         if root is not None:
             candidates.setdefault(str(root), {'sourceRoot': str(root), 'origin': origin})
     # Discovery never writes, so a v0.1 registry is read like a migration preview.
