@@ -90,8 +90,8 @@
       "docs/theory/SCIENTIFIC_INTEGRATION.md": "3bdb0e13edf1e7666902c426df864cb51219d33e762f6bd87e8d2702bb1642eb",
       "docs/theory/STRUCTURED_EXCHANGE.md": "522fa1e4f2be6a0873c00ba2f503f475fa04833292a6684620ec01ef725bb710",
       "schemas/0.1.0-alpha/analysis-input.schema.json": "f5d291aa08fc5ad1cd31154da67cea3c6bfe7ef03a9fcf3c68abc4cb0a7ef3a5",
-      "schemas/0.1.0-alpha/analysis-report.schema.json": "dd02152d8ee1d006ce243e6f190dc6cf19d304c992e88fcc6969409854618db3",
-      "schemas/0.1.0-alpha/git-analysis-provenance.schema.json": "403b2e61ff7a7700c0db05df4ac3b11504e2c69e2bab9161b4a9ceb156b1316c",
+      "schemas/0.1.0-alpha/analysis-report.schema.json": "4d665606f04b601b318db0bf7ae3e21609b3a35124ef057618384b9a9d217e62",
+      "schemas/0.1.0-alpha/git-analysis-provenance.schema.json": "c07618fe3f340122b557393a5fa2b4327341bbf4966b7973a8ff6a397da745c4",
       "schemas/0.1.0-alpha/git-analysis-request.schema.json": "9d371421c61d261739ebe99944ba2dd1a973bf2a35a592fdf4c4a77b0f57498b",
       "schemas/0.1.0-alpha/git-integration-prototype-report.schema.json": "417e5ae3f27083dfa0592589bf229fa9db8bd66cd20a29d472d9c0a83509b22e",
       "schemas/0.1.0-alpha/git-integration-prototype-request.schema.json": "3dcde3972f3ab99939bec923416e5be57f9a6c0a2fc73a281830a20f6998222b",
@@ -221,13 +221,13 @@
       "id": "REQ-005",
       "scenarios": [
         {
-          "given": "each injected failure of the wrapper, the lookup, the runtime, the registry, the mode file, the record and git, under dash and the macOS sh",
+          "given": "each injected failure of the wrapper, the lookup, the runtime, the registry, the record and git, and separately an unreadable mode file, under dash and the macOS sh",
           "id": "SC-005",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound record of procedure_005: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
           "test_file": "specs/094-companion-notices/validation-plan.md",
           "test_name": "procedure_005",
-          "then": "the wrapper prints nothing and exits 0 within 5 s, no watchdog holds its output, and one failure line with the matching code is appended when the record can be written",
+          "then": "the wrapper prints nothing and exits 0 within 5 s, no watchdog holds its output, and one failure line with the matching code is appended when the record can be written; an unreadable mode file starts no child process and appends no line",
           "when": "each handler runs"
         }
       ],
@@ -237,13 +237,13 @@
       "id": "REQ-006",
       "scenarios": [
         {
-          "given": "no mode file, audit, off, a corrupt mode file, hook input that names the mode file, the full-deletion order and --reset",
+          "given": "no mode file, audit, off, a corrupt mode file, a mode file that cannot be read or is a directory, hook input that names the mode file, the full-deletion order and --reset",
           "id": "SC-006",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound record of procedure_006: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
           "test_file": "specs/094-companion-notices/validation-plan.md",
           "test_name": "procedure_006",
-          "then": "warn is the default and only H2 prints a notice, audit prints {} and records, off starts no process, no hook input changes the file, --status reports the source and the word advisory, and the deletion order leaves the mode file",
+          "then": "warn is the default and only H2 prints a notice, audit prints {} and records, off starts no process, a mode file that is corrupt, unreadable or not a regular file means off and --status says so, no hook input changes the file, --status reports the source and the word advisory, and the deletion order leaves the mode file",
           "when": "H1 and H2 run on a seeded conflict and the operator commands run"
         }
       ],

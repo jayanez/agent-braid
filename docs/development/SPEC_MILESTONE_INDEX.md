@@ -91,6 +91,7 @@ assurance record and the [roadmap](../../ROADMAP.md) for those boundaries.
 | [SPEC-091: invocation-gate](../../specs/091-invocation-gate/spec.md) | [BL.2c — Lightning tool-level kind-choice fix](https://github.com/jayanez/agent-braid/milestone/36) (provisional, OD-15; draft, human review pending) |
 | [SPEC-092: harness-integrity-guards](../../specs/092-harness-integrity-guards/spec.md) | [HAR.4 — Harness evaluation platform](https://github.com/jayanez/agent-braid/milestone/37) |
 | [SPEC-093: Switchboard](../../specs/093-switchboard-pilot/spec.md) | Switchboard — single-host pilot (unpublished; operator comparison pending) |
+| [SPEC-094: companion-notices](../../specs/094-companion-notices/spec.md) | [PILOT — Team pilot](https://github.com/jayanez/agent-braid/milestone/41) |
 
 On 2026-11-28 the source inventory has 86 specs across 40 declared milestone identities; every spec appears once in this index. Earlier inventory note (historical): SPEC-051 extends FC.2/#20; M4.6 (SPEC-052, SPEC-053 and SPEC-057 to SPEC-059) is in progress (SPEC-052 host verification and native gate runs recorded; nothing released) and its local tracking entries create no remote milestone, issue or Project record until a separately authorized publication; HAR.1/HAR.2/HAR.3 are draft planning additions with separate scoped publication receipts; VIS.1 (SPEC-061) is a draft planning addition whose milestone and issues are created only after merge through the reviewed tracking reconciliation. SPEC-045 remains FC.2/#20; SPEC-046, SPEC-047, SPEC-054 and draft SPEC-060 extend M4.5/#19. For M4.5: ten source specs, 131 task obligations (102 checked, 29 unchecked), 3 historically closed parents, 1 closed SPEC-054 parent and 6 open parents: 141 desired records. Historical evidence retains its original validation boundary; [current M4.5 alignment](../tooling/M45_ALIGNMENT.md) and [integration provenance](../../specs/047-local-technical-telemetry/integration-review.md) distinguish source review, current integration and pending acceptance.
 
@@ -98,8 +99,8 @@ As of 2026-12-23 the milestones HAR.1 to HAR.4 are closed; the Harness rows of
 [STATUS](../STATUS.md#evidence-boundaries-by-milestone) give their scope. The harness
 specs with open tasks or an open parent are listed under Deferred.
 
-On 2026-12-24 two milestones were created: [PILOT — Team pilot](https://github.com/jayanez/agent-braid/milestone/41)
-and [BETA — Operational beta](https://github.com/jayanez/agent-braid/milestone/42), both without a spec.
+On 2026-12-24 two milestones were created: [PILOT — Team pilot](https://github.com/jayanez/agent-braid/milestone/41),
+with SPEC-094, and [BETA — Operational beta](https://github.com/jayanez/agent-braid/milestone/42), without a spec.
 Work for them stays in the specs that own it, and a spec is listed here only when it is
 assigned ([plan](plans/beta-plan-20261224.md)).
 

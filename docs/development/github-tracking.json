@@ -438,6 +438,10 @@
     "093-switchboard-pilot": {
       "milestone": "Switchboard — single-host pilot",
       "state": "open"
+    },
+    "094-companion-notices": {
+      "milestone": "PILOT — Team pilot",
+      "state": "open"
     }
   },
   "task_state_overrides": {
