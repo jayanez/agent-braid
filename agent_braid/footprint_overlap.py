@@ -19,7 +19,8 @@ Public contract
 
     1. ``scheme``, for two different schemes;
     2. the per-resource causes (``scheme`` for a ``file:`` resource with no
-       ``//``, then ``parent-segment``, ``glob``, ``percent-encoding``,
+       ``//``, unless rule 2 calls the pair a conflict, then
+       ``parent-segment``, ``glob``, ``percent-encoding``,
        ``backslash``, ``fragment``): when several apply, to one resource or
        to both, the one that comes first in ``UNKNOWN_CAUSES``. The
        precedence of ``UNKNOWN_CAUSES`` covers these only;
@@ -48,7 +49,8 @@ Public contract
                           reading, and two files otherwise
     ``scheme``            two different path schemes (plain, ``repo://``,
                           ``git://``, ``git-unsupported://``, ``file://``),
-                          or a ``file:`` resource with no ``//``
+                          a ``file:`` resource with no ``//``, or a plain
+                          path that shows another scheme behind a mark
     ``authority``         two different scopes of a scheme in ``SCOPED_SCHEMES``
                           (for ``file://``, two different hosts)
     ``absolute-path``     an absolute path against a relative one
@@ -69,10 +71,23 @@ Rules, in order
    other. It is taken as a ``file`` resource of the local host, and it is
    unknown, with cause ``scheme``, against every other resource of a path
    scheme: against the plain ``a.py`` and against ``file:///a.py`` alike.
-   Only the identical string conflicts (rule 1).
+   Two such resources conflict when both readings say so, and only then:
+   the text after ``file:`` has none of the per-resource causes of rule 4,
+   and the whole strings, split on ``/`` with empty and ``.`` segments
+   dropped, are equal or one starts the other. ``file:src`` and
+   ``file:src/a.py`` conflict, and so do ``file:docs/`` and ``file:docs``.
+   ``file:a.py`` and ``file:b.py`` are unknown, and so are ``file:./a`` and
+   ``file:a``, ``FILE:a`` and ``file:a``, ``file:/a`` and ``file:a``, which
+   one reading joins and the other does not.
 3. Different schemes: unknown when both are in ``PATH_SCHEMES`` (a plain path,
    ``repo``, ``git``, ``git-unsupported``, ``file``), disjoint otherwise.
-   Aliases across other schemes are not inferred.
+   Aliases across other schemes are not inferred. One case is unknown all
+   the same, with cause ``scheme``: a string that reads as a plain path only
+   because white space, a quotation mark (``"``, ``'``, a backtick) or a
+   control or format character comes before its scheme, against any
+   resource of that scheme. ``"s3://bucket/key"`` and `` s3://bucket/key``
+   are unknown against ``s3://bucket/key`` and against every other ``s3``
+   resource. No other mark before a scheme is read.
 4. ``git://`` paths are literal, as Git observed them: no fragment or query is
    cut and ``* ? [ ] { } % # \\`` and ``..`` are ordinary characters. Every
    other resource follows the general rules. With a scheme it is read as a
@@ -115,8 +130,13 @@ Rules, in order
      the white space and dots between them and the name. A writer that
      quotes a path, in a shell or in Markdown, leaves them there, so
      ``"src/a.py"`` and ``src/`a.py`.`` are unknown against ``src/a.py``.
-     A mark inside a name stays. No other decoration is read: see Known
-     limits.
+     A mark inside a name stays;
+   - drops the closing punctuation ``,``, ``;`` and ``)`` after a closing
+     quotation mark, with the dots and white space among it, and then that
+     mark: an item of a list or a quotation in a sentence. ``"src/a.py",``
+     and `` `src/a.py`, `` are unknown against ``src/a.py``. The same
+     punctuation with no mark before it stays (``a.py,``). No other
+     decoration is read: see Known limits.
 
    A segment that folds to nothing (only dots or spaces, only ignored code
    points, ``:stream``) is no segment on a file system that folds it away, so
@@ -136,8 +156,8 @@ Rules, in order
      not disjoint from anything either reading reaches;
    - a piece that is ``..`` once its ``:`` text, ignored code points and
      the white space and quotation marks around it are gone (``..\u200c``,
-     ``\uff0e\uff0e``, ``\u2025``, ``..:s``, ``"..``, and a literal ``..``
-     in a ``git://`` path) makes the folded
+     ``\uff0e\uff0e``, ``\u2025``, ``..:s``, ``"..``, ``"..",``, and a
+     literal ``..`` in a ``git://`` path) makes the folded
      path the root of its scope: the path may name anything there, so it is
      unknown against every path of the same scheme and scope.
 
@@ -161,13 +181,17 @@ this module does not detect it:
   than ``git``: the text after it is dropped, so the pair may be reported as
   a conflict;
 - any decoration of a path that the rules do not name. A note after the path
-  and a space (``a.py (lines 1-3)``), punctuation after it (``a.py,``,
-  ``a.py;``, ``a.py)``), brackets or quotation marks of another kind around
-  it (``(a.py)``, ``<a.py>``, typographic quotes), a revision or version
-  mark (``a.py@v2``, ``a.py;1``), a variable or a home-directory mark
-  (``$HOME/a.py``, ``~/a.py``) and a quotation mark that is not at the end
-  of a segment are all part of the name: such a path against the plain
-  path is disjoint.
+  and a space (``a.py (lines 1-3)``), punctuation after it with no closing
+  quotation mark before it (``a.py,``, ``a.py;``, ``a.py)``), brackets or
+  quotation marks of another kind around it (``(a.py)``, ``<a.py>``,
+  typographic quotes), a revision or version mark (``a.py@v2``,
+  ``a.py;1``), a variable or a home-directory mark (``$HOME/a.py``,
+  ``~/a.py``) and a quotation mark that is not at the end of a segment are
+  all part of the name: such a path against the plain path is disjoint;
+- a resource of a scheme outside ``PATH_SCHEMES`` with any other mark before
+  its scheme (``(s3://b/k)``, ``<s3://b/k>``, ``see s3://b/k``), or with a
+  scheme name that only compatibility normalization shows: it is a plain
+  path, disjoint from the resources of that scheme.
 """
 
 from __future__ import annotations
@@ -205,6 +229,9 @@ _INVISIBLE = ("Cc", "Cf")
 _QUOTES = "\"'`"
 # Dropped from the end of a name: the dots and spaces NTFS drops, and those marks.
 _TRAILING = ". " + _QUOTES
+# Punctuation that closes a quotation, dropped after a closing mark. A ``:`` is cut before.
+_CLOSING = ",;)"
+_CLOSING_SET = frozenset(_CLOSING)
 
 
 def _normalized(segment: str) -> str:
@@ -219,23 +246,40 @@ def _normalized(segment: str) -> str:
     return text
 
 
+def _closed(name: str) -> str:
+    """``name`` up to the quotation mark that closes it, when only closing punctuation follows.
+
+    ``a.py",`` gives ``a.py"``; a name with no such mark, or with none of that punctuation after
+    it, is returned as it is.
+    """
+    end = len(name)
+    while end and (name[end - 1] in _CLOSING or name[end - 1] in ". " or name[end - 1].isspace()):
+        end -= 1
+    return name[:end] if end and name[end - 1] in _QUOTES and _CLOSING_SET & set(name[end:]) else name
+
+
+def _stripped(name: str, trailing: str) -> str:
+    """A name without the marks around it: quotation marks and white space at the start, those
+    and the characters of ``trailing`` at the end, and closing punctuation after a closing mark."""
+    while True:
+        while name and (name[-1] in _QUOTES or name[-1] in trailing or name[-1].isspace()):
+            name = name[:-1]
+        while name and (name[0] in _QUOTES or name[0].isspace()):
+            name = name[1:]
+        closed = _closed(name)
+        if closed == name:
+            return name
+        name = closed
+
+
 def _bare(name: str) -> str:
     """A name without the white space and the quotation marks around it."""
-    while name and (name[0] in _QUOTES or name[0].isspace()):
-        name = name[1:]
-    while name and (name[-1] in _QUOTES or name[-1].isspace()):
-        name = name[:-1]
-    return name
+    return _stripped(name, "")
 
 
 def _name(piece: str) -> str:
     """The folded name of one piece of a normalized segment; empty when nothing is left."""
-    name = piece.split(":", 1)[0]
-    while name and (name[-1] in _TRAILING or name[-1].isspace()):
-        name = name[:-1]
-    while name and (name[0] in _QUOTES or name[0].isspace()):
-        name = name[1:]
-    return name
+    return _stripped(piece.split(":", 1)[0], _TRAILING)
 
 
 def _fold(segment: str) -> str:
@@ -268,6 +312,50 @@ def _fold_path(segments: list[str]) -> list[str]:
     return folded
 
 
+def _doubt(rest: str) -> str | None:
+    """The first per-resource cause, in the order of ``UNKNOWN_CAUSES``, that a path text has."""
+    if ".." in rest.split("/"):
+        return "parent-segment"
+    if _GLOB & set(rest):
+        return "glob"
+    if "%" in rest:
+        return "percent-encoding"
+    if "\\" in rest:
+        return "backslash"
+    if "#" in rest:
+        return "fragment"
+    return None
+
+
+def _literal(resource: str) -> list[str] | None:
+    """The segments of a ``file:`` resource with no ``//``, read as a plain name (rule 2).
+
+    ``None`` when the text after ``file:`` has a per-resource cause of its own. Two such lists
+    that are equal or where one starts the other are one path, or one inside the other, under
+    the file URI reading too: the first segment holds ``file:`` as it is written and the text up
+    to the first ``/``.
+    """
+    if _doubt(resource[5:]):
+        return None
+    return [segment for segment in resource.split("/") if segment not in ("", ".")]
+
+
+def _veiled(resource: str) -> str | None:
+    """The scheme a plain path shows once the marks before it are gone (rule 3); else ``None``.
+
+    The marks are white space, quotation marks and control and format characters. ``"s3://b/k"``
+    gives ``s3``; a resource that starts with its scheme, and a plain path with none, give ``None``.
+    """
+    if "://" not in resource:
+        return None
+    start = 0
+    while start < len(resource) and (resource[start] in _QUOTES or resource[start].isspace()
+                                     or unicodedata.category(resource[start]) in _INVISIBLE):
+        start += 1
+    match = _SCHEME.match(resource[start:]) if start else None
+    return match.group(1).lower() if match else None
+
+
 def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str | None]:
     """Scheme, scope, absolute flag, segments and the cause that makes the path ambiguous."""
     match = _SCHEME.match(resource)
@@ -286,17 +374,7 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
         if scheme == "file" and scope.lower() == "localhost":
             scope = ""
     if scheme not in LITERAL_SCHEMES and not ambiguous:
-        # In the order of UNKNOWN_CAUSES.
-        if ".." in rest.split("/"):
-            ambiguous = "parent-segment"
-        elif _GLOB & set(rest):
-            ambiguous = "glob"
-        elif "%" in rest:
-            ambiguous = "percent-encoding"
-        elif "\\" in rest:
-            ambiguous = "backslash"
-        elif "#" in rest:
-            ambiguous = "fragment"
+        ambiguous = _doubt(rest)
     absolute = scheme is None and rest.startswith("/")
     segments = [segment for segment in rest.split("/") if segment not in ("", ".")]
     return scheme, scope, absolute, segments, ambiguous
@@ -316,7 +394,15 @@ def compare(left: str, right: str) -> tuple[str, str]:
     if left_scheme != right_scheme:
         if left_scheme in PATH_SCHEMES and right_scheme in PATH_SCHEMES:
             return UNKNOWN, "scheme"
+        if (left_scheme is None and _veiled(left) == right_scheme
+                or right_scheme is None and _veiled(right) == left_scheme):
+            return UNKNOWN, "scheme"
         return DISJOINT, "distinct"
+    if left_ambiguous == right_ambiguous == "scheme":
+        # Two ``file:`` resources with no ``//``: a conflict when both readings give one.
+        names = _literal(left), _literal(right)
+        if None not in names and _contains(*names):
+            return CONFLICT, "equal" if names[0] == names[1] else "contains"
     ambiguous = [cause for cause in (left_ambiguous, right_ambiguous) if cause]
     if ambiguous:
         return UNKNOWN, min(ambiguous, key=UNKNOWN_CAUSES.index)

@@ -45,7 +45,8 @@ def pair(one, other, *, left=None, right=None):
 class OverlapTests(unittest.TestCase):
     def test_a_directory_and_a_file_inside_it_conflict_when_one_is_written(self):
         for left, right in (("src", "src/auth.py"), ("src/auth/", "src/auth/login/form.py"),
-                            (".", "docs/guide.md"), ("repo://app", "repo://app/src/a.py")):
+                            (".", "docs/guide.md"), ("repo://app", "repo://app/src/a.py"),
+                            ("file:src", "file:src/a.py")):
             for kinds in (("write", "write"), ("read", "write"), ("write", "read")):
                 with self.subTest(left=left, right=right, kinds=kinds):
                     interaction = pair([(kinds[0], left)], [(kinds[1], right)])
@@ -59,7 +60,8 @@ class OverlapTests(unittest.TestCase):
         for left, right in (("./a.py", "a.py"), ("src//a.py", "src/./a.py"), ("docs/", "docs"),
                             ("repo://app/docs/a.md#intro", "repo://app/docs/a.md"),
                             ("file://localhost/srv/a.py", "file:///srv/a.py"),
-                            ("repo://app/src/a.py", "repo://app/./src/a.py/")):
+                            ("repo://app/src/a.py", "repo://app/./src/a.py/"),
+                            ("file:docs/", "file:docs"), ("file:a.py", "file:a.py/")):
             with self.subTest(left=left, right=right):
                 interaction = pair([("write", left)], [("write", right)])
                 self.assertEqual(interaction["classification"], "conflicting")
@@ -86,6 +88,13 @@ class OverlapTests(unittest.TestCase):
             ("src ", "src/a.py", "case-or-unicode"), ("src/a.py\u00a0", "src/a.py", "case-or-unicode"),
             ("src/a\u200b.py", "src/a.py", "case-or-unicode"), ("src/\uff41.py", "src/a.py", "case-or-unicode"),
             ("src/a.py:12", "src/a.py", "case-or-unicode"), ("src/a.py::func", "src/a.py", "case-or-unicode"),
+            # A quoted path, with the punctuation a list or a sentence puts after the closing mark.
+            ('"src/a.py",', "src/a.py", "case-or-unicode"), ("`src/a.py`,", "src/a.py", "case-or-unicode"),
+            # A resource of another scheme behind a mark, against the same resource without it.
+            ('"s3://bucket/key"', "s3://bucket/key", "scheme"), (" s3://bucket/key", "s3://bucket/key", "scheme"),
+            ("\u200bs3://bucket/key", "s3://bucket/key", "scheme"),
+            # Two ``file:`` resources with no ``//`` that only one reading joins.
+            ("file:./a.py", "file:a.py", "scheme"), ("file:a.py", "file:b.py", "scheme"),
         )
         for left, right, cause in cases:
             for kinds in (("write", "write"), ("read", "write"), ("write", "read")):
@@ -263,6 +272,11 @@ class PairwiseRuleTests(unittest.TestCase):
             "a/:s/b", "a/\u200c", " a", "a ", "a\t/b", "a\u00a0", "a\u200b/b", "\uff41/b", "a/b:12",
             # Quotation marks around a segment, and ``file:`` with no ``//``.
             '"a"', "`a/b`", "'a'/b", '"..', "file:a", "file:a/b", "FILE:b", "file:../a", "file:a*",
+            # Two ``file:`` resources with no ``//`` that both readings join, and ones they do not.
+            "file:a/", "file:a/b/c", "FILE:a", "FILE:a/b", "file:./a", "file:/a", "file:/a/b", "file:", "file:a*/b",
+            # Punctuation after a closing mark, and a decorated resource of another scheme.
+            '"a",', "`a/b`;", '"..",', 'repo://app/"a",', '"tool://search"', " tool://search/web", "\u200bdb://main",
+            '"tool://search/*', '"repo://app/a"',
             "repo://app/a\uff0fb", "repo://app/\u2025", "repo://app/a/...", 'repo://app/"a"',
             "git://x/a\uff0fb", "git://x/..", "git://x/a/...", "git://x/a:s\uff0fb/c", "git://x/`a`",
             "file:///a\uff0fb", "file:///...")

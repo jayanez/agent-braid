@@ -26,7 +26,7 @@ from .analysis_reasons import (
     DEPENDENCY_ORDER, EVIDENCE_METHODS, EXTERNAL_EFFECT, NO_EFFECTS, OVERLAPPING_WRITE, PARTIAL_COVERAGE,
     PATHS_DISJOINT, PATHS_NO_WRITE_CONFLICT, READ_VERSION, RULE_SET_PATHS, UNDECIDED_PATH,
 )
-from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold_path, _parse
+from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold_path, _literal, _parse, _veiled
 
 
 REPORT_VERSION = "0.1.0-alpha"
@@ -270,11 +270,17 @@ def _index(effects: dict[str, set[str]]) -> dict:
     """Group resources by scheme, scope and root so a pair of footprints needs no pair-by-pair scan.
 
     ``{scheme: {count, written, unclear: [(resource, cause, written)], clear: {count, written},
-    scopes: {scope: {count, written, roots: {absolute: {count, written, paths, ends}}}}}}``.
+    scopes: {scope: {count, written, roots: {absolute: {count, written, paths, ends}}}},
+    literal: {paths, ends}, veiled: {scheme: written}}}``.
     ``paths`` maps the folded path (``footprint_overlap._fold_path``, the same form ``compare``
     uses, so it can be shorter or longer than the segments) to its entries ``(resource, segments,
     written)`` and ``ends`` maps the last mark of a folded path (``_marks``) to the paths that end on it.
     No prefix of a path is stored, so the index grows with the length of the resources.
+
+    ``literal`` holds the ``file:`` resources with no ``//`` under the segments ``compare`` reads
+    them by (``footprint_overlap._literal``); they are in ``unclear`` too. ``veiled`` names the
+    schemes that plain paths show behind a mark (``footprint_overlap._veiled``), each with
+    whether one of those paths is written.
     """
     index = getattr(effects, "index", None)
     if index is not None:
@@ -284,22 +290,43 @@ def _index(effects: dict[str, set[str]]) -> dict:
         scheme, scope, absolute, segments, cause = _parse(resource)
         written = bool(kinds & WRITE_LIKE)
         group = _counted(index.setdefault(scheme, {"count": 0, "written": 0, "unclear": [],
-                                                   "clear": {"count": 0, "written": 0}, "scopes": {}}), written)
+                                                   "clear": {"count": 0, "written": 0}, "scopes": {},
+                                                   "literal": {"paths": {}, "ends": {}}, "veiled": {}}), written)
+        veiled = _veiled(resource) if scheme is None else None
+        if veiled:
+            group["veiled"][veiled] = group["veiled"].get(veiled, False) or written
         if cause:
             group["unclear"].append((resource, cause, written))
+            names = _literal(resource) if cause == "scheme" else None
+            if names:
+                _place(group["literal"], tuple(names), (resource, tuple(names), written))
             continue
         _counted(group["clear"], written)
         scoped = _counted(group["scopes"].setdefault(scope, {"count": 0, "written": 0, "roots": {}}), written)
         root = _counted(scoped["roots"].setdefault(absolute, {"count": 0, "written": 0, "paths": {}, "ends": {}}),
                         written)
-        folded = tuple(_fold_path(segments))
-        entry = (resource, tuple(segments), written)
-        if folded not in root["paths"]:
-            root["ends"].setdefault(deque(_marks(folded), maxlen=1)[0], []).append(folded)
-        root["paths"].setdefault(folded, []).append(entry)
+        _place(root, tuple(_fold_path(segments)), (resource, tuple(segments), written))
     if isinstance(effects, _Footprint):
         effects.index = index
     return index
+
+
+def _place(root: dict, folded: tuple[str, ...], entry: tuple) -> None:
+    """Add one entry to ``paths`` and ``ends`` of ``root`` under its folded path."""
+    if folded not in root["paths"]:
+        root["ends"].setdefault(deque(_marks(folded), maxlen=1)[0], []).append(folded)
+    root["paths"].setdefault(folded, []).append(entry)
+
+
+def _facing(mine: dict, theirs: dict) -> list:
+    """``(entries of mine, entries of theirs)`` for every two paths where one is a prefix of the other.
+
+    Theirs at or above each of mine, then mine strictly above each of theirs: both walks follow
+    one path down.
+    """
+    near = [(entries, _above(theirs, folded)) for folded, entries in mine["paths"].items()]
+    near += [(_above(mine, folded, proper=True), entries) for folded, entries in theirs["paths"].items()]
+    return near
 
 
 def _marks(folded: tuple[str, ...]):
@@ -350,15 +377,24 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
         if theirs is None:
             continue
         doubtful = Counter((cause, write) for _, cause, write in theirs["unclear"])
+        # Two ``file:`` resources with no ``//`` that both readings join are a conflict: the
+        # equal segments decide here, and the same string is among them.
+        joined = {}
+        for entries, candidates in _facing(mine["literal"], theirs["literal"]):
+            for resource, _, write in entries:
+                for candidate, _, candidate_write in candidates:
+                    shared.update((resource, candidate))
+                    written = written or write or candidate_write
+                    joined.setdefault(resource, Counter())[("scheme", candidate_write)] += 1
         for resource, cause, write in mine["unclear"]:
             if theirs["clear"]["count"] and (write or theirs["clear"]["written"]):
                 causes.add(cause)
-            # Two ambiguous resources: the cause that comes first, as in ``compare``. The same
-            # string on the other side is a conflict and not a doubt.
+            # Two ambiguous resources: the cause that comes first, as in ``compare``. A conflict
+            # on the other side, the same string or a joined one, is not a doubt.
             same = right.get(resource)
+            conflicts = joined.get(resource) or ({(cause, bool(same & WRITE_LIKE)): 1} if same is not None else {})
             for (facing, facing_write), count in doubtful.items():
-                if (write or facing_write) and count > (same is not None and (facing, facing_write) == (
-                        cause, bool(same & WRITE_LIKE))):
+                if (write or facing_write) and count > conflicts.get((facing, facing_write), 0):
                     causes.add(min(cause, facing, key=UNKNOWN_CAUSES.index))
         if mine["clear"]["count"]:
             causes.update(cause for _, cause, write in theirs["unclear"] if write or mine["clear"]["written"])
@@ -375,12 +411,8 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
                 facing = match["roots"].get(absolute)
                 if not facing:
                     continue
-                # Two paths overlap when one is a prefix of the other: theirs at or above each of
-                # mine, then mine strictly above each of theirs. Both walks follow one path down.
-                near = [(entries, _above(facing, folded)) for folded, entries in root["paths"].items()]
-                near += [(_above(root, folded, proper=True), entries)
-                         for folded, entries in facing["paths"].items()]
-                for entries, candidates in near:
+                # Two paths overlap when one is a prefix of the other.
+                for entries, candidates in _facing(root, facing):
                     for resource, segments, write in entries:
                         for candidate, others, candidate_write in candidates:
                             # Folded segments overlap here; the exact ones decide conflict or doubt.
@@ -390,6 +422,11 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
                                 written = written or write or candidate_write
                             elif write or candidate_write:
                                 causes.add("case-or-unicode")
+    for mine, theirs in ((one, other), (other, one)):
+        # A plain path that shows a scheme behind a mark, against the resources of that scheme.
+        for scheme, write in mine.get(None, {"veiled": {}})["veiled"].items():
+            if scheme in theirs and scheme not in PATH_SCHEMES and (write or theirs[scheme]["written"]):
+                causes.add("scheme")
     return sorted(shared), written, [cause for cause in UNKNOWN_CAUSES if cause in causes]
 
 

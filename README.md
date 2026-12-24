@@ -285,7 +285,7 @@ writes. These two edit different files:
 ```
 
 ```text
-Agent Braid analysis sha256:d32d235eb829722338713ae60692458c28e816d9eaa2c2a306b52c8dfc862e88
+Agent Braid analysis sha256:6dfbe9ae999bb0388c62552cc86337d9dffdd5a32620e268684faee37617aafa
 Operations: 2  Pairs: 1
 edit-readme / edit-roadmap: independent-candidate
   - Complete path-aware footprints are disjoint.
@@ -301,7 +301,7 @@ Execution authorization: false
 ```
 
 ```text
-Agent Braid analysis sha256:f23e2f062a0f943169b7de22b59786ec972fabbc3af43bbdcc947c737dc4591c
+Agent Braid analysis sha256:fed8b02ed1e18f666a1a6458ec3ac6dabcd23bb432486f0b3556961dd4ff4233
 Operations: 2  Pairs: 1
 edit-readme / edit-readme-intro: conflicting
   - At least one overlapping resource path has a write-like effect.
