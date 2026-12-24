@@ -87,6 +87,17 @@ Owner decisions (2026-11-22, `speckit-clarify`):
   path the closed SPEC-078 `FREEZE-v3.json` also binds. The v4 arm still measures the plugin
   built from the pinned commit (OD-D), records the frozen skill digest, and is scored once
   whichever digest the checkout holds ([record](evidence/owner-decision-20261129-refreeze.md)).
+- **Where the freeze is checked (2026-12-24).** Owner decision 12 of 2026-12-24 ratifies checking
+  the v4 freeze against its recorded digests. `prompts/FREEZE-v4.json`, the v4 prompt set and the
+  measured result are unchanged. The record binds 14 files. The nine a run reads from the checkout
+  (protocol, split, builder, fact generator, Gate 0 and its report, scorer, fixture workspace and
+  analysis) are still compared with the working tree. The five product files (`tooling_mcp.py`,
+  `analysis.py`, `units.py`, `analyze_work_schema.py` and the analyze skill) are compared with the
+  record inside the plugin a v4 run builds from the pinned commit (OD-D), and no longer with the
+  working tree. A later product change on `develop` therefore does not break the freeze, and a v4
+  run still refuses a build that does not carry the recorded bytes. The paragraph above stays as
+  the history of 2026-11-29; its amended digest still names the same scored-once arm
+  ([record](evidence/owner-decision-20261224-freeze-check.md)).
 
 ## Requirements and acceptance scenarios
 
@@ -155,6 +166,10 @@ Owner decisions (2026-11-22, `speckit-clarify`):
   commit before any v4 rollout.
   - SC-011: Given the freeze record, when validated, then every hash matches
     develop and no v4 run predates it.
+  - Amended 2026-12-24 (owner decision 12): for the five product files the freeze
+    binds, "matches" means the bytes of the pinned commit, checked against the
+    recorded digests inside the plugin a v4 run builds from that commit. The other
+    nine bound files must match the working tree. The record is not rewritten.
 - **REQ-009 — Gate run (owner-authorized).** One arm (fixed tool at a pinned
   unreleased commit + current skill, OD-D) runs once on v4 after the freeze and the owner's yes. Results report the
   passing-prompt share with Wilson bounds, per-class pass rates, the
@@ -171,6 +186,10 @@ Owner decisions (2026-11-22, `speckit-clarify`):
   or earlier splits; no quota is spent before the freeze and the owner's yes.
   - SC-014: Given the diff, when the boundary check runs, then no frozen path
     changed.
+  - Amended 2026-12-24 (owner decision 12): the frozen paths are the protocol
+    files, the scorer, the splits and the closed SPEC-069 and SPEC-078 records. The
+    analyze skill, a product file that the SPEC-078 v3 record also binds, is outside
+    this check in the working tree; that record keeps its digest and is unchanged.
 
 - **REQ-012 — Real-session shadow check (OD-E).** Before release (T010), the pinned build
   (OD-D) runs in the owner's real `claude-code` sessions for a window of at least 14 days and at

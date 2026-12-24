@@ -1839,7 +1839,7 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
             raise RunnerError(f'The {prompt_set} arm is the plugin and skill of the freeze commit only (SPEC-079 OD-D)',
                               'skill-hash-mismatch')
         if prompt_set in TEST_SETS and not resume:
-            if prompt_set in PINNED:  # one pinned arm, whichever digest a dated amendment lets the checkout hold
+            if prompt_set in PINNED:  # one pinned arm, whatever skill the checkout holds
                 shas = sorted(_v2(held.skill_digests, root))
             else:
                 shas = [hashlib.sha256((root / held.SKILL).read_bytes() if skill_text is None
@@ -1895,6 +1895,8 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
                 plugin_dir = driver.fake_plugin(workdir)
             elif prompt_set in PINNED:
                 plugin_dir = build_pinned_plugin(PINNED[prompt_set].FREEZE_COMMIT, workdir, cache)
+                # SPEC-079 REQ-008 (2026-12-24): the product files are checked in the build the run measures
+                _v2(PINNED[prompt_set].check_built, root, Path(plugin_dir))
             else:
                 plugin_dir = driver.build_candidate(arm, workdir, cache, False)[0]
         passthrough: dict[str, str] = {}
@@ -1919,7 +1921,7 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
             skill_text = source_skill('baseline', config['target']['path'], root)[0]
         candidate = (root / config['target']['path']).read_bytes() if skill_text is None else skill_text.encode()
         candidate_sha = hashlib.sha256(candidate).hexdigest()
-        if prompt_set in HELDOUT and skill_text is None:
+        if prompt_set in HELDOUT and prompt_set not in PINNED and skill_text is None:
             _v2(HELDOUT[prompt_set].check_skill, root, candidate)  # an A0 run measures the frozen skill bytes
         if prompt_set in PINNED:  # the pinned build carries the frozen skill, not an amended checkout copy
             candidate_sha = _v2(PINNED[prompt_set].measured_skill_sha256, root)
