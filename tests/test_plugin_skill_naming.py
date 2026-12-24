@@ -8,14 +8,15 @@ import shutil
 import tempfile
 import unittest
 
+from agent_braid.plugin_opencode import SKILL_IDS
 from agent_braid.plugin_package import inventory, verify_package
 from agent_braid.tooling_assets import load_skill_bundle
-from scripts.build_native_plugin import (PLUGIN_ONLY_SKILLS, PREFIXED_TOKEN, ROOT, SKILL_SUBSTITUTIONS,
+from scripts.build_native_plugin import (HARNESS_SKILL, PLUGIN_ONLY_SKILLS, PREFIXED_TOKEN, ROOT, SKILL_SUBSTITUTIONS,
                                          check_package_names, package_skill)
 
 NAME = 'agent-braid'
-# SPEC-080 T005 (SC-005): eight packaged skills; a literal, independent of the build's own list.
-POLICY_NAMES = {'analyze', 'plan', 'evidence', 'execute', 'recover', 'setup', 'telemetry-audit', 'harness'}
+# SPEC-080 SC-005 as amended on 2026-12-24: seven skills by default; literals, independent of the build's own list.
+POLICY_NAMES = {'analyze', 'plan', 'evidence', 'execute', 'recover', 'setup', 'telemetry-audit'}
 
 
 def write(path, value):
@@ -23,7 +24,7 @@ def write(path, value):
     path.write_text(json.dumps(value))
 
 
-def make_staging(root):
+def make_staging(root, harness=False):
     """Minimal marketplace tree using the real packaging transform; no runtime downloads."""
     plugin = root / 'plugins' / NAME
     write(plugin / 'plugin.json', {'name': NAME})
@@ -36,7 +37,7 @@ def make_staging(root):
         target = plugin / 'skills' / SKILL_SUBSTITUTIONS[skill.name] / 'SKILL.md'
         target.parent.mkdir(parents=True)
         target.write_text(package_skill(skill.content))
-    for plugin_only in PLUGIN_ONLY_SKILLS:
+    for plugin_only in PLUGIN_ONLY_SKILLS + ((HARNESS_SKILL,) if harness else ()):
         shutil.copytree(ROOT / 'integrations/agent-braid/plugin' / plugin_only, plugin / 'skills' / plugin_only)
     return plugin
 
@@ -45,8 +46,10 @@ class SkillNamingTests(unittest.TestCase):
     def setUp(self):
         self._directory = tempfile.TemporaryDirectory()
         self.addCleanup(self._directory.cleanup)
-        self.root = Path(self._directory.name)
+        self.root = Path(self._directory.name) / 'default'
         self.plugin = make_staging(self.root)
+        self.with_harness = Path(self._directory.name) / 'with-harness'
+        self.harness_plugin = make_staging(self.with_harness, harness=True)
 
     def test_packaged_names_directories_and_pattern(self):
         check_package_names(self.root)
@@ -128,9 +131,9 @@ class SkillNamingTests(unittest.TestCase):
             check_package_names(self.root)
 
     def test_every_packaged_skill_carries_metadata_license_only(self):
-        # SPEC-080 T014/T005 (SC-005): all eight packaged skills, including the plugin-only ones.
-        for directory in POLICY_NAMES:
-            head = (self.plugin / 'skills' / directory / 'SKILL.md').read_text().partition('\n---\n')[0]
+        # SPEC-080 T014/T005 (SC-005): every packaged skill, including the plugin-only and opt-in ones.
+        for directory in POLICY_NAMES | {'harness'}:
+            head = (self.harness_plugin / 'skills' / directory / 'SKILL.md').read_text().partition('\n---\n')[0]
             self.assertIn('\nmetadata:\n  license: CC-BY-SA-4.0', head, directory)
             self.assertNotRegex(head, r'(?m)^license:', directory)
             # Only the harness skill declares the optional compatibility field (SPEC-080 OD-2).
@@ -151,7 +154,7 @@ class SkillNamingTests(unittest.TestCase):
                                        'license must be CC-BY-SA-4.0'),
         }
         for directory in ('setup', 'telemetry-audit', 'harness', 'plan'):
-            path = self.plugin / 'skills' / directory / 'SKILL.md'
+            path = self.harness_plugin / 'skills' / directory / 'SKILL.md'
             original = path.read_text()
             # The controls add a compatibility line, so drop harness's own one (optional) first.
             base = re.sub(r'(?m)^compatibility: .*\n', '', original, count=1)
@@ -159,33 +162,39 @@ class SkillNamingTests(unittest.TestCase):
                 with self.subTest(directory=directory, guard=label):
                     self.assertIn(metadata + '\n', base)
                     path.write_text(base.replace(metadata, control, 1))
-                    check_package_names(self.root)
+                    check_package_names(self.with_harness, harness=True)
                     path.write_text(base.replace(metadata, mutation, 1))
                     with self.assertRaisesRegex(ValueError, re.escape(message)):
-                        check_package_names(self.root)
+                        check_package_names(self.with_harness, harness=True)
                     path.write_text(original)
-        check_package_names(self.root)
+        check_package_names(self.with_harness, harness=True)
 
     def test_harness_is_plugin_only_and_ships_alone(self):
         # SPEC-080 T005 (SC-005); byte identity against the real build is in test_native_plugin_build.
-        self.assertEqual(sorted(x.name for x in (self.plugin / 'skills/harness').iterdir()), ['SKILL.md'])
+        self.assertEqual(sorted(x.name for x in (self.harness_plugin / 'skills/harness').iterdir()), ['SKILL.md'])
         self.assertNotIn('harness', {skill.name for skill in load_skill_bundle(source_checkout=True).skills})
 
-    def test_a_build_without_harness_or_with_a_ninth_skill_fails_with_a_control_each(self):
-        # SPEC-080 T005 (SC-005). Controls: the eight-skill staging passes before and after each mutation.
+    def test_the_skill_set_is_exact_with_and_without_the_opt_in_with_a_control_each(self):
+        # SPEC-080 SC-005 as amended on 2026-12-24. Controls: both stagings pass before and after each mutation.
         check_package_names(self.root)
-        harness = self.plugin / 'skills/harness'
-        aside = self.root / 'harness-aside'
-        harness.rename(aside)
-        with self.assertRaisesRegex(ValueError, 'skill directories'):
-            check_package_names(self.root)
-        aside.rename(harness)
-        check_package_names(self.root)
-        ninth = self.plugin / 'skills/inspect'
-        shutil.copytree(harness, ninth)
-        (ninth / 'SKILL.md').write_text((ninth / 'SKILL.md').read_text().replace('name: harness', 'name: inspect', 1))
-        with self.assertRaisesRegex(ValueError, 'skill directories'):
-            check_package_names(self.root)
+        check_package_names(self.with_harness, harness=True)
+        for root, harness in ((self.root, True), (self.with_harness, False)):
+            with self.subTest(harness=harness), self.assertRaisesRegex(ValueError, 'skill directories'):
+                check_package_names(root, harness=harness)
+        for root, harness in ((self.root, False), (self.with_harness, True)):
+            with self.subTest(extra=True, harness=harness):
+                skills = root / 'plugins' / NAME / 'skills'
+                extra = skills / 'inspect'
+                shutil.copytree(skills / 'setup', extra)
+                (extra / 'SKILL.md').write_text((extra / 'SKILL.md').read_text().replace('name: setup', 'name: inspect', 1))
+                with self.assertRaisesRegex(ValueError, 'skill directories'):
+                    check_package_names(root, harness=harness)
+                shutil.rmtree(extra)
+                check_package_names(root, harness=harness)
+
+    def test_the_opencode_doctor_reserves_the_opt_in_name_too(self):
+        # SPEC-080 amendment of 2026-12-24: harness stays reserved although the default build does not carry it.
+        self.assertEqual(sorted(SKILL_IDS), sorted(POLICY_NAMES | {'harness'}))
 
     def test_package_skill_rejects_unknown_canonical_name(self):
         with self.assertRaises(ValueError):
