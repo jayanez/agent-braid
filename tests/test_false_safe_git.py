@@ -11,7 +11,7 @@ import unittest
 
 from jsonschema import Draft202012Validator
 
-from agent_braid import analysis_reasons
+from agent_braid import analysis, analysis_reasons
 from agent_braid.git_adapter import analyze_git_with_provenance
 from scripts import run_false_safe_corpus as corpus_runner
 
@@ -67,6 +67,8 @@ class GitFalseSafeTests(unittest.TestCase):
                 self.assertEqual(len(interaction["sharedResources"]), 2)
                 self.assertTrue(all(item.startswith("git://") for item in interaction["sharedResources"]))
                 self.assertEqual(report["analyzer"]["ruleSet"], analysis_reasons.RULE_SET_PATHS)
+                # The analyzer exempts Git observations from its no-effect rule by this source kind.
+                self.assertEqual(report["sourceKind"], analysis.GIT_SOURCE_KIND)
                 self.assertFalse(report["executionAuthorization"])
 
     def test_git_itself_refuses_to_merge_the_file_and_directory_pair(self):

@@ -67,6 +67,7 @@ stated.
 | `tests/fixtures/view/artifacts/analysis-file-edits.json` | The same four values. |
 | `specs/023-recorded-trace-adapters/spikes/results.json` | Seven `reportDigest` values; every outcome is the same. |
 | `tests/test_ownership_preflight.py` | The pinned analyzer digest; the three classifications are asserted beside it. |
+| `specs/057-claude-orchestration-advisory/evidence/t014-t016.json` and its hash in `assurance.json` | That test is an input of the record: its hash is updated after both commands of the record were re-run (101 and 48 tests, exit 0), with a dated sentence. |
 
 `procedure_002.json` and the other SPEC-069 procedure records are not edited. They are historical evidence bound to the
 commit they were captured at.
