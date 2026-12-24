@@ -24,7 +24,7 @@ Method: counts computed on 2026-11-26 at `develop` `02b19545` from `specs/`,
 | Unpublished milestone | 1 (M4.6 — Claude Code dynamic workflows; no remote record) | `github-tracking.json` (`unpublished_milestones`) |
 | Declared on 2026-12-24, not yet created on GitHub | 2 (PILOT — Team pilot; BETA — Operational beta); no spec assigned | `github-tracking.json` (`milestones`) |
 | Latest plugin release | `0.1.0-alpha.9`, tag `agent-braid--v0.1.0-alpha.9`, published 2026-11-16; rollback target `0.1.0-alpha.8`, which has the same defects. **[Withdrawn](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.9) for new installations on 2026-12-24**: it can call conflicting work independent ([record](development/plans/beta-decision-alpha9-20261224.md)); no fixed version is published yet | [release notes](tooling/RELEASE_NOTES_ALPHA9.md), `git ls-remote --tags` |
-| Python package version | `0.1.0a2` | `pyproject.toml` |
+| Python package version | `0.1.0a3` in the source tree, not published; last published `0.1.0a2` | `pyproject.toml` |
 
 Spec-to-milestone assignments are in the [spec and milestone index](development/SPEC_MILESTONE_INDEX.md).
 
