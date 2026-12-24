@@ -27,6 +27,9 @@ _STATUS_HELP = {
                           'sessions; plugin-status in each session can.'}
 
 
+_OPENCODE_REMOVE = "opencode plugin remove '<the exact source in its configuration>'"
+
+
 def _host_commands(host):
     """Commands of a host that doctor prints and never runs. OpenCode has none: its removal needs the configured source."""
     identifier = host_registry.normalize(host)
@@ -141,8 +144,8 @@ def _delete_data(args, home) -> tuple[dict, int]:
         status = 'cancelled'
     output = {'schema': 'agent-braid-plugin-delete-data/v0.1', 'status': status, 'registryHome': str(home), 'areas': areas,
               'kept': plan['kept'], 'blockers': blockers, 'remaining': remaining,
-              'removePlugin': {**{name: _host_commands(name)['remove'] for name in ('claude-code', 'codex')},
-                               'opencode': "opencode plugin remove '<the exact source in its configuration>'"}}
+              'removePlugin': {name: _host_commands(name).get('remove', _OPENCODE_REMOVE)
+                               for name in host_registry.hosts_with('plugin-assets')}}
     return output, 2 if blockers and not args.dry_run else int(status in {'cancelled', 'incomplete'})
 
 
