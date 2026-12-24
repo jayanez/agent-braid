@@ -15,7 +15,7 @@ pushed. It agreed, with corrections that are applied.
 **To know (no answer needed).** Two defects were reproduced on the published alpha.9: it can call conflicting work independent, and
 it can read another repository if the host starts with `GIT_DIR` set. Your withdrawal rule is read as covering alpha.9. Its
 release page says that it is withdrawn, and why. `plugin-dist` stays on alpha.9, so the default
-installation still gives this build until alpha.10 is qualified. That follows your line about `plugin-dist`, and you can change
+installation still gives this build until another one has passed install, update from alpha.9 and rollback on the three hosts. That follows your line about `plugin-dist`, and you can change
 it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-alpha9-20261224.md).
 
 **Only you can find out.** Please answer in private and not in this repository. The work does not wait for the answers.
@@ -51,10 +51,10 @@ condition closer, the scope is reduced.
 | Base: records, milestones, data note | in review | merge, then create the two milestones and record their numbers |
 | Base: alpha.9 marked as withdrawn | done with this pull request | none until alpha.10 |
 | Base: credentials, checked without showing them | partly done | GitHub and Codex report a login. The Claude Code command line did not report one in the shell that was used, and OpenCode was not checked. Repeat in the test profiles before the first host session |
-| Base: work sessions | started | branches `beta/t0`, `beta/contracts` and `beta/ledger` exist locally |
+| Base: work sessions | started | pull requests #2046 to #2048 are open; the tracks T1 to T5 and the shared contracts are being written in branches of their own |
 | Base: System One prototypes | done | one local commit on the branch `preserve/native-system-one-20261224` of their own repository, not pushed |
 | Session and money counter | reviewed, pull request #2046 | all launchers use one ledger file outside the repository, at the location that the orchestrating agent passes as `--ledger`; its counters are copied here when each pull request closes; releasing an earmark needs a dated line here with purpose, amount and reason |
-| SPEC-094, notices companion | designed, in review | then the host probe (12 sessions at most) and ADR 0050 |
+| SPEC-094, notices companion | designed; its independent review runs before a pull request is opened | then the host probe (12 sessions at most) and ADR 0050 |
 | T0, SPEC-079 freeze check | reviewed, pull request #2047 | merge after this one, before any frozen file is edited |
 | Shared contracts and ADR 0050, 0051 | not started | host probe, then one pull request |
 | T1, analyzer: false "safe" answers | not started | write the failing corpus first |

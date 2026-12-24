@@ -23,6 +23,7 @@ session. The repositories were made for the test.
 | Repository A registered, and the server started with `GIT_DIR` set to repository B | the answer had the file names of B |
 | Control: the same request without `GIT_DIR` | no classification and no file name of B |
 | Uncommitted worktree of a repository whose configuration names a `clean` filter | the filter command ran during the analysis, as it does in a normal `git diff` |
+| `core.fsmonitor`, a user-level filter that `.gitattributes` selects, and a nested repository at a submodule path | each one ran its command. The refuter ran plain `git` with the same commands and flags that the analyzer uses, and not the package. A second reviewer repeated it with the same result |
 | A request whose base branch has moved | refusal with no reason. Found by reading the code, not observed |
 | Is alpha.8 a good earlier version? | no. Its `git_adapter.py` and `analysis.py` are the same bytes as in alpha.9. It was compared and not run. Alpha.7 shows both defects when its package is run at library level (refuter's check, 2026-12-24) |
 
@@ -97,11 +98,11 @@ level. It did not check the defects through the MCP server, on Linux or in a hos
 
 ## 5. Notice for the release page
 
-To be placed at the top of the page. The page also still says "candidate, not published" and "Nothing is tagged or published".
-Both have been wrong since 2026-11-16 and are corrected in the same edit, with the lines that name
-alpha.8 as the published version and as the rollback target.
+Applied on 2026-12-24, at the top of the page. The page also still said "candidate, not published" and "Nothing is tagged or
+published", which had been wrong since 2026-11-16. The same edit corrected them, and the lines that named alpha.8 as the
+published version and as the rollback target.
 
-> **Withdrawn on [date of the edit]: do not use this version for new installations.** Two defects were reproduced on this build:
+> **Withdrawn on 2026-12-24: do not use this version for new installations.** Two defects were reproduced on this build:
 >
 > - It can answer `independent-candidate` for work that conflicts. Do not use that answer as permission to merge or to run work
 >   in parallel.

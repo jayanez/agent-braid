@@ -82,7 +82,8 @@ All were observed on the published package, except where the text says otherwise
   `independent-candidate` answer as permission to merge or to run work in parallel.
 - **`git` can run commands that its configuration names.** This happens when uncommitted work is analysed, as with a normal
   `git status`: for example `clean` filters, including user-level ones such as Git LFS that the repository's `.gitattributes`
-  selects, and `core.fsmonitor`. Register only repositories that you trust.
+  selects, and `core.fsmonitor`. The filter of a repository's own configuration was observed on the package; the other two
+  with plain `git` and the commands that the package uses. Register only repositories that you trust.
 - **A refusal can have no reason.** This happens when the base branch has moved. Found by reading, not observed here.
 
 The fixes are planned for the next alpha and are not published. A
