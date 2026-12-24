@@ -205,7 +205,8 @@ accepts both names, so reports written in between stay valid. The regenerated fi
 ## 8. Integration with `develop` of 2026-12-24
 
 `develop` at `1cd9aa98` holds the Git track (#2052) and SPEC-094 (#2053). Both tracks had changed the fold of
-`agent_braid/footprint_overlap.py`. This section is the record of the merge and of what was decided in it. Decided by
+`agent_braid/footprint_overlap.py`. A second merge took `9df91129` (#2073, the plugin MCP), which touches no file of
+this track; the figures below were measured before it and the tests were run again after it. This section is the record of the merge and of what was decided in it. Decided by
 the model agent of the track under the owner's delegation of 2026-12-24; each item is reversible and says how.
 
 ### 8.1 One fold
