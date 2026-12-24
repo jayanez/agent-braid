@@ -1,0 +1,512 @@
+{
+  "articles": [
+    0,
+    5,
+    6,
+    12,
+    13,
+    14,
+    15,
+    19,
+    20,
+    21,
+    23,
+    25
+  ],
+  "assumptions": "The plugin cache layout, the delivery of PreToolUse additionalContext and background hooks behave on later host versions as the probe observed them on Claude Code 2.1.358 on macOS arm64. The overlap fix and the textualMerge field of the analysis tracks are merged before hook-check is built.",
+  "authority_snapshot": {
+    "commit": null,
+    "hashes": {
+      "ARCHITECTURE.md": "8ac3f6c55d13a7e384a55179e2ddb3970abf7b50b1acbf2ebd8ca78c05529402",
+      "CONSTITUTION.md": "ff7196976a1736a639947c2ab26e8da157fef23c89ba9881312f2a36459964eb",
+      "GOVERNANCE.md": "c8eda331d97c42e54be4730ef906dfaad9ae2814e36704302f97afceff037d82",
+      "LICENSE": "ee8f22f3903fe3bf61d23f88d334730d4284e7dcf5300a369bcfb575861e0a7d",
+      "MATHEMATICAL_FOUNDATIONS.md": "8c56b59b20ca5f9bc7464b458f980e51e05c0820645cf86181cf08883acd5ca4",
+      "RESEARCH.md": "a3e9668e2c1b80024a6ce9024b7558d31f0d3d2d1e22fa89f460a70beefdd56d",
+      "TERMINOLOGY.md": "4b52b621900a413f58fa920254c2d36df849bda906e9989f0e49b0a43aaf503c",
+      "TRADEMARKS.md": "be084562378235f7c72b4a16e9d0f37b01e7e2b035291eceb4f6478048a517b8",
+      "docs/adr/0000-template.md": "c80de0ce5391e597f58c7be78ddc8bc460c32a6abdd29c0d647909fb534efc84",
+      "docs/adr/0001-formalization-before-implementation.md": "4277851acfb78c1c42fa89e69745c311d54f4c4253cb04a9b5af1d38c1425b6e",
+      "docs/adr/0002-yang-baxter-is-a-hypothesis.md": "cadbc7d514b43a58cdeaf5ef01ef4e8a8cb7ba10f02ffdddbbf1e20a90bbbcbb",
+      "docs/adr/0003-copyleft-and-trademark-protection.md": "a1dadefebeed2bbcf28f6cb268f79210515dd21040b54833c088e1dc03f69019",
+      "docs/adr/0004-scientific-constitutional-clarifications.md": "882478fd2966602af9f8cd646fd8d883a4a6cc5309ddb253e166a4426c94401f",
+      "docs/adr/0005-evidence-contracts-and-bounded-laboratory.md": "ca8ff188e3b8bbf149065efe2058f9ee859b83744f067072e9c2c1e0c1f6303a",
+      "docs/adr/0006-shared-spec-kit-guardrails.md": "e493af9dd31d1d6296211a795571279b4205543cf5bec8f8d7033178161b7573",
+      "docs/adr/0007-read-only-python-analyzer.md": "df9df5ec22135439dbbac63007db33762cd19dd3d4fef14ed18bb3d4ccbb2c4d",
+      "docs/adr/0008-read-only-git-worktree-adapter.md": "016e6f728b0e69fbd56d4f15f48817210bedf4574dc47efd87d33f72057f6665",
+      "docs/adr/0009-transparent-validation-status.md": "6d44bea11643f90c6312bc6895ef59ffb9d91b0476c52b72613b3fc638e41a6a",
+      "docs/adr/0010-clean-publication-provenance.md": "bc8fffe963c4a7b2a878efc907ced423cb6642ed51442d9abaab94a8e838d2c2",
+      "docs/adr/0011-risk-based-validation-gates.md": "44a3362d4b6f2ff329512654ed444cb6f2d093c5871a5912709d99ebd37cc2f4",
+      "docs/adr/0012-vendored-python-skills-license-boundary.md": "206057a2ebdab5e1b50d7ea5294aa260d4ddd4d99ce5d2a6029d8dafb74291fa",
+      "docs/adr/0013-isolated-git-replay-and-advisory-planning.md": "244f8c7e22f5c3ae5a473ab06de5e34ff52ac425e54956fb70d8d658624db543",
+      "docs/adr/0014-parallel-integration-contract.md": "627d34c516e48a4a761fc9d4bb230b8a2ec3e193e9248e06eecf13b6268ef254",
+      "docs/adr/0015-real-repository-validation-profile.md": "664a028024fdf2097c1cfcc8d60a99b8540b05e6593fe9cadac52507d588e58a",
+      "docs/adr/0016-post-root-public-provenance.md": "dab388d3e01bec24817f2d0907d077971125c1f3e26665c79e6bb4ce06b49518",
+      "docs/adr/0017-bounded-structured-exchange.md": "2c5bd456938837313fedfa0e7cc677d483b5835b5e0b4f5c71cf47b8a0b9465e",
+      "docs/adr/0018-private-source-sidecar-and-disposable-labs.md": "3a394e5aa5088575470cac17f2f359a3665d7767cc39ac1696ac1905c1d29c8a",
+      "docs/adr/0019-bounded-local-git-runtime.md": "64a253d60f0ee0ca962794562941ee0441e55af6f0c39f3b71e20c45acaf71d4",
+      "docs/adr/0020-bounded-m4-alpha-runtime.md": "9dcf0b3ed71b7eb68b7a32247ca7fb1fc7c8885d3125bc67de6ccf5c93531020",
+      "docs/adr/0021-codex-claude-tooling-integration.md": "010fc99e3d17533ccd2e7bb41b7fe21a4762889e8fd3ffd7d42e462953196ac4",
+      "docs/adr/0022-attribution-correction-history-equivalence.md": "13d35571a01897d9f3f8a05ed8cd6e7080bdfa2043b1fe789b3ca55ceb878bf3",
+      "docs/adr/0023-second-history-correction-equivalence.md": "b87be90cad0a96806144ae08611f5ef9c6c926b75dc0d34b0e8fa455f0eda380",
+      "docs/adr/0024-local-technical-telemetry.md": "e3c2d827bbd839179e56d3f81fe3ad1b7234b4a61ed24c98bb59a8aa2f23b508",
+      "docs/adr/0024-native-ai-plugins.md": "e774f015e7dd2672b57e17c981b036a591ac694b937abe53d15ac6cd48cdb9e6",
+      "docs/adr/0025-local-technical-telemetry.md": "e49d05c57153344ee3366bdd96826a2dd3cd73a0111da97ef9ee985c34ec716d",
+      "docs/adr/0026-pure-owned-work-validation.md": "117eaf4c3cd2dd56999f3580747bc575deccc474285f0653914caad3b1dc6172",
+      "docs/adr/0027-braid-harness-offline-foundations.md": "90da1579982c6a86384c0de0ea125da6b13d4707a918134e039cece1509ab6b9",
+      "docs/adr/0028-closed-effectful-workload-simulation.md": "d3ab6b5c93c2c21311721659bfad5ee863bb260b2394a0a2176a2ec6ee18ced7",
+      "docs/adr/0029-claude-dynamic-workflows.md": "16b5fa3f4a4dd029f6041a3dc07ed5dcf16cc8e57d96577ba72dedec295801cd",
+      "docs/adr/0030-native-plugin-surface-naming.md": "9137ba4952ec46bfd2d123cec54346fabc2835f238737bc235601ffd4ffc0ffe",
+      "docs/adr/0031-portable-prompt-names.md": "00ab10fa03e4d0f6b5ddca15cbe08b189ff7a8b90bbbc423ec7b37a967973da3",
+      "docs/adr/0032-activity-viewer-companion.md": "a0f7420c463eb859469d0da93fab682e0f78bed86abaf1b818710556b7792491",
+      "docs/adr/0033-vendored-threejs-mit-boundary.md": "fabde19d7cd5209eb1de4c892ec01d57341d7e3474f68f414fbc0ea486a7d9cd",
+      "docs/adr/0034-system-one-shadow-advisory-boundary.md": "2ef1124558ecd992f2a3bd740edf7452911121eb7b04d7bbceca65ce4485b012",
+      "docs/adr/0035-native-claude-laboratory-containment.md": "18acdade757d498756571bb0b10ec216e5461b8aa4f8259e6c8c134f425a113d",
+      "docs/adr/0036-assurance-profiles.md": "22e43a44bec9d95fcac2ecd7e203817e1d0a7d56e5ab791b57d2f7f8025df06c",
+      "docs/adr/0037-opencode-native-plugin.md": "0c12c3be4f988ce3ac2ab67582313cf1a7412d922a33b0c2b61ae9816bd035ca",
+      "docs/adr/0038-analyze-work-request-contract.md": "887cd3025a07eba3525abe33c41e98e27c300d87e09dc9a411374e4e3d98dc65",
+      "docs/adr/0039-braid-lightning-boundary.md": "56286e36d06a61a956db6f5400bc1045daa8a5d7abca65d3389d1c62842db098",
+      "docs/adr/0040-braid-lightning-mit-vendoring.md": "fdb5496011db77d0bcd17d49a7784daf317844b8a92efe4cb939fd52d6dcb96a",
+      "docs/adr/0041-braid-lightning-content-traces.md": "188cc3f85b6051f1af9d1a423acc78b75bab8b46cc8c0846eee060643be2166a",
+      "docs/adr/0042-braid-lightning-local-weight-training.md": "88bc2fb14a3f952e79eb59e23659ca0271b42c4bbbd43fc4130aafa5b9fa07a3",
+      "docs/adr/0043-harness-mcp-readonly-surface.md": "b2daa8a3d4e2c877bc55bc7deef63a6d0ce8456506231e29e8b617b71465b1a0",
+      "docs/adr/0044-harness-portability-tiers-skill-surface.md": "dedf0c753bfd1cc1f4ba33ec6833c3ffe77f3466e53085e96d44e03aa53adbcb",
+      "docs/adr/0045-hybrid-harness-evaluation-substrate.md": "d399cbfede60b8aada51ccd94d000aa80a439749a4f2bcff4b3d56b108bddf1c",
+      "docs/adr/0046-lightning-evaluation-design.md": "41b112ff949521b258869ec31b742e405619c97489649ab9f5eca29a205a4c03",
+      "docs/adr/0047-harness-otel-genai-output-and-export.md": "3ba1466dd599397f6d6e57069cf5ad0f22b8c90af99497b8d1ed94b01d965715",
+      "docs/adr/0048-vendored-acorn-cell-parser.md": "d38d0cf8e89f0d24ab531d2529b0d30f972bd79467d67f23b9278c0484a9e517",
+      "docs/adr/0049-harness-read-surface-additive-forms.md": "c03fb3ecb58ab20833140c168a6c984cd33b64b79a163ac61349e740bca3f1f8",
+      "docs/adr/0050-companion-notices.md": "cf06262b006d5227b936588e4e1c14ac109634d25d71490247e6f269e6a0f931",
+      "docs/adr/0051-inbox-observer.md": "10c75d89a3d2eb4ce22cac6937a298dbb6addfac080453e33afd535b98033543",
+      "docs/adr/README.md": "f9286d545feeba08502730b604c647ca749d1baf03e8caec4c4c0cdffabd5cf6",
+      "docs/architecture/AGENT_INTERACTION_METADATA.md": "0118d7f16c390fc4c1ff027b503a4eaba8a747edf3f6d7b088559f8870e27780",
+      "docs/architecture/ASSURANCE_LEVELS.md": "3e86d0060ef566ba8d1e1690606fc06e8fee172f187a1b9779b13d27f0f915d9",
+      "docs/architecture/CONFLUENCE_CERTIFICATE.md": "fd12a8f1a1477835848581b0f4ccd52f76d3f22dd96a3abaccb9074733464a8e",
+      "docs/architecture/DRAFT_0_2.md": "ae2bc09d941537eec6ea05edb69e4402d5c17dae0585b4add0825d6a01fdc29f",
+      "docs/architecture/GIT_REPLAY.md": "991de0aba02d2f89cb5fd01af4d9842c0a15b1ee52fb692671e34a81a6b09ab2",
+      "docs/architecture/PARALLEL_INTEGRATION.md": "14a55efe552cb0b5a90e8112260af681b303b9ce2e0fd0b49c7024ab4b15843b",
+      "docs/theory/CLAIM_DISCIPLINE.md": "0fcd89ae045e017f62cbe0b7a83a9a9c107770856bba12a340e77f06576db053",
+      "docs/theory/OPERATIONAL_SEMANTICS.md": "7e83813d138dde064f85aafee1ba20302d55ede768d35d26340abd522ecce1f7",
+      "docs/theory/SCIENTIFIC_INTEGRATION.md": "3bdb0e13edf1e7666902c426df864cb51219d33e762f6bd87e8d2702bb1642eb",
+      "docs/theory/STRUCTURED_EXCHANGE.md": "522fa1e4f2be6a0873c00ba2f503f475fa04833292a6684620ec01ef725bb710",
+      "schemas/0.1.0-alpha/analysis-input.schema.json": "f5d291aa08fc5ad1cd31154da67cea3c6bfe7ef03a9fcf3c68abc4cb0a7ef3a5",
+      "schemas/0.1.0-alpha/analysis-report.schema.json": "dd02152d8ee1d006ce243e6f190dc6cf19d304c992e88fcc6969409854618db3",
+      "schemas/0.1.0-alpha/git-analysis-provenance.schema.json": "403b2e61ff7a7700c0db05df4ac3b11504e2c69e2bab9161b4a9ceb156b1316c",
+      "schemas/0.1.0-alpha/git-analysis-request.schema.json": "9d371421c61d261739ebe99944ba2dd1a973bf2a35a592fdf4c4a77b0f57498b",
+      "schemas/0.1.0-alpha/git-integration-prototype-report.schema.json": "417e5ae3f27083dfa0592589bf229fa9db8bd66cd20a29d472d9c0a83509b22e",
+      "schemas/0.1.0-alpha/git-integration-prototype-request.schema.json": "3dcde3972f3ab99939bec923416e5be57f9a6c0a2fc73a281830a20f6998222b",
+      "schemas/0.1.0-alpha/git-plan.schema.json": "3519d38b395974c3261fbb9243dd2fcbf1d0f08086c2164d64d7ebfb9a726972",
+      "schemas/0.1.0-alpha/git-replay-evidence.schema.json": "46560e30af74daf22d816130590d7bc596a9ae4fe1060ff4709e76f19487d137",
+      "schemas/0.1.0-alpha/git-runtime-manifest.schema.json": "a302dec5d42d61d72128798a8e08f7a7ad5b1b6024d18f3e89e6ef6abe3f868c",
+      "schemas/0.1.0-alpha/git-runtime-report.schema.json": "b2b1833e43c3b8429f9cc20a2a632a27214f8d2acd59a3e9ce5f0243579af73b",
+      "schemas/0.1.0-alpha/git-runtime-request.schema.json": "a83873e072ea357b29331e74e42b5a075769d939bcfba69f458712876b187f5d",
+      "schemas/0.1.0-alpha/git-runtime-state.schema.json": "6ce9a56e6493e10938eaf60dfc6501d52cd59af240e9f0bb5a0a8c036677d75a",
+      "schemas/0.1.0-alpha/runtime-operator-grant.schema.json": "0a49f4800ed40873022eaa14d37e12eacb5790f71197ac1013766f4742162b8d",
+      "schemas/0.1.0-alpha/runtime-policy.schema.json": "dc88b1e7de631c797002ad29276a4eeccf8f2a1bbbb3a48c41dd4f82ea6f8c17",
+      "schemas/0.1.0-alpha/runtime-preparation-evidence.schema.json": "1989267da48fa7ad3432b67d0767e2f702381773edb02aff7bd8a9ad37a3229f",
+      "schemas/0.1.0-alpha/runtime-schedule.schema.json": "0bd21c877e5f594e7710085d4232b5b095683e1239277a7b322f0890d4b28f64",
+      "schemas/0.1.0-alpha/units-request.schema.json": "5bc0bb0b7d38defb66329f344a61adce55cb80e1201af528142605db5d5b19a0",
+      "schemas/0.2.0-draft/agent-interaction-metadata.schema.json": "3883e39d5a7cb4ddc91082176c9a9b144d9bc8d152d254e4e8314fd7468cf99a",
+      "schemas/0.2.0-draft/confluence-certificate.schema.json": "8e375fdc57fbd3b9f15544f2079c8f92633ec1def660f3eabed77feb784f34f0",
+      "schemas/0.3.0-experimental/harness-corpus-manifest.schema.json": "282629d33f792989e73f104e1099e9b139bc7a87e0cbefe529a333a3df967abc",
+      "schemas/0.3.0-experimental/harness-task-qa.schema.json": "70d1743730919d6e10b1c2d43b19b399071c8946b01602c7cbc6426f186b7b6c",
+      "schemas/0.3.0-experimental/harness-task.schema.json": "c9379598aa7444aa5c961197809796876e53f6001779448f4bd9dd0424b8e182",
+      "schemas/0.3.0-experimental/harness-trial-record.schema.json": "40378ddd677025931767b3041bf2563fc9221e8f55e241da4808cc07e8fc9e43",
+      "schemas/0.3.0-experimental/lightning-config.schema.json": "a16c4dd0848d2e829eac2af66cccddb61e395a728ab25afdc295efaf78569275",
+      "schemas/0.3.0-experimental/lightning-dataset-manifest.schema.json": "fdebd008af9b4f10828bfeaa8aea4dd23390db19234dc4152ea2d909b47a0b59",
+      "schemas/0.3.0-experimental/structured-exchange-evidence.schema.json": "1cb4e536d89b519b3a5ffc70421a6ec561b06e1826b22c69b9e9cc01cca4c767",
+      "schemas/0.3.0-experimental/structured-exchange-request.schema.json": "5b2065b94fa50570ecfe5392551d87f1f1fd31cff8dc4b840045e1c13e3aaabb",
+      "schemas/agent-interaction-metadata.schema.json": "44b60956817cbcd92e0802dfe99ca537b20768f53472f04afd1dcc502f53cd5c",
+      "schemas/confluence-certificate.schema.json": "ea68bf94f6767d615881167d8f7dd28359e6c399edd66935ba17b88b2b1cf785",
+      "schemas/governance/public-export-manifest.schema.json": "11eb7f2594939ae9fd0c9e6cfe4423a80aba686d6cdfdd8b73b0fb84b0840aa8",
+      "schemas/governance/release-validation-record.schema.json": "d9943f0c9f5520ea52e3b12bfba88240d03f8011b433fc5e35cb49549ab6e819"
+    },
+    "mode": "current"
+  },
+  "compatibility": "Additive. Claude Code only, macOS arm64 and Linux x86_64, declared minimum host version 2.1.358. The main plugin gains the subcommands plugin hook-check and plugin notices and install.sh gains --with-notices; no existing command, tool, schema, registry key or package inventory changes.",
+  "domain": "Advisory notices from Claude Code plugin hooks about textual merge conflicts between local branches, and observation events for the activity viewer inbox.",
+  "evidence_snapshot": {
+    "commit": null,
+    "mode": "current"
+  },
+  "execution_contract": "The companion decides nothing: its only model-visible output is additionalContext from closed templates. It never emits ask, deny, allow, defer or exit code 2, grants no permission and fails open. executionAuthorization stays false on every record line.",
+  "human_review": "pending",
+  "hypotheses": "None. No utility hypothesis is tested; whether notices help a user stays with gate G1 of SPEC-057.",
+  "independent_validation": "pending",
+  "observation_contract": "Record only closed codes, counts, booleans, durations, handler ids, the mode and the host version of a receipt. No path, branch name, commit id, command, prompt, question text, session identifier or digest of one is stored.",
+  "references": [
+    "CONSTITUTION.md",
+    "GOVERNANCE.md",
+    "docs/adr/0021-codex-claude-tooling-integration.md",
+    "docs/adr/0024-native-ai-plugins.md",
+    "docs/adr/0032-activity-viewer-companion.md",
+    "docs/adr/0050-companion-notices.md",
+    "docs/adr/0051-inbox-observer.md",
+    "docs/theory/CLAIM_DISCIPLINE.md",
+    "docs/development/plans/beta-owner-delegation-20261224.md",
+    "specs/058-claude-orchestration-guard/spec.md",
+    "specs/059-claude-orchestration-ledger/spec.md",
+    "specs/061-activity-viewer/amendment-inbox-20261224.md",
+    "specs/061-activity-viewer/evidence/delegated-decisions-inbox-20261224.md",
+    "specs/094-companion-notices/probe-protocol.md",
+    "specs/094-companion-notices/evidence/probe-20261224.md",
+    "specs/094-companion-notices/evidence/delegated-decisions-20261224.md"
+  ],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "scenarios": [
+        {
+          "given": "the built distribution with and without the companion",
+          "id": "SC-001",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_001: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_001",
+          "then": "the main plugin tree is byte-identical and holds no hook, the companion is a second marketplace entry, and it is installed only with the explicit option and never by an update",
+          "when": "both builds, the installer and an update of the main plugin are inspected"
+        }
+      ],
+      "text": "A separate plugin that the main plugin never brings. The notices MUST ship only in the companion plugin `agent-braid-notify`, and the main plugin MUST contain and register no hook."
+    },
+    {
+      "id": "REQ-002",
+      "scenarios": [
+        {
+          "given": "the built companion",
+          "id": "SC-002",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_002: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_002",
+          "then": "the registrations equal H1 to H6 (or H3 to H6 after the fallback of T015), H1 and H3 to H6 carry async true, only the four event names appear and no file outside the layout exists",
+          "when": "its files are listed and hooks/hooks.json is parsed"
+        }
+      ],
+      "text": "Exactly four events and a closed registration table. The companion MUST register hooks only for `Stop`, `PreToolUse`, `Notification` and `PermissionRequest`, exactly as in the registration table, and MUST contain no skill, MCP server, mod, monitor, channel, agent definition or `SessionStart` hook."
+    },
+    {
+      "id": "REQ-003",
+      "scenarios": [
+        {
+          "given": "the built companion",
+          "id": "SC-003",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_003: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_003",
+          "then": "the plan-exit tool name has zero matches, no empty or wildcard matcher exists and no regular-expression matcher matches a built-in tool outside the table; the host half is recorded as not observed",
+          "when": "every file is searched and every matcher is classified by the host's documented rule"
+        }
+      ],
+      "text": "`/plan` keeps its behaviour. The companion MUST NOT name the `ExitPlanMode` tool in any matcher, rule or script, and MUST NOT use an empty or wildcard matcher on `PreToolUse` or `PermissionRequest`."
+    },
+    {
+      "id": "REQ-004",
+      "scenarios": [
+        {
+          "given": "every input of the conformance vectors and fake runtimes that print output outside the whitelist",
+          "id": "SC-004",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_004: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_004",
+          "then": "every output is {} or the single additionalContext shape, every wrapper exit status is 0, the wrapper prints only for H2 and drops and records anything outside the whitelist",
+          "when": "hook-check and the wrapper run"
+        }
+      ],
+      "text": "The only output is `additionalContext` or nothing. `hook-check` and the wrapper MUST emit either `{}`, nothing, or one object whose only member is `hookSpecificOutput` with `hookEventName` and `additionalContext`, and MUST NOT emit `ask`, `deny`, `allow`, `defer`, `decision`, `continue`, `stopReason`, `suppressOutput`, `reason`, `updatedInput`, `systemMessage`, `permissionDecision` or exit code 2; the wrapper MUST enforce this by accepting only the exact serialization of its whitelist, whatever runtime produced the output."
+    },
+    {
+      "id": "REQ-005",
+      "scenarios": [
+        {
+          "given": "each injected failure of the wrapper, the lookup, the runtime, the registry, the mode file, the record and git, under dash and the macOS sh",
+          "id": "SC-005",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_005: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_005",
+          "then": "the wrapper prints nothing and exits 0 within 5 s, no watchdog holds its output, and one failure line with the matching code is appended when the record can be written",
+          "when": "each handler runs"
+        }
+      ],
+      "text": "Fail open: no decision, no refusal, bounded delay. A failure of any part MUST produce no decision and no refusal and MUST add at most a bounded delay: the wrapper exits 0 with no output within 5 s by its own watchdog, and the failure is recorded with a closed error code when the record can be written."
+    },
+    {
+      "id": "REQ-006",
+      "scenarios": [
+        {
+          "given": "no mode file, audit, off, a corrupt mode file, hook input that names the mode file, the full-deletion order and --reset",
+          "id": "SC-006",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_006: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_006",
+          "then": "warn is the default and only H2 prints a notice, audit prints {} and records, off starts no process, no hook input changes the file, --status reports the source and the word advisory, and the deletion order leaves the mode file",
+          "when": "H1 and H2 run on a seeded conflict and the operator commands run"
+        }
+      ],
+      "text": "Modes `off`, `audit` and `warn`, with `warn` after install. The companion MUST support exactly the modes `off`, `audit` and `warn`, MUST start in `warn` when no mode was ever set, and MUST change mode only through a command or file of the user account, never through an MCP tool, a skill, a hook input or a hook argument."
+    },
+    {
+      "id": "REQ-007",
+      "scenarios": [
+        {
+          "given": "a registry with workspace W and nine cwd cases, among them an unregistered worktree under W, a nested clone and a submodule",
+          "id": "SC-007",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_007: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_007",
+          "then": "only a cwd whose nearest .git directory is a registered root can produce a notice, no git starts elsewhere, git runs with the registered root as its directory, and the only writes are the record, its markers and an exclusive temporary directory that is removed",
+          "when": "hook-check runs with a process and file-access trace"
+        }
+      ],
+      "text": "`hook-check` is read-only and answers only for a registered workspace that contains the cwd. `hook-check` MUST return `{}` unless the canonical `cwd` lies inside a registered workspace root or a registered worktree root and the first directory at or above `cwd` that holds a `.git` entry is byte-equal to such a root; MUST run no `git` and open no file under `cwd` before that test passes; MUST run `git` only with the registered root string as the directory of the process; and MUST write nothing except one record line and its own temporary directory outside the workspace, which it MUST create exclusively with mode 0700 and remove before it exits."
+    },
+    {
+      "id": "REQ-008",
+      "scenarios": [
+        {
+          "given": "synthetic plugin caches with none, one, several, orphaned, linked, foreign-owned and other-marketplace candidates",
+          "id": "SC-008",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_008: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_008",
+          "then": "it executes only the single valid launch of its own marketplace and prints nothing otherwise, and install.sh refuses a path marketplace for the companion",
+          "when": "the wrapper runs under dash and the macOS sh"
+        }
+      ],
+      "text": "The main runtime is found by a closed rule. The wrapper MUST locate the main plugin only by the cache rule of this specification, only inside its own marketplace directory, and MUST print nothing when zero or several candidates remain."
+    },
+    {
+      "id": "REQ-009",
+      "scenarios": [
+        {
+          "given": "nine seeded workspaces, among them one with a conflict and a shared-files clean pair in the same run",
+          "id": "SC-009",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_009: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_009",
+          "then": "standard output is {} everywhere, would-warn lines appear only for conflict cases with the right code, shared-files runs reach the fixed --status line, unknown pairs are counted as unknown and no text claims independence",
+          "when": "H1 runs in audit and in warn"
+        }
+      ],
+      "text": "The `Stop` report would warn only on a textual conflict and never calls work independent. The `Stop` report MUST record `would-warn` only when at least one pair of candidate branches has `textualMerge: conflict`, MUST record under one of the two shared-files codes every run in which an analysed pair changes the same files and merges cleanly, MUST count unknown pairs as unknown, MUST NOT state or imply that any pair is independent, and in this delivery MUST print `{}` in every mode."
+    },
+    {
+      "id": "REQ-010",
+      "scenarios": [
+        {
+          "given": "Stop inputs with stop_hook_active true, two in a row for one conflict, and a continuation caused by another plugin",
+          "id": "SC-010",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_010: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_010",
+          "then": "{} is returned without git when the flag is true, each other run records one line, and the record is opened only for appending",
+          "when": "H1 runs with a file-access trace"
+        }
+      ],
+      "text": "The `Stop` handler does nothing inside a continuation and keeps no session state. H1 MUST return `{}` without analysis when `stop_hook_active` is true, and the hook path MUST NOT read the record or keep any state about a session."
+    },
+    {
+      "id": "REQ-011",
+      "scenarios": [
+        {
+          "given": "a workspace with a conflicting branch, a clean branch, a shared-files branch and, in further cases, a tag of the same name",
+          "id": "SC-011",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_011: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_011",
+          "then": "only the two exact forms on an unambiguous local branch give a notice, every other row gives {}, the shared-files row writes one line, and only object ids that git printed reach a subprocess",
+          "when": "H2 runs with each command of the SC-011 table and a process trace"
+        }
+      ],
+      "text": "The integration notice accepts two command forms and uses only what Git itself listed. For H2, `hook-check` MUST act only on the two forms `git merge <operand>` and `git rebase <operand>` of [Piece 3](#piece-3-the-notice-at-integration); MUST use the operand only when `git for-each-ref` printed a ref named `refs/heads/<operand>`, printed no ref named `refs/<operand>` or `refs/tags/<operand>`, and the operand is not `HEAD` and does not end in `_HEAD`; MUST pass to a subprocess only the object id that `git` printed, never the operand or the name; and MUST record, without a notice, a clean merge of a branch that changed a file which `HEAD` also changed."
+    },
+    {
+      "id": "REQ-012",
+      "scenarios": [
+        {
+          "given": "workspaces whose branch names, file names and commit messages hold instructions, control characters and a user name",
+          "id": "SC-012",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_012: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_012",
+          "then": "every notice matches its template, holds none of those strings, uses only whitelisted characters with each value after a label, and is at most 600 characters",
+          "when": "notices N1 and N2 are built"
+        }
+      ],
+      "text": "Closed templates without repository text. Model-visible text MUST come only from templates N1 and N2, with decimal counts and 12-character hexadecimal commit-id abbreviations as the only variable fields, each placed after a label and not inside a sentence, and MUST use only the characters the wrapper's whitelist accepts."
+    },
+    {
+      "id": "REQ-013",
+      "scenarios": [
+        {
+          "given": "an inherited GIT_DIR, a git that exceeds the budget and a process and socket trace",
+          "id": "SC-013",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_013: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_013",
+          "then": "no object of the other repository is read, {} is returned at the deadline with a timeout line and no surviving git, H1 and H2 open no socket, and the wrapper starts no program of the main plugin other than hook-check",
+          "when": "the handlers run"
+        }
+      ],
+      "text": "Bounded, local execution. A handler MUST finish within its budget (2 s for H1 and H2, 1.5 s for H3 to H6), MUST run `git` only with the environment allowlist and only with a registered root as its directory, MUST NOT launch `claude` or any command of the Agent Braid CLI other than `hook-check`, and MUST NOT open a network connection other than the loopback request that `hook-check` makes for H3 to H6."
+    },
+    {
+      "id": "REQ-014",
+      "scenarios": [
+        {
+          "given": "runs with sentinels in paths, names, messages, commands, question text and session_id, a full record, an old marker and the deletion order",
+          "id": "SC-014",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_014: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_014",
+          "then": "no sentinel, commit id or session digest is on disk, every line matches the ten-field grammar, only the listed files exist, rotation is decided from metadata and loses no line of the main runtime, and the deletion order leaves the mode and switch files",
+          "when": "the notify directory is read and the main runtime and the wrapper append"
+        }
+      ],
+      "text": "The record is content-free, write-only for hooks, private, bounded and deletable. The companion MUST persist nothing except the mode and switch files, the record and its two marker files; the record MUST hold only the ten fields of this specification, MUST hold no session identifier or digest and no notice digest, MUST carry `executionAuthorization` false on every line, MUST record every failure with a closed error code, and MUST NOT be read by the wrapper or by `hook-check`; rotation MUST be decided from file metadata only; and the full-deletion order MUST leave the mode and switch files in place."
+    },
+    {
+      "id": "REQ-015",
+      "scenarios": [
+        {
+          "given": "no viewer, a running viewer and a stalled listener, and a cwd inside and outside a registered workspace",
+          "id": "SC-015",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_015: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_015",
+          "then": "the wrapper output is empty, hook-check exits within 2 s, the posted body holds only the envelope fields of the handler, nothing is posted outside a registered workspace or as text before the T095 decision, and H3 to H6 carry async true",
+          "when": "H3 to H6 run"
+        }
+      ],
+      "text": "The inbox hooks only observe. Handlers H3 to H6 MUST run in the background, MUST print nothing, MUST send only the reduced envelope of their handler to `127.0.0.1`, MUST send nothing for a `cwd` outside a registered workspace, and MUST NOT delay or change a session when the viewer is closed or stalled. If the host does not run a handler in the background, that handler is removed; it is never made synchronous."
+    },
+    {
+      "id": "REQ-016",
+      "scenarios": [
+        {
+          "given": "the companion README, the one-page guide and the release notes",
+          "id": "SC-016",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_016: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_016",
+          "then": "every statement is present, the coverage table says not observed where no receipt exists, the figures of the three arms of T012 are published and no sentence claims usefulness, prevention, protection or coverage",
+          "when": "they are read against the list of REQ-016"
+        }
+      ],
+      "text": "The product text says what the notices are. Every description of the companion MUST say each of the following, and MUST NOT claim that notices are useful or that they prevent conflicts, MUST NOT say protected, enforced or covered, and MUST NOT say without qualifier that the product warns of clashes between agents."
+    },
+    {
+      "id": "REQ-017",
+      "scenarios": [
+        {
+          "given": "the built companion",
+          "id": "SC-017",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_017: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_017",
+          "then": "no hook matches Edit, Write or NotebookEdit, no file holds a path or session digest and no workflows directory exists",
+          "when": "it is inspected"
+        }
+      ],
+      "text": "Pieces 4 and 5 stay unbuilt until their own conditions hold. The companion MUST NOT register a hook on `Edit`, `Write` or `NotebookEdit`, MUST NOT keep a record that holds a path digest or a session digest, and MUST NOT ship the `braid-gate` workflow, until T016 and T017 are opened by their recorded preconditions."
+    },
+    {
+      "id": "REQ-018",
+      "scenarios": [
+        {
+          "given": "a build with the companion",
+          "id": "SC-018",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_018: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_018",
+          "then": "the inventory covers every file, the builds are byte-identical, the manifest and marketplace entry say experimental and no text cites a G1 outcome",
+          "when": "the package is verified and built twice"
+        }
+      ],
+      "text": "Packaged as experimental, with its own verification. The companion MUST be built, inventoried and verified as its own package, MUST be labelled experimental in its manifest and marketplace entry, and MUST NOT be described as having passed gate G1."
+    },
+    {
+      "id": "REQ-019",
+      "scenarios": [
+        {
+          "given": "20 cold and 20 warm runs of each handler on the reference machine",
+          "id": "SC-019",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_019: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_019",
+          "then": "the percentiles are published as measured and a miss of a proposed figure is reported as a miss",
+          "when": "durations are recorded"
+        }
+      ],
+      "text": "Latency budget. A handler that returns `{}` SHOULD add at most 300 ms at the 95th percentile, and a handler that analyses SHOULD finish within 2 s; both figures are proposed criteria, not measurements, and T002 and T012 MUST record the measured values with the host version."
+    },
+    {
+      "id": "REQ-020",
+      "scenarios": [
+        {
+          "given": "dash, the macOS sh and a host stub below and at Claude Code 2.1.358",
+          "id": "SC-020",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_020: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_020",
+          "then": "both shells pass and the installer adds the companion only at or above 2.1.358 and says why otherwise",
+          "when": "the wrapper tests and install.sh --with-notices run"
+        }
+      ],
+      "text": "Supported platforms and host versions. The companion MUST work with POSIX `sh` on macOS arm64 and Linux x86_64 without any dependency other than the main plugin, and the installer MUST refuse to add it on a Claude Code version below the declared minimum."
+    },
+    {
+      "id": "REQ-021",
+      "scenarios": [
+        {
+          "given": "hook inputs with sentinels in transcript_path, last_assistant_message, tool_response and the prompt",
+          "id": "SC-021",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_021: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_021",
+          "then": "no sentinel appears in any output, record or argument and the transcript file is never opened",
+          "when": "H1 and H2 run with a file-access trace"
+        }
+      ],
+      "text": "What a handler may read from the hook input. A handler MUST NOT read `transcript_path`, `last_assistant_message`, `tool_response`, the prompt or any file named by the hook input, H1 and H2 MUST NOT read `session_id`, and MUST read `tool_input.command` only in memory to classify the `git` subcommand."
+    },
+    {
+      "id": "REQ-022",
+      "scenarios": [
+        {
+          "given": "a running viewer and a process listing taken while hook-check runs for H3 to H6",
+          "id": "SC-022",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound record of procedure_022: command, exit status, outcome, negative control and limits. Planned; nothing is built yet.",
+          "test_file": "specs/094-companion-notices/validation-plan.md",
+          "test_name": "procedure_022",
+          "then": "there are zero matches",
+          "when": "arguments, environment and the notify directory are searched for the ingest token"
+        }
+      ],
+      "text": "The viewer credential stays out of arguments, environment and logs. For H3 to H6, `hook-check` MUST read the ingest token only from its owner-only file and MUST NOT place it in an argument, an environment value, the record or any output."
+    }
+  ],
+  "scientific_limits": "Engineering behaviour only. A notice reports what git merge-tree returned for two commits; it is not a statement about semantic independence, test results or safety. No claim that notices are useful or prevent conflicts. The host probe used probe plugins on one host version and one platform and is not evidence about the product.",
+  "scope": "Experimental companion plugin agent-braid-notify for Claude Code: the read-only hook-check command, the recorded end-of-turn report, the notice at git merge and git rebase, and the inbox observation hooks. Pieces 4 and 5 are out of scope until their own conditions hold.",
+  "stage": "draft"
+}
