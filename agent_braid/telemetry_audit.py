@@ -64,14 +64,17 @@ _CONNECTED = re.compile(r"^Successfully connected \(transport: stdio\)")
 _CONNECTION_FAILED = re.compile(r"^Connection failed after .*\(CONNECTION_CLOSED\)")
 _DAY = re.compile(r'^(\d{4}-\d{2}-\d{2})T')
 _GENERIC_ROUTER = 'Plugin request refused: check workspace, arguments, registry and reconnect state'
-# The fixed texts of `plugin_mcp._RouterRefusal`; host logs written before them carry the generic one.
+# The fixed texts of `plugin_mcp._RouterRefusal`, current and earlier; host logs written before them carry the generic one.
 _ROUTER_SUMMARIES = frozenset({
     _GENERIC_ROUTER, 'Tool arguments must be an object', 'Bootstrap tools accept no arguments',
     'Input is not bounded JSON data', 'Object keys must be strings', 'Input exceeds the 1 MiB adapter limit', 'Input exceeds the maximum nesting depth', 'Non-finite numbers are not supported',
     'Select an explicitly registered workspaceId using workspaces; run setup if none exists',
     'This registered workspace is unavailable; read plugin-status, then repair or remove it with setup',
     'Plugin admission is busy; inspect existing work before retrying',
-    'Plugin evidence inventory is full; inspect evidence before reconnecting'})
+    'Plugin admission is busy: another call is running; send the same call again when it returns',
+    'Plugin evidence inventory is full; inspect evidence before reconnecting',
+    'Plugin evidence inventory is full: read the evidence you still need, then reconnect the Agent Braid MCP server to continue',
+    'The workspace registry cannot be used; read plugin-status for the cause and the repair'})
 
 
 def classify_call_failure(summary: str) -> str:

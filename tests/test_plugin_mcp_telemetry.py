@@ -57,7 +57,7 @@ class PluginTelemetryTests(unittest.TestCase):
         self.call(router, args={'workspaceId': 'not-registered'})              # workspace-unregistered
         self.call(router, args={'kind': 'aim'})                                 # workspaceId missing: arguments-invalid
         self.call(router, args=['not', 'an', 'object'])                         # arguments-invalid
-        with router.admission:
+        with router.admission.turn(alone=True, cancelled=threading.Event()), patch('agent_braid.plugin_mcp.ADMISSION_WAIT_SECONDS', 0):
             self.call(router, args=sample)                                      # admission-busy
         with patch('agent_braid.tooling_mcp.MAX_INVENTORY_ARTIFACTS', 0):
             self.call(router, args=sample)                                      # inventory-full
