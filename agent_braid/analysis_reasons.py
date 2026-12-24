@@ -6,7 +6,10 @@ observer maps each sentence to a reason code through an exact table
 (``system_one_shadow.REASON_TABLE``); one sentence that is not in the table
 makes the observer skip every pair of that analysis. So a module that adds a
 reason to a report takes it from here, byte for byte, and never builds one from
-a request value, a path or a Git message.
+a request value, a path or a Git message. ``REASON_CODES`` is the whole
+table: every sentence a report of either rule set can carry is a constant of
+this module, and ``tests/test_system_one_shadow.py`` holds the observer's
+table equal to it.
 
 Rule sets
 ---------
@@ -23,6 +26,11 @@ interactions: ``exact-resource-footprint`` and ``path-overlap-footprint``. The
 schema accepts both values and cannot tie them to a rule set, so the analyzer
 writes ``EVIDENCE_METHODS[rule_set]`` and one rule-set name in both
 ``analyzer.ruleSet`` and every ``evidence.ruleSet`` of a report.
+``evidence_disagreements(report)`` lists where a report breaks that: an
+unknown rule set, an ``evidence.ruleSet`` other than ``analyzer.ruleSet``, or
+a method that is not the one of its rule set. It is empty for every report
+the analyzer and the Git adapter write. The Git provenance names no rule set
+and no method: it is bound to its report by ``reportInputDigest`` only.
 
 Sentences of the analyzer (``analysis._interaction``)
 -----------------------------------------------------
@@ -30,6 +38,10 @@ Sentences of the analyzer (``analysis._interaction``)
 ==============================  ====================  ======================
 Constant                        Reason code           Class of the pair
 ==============================  ====================  ======================
+``DEPENDENCY_ORDER``            ``dependency-order``  ``ordered``
+``PARTIAL_COVERAGE``            ``partial-coverage``  ``unknown``
+``EXTERNAL_EFFECT``             ``external-effect``   ``unknown``
+``READ_VERSION``                ``read-version``      unchanged
 ``OVERLAPPING_WRITE``           ``overlap-write``     ``conflicting``
 ``PATHS_DISJOINT``              ``disjoint``          ``independent-candidate``
 ``PATHS_NO_WRITE_CONFLICT``     ``shared-read-only``  ``independent-candidate``
@@ -40,8 +52,24 @@ Constant                        Reason code           Class of the pair
 
 ``UNDECIDED_PATH`` maps every cause in ``footprint_overlap.UNKNOWN_CAUSES`` to
 its sentence: ``case-or-unicode`` gives ``PATH_COLLISION`` and the other eight
-give their ``AMBIGUOUS_PATH`` sentence. The seven sentences of rule set
-``exact-resource-footprints-v1`` stay in ``analysis.py`` and stay mapped.
+give their ``AMBIGUOUS_PATH`` sentence. The first four rows are the sentences
+both rule sets write. ``PATH_COLLISION`` is also the sentence of a pair joined
+by white space or quotation marks around a segment, which no file system
+ignores: the wording is narrower than the rule.
+
+Sentences of rule set ``exact-resource-footprints-v1`` only
+-----------------------------------------------------------
+
+The analyzer no longer writes them. They stay here and stay mapped so that a
+stored report of that rule set can still be read.
+
+==============================  ====================  ======================
+Constant                        Reason code           Class of the pair
+==============================  ====================  ======================
+``EXACT_SHARED_WRITE``          ``shared-write``      ``conflicting``
+``EXACT_DISJOINT``              ``disjoint``          ``independent-candidate``
+``EXACT_NO_WRITE_CONFLICT``     ``shared-read-only``  ``independent-candidate``
+==============================  ====================  ======================
 
 Sentences of the Git adapter (``kind`` ``git``)
 -----------------------------------------------
@@ -59,6 +87,9 @@ Constant                        Reason code                Class of the pair
 ``HISTORY_INCOMPLETE``          ``history-incomplete``     ``unknown``
 ``SOURCE_ANCESTRY``             ``source-ancestry``        ``ordered``
 ==============================  =========================  =================
+
+The adapter also writes ``NO_EFFECTS`` for a source with no change of its own
+behind a moved base; the pair is then never ``independent-candidate``.
 
 ``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
 was not available. For the merge of the pair's two sources (``textual_merge``)
@@ -113,6 +144,13 @@ MERGE_CONFLICT = "conflict"
 MERGE_UNAVAILABLE = "unavailable"
 TEXTUAL_MERGE_STATUSES = (MERGE_CLEAN, MERGE_CONFLICT, MERGE_UNAVAILABLE)
 
+DEPENDENCY_ORDER = "An explicit dependency path orders the operations."
+PARTIAL_COVERAGE = "At least one effect footprint is partial or unknown."
+EXTERNAL_EFFECT = "External, transforming, destructive, or unknown effects require adapter semantics."
+READ_VERSION = "Read-version preconditions remain point-of-use obligations."
+EXACT_SHARED_WRITE = "At least one exact shared resource has a write-like effect."
+EXACT_DISJOINT = "Complete exact-resource footprints are disjoint."
+EXACT_NO_WRITE_CONFLICT = "Complete exact-resource footprints have no write conflict."
 OVERLAPPING_WRITE = "At least one overlapping resource path has a write-like effect."
 PATHS_DISJOINT = "Complete path-aware footprints are disjoint."
 PATHS_NO_WRITE_CONFLICT = "Complete path-aware footprints have no write conflict."
@@ -141,6 +179,13 @@ HISTORY_INCOMPLETE = "The Git history needed to compare a source with the base i
 SOURCE_ANCESTRY = "One source commit is an ancestor of the other."
 
 REASON_CODES = {
+    DEPENDENCY_ORDER: "dependency-order",
+    EXACT_SHARED_WRITE: "shared-write",
+    PARTIAL_COVERAGE: "partial-coverage",
+    EXTERNAL_EFFECT: "external-effect",
+    EXACT_DISJOINT: "disjoint",
+    EXACT_NO_WRITE_CONFLICT: "shared-read-only",
+    READ_VERSION: "read-version",
     OVERLAPPING_WRITE: "overlap-write",
     PATHS_DISJOINT: "disjoint",
     PATHS_NO_WRITE_CONFLICT: "shared-read-only",
@@ -157,3 +202,22 @@ REASON_CODES = {
     HISTORY_INCOMPLETE: "history-incomplete",
     SOURCE_ANCESTRY: "source-ancestry",
 }
+
+
+def evidence_disagreements(report: dict) -> list[str]:
+    """Where a report's rule set and evidence methods disagree; empty when they agree.
+
+    Each item is a fixed token, with the index of the interaction where one is meant:
+    ``analyzer-rule-set`` (not in ``RULE_SETS``), ``rule-set:<index>`` (``evidence.ruleSet`` is
+    not ``analyzer.ruleSet``) and ``method:<index>`` (``evidence.method`` is not the method of
+    ``evidence.ruleSet``).
+    """
+    rule_set = report["analyzer"]["ruleSet"]
+    found = [] if rule_set in RULE_SETS else ["analyzer-rule-set"]
+    for index, interaction in enumerate(report["interactions"]):
+        evidence = interaction["evidence"]
+        if evidence["ruleSet"] != rule_set:
+            found.append(f"rule-set:{index}")
+        if EVIDENCE_METHODS.get(evidence["ruleSet"]) != evidence["method"]:
+            found.append(f"method:{index}")
+    return found
