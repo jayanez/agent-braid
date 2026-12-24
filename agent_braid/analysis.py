@@ -23,8 +23,8 @@ from collections import Counter, deque
 from itertools import combinations
 
 from .analysis_reasons import (
-    EVIDENCE_METHODS, NO_EFFECTS, OVERLAPPING_WRITE, PATHS_DISJOINT, PATHS_NO_WRITE_CONFLICT, RULE_SET_PATHS,
-    UNDECIDED_PATH,
+    DEPENDENCY_ORDER, EVIDENCE_METHODS, EXTERNAL_EFFECT, NO_EFFECTS, OVERLAPPING_WRITE, PARTIAL_COVERAGE,
+    PATHS_DISJOINT, PATHS_NO_WRITE_CONFLICT, READ_VERSION, RULE_SET_PATHS, UNDECIDED_PATH,
 )
 from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold_path, _parse
 
@@ -441,7 +441,7 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
 
     if left_id in ancestors[right_id] or right_id in ancestors[left_id]:
         classification = "ordered"
-        reasons.append("An explicit dependency path orders the operations.")
+        reasons.append(DEPENDENCY_ORDER)
         constraints.append("preserve-dependency-order")
     elif shared_write:
         classification = "conflicting"
@@ -449,11 +449,11 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
         constraints.append("serialize-or-isolate")
     elif coverage != {"complete"}:
         classification = "unknown"
-        reasons.append("At least one effect footprint is partial or unknown.")
+        reasons.append(PARTIAL_COVERAGE)
         constraints.append("serialize-unless-stronger-evidence")
     elif all_kinds & EXTERNAL_OR_TRANSFORMING:
         classification = "unknown"
-        reasons.append("External, transforming, destructive, or unknown effects require adapter semantics.")
+        reasons.append(EXTERNAL_EFFECT)
         constraints.append("serialize-unless-stronger-evidence")
     elif not observed and not (left_effects and right_effects):
         classification = "unknown"
@@ -470,7 +470,7 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
 
     if left["readVersions"] or right["readVersions"]:
         constraints.append("validate-read-versions-at-use")
-        reasons.append("Read-version preconditions remain point-of-use obligations.")
+        reasons.append(READ_VERSION)
 
     interaction = {
         "left": left_id,
@@ -513,7 +513,8 @@ def analyze(value: object, *, observed: bool = False) -> dict:
     if any(record["effects"]["coverage"]["status"] != "complete" for record in records):
         uncertainty.append("At least one operation lacks complete effect coverage.")
     if any(_effect_map(record) == {} for record in records):
-        uncertainty.append("At least one operation has no declared, inferred, or observed effect.")
+        # The same words as the reason of such a pair.
+        uncertainty.append(NO_EFFECTS)
     if any(
         kind in EXTERNAL_OR_TRANSFORMING
         for record in records for kinds in _effect_map(record).values() for kind in kinds

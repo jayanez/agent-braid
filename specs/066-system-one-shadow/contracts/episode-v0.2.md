@@ -107,9 +107,9 @@ and shows the loss only in its count of invalid lines. Use one build per store,
 or read a shared store with the later build.
 
 The table is exact: each sentence is compared byte for byte and never stored.
-The sentences added on 2026-12-24 are the constants of
+Every sentence is a constant of
 `agent_braid/analysis_reasons.py`, copied literally into
-`system_one_shadow.REASON_TABLE`; a test compares the two. Several sentences may
+`system_one_shadow.REASON_TABLE`; a test holds the two tables equal. Several sentences may
 share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 `disjoint` and `shared-read-only` are read together with it.
 

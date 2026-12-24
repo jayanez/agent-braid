@@ -377,6 +377,66 @@ class FootprintOverlapTests(unittest.TestCase):
                 if not piece or "/" in piece:
                     self.fail(f"U+{point:04X} leaves {piece!r} in a folded path")
 
+    def test_the_fold_joins_every_pair_that_either_of_the_two_folds_it_replaced_joined(self):
+        # The fold is the union of two earlier ones, copied here: one split a normalized segment
+        # and read "..", the other dropped white space and control and format characters.
+        import random
+        import unicodedata
+        from agent_braid.path_overlap import paths_overlap
+        ignored = dict.fromkeys([*range(0x200C, 0x2010), *range(0x202A, 0x202F), *range(0x206A, 0x2070), 0xFEFF])
+
+        def nfkc(segment):
+            return unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
+
+        def split_fold(segments):
+            pieces = [nfkc(segment).translate(ignored).split("/") for segment in segments]
+            if any(piece.split(":", 1)[0].rstrip(" ") == ".." for split in pieces for piece in split):
+                return []
+            folded = []
+            for split in pieces:
+                for piece in split:
+                    name, stream, _ = piece.partition(":")
+                    name = name.rstrip(". ")
+                    if name:
+                        folded.append(name)
+                    if stream and len(split) > 1:
+                        return folded
+            return folded
+
+        def space_fold(segments):
+            folded = []
+            for segment in segments:
+                text = nfkc(segment).split(":", 1)[0]
+                text = "".join(char for char in text if unicodedata.category(char) not in ("Cc", "Cf"))
+                folded.append(text.strip().rstrip(". "))
+            return folded
+
+        def joined(left, right):
+            return not left or not right or paths_overlap("/".join(left), "/".join(right))
+
+        rng = random.Random(20261224)
+        atoms = ["a", "b", "A", "a.py", ":", ".", "..", " ", "\t", "\n", "\u00a0", "\u200b", "\u200c", "\u00ad",
+                 "\ufeff", "\u2069", "\uff0f", "\uff1a", "\uff0e", "\u2025", "\uff21", "\u0131", "\u3000", "\u1680",
+                 "\u2028", '"', "'", "`", "s"]
+
+        def path():
+            return ["".join(rng.choice(atoms) for _ in range(rng.randrange(1, 5))) for _ in range(rng.randrange(1, 4))]
+
+        fold_path, earlier, later = footprint_overlap._fold_path, 0, 0
+        for _ in range(60000):
+            left = path()
+            right = [("".join(char.swapcase() if rng.random() < 0.3 else char for char in segment)
+                      + (rng.choice(atoms) if rng.random() < 0.3 else "")) for segment in left][:rng.randrange(1, 4)] \
+                if rng.random() < 0.7 else path()
+            now = joined(fold_path(left), fold_path(right))
+            later += now
+            if joined(split_fold(left), split_fold(right)) or joined(space_fold(left), space_fold(right)):
+                earlier += 1
+                self.assertTrue(now, (left, right))
+        # Both sides of the property are well populated, and the new fold is not the trivial one.
+        self.assertGreater(earlier, 10000)
+        self.assertLess(later, 55000)
+
     def test_the_existing_prefix_rule_is_unchanged_for_plain_paths(self):
         from agent_braid.path_overlap import paths_overlap
         paths = ("src", "src/a.py", "src/a", "srcs", "docs/a.md", "docs")

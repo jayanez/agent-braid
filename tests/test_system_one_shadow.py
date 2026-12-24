@@ -359,19 +359,23 @@ class EpisodeTests(Base):
         from agent_braid import analysis_reasons
         # Rule set path-overlap-footprints-v2 writes its own sentences for an overlapping write and
         # for an independent candidate; the three it replaced stay mapped for reports already stored.
-        replaced = {'At least one exact shared resource has a write-like effect.',
-                    'Complete exact-resource footprints are disjoint.',
-                    'Complete exact-resource footprints have no write conflict.'}
-        current = {analysis_reasons.OVERLAPPING_WRITE, analysis_reasons.PATHS_DISJOINT,
-                   analysis_reasons.PATHS_NO_WRITE_CONFLICT}
-        self.assertEqual(emitted, (set(shadow.REASON_TABLE) - set(analysis_reasons.REASON_CODES) - replaced) | current)
+        replaced = {analysis_reasons.EXACT_SHARED_WRITE, analysis_reasons.EXACT_DISJOINT,
+                    analysis_reasons.EXACT_NO_WRITE_CONFLICT}
+        self.assertEqual(emitted, {
+            analysis_reasons.DEPENDENCY_ORDER, analysis_reasons.PARTIAL_COVERAGE, analysis_reasons.EXTERNAL_EFFECT,
+            analysis_reasons.READ_VERSION, analysis_reasons.OVERLAPPING_WRITE, analysis_reasons.PATHS_DISJOINT,
+            analysis_reasons.PATHS_NO_WRITE_CONFLICT})
         self.assertTrue(replaced <= set(shadow.REASON_TABLE))
+        self.assertFalse(replaced & emitted)
         self.assertEqual(set(cases), (set(shadow.REASON_CODES_V01) - {'shared-write'}) | {'overlap-write'})
 
     def test_every_shared_reason_sentence_is_mapped_to_its_code(self):
         from agent_braid import analysis_reasons, footprint_overlap
         for sentence, code in analysis_reasons.REASON_CODES.items():
             self.assertEqual(shadow.REASON_TABLE.get(sentence), code, sentence)
+        # The observer's table is the module's table, sentence for sentence: nothing a report can
+        # carry is outside it, and it maps nothing the module does not hold.
+        self.assertEqual(shadow.REASON_TABLE, analysis_reasons.REASON_CODES)
         self.assertEqual(set(shadow.REASON_TABLE.values()), set(shadow.REASON_CODES))
         self.assertEqual(shadow.REASON_CODES[:len(shadow.REASON_CODES_V01)], shadow.REASON_CODES_V01)
         self.assertEqual(set(analysis_reasons.UNDECIDED_PATH), set(footprint_overlap.UNKNOWN_CAUSES))
@@ -401,7 +405,7 @@ class EpisodeTests(Base):
                 self.assertEqual(episode['systemOne']['status'], 'answered')
                 self.assertEqual(episode['analyzer']['ruleSet'], 'path-overlap-footprints-v2')
                 self.assertEqual(episode['pairs'][0]['reasonCodes'], sorted({code, 'read-version'}))
-                self.assertIs(episode['pairs'][0]['dependency'], False)
+                self.assertIs(episode['pairs'][0]['dependency'], code == 'dependency-order')
                 self.assertNotIn(sentence, json.dumps(episode))
 
     def test_a_legacy_line_takes_only_the_first_reason_codes(self):
