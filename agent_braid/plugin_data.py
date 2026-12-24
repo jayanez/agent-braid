@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import stat
 
+from . import plugin_notices
 from . import plugin_registry as registry
 
 LABORATORY = ('system-one', 'otel-spans', 'lightning')  # kept unless named: records of a trial, not of normal use
@@ -41,8 +42,9 @@ _SHARED = (
 _VIEWER = (_names('viewer', r'view-ingest-token|view-owner-\d+|\.view-ingest-token\.\d+\.[0-9a-f]+'),)
 _HOLDS = {'registry': 'repositories, consents and execution settings, with their backup copy',
           'results': 'analysis reports and execution runs of every repository',
-          'notices': 'the record of the companion', 'telemetry': 'local usage counters',
-          'system-one': 'System One shadow episodes', 'otel-spans': 'laboratory spans',
+          'notices': 'the record of the companion',
+          'notices-temporary': 'repository content that a stopped check of the companion left',
+          'telemetry': 'local usage counters', 'system-one': 'System One shadow episodes', 'otel-spans': 'laboratory spans',
           'lightning': 'the Braid Lightning laboratory', 'viewer': 'access tokens of the activity viewer'}
 
 
@@ -73,6 +75,14 @@ class _Scan:
             self._root(shared, _SHARED, others=_HOME)  # on Linux another home can be there
         for viewer in dict.fromkeys(_viewers()):
             self._root(viewer, _VIEWER)
+        for path, old in plugin_notices.leftovers():
+            if old:
+                total = self._area('notices-temporary')
+                total['paths'].append(str(path))
+                self._tree(path, total)
+            else:
+                self.kept.append({'path': str(path), 'reason': 'a check of the companion can still be using it; run this '
+                                                               'again in 10 minutes'})
         if self.problems:
             more = f' and {len(self.problems) - 5} more' if len(self.problems) > 5 else ''
             raise registry.RegistryError(f"Nothing was deleted: {'; '.join(self.problems[:5])}{more}. Look at it, move or "
@@ -94,11 +104,14 @@ class _Scan:
             elif match not in others:
                 self._store(path, *match[1:])
 
+    def _area(self, name: str) -> dict:
+        return self.areas.setdefault(name, {'name': name, 'holds': _HOLDS[name], 'paths': [], 'files': 0, 'bytes': 0})
+
     def _store(self, path: Path, area: str, inside) -> None:
         if area in LABORATORY and area not in self.include:
             self.kept.append({'path': str(path), 'reason': f'{_HOLDS[area]}; add --include {area} to delete it'})
             return
-        total = self.areas.setdefault(area, {'name': area, 'holds': _HOLDS[area], 'paths': [], 'files': 0, 'bytes': 0})
+        total = self._area(area)
         total['paths'].append(str(path))
         if inside is None:
             self._file(path, total)
