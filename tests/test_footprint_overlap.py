@@ -9,6 +9,7 @@ from agent_braid import footprint_overlap
 from agent_braid.footprint_overlap import CONFLICT, DISJOINT, UNKNOWN, compare, overlap
 
 GIT = "git://" + "a" * 64 + "/"
+UNSUPPORTED = "git-unsupported://" + "a" * 64 + "/"
 
 # (left, right, decision, cause)
 CASES = (
@@ -17,7 +18,10 @@ CASES = (
     ("./src/a.py", "src/a.py", CONFLICT, "equal"),
     ("src//a.py", "src/./a.py", CONFLICT, "equal"),
     ("src/", "src", CONFLICT, "equal"),
-    ("docs/a.md#intro", "docs/a.md", CONFLICT, "equal"),
+    ("repo://app/docs/a.md#intro", "repo://app/docs/a.md", CONFLICT, "equal"),
+    ("repo://app//a", "repo://app/a", CONFLICT, "equal"),
+    ("file://localhost/srv/a.py", "file:///srv/a.py", CONFLICT, "equal"),
+    ("FILE://LocalHost/srv/a.py", "file:///srv/a.py", CONFLICT, "equal"),
     ("repo://app/src/a.py", "repo://app/./src/a.py/", CONFLICT, "equal"),
     ("repo://app/a.md?rev=1", "repo://app/a.md?rev=2", CONFLICT, "equal"),
     ("REPO://app/a.md", "repo://app/a.md", CONFLICT, "equal"),
@@ -29,11 +33,18 @@ CASES = (
     ("repo://app", "repo://app/src/a.py", CONFLICT, "contains"),
     ("/srv/app", "/srv/app/a.py", CONFLICT, "contains"),
     ("tool://search", "tool://search/web", CONFLICT, "contains"),
+    ("file://localhost/srv", "file:///srv/a.py", CONFLICT, "contains"),
+    (UNSUPPORTED + "docs?operation=one", UNSUPPORTED + "docs/a.md?operation=two", CONFLICT, "contains"),
     (GIT + "docs", GIT + "docs/guide.md", CONFLICT, "contains"),
     # Distinct paths.
     ("src/a.py", "src/b.py", DISJOINT, "distinct"),
     ("src", "src2/a.py", DISJOINT, "distinct"),
     ("src/a.py", "src/a.pyc", DISJOINT, "distinct"),
+    ("a..b", "a", DISJOINT, "distinct"),
+    (".env", "env", DISJOINT, "distinct"),
+    ("a..b/c", "a/c", DISJOINT, "distinct"),
+    ("x!", "y", DISJOINT, "distinct"),
+    ("file:///srv/a.py", "file:///srv/b.py", DISJOINT, "distinct"),
     ("repo://app/src/a.py", "repo://app/tests/a.py", DISJOINT, "distinct"),
     ("tool://search", "tool://fetch", DISJOINT, "distinct"),
     ("tool://search", "db://search", DISJOINT, "distinct"),
@@ -46,6 +57,24 @@ CASES = (
     ("stra\u00dfe.md", "STRASSE.md", UNKNOWN, "case-or-unicode"),
     (GIT + "Foo.txt", GIT + "foo.txt", UNKNOWN, "case-or-unicode"),
     (GIT + "caf\u00e9", GIT + "cafe\u0301/menu.md", UNKNOWN, "case-or-unicode"),
+    # The same letter under upper-casing only: dotless i against I and i.
+    ("\u0131.txt", "I.txt", UNKNOWN, "case-or-unicode"),
+    ("\u0131.txt", "i.txt", UNKNOWN, "case-or-unicode"),
+    # Compatibility forms, code points HFS+ ignores, and NTFS trailing characters and streams.
+    ("\uff21.txt", "A.txt", UNKNOWN, "case-or-unicode"),
+    (".g\u200cit/config", ".git/config", UNKNOWN, "case-or-unicode"),
+    (GIT + ".g\u200cit/config", GIT + ".git/config", UNKNOWN, "case-or-unicode"),
+    ("a\ufeff/b", "a", UNKNOWN, "case-or-unicode"),
+    ("a.", "a", UNKNOWN, "case-or-unicode"),
+    ("a ", "a", UNKNOWN, "case-or-unicode"),
+    ("a. .", "a/b", UNKNOWN, "case-or-unicode"),
+    ("a/b:stream", "a/b", UNKNOWN, "case-or-unicode"),
+    (GIT + "a/b:stream", GIT + "a/b:other", UNKNOWN, "case-or-unicode"),
+    # A segment that folds to nothing is still a segment: it is not the root.
+    ("...", "a", DISJOINT, "distinct"),
+    (":a", "b", DISJOINT, "distinct"),
+    ("a/\u200c/b", "a/b", DISJOINT, "distinct"),
+    ("\u200c", "\u200d/b", UNKNOWN, "case-or-unicode"),
     # Parent segments.
     ("src/../a.py", "a.py", UNKNOWN, "parent-segment"),
     ("../a.py", "b.py", UNKNOWN, "parent-segment"),
@@ -55,10 +84,23 @@ CASES = (
     ("src/a?.py", "src/ab.py", UNKNOWN, "glob"),
     ("src/[ab].py", "src/a.py", UNKNOWN, "glob"),
     ("src/{a,b}.py", "src/a.py", UNKNOWN, "glob"),
+    ("x]", "y", UNKNOWN, "glob"),
+    ("x}", "y", UNKNOWN, "glob"),
+    (UNSUPPORTED + "docs/*.md?operation=one", UNSUPPORTED + "src/a.py?operation=two", UNKNOWN, "glob"),
     # Percent escapes and backslashes.
     ("src/a%20b.py", "src/a b.py", UNKNOWN, "percent-encoding"),
     ("a%2Fb", "a/b", UNKNOWN, "percent-encoding"),
     ("src\\a.py", "src/a.py", UNKNOWN, "backslash"),
+    # A number sign in a plain path: a fragment mark or part of a file name.
+    ("docs/a.md#intro", "docs/a.md", UNKNOWN, "fragment"),
+    ("#x", "b", UNKNOWN, "fragment"),
+    ("c#/x.cs", "c/y.cs", UNKNOWN, "fragment"),
+    ("notes#1", "notes#2", UNKNOWN, "fragment"),
+    # Two ambiguities: the cause is the first in UNKNOWN_CAUSES, whichever side has it.
+    ("a\\b", "c*", UNKNOWN, "glob"),
+    ("../a%20b", "c\\d#e", UNKNOWN, "parent-segment"),
+    ("a%20b#c", "d\\e", UNKNOWN, "percent-encoding"),
+    ("a\\b#c", "d#e", UNKNOWN, "backslash"),
     # Schemes and scopes.
     ("repo://app/src/a.py", "src/a.py", UNKNOWN, "scheme"),
     ("repo://app/src/a.py", GIT + "src/a.py", UNKNOWN, "scheme"),
@@ -68,6 +110,9 @@ CASES = (
     ("repo://app/src/a.py", "repo://other/src/a.py", UNKNOWN, "authority"),
     ("repo://app/src/a.py", "repo://other/tests/b.py", UNKNOWN, "authority"),
     ("git://" + "b" * 64 + "/a.py", GIT + "a.py", UNKNOWN, "authority"),
+    ("git-unsupported://" + "b" * 64 + "/a.py?operation=one", UNSUPPORTED + "b.py?operation=two", UNKNOWN, "authority"),
+    ("file://one.example/srv/a.py", "file:///srv/a.py", UNKNOWN, "authority"),
+    ("file://one.example/srv/a.py", "file://two.example/srv/b.py", UNKNOWN, "authority"),
     ("/src/a.py", "src/a.py", UNKNOWN, "absolute-path"),
     ("/src/a.py", "docs/a.md", UNKNOWN, "absolute-path"),
 )
@@ -120,11 +165,42 @@ class FootprintOverlapTests(unittest.TestCase):
         # Every pair below names the same file under some reading of the two strings.
         same = ("src/a.py", "./src/a.py", "src//a.py", "src/a.py/", "SRC/A.PY", "src/a.py#L1", "src/x/../a.py",
                 "src/*.py", "src/a%2Epy", "src\\a.py", "/src/a.py", "repo://app/src/a.py", "src", "src/", ".",
-                GIT + "src/a.py", GIT + "src", GIT + "SRC/a.py", "file:///src/a.py")
+                GIT + "src/a.py", GIT + "src", GIT + "SRC/a.py", "file:///src/a.py", "file://localhost/src/a.py",
+                "file://LOCALHOST/SRC/A.PY", "src/a.py.", "src/a.py ", "src/a.py:stream", "s\u200crc/a.py",
+                "\uff53rc/a.py", "src/#a.py#", "src#/a.py", UNSUPPORTED + "src/a.py?operation=one",
+                UNSUPPORTED + "src?operation=two", GIT + "src/a.py.", GIT + "src/a.py:stream")
         for left in same:
             for right in same:
                 with self.subTest(left=left, right=right):
                     self.assertNotEqual(overlap(left, right), DISJOINT)
+
+    def test_the_cause_of_two_ambiguous_resources_follows_one_precedence(self):
+        ambiguous = {"parent-segment": "../a", "glob": "b*", "percent-encoding": "c%20", "backslash": "d\\e",
+                     "fragment": "f#g"}
+        order = [cause for cause in footprint_overlap.UNKNOWN_CAUSES if cause in ambiguous]
+        self.assertEqual(len(order), len(ambiguous))
+        for first in order:
+            for second in order:
+                expected = (UNKNOWN, min(first, second, key=order.index))
+                with self.subTest(first=first, second=second):
+                    # One resource with both, and one resource with each.
+                    both = ambiguous[first] + "/" + ambiguous[second]
+                    self.assertEqual(compare(both, "plain"), expected)
+                    self.assertEqual(compare("plain", both), expected)
+                    if first != second:
+                        self.assertEqual(compare(ambiguous[first], ambiguous[second]), expected)
+
+    def test_folding_joins_every_case_and_normalization_form_of_a_letter(self):
+        import unicodedata
+        fold = footprint_overlap._fold
+        for point in (*range(0x80, 0x3000), *range(0xA640, 0xAC00), *range(0xF900, 0x10000), *range(0x10400, 0x11000),
+                      *range(0x1D400, 0x1F200)):
+            letter = chr(point)
+            forms = {letter.upper(), letter.lower(), letter.casefold(),
+                     *(unicodedata.normalize(form, letter) for form in ("NFC", "NFD", "NFKC", "NFKD"))}
+            for form in forms:
+                if fold("a" + form) != fold("a" + letter):
+                    self.fail(f"U+{point:04X} folds apart from {form!r}")
 
     def test_the_existing_prefix_rule_is_unchanged_for_plain_paths(self):
         from agent_braid.path_overlap import paths_overlap
