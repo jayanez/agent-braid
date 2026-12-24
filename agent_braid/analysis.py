@@ -1,5 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Deterministic AIM 0.2 interaction analysis without execution or LLM calls."""
+"""Deterministic AIM 0.2 interaction analysis without execution or LLM calls.
+
+Rule set ``path-overlap-footprints-v2``: two operations share a resource when
+``footprint_overlap`` says their resource strings name the same path or one
+path contains the other. A shared resource with a write-like effect makes the
+pair ``conflicting``. A pair of resources that the strings cannot settle, with
+a write-like effect on either, makes the pair ``unknown``. A key of
+``readVersions`` counts as a read of that resource. An operation with no
+effect is ``unknown`` unless the Git adapter observed it. Reports of rule set
+``exact-resource-footprints-v1`` compared resource strings for equality only;
+their classifications are not comparable with these.
+"""
 
 from __future__ import annotations
 
@@ -9,10 +20,17 @@ import re
 from collections import Counter
 from itertools import combinations
 
+from .analysis_reasons import (
+    NO_EFFECTS, OVERLAPPING_WRITE, PATHS_DISJOINT, PATHS_NO_WRITE_CONFLICT, RULE_SET_PATHS, UNDECIDED_PATH,
+)
+from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold, _parse
+
 
 REPORT_VERSION = "0.1.0-alpha"
 ANALYZER_VERSION = "0.1.0-alpha"
-RULE_SET = "exact-resource-footprints-v1"
+RULE_SET = RULE_SET_PATHS
+# The source kind the Git adapter writes; its records are observations, so an empty one is a fact.
+GIT_SOURCE_KIND = "git-worktree-adapter"
 EFFECT_KINDS = {
     "read", "write", "call", "transform", "emit", "delete", "deploy", "unknown"
 }
@@ -221,6 +239,121 @@ def _effect_map(record: dict) -> dict[str, set[str]]:
     return result
 
 
+class _Footprint(dict):
+    """Resource to effect kinds for one operation, with the index built on first comparison."""
+
+    __slots__ = ("index",)
+
+
+def _footprint(record: dict) -> _Footprint:
+    """The effects of a record plus a read of every resource named in ``readVersions``."""
+    result = _Footprint(_effect_map(record))
+    for resource in record["readVersions"]:
+        result.setdefault(resource, set()).add("read")
+    return result
+
+
+def _counted(group: dict, written: bool) -> dict:
+    group["count"] += 1
+    group["written"] += written
+    return group
+
+
+def _index(effects: dict[str, set[str]]) -> dict:
+    """Group resources by scheme, scope and root so a pair of footprints needs no pair-by-pair scan.
+
+    ``{scheme: {count, written, unclear: [(resource, cause, written)], clear: {count, written},
+    scopes: {scope: {count, written, roots: {absolute: {count, written, paths, below}}}}}}``.
+    ``paths`` maps the folded segments of a path to its entries ``(resource, segments, written)``
+    and ``below`` maps every proper prefix of those folded segments to the same entries.
+    """
+    index = getattr(effects, "index", None)
+    if index is not None:
+        return index
+    index = {}
+    for resource, kinds in effects.items():
+        scheme, scope, absolute, segments, cause = _parse(resource)
+        written = bool(kinds & WRITE_LIKE)
+        group = _counted(index.setdefault(scheme, {"count": 0, "written": 0, "unclear": [],
+                                                   "clear": {"count": 0, "written": 0}, "scopes": {}}), written)
+        if cause:
+            group["unclear"].append((resource, cause, written))
+            continue
+        _counted(group["clear"], written)
+        scoped = _counted(group["scopes"].setdefault(scope, {"count": 0, "written": 0, "roots": {}}), written)
+        root = _counted(scoped["roots"].setdefault(absolute, {"count": 0, "written": 0, "paths": {}, "below": {}}),
+                        written)
+        folded = tuple(_fold(segment) for segment in segments)
+        entry = (resource, tuple(segments), written)
+        root["paths"].setdefault(folded, []).append(entry)
+        for length in range(len(folded)):
+            root["below"].setdefault(folded[:length], []).append(entry)
+    if isinstance(effects, _Footprint):
+        effects.index = index
+    return index
+
+
+def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) -> tuple[list[str], bool, list[str]]:
+    """Compare two footprints, each a mapping of resource to effect kinds.
+
+    Returns ``(shared, written, causes)``. ``shared`` is the sorted resources of both sides that
+    ``footprint_overlap.compare`` calls a conflict with a resource of the other side, in every
+    spelling given. ``written`` is true when one such pair has a write-like effect on either
+    resource. ``causes`` lists, in the order of ``footprint_overlap.UNKNOWN_CAUSES``, the cause of
+    every pair that ``compare`` calls unknown and that has a write-like effect on either resource;
+    for a pair with two causes it is the cause of the resource in ``left``.
+
+    The result equals a scan of every pair with ``compare``; the index only avoids the scan.
+    """
+    one, other = _index(left), _index(right)
+    shared, causes, written = set(), set(), False
+    for resource in left.keys() & right.keys():
+        # Identical strings conflict whatever they contain.
+        shared.add(resource)
+        written = written or bool((left[resource] | right[resource]) & WRITE_LIKE)
+    for scheme, mine in one.items():
+        if scheme in PATH_SCHEMES and any(
+                name != scheme and name in other and (mine["written"] or other[name]["written"])
+                for name in PATH_SCHEMES):
+            causes.add("scheme")
+        theirs = other.get(scheme)
+        if theirs is None:
+            continue
+        for resource, cause, write in mine["unclear"]:
+            same = right.get(resource)
+            rest = theirs["count"] - (same is not None)
+            rest_written = theirs["written"] - (same is not None and bool(same & WRITE_LIKE))
+            if rest and (write or rest_written):
+                causes.add(cause)
+        if mine["clear"]["count"]:
+            causes.update(cause for _, cause, write in theirs["unclear"] if write or mine["clear"]["written"])
+        for scope, scoped in mine["scopes"].items():
+            match = theirs["scopes"].get(scope)
+            rest = theirs["clear"]["count"] - (match["count"] if match else 0)
+            rest_written = theirs["clear"]["written"] - (match["written"] if match else 0)
+            if rest and (scoped["written"] or rest_written):
+                causes.add("authority")
+            for absolute, root in scoped["roots"].items() if match else ():
+                opposite = match["roots"].get(not absolute)
+                if opposite and (root["written"] or opposite["written"]):
+                    causes.add("absolute-path")
+                facing = match["roots"].get(absolute)
+                for folded, entries in root["paths"].items() if facing else ():
+                    near = list(facing["below"].get(folded, ()))
+                    for length in range(len(folded) + 1):
+                        near.extend(facing["paths"].get(folded[:length], ()))
+                    for resource, segments, write in entries:
+                        for candidate, others, candidate_write in near:
+                            # Folded segments overlap here; the exact ones decide conflict or doubt.
+                            short = min(len(segments), len(others))
+                            if segments[:short] == others[:short]:
+                                shared.update((resource, candidate))
+                                written = written or write or candidate_write
+                            elif write or candidate_write:
+                                causes.add("case-or-unicode")
+    return sorted(shared), written, [cause for cause in UNKNOWN_CAUSES if cause in causes]
+
+
 def _ancestors(records: list[dict]) -> dict[str, set[str]]:
     direct = {record["instanceId"]: set(record["dependencies"]) for record in records}
     result = {identifier: set(items) for identifier, items in direct.items()}
@@ -246,10 +379,11 @@ def _only_declared(record: dict) -> bool:
     return bool(evidence) and all(isinstance(item, dict) and item.get("method") == "declared" for item in evidence)
 
 
-def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]]) -> dict:
+def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
+                 footprints: dict[str, _Footprint], observed: bool = False) -> dict:
     left_id, right_id = left["instanceId"], right["instanceId"]
     left_effects, right_effects = _effect_map(left), _effect_map(right)
-    shared = sorted(set(left_effects) & set(right_effects))
+    shared, shared_write, undecided = footprint_overlaps(footprints[left_id], footprints[right_id])
     all_kinds = {kind for kinds in (*left_effects.values(), *right_effects.values()) for kind in kinds}
     coverage = {left["effects"]["coverage"]["status"], right["effects"]["coverage"]["status"]}
     reasons: list[str] = []
@@ -259,12 +393,9 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]]) -> dic
         classification = "ordered"
         reasons.append("An explicit dependency path orders the operations.")
         constraints.append("preserve-dependency-order")
-    elif shared and any(
-        (left_effects[resource] | right_effects[resource]) & WRITE_LIKE
-        for resource in shared
-    ):
+    elif shared_write:
         classification = "conflicting"
-        reasons.append("At least one exact shared resource has a write-like effect.")
+        reasons.append(OVERLAPPING_WRITE)
         constraints.append("serialize-or-isolate")
     elif coverage != {"complete"}:
         classification = "unknown"
@@ -274,12 +405,17 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]]) -> dic
         classification = "unknown"
         reasons.append("External, transforming, destructive, or unknown effects require adapter semantics.")
         constraints.append("serialize-unless-stronger-evidence")
+    elif not observed and not (left_effects and right_effects):
+        classification = "unknown"
+        reasons.append(NO_EFFECTS)
+        constraints.append("serialize-unless-stronger-evidence")
+    elif undecided:
+        classification = "unknown"
+        reasons.extend(UNDECIDED_PATH[cause] for cause in undecided)
+        constraints.append("serialize-unless-stronger-evidence")
     else:
         classification = "independent-candidate"
-        reasons.append(
-            "Complete exact-resource footprints have no write conflict."
-            if shared else "Complete exact-resource footprints are disjoint."
-        )
+        reasons.append(PATHS_NO_WRITE_CONFLICT if shared else PATHS_DISJOINT)
         constraints.append("requires-execution-contract-before-parallelism")
 
     if left["readVersions"] or right["readVersions"]:
@@ -312,8 +448,10 @@ def analyze(value: object) -> dict:
     _validate_batch(records, _bases(value, len(records)))
     records = sorted(records, key=lambda item: item["instanceId"])
     ancestors = _ancestors(records)
+    footprints = {record["instanceId"]: _footprint(record) for record in records}
     interactions = [
-        _interaction(left, right, ancestors) for left, right in combinations(records, 2)
+        _interaction(left, right, ancestors, footprints, source_kind == GIT_SOURCE_KIND)
+        for left, right in combinations(records, 2)
     ]
     counts = Counter(item["classification"] for item in interactions)
     uncertainty = []
@@ -357,7 +495,8 @@ def analyze(value: object) -> dict:
         },
         "uncertainty": uncertainty,
         "limits": [
-            "Resource identity is exact-string equality; aliases and semantic dependencies are not inferred.",
+            "Resource paths are compared as text: equal paths and a path inside another overlap; "
+            "symbolic links, other aliases and semantic dependencies are not inferred.",
             "A candidate establishes no concurrent-execution refinement, authorization, or task correctness.",
             "The analyzer does not execute agents, tools, Git operations, or external effects.",
         ],

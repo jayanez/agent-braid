@@ -33,9 +33,9 @@ def record(identifier, effects, *, coverage="complete", read_versions=None, depe
     }
 
 
-def pair(left, right, **options):
+def pair(one, other, *, left=None, right=None):
     """The single interaction of two operations given as lists of (kind, resource)."""
-    report = analyze([record("left", left, **options.get("left", {})), record("right", right, **options.get("right", {}))])
+    report = analyze([record("left", one, **(left or {})), record("right", other, **(right or {}))])
     interaction, = report["interactions"]
     return interaction
 
@@ -256,12 +256,14 @@ class PairwiseRuleTests(unittest.TestCase):
         left = {f"src/pkg{index // 50}/module{index}.py": {"write"} for index in range(4000)}
         right = {f"lib/pkg{index // 50}/module{index}.py": {"write"} for index in range(4000)}
         right["src/pkg3"] = {"read"}
-        with mock.patch.object(analysis, "compare", wraps=footprint_overlap.compare) as compare:
+        with mock.patch.object(footprint_overlap, "compare", wraps=footprint_overlap.compare) as compare, \
+                mock.patch.object(analysis, "_parse", wraps=footprint_overlap._parse) as parse:
             shared, written, causes = analysis.footprint_overlaps(left, right)
         self.assertEqual(len(shared), 51)
         self.assertTrue(written)
         self.assertEqual(causes, [])
-        self.assertLess(compare.call_count, 1000)
+        self.assertEqual(parse.call_count, len(left) + len(right))
+        self.assertEqual(compare.call_count, 0)
 
 
 if __name__ == "__main__":
