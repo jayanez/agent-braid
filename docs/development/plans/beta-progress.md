@@ -36,7 +36,7 @@ it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-al
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 9 before the first work wave, as counted by the orchestrating agent; the repository cannot confirm it | none |
-| Pull requests of the plan merged | 3 (#2046, #2047, #2048) | none |
+| Pull requests of the plan merged | 4 (#2046 to #2049) | none |
 | Pilot conditions met | 0 | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
@@ -54,14 +54,14 @@ condition closer, the scope is reduced.
 | Base: work sessions | started | the tracks T1 to T5 and the shared contracts are written in branches of their own |
 | Base: System One prototypes | done | one local commit on the branch `preserve/native-system-one-20261224` of their own repository, not pushed |
 | Session and money counter | done (#2046) | all launchers use one ledger file outside the repository, at the location that the orchestrating agent passes as `--ledger`; its counters are copied here when each pull request closes; releasing an earmark needs a dated line here with purpose, amount and reason. The older launchers are not wired to it yet |
-| SPEC-094, notices companion | designed, reviewed and probed on a host (10 of 12 sessions used) | implementation (T8) |
+| SPEC-094, notices companion | designed and probed on a host (10 of 12 sessions used); an independent review of its decisions asked for changes, which are being written | its own pull request with ADR 0050 and 0051 |
 | T0, SPEC-079 freeze check | done (#2047) | none |
-| Shared contracts and ADR 0050, 0051 | in this pull request | then T1 and T2 |
+| Shared contracts and ADR 0050, 0051 | code and schemas in this pull request; the two ADRs and SPEC-094 in the next one | then T1 and T2 |
 | T1, analyzer: false "safe" answers | in progress | review |
 | T2, Git: environment, moved base, textual merge | first review done, corrections in progress | second review |
 | T3, server: parallel calls and start | written, in review | |
-| T4, `doctor` and registry | pilot part reviewed, pull request #2049 | merge |
-| T5, installer, build and CI | first review done, corrections in progress | second review |
+| T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
+| T5, installer, build and CI | pilot part reviewed, pull request #2050 | merge |
 | T6, service layer and tool texts | not started | waits for T1 and T2 |
 | T7, qualification script | not started | written in step 5 of the plan, with version and host as parameters; first use is the pilot |
 | T8, notices, pieces 1 to 3 | not started | waits for ADR 0050, T1 and T2 |
