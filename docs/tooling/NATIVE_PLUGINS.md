@@ -948,6 +948,15 @@ files contain the runner's own home path. The
 [plugin build workflow](../../.github/workflows/plugin-build.yml) builds twice on macOS arm64
 and Linux x86_64, compares the digests and uploads the build. It publishes nothing.
 
+`scripts/qualify_beta_candidate.py` checks one exact build, given by its path and `treeSha256`,
+in isolated profiles, and writes one JSON record: installation, registration, analyses, parallel
+and long calls, update from the published version, rollback and data deletion. A check that did
+not run is `not-run` with its reason and is never counted as passed. Its `--help` lists the
+parameters, and the first lines of the file give the exit statuses and the limits. The checks
+that start a model session are off unless a flag asks for them. The manual
+[qualification workflow](../../.github/workflows/plugin-qualification.yml) builds a commit on
+Linux and runs the checks that need no host.
+
 Use the resulting absolute catalog path with the commands above, omitting `--ref`
 for local directories. Installed diagnostics verify file inventory and executable
 modes; that detects drift, not publisher authenticity. Verify the release/ref and

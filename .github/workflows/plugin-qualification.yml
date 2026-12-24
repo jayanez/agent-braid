@@ -1,0 +1,93 @@
+name: Qualify a plugin build without a host
+
+# By hand only: it builds this commit twice and runs scripts/qualify_beta_candidate.py on the result, on Linux and without
+# a host. The checks that need a host or a model session stay "not-run" in the record; this job never counts them as passed.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version that this commit builds, such as 0.1.0-alpha.10"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  BASELINE_VERSION: 0.1.0-alpha.9
+  # The digest of the files of the tag agent-braid--v0.1.0-alpha.9, commit fb6db542f547db28df41ea34e7bbe997ed09c81a.
+  BASELINE_SHA256: 4977be595055f5202d2b5919034f9d31530a0253e71603439c7e47d47bf4cf48
+
+jobs:
+  qualify:
+    name: Package without a host on ubuntu-24.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the hash-locked build tools
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/plugin/venv"
+          "$RUNNER_TEMP/plugin/venv/bin/python" -m pip install --no-cache-dir --require-hashes -r requirements-build.txt
+
+      # As in plugin-build.yml: each build has a HOME, a checkout and a cache of its own.
+      - name: Build twice
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/plugin"
+          git clone -q --no-local "$GITHUB_WORKSPACE" "$work/second/checkout"
+          test "$(git -C "$work/second/checkout" rev-parse HEAD)" = "$(git rev-parse HEAD)"
+          mkdir -p "$work/first/home" "$work/second/home"
+          build() {
+            HOME="$work/$1/home" "$work/venv/bin/python" "$2/scripts/build_native_plugin.py" \
+              --output "$work/$1/build" --cache "$work/$1/cache"
+          }
+          build first "$GITHUB_WORKSPACE" | tee "$work/first/build.txt"
+          build second "$work/second/checkout"
+
+      - name: Get the published baseline by its tag
+        shell: bash
+        run: |
+          git fetch -q --depth 1 origin "refs/tags/agent-braid--v$BASELINE_VERSION"
+          mkdir "$RUNNER_TEMP/plugin/baseline"
+          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/plugin/baseline"
+
+      - name: Qualify the build
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          work="$RUNNER_TEMP/plugin"
+          record="$work/qualification.json"
+          digest="$(sed -n 's/^  "treeSha256": "\([0-9a-f]\{64\}\)",$/\1/p' "$work/first/build.txt")"
+          test -n "$digest"
+          status=0
+          "$work/venv/bin/python" scripts/qualify_beta_candidate.py --version "$VERSION" --platform linux-x86_64 --host none \
+            --build "$work/first/build" --build-sha256 "$digest" --second-build "$work/second/build" \
+            --baseline "$work/baseline" --baseline-version "$BASELINE_VERSION" --baseline-sha256 "$BASELINE_SHA256" \
+            --work "$work/qualification" --output "$record" || status=$?
+          test -s "$record"
+          jq -r '"qualification of \(.parameters.buildSha256): \(.status), \(.counts)",
+                 (.checks[] | select(.result != "pass") | "- \(.id): \(.result), \(.reason)")' "$record" | tee -a "$GITHUB_STEP_SUMMARY"
+          # 3 is "nothing failed, something was not run". Here that is right only for the checks that need a host.
+          test "$status" = 3
+          jq -e '.failed == [] and all(.checks[]; .result == "pass" or (.result == "not-run" and .needs != "build"))' "$record"
+
+      - name: Upload the record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-braid-qualification-linux-x86_64
+          path: ${{ runner.temp }}/plugin/qualification.json
+          if-no-files-found: error
+          retention-days: 90
