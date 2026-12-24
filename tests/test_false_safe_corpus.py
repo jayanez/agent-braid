@@ -8,6 +8,9 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -135,6 +138,55 @@ class CorpusTests(unittest.TestCase):
             status, output = main()
         self.assertEqual((status, output["mismatchIds"]), (0, []))
         self.assertEqual(output["commit"], self.output["commit"])
+
+
+class InstalledPackageTests(unittest.TestCase):
+    """``--installed``: the corpus runs on a package that is not the checkout's (the plugin build job)."""
+
+    SCRIPT = ROOT / "scripts/run_false_safe_corpus.py"
+
+    def run_script(self, site: Path | None, *arguments: str) -> tuple[int, str]:
+        # -I keeps the working directory and the script's directory off the import path, as the job does.
+        code = ("import runpy, sys\n"
+                f"sys.path[:0] = {[str(site)] if site else []!r}\n"
+                f"sys.argv = [{str(self.SCRIPT)!r}, *{list(arguments)!r}]\n"
+                f"runpy.run_path({str(self.SCRIPT)!r}, run_name='__main__')\n")
+        result = subprocess.run([sys.executable, "-I", "-B", "-c", code], capture_output=True, text=True, cwd=ROOT)
+        return result.returncode, result.stdout
+
+    def copy(self, directory: str) -> Path:
+        site = Path(directory) / "site"
+        shutil.copytree(ROOT / "agent_braid", site / "agent_braid", ignore=shutil.ignore_patterns("__pycache__"))
+        return site
+
+    def test_the_package_on_the_import_path_is_the_one_that_runs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = self.copy(directory)
+            status, text = self.run_script(site, "--installed")
+            output = json.loads(text)
+            self.assertEqual((status, output["analyzerSource"], output["falseSafeCount"]), (0, "installed", 0))
+            self.assertEqual(output["caseCount"], len(json.loads(CORPUS.read_text(encoding="utf-8"))["cases"]))
+            # The copy with the folded comparison taken out: the same script and corpus now fail.
+            module = site / "agent_braid/analysis.py"
+            source = module.read_text(encoding="utf-8")
+            line = "folded = tuple(_fold_path(segments))"
+            self.assertEqual(source.count(line), 1)
+            module.write_text(source.replace(line, "folded = tuple(segments)"), encoding="utf-8")
+            status, text = self.run_script(site, "--installed")
+            output = json.loads(text)
+            self.assertEqual((status, output["analyzerSource"]), (1, "installed"))
+            self.assertIn("FS-AIM-011", output["falseSafeIds"])
+            self.assertIn("FS-AIM-045", output["falseSafeIds"])
+
+    def test_the_package_of_the_checkout_is_refused(self):
+        status, text = self.run_script(ROOT, "--installed")
+        self.assertEqual((status, text), (64, ""))
+
+    def test_without_the_option_the_checkout_runs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            status, text = self.run_script(None)
+        output = json.loads(text)
+        self.assertEqual((status, output["analyzerSource"], output["falseSafeCount"]), (0, "checkout", 0))
 
 
 if __name__ == "__main__":

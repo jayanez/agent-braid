@@ -12,6 +12,14 @@ expected class is not. Exit status: 0 when every case has its expected class,
 1 when at least one case is false-safe, 2 when the only mismatches are of
 another kind. No agent, tool or model runs; Git cases use a temporary
 repository and a fixed environment.
+
+``--installed`` runs the corpus on the ``agent_braid`` package the interpreter
+already has, and not on the one beside this script: the checkout is kept off
+the import path, and the run stops with status 64 when the package that was
+imported is the checkout's all the same. The plugin build job uses it with the
+runtime of the build. The output says which one ran in ``analyzerSource``
+(``checkout`` or ``installed``); ``commit`` is always the commit of the
+checkout that holds the script and the corpus.
 """
 
 from __future__ import annotations
@@ -25,8 +33,11 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+INSTALLED = "--installed" in sys.argv[1:] and __name__ == "__main__"
+if not INSTALLED:
+    sys.path.insert(0, str(ROOT))
 
+import agent_braid
 from agent_braid import analysis, git_adapter, units
 
 
@@ -182,6 +193,7 @@ def run(path: Path = CORPUS) -> dict:
         "corpusVersion": corpus["corpusVersion"],
         "corpusSha256": hashlib.sha256(raw).hexdigest(),
         "commit": _commit_id(),
+        "analyzerSource": "installed" if INSTALLED else "checkout",
         "ruleSet": analysis.RULE_SET,
         "caseCount": len(results),
         "caseCountByRoute": {route: sum(item["route"] == route for item in results) for route in ROUTES},
@@ -199,9 +211,12 @@ def run(path: Path = CORPUS) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    arguments = sys.argv[1:] if argv is None else argv
+    arguments = [item for item in (sys.argv[1:] if argv is None else argv) if item != "--installed"]
     if len(arguments) > 1:
-        print("usage: run_false_safe_corpus.py [corpus.json]", file=sys.stderr)
+        print("usage: run_false_safe_corpus.py [--installed] [corpus.json]", file=sys.stderr)
+        return 64
+    if INSTALLED and Path(agent_braid.__file__).resolve().is_relative_to(ROOT):
+        print("--installed: the agent_braid package that was imported is the one of this checkout", file=sys.stderr)
         return 64
     output = run(Path(arguments[0]) if arguments else CORPUS)
     print(json.dumps(output, indent=2, sort_keys=True))
