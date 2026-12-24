@@ -72,10 +72,15 @@ def _aim(identifier: str, side: dict, dependencies=()) -> dict:
 
 def _run_aim(case: dict) -> dict:
     right = case["right"]
-    return analysis.analyze([
+    records = [
         _aim("left", case["left"]),
         _aim("right", right, ("left",) if right.get("dependsOnLeft") else ()),
-    ])
+    ]
+    if "sourceKind" not in case:
+        return analysis.analyze(records)
+    # The request names its own source kind, as any caller of the aim route can.
+    return analysis.analyze({"analysisInputVersion": analysis.REPORT_VERSION, "operations": records,
+                             "source": {"kind": case["sourceKind"], "description": "false-safe corpus"}})
 
 
 def _run_units(case: dict) -> dict:
