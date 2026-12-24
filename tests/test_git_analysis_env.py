@@ -9,7 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from agent_braid import git_adapter
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
+from agent_braid import git_analysis_env
 from agent_braid.git_analysis_env import analysis_environment
 
 
@@ -186,6 +188,48 @@ class InheritedEnvironmentTests(unittest.TestCase):
         self.assertNotIn(str(self.repo), str(caught.exception))
         self.assertFalse(self.marker.exists())
 
+    def test_repository_process_filter_refuses_a_worktree_source(self):
+        _git(self.repo, "config", "filter.probe.process", str(self.script()))
+        (self.repo / ".gitattributes").write_text("*.txt filter=probe\n")
+        (self.repo / "a.txt").write_text("edited in the worktree\n")
+        request = self.request(left={"kind": "worktree", "path": str(self.repo)})
+        with self.assertRaisesRegex(InvalidGitAnalysis, "clean or process filter"):
+            analyze_git_with_provenance(request)
+        self.assertFalse(self.marker.exists())
+
+    def test_a_clean_filter_of_a_submodule_does_not_run(self):
+        library = self.root / "library"
+        _repository(library, {"s.txt": "library\n"})
+        _git(self.repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q",
+             library.as_uri(), "sm")
+        _git(self.repo, "commit", "-q", "-m", "add the submodule")
+        submodule = self.repo / "sm"
+        _git(submodule, "config", "filter.probe.clean", str(self.script()))
+        (submodule / ".gitattributes").write_text("*.txt filter=probe\n")
+        (submodule / "s.txt").write_text("LIBRARY\n")  # same size: Git has to read the content
+        request = self.request(left={"kind": "worktree", "path": str(self.repo)})
+        request["baseRevision"] = self.base
+        report, provenance = analyze_git_with_provenance(request)
+        self.assertFalse(self.marker.exists())
+        self.assertIn({"status": "B", "path": "sm"}, provenance["operations"][0]["changes"])
+        self.assertEqual(report["interactions"][0]["classification"], "unknown")
+        self.assertIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+        # The gitlink itself is still compared: a submodule at another commit is a change.
+        _git(self.repo, "branch", "later")
+        # Plumbing only: "git commit" would run the filter itself.
+        moved = _git(submodule, "-c", "user.name=T", "-c", "user.email=t@example.invalid",
+                     "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "moved").strip()
+        _git(submodule, "update-ref", "HEAD", moved)
+        request = self.request(left={"kind": "worktree", "path": str(self.repo)},
+                               right={"kind": "commit", "revision": "later"})
+        _, provenance = analyze_git_with_provenance(request)
+        self.assertEqual(provenance["operations"][0]["changes"], [{"status": "B", "path": "sm"}])
+        self.assertFalse(self.marker.exists())
+
+    def test_commit_sources_carry_no_working_tree_limit(self):
+        report, _ = analyze_git_with_provenance(self.request())
+        self.assertNotIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+
     def test_repository_clean_filter_leaves_commit_sources_allowed(self):
         _git(self.repo, "config", "filter.probe.clean", str(self.script()))
         (self.repo / ".gitattributes").write_text("*.txt filter=probe\n")
@@ -198,6 +242,95 @@ class InheritedEnvironmentTests(unittest.TestCase):
         with patch("agent_braid.git_adapter.analysis_environment") as default:
             analyze_git_with_provenance(self.request(), env=env)
         default.assert_not_called()
+
+
+class UserIgnoreFileTests(unittest.TestCase):
+    """Two working trees with disjoint edits and one file that only the user's ignore file ignores."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name).resolve()
+        self.repo = self.root / "repo"
+        self.base = _repository(self.repo, {"a.txt": "base a\n", "b.txt": "base b\n"})
+        self.trees = []
+        for name, path in (("left", "a.txt"), ("right", "b.txt")):
+            tree = self.root / name
+            _git(self.repo, "worktree", "add", "-q", "-b", name, str(tree), self.base)
+            (tree / path).write_text(f"{name}\n")
+            (tree / ".DS_Store").write_text(f"finder data of {name}\n")
+            self.trees.append(tree)
+        self.home = self.root / "home"
+        self.home.mkdir()
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def analyze(self):
+        request = {
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(self.repo),
+            "baseRevision": "main",
+            "operations": [
+                {"instanceId": tree.name, "attemptId": f"{tree.name}-1",
+                 "source": {"kind": "worktree", "path": str(tree)},
+                 "dependencies": [], "uncertainPaths": []}
+                for tree in self.trees
+            ],
+        }
+        with patch.dict(os.environ, {"HOME": str(self.home), "GIT_DIR": str(self.root / "none")}):
+            os.environ.pop("GIT_CONFIG_GLOBAL", None)
+            os.environ.pop("XDG_CONFIG_HOME", None)
+            report, provenance = analyze_git_with_provenance(request)
+        paths = [sorted(change["path"] for change in operation["changes"])
+                 for operation in provenance["operations"]]
+        return report["interactions"][0]["classification"], paths
+
+    def test_without_a_user_ignore_file_the_shared_file_is_a_conflict(self):
+        self.assertEqual(self.analyze(), ("conflicting", [[".DS_Store", "a.txt"], [".DS_Store", "b.txt"]]))
+
+    def test_the_configured_user_ignore_file_is_applied(self):
+        (self.home / "ignore-list").write_text(".DS_Store\n")
+        (self.home / ".gitconfig").write_text("[core]\n\texcludesFile = ~/ignore-list\n")
+        self.assertEqual(self.analyze(), ("independent-candidate", [["a.txt"], ["b.txt"]]))
+
+    def test_the_default_user_ignore_file_is_applied(self):
+        (self.home / ".config" / "git").mkdir(parents=True)
+        (self.home / ".config" / "git" / "ignore").write_text(".DS_Store\n")
+        self.assertEqual(self.analyze(), ("independent-candidate", [["a.txt"], ["b.txt"]]))
+
+    def test_a_repository_ignore_rule_still_overrides_the_user_ignore_file(self):
+        (self.home / ".config" / "git").mkdir(parents=True)
+        (self.home / ".config" / "git" / "ignore").write_text(".DS_Store\n")
+        (self.repo / ".git" / "info" / "exclude").write_text("!.DS_Store\n")
+        self.assertEqual(self.analyze()[0], "conflicting")
+
+    def test_a_repository_excludes_file_replaces_the_user_ignore_file(self):
+        (self.home / ".config" / "git").mkdir(parents=True)
+        (self.home / ".config" / "git" / "ignore").write_text(".DS_Store\n")
+        (self.root / "empty-list").write_text("")
+        _git(self.repo, "config", "core.excludesFile", str(self.root / "empty-list"))
+        self.assertEqual(self.analyze()[0], "conflicting")
+
+    def test_user_configuration_is_read_for_the_ignore_file_only(self):
+        marker = self.root / "marker"
+        tool = self.root / "tool.sh"
+        tool.write_text(f"#!/bin/sh\necho ran >> '{marker}'\ncat\n")
+        tool.chmod(0o755)
+        (self.home / "ignore-list").write_text(".DS_Store\n")
+        (self.home / ".gitconfig").write_text(
+            f"[core]\n\texcludesFile = ~/ignore-list\n\tfsmonitor = {tool}\n"
+            f"[filter \"probe\"]\n\tclean = {tool}\n[diff]\n\texternal = {tool}\n")
+        for tree in self.trees:
+            (tree / ".gitattributes").write_text("*.txt filter=probe\n")
+        self.assertEqual(self.analyze()[1], [[".gitattributes", "a.txt"], [".gitattributes", "b.txt"]])
+        self.assertFalse(marker.exists())
+
+    def test_no_home_means_no_user_ignore_file(self):
+        with patch.dict(os.environ, {"PATH": os.environ["PATH"]}, clear=True):
+            self.assertIsNone(git_analysis_env.user_excludes_file())
+        with patch.dict(os.environ, {"HOME": str(self.home)}):
+            os.environ.pop("GIT_CONFIG_GLOBAL", None)
+            os.environ.pop("XDG_CONFIG_HOME", None)
+            self.assertIsNone(git_analysis_env.user_excludes_file())
 
 
 if __name__ == "__main__":

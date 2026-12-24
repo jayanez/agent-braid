@@ -146,8 +146,8 @@ class MovedBaseTests(unittest.TestCase):
         report, provenance = self.analyze(allow_moved_base=True)
         pair = self.pair(report)
         self.assertEqual(pair["classification"], "unknown")
-        self.assertIn(reasons.BASE_DRIFT, pair["reasons"])
-        self.assertIn(reasons.BASE_TEXTUAL_CONFLICT, pair["reasons"])
+        # The reasons that changed the class come before the path sentence they overrule.
+        self.assertEqual(pair["reasons"][:2], [reasons.BASE_DRIFT, reasons.BASE_TEXTUAL_CONFLICT])
         self.assertEqual(pair["evidence"]["assuranceClass"], 0)
         self.assertIn("serialize-unless-stronger-evidence", pair["constraints"])
         self.assertNotIn("requires-execution-contract-before-parallelism", pair["constraints"])
@@ -197,6 +197,37 @@ class MovedBaseTests(unittest.TestCase):
         self.assertNotIn(reasons.BASE_TEXTUAL_CONFLICT, pair["reasons"])
         self.assertEqual(provenance["operations"][0]["baseTextualMerge"],
                          {"status": "unavailable", "reason": "git-too-old"})
+
+    def test_an_unavailable_base_merge_is_never_independent_even_without_drift(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.commit("main", "z.txt", "main moved\n")
+        with patch("agent_braid.git_textual_merge._git_version", return_value=(2, 30)):
+            report, provenance = self.analyze(allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertEqual(pair["reasons"][0], reasons.TEXTUAL_UNAVAILABLE)
+        self.assertNotIn(reasons.BASE_DRIFT, pair["reasons"])
+        self.assertNotIn("textualMerge", pair)
+        self.assertEqual(provenance["operations"][0]["baseTextualMerge"],
+                         {"status": "unavailable", "reason": "git-too-old"})
+        self.assertEqual(report["summary"]["classifications"]["independent-candidate"], 0)
+
+    def test_a_base_merge_beyond_the_merge_limit_is_never_independent(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.commit("main", "z.txt", "main moved\n")
+        original = git_adapter.TextualMerge
+
+        def limited(*args, **options):
+            return original(*args, max_merges=1, **options)
+
+        with patch.object(git_adapter, "TextualMerge", limited):
+            report, provenance = self.analyze(allow_moved_base=True)
+        self.assertEqual([operation["baseTextualMerge"] for operation in provenance["operations"]],
+                         [{"status": "clean"}, {"status": "unavailable", "reason": "merge-limit"}])
+        self.assertEqual(self.pair(report)["classification"], "unknown")
+        self.assertIn(reasons.TEXTUAL_UNAVAILABLE, self.pair(report)["reasons"])
 
     def test_an_explicit_dependency_keeps_the_pair_ordered(self):
         self.commit("left", "x.txt", "left\n", self.first)
@@ -303,6 +334,60 @@ class MovedBaseTests(unittest.TestCase):
         self.assertEqual(operation["mergeBase"], self.first)
         self.assertEqual(operation["baseTextualMerge"],
                          {"status": "unavailable", "reason": "worktree-source"})
+
+    def test_a_worktree_source_behind_a_base_that_renamed_its_directory_is_never_independent(self):
+        # A commit with the same change conflicts with the base tip; a working tree cannot be merged.
+        (self.repo / "dir").mkdir()
+        (self.repo / "dir" / "old.txt").write_text("old\n")
+        self.git("add", "dir")
+        self.git("commit", "-q", "-m", "dir")
+        start = self.head()
+        self.commit("right", "y.txt", "right\n", start)
+        self.commit("twin", "dir/new.txt", "new\n", start)
+        tree = self.root / "tree"
+        self.git("worktree", "add", "-q", "-b", "left", str(tree), start)
+        (tree / "dir" / "new.txt").write_text("new\n")
+        self.git("mv", "dir", "dir2")
+        self.git("commit", "-q", "-m", "rename dir")
+        report, provenance = self.analyze(self.request(left="twin"), allow_moved_base=True)
+        self.assertEqual(provenance["operations"][0]["baseTextualMerge"], {"status": "conflict"})
+        self.assertEqual(self.pair(report)["classification"], "unknown")
+        report, provenance = analyze_git_with_provenance(
+            self.request(left={"kind": "worktree", "path": str(tree)}), allow_moved_base=True)
+        pair = self.pair(report)
+        self.assertEqual(provenance["operations"][0]["changes"], [{"status": "A", "path": "dir/new.txt"}])
+        self.assertEqual(provenance["operations"][0]["baseTextualMerge"],
+                         {"status": "unavailable", "reason": "worktree-source"})
+        self.assertNotIn(reasons.BASE_DRIFT, pair["reasons"])
+        self.assertEqual(pair["classification"], "unknown")
+        self.assertIn(reasons.TEXTUAL_UNAVAILABLE, pair["reasons"])
+        for sentence in pair["reasons"]:
+            self.assertIn(sentence, REASON_TABLE)
+
+    def test_a_grafts_file_cannot_make_a_source_look_based_on_the_tip(self):
+        left = self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        tip = self.commit("main", "x.txt", "main\n")
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "grafts").write_text(f"{left} {tip}\n")
+        self.assert_history_incomplete()
+
+    def test_a_revision_that_starts_with_a_dash_never_reaches_git(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        seen = []
+        original = git_adapter._git_result
+
+        def recording(cwd, *args, **options):
+            seen.append(args)
+            return original(cwd, *args, **options)
+
+        with patch.object(git_adapter, "_git_result", recording):
+            for request in (self.request(right="--all"), self.request(base="-q")):
+                with self.assertRaisesRegex(InvalidGitAnalysis, "revision not found"):
+                    analyze_git_with_provenance(request)
+        self.assertTrue(seen)
+        self.assertFalse([args for args in seen if any(arg.startswith(("--all", "-q")) for arg in args)])
 
     # -- refusals state their reason --------------------------------------------------
 
