@@ -15,11 +15,27 @@ class InstallerCase(unittest.TestCase):
         self.base = Path(self.tmp.name)
         self.log = self.base / 'calls'
         self.env = dict(os.environ, PATH=str(self.base) + ':/usr/bin:/bin', PLUGIN_TEST_LOG=str(self.log))
+        self.platform('Darwin', 'arm64')
 
-    def host(self, name):
+    def script(self, name, body):
         path = self.base / name
-        path.write_text('#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >> "$PLUGIN_TEST_LOG"\n')
+        path.write_text('#!/bin/sh\n' + body)
         path.chmod(0o755)
+
+    def platform(self, system, machine, release='1', glibc=''):
+        self.script('uname', f'case "$1" in -s) echo "{system}" ;; -m) echo "{machine}" ;; -r) echo "{release}" ;; esac\n')
+        self.script('getconf', f'echo "glibc {glibc}"\n' if glibc else 'exit 1\n')
+
+    def host(self, name, version='2.1.311 (Claude Code)', marketplaces='[]', plugins='[]', refuses_install=False):
+        # Read-only questions are answered, not logged; the log holds what could change a host.
+        self.script(name, 'case "$*" in\n'
+                    f"  --version) echo '{version}'; exit ;;\n"
+                    f"  'plugin marketplace list --json') echo '{marketplaces}'; exit ;;\n"
+                    f"  'plugin list --json') echo '{plugins}'; exit ;;\n"
+                    'esac\n'
+                    'cat > /dev/null\n'  # a host that reads stdin must not eat a piped installer
+                    f'printf "%s\\n" "{name} $*" >> "$PLUGIN_TEST_LOG"\n'
+                    + ('case "$*" in "plugin install "*) exit 1 ;; esac\n' if refuses_install else ''))
 
     def run_installer(self, *args):
         return subprocess.run(['/bin/sh', str(ROOT / 'install.sh'), *args], env=self.env,
@@ -130,6 +146,101 @@ class PluginInstallerTests(InstallerCase):
         self.host('codex')
         self.assertEqual(self.run_installer('--marketplace', '--help').returncode, 2)
         self.assertFalse(self.log.exists())
+
+
+class PlatformAndVersionTests(InstallerCase):
+    def test_unsupported_platforms_are_named_and_nothing_is_called(self):
+        self.host('claude')
+        for system, machine, glibc, shown in [
+                ('Darwin', 'x86_64', '', 'Darwin x86_64'), ('Linux', 'aarch64', '2.39', 'Linux aarch64'),
+                ('Linux', 'x86_64', '', 'Linux x86_64 without glibc'), ('Linux', 'x86_64', '2.17', 'with glibc 2.17'),
+                ('MINGW64_NT-10.0', 'x86_64', '', 'MINGW64_NT-10.0 x86_64')]:
+            for option in ([], ['--dry-run']):
+                with self.subTest(shown=shown, option=option):
+                    self.platform(system, machine, glibc=glibc)
+                    result = self.run_installer('--host', 'claude', *option)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn('Unsupported platform: ', result.stderr)
+                    for text in (shown, 'Nothing was installed', 'Apple silicon', 'glibc 2.28', 'docs/tooling/INSTALL.md'):
+                        self.assertIn(text, result.stderr)
+                    self.assertFalse(self.log.exists())
+
+    def test_supported_linux_installs_and_wsl_gets_a_notice(self):
+        self.host('claude')
+        for glibc, release, notice in [('2.28', '6.8.0-generic', False), ('2.39', '6.6.0-microsoft-standard-WSL2', True)]:
+            with self.subTest(glibc=glibc):
+                self.log.unlink(missing_ok=True)
+                self.platform('Linux', 'x86_64', release, glibc)
+                result = self.run_installer('--host', 'claude')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual('has not been observed on WSL' in result.stderr, notice)
+                self.assertTrue(self.log.exists())
+
+    def test_old_or_unreadable_claude_code_is_refused_before_any_host_changes(self):
+        self.host('codex')
+        for version, expected in [('2.1.291 (Claude Code)', '2.1.291 is too old'), ('2.0.999', '2.0.999 is too old'),
+                                  ('1.9.400', '1.9.400 is too old'), ('unknown', 'Could not read the Claude Code version')]:
+            with self.subTest(version):
+                self.host('claude', version)
+                result = self.run_installer('--host', 'all')
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(expected, result.stderr)
+                self.assertFalse(self.log.exists())
+
+    def test_the_minimum_and_later_claude_code_versions_are_accepted(self):
+        for version in ('2.1.292 (Claude Code)', '2.1.1000', '2.2.0', '3.0.0'):
+            with self.subTest(version):
+                self.host('claude', version)
+                self.assertEqual(self.run_installer('--host', 'claude', '--dry-run').returncode, 0)
+
+
+class ClaudeUpdateTests(InstallerCase):
+    KNOWN = '[{ "name": "agent-braid", "source": "git", "ref": "plugin-dist" }]'
+    INSTALL = 'claude plugin install agent-braid --marketplace https://github.com/jayanez/agent-braid.git#'
+
+    @staticmethod
+    def installed(version):
+        # As the host prints it: other plugins around, one of them at another scope.
+        return ('[ { "id": "x@y", "version": "9", "scope": "user" },\n{ "id": "agent-braid@agent-braid", "version": "' + version
+                + '",\n "scope": "user" }, { "id": "agent-braid@agent-braid", "version": "0.0.1", "scope": "project" } ]')
+
+    def test_a_rerun_from_the_same_source_updates_and_prints_the_version(self):
+        self.host('claude', marketplaces=self.KNOWN, plugins=self.installed('0.1.0-alpha.10'))
+        result = self.run_installer('--host', 'claude')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), [
+            self.INSTALL + 'plugin-dist --scope user', 'claude plugin marketplace update agent-braid',
+            'claude plugin update agent-braid@agent-braid --scope user'])
+        self.assertIn('Installed for Claude Code: agent-braid 0.1.0-alpha.10\n', result.stdout)
+
+    def test_a_first_install_runs_no_update(self):
+        self.host('claude', marketplaces='[{ "name": "agent-braid-other" }]')
+        self.assertEqual(self.run_installer('--host', 'claude').returncode, 0)
+        self.assertEqual(self.log.read_text().splitlines(), [self.INSTALL + 'plugin-dist --scope user'])
+
+    def test_a_refused_source_prints_the_exact_remove_command_and_stops(self):
+        self.host('claude', marketplaces=self.KNOWN, refuses_install=True)
+        result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('\n  claude plugin marketplace remove agent-braid\n', result.stderr)
+        self.assertIn('the installed plugin was not changed', result.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), [self.INSTALL + 'agent-braid--v0.1.0-alpha.10 --scope user'])
+
+    def test_a_pinned_release_must_be_the_version_the_host_reports(self):
+        for version, code in (('0.1.0-alpha.10', 0), ('0.1.0-alpha.9', 2)):
+            with self.subTest(version):
+                self.host('claude', plugins=self.installed(version))
+                result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual('not the requested' in result.stderr, code == 2)
+
+    def test_a_piped_installer_is_not_consumed_by_a_host_that_reads_stdin(self):
+        self.host('claude', marketplaces=self.KNOWN)
+        result = subprocess.run(['/bin/sh', '-s', '--', '--host', 'claude'], env=self.env, capture_output=True,
+                                text=True, input=(ROOT / 'install.sh').read_text())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.log.read_text().splitlines()), 3)
+        self.assertIn('No provider session was started', result.stdout)
 
 
 class OpenCodeInstallerTests(InstallerCase):

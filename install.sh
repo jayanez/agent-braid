@@ -7,12 +7,27 @@ plugin_marketplace=https://github.com/jayanez/agent-braid.git
 plugin_ref=plugin-dist
 plugin_ref_explicit=false
 plugin_dry_run=false
+# Oldest Claude Code on which a native install of this plugin was observed.
+plugin_claude_minimum=2.1.292
+plugin_fallback=https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md
 usage() {
     printf '%s\n' 'Usage: sh install.sh [--host codex|claude|opencode|all] [--marketplace URL_OR_PATH] [--ref REF] [--dry-run]'
     printf '%s\n' '  all installs for every supported host found on PATH (Codex, Claude Code, OpenCode); both is a deprecated alias for codex + claude only.'
+    printf '%s\n' '  --ref TAG pins one release, for example agent-braid--v0.1.0-alpha.10; without it the plugin-dist branch is followed.'
+    printf '%s\n' '  Supported: macOS on Apple silicon (arm64) and Linux x86_64 with glibc 2.28 or later.'
 }
 skip() { printf 'Agent Braid installer: %s not found on PATH; skipping.\n' "$1" >&2; }
 refuse() { printf 'Agent Braid installer: %s\n' "$*" >&2; exit 2; }
+# at_least HAVE NEED: compare up to three numeric version fields.
+at_least() {
+    awk -v have="$1" -v need="$2" 'BEGIN {
+        split(have, h, "."); split(need, n, ".")
+        for (i = 1; i <= 3; i++) if (h[i] + 0 != n[i] + 0) exit !(h[i] + 0 > n[i] + 0)
+    }'
+}
+unsupported() {
+    refuse "Unsupported platform: $1. Nothing was installed. The native plugin runs on macOS on Apple silicon (arm64) and on Linux x86_64 with glibc 2.28 or later. On other platforms use the Python fallback install: $plugin_fallback"
+}
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --host|--marketplace|--ref)
@@ -31,6 +46,20 @@ while [ "$#" -gt 0 ]; do
 done
 case "$plugin_host" in auto|codex|claude|opencode|all|both) ;; *) refuse 'Select codex, claude, opencode or all' ;; esac
 [ -n "$plugin_marketplace" ] || refuse 'Marketplace cannot be empty'
+plugin_platform="$(uname -s) $(uname -m)"
+case "$plugin_platform" in
+    'Darwin arm64') ;;
+    'Darwin x86_64') unsupported "$plugin_platform (on an Apple silicon Mac, use a terminal that does not run under Rosetta)" ;;
+    'Linux x86_64')
+        plugin_glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null) || plugin_glibc=
+        plugin_glibc=${plugin_glibc#glibc }
+        [ -n "$plugin_glibc" ] || unsupported "$plugin_platform without glibc"
+        at_least "$plugin_glibc" 2.28 || unsupported "$plugin_platform with glibc $plugin_glibc"
+        case "$(uname -r)" in
+            *[Mm]icrosoft*) printf '%s\n' 'Agent Braid installer: WSL detected; this plugin has not been observed on WSL. Installing the Linux x86_64 package.' >&2 ;;
+        esac ;;
+    *) unsupported "$plugin_platform" ;;
+esac
 command -v git >/dev/null 2>&1 || refuse 'Git is required by the native marketplace managers'
 plugin_codex=false
 plugin_claude=false
@@ -74,13 +103,20 @@ esac
 [ "$plugin_do_codex" = false ] || [ "$plugin_codex" = true ] || refuse 'Codex is unavailable'
 [ "$plugin_do_claude" = false ] || [ "$plugin_claude" = true ] || refuse 'Claude Code is unavailable'
 [ "$plugin_do_opencode" = false ] || [ "$plugin_opencode" = true ] || refuse 'OpenCode is unavailable'
+if [ "$plugin_do_claude" = true ]; then
+    plugin_claude_version=$(claude --version </dev/null 2>/dev/null | sed -n '1s/^\([0-9][0-9.]*\).*/\1/p')
+    [ -n "$plugin_claude_version" ] || refuse "Could not read the Claude Code version from 'claude --version'; nothing was installed"
+    at_least "$plugin_claude_version" "$plugin_claude_minimum" ||
+        refuse "Claude Code $plugin_claude_version is too old; this plugin needs $plugin_claude_minimum or later. Nothing was installed. Update Claude Code ('claude update'), then rerun this command"
+fi
 run() {
     if [ "$plugin_dry_run" = true ]; then
         printf 'Would run:'
         printf ' <%s>' "$@"
         printf '\n'
     else
-        "$@" || refuse 'Native manager failed; inspect its output. Earlier selected host operations may already have completed.'
+        # A piped install.sh is read from stdin, so no host command may consume it.
+        "$@" </dev/null || refuse 'Native manager failed; inspect its output. Earlier selected host operations may already have completed.'
     fi
 }
 if [ "$plugin_do_codex" = true ]; then
@@ -92,9 +128,40 @@ if [ "$plugin_do_codex" = true ]; then
     run codex plugin add agent-braid@agent-braid
 fi
 if [ "$plugin_do_claude" = true ]; then
+    # The package is over 100 MiB; Claude Code stops a clone after 120 s unless told otherwise.
+    export CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS="${CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS:-600000}"
     plugin_claude_source=$plugin_marketplace
     [ -z "$plugin_ref" ] || plugin_claude_source="$plugin_marketplace#$plugin_ref"
-    run claude plugin install agent-braid --marketplace "$plugin_claude_source" --scope user
+    # A marketplace that is already there keeps its source and its cached version: install alone would leave
+    # an older plugin in place and end as success.
+    plugin_claude_known=false
+    if claude plugin marketplace list --json </dev/null 2>/dev/null | grep '"name": *"agent-braid"' >/dev/null; then
+        plugin_claude_known=true
+    fi
+    if [ "$plugin_claude_known" = true ] && [ "$plugin_dry_run" = false ]; then
+        claude plugin install agent-braid --marketplace "$plugin_claude_source" --scope user </dev/null || {
+            printf '%s\n' 'Agent Braid installer: Claude Code already has a marketplace named agent-braid and did not accept this source; the installed plugin was not changed.' \
+                'If the message above says that the source does not match, remove the old marketplace, which also uninstalls its plugin, and rerun this installer with the same options:' \
+                '  claude plugin marketplace remove agent-braid' \
+                'Registered workspaces, results and consents are stored outside the plugin and stay.' >&2
+            exit 2
+        }
+    else
+        run claude plugin install agent-braid --marketplace "$plugin_claude_source" --scope user
+    fi
+    if [ "$plugin_claude_known" = true ]; then
+        run claude plugin marketplace update agent-braid
+        run claude plugin update agent-braid@agent-braid --scope user
+    fi
+    if [ "$plugin_dry_run" = false ]; then
+        plugin_installed=$(claude plugin list --json </dev/null 2>/dev/null | tr -d '\n' |
+            sed -n 's/.*"id": *"agent-braid@agent-braid", *"version": *"\([^"]*\)", *"scope": *"user".*/\1/p')
+        case "$plugin_ref" in
+            agent-braid--v*) [ -z "$plugin_installed" ] || [ "$plugin_installed" = "${plugin_ref#agent-braid--v}" ] ||
+                refuse "Claude Code has plugin version $plugin_installed, not the requested $plugin_ref" ;;
+        esac
+        [ -z "$plugin_installed" ] || printf 'Installed for Claude Code: agent-braid %s\n' "$plugin_installed"
+    fi
 fi
 if [ "$plugin_do_opencode" = true ]; then
     # OpenCode installs from a Git source, not a marketplace: map the marketplace to one.
