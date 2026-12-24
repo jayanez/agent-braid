@@ -295,6 +295,13 @@ class PairwiseRuleTests(unittest.TestCase):
                     causes.add(cause)
         return sorted(shared), written, [cause for cause in footprint_overlap.UNKNOWN_CAUSES if cause in causes]
 
+    def test_a_write_behind_a_decorated_scheme_counts_whatever_its_position(self):
+        items = [('"s3://b/k"', {"write"}), (" s3://b/x", {"read"})]
+        right = {"s3://b/k": {"read"}}
+        for left in (dict(items), dict(reversed(items))):
+            with self.subTest(left=left):
+                self.assertEqual(analysis.footprint_overlaps(left, right), ([], False, ["scheme"]))
+
     def test_random_footprints_agree_with_the_pairwise_rule(self):
         generator = random.Random(20261224)
         pool = [item for item in self.POOL if item]
