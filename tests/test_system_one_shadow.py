@@ -356,8 +356,58 @@ class EpisodeTests(Base):
             self.assertIsNotNone(pair, expected)
             self.assertIn(expected, pair['reasonCodes'])
             emitted.update(item['reasons'])
-        self.assertEqual(emitted, set(shadow.REASON_TABLE))
-        self.assertEqual(set(cases), set(shadow.REASON_CODES))
+        from agent_braid import analysis_reasons
+        self.assertEqual(emitted, set(shadow.REASON_TABLE) - set(analysis_reasons.REASON_CODES))
+        self.assertEqual(set(cases), set(shadow.REASON_CODES_V01))
+
+    def test_every_shared_reason_sentence_is_mapped_to_its_code(self):
+        from agent_braid import analysis_reasons, footprint_overlap
+        for sentence, code in analysis_reasons.REASON_CODES.items():
+            self.assertEqual(shadow.REASON_TABLE.get(sentence), code, sentence)
+        self.assertEqual(set(shadow.REASON_TABLE.values()), set(shadow.REASON_CODES))
+        self.assertEqual(shadow.REASON_CODES[:len(shadow.REASON_CODES_V01)], shadow.REASON_CODES_V01)
+        self.assertEqual(set(analysis_reasons.UNDECIDED_PATH), set(footprint_overlap.UNKNOWN_CAUSES))
+        # Every sentence constant of the module is in its table, so none can be emitted unmapped.
+        sentences = {value for name, value in vars(analysis_reasons).items()
+                     if name.isupper() and not name.startswith('RULE_SET') and type(value) is str}
+        sentences -= set(analysis_reasons.TEXTUAL_MERGE_STATUSES)
+        sentences.update(analysis_reasons.AMBIGUOUS_PATH.values())
+        self.assertEqual(sentences, set(analysis_reasons.REASON_CODES))
+
+    def test_the_contract_lists_the_reason_table_exactly(self):
+        contract = Path(__file__).resolve().parents[1] / 'specs/066-system-one-shadow/contracts/episode-v0.2.md'
+        section = contract.read_text(encoding='utf-8').split('## Reason codes', 1)[1].split('\n## ', 1)[0]
+        rows = [line.strip('|').split('|') for line in section.splitlines() if line.startswith('| `')]
+        listed = {sentence.strip(): code.strip().strip('`') for code, sentence in rows}
+        self.assertEqual(len(rows), len(listed))
+        self.assertEqual(listed, shadow.REASON_TABLE)
+
+    def test_an_episode_with_the_new_rule_set_and_reasons_is_stored_whole(self):
+        from agent_braid import analysis_reasons
+        for sentence, code in analysis_reasons.REASON_CODES.items():
+            with self.subTest(code=code, sentence=sentence):
+                report = self.report_with([sentence, 'Read-version preconditions remain point-of-use obligations.'])
+                report['analyzer']['ruleSet'] = analysis_reasons.RULE_SET_PATHS
+                episode = shadow.build_episode(report, 'analyze-work', 'git')
+                shadow.validate_episode(episode)
+                self.assertEqual(episode['systemOne']['status'], 'answered')
+                self.assertEqual(episode['analyzer']['ruleSet'], 'path-overlap-footprints-v2')
+                self.assertEqual(episode['pairs'][0]['reasonCodes'], sorted({code, 'read-version'}))
+                self.assertIs(episode['pairs'][0]['dependency'], False)
+                self.assertNotIn(sentence, json.dumps(episode))
+
+    def test_a_legacy_line_takes_only_the_first_reason_codes(self):
+        episode = shadow.build_episode(self.report_with(['One source commit is an ancestor of the other.']),
+                                       'analyze-work', 'git')
+        shadow.validate_episode(episode)
+        legacy = deepcopy(episode)
+        legacy['schemaVersion'] = shadow.SCHEMA_V01
+        legacy['pairs'] = [{k: v for k, v in pair.items() if k in shadow.V01_PAIR_FIELDS} for pair in legacy['pairs']]
+        with self.assertRaises(ValueError):
+            shadow.validate_episode(legacy)
+        legacy['pairs'][0]['reasonCodes'] = ['disjoint']
+        legacy['pairs'][0]['effectKinds'] = None
+        shadow.validate_episode(legacy)
 
     def test_pairs_are_capped_deterministically_in_report_order(self):
         episode = shadow.build_episode(self.report_with(['Complete exact-resource footprints are disjoint.'], count=100),

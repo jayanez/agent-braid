@@ -118,17 +118,19 @@ class OpenCodeBuildTests(unittest.TestCase):
             value['correspondingSource'].pop('sha256')
         self.assertEqual({key: value for key, value in new.items() if key != 'hosts'}, old)
 
-    def test_eight_skills_and_a_byte_identical_harness_skill_in_every_layout(self):
-        # SPEC-080 T005 (SC-005): one skills tree serves Claude Code, Codex and OpenCode; the
-        # OpenCode target only adds files, so both layouts must carry the same eight skills.
-        eight = {'analyze', 'plan', 'evidence', 'execute', 'recover', 'setup', 'telemetry-audit', 'harness'}
+    def test_seven_skills_by_default_and_the_harness_skill_only_on_request(self):
+        # SPEC-080 SC-005 as amended on 2026-12-24: one skills tree serves Claude Code, Codex and OpenCode.
+        seven = {'analyze', 'plan', 'evidence', 'execute', 'recover', 'setup', 'telemetry-audit'}
         source = (ROOT / 'integrations/agent-braid/plugin/harness/SKILL.md').read_bytes()
-        for market in (self.with_target, self.without_target):
-            with self.subTest(market=market.parent.name):
+        opt_in = self._build(self.base / 'harness', include_harness=True)
+        for market, names in ((self.with_target, seven), (self.without_target, seven), (opt_in, seven | {'harness'})):
+            with self.subTest(market=market.name):
                 plugin = market / 'plugins/agent-braid'
-                self.assertEqual({x.name for x in (plugin / 'skills').iterdir()}, eight)
-                self.assertEqual((plugin / 'skills/harness/SKILL.md').read_bytes(), source)
+                self.assertEqual({x.name for x in (plugin / 'skills').iterdir()}, names)
                 self.assertEqual(verify_package(plugin)['status'], 'verified')
+                provenance = json.loads((plugin / 'provenance.json').read_text())
+                self.assertEqual(provenance.get('experimentalSkills'), ['harness'] if 'harness' in names else None)
+        self.assertEqual((opt_in / 'plugins/agent-braid/skills/harness/SKILL.md').read_bytes(), source)
 
     def test_build_without_the_target_emits_no_opencode_file(self):
         plugin = self.without_target / 'plugins/agent-braid'
@@ -287,8 +289,8 @@ class ReproducibleBuildTests(unittest.TestCase):
                 mock.patch.object(build_native_plugin, 'extract_runtime', side_effect=_fake_extract), \
                 mock.patch.object(build_native_plugin, '_download'), \
                 mock.patch.object(build_native_plugin, 'prepare_bytecode', return_value={'mode': 'fixture'}):
-            assemble(output, self.root / place / 'runtime-cache', platforms=['macos-arm64'], allow_dirty=True)
-        return output, environments
+            built = assemble(output, self.root / place / 'runtime-cache', platforms=['macos-arm64'], allow_dirty=True)
+        return output, environments, built['treeSha256']
 
     @staticmethod
     def _files(tree):
@@ -296,11 +298,15 @@ class ReproducibleBuildTests(unittest.TestCase):
                 for path in sorted(tree.rglob('*')) if path.is_file()}
 
     def test_two_builds_at_different_paths_are_byte_identical_and_name_no_local_path(self):
-        first, first_env = self._build('first-builder')
-        second, second_env = self._build('second')
+        first, first_env, first_digest = self._build('first-builder')
+        second, second_env, second_digest = self._build('second')
         epoch = subprocess.check_output(['git', 'log', '-1', '--format=%ct', 'HEAD'],
                                         cwd=build_native_plugin.ROOT, text=True).strip()
         self.assertEqual([env.get('SOURCE_DATE_EPOCH') for env in first_env + second_env], [epoch, epoch])
+        lock = build_native_plugin.BUILD_TOOLS_LOCK
+        self.assertEqual({env.get('PIP_CONSTRAINT') for env in first_env + second_env}, {lock.as_uri()})
+        self.assertRegex(lock.read_text(), r'(?m)^setuptools==[0-9.]+ ')
+        self.assertEqual(first_digest, second_digest)
         left, right = self._files(first), self._files(second)
         self.assertEqual(sorted(left), sorted(right))
         self.assertEqual([name for name in left if left[name] != right[name]], [])
@@ -311,6 +317,16 @@ class ReproducibleBuildTests(unittest.TestCase):
         source = first / f'sources/agent-braid-{VERSION}-source.tar.gz'
         members = subprocess.check_output(['tar', '-tzvf', str(source)], text=True)
         self.assertFalse(any(os.fsdecode(n) in members for n in needles))
+
+    def test_the_tree_digest_covers_every_byte_and_the_executable_bit(self):
+        output, _, digest = self._build('digest')
+        launch, market = output / 'plugins/agent-braid/launch', output / '.claude-plugin/marketplace.json'
+        launch.chmod(0o644)
+        self.assertNotEqual(build_native_plugin.tree_digest(output), digest)
+        launch.chmod(0o755)
+        self.assertEqual(build_native_plugin.tree_digest(output), digest)
+        market.write_text(market.read_text() + ' ')
+        self.assertNotEqual(build_native_plugin.tree_digest(output), digest)
 
     def test_source_archive_ignores_checkout_path_owner_and_file_times(self):
         archives = []

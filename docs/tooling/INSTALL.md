@@ -39,7 +39,7 @@ resources and works outside a source checkout. The legacy
 
 ```sh
 python3 -m venv /absolute/private/tooling-environment
-/absolute/private/tooling-environment/bin/python -m pip install '/absolute/artifacts/agent_braid-0.1.0a2-py3-none-any.whl[tooling]'
+/absolute/private/tooling-environment/bin/python -m pip install '/absolute/artifacts/agent_braid-0.1.0a3-py3-none-any.whl[tooling]'
 /absolute/private/tooling-environment/bin/agent-braid tooling --help
 ```
 
@@ -58,7 +58,8 @@ and [ADR 0031](../adr/0031-portable-prompt-names.md).
 The carrier version is Python package `0.1.0a2`, published on 2026-10-27 as GitHub
 pre-release `v0.1.0-alpha.2` (no PyPI; see the
 [release record](../../specs/060-portable-prompt-names/evidence/release-0.1.0a2.md)); no plugin release
-accompanied it, because the plugin publishes no prompts. The native plugin has its own version line
+accompanied it, because the plugin publishes no prompts. The source tree is `0.1.0a3`, which is
+not published. The native plugin has its own version line
 (latest published `0.1.0-alpha.9`, rollback target `0.1.0-alpha.8`; see [Native AI plugins](NATIVE_PLUGINS.md)). Updating needs no host configuration
 edit: update the package and reconnect the host. To roll back, reinstall the
 earlier package; it lists only the prefixed names.

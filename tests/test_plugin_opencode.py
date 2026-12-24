@@ -255,15 +255,16 @@ class OpenCodeDoctorCliTests(unittest.TestCase):
         return subprocess.run([sys.executable, '-m', 'agent_braid', 'plugin', 'doctor', '--home', str(self.state), *argv],
                               capture_output=True, text=True, env=env, cwd=ROOT, timeout=60)
 
-    def test_without_host_output_is_unchanged_even_with_collisions_present(self):
+    def test_without_host_the_status_is_unchanged_and_collisions_are_not_reported(self):
         skill(self.project / '.opencode' / 'skills', 'analyze')
         skill(self.home / '.claude' / 'skills', 'setup')
         result = self.cli()
         self.assertEqual(result.returncode, 0, result.stderr)
         with mock.patch.dict(os.environ, {'HOME': str(self.home), 'XDG_CONFIG_HOME': ''}):
-            expected = json.dumps(PluginRouter(self.state, None).status(), ensure_ascii=False, sort_keys=True, indent=2) + '\n'
-        self.assertEqual(result.stdout, expected)
-        self.assertNotIn('opencode', json.loads(result.stdout))
+            status = PluginRouter(self.state, None).status()
+        report = json.loads(result.stdout)
+        self.assertEqual({key: report[key] for key in status}, status)
+        self.assertEqual(set(report) - set(status), {'verdict', 'problems', 'gitVersion', 'notChecked'})
 
     def test_with_host_the_report_extends_the_existing_fields(self):
         skill(self.project / '.opencode' / 'skills', 'analyze')
