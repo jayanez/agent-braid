@@ -30,3 +30,7 @@ Boundary test: inject a network failure between submit and confirmation; ensure 
 - [ ] T008 (REQ-008): Verify SC-008 on the candidate.
 
 - [ ] T009 (REQ-009): Verify SC-009 on the candidate.
+
+## Dated notes
+
+- 2026-12-24: [req005-inbox-exception-note-20261224.md](req005-inbox-exception-note-20261224.md) records an exception to REQ-005 that owner decision 18 authorized for the pending-attention inbox of SPEC-061. It changes no text of this specification and no task above; T005 and SC-005 are unchanged.

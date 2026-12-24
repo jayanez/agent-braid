@@ -281,6 +281,24 @@ reinstalling Agent Braid under another interpreter means printing and merging th
 changes REQ-012 (printed host configuration) and the credential clause of
 [ui-security-privacy.md](contracts/ui-security-privacy.md).
 
+## Pending-attention inbox amendment (2026-12-24)
+
+Owner decision 18 of 2026-12-24 authorizes an amendment of this specification so that the viewer
+receives "an agent waits for a person" events as an observer and can show the text of a question, in
+memory only and only when the user turns it on. The amendment is a separate dated file,
+[amendment-inbox-20261224.md](amendment-inbox-20261224.md). It adds REQ-037 to REQ-046, SC-037 to SC-047
+and tasks T089 to T096 and renumbers nothing. Its design details were decided by the tech lead agent
+under the owner's delegation of that date
+([record of T089](evidence/delegated-decisions-inbox-20261224.md)); they are not owner approval, and
+human review is pending. [ADR 0051](../../docs/adr/0051-inbox-observer.md) (status Proposed) amends
+ADR 0032 for it, and the hooks that send the events belong to the companion plugin of
+[SPEC-094](../094-companion-notices/spec.md).
+
+This section is a pointer only. It changes no requirement, scenario or task of this file. Nothing of
+the inbox is implemented or observed on a host. The edits that the amendment requires here (the sentence
+in REQ-005, the security and privacy section, the contracts and `assurance.json`) are made by its task
+T093. Earlier approvals and historical snapshots of this specification do not cover the amendment.
+
 ## Requirements and acceptance scenarios
 
 ### REQ-001 — Versioned event contract
