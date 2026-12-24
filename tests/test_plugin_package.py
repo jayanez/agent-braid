@@ -384,7 +384,7 @@ class WorkflowPackagingTests(unittest.TestCase):
             self.assertEqual(json.loads((plugin / '.claude-plugin/plugin.json').read_text())['version'], VERSION)
             self.assertEqual(json.loads((plugin / 'plugin.json').read_text())['version'], VERSION)
             self.assertEqual(json.loads((plugin / 'package-inventory.json').read_text())['version'], VERSION)
-        self.assertEqual(VERSION, '0.1.0-alpha.9')
+        self.assertEqual(VERSION, '0.1.0-alpha.10')
 
     def test_plugin_status_reports_the_version_the_build_stamps(self):
         from agent_braid.plugin_mcp import PluginRouter
@@ -396,8 +396,8 @@ class WorkflowPackagingTests(unittest.TestCase):
     def test_opt_in_leaves_manifests_mcp_and_skills_byte_identical(self):
         names = ['plugin.json', '.claude-plugin/plugin.json', 'mcp.json', '.mcp.json', 'launch']
         names += [x for x in inventory(self.default) if x.startswith('skills/')]
-        # Five product skills plus setup, telemetry-audit and harness (SPEC-080 T005), in both builds.
-        self.assertEqual(len([x for x in names if x.endswith('/SKILL.md')]), 8)
+        # Five product skills plus setup and telemetry-audit, in both builds; harness is opt-in (SPEC-080).
+        self.assertEqual(len([x for x in names if x.endswith('/SKILL.md')]), 7)
         for name in names:
             self.assertEqual((self.opt_in / name).read_bytes(), (self.default / name).read_bytes(), name)
         before, after = inventory(self.default), inventory(self.opt_in)

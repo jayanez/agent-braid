@@ -122,15 +122,15 @@ def run_probe(verifier, root: Path):
 class PackageVersionTests(unittest.TestCase):
     def test_package_version_is_the_candidate_everywhere_it_is_declared(self):
         pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
-        self.assertEqual("0.1.0a2", pyproject["project"]["version"])
-        self.assertEqual("0.1.0a2", __version__)
-        self.assertEqual("0.1.0a2", v02.CANDIDATE_VERSION)
-        self.assertIn("package version is `0.1.0a2`", (ROOT / "README.md").read_text())
+        self.assertEqual("0.1.0a3", pyproject["project"]["version"])
+        self.assertEqual("0.1.0a3", __version__)
+        self.assertEqual("0.1.0a3", v02.CANDIDATE_VERSION)
+        self.assertIn("package version is `0.1.0a3`", (ROOT / "README.md").read_text())
 
     def test_plugin_release_identity_is_not_bumped(self):
         builder = (ROOT / "scripts/build_native_plugin.py").read_text()
-        # SPEC-060 released no plugin; the next identity is the SPEC-066 shadow-mode release.
-        self.assertRegex(builder, r"(?m)^VERSION = '0\.1\.0-alpha\.9'$")
+        # SPEC-060 released no plugin; the plugin version follows its own releases.
+        self.assertRegex(builder, r"(?m)^VERSION = '0\.1\.0-alpha\.10'$")
 
     def test_host_asset_metadata_is_not_tied_to_the_package_version(self):
         value = json.loads((ROOT / "integrations/agent-braid/hosts.json").read_text())
@@ -191,7 +191,7 @@ class InstalledVerifierV2Tests(unittest.TestCase):
 
     def test_v2_candidate_metadata_pins_the_new_version_and_the_old_one_is_refused(self):
         import zipfile
-        for version, accepted in (("0.1.0a2", True), ("0.1.0a1", False)):
+        for version, accepted in (("0.1.0a3", True), ("0.1.0a2", False), ("0.1.0a1", False)):
             with self.subTest(version), tempfile.TemporaryDirectory() as temporary:
                 wheel = Path(temporary) / f"agent_braid-{version}-py3-none-any.whl"
                 metadata = "\n".join(["Metadata-Version: 2.4", "Name: agent-braid", f"Version: {version}",
