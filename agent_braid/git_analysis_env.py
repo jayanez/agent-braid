@@ -29,15 +29,31 @@ What it does not do
 The repository's own configuration is still read. A clean or process filter
 defined there would run when Git reads working-tree files, so the adapter
 refuses a worktree source of such a repository (``git_adapter``); commit
-sources never read the working tree. Because user configuration is not read,
-a user-level ignore file is not applied: an untracked file ignored only there
-is observed as a change of a worktree source. A repository that Git accepts
-only through a user-level ``safe.directory`` entry fails its first command.
+sources never read the working tree. A repository that Git accepts only
+through a user-level ``safe.directory`` entry fails its first command.
+
+Because user configuration is not read, a filter or a line-ending setting
+defined only there (a standard Git LFS installation, a user-level
+``core.autocrlf``) is not applied: a working-tree file it would normalize
+compares as changed when Git has to read its content.
+
+The user's ignore file
+----------------------
+
+``user_excludes_file()`` is the one value taken from user configuration. It
+runs ``git config --global`` once, outside the analysis environment, and
+returns the path of the user's ignore file (``core.excludesFile``, or Git's
+default location) when that file exists. The adapter passes the path to the
+command that lists untracked files, and only when the repository
+configuration names no ignore file of its own, as Git does. No other user
+setting reaches the analysis.
 """
 
 from __future__ import annotations
 
 import os
+import subprocess
+import tempfile
 
 INHERITED = ("PATH", "TMPDIR", "TEMP", "TMP", "SystemRoot", "PATHEXT")
 
@@ -62,6 +78,31 @@ FIXED = {
     "GIT_ALLOW_PROTOCOL": "file",
     "GIT_PROTOCOL_FROM_USER": "0",
 }
+
+USER_LOCATION = ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "USERPROFILE", "HOMEDRIVE", "HOMEPATH")
+
+
+def user_excludes_file() -> str | None:
+    """Absolute path of the user's Git ignore file, or ``None`` when there is none to apply."""
+    env = {name: os.environ[name] for name in (*INHERITED, *USER_LOCATION) if name in os.environ}
+    env.setdefault("PATH", os.defpath)
+    env.update({"LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
+    try:
+        process = subprocess.run(
+            ["git", "config", "--global", "--type=path", "--get", "core.excludesFile"],
+            cwd=tempfile.gettempdir(), env=env, capture_output=True, check=False, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if process.returncode == 0:
+        path = os.fsdecode(process.stdout).rstrip("\n")
+    elif process.returncode == 1 and (env.get("XDG_CONFIG_HOME") or env.get("HOME")):
+        # Unset: Git's default is $XDG_CONFIG_HOME/git/ignore, or ~/.config/git/ignore.
+        path = os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(env["HOME"], ".config"),
+                            "git", "ignore")
+    else:
+        return None
+    return path if os.path.isabs(path) and os.path.isfile(path) else None
 
 
 def analysis_environment() -> dict[str, str]:

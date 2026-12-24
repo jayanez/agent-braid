@@ -7,7 +7,18 @@ allow_moved_base=False, textual_merge=False)`` returns ``(report, provenance)``.
 ``env``
     Environment of every Git command. ``None`` means
     ``git_analysis_env.analysis_environment()``: nothing but an allowlist is
-    inherited. A caller that passes its own environment keeps it as given.
+    inherited, and the user's ignore file is still applied to untracked files
+    (``git_analysis_env.user_excludes_file``). A caller that passes its own
+    environment keeps it as given, with no ignore file added: replay, the
+    runtime and the integration prototype do that. The tool surface calls
+    with ``env=None`` and passes the two options below as keywords.
+
+Worktree sources
+    Read with ``--ignore-submodules=dirty``: Git does not run a status inside
+    a submodule, so nothing a submodule configures runs. A submodule checked
+    out at another commit is still a change of its path; uncommitted changes
+    inside a submodule are not observed. A repository clean or process filter
+    is refused. A report with a worktree source carries ``WORKTREE_LIMIT``.
 
 ``allow_moved_base`` (analysis only)
     By default ``baseRevision`` must be an ancestor of every source, because
@@ -18,10 +29,13 @@ allow_moved_base=False, textual_merge=False)`` returns ``(report, provenance)``.
     - the base changes since that merge base are compared with the source's
       own changes (``footprint_overlap``); an overlap gives ``BASE_DRIFT``;
     - a commit source is merged with the base tip (``git_textual_merge``); a
-      conflict gives ``BASE_TEXTUAL_CONFLICT``;
+      conflict gives ``BASE_TEXTUAL_CONFLICT``. A merge that is not available
+      (a worktree source, old Git, a limit, a failure) gives
+      ``TEXTUAL_UNAVAILABLE``: not available never counts as clean;
     - a commit source with no change of its own gives ``SOURCE_MERGED``,
-      several merge bases give ``MERGE_BASE_AMBIGUOUS``, and a shallow clone,
-      a grafts file or a replace ref give ``HISTORY_INCOMPLETE``;
+      several merge bases give ``MERGE_BASE_AMBIGUOUS``, a grafts file or a
+      replace ref gives ``HISTORY_INCOMPLETE``, and so does a shallow clone
+      when the base is not a visible ancestor of the source;
     - no pair with such a source is ``independent-candidate``: it becomes
       ``unknown`` and carries the reason. No common ancestor is refused.
 
@@ -31,8 +45,10 @@ allow_moved_base=False, textual_merge=False)`` returns ``(report, provenance)``.
 ``textual_merge``
     Every pair gets a ``textualMerge`` result and its reason. A conflict
     makes the pair ``conflicting`` unless a dependency orders it. A clean or
-    unavailable result never changes a classification. The provenance gains
-    a ``textualMerge`` list.
+    unavailable result of the pair's own merge never changes a
+    classification. The provenance gains a ``textualMerge`` list.
+
+A reason that changes a pair's class is listed before the path sentences.
 
 With both options off the report and the provenance have the fields they had
 before the options existed. Added reasons come from ``analysis_reasons``.
@@ -49,7 +65,7 @@ import subprocess
 from . import analysis_reasons as reasons
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
 from .footprint_overlap import _fold
-from .git_analysis_env import analysis_environment
+from .git_analysis_env import analysis_environment, user_excludes_file
 from .git_process import GitCommandBudget, GitCommandFailure, run_git
 from .git_textual_merge import ATTRIBUTES_LIMIT, TextualMerge
 
@@ -59,6 +75,11 @@ MAX_GIT_OUTPUT = 8_000_000
 MOVED_BASE_LIMIT = (
     "A moved base is accepted for analysis only; replay and execution need a base revision "
     "that is an ancestor of every source."
+)
+WORKTREE_LIMIT = (
+    "A working-tree source is read without user Git configuration other than the ignore file, and "
+    "without entering submodules: a file that a user-level filter or line-ending setting would "
+    "normalize can count as changed, and uncommitted changes inside a submodule are not observed."
 )
 _EMPTY_SNAPSHOT = hashlib.sha256(b"").hexdigest()
 
@@ -181,12 +202,16 @@ def _merge_bases(root: Path, base: str, tip: str, env: dict[str, str] | None = N
     return sorted(_decode(process.stdout, "merge bases").split())
 
 
-def _history_incomplete(where: Path, env: dict[str, str] | None = None,
-                        budget: GitCommandBudget | None = None) -> bool:
-    """A shallow clone, a grafts file or a replace ref: the visible parents may not be the real ones."""
-    if _text(_git(where, "rev-parse", "--is-shallow-repository", env=env, budget=budget),
-             "shallow state") != "false":
-        return True
+def _history_cut(where: Path, env: dict[str, str] | None = None,
+                 budget: GitCommandBudget | None = None) -> bool:
+    """A shallow clone: parents are missing, so a merge base may not be the real one."""
+    return _text(_git(where, "rev-parse", "--is-shallow-repository", env=env, budget=budget),
+                 "shallow state") != "false"
+
+
+def _history_rewritten(where: Path, env: dict[str, str] | None = None,
+                       budget: GitCommandBudget | None = None) -> bool:
+    """A grafts file or a replace ref: a commit can show parents it does not have."""
     grafts = Path(_text(_git(where, "rev-parse", "--git-path", "info/grafts", env=env, budget=budget),
                         "grafts path"))
     grafts = grafts if grafts.is_absolute() else where / grafts
@@ -210,9 +235,13 @@ def _start(where: Path, base: str, tip: str, label: str, *, env: dict[str, str] 
                  expected="a source that descends from baseRevision, or moved-base analysis")
         return base
     history.clear()
+    # Rewritten parents can make any commit look like an ancestor, so this comes first.
+    if _history_rewritten(where, env, budget):
+        history["reason"] = reasons.HISTORY_INCOMPLETE
+        return None
     if _is_ancestor(where, base, tip, env, budget):
         merge_base = base
-    elif _history_incomplete(where, env, budget):
+    elif _history_cut(where, env, budget):
         history["reason"] = reasons.HISTORY_INCOMPLETE
         return None
     else:
@@ -272,7 +301,8 @@ def _snapshot(root: Path, base: str, source: dict,
               env: dict[str, str] | None = None,
               budget: GitCommandBudget | None = None,
               pointer: str | None = None,
-              history: dict | None = None) -> tuple[list[tuple[str, str]], str, str]:
+              history: dict | None = None,
+              excludes: str | None = None) -> tuple[list[tuple[str, str]], str, str]:
     kind = source.get("kind")
     here = pointer or ""
     _require(kind in {"commit", "worktree"}, "unsupported Git source kind",
@@ -338,9 +368,19 @@ def _snapshot(root: Path, base: str, source: dict,
                    history=history, commit=False)
     if start is None:
         return [], f"worktree:{head}", _EMPTY_SNAPSHOT
-    raw = _git(worktree, "diff", "--no-ext-diff", "--no-textconv", "--name-status", "-z",
-               "--no-renames", start, "--", env=env, budget=budget)
-    untracked = _git(worktree, "ls-files", "-z", "--others", "--exclude-standard",
+    # Without --ignore-submodules Git runs a status in every checked-out submodule, under that
+    # submodule's own configuration (its filters included). "dirty" still compares its commit.
+    raw = _git(worktree, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+               "--name-status", "-z", "--no-renames", start, "--", env=env, budget=budget)
+    # The user's ignore file counts as in Git: only when the repository configuration names none.
+    ignore: tuple[str, ...] = ()
+    if excludes is not None:
+        own = _git_result(worktree, "config", "--get", "core.excludesFile", env=env, budget=budget,
+                          allow_failure=True)
+        _require(own.returncode in {0, 1}, "Git configuration observation failed")
+        if own.returncode == 1:
+            ignore = ("-c", f"core.excludesFile={excludes}")
+    untracked = _git(worktree, *ignore, "ls-files", "-z", "--others", "--exclude-standard",
                      env=env, budget=budget)
     changes = _parse_name_status(raw)
     untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0") if item]
@@ -367,8 +407,8 @@ def _snapshot(root: Path, base: str, source: dict,
                 status = "B"
         classified.append((status, path))
     changes = classified
-    payload = _git(worktree, "diff", "--no-ext-diff", "--no-textconv", "--binary",
-                   "--no-renames", start, "--", env=env, budget=budget)
+    payload = _git(worktree, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+                   "--binary", "--no-renames", start, "--", env=env, budget=budget)
     hashes = []
     for name in sorted(untracked_paths):
         candidate = worktree / name
@@ -388,7 +428,7 @@ def _snapshot(root: Path, base: str, source: dict,
 def _record(operation: dict, repo_id: str, base: str, root: Path,
             env: dict[str, str] | None = None,
             budget: GitCommandBudget | None = None, pointer: str | None = None,
-            moved: bool = False) -> tuple[dict, dict]:
+            moved: bool = False, excludes: str | None = None) -> tuple[dict, dict]:
     """Return the AIM record and its observation; with ``moved`` the observation has a ``history``."""
     required = {"instanceId", "attemptId", "source", "dependencies", "uncertainPaths"}
     here = pointer or ""
@@ -413,13 +453,13 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
              expected="an object describing a commit or worktree source" if pointer is not None else None)
     if moved:
         history, again = {}, {}
-        before = _snapshot(root, base, operation["source"], env, budget, at("source"), history)
-        after = _snapshot(root, base, operation["source"], env, budget, at("source"), again)
+        before = _snapshot(root, base, operation["source"], env, budget, at("source"), history, excludes)
+        after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes)
         _require(history == again, "Git source changed during observation")
     else:
         history = None
-        before = _snapshot(root, base, operation["source"], env, budget, at("source"))
-        after = _snapshot(root, base, operation["source"], env, budget, at("source"))
+        before = _snapshot(root, base, operation["source"], env, budget, at("source"), None, excludes)
+        after = _snapshot(root, base, operation["source"], env, budget, at("source"), None, excludes)
     _require(before == after, "Git source changed during observation")
     changes, resolved, snapshot = before
     undetermined = False
@@ -492,7 +532,9 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
 
     Returns the pair results for the provenance. An ``ordered`` pair keeps its class; a textual
     conflict makes any other pair ``conflicting``; a history reason makes an
-    ``independent-candidate`` pair ``unknown``. Nothing here makes a pair more permissive.
+    ``independent-candidate`` pair ``unknown``. A source behind a moved base whose merge with the
+    base tip is not available has such a reason: only a completed, clean merge leaves it without
+    one. Nothing here makes a pair more permissive.
     """
     worktree = {"status": "unavailable", "reason": "worktree-source"}
     pairs: list[dict] = []
@@ -505,6 +547,8 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
                     history["baseTextualMerge"] = result
                     if result["status"] == "conflict":
                         history["reasons"].append(reasons.BASE_TEXTUAL_CONFLICT)
+                    elif result["status"] != "clean":
+                        history["reasons"].append(reasons.TEXTUAL_UNAVAILABLE)
             for interaction in report["interactions"] if textual_merge else ():
                 left = histories.get(interaction["left"], {}).get("commit")
                 right = histories.get(interaction["right"], {}).get("commit")
@@ -527,6 +571,7 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
             changed = ("unknown", "serialize-unless-stronger-evidence")
         if merge is not None:
             added.append(sentence[merge["status"]])
+        added = list(dict.fromkeys(added))
         if changed is not None:
             interaction["classification"], constraint = changed
             interaction["constraints"] = sorted(
@@ -534,8 +579,12 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
                                                     "serialize-unless-stronger-evidence"}) | {constraint})
             interaction["evidence"]["assuranceClass"] = 0
             interaction.pop("completenessBasis", None)
-        interaction["reasons"].extend(
-            reason for reason in dict.fromkeys(added) if reason not in interaction["reasons"])
+            # What changed the class comes first; the path sentences it overrules follow.
+            interaction["reasons"] = added + [reason for reason in interaction["reasons"]
+                                              if reason not in added]
+        else:
+            interaction["reasons"].extend(
+                reason for reason in added if reason not in interaction["reasons"])
     counts = report["summary"]["classifications"]
     for name in counts:
         counts[name] = sum(item["classification"] == name for item in report["interactions"])
@@ -551,6 +600,7 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     ``allow_moved_base`` and ``textual_merge`` are analysis options (see the module text); replay
     and the runtime leave them off.
     """
+    excludes = user_excludes_file() if env is None else None
     env = analysis_environment() if env is None else env
     _require(isinstance(value, dict), "Git analysis request must be an object",
              pointer="", expected="an object")
@@ -576,7 +626,8 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     records, observations = [], []
     for index, operation in enumerate(operations):
         record, observation = _record(operation, repo_id, base, root, env, budget,
-                                      f"/operations/{index}", moved=allow_moved_base)
+                                      f"/operations/{index}", moved=allow_moved_base,
+                                      excludes=excludes)
         records.append(record)
         observations.append((operation["instanceId"], observation))
     histories = {identifier: observation.pop("history") for identifier, observation in observations
@@ -595,6 +646,8 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     report["limits"].append(
         "Git coverage is syntactic and excludes ignored files, hidden effects, and undeclared semantics."
     )
+    if any(operation["source"]["kind"] == "worktree" for operation in operations):
+        report["limits"].append(WORKTREE_LIMIT)
     merges = []
     if histories:
         if allow_moved_base:
