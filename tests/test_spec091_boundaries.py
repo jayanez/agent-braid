@@ -164,7 +164,9 @@ class BoundaryTests(unittest.TestCase):
 
 
 class LeverBoundaryTests(_Temp):
-    """REQ-023 / REQ-043: the SPEC-079 bound files stay byte-identical through every lever build."""
+    """REQ-023 / REQ-043: the SPEC-079 bound files stay byte-identical through every lever build. Since the
+    SPEC-079 amendment of 2026-12-24 the five product files are bound as the pinned commit holds them, and checked
+    in the plugin a v4 run builds; the other nine are compared with the working tree."""
 
     def test_spec079_bound_files_match_the_v4_freeze(self):
         # The SPEC-079 dated re-freeze (2026-11-29) lets the analyze skill hold its frozen digest or the one amended
@@ -178,8 +180,11 @@ class LeverBoundaryTests(_Temp):
         for path in freeze.BOUND:
             if path != freeze.SKILL:
                 self.assertEqual(accepted[path], {record["files"][path]}, path)
-        for path in ("agent_braid/tooling_mcp.py", freeze.SKILL):
-            self.assertIn(freeze.sha256(ROOT, path), accepted[path], path)
+        self.assertIn("agent_braid/tooling_mcp.py", freeze.PRODUCT)
+        self.assertIn(freeze.SKILL, freeze.PRODUCT)
+        for path in freeze.BOUND:
+            if path not in freeze.PRODUCT:  # read from the checkout by a run, so compared with the working tree
+                self.assertEqual(freeze.sha256(ROOT, path), record["files"][path], path)
 
     def test_mutation_control_any_other_bytes_of_a_bound_file_fail_the_freeze(self):
         paths = (*freeze.BOUND, *freeze.RECORDS, *freeze.frozen_paths(ROOT), freeze.FREEZE)
@@ -189,12 +194,26 @@ class LeverBoundaryTests(_Temp):
                 for copied in paths:
                     (root / copied).parent.mkdir(parents=True, exist_ok=True)
                     (root / copied).write_bytes((ROOT / copied).read_bytes())
-                self.assertEqual(freeze.check_freeze(root)["commit"], freeze.load(ROOT)["commit"])
+                record = freeze.check_freeze(root)
+                self.assertEqual(record["commit"], freeze.load(ROOT)["commit"])
                 with (root / path).open("ab") as handle:
                     handle.write(b"\n")
-                self.assertNotIn(freeze.sha256(root, path), freeze.accepted(freeze.load(root))[path])
-                with self.assertRaisesRegex(freeze.FreezeError, "differs from the v4 freeze"):
-                    freeze.check_freeze(root)
+                edited = freeze.sha256(root, path)
+                self.assertNotIn(edited, freeze.accepted(freeze.load(root))[path])
+                if path not in freeze.PRODUCT:
+                    with self.assertRaisesRegex(freeze.FreezeError, "differs from the v4 freeze"):
+                        freeze.check_freeze(root)
+                    continue
+                # a product file: the checkout copy is not what a v4 run measures, so the freeze holds; the same
+                # bytes inside the built plugin are refused
+                self.assertEqual(freeze.check_freeze(root), record)
+                built = root / "built/plugins/agent-braid"
+                target = built / "runtime/macos-arm64" / freeze.SITE_PACKAGES / (
+                    freeze.BUNDLED_SKILL if path == freeze.SKILL else path)
+                target.parent.mkdir(parents=True)
+                target.write_bytes((root / path).read_bytes())
+                self.assertTrue(any(problem.startswith(path) and "differs from the v4 freeze" in problem
+                                    for problem in freeze.built_problems(built, record)), path)
 
     def test_every_lever_build_leaves_the_repository_files_unchanged(self):
         watched = [CANONICAL_SKILL, TOOLING_MCP, ROOT / "agent_braid/plugin_mcp.py", ADR_0038]

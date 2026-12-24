@@ -111,7 +111,7 @@ class ValidationProfileTests(unittest.TestCase):
                 self.assertFalse(plan.impact.spec_kit_integration)
                 self.assertIn("full-tests", plan.commands)
                 self.assertTrue(plan.impact.boundaries)
-        for path in ("build_support.py", "MANIFEST.in", "requirements-native-plugin.txt"):
+        for path in ("build_support.py", "MANIFEST.in", "requirements-build.txt", "requirements-native-plugin.txt"):
             plan = validation.build_plan([path], "quick")
             self.assertIn("supply-chain", plan.impact.domains)
             self.assertEqual(plan.effective_profile, "sensitive")

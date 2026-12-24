@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 from agent_braid.tooling_assets import load_skill_bundle
-from scripts.build_native_plugin import (OPENCODE_SOURCE as ENTRY, PLUGIN_ONLY_SKILLS, ROOT, SKILL_SUBSTITUTIONS,
+from scripts.build_native_plugin import (HARNESS_SKILL, OPENCODE_SOURCE as ENTRY, PLUGIN_ONLY_SKILLS, ROOT, SKILL_SUBSTITUTIONS,
                                          package_skill)
 
 SKILL_IDS = ['analyze', 'plan', 'evidence', 'execute', 'recover', 'setup', 'telemetry-audit', 'harness']
@@ -169,7 +169,7 @@ console.log(JSON.stringify(out))
 '''
 
 
-def make_package(root):
+def make_package(root, harness=True):
     """Packaged layout: opencode/index.js beside skills/<id>/SKILL.md produced by the real SPEC-054 substitution."""
     (root / 'opencode').mkdir(parents=True)
     shutil.copyfile(ENTRY, root / 'opencode/index.js')
@@ -177,7 +177,7 @@ def make_package(root):
         target = root / 'skills' / SKILL_SUBSTITUTIONS[skill.name] / 'SKILL.md'
         target.parent.mkdir(parents=True)
         target.write_text(package_skill(skill.content))
-    for plugin_only in PLUGIN_ONLY_SKILLS:
+    for plugin_only in PLUGIN_ONLY_SKILLS + ((HARNESS_SKILL,) if harness else ()):
         shutil.copytree(ROOT / 'integrations/agent-braid/plugin' / plugin_only, root / 'skills' / plugin_only)
     return root
 
@@ -232,6 +232,11 @@ class EntryRuntimeTests(unittest.TestCase):
             self.assertTrue(skill['description'])
         self.assertEqual(value['commandNames'], ['agent-braid-setup', 'agent-braid-reconnect'])
         self.assertEqual([x['execute'] for x in value['commandShapes']], ['function', 'function'])
+
+    def test_a_default_package_registers_seven_skills_without_harness(self):
+        value = self.run_scenario({'order': ['mcp', 'skill', 'command']}, make_package(self.base / 'default', harness=False))
+        self.assertEqual(sorted(dict(value['final']['skills'])), sorted(set(SKILL_IDS) - {'harness'}))
+        self.assertFalse(value['setupThrew'] or value.get('callbackThrew'))
 
     def test_repeated_transforms_in_any_order_are_idempotent(self):
         reference = self.run_scenario({'order': ['mcp', 'skill', 'command']})['final']

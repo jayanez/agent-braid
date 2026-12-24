@@ -24,7 +24,8 @@ sys.path.insert(0, str(ROOT))
 from agent_braid.plugin_package import check_lightning_promotions, file_hash, inventory, verify_package
 from agent_braid.tooling_assets import SkillBundleError, load_skill_bundle, parse_skill_frontmatter
 
-VERSION = '0.1.0-alpha.9'
+VERSION = '0.1.0-alpha.10'
+BUILD_TOOLS_LOCK = ROOT / 'requirements-build.txt'
 DISTRIBUTION_ATTRIBUTES = '* -text -filter -ident\n'
 WORKFLOWS_SOURCE = ROOT / 'integrations/agent-braid/plugin/workflows'
 OPENCODE_SOURCE = ROOT / 'integrations/agent-braid/plugin/opencode/index.js'
@@ -75,7 +76,9 @@ def copy_tracked_opencode_entry(destination):
 
 SKILL_SUBSTITUTIONS = {f'agent-braid-{x}': x for x in ('analyze', 'plan', 'evidence', 'execute', 'recover')}
 # Plugin-only skills ship verbatim from integrations/agent-braid/plugin/<name>/.
-PLUGIN_ONLY_SKILLS = ('setup', 'telemetry-audit', 'harness')
+PLUGIN_ONLY_SKILLS = ('setup', 'telemetry-audit')
+# Experimental skill, packaged the same way but only with --include-harness (SPEC-080 amendment of 2026-12-24).
+HARNESS_SKILL = 'harness'
 PACKAGED_SKILL_NAMES = frozenset(SKILL_SUBSTITUTIONS.values()) | frozenset(PLUGIN_ONLY_SKILLS)
 NAME_PATTERN = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 PREFIXED_TOKEN = re.compile(r'(?<![A-Za-z0-9-])agent-braid-(?:analyze|plan|evidence|execute|recover)(?![A-Za-z0-9-])')
@@ -95,11 +98,12 @@ def package_skill(content):
     return head + separator + rest
 
 
-def check_package_names(staging, *, opencode=False):
+def check_package_names(staging, *, opencode=False, harness=False):
     """Fail unless every SPEC-054 packaged name matches the naming policy.
 
     ``staging`` is the marketplace root holding ``plugins/agent-braid``. A ``package.json`` is
-    checked whenever present (SPEC-068) and required with ``opencode=True``. Every packaged
+    checked whenever present (SPEC-068) and required with ``opencode=True``. The harness skill must
+    be there with ``harness=True`` and must not be there without it. Every packaged
     skill's frontmatter must pass ``parse_skill_frontmatter`` (SPEC-080 OD-2)."""
     staging = Path(staging)
     plugin = staging / 'plugins' / PLUGIN_NAME
@@ -131,7 +135,7 @@ def check_package_names(staging, *, opencode=False):
         require(not any(path.is_symlink() for path in plugin.rglob('*')), 'symlink in the plugin directory')
     skills = plugin / 'skills'
     directories = sorted(x.name for x in skills.iterdir() if x.is_dir())
-    require(set(directories) == PACKAGED_SKILL_NAMES, f'skill directories {directories}')
+    require(set(directories) == PACKAGED_SKILL_NAMES | ({HARNESS_SKILL} if harness else set()), f'skill directories {directories}')
     for directory in directories:
         text = (skills / directory / 'SKILL.md').read_text()
         match = FRONTMATTER_NAME.search(text.partition('\n---\n')[0])
@@ -289,6 +293,11 @@ def write_source_archive(path, root, relatives, epoch):
                 archive.add(file, arcname=relative, recursive=False, filter=normalize)
 
 
+def tree_digest(root):
+    """One SHA-256 for a whole build: every path, its content hash and its executable bit."""
+    return hashlib.sha256(json.dumps(inventory(root), sort_keys=True).encode()).hexdigest()
+
+
 def verify_engineering_marker(plugin):
     """The workflow directory and the engineering-only marker exist together or not at all."""
     plugin = Path(plugin)
@@ -298,7 +307,8 @@ def verify_engineering_marker(plugin):
         raise ValueError('Workflow component and engineering-only marker disagree')
 
 
-def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workflows=False, include_opencode=True):
+def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workflows=False, include_opencode=True,
+             include_harness=False):
     output = Path(output).resolve()
     if output.exists() or output.is_relative_to(ROOT):
         raise ValueError('Build into a new directory outside the source checkout')
@@ -327,7 +337,9 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
         plugin.mkdir(parents=True)
         wheels = staging / 'wheels'
         subprocess.run([sys.executable, '-m', 'build', '--wheel', '--outdir', str(wheels), str(ROOT)], check=True,
-                       env={**os.environ, 'SOURCE_DATE_EPOCH': str(epoch)})
+                       # The constraint pins the build backend, whose version is written into the wheel.
+                       # pip splits this variable at spaces, so it gets a URL and not a path.
+                       env={**os.environ, 'SOURCE_DATE_EPOCH': str(epoch), 'PIP_CONSTRAINT': BUILD_TOOLS_LOCK.as_uri()})
         wheel = next(wheels.glob('*.whl'))
         runtime_provenance = {}
         package_licenses = {}
@@ -373,7 +385,7 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
             destination.write_text(packaged)
             skill_provenance.append({'canonicalName': skill.name, 'packagedName': SKILL_SUBSTITUTIONS[skill.name],
                 'canonicalSha256': skill.sha256, 'packagedSha256': hashlib.sha256(packaged.encode()).hexdigest()})
-        for plugin_only in PLUGIN_ONLY_SKILLS:
+        for plugin_only in PLUGIN_ONLY_SKILLS + ((HARNESS_SKILL,) if include_harness else ()):
             shutil.copytree(ROOT / 'integrations/agent-braid/plugin' / plugin_only, plugin / 'skills' / plugin_only)
         if include_workflows:
             # Pre-adoption guard: Claude-only component, opt-in, never a releasable identity.
@@ -429,10 +441,12 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         shutil.copyfile(ROOT / 'integrations/agent-braid/plugin/icon.svg', plugin / 'assets/icon.svg')
         _json(plugin / 'provenance.json', {'schema': 'agent-braid-plugin-provenance/v1', 'version': VERSION,
             'sourceCommit': candidate, 'sourceDirty': dirty, 'wheelSha256': file_hash(wheel),
-            'dependencyLockSha256': file_hash(ROOT / 'requirements-native-plugin.txt'), 'runtimes': runtime_provenance,
+            'dependencyLockSha256': file_hash(ROOT / 'requirements-native-plugin.txt'),
+            'buildToolsLockSha256': file_hash(BUILD_TOOLS_LOCK), 'runtimes': runtime_provenance,
             'dependencies': package_licenses, 'canonicalSkills': bundle.inventory(),
             'skillNaming': {'policy': 'SPEC-054', 'substitutions': SKILL_SUBSTITUTIONS, 'skills': skill_provenance},
             **({'hosts': ['codex', 'claude', 'opencode']} if include_opencode else {}),
+            **({'experimentalSkills': [HARNESS_SKILL]} if include_harness else {}),
             'limits': ['Engineering package; no native conformance, publisher authentication or official approval implied']})
         if include_workflows:
             provenance_path = plugin / 'provenance.json'
@@ -448,7 +462,7 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         paths = subprocess.check_output(['git', 'ls-files', '--cached', '-z'], cwd=ROOT).split(b'\0')
         write_source_archive(sources / f'agent-braid-{VERSION}-source.tar.gz', ROOT,
                              [os.fsdecode(raw) for raw in paths if raw], epoch)
-        check_package_names(staging, opencode=include_opencode)
+        check_package_names(staging, opencode=include_opencode, harness=include_harness)
         provenance_path = plugin / 'provenance.json'
         provenance = json.loads(provenance_path.read_text())
         source_archive = sources / f'agent-braid-{VERSION}-source.tar.gz'
@@ -471,7 +485,8 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
                                          *([Path(sys.prefix).resolve()] if sys.prefix != sys.base_prefix else [])))
         staging.rename(output)
     return {'status': 'built', 'marketplace': str(output), 'plugin': str(output / 'plugins/agent-braid'),
-            'version': VERSION, 'platforms': selected, 'sourceDirty': dirty,
+            'version': VERSION, 'sourceCommit': candidate, 'platforms': selected, 'sourceDirty': dirty,
+            'treeSha256': tree_digest(output),
             'lightningPromotionWarnings': promotion_warnings}
 
 
@@ -483,9 +498,12 @@ def main():
     parser.add_argument('--allow-dirty', action='store_true', help='explicit engineering artifact; never a releasable source identity')
     parser.add_argument('--include-workflows', action='store_true',
                         help='explicit opt-in: add the Claude-only workflow directory; the artifact is engineering-only')
+    parser.add_argument('--include-harness', action='store_true',
+                        help='explicit opt-in: add the experimental harness skill, which no default build carries')
     args = parser.parse_args()
     print(json.dumps(assemble(args.output, args.cache, platforms=args.platform, allow_dirty=args.allow_dirty,
-                              include_workflows=args.include_workflows), indent=2))
+                              include_workflows=args.include_workflows,
+                              include_harness=args.include_harness), indent=2))
 
 
 if __name__ == '__main__':

@@ -200,7 +200,8 @@ class CommandScopeTests(unittest.TestCase):
         self.assertEqual(self._importers("ownership", "ownership_cli"), {"cli.py", "ownership_cli.py"})
 
     def test_the_overlap_rule_is_shared_not_copied(self):
-        self.assertEqual(self._importers("path_overlap"), {"ownership.py", "runtime_scheduler.py"})
+        self.assertEqual(self._importers("path_overlap"),
+                         {"footprint_overlap.py", "ownership.py", "runtime_scheduler.py"})
 
 
 class ExecutionAuthorizationTests(unittest.TestCase):

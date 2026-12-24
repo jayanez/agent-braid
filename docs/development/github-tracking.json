@@ -43,7 +43,9 @@
     "HAR.4 — Harness evaluation platform": "Closed 2026-12-23 with its actual scope (delegated tracking closure, not approval). Implemented offline, nothing promoted, activated or human-reviewed: SPEC-082 12 tasks closed, 4 moved to Deferred and not done (T008, T012, T013, T016); SPEC-083 7 tasks closed, 3 moved to Deferred and not done (T008, T009, T010); SPEC-092 12 tasks closed, 0 moved. SPEC-082 and SPEC-083 are moved to Deferred with their open tasks; only their ticked tasks count as implemented. SPEC-085 (12 tasks closed) and SPEC-086 (18 tasks closed) are also moved to Deferred, with their parents open, and are not in the list of implemented specs: their evidence check failed (SPEC-085 procedure_003, one clause; SPEC-086 procedure_004, and no complete record for procedures 008 and 009). For SPEC-084: reviewed spec, ADR 0045 accepted, one passed gate (runtime and pinning). Not delivered: Harbor containers with a macOS shadow. No Harbor job, adapter, ATIF ingestion, negative control, shadow run, agreement result or report exists; the substrate is blocked by provider terms, two gates were never run, and the work is parked in Deferred.",
     "M4.9 — AI tooling integration for Pi and ThinkRail": "Agent Braid plugin for Pi and JetBrains ThinkRail through a Pi package: skills, MCP entry, installer profile, build target and diagnosis, after an observation of real installs (SPEC-081).",
     "Host parity": "One host registry for Claude Code, Codex and OpenCode, then host-parity work that registers through it, such as Codex as a Braid Lightning host (SPEC-088) and the analyze-work validity measurement (SPEC-089).",
-    "Switchboard — single-host pilot": "Local OpenCode question pilot, conditional on native verification and operator comparison."
+    "Switchboard — single-host pilot": "Local OpenCode question pilot, conditional on native verification and operator comparison.",
+    "PILOT — Team pilot": "Installable Claude Code pilot for a small team, published as a pre-release alpha when the pilot gate in docs/development/plans/beta-owner-delegation-20261224.md holds.",
+    "BETA — Operational beta": "First operational beta on Claude Code, Codex and OpenCode, published only if decision 14 in docs/development/plans/beta-owner-delegation-20261224.md holds."
   },
   "closed_milestones": [
     "M0 — Operational foundations",
@@ -436,6 +438,10 @@
     "093-switchboard-pilot": {
       "milestone": "Switchboard — single-host pilot",
       "state": "open"
+    },
+    "094-companion-notices": {
+      "milestone": "PILOT — Team pilot",
+      "state": "open"
     }
   },
   "task_state_overrides": {
@@ -692,7 +698,9 @@
     "HAR.4 — Harness evaluation platform": 37,
     "M4.9 — AI tooling integration for Pi and ThinkRail": 38,
     "Host parity": 39,
-    "BL.6 — Lightning evaluation gates": 40
+    "BL.6 — Lightning evaluation gates": 40,
+    "PILOT — Team pilot": 41,
+    "BETA — Operational beta": 42
   },
   "task_cancellations": {
     "SPEC-078/T007": {

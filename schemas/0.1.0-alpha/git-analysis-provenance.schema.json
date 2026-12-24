@@ -20,7 +20,22 @@
           "resolvedSource": {"type": "string", "minLength": 1},
           "snapshot": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
           "changes": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["status", "path"], "properties": {"status": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1}}}},
-          "uncertainPaths": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+          "uncertainPaths": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+          "mergeBase": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+          "baseTextualMerge": {"type": "object", "additionalProperties": false, "required": ["status"], "properties": {"status": {"enum": ["clean", "conflict", "unavailable"]}, "reason": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}}}
+        }
+      }
+    },
+    "textualMerge": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["left", "right", "status"],
+        "properties": {
+          "left": {"type": "string", "minLength": 1},
+          "right": {"type": "string", "minLength": 1},
+          "status": {"enum": ["clean", "conflict", "unavailable"]},
+          "reason": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,63}$"}
         }
       }
     },
