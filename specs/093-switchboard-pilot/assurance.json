@@ -67,7 +67,7 @@
       "docs/adr/0047-harness-otel-genai-output-and-export.md": "3ba1466dd599397f6d6e57069cf5ad0f22b8c90af99497b8d1ed94b01d965715",
       "docs/adr/0048-vendored-acorn-cell-parser.md": "d38d0cf8e89f0d24ab531d2529b0d30f972bd79467d67f23b9278c0484a9e517",
       "docs/adr/0049-harness-read-surface-additive-forms.md": "c03fb3ecb58ab20833140c168a6c984cd33b64b79a163ac61349e740bca3f1f8",
-      "docs/adr/0050-companion-notices.md": "b897f99987ae196c86a7e1ff8e3a8b460019f8906cf20ede171600b6249d3314",
+      "docs/adr/0050-companion-notices.md": "a4671db4a6f7ce7411dc36959e5fcae78c66266fc7e56fc807f00d0f48a77122",
       "docs/adr/0051-inbox-observer.md": "1883f545b28003fae8c02402b020562441535f23b0da616d3ef6c138daa8086c",
       "docs/adr/README.md": "f9286d545feeba08502730b604c647ca749d1baf03e8caec4c4c0cdffabd5cf6",
       "docs/architecture/AGENT_INTERACTION_METADATA.md": "0118d7f16c390fc4c1ff027b503a4eaba8a747edf3f6d7b088559f8870e27780",

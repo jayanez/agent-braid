@@ -10,9 +10,8 @@ Models, as the tech lead agent's instruction for this record states them:
 - Independent review ("the review" below): an agent that wrote none of the reviewed documents. The owner's
   assignment and the task that asks for this record require a Claude Fable agent for it. The agent that
   wrote this file did not observe that session; it received the review from the tech lead agent.
-  The model id of the reviewing agent, as recorded when it was started, is not known to the agents that
-  wrote and corrected this file, so this record does not name it. Open point: the tech lead agent adds
-  that id here, or states that it was not recorded.
+  The tech lead agent started it with Claude Fable 5.2 (`claude-fable-5-2`); see entry A4 of the
+  [SPEC-094 record](../../094-companion-notices/evidence/delegated-decisions-20261224.md#entries-of-the-tech-lead-agent).
 - Transcription of the review into this record and the corrections in the documents: a Claude Fable 5.2
   agent that did not draft, review or correct the documents before.
 
@@ -127,8 +126,8 @@ The link is therefore placed in the SPEC-093 task list and not in its specificat
 
 Added on 2026-12-24 by a Claude Fable 5.2 agent that neither drafted nor reviewed the documents, on the
 instruction of the tech lead agent, after a second independent agent reviewed the corrected documents.
-They are corrections by a model agent, not decisions of the owner, and the tech lead agent has not yet
-adopted them item by item. The full list, C1 to C8, is in the
+They are corrections by a model agent, not decisions of the owner. The tech lead agent adopted them on
+2026-12-24 (entries A1 to A4 of the same record). The full list, C1 to C8, is in the
 [SPEC-094 record](../../094-companion-notices/evidence/delegated-decisions-20261224.md#corrections-after-the-second-independent-review).
 These concern the inbox:
 

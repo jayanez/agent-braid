@@ -10,8 +10,7 @@ Models, as the tech lead agent's instruction for this record states them:
 - Independent review ("the review" below): an agent that wrote none of the reviewed documents. The owner's
   assignment and the task that asks for this record require a Claude Fable agent for it. The agent that
   wrote this file did not observe that session; it received the review from the tech lead agent.
-  The tech lead agent started it with the model Claude Fable 5.2, and the session records name
-  `claude-fable-5-2`.
+  The tech lead agent started it with Claude Fable 5.2 (`claude-fable-5-2`); see A4 below.
 - Transcription of the review into this record and the corrections in the documents: a Claude Fable 5.2
   agent that did not draft, review or correct the documents before.
 
@@ -228,7 +227,7 @@ OQ-7 is not raised: the record line was adopted.
 
 Added on 2026-12-24 by a Claude Fable 5.2 agent that neither drafted nor reviewed the documents, on the
 instruction of the tech lead agent. A second independent agent reviewed the corrected documents and
-returned eight findings; the instruction calls it an independent reviewer and does not state its model.
+returned eight findings; the instruction calls it an independent reviewer and does not state its model (named in A4 below).
 The corrections C1 to C8 answer them. They are corrections by a model agent, not decisions of the owner,
 and the tech lead agent adopted them in the entries A1 to A4 that follow them.
 
@@ -280,9 +279,8 @@ and the tech lead agent adopted them in the entries A1 to A4 that follow them.
   table. One wording is now used in the amendment and in ADR 0051; it is given in the SPEC-061 record.
 - **C5, the model of the reviewing agent.** T001 and T089 ask for a record that names both models. The
   "Models" paragraph names the deciding model and the drafting model and does not name the model of the
-  independent reviewer, because the agents that wrote this file do not know it. The point is open; the
-  tech lead agent adds the model id as recorded when the reviewing agent was started, or states that it
-  was not recorded. The two tasks carry a dated note about it.
+  independent reviewer, because the agents that wrote this file do not know it. Closed by A4
+  below. The two tasks carry a dated note about it.
 - **C6, the JSON receipt and the status line of the protocol.** Item 16 ends "T002's JSON receipt is
   written from the Markdown one with no change of content". That sentence is not applied: by the decision
   on F9 above no JSON copy is written. The [probe protocol](../probe-protocol.md) still says "Not run" in
@@ -317,7 +315,7 @@ Fable 5.2) checked the corrections above. It adopts C2 to C8 as written, and C1 
   a reading and not the owner's words. How to undo: the owner says so, and all work stops.
 - **A2, readings I-14 and I-15.** The third agent wrote none of the texts. I-14: **confirmed.** An
   explicit and tested limit exists for every background handler, and its cost is stated. I-15:
-  **confirmed with three changes**, applied in the specification: this entry states the decision to run the
+  **confirmed with three changes**, applied in the specification: entry A3 states the decision to run the
   probe, the release channel is added to the conditions that were not kept, and the list of observations
   in the conservative option is completed. T006 no longer waits for them.
 - **A3, the decision to run the probe, recorded after the fact.** The tech lead agent decided on
