@@ -1,8 +1,8 @@
 {
-  "analysisId": "sha256:44aac5d61663008663bb66b07190cce628c9897fb854f9bbf63cc0f5934d90b2",
+  "analysisId": "sha256:d32d235eb829722338713ae60692458c28e816d9eaa2c2a306b52c8dfc862e88",
   "analyzer": {
     "name": "agent-braid",
-    "ruleSet": "exact-resource-footprints-v1",
+    "ruleSet": "path-overlap-footprints-v2",
     "version": "0.1.0-alpha"
   },
   "executionAuthorization": false,
@@ -20,18 +20,18 @@
           "complete"
         ],
         "method": "exact-resource-footprint",
-        "ruleSet": "exact-resource-footprints-v1"
+        "ruleSet": "path-overlap-footprints-v2"
       },
       "left": "edit-readme",
       "reasons": [
-        "Complete exact-resource footprints are disjoint."
+        "Complete path-aware footprints are disjoint."
       ],
       "right": "edit-roadmap",
       "sharedResources": []
     }
   ],
   "limits": [
-    "Resource identity is exact-string equality; aliases and semantic dependencies are not inferred.",
+    "Resource paths are compared as text: equal paths and a path inside another overlap; symbolic links, other aliases and semantic dependencies are not inferred.",
     "A candidate establishes no concurrent-execution refinement, authorization, or task correctness.",
     "The analyzer does not execute agents, tools, Git operations, or external effects."
   ],

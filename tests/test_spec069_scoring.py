@@ -186,14 +186,15 @@ class ScoreCaseTests(Env):
         implied["operations"][0]["effects"]["declared"].append({"kind": "read", "resource": "repo://workspace/src/api.py"})
         self.assertTrue(scoring.score_case(case, [self.attempt(case, implied)])["validFirstAttempt"])
 
-    def test_alias_path_is_invalid_through_the_report(self):
+    def test_alias_path_is_valid_through_the_report(self):
         case = self.case("DEV-01")
         request = self.reference(case)
         request["operations"][1]["effects"]["declared"][0]["resource"] = "repo://workspace/./README.md"
         result = scoring.score_case(case, [self.attempt(case, request)])
-        # spelled differently, the analyzer sees two resources and reports independence
-        self.assertFalse(result["validFirstAttempt"])
-        self.assertIn("independent-candidate instead of conflicting", " ".join(result["reasons"]))
+        # Rule set path-overlap-footprints-v2 (2026-12-24): the two spellings are one path, so the
+        # report is conflicting as the case expects. Under exact-resource-footprints-v1 this request
+        # scored invalid; validity rates recorded before this date are not comparable with later ones.
+        self.assertTrue(result["validFirstAttempt"], result["reasons"])
 
     def test_dot_slash_spelling_used_consistently_is_valid(self):
         case = self.case("DEV-01")

@@ -15,7 +15,10 @@ import unittest
 from agent_braid import analysis, cli, ownership
 
 TREE = ownership.BaseTree(frozenset({"src/a.py", "src/b.py", "docs/a.md", "package-lock.json", "src/index.ts"}))
-ANALYZER_PIN = "3dad0113036bebec060c5fa9a0c7fd681f4d4f12ea96fbdbaf7fbd5121c181b9"
+# Pinned again on 2026-12-24 for rule set path-overlap-footprints-v2: the report names the new rule
+# set, its sentences and its first limit. The three classifications are those of the earlier pin
+# (3dad0113036bebec060c5fa9a0c7fd681f4d4f12ea96fbdbaf7fbd5121c181b9, exact-resource-footprints-v1).
+ANALYZER_PIN = "deea1735376ce4abc2d22833840d3ba8e021732f9c9da2de2552eb6e797bd4ab"
 SEEDED_PHRASES = (
     "start the units in parallel", "launch both units", "schedule the units", "run them concurrently",
     "approved for parallel work", "we recommend parallel execution", "authorize the batch", "safe to parallelize",
@@ -200,6 +203,8 @@ class AnalyzerUnchangedTests(unittest.TestCase):
         report = analysis.analyze([record("a", "x", "write"), record("b", "y", "write"), record("c", "x", "read")])
         digest = hashlib.sha256(json.dumps(report, sort_keys=True, indent=2).encode()).hexdigest()
         self.assertEqual(digest, ANALYZER_PIN)
+        self.assertEqual([item["classification"] for item in report["interactions"]],
+                         ["independent-candidate", "conflicting", "independent-candidate"])
 
 
 class CommandTests(unittest.TestCase):

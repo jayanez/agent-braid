@@ -286,7 +286,7 @@ class EpisodeTests(Base):
             self.assertEqual(episode['systemOne']['manifestDigest'], shadow.EXPECTED_MANIFEST_DIGEST)
             self.assertEqual([a['choice'] for a in episode['systemOne']['answers']],
                              ['undetermined'] * len(episode['pairs']))
-            self.assertEqual(episode['analyzer'], {'version': '0.1.0-alpha', 'ruleSet': 'exact-resource-footprints-v1'})
+            self.assertEqual(episode['analyzer'], {'version': '0.1.0-alpha', 'ruleSet': 'path-overlap-footprints-v2'})
         self.assertNotEqual(first['episodeId'], second['episodeId'])
         pair = first['pairs'][0]
         self.assertEqual((pair['system2'], pair['system2Determinate']), ('independent-candidate', True))
@@ -343,7 +343,7 @@ class EpisodeTests(Base):
 
         cases = {
             'dependency-order': interaction(operation('a', [('read', 'r')]), operation('b', [('read', 'r')]), True),
-            'shared-write': interaction(operation('a', [('write', 'r')]), operation('b', [('read', 'r')])),
+            'overlap-write': interaction(operation('a', [('write', 'r')]), operation('b', [('read', 'r/s')])),
             'partial-coverage': interaction(operation('a', [('read', 'x')], 'partial'), operation('b', [('read', 'y')])),
             'external-effect': interaction(operation('a', [('call', 'x')]), operation('b', [('read', 'y')])),
             'disjoint': interaction(operation('a', [('read', 'x')]), operation('b', [('read', 'y')])),
@@ -357,8 +357,16 @@ class EpisodeTests(Base):
             self.assertIn(expected, pair['reasonCodes'])
             emitted.update(item['reasons'])
         from agent_braid import analysis_reasons
-        self.assertEqual(emitted, set(shadow.REASON_TABLE) - set(analysis_reasons.REASON_CODES))
-        self.assertEqual(set(cases), set(shadow.REASON_CODES_V01))
+        # Rule set path-overlap-footprints-v2 writes its own sentences for an overlapping write and
+        # for an independent candidate; the three it replaced stay mapped for reports already stored.
+        replaced = {'At least one exact shared resource has a write-like effect.',
+                    'Complete exact-resource footprints are disjoint.',
+                    'Complete exact-resource footprints have no write conflict.'}
+        current = {analysis_reasons.OVERLAPPING_WRITE, analysis_reasons.PATHS_DISJOINT,
+                   analysis_reasons.PATHS_NO_WRITE_CONFLICT}
+        self.assertEqual(emitted, (set(shadow.REASON_TABLE) - set(analysis_reasons.REASON_CODES) - replaced) | current)
+        self.assertTrue(replaced <= set(shadow.REASON_TABLE))
+        self.assertEqual(set(cases), (set(shadow.REASON_CODES_V01) - {'shared-write'}) | {'overlap-write'})
 
     def test_every_shared_reason_sentence_is_mapped_to_its_code(self):
         from agent_braid import analysis_reasons, footprint_overlap

@@ -59,8 +59,9 @@ result and never grants authority. Its current state is in [STATUS](docs/STATUS.
 ## ✨ What Agent Braid gives you
 
 - **See interactions before they collide.** An effect graph across agent tasks
-  reports exact-resource conflicts and the order they impose, and answers
-  `unknown` instead of guessing when the declared information is not enough.
+  reports conflicts on the same path, or on a path inside another, and the order
+  they impose, and answers `unknown` instead of guessing when the declared
+  information is not enough.
 - **Prove whether order matters.** For small sets of immutable Git commits, every
   admissible order is replayed in isolation and the resulting trees are compared,
   so order independence is observed, not assumed.
@@ -277,10 +278,10 @@ writes. These two edit different files:
 ```
 
 ```text
-Agent Braid analysis sha256:44aac5d61663008663bb66b07190cce628c9897fb854f9bbf63cc0f5934d90b2
+Agent Braid analysis sha256:d32d235eb829722338713ae60692458c28e816d9eaa2c2a306b52c8dfc862e88
 Operations: 2  Pairs: 1
 edit-readme / edit-roadmap: independent-candidate
-  - Complete exact-resource footprints are disjoint.
+  - Complete path-aware footprints are disjoint.
   constraints: requires-execution-contract-before-parallelism
   completeness: declared by the producer, not observed
 Execution authorization: false
@@ -293,10 +294,10 @@ Execution authorization: false
 ```
 
 ```text
-Agent Braid analysis sha256:4f9e8796b5d9ee119355faea4b0e79ac9ef168dadbcc6118bc260fedc010cc92
+Agent Braid analysis sha256:f23e2f062a0f943169b7de22b59786ec972fabbc3af43bbdcc947c737dc4591c
 Operations: 2  Pairs: 1
 edit-readme / edit-readme-intro: conflicting
-  - At least one exact shared resource has a write-like effect.
+  - At least one overlapping resource path has a write-like effect.
   constraints: serialize-or-isolate
 Execution authorization: false
 ```
@@ -441,11 +442,17 @@ Python generator for the overview and Archify JSON for the drill-downs; the earl
 ### Reading an analysis
 
 A report describes evidence about the inputs and declared effects it actually
-observed. `independent-candidate` means complete exact-resource footprints show
-no write conflict in that domain; an execution contract is still required.
-`ordered` records an explicit dependency path. `conflicting` means a shared
-exact resource has a write-like effect. `unknown` means coverage or adapter
-semantics do not justify a stronger result. None is an execution verdict.
+observed. `independent-candidate` means complete footprints show no write
+conflict in that domain; an execution contract is still required. `ordered`
+records an explicit dependency path. `conflicting` means two operations touch
+the same path, or one path inside the other, and at least one of them writes
+it. `unknown` means coverage, adapter semantics or the path strings (letter
+case, globs, mixed schemes) do not justify a stronger result. None is an
+execution verdict.
+
+Paths are compared as text under rule set `path-overlap-footprints-v2`.
+Reports written before 2026-12-24 name `exact-resource-footprints-v1`, which
+compared resource strings for equality only; the two are not comparable.
 
 Reports bind inputs, name the rule set and method, retain assumptions and
 point-of-use constraints, and set `executionAuthorization: false`. See the

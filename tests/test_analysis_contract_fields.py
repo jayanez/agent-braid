@@ -38,7 +38,7 @@ class ReportSchemaTests(unittest.TestCase):
 
     def test_a_report_of_the_current_analyzer_is_still_valid(self):
         self.validator.validate(self.report)
-        self.assertEqual(self.report["analyzer"]["ruleSet"], analysis_reasons.RULE_SET_EXACT)
+        self.assertEqual(self.report["analyzer"]["ruleSet"], analysis_reasons.RULE_SET_PATHS)
 
     def test_both_rule_set_names_are_accepted_and_no_other(self):
         schema = self.validator.schema
