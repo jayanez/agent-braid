@@ -419,6 +419,38 @@
         }
       ],
       "text": "Offer a POSIX curl entrypoint that uses native user-scoped plugin managers, requires no Python or sudo, and never starts a provider session."
+    },
+    {
+      "id": "REQ-014",
+      "scenarios": [
+        {
+          "given": "A supported platform, a Git repository with linked worktrees, and a registry that is absent or holds other workspaces, consents or an execution-enabled workspace",
+          "id": "SC-014",
+          "obtained_evidence": [],
+          "planned_evidence": "specs/046-native-ai-plugins/evidence/procedure_014.json",
+          "test_file": "tests/test_plugin_register.py",
+          "test_name": "RegisterTests.test_registers_the_repository_and_its_worktrees_after_one_question",
+          "then": "the main checkout and its existing worktrees are registered in one transaction for analysis only; consents, grants, execution settings and every other row are unchanged; the registry has no new key and the published 0.1.0-alpha.9 reader loads it; repeating the command writes nothing; any answer but yes writes nothing; the home directory or one above it, the file-system root, temporary directories and a repository inside another one are refused with a reason; an unsupported platform is named before anything is written",
+          "when": "the user runs plugin register, reads the list and answers its one question, or uses the explicit non-interactive option"
+        }
+      ],
+      "text": "Register the current repository and its existing worktrees with one command that shows exactly what it registers and asks once. Keep authority, consents and the registry format; refuse surprising roots and unsupported platforms with a reason."
+    },
+    {
+      "id": "REQ-015",
+      "scenarios": [
+        {
+          "given": "A user with registry, results, telemetry, viewer and companion data, and possibly laboratory stores, grants, links or foreign files beside them",
+          "id": "SC-015",
+          "obtained_evidence": [],
+          "planned_evidence": "specs/046-native-ai-plugins/evidence/procedure_015.json",
+          "test_file": "tests/test_plugin_delete_data.py",
+          "test_name": "DeleteDataTests.test_deletes_everything_after_one_question_and_nothing_else",
+          "then": "every product directory that is deleted and everything found that is kept is listed first; only the listed files are deleted; a symbolic link, another owner, an unknown name, a store in use or a change after the list refuses before the first deletion; laboratory stores go only when named; grants, companion settings, repositories and host files stay; the commands that remove the plugin are printed",
+          "when": "the user runs plugin delete-data, as a dry run or with one confirmation"
+        }
+      ],
+      "text": "List and, after one confirmation, delete every directory that Agent Braid keeps for the user, and nothing else."
     }
   ],
   "scientific_limits": "Engineering only. No new effect domain, grant issuance, provider launch, scientific claim, registered 108-slot amendment, historical acceptance or milestone closure. Official approval and public release remain separate founder/provider decisions.",

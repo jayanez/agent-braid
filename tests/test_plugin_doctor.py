@@ -73,6 +73,20 @@ class PluginDoctorTests(unittest.TestCase):
         preview = json.loads(self.shell(report['problems'][0]['next'], cwd=self.repo))
         self.assertEqual([row['sourceRoot'] for row in preview['registry']['workspaces']], [str(self.repo)])
         self.assertFalse(self.home.exists())
+        self.assertIn('plugin register', report['problems'][0]['summary'])
+
+    def test_the_two_statuses_that_stop_every_call_are_explained(self):
+        help_text = self.doctor()['statusHelp']
+        self.assertEqual(set(help_text), {'registry-unusable', 'reconnect-required'})
+        self.assertIn('Reconnect', help_text['reconnect-required'])
+        self.home.mkdir(mode=0o700)
+        (self.home / 'registry.json').write_text('{')
+        (self.home / 'registry.json').chmod(0o600)
+        report = self.doctor(code=1)
+        self.assertEqual((report['status'], report['statusHelp']), ('registry-unusable', help_text))
+        skill = (ROOT / 'integrations/agent-braid/plugin/setup/SKILL.md').read_text()
+        for status in help_text:
+            self.assertIn(f'`{status}`', skill)
 
     def test_missing_or_broken_git_fails_and_setup_names_it(self):
         self.install()

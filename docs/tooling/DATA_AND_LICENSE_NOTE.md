@@ -116,8 +116,9 @@ What the existing commands leave behind (observed):
 | `telemetry purge` | the counters | an empty database file, and exported copies |
 | `system-one purge` | the day files, the salt and the directory | exported copies |
 
-The commands are run with the `launch` file of the installed plugin. One command that deletes everything is planned for the
-next alpha.
+The commands are run with the `launch` file of the installed plugin. The source after alpha.9 has one command that lists
+everything, asks once and deletes it: `plugin delete-data` ([details](NATIVE_PLUGINS.md#delete-all-local-data)). It is not in
+a published version yet.
 
 ## 6. Licence in plain words
 

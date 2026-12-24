@@ -78,6 +78,14 @@ Offer a POSIX curl entrypoint that uses native user-scoped plugin managers, requ
 
 Run focused plugin tests and the applicable installed/native procedure. Capture command, candidate/artifact hashes, environment, expected and actual outcome, negative controls and limits. Missing native/Linux/approval evidence remains pending.
 
+## procedure_014
+
+Run `python -m unittest tests.test_plugin_register tests.test_plugin_doctor` from a clone whose history has the published `0.1.0-alpha.9` tag, so that its registry reader is not skipped. Planned native part: with a build that has the command, run it in a repository with worktrees under an isolated home, reconnect the host and read `plugin-status`.
+
+## procedure_015
+
+Run `python -m unittest tests.test_plugin_delete_data`. Planned native part: under an isolated home, fill the stores with an installed build, run the dry run and the deletion, and list what is left. Never on a real installation without its user's explicit decision.
+
 ## Required controls
 
 Preview without writes; digest drift; symlink and ownership refusal; malformed/oversize registry; duplicate worktrees; cancelled/bounded discovery; two workspace isolation; corrupt artifact/chunk and unknown workspace refusal; read-only default; concurrent setup; relocated/offline runtime; native install/update/remove; unrelated settings; installer missing hosts/noninteractive/repeat install. Run quick after increments and PR on a stable candidate.
@@ -100,6 +108,8 @@ Preview without writes; digest drift; symlink and ownership refusal; malformed/o
 | 011 | plugin-submissions/README.md OpenAI route; privacy/listing/reviewer material | Documentary preparation obtained; eligibility/contact/submission/approval pending T014. |
 | 012 | same shared material and Anthropic limits; candidate largest-file inventory | Documentary preparation obtained; binary/size exception/account/submission/approval pending T015. |
 | 013 | test_plugin_installer.py; real native commands in isolated profiles | Host preflight, no-provider behavior, repeat install, explicit ref ordering and dry-run obtained. |
+| 014 | test_plugin_register.py; alpha.9 registry module loaded from its published bytes | Focused controls pass; native journey with a build remains. |
+| 015 | test_plugin_delete_data.py; link, foreign-file, busy, changed and partial-failure controls | Focused controls pass in a temporary home; native journey with a build remains. |
 
 Raw private transcripts are hash-bound in the public sanitized observation
 records. Engineering failures were not hidden: the first archive extraction

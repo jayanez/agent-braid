@@ -66,15 +66,19 @@ class GitMissing(RegistryError):
         super().__init__('Git was not found on PATH or does not run; install Git, then run the same command again')
 
 
+def default_home() -> Path:
+    if sys.platform == 'darwin':
+        return Path.home() / 'Library/Application Support/AgentBraid'
+    return Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share'))) / 'agent-braid'
+
+
 def home_path(value: Path | None = None) -> Path:
     if value is not None:
         return Path(value).expanduser().absolute()
     configured = os.environ.get('AGENT_BRAID_HOME')
     if configured:
         return Path(configured).expanduser().absolute()
-    if sys.platform == 'darwin':
-        return Path.home() / 'Library/Application Support/AgentBraid'
-    return Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share'))) / 'agent-braid'
+    return default_home()
 
 
 def _safe(path: Path, *, directory: bool | None = None) -> Path:
@@ -460,7 +464,9 @@ def _existing_root(path, index: int) -> str:
 
 def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bool | None = None,
                grant_store: Path | None = None, worktree_roots=(), telemetry: str | None = None,
-               system_one: str | None = None, prune_stale: bool = False, lightning: str | None = None) -> dict:
+               system_one: str | None = None, prune_stale: bool = False, lightning: str | None = None,
+               add_worktree_roots=()) -> dict:
+    """Preview one change. `worktree_roots` replaces the list of a workspace; `add_worktree_roots` only adds to it."""
     selected = home_path(home)
     before, found = _read(selected, migrate=True)  # tolerant, so a registry with stale roots can be repaired
     value = found['value']
@@ -506,10 +512,14 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
             row.update(runtimeEnabled=runtime, grantStore=str(grant_store) if grant_store else None)
         if worktree_roots:
             row['worktreeRoots'] = [_existing_root(p, index) for index, p in enumerate(worktree_roots)]
+        row['worktreeRoots'] = row['worktreeRoots'] + [_existing_root(p, index) for index, p in enumerate(add_worktree_roots)]
         _workspace(row, selected)
         rows[identifier] = row
     value['workspaces'] = sorted(rows.values(), key=lambda x: x['workspaceId'])
-    _decode(_bytes(value), selected)
+    after = _bytes(value)
+    if len(after) > MAX_BYTES:  # no reader would accept it
+        raise RegistryError('Registry would exceed its 256 KiB limit; remove workspaces or --prune-stale first')
+    _decode(after, selected)
     effects = ['Replace only the private workspace registry',
                'Create missing private result directories; never delete source/results']
     if before is not None and not migrated and before != _bytes(value):
@@ -621,6 +631,107 @@ def apply(home: Path | None, preview: dict, digest: str) -> dict:
                 directory.rmdir()
             raise
     return {'status': 'configured', 'workspaces': value['workspaces'], 'reconnectRequired': preview['reconnectRequired']}
+
+
+def _checkout(path: Path) -> tuple[Path, Path] | None:
+    """The top level of the checkout that holds `path` and the Git directory its worktrees share, or None."""
+    root = _repository(path)
+    if root is None:
+        return None
+    try:
+        result = _git('-C', str(root), 'rev-parse', '--git-common-dir')
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode:
+        return None
+    return root, (root / os.fsdecode(result.stdout).rstrip('\n')).resolve()
+
+
+def _worktrees(root: Path) -> list[Path]:
+    """The worktrees that Git lists for a repository, main one first. Entries are not checked here."""
+    for arguments, separator in ((['-z'], b'\0'), ([], b'\n')):  # Git before 2.36 has no -z
+        try:
+            result = _git('-C', str(root), 'worktree', 'list', '--porcelain', *arguments, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            break
+        if not result.returncode:
+            return [Path(os.fsdecode(line.removeprefix(b'worktree '))) for line in result.stdout.split(separator)
+                    if line.startswith(b'worktree ')]
+    raise RegistryError('Git cannot list the worktrees of this repository')
+
+
+def surprising_root(root: Path, home: Path) -> str | None:
+    """Why a one-step registration refuses this directory, or None. The preview of `setup` still accepts it."""
+    user = Path.home().resolve()
+    if root == Path(root.anchor):
+        return 'it is the root of the file system'
+    if user.is_relative_to(root):
+        return 'it is your home directory or a directory above it'
+    if root.is_relative_to(home) or home.is_relative_to(root):
+        return 'it overlaps the private Agent Braid directory'
+    if not str(root).isprintable():
+        return 'its path has characters that cannot be shown'
+    # A home that is itself temporary (an isolated trial) does not make everything below it temporary.
+    temporary = ['/tmp', '/var/tmp', '/dev/shm', '/run', '/var/folders', os.environ.get('TMPDIR', '')]
+    for path in (Path(item).resolve() for item in temporary if item.startswith('/')):
+        if root.is_relative_to(path) and not user.is_relative_to(path):
+            return 'it is in a temporary directory, which the system can empty'
+    return None
+
+
+def _nested(root: Path, common: Path) -> str | None:
+    """The reason when `root` lies inside the checkout of another repository, for example as a submodule."""
+    outer = _checkout(root.parent)
+    # Dotfiles kept in a repository at the home directory do not make every project below it nested.
+    if outer is None or outer[1] == common or outer[0] == Path.home().resolve():
+        return None
+    return f'it is inside another Git repository, {outer[0]}'
+
+
+def plan_registration(home: Path | None, directory: Path) -> dict:
+    """Preview the registration of the repository that holds `directory`, with its worktrees, for analysis only.
+
+    The workspace is the main checkout. Worktrees are only added, never removed, and a workspace with execution
+    enabled gains none. `preview` is an ordinary setup preview for `apply`; nothing is written here.
+    """
+    selected = home_path(home)
+    found = _read(selected)[1]
+    rows = {row['sourceRoot']: row for row in found['value']['workspaces']}
+    here = _checkout(Path(directory).expanduser().resolve())
+    if here is None:
+        raise RegistryError(f'Not inside a Git repository with a working tree: {directory}')
+    current, common = here
+    listed = list(dict.fromkeys(_worktrees(current)))
+    usable = [path for path in listed if _checkout(path) == (path, common)]
+    # A bare repository, or one with a separate Git directory, has no main checkout in Git's list.
+    source = next((path for path in listed if path in usable and (path == listed[0] or str(path) in rows)), current)
+    reason = surprising_root(source, selected) or _nested(source, common)
+    if reason:
+        raise RegistryError(f'{source} was not registered: {reason}. If you do want it, preview it with '
+                            'plugin setup --source-root and apply the digest')
+    known = rows.get(str(source))
+    declared = found['declared'][known['workspaceId']] if known else []
+    added, skipped = [], []
+    for path in sorted(listed, key=lambda item: item != current):  # the one in use comes first under the limit
+        if path == source or str(path) in declared:
+            continue
+        if path not in usable:
+            reason = 'it is missing, bare or not a checkout of this repository at its canonical path'
+        elif known and known['runtimeEnabled']:
+            reason = 'execution is enabled for this repository, so change it with plugin setup --worktree-root'
+        elif len(declared) + len(added) >= MAX_WORKSPACES:
+            reason = f'a repository holds at most {MAX_WORKSPACES} worktrees; plugin setup --prune-stale removes deleted ones'
+        else:
+            reason = surprising_root(path, selected) or _nested(path, common)
+        if reason:
+            skipped.append({'path': str(path).encode(errors='backslashreplace').decode(), 'reason': reason})
+        else:
+            added.append(str(path))
+    preview = plan_setup(selected, [source], add_worktree_roots=added)
+    row = next(row for row in preview['registry']['workspaces'] if row['sourceRoot'] == str(source))
+    return {'sourceRoot': str(source), 'workspaceId': row['workspaceId'], 'added': added, 'kept': len(declared),
+            'skipped': skipped, 'registered': known is not None,
+            'complete': not preview['reconnectRequired'] and Path(row['resultRoot']).is_dir(), 'preview': preview}
 
 
 def discover(home: Path | None, search_roots=(), *, current: Path | None = None,
