@@ -18,7 +18,7 @@ stores are local and are not in the repository.
   recorded was not established for this record.
 - **No measured outcome.** `python -m scripts.spec066_go_packet` gives the verdict
   `no-evidence`: 19 retained live episodes, 139 `unknown` pairs, 56 of them answered
-  `likely-independent` (40.3%), 0 joined outcomes. The false-independence bound is
+  `likely-independent` (40.3%), 0 joined live outcomes. The false-independence bound is
   uninformative. The 56 pairs come from 4 analyses of one day, 2026-12-03.
 - **The automatic rollback had no input.** It acts only on joined live outcomes, and there
   were none.
@@ -35,14 +35,16 @@ The answer quotes the option the owner selected.
 | 1 | SPEC-066 T406: review of the DP-1 `advise` go | "Volver a shadow (Recomendado)" | The go of 2026-12-16 is not renewed and ends with this review. DP-1 goes back to `shadow`: it keeps recording episodes and gives no advice. |
 
 Applied on 2026-12-24 with `agent-braid plugin setup --system-one shadow` (preview, then
-apply with its digest). The consent value was the only change in the registry. Each running
-host session keeps its earlier mode until its MCP server reconnects.
+apply with its digest). The consent value was the only change in the registry. A host
+session that was already running still reports `advise` in `plugin-status`, but by the code
+its `analyze-work` calls are refused (`reconnect-required`) until its MCP server reconnects,
+so it gives no advice.
 
 ## Limits that stay in force
 
 - **The go record stays in the append-only promotion registry.** While it is there, setting
-  the consent to `advise` again would make advice effective with no new go. Under this
-  decision that needs a new owner decision first; the code does not check it.
+  the consent to `advise` again would make advice effective with no new go, as long as the
+  installed rule manifest matches the one the go pins. Under this decision that needs a new owner decision first; the code does not check it.
 - `system-one promote --rollback` was not used. It moves DP-1 to `off`, which also stops the
   recording.
 - Every limit of [2026-12-01](FOUNDER_DECISIONS_20261201.md) stays in force.
@@ -50,6 +52,8 @@ host session keeps its earlier mode until its MCP server reconnects.
 
 ## Not decided here
 
+- Whether the rule itself is confirmed, narrowed or retired ([ADR 0034](../adr/0034-system-one-shadow-advisory-boundary.md),
+  addendum item 5). The question covered the go and the mode only.
 - The future of S1.5 at the owner's checkpoint of 2027-02-15.
 - SPEC-066 T402 and T403, and any learned backend.
 - Any change to the code so that a go expires by itself, or so that live analyses join

@@ -467,8 +467,9 @@ replay cannot supply System-2-`unknown` pairs (see REQ-402 and the ADR 0034 adde
   `analyze-work` and were served the built definition; see `release-acceptance-alpha9.md`.
   The packet generator exists: `python -m scripts.spec066_go_packet` (read-only; counts, risk, owner commands,
   undo, dates; never records a go; `tests/test_spec066_go_packet.py`).
-  Evidence (2026-12-24): the registry on the owner's machine held a go with `decidedOn` 2026-12-16. The owner made the
-  mandatory review early and did not renew it: 0 joined outcomes (verdict `no-evidence`). DP-1 is back to `shadow` and
+  Evidence (2026-12-24): the registry on the owner's machine held a go with `decidedOn` 2026-12-16, after the
+  planned dates; the repository holds no packet record of 2026-11-30. The owner made the
+  mandatory review early and did not renew it: 0 joined live outcomes (verdict `no-evidence`). DP-1 is back to `shadow` and
   keeps recording ([founder decision](../../docs/development/FOUNDER_DECISIONS_20261224.md)). A new `advise` needs a new owner decision.
 - [ ] T407 (REQ-403): Replay episodes from the merge-outcome recorder in a separate
   store, observer joins kept apart (`joined-replay`, record `source` `replay`), live
