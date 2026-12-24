@@ -50,7 +50,10 @@ file (`core.excludesFile`, or Git's default location), read once with
 `git config --global` outside the analysis environment. It is applied to the
 untracked files of a working tree as Git applies it, so a file ignored only
 there is not reported as a change. A caller that passes its own environment
-(replay and the runtime) gets no user ignore file. Nothing else is read from
+(replay and the runtime) gets no user ignore file, and its report does not
+carry the working-tree limit sentence, which describes the default environment
+only. An ignore file named in a file that the user configuration includes
+(`include.path`) is found too. Nothing else is read from
 user configuration. A filter or line-ending setting defined only there, such
 as a standard Git LFS installation or a user-level `core.autocrlf`, is
 therefore not applied, and a working-tree file it would normalize can count as
@@ -68,6 +71,13 @@ reported as clean. A moved base is accepted for analysis only. Behind a moved
 base, a source whose merge with the base tip is not available is never an
 independent candidate; a working tree is such a source, because only commits
 can be merged this way.
+
+Replace refs are ignored when Git reads objects, with or without the option. With
+`--allow-moved-base` their presence still counts: a repository that has any
+replace ref (`refs/replace/`), or a grafts file, has the history of every
+source reported as incomplete, whichever object the ref replaces. No pair of
+that analysis is then an independent candidate, and no merge base is recorded.
+Without the option a replace ref changes nothing in the result.
 
 An optional, Claude-only `braid-gate` workflow is specified but unreleased
 ([recipe](CLAUDE_WORKFLOWS.md)); Codex ignores it and the product skills and setup

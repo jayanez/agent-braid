@@ -18,7 +18,9 @@ Worktree sources
     a submodule, so nothing a submodule configures runs. A submodule checked
     out at another commit is still a change of its path; uncommitted changes
     inside a submodule are not observed. A repository clean or process filter
-    is refused. A report with a worktree source carries ``WORKTREE_LIMIT``.
+    is refused. A report with a worktree source carries ``WORKTREE_LIMIT``
+    when the caller passed no environment: the sentence describes that
+    environment only, and says nothing of one the caller built.
 
 ``allow_moved_base`` (analysis only)
     By default ``baseRevision`` must be an ancestor of every source, because
@@ -35,7 +37,10 @@ Worktree sources
     - a commit source with no change of its own gives ``SOURCE_MERGED``,
       several merge bases give ``MERGE_BASE_AMBIGUOUS``, a grafts file or a
       replace ref gives ``HISTORY_INCOMPLETE``, and so does a shallow clone
-      when the base is not a visible ancestor of the source;
+      when the base is not a visible ancestor of the source. The grafts file
+      and the replace refs are not read: one replace ref anywhere in the
+      repository, whatever object it replaces, gives ``HISTORY_INCOMPLETE``
+      for every source;
     - no pair with such a source is ``independent-candidate``: it becomes
       ``unknown`` and carries the reason. No common ancestor is refused.
 
@@ -64,7 +69,7 @@ import subprocess
 
 from . import analysis_reasons as reasons
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
-from .footprint_overlap import _fold
+from .footprint_overlap import _fold_path
 from .git_analysis_env import analysis_environment, user_excludes_file
 from .git_process import GitCommandBudget, GitCommandFailure, run_git
 from .git_textual_merge import ATTRIBUTES_LIMIT, TextualMerge
@@ -259,25 +264,27 @@ def _start(where: Path, base: str, tip: str, label: str, *, env: dict[str, str] 
 
 
 def _folded(path: str) -> tuple[str, ...]:
-    return tuple(_fold(segment) for segment in path.split("/") if segment not in ("", "."))
+    """The folded path ``footprint_overlap`` compares: no segment that folds to nothing."""
+    return tuple(_fold_path([segment for segment in path.split("/") if segment not in ("", ".")]))
 
 
 def _paths_overlap(left: list[str], right: list[str]) -> bool:
     """True unless every pair of observed Git paths is disjoint under ``footprint_overlap``.
 
     Two Git paths are not disjoint there when the folded segments of one are a prefix of the
-    other's (the same file, a directory above it, or a case or normalization variant). This is
-    that rule over two indexes instead of one ``overlap`` call per pair;
+    other's (the same file, a directory above it, or a case or normalization variant). A path
+    whose segments all fold to nothing is the root, a prefix of every path. This is that rule
+    over two indexes instead of one ``overlap`` call per pair;
     ``tests/test_git_adapter_moved_base.py`` holds the two equal.
     """
     files, above = set(), set()
     for path in right:
         key = _folded(path)
         files.add(key)
-        above.update(key[:length] for length in range(1, len(key)))
+        above.update(key[:length] for length in range(len(key)))
     for path in left:
         key = _folded(path)
-        if key in files or key in above or any(key[:length] in files for length in range(1, len(key))):
+        if key in files or key in above or any(key[:length] in files for length in range(len(key))):
             return True
     return False
 
@@ -600,8 +607,9 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     ``allow_moved_base`` and ``textual_merge`` are analysis options (see the module text); replay
     and the runtime leave them off.
     """
-    excludes = user_excludes_file() if env is None else None
-    env = analysis_environment() if env is None else env
+    own_environment = env is None
+    excludes = user_excludes_file() if own_environment else None
+    env = analysis_environment() if own_environment else env
     _require(isinstance(value, dict), "Git analysis request must be an object",
              pointer="", expected="an object")
     exact_keys(value, {"gitAnalysisRequestVersion", "repository", "baseRevision", "operations"},
@@ -646,7 +654,7 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     report["limits"].append(
         "Git coverage is syntactic and excludes ignored files, hidden effects, and undeclared semantics."
     )
-    if any(operation["source"]["kind"] == "worktree" for operation in operations):
+    if own_environment and any(operation["source"]["kind"] == "worktree" for operation in operations):
         report["limits"].append(WORKTREE_LIMIT)
     merges = []
     if histories:

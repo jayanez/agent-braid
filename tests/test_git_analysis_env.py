@@ -265,7 +265,7 @@ class UserIgnoreFileTests(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
-    def analyze(self):
+    def analyze(self, env=None, with_report=False):
         request = {
             "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(self.repo),
             "baseRevision": "main",
@@ -279,10 +279,11 @@ class UserIgnoreFileTests(unittest.TestCase):
         with patch.dict(os.environ, {"HOME": str(self.home), "GIT_DIR": str(self.root / "none")}):
             os.environ.pop("GIT_CONFIG_GLOBAL", None)
             os.environ.pop("XDG_CONFIG_HOME", None)
-            report, provenance = analyze_git_with_provenance(request)
+            report, provenance = analyze_git_with_provenance(request, env=env)
         paths = [sorted(change["path"] for change in operation["changes"])
                  for operation in provenance["operations"]]
-        return report["interactions"][0]["classification"], paths
+        result = report["interactions"][0]["classification"], paths
+        return (report, result) if with_report else result
 
     def test_without_a_user_ignore_file_the_shared_file_is_a_conflict(self):
         self.assertEqual(self.analyze(), ("conflicting", [[".DS_Store", "a.txt"], [".DS_Store", "b.txt"]]))
@@ -291,6 +292,23 @@ class UserIgnoreFileTests(unittest.TestCase):
         (self.home / "ignore-list").write_text(".DS_Store\n")
         (self.home / ".gitconfig").write_text("[core]\n\texcludesFile = ~/ignore-list\n")
         self.assertEqual(self.analyze(), ("independent-candidate", [["a.txt"], ["b.txt"]]))
+
+    def test_an_ignore_file_named_in_an_included_configuration_file_is_applied(self):
+        (self.home / "ignore-list").write_text(".DS_Store\n")
+        (self.home / "extra.gitconfig").write_text("[core]\n\texcludesFile = ~/ignore-list\n")
+        (self.home / ".gitconfig").write_text("[include]\n\tpath = extra.gitconfig\n")
+        self.assertEqual(self.analyze(), ("independent-candidate", [["a.txt"], ["b.txt"]]))
+
+    def test_a_caller_environment_gets_no_user_ignore_file_and_no_working_tree_limit(self):
+        (self.home / "ignore-list").write_text(".DS_Store\n")
+        (self.home / ".gitconfig").write_text("[core]\n\texcludesFile = ~/ignore-list\n")
+        report, (classification, paths) = self.analyze(env=analysis_environment(), with_report=True)
+        self.assertEqual((classification, paths), ("conflicting", [[".DS_Store", "a.txt"], [".DS_Store", "b.txt"]]))
+        self.assertNotIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+        # The same request without an environment: the ignore file is applied and the limit says so.
+        report, (classification, paths) = self.analyze(with_report=True)
+        self.assertEqual((classification, paths), ("independent-candidate", [["a.txt"], ["b.txt"]]))
+        self.assertIn(git_adapter.WORKTREE_LIMIT, report["limits"])
 
     def test_the_default_user_ignore_file_is_applied(self):
         (self.home / ".config" / "git").mkdir(parents=True)

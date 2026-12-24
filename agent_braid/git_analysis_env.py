@@ -41,9 +41,12 @@ The user's ignore file
 ----------------------
 
 ``user_excludes_file()`` is the one value taken from user configuration. It
-runs ``git config --global`` once, outside the analysis environment, and
-returns the path of the user's ignore file (``core.excludesFile``, or Git's
-default location) when that file exists. The adapter passes the path to the
+runs ``git config --global --includes`` once, outside the analysis
+environment, and returns the path of the user's ignore file
+(``core.excludesFile``, or Git's default location) when that file exists.
+``--includes`` is needed because Git follows no ``include`` directive when a
+single configuration file is named; with it, a setting in a file the user
+configuration includes is found, as Git itself finds it. The adapter passes the path to the
 command that lists untracked files, and only when the repository
 configuration names no ignore file of its own, as Git does. No other user
 setting reaches the analysis.
@@ -89,7 +92,7 @@ def user_excludes_file() -> str | None:
     env.update({"LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
     try:
         process = subprocess.run(
-            ["git", "config", "--global", "--type=path", "--get", "core.excludesFile"],
+            ["git", "config", "--global", "--includes", "--type=path", "--get", "core.excludesFile"],
             cwd=tempfile.gettempdir(), env=env, capture_output=True, check=False, timeout=10,
         )
     except (OSError, subprocess.SubprocessError):

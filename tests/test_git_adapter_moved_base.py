@@ -179,11 +179,18 @@ class MovedBaseTests(unittest.TestCase):
         self.assertFalse(git_adapter._paths_overlap([], ["a.txt"]))
         paths = ["a.txt", "A.txt", "docs", "docs/guide.md", "Docs/Guide.md", "docs/guide.md/x", "src/[id].py",
                  "src/id.py", "caf\u00e9/menu", "cafe\u0301/menu", "stra\u00dfe", "STRASSE", "a%20b", "a b",
-                 "x/../y", "y", "b#c", "b", "dir/sub/file", "dir/sub", "dir/other"]
+                 "x/../y", "y", "b#c", "b", "dir/sub/file", "dir/sub", "dir/other",
+                 # Segments that fold to nothing: dropped by the folded comparison of both modules.
+                 "...", "dir/...", "dir/ ", "dir/.../file", "dir/file", "dir/\u200c/sub", ":stream", "dir/:s/other",
+                 "\u200f/\u202a", "a.txt/...", "zz/. ./q", "zz/q/r", "zz"]
         for one in paths:
             for other in paths:
                 expected = footprint_overlap.overlap(f"git://r/{one}", f"git://r/{other}") != "disjoint"
                 self.assertEqual(git_adapter._paths_overlap([one], [other]), expected, (one, other))
+                self.assertEqual(git_adapter._paths_overlap(["unrelated", one], [other, "elsewhere"]), expected,
+                                 (one, other))
+        self.assertFalse(git_adapter._paths_overlap(["..."], []))
+        self.assertFalse(git_adapter._paths_overlap([], ["..."]))
 
     def test_an_unavailable_base_merge_does_not_hide_base_drift(self):
         self.commit("left", "x.txt", "left\n", self.first)
