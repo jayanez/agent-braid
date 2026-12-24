@@ -17,7 +17,7 @@ from unittest import mock
 
 from agent_braid import plugin_mcp, telemetry_audit
 from agent_braid.plugin_mcp import PluginRouter
-from agent_braid.plugin_registry import RegistryError, RegistryStale, apply, load, plan_setup
+from agent_braid.plugin_registry import RegistryError, RegistryStale, apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -358,7 +358,7 @@ class UnusableRegistryTests(ConnectionTestCase):
             path.chmod(0)
 
     KINDS = {'truncated': 'registry-shape', 'unknown-schema': 'registry-shape', 'not-private': 'registry-unsafe-path',
-             'link': 'registry-unsafe-path', 'unreadable': 'other'}
+             'link': 'registry-unsafe-path', 'unreadable': None}  # None: the router repeats the code of plugin_registry
 
     def each_kind(self):
         for kind, code in self.KINDS.items():
@@ -367,6 +367,12 @@ class UnusableRegistryTests(ConnectionTestCase):
             with self.subTest(kind):
                 self.home = self.base / f"state o'{kind}"
                 self.install()
+                if code is None:
+                    self.damage(kind)
+                    with self.assertRaises((RegistryError, OSError)) as raised:
+                        inspect_registry(self.home)
+                    code = getattr(raised.exception, 'code', 'other')
+                    (self.home / 'registry.json').chmod(0o600)
                 yield kind, code
 
     def assert_problem(self, status, code):
