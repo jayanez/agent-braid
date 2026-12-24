@@ -89,6 +89,44 @@ CASES = (
     ("\u200c", "\u200d/b", UNKNOWN, "case-or-unicode"),
     (GIT + "a/...", GIT + "a/b", UNKNOWN, "case-or-unicode"),
     (GIT + "...", GIT + "a", UNKNOWN, "case-or-unicode"),
+    # Compatibility normalization can turn one character into a separator (full-width solidus),
+    # a stream mark (full-width colon) or dots: the pieces are compared as segments.
+    ("a\uff0fb", "a/b", UNKNOWN, "case-or-unicode"),
+    ("a\uff0f", "a", UNKNOWN, "case-or-unicode"),
+    ("\uff0f", "a", UNKNOWN, "case-or-unicode"),
+    (GIT + "a\uff0fb", GIT + "a/b", UNKNOWN, "case-or-unicode"),
+    (GIT + "a\uff0f", GIT + "a", UNKNOWN, "case-or-unicode"),
+    (GIT + "\uff0f", GIT + "a", UNKNOWN, "case-or-unicode"),
+    ("a\uff0fb", "a\uff0fb/c", CONFLICT, "contains"),
+    ("a\uff0fb\uff0f\uff0fc.", "a/b/c/d", UNKNOWN, "case-or-unicode"),
+    ("a.\uff0fb", "a/b", UNKNOWN, "case-or-unicode"),
+    ("a\uff0f.\uff0fb", "a/b", UNKNOWN, "case-or-unicode"),
+    ("a\uff0fb", "a/c", DISJOINT, "distinct"),
+    ("a\uff0fb", "c", DISJOINT, "distinct"),
+    # A stream mark in a segment that also holds such a separator: the path ends at the name
+    # before the mark, so neither reading of the rest can make a pair disjoint.
+    ("a:s\uff0fb/c", "a/c/d", UNKNOWN, "case-or-unicode"),
+    ("a:s\uff0fb/c", "a/b/c", UNKNOWN, "case-or-unicode"),
+    ("a\uff1as\uff0fb", "a/c", UNKNOWN, "case-or-unicode"),
+    ("x\uff0fa:s\uff0fb", "x/a/c", UNKNOWN, "case-or-unicode"),
+    ("x\uff0fa:s\uff0fb", "x/c", DISJOINT, "distinct"),
+    ("a\uff1as/c", "a/c", UNKNOWN, "case-or-unicode"),
+    ("a\uff1as/c", "a/d", DISJOINT, "distinct"),
+    # A segment that folds to ".." before its trailing dots are dropped may name anything in its scope.
+    ("..\u200c", "a", UNKNOWN, "case-or-unicode"),
+    ("\uff0e\uff0e", "a", UNKNOWN, "case-or-unicode"),
+    ("\u2025", "a", UNKNOWN, "case-or-unicode"),
+    ("..:s", "a", UNKNOWN, "case-or-unicode"),
+    (".. ", "a", UNKNOWN, "case-or-unicode"),
+    ("x/y/\u2025/z", "q/r", UNKNOWN, "case-or-unicode"),
+    ("x\uff0f\uff0e\uff0e\uff0fz", "q", UNKNOWN, "case-or-unicode"),
+    ("x:s\uff0f\u2025", "q", UNKNOWN, "case-or-unicode"),
+    (GIT + "..\u200c", GIT + "a", UNKNOWN, "case-or-unicode"),
+    (GIT + "\uff0e\uff0e", GIT + "a", UNKNOWN, "case-or-unicode"),
+    (GIT + "\u2025", GIT + "a", UNKNOWN, "case-or-unicode"),
+    (GIT + "..:s", GIT + "a", UNKNOWN, "case-or-unicode"),
+    (GIT + "x/../y", GIT + "q", UNKNOWN, "case-or-unicode"),
+    (GIT + "x/\u2025", "git://" + "b" * 64 + "/q", UNKNOWN, "authority"),
     # The exact comparison is unchanged: such a segment still tells two paths apart from a third.
     ("a/.../b", "a/.../b/c", CONFLICT, "contains"),
     ("a/.../b", "c/b", DISJOINT, "distinct"),
@@ -253,6 +291,42 @@ class FootprintOverlapTests(unittest.TestCase):
                             continue
                         self.assertEqual(compare(prefix + left, prefix + right), (UNKNOWN, "case-or-unicode"))
                         self.assertEqual(compare(prefix + right, prefix + left), (UNKNOWN, "case-or-unicode"))
+
+    def test_a_separator_or_stream_mark_from_normalization_never_makes_a_pair_disjoint(self):
+        # Writing "/" as U+FF0F or ":" as U+FF1A in either path of a pair that is not disjoint.
+        import itertools
+        import random
+        rng = random.Random(20261224)
+        alphabet = ["a", "b", "A", "/", "/", ":", ".", " ", "\u200c"]
+        swap = {"/": "\uff0f", ":": "\uff1a", ".": "\uff0e"}
+        checked = 0
+        for _ in range(4000):
+            left = "".join(rng.choice(alphabet) for _ in range(rng.randrange(1, 9)))
+            right = "".join(rng.choice(alphabet) for _ in range(rng.randrange(1, 9)))
+            if overlap(GIT + left, GIT + right) == DISJOINT:
+                continue
+            for text, other in ((left, right), (right, left)):
+                places = [index for index, char in enumerate(text) if char in swap]
+                for index in places:
+                    changed = text[:index] + swap[text[index]] + text[index + 1:]
+                    checked += 1
+                    self.assertNotEqual(overlap(GIT + changed, GIT + other), DISJOINT, (changed, other))
+                    self.assertNotEqual(overlap(GIT + other, GIT + changed), DISJOINT, (other, changed))
+        self.assertGreater(checked, 2000)
+
+    def test_the_folded_path_has_no_separator_and_no_empty_segment(self):
+        fold_path = footprint_overlap._fold_path
+        self.assertEqual(fold_path(["a\uff0fb"]), ["a", "b"])
+        self.assertEqual(fold_path(["a\uff0f", "\uff0f", "B."]), ["a", "b"])
+        self.assertEqual(fold_path(["a:s", "c"]), ["a", "c"])
+        self.assertEqual(fold_path(["x", "a:s\uff0fb", "c"]), ["x", "a"])
+        self.assertEqual(fold_path(["x", ":s\uff0fb", "c"]), ["x"])
+        self.assertEqual(fold_path(["x", "y", "\u2025", "z"]), [])
+        self.assertEqual(fold_path(["x", "..."]), ["x"])
+        for point in range(0x110000):
+            for piece in fold_path(["a" + chr(point) + "b"]):
+                if not piece or "/" in piece:
+                    self.fail(f"U+{point:04X} leaves {piece!r} in a folded path")
 
     def test_the_existing_prefix_rule_is_unchanged_for_plain_paths(self):
         from agent_braid.path_overlap import paths_overlap

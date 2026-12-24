@@ -105,6 +105,23 @@ Rules, in order
    it is dropped from the folded comparison: ``a/...`` is then ``a``, and it
    is unknown against ``a/b``. The exact comparison keeps such a segment.
 
+   Compatibility normalization can turn one character into ``/`` (full-width
+   ``\uff0f``), ``:`` (``\uff1a``) or dots (``\uff0e``, ``\u2025``). The folded
+   comparison reads them in the direction that joins more paths:
+
+   - a normalized segment is split again on ``/``, and each piece is cut at
+     its ``:``, stripped and dropped when empty like a segment, so
+     ``a\uff0fb`` is ``a/b``;
+   - when a segment that was split holds a ``:``, the folded path ends at the
+     name before that ``:``. The text after it is a stream name under one
+     reading and further segments under the other, and the shorter path is
+     not disjoint from anything either reading reaches;
+   - a piece that is ``..`` once its ``:`` text, ignored code points and
+     trailing spaces are gone (``..\u200c``, ``\uff0e\uff0e``, ``\u2025``,
+     ``..:s``, and a literal ``..`` in a ``git://`` path) makes the folded
+     path the root of its scope: the path may name anything there, so it is
+     unknown against every path of the same scheme and scope.
+
 Containment is the shared prefix rule of ``path_overlap.paths_overlap``.
 
 Known limits
@@ -157,19 +174,45 @@ _GLOB = frozenset("*?[]{}")
 _IGNORED = dict.fromkeys([*range(0x200C, 0x2010), *range(0x202A, 0x202F), *range(0x206A, 0x2070), 0xFEFF])
 
 
+def _normalized(segment: str) -> str:
+    """Compatibility and case form of a segment, without the code points HFS+ ignores.
+
+    The result can hold ``/``, ``:`` and dots that the segment did not: normalization writes
+    ``\uff0f``, ``\uff1a``, ``\uff0e`` and ``\u2025`` that way.
+    """
+    text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
+    return text.translate(_IGNORED)
+
+
 def _fold(segment: str) -> str:
     """One form for the segments that some file system reads as the same name (rule 7).
 
-    The result is empty for a segment that such a file system drops; a caller that compares
-    folded paths leaves those out, as ``_fold_path`` does.
+    The result is empty for a segment that such a file system drops, and it can hold a ``/``
+    that normalization produced. It is the form of one name, not of a path: two paths are
+    compared through ``_fold_path``, which splits on that ``/`` and reads ``..`` as rule 7 says.
     """
-    text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
-    return text.split(":", 1)[0].translate(_IGNORED).rstrip(". ")
+    return _normalized(segment).split(":", 1)[0].rstrip(". ")
 
 
 def _fold_path(segments: list[str]) -> list[str]:
-    """The folded segments of a path, without those that fold to nothing (rule 7)."""
-    return [folded for folded in map(_fold, segments) if folded]
+    """The folded segments of a path (rule 7): none is empty and none holds a ``/``.
+
+    The empty list is the root of the scope. It is returned for a path with no segment left
+    and for a path with a piece that reads as ``..``.
+    """
+    pieces = [normalized.split("/") for normalized in map(_normalized, segments)]
+    if any(piece.split(":", 1)[0].rstrip(" ") == ".." for split in pieces for piece in split):
+        return []
+    folded = []
+    for split in pieces:
+        for piece in split:
+            name, stream, _ = piece.partition(":")
+            name = name.rstrip(". ")
+            if name:
+                folded.append(name)
+            if stream and len(split) > 1:
+                return folded
+    return folded
 
 
 def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str | None]:

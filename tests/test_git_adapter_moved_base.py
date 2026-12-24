@@ -182,15 +182,50 @@ class MovedBaseTests(unittest.TestCase):
                  "x/../y", "y", "b#c", "b", "dir/sub/file", "dir/sub", "dir/other",
                  # Segments that fold to nothing: dropped by the folded comparison of both modules.
                  "...", "dir/...", "dir/ ", "dir/.../file", "dir/file", "dir/\u200c/sub", ":stream", "dir/:s/other",
-                 "\u200f/\u202a", "a.txt/...", "zz/. ./q", "zz/q/r", "zz"]
+                 "\u200f/\u202a", "a.txt/...", "zz/. ./q", "zz/q/r", "zz",
+                 # A separator, a stream mark or dots that only compatibility normalization shows.
+                 "dir\uff0fsub", "dir\uff0f", "\uff0f", "dir\uff1as\uff0fsub/file", "..\u200c", "\uff0e\uff0e",
+                 "\u2025", "..:s", "dir/\u2025/q"]
         for one in paths:
             for other in paths:
-                expected = footprint_overlap.overlap(f"git://r/{one}", f"git://r/{other}") != "disjoint"
-                self.assertEqual(git_adapter._paths_overlap([one], [other]), expected, (one, other))
-                self.assertEqual(git_adapter._paths_overlap(["unrelated", one], [other, "elsewhere"]), expected,
-                                 (one, other))
+                self.assert_same_rule(one, other)
+        for one, other in (("a\uff0fb", "a/b"), ("a\uff0f", "a"), ("\uff0f", "a"), ("..\u200c", "a"),
+                           ("\uff0e\uff0e", "a"), ("\u2025", "a"), ("..:s", "a")):
+            self.assertTrue(git_adapter._paths_overlap([one], [other]), (one, other))
+            self.assertTrue(git_adapter._paths_overlap([other], [one]), (one, other))
         self.assertFalse(git_adapter._paths_overlap(["..."], []))
         self.assertFalse(git_adapter._paths_overlap([], ["..."]))
+
+    def assert_same_rule(self, one, other):
+        expected = footprint_overlap.overlap(f"git://r/{one}", f"git://r/{other}") != "disjoint"
+        self.assertEqual(footprint_overlap.overlap(f"git://r/{other}", f"git://r/{one}") != "disjoint", expected,
+                         (one, other))
+        self.assertEqual(git_adapter._paths_overlap([one], [other]), expected, (one, other))
+        self.assertEqual(git_adapter._paths_overlap([other], [one]), expected, (one, other))
+        self.assertEqual(git_adapter._paths_overlap(["unrelated", one], [other, "elsewhere"]), expected,
+                         (one, other))
+        return expected
+
+    def test_base_drift_and_the_shared_rule_agree_on_random_git_paths(self):
+        import random
+        rng = random.Random(20261224)
+        # Full-width solidus, full stop and colon, the two-dot leader, dots, spaces, code points
+        # HFS+ ignores and letters in both cases.
+        alphabet = ["\uff0f", "\uff0e", "\uff1a", "\u2025", ".", ".", " ", ":", "\u200c", "\ufeff",
+                    "a", "A", "b", "B", "\uff41", "\u00e9"]
+
+        def path():
+            segments = []
+            for _ in range(rng.randrange(1, 4)):
+                segments.append("".join(rng.choice(alphabet) for _ in range(rng.randrange(1, 5))))
+            return "/".join(segments)
+
+        counts = {True: 0, False: 0}
+        for _ in range(25000):
+            counts[self.assert_same_rule(path(), path())] += 1
+        # Both answers are exercised: the comparison is not vacuous.
+        self.assertGreater(counts[True], 2000)
+        self.assertGreater(counts[False], 2000)
 
     def test_an_unavailable_base_merge_does_not_hide_base_drift(self):
         self.commit("left", "x.txt", "left\n", self.first)
