@@ -458,15 +458,18 @@ replay cannot supply System-2-`unknown` pairs (see REQ-402 and the ADR 0034 adde
   rollback reason `auto-rollback-false-independence` resolves to `shadow`). Data on
   2026-11-16: 29 shadow episodes, 0 joined outcomes; the `runtime-state` source is
   refused `path-outside-admitted`.
-- [ ] T406 (REQ-402, owner): Decision packet 2026-11-30; `advise` live 2026-12-02 only
+- [x] T406 (REQ-402, owner): Decision packet 2026-11-30; `advise` live 2026-12-02 only
   on a recorded go; mandatory review 2026-12-31 (dates moved by the owner on 2026-11-27 from 2026-11-28 and 2026-11-30). Dependencies: T404, T405.
   The rule, the promotion CLI and the join ship in plugin `0.1.0-alpha.9` (published 2026-11-16, installed
-  by the owner 2026-11-17; `release-acceptance-alpha9.md`, `evidence/release-alpha9.json`). The promotion
-  registry is empty, so DP-1 stays `shadow` (reason `no-owner-go`) until the owner's go.
+  by the owner 2026-11-17; `release-acceptance-alpha9.md`, `evidence/release-alpha9.json`). At
+  publication the promotion registry was empty, so DP-1 stayed `shadow` (reason `no-owner-go`).
   Model-driven smoke on the published tag, 2026-11-20 (Claude Code, OpenCode, Codex): all three exposed
   `analyze-work` and were served the built definition; see `release-acceptance-alpha9.md`.
   The packet generator exists: `python -m scripts.spec066_go_packet` (read-only; counts, risk, owner commands,
-  undo, dates; never records a go; `tests/test_spec066_go_packet.py`). The go itself is still pending.
+  undo, dates; never records a go; `tests/test_spec066_go_packet.py`).
+  Evidence (2026-12-24): the registry on the owner's machine held a go with `decidedOn` 2026-12-16. The owner made the
+  mandatory review early and did not renew it: 0 joined outcomes (verdict `no-evidence`). DP-1 is back to `shadow` and
+  keeps recording ([founder decision](../../docs/development/FOUNDER_DECISIONS_20261224.md)). A new `advise` needs a new owner decision.
 - [ ] T407 (REQ-403): Replay episodes from the merge-outcome recorder in a separate
   store, observer joins kept apart (`joined-replay`, record `source` `replay`), live
   joins only for the D7 rollback, the false-independence report and the D8 packet,
