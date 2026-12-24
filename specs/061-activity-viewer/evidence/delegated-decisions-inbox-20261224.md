@@ -150,7 +150,7 @@ These concern the inbox:
   `-p` run is from the host documentation. The probe saw only that a sleeping background handler was
   still alive after 15 s (O4.8). The amendment and ADR 0051 now keep the two apart.
 - **The model of the reviewing agent.** T089 asks for a record that names both models. This record does
-  not name the model of the independent reviewer; the point is open, as the "Models" paragraph says.
+  not name the model of the independent reviewer; closed since: the "Models" paragraph names it.
 - **The status line of the amendment** named the tech lead agent as a Claude Fable 5.2 drafter. It now
   says that Claude Fable 5.2 agents drafted and corrected and that the tech lead agent (Claude Opus 5.6)
   decided.
