@@ -7,6 +7,7 @@ the record; it never reads the record. Only the operator commands `plugin notice
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import suppress
 import os
 from pathlib import Path
 import re
@@ -169,10 +170,28 @@ def _temporary_parent() -> Path:
     return Path(os.path.realpath(configured if os.path.isabs(configured) else '/tmp'))
 
 
-def new_temporary(outside) -> Path:
-    """Create the private directory of one check. An existing name, or a place inside a workspace, is an OSError."""
+def _holds(outer, inner) -> bool:
+    """Whether `inner` is `outer` or below it, by its name or by what is on disk: a disk can ignore the case of a name."""
+    if Path(inner).is_relative_to(outer):
+        return True
+    with suppress(OSError, ValueError):  # a root that is missing, or not a path at all
+        info, real = os.stat(outer), Path(os.path.realpath(inner))
+        for place in (real, *real.parents):
+            with suppress(OSError):
+                if os.path.samestat(info, place.stat()):
+                    return True
+    return False
+
+
+def touches(path: Path, roots) -> bool:
+    """Whether removing `path` would change something in one of `roots`: it is there, or it holds the root."""
+    return any(_holds(root, path) or _holds(path, root) for root in roots)
+
+
+def new_temporary(roots) -> Path:
+    """Create the private directory of one check. An existing name, or a place inside one of `roots`, is an OSError."""
     parent = _temporary_parent()
-    if any(parent.is_relative_to(root) for root in outside):
+    if any(_holds(root, parent) for root in roots):
         raise PermissionError('The system temporary directory is inside a registered workspace')
     path = parent / f'{TEMPORARY_PREFIX}{secrets.token_hex(8)}'
     path.mkdir(mode=0o700)
@@ -197,10 +216,13 @@ def leftovers() -> list[tuple[Path, bool]]:
     return found
 
 
-def sweep() -> None:
-    """Remove what killed checks left. `rmtree` refuses a link and does not follow one."""
+def sweep(roots) -> None:
+    """Remove what killed checks left, but nothing in a workspace: `roots` is every root that the registry names.
+
+    `rmtree` refuses a link and does not follow one.
+    """
     for path, old in leftovers():
-        if old:
+        if old and not touches(path, roots):
             shutil.rmtree(path, ignore_errors=True)
 
 

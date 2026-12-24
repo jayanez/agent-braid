@@ -147,6 +147,11 @@ def _delete_data(args, home) -> tuple[dict, int]:
     return output, 2 if blockers and not args.dry_run else int(status in {'cancelled', 'incomplete'})
 
 
+def _hook_error(message):
+    from .plugin_hook_check import refuse
+    refuse(message)
+
+
 def add_parser(subparsers):
     parser = subparsers.add_parser('plugin', help='native user-scoped plugin onboarding and MCP')
     commands = parser.add_subparsers(dest='plugin_command', required=True)
@@ -165,6 +170,7 @@ def add_parser(subparsers):
             command.add_argument('--include', action='append', default=[], choices=plugin_data.LABORATORY,
                                  help='also delete this laboratory store, which is kept otherwise')
         if name == 'hook-check':
+            command.error = _hook_error
             command.add_argument('--handler', required=True, choices=('H1', 'H2', 'H3', 'H4', 'H5', 'H6'),
                                  help='registration of the notices companion that runs this; the hook input is on standard input')
         if name == 'notices':

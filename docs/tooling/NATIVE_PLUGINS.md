@@ -880,7 +880,7 @@ and what blocks the deletion.
 | Results: analysis reports and execution runs of every repository | yes |
 | Local telemetry and the tokens of the activity viewer | yes |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
-| Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes; a newer one is listed and stays |
+| Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
 | The settings of the companion, in the same directory | no: without them, a companion that you turned off would be on again |
 | Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
 | Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |

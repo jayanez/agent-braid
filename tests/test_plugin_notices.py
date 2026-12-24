@@ -13,7 +13,7 @@ from unittest import mock
 
 from agent_braid import plugin_notices as notices, plugin_registry as registry
 from tests import test_plugin_hook_check as hook_check
-from tests.test_plugin_register import Base
+from tests.test_plugin_register import Base, tree
 
 DAY = 24 * 3600
 
@@ -94,6 +94,13 @@ class SettingsTests(Notices):
         path.unlink()
         self.directory.rmdir()
         self.directory.write_text('a file')
+        self.assert_unreadable()
+        self.directory.unlink()
+        target = self.user / 'target'  # private, and it says warn; it is still a link
+        target.mkdir(mode=0o700)
+        (target / 'mode').write_text('warn\n')
+        self.directory.symlink_to(target)
+        self.assertEqual(notices.setting(self.home, notices.MODE), ('off', 'user', False))
         self.assert_unreadable()
 
     def assert_unreadable(self):
@@ -272,8 +279,8 @@ class StatusTests(Notices):
 
 
 class DeletionTests(Notices):
-    def leftover(self, name, age):
-        path = self.temporary / f'{notices.TEMPORARY_PREFIX}{name}'
+    def leftover(self, name, age, parent=None):
+        path = (parent or self.temporary) / f'{notices.TEMPORARY_PREFIX}{name}'
         (path / 'scratch.git').mkdir(parents=True)
         path.chmod(0o700)
         (path / 'scratch.git' / 'object').write_text('content')
@@ -301,6 +308,27 @@ class DeletionTests(Notices):
         self.command('--reset')
         self.assertEqual(self.names(), [])
 
+    def test_a_directory_that_can_be_in_a_registered_repository_stays(self):
+        """The rule of the sweep: the list says why it stays, and the rest goes."""
+        for damage in (False, True):
+            with self.subTest(damage=damage):
+                os.environ['TMPDIR'] = str(self.temporary)
+                self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes')[0], 0)
+                place = self.temporary if damage else self.repo
+                os.environ['TMPDIR'] = str(place)
+                old = self.leftover('old', 700, place)
+                if damage:
+                    (self.home / 'registry.json').write_text('{')
+                before = tree(old)
+                code, output, err = self.run_cli('delete-data', '--yes')
+                self.assertEqual((code, output['status'], output['remaining']), (0, 'deleted', []), err)
+                self.assertNotIn('notices-temporary', {area['name'] for area in output['areas']})
+                [reason] = [entry['reason'] for entry in output['kept'] if entry['path'] == str(old)]
+                self.assertIn('registry cannot be read' if damage else 'registered repository', reason)
+                self.assertIn(reason, err)
+                self.assertEqual(tree(old), before)
+                self.assertFalse((self.home / 'registry.json').exists())
+
     def test_only_a_private_directory_of_the_user_counts_as_left_over(self):
         old = self.leftover('old', 700)
         wide = self.leftover('wide', 700)
@@ -311,9 +339,9 @@ class DeletionTests(Notices):
         self.assertEqual(notices.leftovers(), [(old, True)])
         with mock.patch('os.getuid', return_value=os.getuid() + 1):
             self.assertEqual(notices.leftovers(), [])
-            notices.sweep()
+            notices.sweep(())
         self.assertTrue(old.exists())
-        notices.sweep()
+        notices.sweep(())
         self.assertEqual((old.exists(), wide.exists(), self.user.exists()), (False, True, True))
 
 

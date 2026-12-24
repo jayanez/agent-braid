@@ -16,6 +16,9 @@ from tests.test_plugin_register import Base, tree
 class DeleteDataTests(Base):
     def setUp(self):
         super().setUp()
+        temporary = self.base / 'tmp'
+        temporary.mkdir()
+        os.environ['TMPDIR'] = str(temporary)  # what a stopped check left there counts too; Base restores the environment
         self.shared = self.user / '.local/share/agent-braid'
         self.viewer = self.user / '.local/share/agent-braid-view'
 

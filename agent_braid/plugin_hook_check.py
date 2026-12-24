@@ -97,13 +97,12 @@ def _fields(handler: str, raw: bytes) -> dict:
     return {'cwd': value['cwd'], 'command': call['command']}
 
 
-def _roots(home: Path) -> set[str]:
-    """Every registered workspace root and worktree root that is usable now, read from disk."""
+def _roots(home: Path) -> tuple[set[str], set[str]]:
+    """The workspace and worktree roots that are usable now, and every registered one, read from disk."""
     try:
-        rows = registry.inspect_registry(home)['value']['workspaces']
+        return registry.registered_roots(home)
     except (registry.RegistryError, OSError):
         raise Failure('registry-unreadable') from None
-    return {root for row in rows for root in (row['sourceRoot'], *row['worktreeRoots'])}
 
 
 def _registered_root(roots: set[str], cwd: str) -> str | None:
@@ -178,13 +177,15 @@ class _Run:
         fields = _fields(self.handler, sys.stdin.buffer.read(MAX_INPUT + 1))
         if self.handler == 'H1' and (fields['continuation'] or fields['subagent']):
             return None
-        roots = _roots(self.home)
-        root = _registered_root(roots, fields['cwd'])
+        usable, registered = _roots(self.home)
+        with suppress(OSError):  # only here: before this, it is not known what is inside a workspace
+            notices.sweep(registered)
+        root = _registered_root(usable, fields['cwd'])
         check = CHECKS.get(self.handler)
         if root is None or check is None:
             return None
         # `git` inherits both directories, and so does every temporary directory that the Git modules make.
-        self.temporary = notices.new_temporary(roots)
+        self.temporary = notices.new_temporary(registered)
         tempfile.tempdir = os.environ['TMPDIR'] = str(self.temporary)
         os.chdir(root)
         budget = GitCommandBudget(temp_root=self.temporary, wall_seconds=DEADLINE, max_commands=MAX_GIT_COMMANDS,
@@ -199,8 +200,6 @@ class _Run:
             self.mode = notices.setting(self.home, notices.MODE)[0]
             if self.mode == 'off' or self.handler not in ('H1', 'H2'):
                 return SILENT
-            with suppress(OSError):
-                notices.sweep()
             result = self._check()
             if result is not None and result[1] is not None and not _NOTICE.fullmatch(result[1]):
                 raise Failure('internal')
@@ -228,6 +227,12 @@ class _Run:
 def _print(line: str) -> None:
     with suppress(OSError):  # nobody reads it any more
         os.write(1, line.encode() + b'\n')
+
+
+def refuse(_message: str):
+    """`error` of the argument parser: a wrong or missing handler is silent too, without a line, which names its handler."""
+    _print(SILENT)
+    raise SystemExit(0)
 
 
 def main(handler: str, home: Path | None = None) -> int:

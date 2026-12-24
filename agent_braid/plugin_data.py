@@ -90,11 +90,21 @@ class _Scan:
             self._root(shared, _SHARED, others=_HOME)  # on Linux another home can be there
         for viewer in dict.fromkeys(_viewers()):
             self._root(viewer, _VIEWER)
+        try:
+            roots = registry.registered_roots(home)[1]
+        except (registry.RegistryError, OSError):
+            roots = None
         for path, old in plugin_notices.leftovers():
-            if old:
-                self._tree(path, self._area('notices-temporary', path))
-            else:
+            if not old:
                 self._keep(path, 'a check of the companion can still be using it; run this again in 10 minutes')
+            elif roots is None:
+                self._keep(path, 'a stopped check of the companion can have left it, but the registry cannot be read, so it can '
+                                 'be in a registered repository; look at it and remove it yourself')
+            elif plugin_notices.touches(path, roots):
+                self._keep(path, 'a stopped check of the companion can have left it, but it is in, or around, a registered '
+                                 'repository; look at it and remove it yourself')
+            else:
+                self._tree(path, self._area('notices-temporary', path))
         for path, reason in _elsewhere(home):
             self._keep(path, reason)
         for path in self.finder:

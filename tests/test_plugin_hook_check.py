@@ -269,6 +269,16 @@ class OutputTests(Base):
             self.assertEqual((self.lines(), self.git_log.read_text(), list(self.temporary.iterdir())), ([], '', []))
         self.assertEqual(plugin_hook_check.CHECKS, {})
 
+    def test_a_handler_that_is_unknown_or_missing_is_silent(self):
+        for arguments in (['--handler', 'H7'], ['--handler', ''], ['--handler', '\x1b[2J'], ['--handler'], []):
+            with self.subTest(arguments):
+                result = subprocess.run([sys.executable, '-m', 'agent_braid', 'plugin', 'hook-check', *arguments], cwd=ROOT,
+                                        input=json.dumps(self.input()).encode(), capture_output=True,
+                                        env={**os.environ, 'HOME': str(self.user), 'AGENT_BRAID_HOME': str(self.home),
+                                             'TMPDIR': str(self.temporary)})
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b'{}\n', b''))
+                self.assertEqual(self.lines(), [])  # a line names its handler
+
     def test_the_source_has_no_other_output_member(self):
         names = {node.value for node in ast.walk(ast.parse(Path(plugin_hook_check.__file__).read_text()))
                  if isinstance(node, ast.Constant) and isinstance(node.value, str)}
@@ -468,8 +478,8 @@ class TimeTests(Base):
 
 
 class TemporaryTests(Base):
-    def leftover(self, name, *, mode=0o700, age=700):
-        path = self.temporary / f'{notices.TEMPORARY_PREFIX}{name}'
+    def leftover(self, name, *, mode=0o700, age=700, parent=None):
+        path = (parent or self.temporary) / f'{notices.TEMPORARY_PREFIX}{name}'
         path.mkdir()
         (path / 'content').write_text('x')
         path.chmod(mode)
@@ -510,6 +520,64 @@ class TemporaryTests(Base):
         self.assertFalse(old.exists())
         for path in (young, open_mode, target, link, unrelated):
             self.assertTrue(os.path.lexists(path), path)
+
+    def test_the_sweep_leaves_every_registered_workspace_alone(self):
+        """Also one that is missing or unsafe now, and one whose name the environment spells in another way."""
+        inside = self.repo / 'tmp'
+        worktree = self.user / 'worktree'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', worktree)
+        unsafe = self.repository('unsafe')
+        self.register(self.repo, [worktree])
+        self.register(unsafe)
+        path = self.home / 'registry.json'
+        value = json.loads(path.read_text())
+        next(row for row in value['workspaces'] if row['sourceRoot'] == str(unsafe))['resultRoot'] = str(self.base)
+        path.write_text(json.dumps(value))
+        self.assertEqual(len(registry.inspect_registry(self.home)['quarantined']), 1)
+        inside.mkdir()
+        places = [self.repo, inside, worktree, unsafe]
+        if (self.user / 'W').exists():  # a disk that ignores the case of a name
+            places.append(self.user / 'W' / 'tmp')
+        for place in places:
+            old = self.leftover('old', parent=place)
+            for cwd in (self.repo, self.user):
+                for handler in ('H1', 'H2'):
+                    with self.subTest(place=place, cwd=cwd, handler=handler):
+                        before = tree(place)
+                        self.assertEqual(self.hook(handler, value=self.input(handler, cwd), TMPDIR=place), '{}')
+                        self.assertEqual(tree(place), before)
+                        self.assertEqual(self.lines(), [f'{handler} warn no-opinion none guard-error:internal']
+                                         if cwd == self.repo else [])
+            shutil.rmtree(old)
+
+    def test_the_sweep_leaves_a_directory_that_holds_a_registered_workspace(self):
+        around = self.temporary / f'{notices.TEMPORARY_PREFIX}mine'
+        self.register(self.repository(around / 'deep' / 'repo'))
+        gone = self.temporary / f'{notices.TEMPORARY_PREFIX}gone'
+        self.register(self.repository(gone / 'repo'))
+        shutil.rmtree(gone / 'repo')  # it can come back, for example with its disk
+        for path in (around, gone):
+            path.chmod(0o700)
+            os.utime(path, (0, 0))
+        old = self.leftover('old')
+        self.assertIn('additionalContext', self.hook())
+        self.assertEqual([path.exists() for path in (around / 'deep' / 'repo' / 'file', gone, old)], [True, True, False])
+
+    def test_nothing_is_swept_when_the_registry_cannot_be_read(self):
+        old = self.leftover('old')
+        path = self.home / 'registry.json'
+        good = path.read_bytes()
+        nowhere = json.loads(good)
+        del nowhere['workspaces'][0]['sourceRoot']
+        for content in (b'{', json.dumps(nowhere).encode()):  # not a registry; a workspace that does not say where it is
+            path.write_bytes(content)
+            for cwd in (self.repo, self.user):
+                self.assertEqual(self.hook(value=self.input(cwd=cwd)), '{}')
+                self.assertEqual(self.lines(), ['H2 warn no-opinion none guard-error:registry-unreadable'])
+                self.assertTrue(old.exists())
+        path.write_bytes(good)
+        self.hook()
+        self.assertFalse(old.exists())
 
 
 if __name__ == '__main__':
