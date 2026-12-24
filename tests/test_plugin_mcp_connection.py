@@ -92,7 +92,7 @@ class ParallelCallTests(ConnectionTestCase):
                         thread.join()
                 self.assertEqual([r['status'] for r in results], ['ok'] * count, [r['summary'] for r in results])
                 self.assertEqual(len({r['evidenceRefs'][0]['uri'] for r in results}), count)
-                self.assertEqual(max(most), plugin_mcp.MAX_SHARED_CALLS)
+                self.assertEqual(max(most), 2)  # analyses share the connection, two at a time
 
     def test_calls_beside_large_evidence_take_turns_instead_of_being_refused(self):
         self.install()
