@@ -25,12 +25,19 @@ CASES = (
     ("repo://app/src/a.py", "repo://app/./src/a.py/", CONFLICT, "equal"),
     ("repo://app/a.md?rev=1", "repo://app/a.md?rev=2", CONFLICT, "equal"),
     ("REPO://app/a.md", "repo://app/a.md", CONFLICT, "equal"),
+    # A query or fragment is cut before the scope is read, so it never becomes part of the scope.
+    ("repo://app?q=a/b", "repo://app?q=a/c", CONFLICT, "equal"),
+    ("repo://app?q=a/b", "repo://app", CONFLICT, "equal"),
+    ("file://localhost?x=1/a", "file:///", CONFLICT, "equal"),
     ("*.py", "*.py", CONFLICT, "equal"),
     # Containment: a file against a directory above it.
     ("src", "src/a.py", CONFLICT, "contains"),
     ("src/auth/", "src/auth/login/form.py", CONFLICT, "contains"),
     (".", "src/a.py", CONFLICT, "contains"),
     ("repo://app", "repo://app/src/a.py", CONFLICT, "contains"),
+    ("repo://app#f", "repo://app/a", CONFLICT, "contains"),
+    ("repo://app?q=a/b", "repo://app/a/c", CONFLICT, "contains"),
+    ("tool://search?q=a/b", "tool://search/web", CONFLICT, "contains"),
     ("/srv/app", "/srv/app/a.py", CONFLICT, "contains"),
     ("tool://search", "tool://search/web", CONFLICT, "contains"),
     ("file://localhost/srv", "file:///srv/a.py", CONFLICT, "contains"),
@@ -70,11 +77,22 @@ CASES = (
     ("a. .", "a/b", UNKNOWN, "case-or-unicode"),
     ("a/b:stream", "a/b", UNKNOWN, "case-or-unicode"),
     (GIT + "a/b:stream", GIT + "a/b:other", UNKNOWN, "case-or-unicode"),
-    # A segment that folds to nothing is still a segment: it is not the root.
-    ("...", "a", DISJOINT, "distinct"),
-    (":a", "b", DISJOINT, "distinct"),
-    ("a/\u200c/b", "a/b", DISJOINT, "distinct"),
+    # A segment that folds to nothing is no segment on a file system that folds it away, so the
+    # path may be the directory above it: never disjoint from what that directory contains.
+    ("...", "a", UNKNOWN, "case-or-unicode"),
+    (":a", "b", UNKNOWN, "case-or-unicode"),
+    ("a/...", "a/b", UNKNOWN, "case-or-unicode"),
+    ("a/ ", "a/b", UNKNOWN, "case-or-unicode"),
+    ("a/.../b", "a/b", UNKNOWN, "case-or-unicode"),
+    ("a/\u200c/b", "a/b", UNKNOWN, "case-or-unicode"),
+    ("a/:stream/b", "a/b/c", UNKNOWN, "case-or-unicode"),
     ("\u200c", "\u200d/b", UNKNOWN, "case-or-unicode"),
+    (GIT + "a/...", GIT + "a/b", UNKNOWN, "case-or-unicode"),
+    (GIT + "...", GIT + "a", UNKNOWN, "case-or-unicode"),
+    # The exact comparison is unchanged: such a segment still tells two paths apart from a third.
+    ("a/.../b", "a/.../b/c", CONFLICT, "contains"),
+    ("a/.../b", "c/b", DISJOINT, "distinct"),
+    ("a/...", "b/...", DISJOINT, "distinct"),
     # Parent segments.
     ("src/../a.py", "a.py", UNKNOWN, "parent-segment"),
     ("../a.py", "b.py", UNKNOWN, "parent-segment"),
@@ -101,6 +119,14 @@ CASES = (
     ("../a%20b", "c\\d#e", UNKNOWN, "parent-segment"),
     ("a%20b#c", "d\\e", UNKNOWN, "percent-encoding"),
     ("a\\b#c", "d#e", UNKNOWN, "backslash"),
+    # That precedence covers these per-resource causes only. Two schemes are decided before them;
+    # scope, absolute path and folding after them.
+    ("repo://app/../a", "b*", UNKNOWN, "scheme"),
+    ("repo://app/a*", "repo://other/b", UNKNOWN, "glob"),
+    ("repo://app#f/x", "repo://other/b", UNKNOWN, "authority"),
+    ("/a\\b", "c", UNKNOWN, "backslash"),
+    ("/A*", "a", UNKNOWN, "glob"),
+    ("A%20", "a%20", UNKNOWN, "percent-encoding"),
     # Schemes and scopes.
     ("repo://app/src/a.py", "src/a.py", UNKNOWN, "scheme"),
     ("repo://app/src/a.py", GIT + "src/a.py", UNKNOWN, "scheme"),
@@ -201,6 +227,32 @@ class FootprintOverlapTests(unittest.TestCase):
             for form in forms:
                 if fold("a" + form) != fold("a" + letter):
                     self.fail(f"U+{point:04X} folds apart from {form!r}")
+
+    def test_every_code_point_hfs_ignores_is_folded_away_and_its_neighbours_are_not(self):
+        # The first and last code point of each range, and the code points next to them.
+        ignored = (0x200C, 0x200F, 0x202A, 0x202E, 0x206A, 0x206F, 0xFEFF)
+        kept = (0x200B, 0x2010, 0x2029, 0x202F, 0x2069, 0x2070, 0xFEFE, 0xFF00)
+        for point in ignored:
+            with self.subTest(point=f"U+{point:04X}"):
+                self.assertEqual(compare(f".g{chr(point)}it/config", ".git/config"), (UNKNOWN, "case-or-unicode"))
+                self.assertEqual(compare(GIT + f"a{chr(point)}", GIT + "a/b"), (UNKNOWN, "case-or-unicode"))
+                self.assertEqual(compare(f"a/{chr(point)}", "a/b"), (UNKNOWN, "case-or-unicode"))
+        for point in kept:
+            with self.subTest(point=f"U+{point:04X}"):
+                self.assertEqual(compare(f".g{chr(point)}it/config", ".git/config"), (DISJOINT, "distinct"))
+
+    def test_a_segment_that_folds_to_nothing_never_makes_a_pair_disjoint(self):
+        # Under the reading that drops the segment, every left path is "a", "a/b" or the root.
+        empty = ("...", " ", ". .", "\u200c", "\u200f\u202a\u202e\u206a\u206f\ufeff", ":stream", ".:s", "\u200d. ")
+        for name in empty:
+            for left, right in ((f"a/{name}", "a/b"), (f"a/{name}/b", "a/b"), (name, "a"), (f"{name}/a", "a/b"),
+                                (f"{name}/{name}", "a"), (f"a/{name}/{name}/b", "a/b/c")):
+                for prefix in ("", "repo://app/", GIT):
+                    with self.subTest(left=left, right=right, prefix=prefix):
+                        if set(name) & set("%#?*[]{}\\") and prefix != GIT:
+                            continue
+                        self.assertEqual(compare(prefix + left, prefix + right), (UNKNOWN, "case-or-unicode"))
+                        self.assertEqual(compare(prefix + right, prefix + left), (UNKNOWN, "case-or-unicode"))
 
     def test_the_existing_prefix_rule_is_unchanged_for_plain_paths(self):
         from agent_braid.path_overlap import paths_overlap

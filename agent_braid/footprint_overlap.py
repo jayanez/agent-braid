@@ -13,8 +13,19 @@ Public contract
 
 ``compare(left: str, right: str) -> tuple[str, str]``
     The same decision with its cause, a token from ``CAUSES``. Symmetric in
-    its arguments too: when both resources are ambiguous, the cause is the one
-    that comes first in ``UNKNOWN_CAUSES``.
+    its arguments too. The cause of an unknown pair is the first that applies
+    in this order, which is the order of the checks and not the order of
+    ``UNKNOWN_CAUSES``:
+
+    1. ``scheme``;
+    2. the per-resource causes (``parent-segment``, ``glob``,
+       ``percent-encoding``, ``backslash``, ``fragment``): when several
+       apply, to one resource or to both, the one that comes first in
+       ``UNKNOWN_CAUSES``. The precedence of ``UNKNOWN_CAUSES`` covers these
+       five only;
+    3. ``authority``;
+    4. ``absolute-path``;
+    5. ``case-or-unicode``.
 
 ``CONFLICT = "conflict"``
     The two resources are the same path, or one contains the other (a file
@@ -57,12 +68,16 @@ Rules, in order
 4. ``git://`` paths are literal, as Git observed them: no fragment or query is
    cut and ``* ? [ ] { } % # \\`` and ``..`` are ordinary characters. Every
    other resource follows the general rules. With a scheme it is read as a
-   URI: the text from the first ``#`` or ``?`` is dropped. A plain path is
-   read as a file path, where ``#`` is a legal character: nothing is dropped,
-   and a ``#`` makes the pair unknown. Then a ``..`` segment, a glob
-   character, ``%`` or a backslash makes the pair unknown. When several of
-   these apply, to one resource or to both, the cause is the first of them in
-   ``UNKNOWN_CAUSES``.
+   URI: the text from the first ``#`` or ``?`` is dropped, before the scope
+   of rule 5 is read, so ``repo://app?q=a/b`` is the root of scope ``app``.
+   A plain path is read as a file path, where ``#`` is a legal character:
+   nothing is dropped, and a ``#`` makes the pair unknown. Then a ``..``
+   segment, a glob character, ``%`` or a backslash makes the pair unknown.
+   When several of these per-resource causes apply, to one resource or to
+   both, the cause is the first of them in ``UNKNOWN_CAUSES``. That
+   precedence covers these causes only: two schemes are decided before them
+   (rule 3), and scope (rule 5), an absolute path (rule 6) and folding
+   (rule 7) after them, in that order.
 5. ``repo://``, ``git://`` and ``git-unsupported://`` scopes that differ are
    unknown: the strings do not show whether two scopes are the same checkout.
    A ``file://`` host that is empty or ``localhost`` is the local host, so
@@ -85,7 +100,10 @@ Rules, in order
      ``\u202a``-``\u202e``, ``\u206a``-``\u206f``, ``\ufeff``);
    - drops trailing dots and spaces, as NTFS does.
 
-   Two segments that fold to nothing are the same segment.
+   A segment that folds to nothing (only dots or spaces, only ignored code
+   points, ``:stream``) is no segment on a file system that folds it away, so
+   it is dropped from the folded comparison: ``a/...`` is then ``a``, and it
+   is unknown against ``a/b``. The exact comparison keeps such a segment.
 
 Containment is the shared prefix rule of ``path_overlap.paths_overlap``.
 
@@ -122,7 +140,8 @@ DECISIONS = (CONFLICT, DISJOINT, UNKNOWN)
 
 CONFLICT_CAUSES = ("equal", "contains")
 DISJOINT_CAUSES = ("distinct",)
-# The order is the precedence of the per-resource causes (from ``parent-segment`` on).
+# The order is the precedence of the per-resource causes only (from ``parent-segment`` on).
+# ``compare`` decides ``scheme`` before them and the other three after them.
 UNKNOWN_CAUSES = ("case-or-unicode", "scheme", "authority", "absolute-path",
                   "parent-segment", "glob", "percent-encoding", "backslash", "fragment")
 CAUSES = CONFLICT_CAUSES + DISJOINT_CAUSES + UNKNOWN_CAUSES
@@ -139,9 +158,18 @@ _IGNORED = dict.fromkeys([*range(0x200C, 0x2010), *range(0x202A, 0x202F), *range
 
 
 def _fold(segment: str) -> str:
-    """One form for the segments that some file system reads as the same name (rule 7)."""
+    """One form for the segments that some file system reads as the same name (rule 7).
+
+    The result is empty for a segment that such a file system drops; a caller that compares
+    folded paths leaves those out, as ``_fold_path`` does.
+    """
     text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
     return text.split(":", 1)[0].translate(_IGNORED).rstrip(". ")
+
+
+def _fold_path(segments: list[str]) -> list[str]:
+    """The folded segments of a path, without those that fold to nothing (rule 7)."""
+    return [folded for folded in map(_fold, segments) if folded]
 
 
 def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str | None]:
@@ -149,6 +177,9 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
     match = _SCHEME.match(resource)
     scheme = match.group(1).lower() if match else None
     rest = resource[match.end():] if match else resource
+    if scheme is not None and scheme not in LITERAL_SCHEMES:
+        # A URI: the query and the fragment end the path, and the scope when it has no path.
+        rest = re.split("[#?]", rest, maxsplit=1)[0]
     scope = None
     if scheme in SCOPED_SCHEMES:
         scope, _, rest = rest.partition("/")
@@ -156,8 +187,6 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
             scope = ""
     ambiguous = None
     if scheme not in LITERAL_SCHEMES:
-        if scheme is not None:
-            rest = re.split("[#?]", rest, maxsplit=1)[0]
         # In the order of UNKNOWN_CAUSES.
         if ".." in rest.split("/"):
             ambiguous = "parent-segment"
@@ -198,7 +227,7 @@ def compare(left: str, right: str) -> tuple[str, str]:
         return UNKNOWN, "absolute-path"
     if _contains(left_segments, right_segments):
         return CONFLICT, "equal" if left_segments == right_segments else "contains"
-    if _contains([_fold(s) for s in left_segments], [_fold(s) for s in right_segments]):
+    if _contains(_fold_path(left_segments), _fold_path(right_segments)):
         return UNKNOWN, "case-or-unicode"
     return DISJOINT, "distinct"
 
