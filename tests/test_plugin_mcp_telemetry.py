@@ -57,7 +57,7 @@ class PluginTelemetryTests(unittest.TestCase):
         self.call(router, args={'workspaceId': 'not-registered'})              # workspace-unregistered
         self.call(router, args={'kind': 'aim'})                                 # workspaceId missing: arguments-invalid
         self.call(router, args=['not', 'an', 'object'])                         # arguments-invalid
-        with router.admission:
+        with router.admission.turn(alone=True, cancelled=threading.Event()), patch('agent_braid.plugin_mcp.ADMISSION_WAIT_SECONDS', 0):
             self.call(router, args=sample)                                      # admission-busy
         with patch('agent_braid.tooling_mcp.MAX_INVENTORY_ARTIFACTS', 0):
             self.call(router, args=sample)                                      # inventory-full
@@ -70,6 +70,14 @@ class PluginTelemetryTests(unittest.TestCase):
                                           'inventory-full': 1, 'reconnect-required': 1})
         self.assertEqual(self.reasons(operation='execute'), {'grant-missing': 1})
         self.assertEqual(self.reasons(operation='other'), {'arguments-invalid': 1})
+
+    def test_a_call_cancelled_while_it_waits_is_counted_as_cancelled_without_a_reason(self):
+        router, cancelled = self.start(), threading.Event()
+        cancelled.set()
+        with router.admission.turn(alone=True, cancelled=threading.Event()):
+            router.invoke('analyze-work', {'workspaceId': self.identifier(), 'kind': 'aim', 'request': {}}, cancelled)
+        self.assertEqual(self.cells()[('mcp', 'analyze-work', 'cancelled', 'calls', 'all')], 1)
+        self.assertEqual(self.reasons(), {})
 
     def test_calls_are_counted_once_with_a_duration_and_a_matching_reason(self):
         router = self.start()

@@ -257,7 +257,7 @@ class PluginRouterTests(unittest.TestCase):
         out = {'unknown-workspace': router.invoke('analyze-work', dict(sample, workspaceId='not-registered'), threading.Event()),
                'malformed-arguments': router.invoke('analyze-work', ['not', 'an', 'object'], threading.Event()),
                'bootstrap-arguments': router.invoke('workspaces', {'x': 1}, threading.Event())}
-        with router.admission:
+        with router.admission.turn(alone=True, cancelled=threading.Event()), patch.object(plugin_mcp, 'ADMISSION_WAIT_SECONDS', 0):
             out['busy-admission'] = router.invoke('analyze-work', sample, threading.Event())
         with patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 0):
             out['full-inventory'] = router.invoke('analyze-work', sample, threading.Event())

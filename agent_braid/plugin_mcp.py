@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import copy
 from datetime import datetime, timedelta, timezone
 from importlib.metadata import version
@@ -11,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shlex
 import shutil
 import stat
 import sys
@@ -24,6 +28,20 @@ from .plugin_registry import (MigrationRequired, RegistryError, RegistryStale, _
 from . import tooling_mcp as core
 
 SCHEMA = 'agent-braid-plugin/v0.2'
+
+BOOTSTRAP_TOOLS = ('plugin-status', 'workspaces')
+# Read-only analyses share the connection, two at a time; every other delegated tool runs alone. A service reserves
+# 8 MiB of its 32 MiB for each running call, so two still leave room for the evidence of earlier calls.
+SHARED_TOOLS = frozenset({'analyze-work'})
+MAX_SHARED_CALLS = 2
+# A call waits this long for its turn and is then refused, so parallel calls all answer only while the queue drains in
+# that time. Clients of the MCP TypeScript SDK end a request after 60 s unless the host sets another limit, so the wait
+# leaves half of that to the call; a call that then runs longer can still pass it. No host's own limit was observed.
+ADMISSION_WAIT_SECONDS = 30
+ADMISSION_POLL_SECONDS = 0.1  # how soon a waiting call notices its cancellation
+# Waiting calls hold a thread each. They have their own, so that plugin-status and resource reads always find one. A call
+# beyond this number starts its wait only when it gets a thread.
+MAX_CALL_THREADS = 32
 
 # SPEC-061 REQ-006 (amendment A2): the private local copy of each analyze-work report. One subdirectory per
 # report holds exactly `analysis.json`, the name the viewer's watcher reads.
@@ -253,6 +271,53 @@ class _RouterRefusal(RegistryError):
     """
 
 
+class _Admission:
+    """Turns of one connection, over all its workspaces: some shared calls or a single one alone, in arrival order."""
+
+    def __init__(self):
+        self._changed = threading.Condition()
+        self._queue = deque()
+        self._running = 0
+        self._alone = False
+
+    def locked(self):
+        """Whether a call holds a turn, as `threading.Lock.locked` answers."""
+        return self._running > 0
+
+    @contextmanager
+    def turn(self, *, alone, cancelled, room=lambda running: True):
+        """Hold a turn. `room(running)` says whether the evidence of one more call fits beside `running` others."""
+        ticket, deadline = object(), _monotonic() + ADMISSION_WAIT_SECONDS
+        with self._changed:
+            self._queue.append(ticket)
+            try:
+                while True:
+                    if cancelled.is_set():  # a cancelled call leaves the queue; its client gets no answer
+                        raise _RouterRefusal('Plugin call cancelled before its turn', code='cancelled')
+                    if not room(0):  # stored evidence only grows, so waiting for the running calls cannot help
+                        raise _RouterRefusal('Plugin evidence inventory is full: read the evidence you still need, then '
+                                             'reconnect the Agent Braid MCP server to continue', code='inventory-full')
+                    if self._queue[0] is ticket and (not self._running or not (
+                            alone or self._alone or self._running >= MAX_SHARED_CALLS) and room(self._running)):
+                        break
+                    if _monotonic() >= deadline:
+                        raise _RouterRefusal('Plugin admission is busy: another call is running; send the same call again '
+                                             'when it returns', code='admission-busy')
+                    self._changed.wait(ADMISSION_POLL_SECONDS)
+                self._running += 1
+                self._alone = alone
+            finally:
+                self._queue.remove(ticket)
+                self._changed.notify_all()
+        try:
+            yield
+        finally:
+            with self._changed:
+                self._running -= 1
+                self._alone = False
+                self._changed.notify_all()
+
+
 def _reason_code(exc):
     """The stable refusal code of a registry or tooling error; any other exception is `other`. Never read from text."""
     return exc.code if isinstance(exc, (RegistryError, core.ToolingError)) else 'other'
@@ -270,14 +335,21 @@ def _plugin_version(plugin_root):
 
 
 class PluginRouter:
-    def __init__(self, home=None, plugin_root=None):
+    def __init__(self, home=None, plugin_root=None, *, tolerant=False):
+        """`tolerant` (the server) starts with bootstrap status only when the registry cannot be used; else that raises."""
         self.home = home_path(home)
         self.plugin_root = Path(plugin_root).resolve() if plugin_root else None
         self.plugin_version = _plugin_version(self.plugin_root)  # snapshot: the version of the running connection
         # A v0.1 registry (baseline None) serves bootstrap status only until setup migrates it.
         # The registry is read tolerantly: stale worktree roots and unsafe workspace rows are quarantined
         # individually, so one deleted worktree can never stop the other workspaces from serving.
-        found = self._inspect()
+        self.start_problem = None  # why the registry could not be used at start (tolerant only)
+        try:
+            found = self._inspect()
+        except (RegistryError, OSError) as exc:
+            if not tolerant:
+                raise
+            found, self.start_problem = None, self._problem(exc)
         self.baseline = found['value'] if found else None
         self._start_reason = None  # refusal bucket of the first workspace not served at start (telemetry only)
         self.baseline_digest = configuration_digest(self.baseline)
@@ -307,8 +379,8 @@ class PluginRouter:
                 code = 'registry-root-missing' if isinstance(exc, FileNotFoundError) else _reason_code(exc)
                 self._unavailable_codes[row['workspaceId']] = code
                 self._start_reason = self._start_reason or code
-        # One global admission lock bounds reservations across all workspace services.
-        self.admission = threading.Lock()
+        # One global admission bounds reservations across all workspace services.
+        self.admission = _Admission()
 
     def _system_one_mode(self, configured):
         """SPEC-066 REQ-401: `advise` is effective only on a valid owner go; otherwise it falls back."""
@@ -332,20 +404,67 @@ class PluginRouter:
         except MigrationRequired:
             return None
 
+    def _problem(self, exc):
+        """Why the registry cannot be used and how to repair it, from the refusal code only (never from error text)."""
+        code = _reason_code(exc)
+        directory, path = shlex.quote(str(self.home)), shlex.quote(str(self.home / 'registry.json'))
+        aside = f'move {path} aside and run plugin setup again (results are kept)'
+        if code == 'registry-shape':
+            reason = 'The workspace registry is damaged or was written by another plugin version'
+            repair = f'Update the plugin if an older version is installed; otherwise restore a copy of the file, or {aside}'
+        else:
+            reason = ('The workspace registry is a symbolic link, has the wrong type or is not private to its user'
+                      if code == 'registry-unsafe-path' else 'The workspace registry could not be read')
+            repair = (f'If the file is yours, run: chmod 700 {directory} && chmod 600 {path}. If a part of the path is '
+                      f'a symbolic link, use the real path. Otherwise {aside}')
+        return {'code': code, 'reason': reason, 'repair': f'{repair}. Then reconnect the Agent Braid MCP server'}
+
+    def _recovered(self):
+        """Workspaces not served at start because a directory was missing, whose directories exist now."""
+        return {row['workspaceId'] for row in self.snapshot['workspaces']
+                if self._unavailable_codes.get(row['workspaceId']) == 'registry-root-missing'
+                and Path(row['sourceRoot']).is_dir() and Path(row['resultRoot']).is_dir()}
+
+    def _inventory(self):
+        """(count, bytes) of the evidence this connection holds, over all its workspaces."""
+        sizes = []
+        for service in self.services.values():
+            with service.lock:
+                sizes.extend(len(artifact.data) for artifact in service.artifacts.values())
+        return len(sizes), sum(sizes)
+
+    def _room(self, running):
+        """Whether one more call fits. Beside a running call it also keeps the bytes that call may store free: until
+        that call ends, the service counts both its stored evidence and its reservation."""
+        count, size = self._inventory()
+        calls = running + (2 if running else 1)
+        return (count + running < core.MAX_INVENTORY_ARTIFACTS
+                and size + calls * core.MAX_ARTIFACT_BYTES <= core.MAX_INVENTORY_BYTES)
+
     def status(self):
-        from . import system_one_promotion, system_one_shadow  # lazy: serving with System One off never loads them
-        found = self._inspect()
+        from . import system_one_promotion, system_one_shadow  # lazy outside `serve`, which preloads them
+        try:
+            found, problem = self._inspect(), None
+        except (RegistryError, OSError) as exc:
+            found, problem = None, self._problem(exc)
         current = found['value'] if found else None
         configured_one = current.get('systemOne', 'off') if current else 'off'
-        promotion = system_one_promotion.status(self.home, configured_one, self._manifest_digest(configured_one))
+        promotion = None if problem else system_one_promotion.status(
+            self.home, configured_one, self._manifest_digest(configured_one))
         current_digest = configuration_digest(current)
+        count, size = self._inventory()
         # version is the Python package; pluginVersion is the native plugin build (None outside a package).
         return {'schema': SCHEMA, 'version': __version__, 'pluginVersion': self.plugin_version,
-                'status': ('migration-required' if current is None else
-                           'configured' if self.services else 'setup-required'),
-                # A promotion or rollback recorded since this connection started also needs a reconnect.
-                'reconnectRequired': (current_digest != self.baseline_digest
-                                      or promotion['decisionPoints']['DP-1']['activeMode'] != self.system_one),
+                # reconnect-required: the registry this connection could not use at its start is repaired.
+                'status': ('registry-unusable' if problem else 'migration-required' if current is None else
+                           'configured' if self.services else 'reconnect-required' if self.start_problem else
+                           'setup-required'),
+                # A promotion or rollback recorded since this connection started also needs a reconnect, and so does
+                # a workspace whose directories came back. An unusable registry needs its repair first.
+                'reconnectRequired': (problem is None and (
+                    current_digest != self.baseline_digest or bool(self._recovered())
+                    or promotion['decisionPoints']['DP-1']['activeMode'] != self.system_one)),
+                'registryProblem': problem,
                 'baselineDigest': self.baseline_digest, 'currentDigest': current_digest,
                 'telemetry': {'configuredMode': current['telemetry'] if current else 'off',
                               'activeMode': self.snapshot['telemetry'],
@@ -368,16 +487,33 @@ class PluginRouter:
                 'staleWorktreeRoots': found['stale'] if found else [],
                 'unsafeWorkspaces': found['quarantined'] if found else [],
                 'unavailableWorkspaces': list(self.unavailable),
+                'evidenceInventory': {'count': count, 'sizeBytes': size, 'maxCount': core.MAX_INVENTORY_ARTIFACTS,
+                                      'maxSizeBytes': core.MAX_INVENTORY_BYTES},
                 'executionAuthorization': False}
 
-    def _require_current(self):
-        # A deleted registered worktree only shrinks authority, so the snapshot keeps serving; a revoked root
-        # or any other change reconnects.
-        found = self._inspect()
-        if (configuration_digest(found['value'] if found else None) != self.baseline_digest
-                and not not_grown(self.baseline, found)):
-            raise RegistryStale('Registry changed since this connection started: reconnect the MCP, '
-                                'then read plugin-status (code reconnect-required)')
+    def _require_current(self, identifier):
+        """Refuse when the row of this workspace or a global consent changed; other workspaces do not matter.
+
+        A deleted registered worktree only shrinks authority, so the snapshot keeps serving; a revoked root or
+        any other change reconnects.
+        """
+        try:
+            found = self._inspect()
+        except (RegistryError, OSError) as exc:
+            raise _RouterRefusal('The workspace registry cannot be used; read plugin-status for the cause and the repair',
+                                 code=_reason_code(exc)) from exc
+
+        if self.baseline is None and found is None:
+            return  # still a v0.1 registry: reconnecting changes nothing until setup migrates it
+
+        def only(value):
+            return dict(value, workspaces=[row for row in value['workspaces'] if row['workspaceId'] == identifier])
+        if found is not None:
+            found = dict(found, value=only(found['value']),
+                         stale=[entry for entry in found['stale'] if entry['workspaceId'] == identifier])
+        if not not_grown(self.baseline and only(self.baseline), found) or identifier in self._recovered():
+            raise RegistryStale('This workspace registration or the plugin consent changed since this connection started: '
+                                'reconnect the Agent Braid MCP server, then read plugin-status (code reconnect-required)')
 
     def _refusal(self, name, message, identifier=None):
         return {'schemaVersion': SCHEMA, 'workspaceId': identifier, 'operation': name,
@@ -415,33 +551,28 @@ class PluginRouter:
                 raise _RouterRefusal(str(exc), code=exc.code) from exc
             if not isinstance(args, dict):
                 raise _RouterRefusal('Tool arguments must be an object', code='arguments-invalid')
-            if name in {'plugin-status', 'workspaces'}:
+            if name in BOOTSTRAP_TOOLS:
                 if args:
                     raise _RouterRefusal('Bootstrap tools accept no arguments', code='arguments-invalid')
                 return {'schemaVersion': SCHEMA, 'workspaceId': None, 'operation': name,
                         'status': 'ok', 'summary': 'Read-only plugin configuration status',
                         'result': self.status(), 'evidenceRefs': [], 'limits': ['Registration is not execution authority'],
                         'provenance': {'executionAuthorization': False}}
-            self._require_current()
             identifier = args.get('workspaceId')
-            if not isinstance(identifier, str) or identifier not in self.services:
-                code = 'workspace-unregistered' if isinstance(identifier, str) else 'arguments-invalid'
-                if code == 'workspace-unregistered' and identifier in self._unavailable_codes:
-                    raise _RouterRefusal('This registered workspace is unavailable; read plugin-status, then repair or remove it with setup',
-                                         code=self._unavailable_codes[identifier])
-                raise _RouterRefusal('Select an explicitly registered workspaceId using workspaces; run setup if none exists', code=code)
+            select = 'Select an explicitly registered workspaceId using workspaces; run setup if none exists'
+            if not isinstance(identifier, str):
+                raise _RouterRefusal(select, code='arguments-invalid')
+            self._require_current(identifier)
+            if identifier in self._unavailable_codes and identifier not in self.services:
+                raise _RouterRefusal('This registered workspace is unavailable; read plugin-status, then repair or remove it with setup',
+                                     code=self._unavailable_codes[identifier])
+            if identifier not in self.services:
+                raise _RouterRefusal(select, code='workspace-unregistered')
             service = self.services[identifier]
-            if not self.admission.acquire(blocking=False):
-                raise _RouterRefusal('Plugin admission is busy; inspect existing work before retrying', code='admission-busy')
-            try:
-                size = sum(sum(len(a.data) for a in item.artifacts.values()) for item in self.services.values())
-                count = sum(len(item.artifacts) for item in self.services.values())
-                if size + core.MAX_ARTIFACT_BYTES > core.MAX_INVENTORY_BYTES or count >= core.MAX_INVENTORY_ARTIFACTS:
-                    raise _RouterRefusal('Plugin evidence inventory is full; inspect evidence before reconnecting', code='inventory-full')
+            with self.admission.turn(alone=name not in SHARED_TOOLS, cancelled=cancelled, room=self._room):
+                self._require_current(identifier)  # the registration may have changed while this call waited
                 value = service.invoke(name, {k: v for k, v in args.items() if k != 'workspaceId'}, cancelled, observation)
                 return dict(value, schemaVersion=SCHEMA, workspaceId=identifier)
-            finally:
-                self.admission.release()
         except (RegistryStale, _RouterRefusal) as exc:
             if observation is not None:
                 observation.reason = exc.code
@@ -459,7 +590,7 @@ class PluginRouter:
         parsed = urlsplit(uri)
         if parsed.scheme != 'agent-braid-plugin' or parsed.netloc not in self.services or parsed.query or parsed.fragment:
             raise core.ToolingError('Unknown plugin resource')
-        self._require_current()
+        self._require_current(parsed.netloc)
         return self.services[parsed.netloc].read_resource(uri, cancelled)
 
 
@@ -477,7 +608,7 @@ def tool_listing(router, types):
             definition.output_schema['properties']['schemaVersion'] = {'const': SCHEMA}
             definition.output_schema['properties']['workspaceId'] = {'type': ['string', 'null']}
             definitions[definition.name] = definition
-    for name in ('plugin-status', 'workspaces'):
+    for name in BOOTSTRAP_TOOLS:
         definitions[name] = types.Tool(name=name, description='Read-only setup status, bundled CLI location and registered workspace IDs. No registration or grant effects.',
             inputSchema={'type': 'object', 'properties': {}, 'additionalProperties': False},
             annotations=types.ToolAnnotations(readOnlyHint=True, openWorldHint=False))
@@ -539,6 +670,7 @@ def create_server(router):
     import mcp.types as types
 
     overrides = _surface_overrides(getattr(router, 'plugin_root', None))
+    calls = ThreadPoolExecutor(MAX_CALL_THREADS, thread_name_prefix='plugin-call')
 
     async def list_tools(_ctx, _params):
         tools = tool_listing(router, types)
@@ -546,7 +678,8 @@ def create_server(router):
 
     async def call_tool(_ctx, params):
         event = threading.Event()
-        worker = asyncio.create_task(asyncio.to_thread(router.invoke, params.name, params.arguments or {}, event))
+        worker = asyncio.get_running_loop().run_in_executor(
+            None if params.name in BOOTSTRAP_TOOLS else calls, router.invoke, params.name, params.arguments or {}, event)
         try:
             async with asyncio.timeout(core.CALL_TIMEOUT_SECONDS):
                 result = await asyncio.shield(worker)
@@ -587,9 +720,17 @@ def create_server(router):
         on_list_resource_templates=list_resource_templates)
 
 
+def _preload():
+    """Import now what calls import later: an update can delete the directory this server runs from."""
+    from . import system_one_dp1_rule, system_one_promotion, system_one_shadow, tooling_telemetry, units  # noqa: F401
+
+
 async def serve(home=None, plugin_root=None):
     from mcp.server.stdio import stdio_server
-    router = PluginRouter(home, plugin_root)
+    _preload()
+    router = PluginRouter(home, plugin_root, tolerant=True)
+    if router.start_problem:  # the host log keeps the cause, and the telemetry audit still counts the refused start
+        print(f"plugin refused: {router.start_problem['reason']}; serving plugin-status only", file=sys.stderr)
     server = create_server(router)  # an SDK mismatch raises here: that start served nothing and is not counted
     router.record_start()
     async with stdio_server(stdin=core._BoundedInput(getattr(sys.stdin, 'buffer', sys.stdin))) as (reader, writer):
