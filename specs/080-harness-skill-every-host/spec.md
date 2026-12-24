@@ -4,7 +4,8 @@
 
 **Status:** draft. The first PR (#1515) was documentation only. A dated amendment of
 2026-12-19 adds REQ-011 (cycle 2) after the T010 miss. A dated amendment of 2026-12-22
-adds delegated start conditions and a release rule for cycle 2.
+adds delegated start conditions and a release rule for cycle 2. A dated amendment of
+2026-12-24 takes the skill out of the default build.
 Tasks T001 to T004 and T006 to T009 have obtained evidence (see `tasks.md`);
 nothing is packaged for release or published. It implements
 [ADR 0044](../../docs/adr/0044-harness-portability-tiers-skill-surface.md) (Accepted 2026-11-23),
@@ -104,7 +105,8 @@ instructions.
   forbidden effects, then each has a decline instruction and an untrusted-data rule
   is present.
 
-**REQ-005 Eight packaged skills.** The plugin build ships `harness` beside the seven
+**REQ-005 Eight packaged skills.** (Amended 2026-12-24: the default build has seven skills, and
+`--include-harness` gives the eight below.) The plugin build ships `harness` beside the seven
 existing skills for Claude Code, Codex and OpenCode. Build checks, the OpenCode entry,
 plugin tests and docs use the count 8. Under OD-2 the seven existing skills move
 `license: CC-BY-SA-4.0` into `metadata`. The canonical skill loader
@@ -384,6 +386,35 @@ before any development session of cycle 2. REQ-011, SC-011, OD-3 and OD-6 are un
 The [validation plan](validation-plan.md) gains procedure_011 for SC-011, and it joins the exit
 criteria below. SC-011 has no obtained evidence. A cycle 2 stop recorded under S080-D7 before a
 measured run is not evidence for SC-011.
+
+## Amendment 2026-12-24: harness skill out of the default build (REQ-005, SC-005)
+
+Decision 13 of the owner's instruction of 2026-12-24, quoted in the original Spanish: "**Skill de harness.** Sale del build
+por defecto; queda con `--include-harness`. Acepto la enmienda de SPEC-080." The record is
+`docs/development/plans/beta-owner-delegation-20261224.md`, sections 2 and 5. An agent wrote this
+text; `executionAuthorization` stays `false`.
+
+- **REQ-005.** The default plugin build packages seven skills, without `harness`, for Claude Code,
+  Codex and OpenCode. `scripts/build_native_plugin.py --include-harness` packages the eighth,
+  byte-identical to its canonical source, and records it in `provenance.json` as
+  `experimentalSkills`. The license rule of OD-2 is unchanged.
+- **SC-005.** Given a build, when `check_package_names` and the plugin tests run, then the skill set
+  is exactly the seven names by default and exactly the eight with the option; a build with any
+  other set fails, and that includes a default build that carries `harness` and an opt-in build
+  that lacks it. The clauses on `metadata.license` are unchanged. The OpenCode entry still lists
+  eight ids and skips a skill that the package does not carry. `plugin doctor --host opencode` also
+  keeps the eight ids on purpose: `harness` stays a reserved name, because an opt-in build carries it,
+  so the doctor reports a user skill with that name whether or not the installed package has its own.
+- **S080-D5.** Its paragraph "After 'not shipped'" says that the default build still packages the
+  skill. That is no longer true. For `0.1.0-alpha.10` only, decision 15 of the same record replaces
+  the S080-D5 rule and the publication gate P-079: T012 does not have to be "ship", and the build
+  does not have to equal the one measured in T023.
+- **What does not change.** T012 stays open and no "ship" is recorded. REQ-008, REQ-010, REQ-011,
+  their thresholds and the T010 result stay as they are. The T005 record describes the eight-skill
+  build of its date and is not edited.
+- **Measured runs.** A run that needs the packaged skill must build with `--include-harness`. The
+  cycle 2 launcher is hashed by its manifest and does not pass the option, so it stops at the
+  missing skill. A resumed cycle 2 needs a new launcher and a new manifest.
 
 ## Owner decisions
 

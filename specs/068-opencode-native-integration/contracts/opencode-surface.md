@@ -103,7 +103,12 @@ observation shows the host reading them above it).
 | `duplicate-guidance` | Prefixed legacy skills (`agent-braid-*`) are also visible to OpenCode |
 | `server-collision` | The configuration defines an `agent-braid` MCP entry that is not the plugin's |
 
-Without `--host`, `plugin doctor` output is byte-identical to today.
+Without `--host`, `plugin doctor` reports no OpenCode findings.
+
+Amended 2026-12-24: this line said that the output without `--host` is
+byte-identical to today. The common report now adds `verdict`, `problems`,
+`gitVersion` and `notChecked` (SPEC-046 plugin interface); every earlier field
+is kept.
 
 ## Reconnection
 

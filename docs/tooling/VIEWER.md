@@ -45,7 +45,7 @@ and their manifest, inside the package (`agent_braid/view_assets/web`), so
 `agent-braid view serve` works without a checkout:
 
 ```bash
-python3 -m pip install /absolute/artifacts/agent_braid-0.1.0a2-py3-none-any.whl
+python3 -m pip install /absolute/artifacts/agent_braid-0.1.0a3-py3-none-any.whl
 agent-braid view serve
 ```
 

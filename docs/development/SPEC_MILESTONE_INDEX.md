@@ -98,6 +98,11 @@ As of 2026-12-23 the milestones HAR.1 to HAR.4 are closed; the Harness rows of
 [STATUS](../STATUS.md#evidence-boundaries-by-milestone) give their scope. The harness
 specs with open tasks or an open parent are listed under Deferred.
 
+On 2026-12-24 two milestones were created: [PILOT — Team pilot](https://github.com/jayanez/agent-braid/milestone/41)
+and [BETA — Operational beta](https://github.com/jayanez/agent-braid/milestone/42), both without a spec.
+Work for them stays in the specs that own it, and a spec is listed here only when it is
+assigned ([plan](plans/beta-plan-20261224.md)).
+
 Frozen publication receipts, assurance/evidence records, founder decisions and
 dated audits retain their captured titles and counts. Resolve those historical
 names through the tracking crosswalk; do not rewrite their bound contents.

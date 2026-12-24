@@ -231,6 +231,8 @@ This specification MUST NOT edit the SPEC-069 scorer or prompt sets, or the SPEC
 
 - SC-024: Given the diff of every task, when the boundary test runs, then no frozen path changed.
 
+Amended 2026-12-24 (owner decision 12, [SPEC-079 record](../079-kind-choice-tool-fix/evidence/owner-decision-20261224-freeze-check.md)): of the paths in BOUND, the five product files (`scripts/spec079_freeze.py` PRODUCT) are bound as the pinned SPEC-079 commit holds them. They are checked against the recorded digests inside the plugin a v4 run builds from that commit, not in the working tree, so a later product change is not a breach of this requirement. The other nine bound paths and every FREEZE file stay byte-identical. The lever builds of this specification still leave every repository file unchanged (REQ-043).
+
 #### REQ-024 — Tool contract changes behind a decision
 
 `_meta` or MCP server instructions of `analyze-work` MUST NOT change in a shipped build before the OD-10 decision on ADR 0038 is recorded.

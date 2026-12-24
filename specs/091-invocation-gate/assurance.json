@@ -85,8 +85,8 @@
       "docs/theory/SCIENTIFIC_INTEGRATION.md": "3bdb0e13edf1e7666902c426df864cb51219d33e762f6bd87e8d2702bb1642eb",
       "docs/theory/STRUCTURED_EXCHANGE.md": "522fa1e4f2be6a0873c00ba2f503f475fa04833292a6684620ec01ef725bb710",
       "schemas/0.1.0-alpha/analysis-input.schema.json": "f5d291aa08fc5ad1cd31154da67cea3c6bfe7ef03a9fcf3c68abc4cb0a7ef3a5",
-      "schemas/0.1.0-alpha/analysis-report.schema.json": "dd02152d8ee1d006ce243e6f190dc6cf19d304c992e88fcc6969409854618db3",
-      "schemas/0.1.0-alpha/git-analysis-provenance.schema.json": "403b2e61ff7a7700c0db05df4ac3b11504e2c69e2bab9161b4a9ceb156b1316c",
+      "schemas/0.1.0-alpha/analysis-report.schema.json": "4d665606f04b601b318db0bf7ae3e21609b3a35124ef057618384b9a9d217e62",
+      "schemas/0.1.0-alpha/git-analysis-provenance.schema.json": "c07618fe3f340122b557393a5fa2b4327341bbf4966b7973a8ff6a397da745c4",
       "schemas/0.1.0-alpha/git-analysis-request.schema.json": "9d371421c61d261739ebe99944ba2dd1a973bf2a35a592fdf4c4a77b0f57498b",
       "schemas/0.1.0-alpha/git-integration-prototype-report.schema.json": "417e5ae3f27083dfa0592589bf229fa9db8bd66cd20a29d472d9c0a83509b22e",
       "schemas/0.1.0-alpha/git-integration-prototype-request.schema.json": "3dcde3972f3ab99939bec923416e5be57f9a6c0a2fc73a281830a20f6998222b",
@@ -667,10 +667,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_boundaries",
-              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run.",
+              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run. Re-run on 2026-12-24 with the same outcome after the SPEC-079 freeze-check amendment changed the two LeverBoundaryTests of this file; the tests for this scenario are unchanged.",
               "outcome": "passed: 29 tests OK",
               "path": "tests/test_spec091_boundaries.py",
-              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
+              "sha256": "4ed35a8e9b9bc0a243e5c0726691946fdf5c6b13a1332ecc2de27c8331c423fb"
             }
           ],
           "planned_evidence": "Test or procedure output, T003.",
@@ -720,7 +720,7 @@
           "when": "the boundary test runs"
         }
       ],
-      "text": "Frozen records untouched. This specification MUST NOT edit the SPEC-069 scorer or prompt sets, or the SPEC-078 and SPEC-079 splits, protocols and FREEZE files, and MUST NOT change any path bound by those FREEZE files (`scripts/spec079_freeze.py` BOUND)."
+      "text": "Frozen records untouched. This specification MUST NOT edit the SPEC-069 scorer or prompt sets, or the SPEC-078 and SPEC-079 splits, protocols and FREEZE files, and MUST NOT change any path bound by those FREEZE files (`scripts/spec079_freeze.py` BOUND). Amended 2026-12-24 (owner decision 12): the five product files in BOUND (`scripts/spec079_freeze.py` PRODUCT) are bound as the pinned SPEC-079 commit holds them and checked inside the plugin a v4 run builds, not in the working tree; the other nine bound paths and every FREEZE file stay byte-identical."
     },
     {
       "id": "REQ-024",
@@ -755,10 +755,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_boundaries",
-              "limits": "Unit tests of the release check on synthetic lever builds; no host rollout was run (EUR 0). T017 on the REQ-046 stop record of 2026-12-10; no lever ships.",
+              "limits": "Unit tests of the release check on synthetic lever builds; no host rollout was run (EUR 0). T017 on the REQ-046 stop record of 2026-12-10; no lever ships. Re-run on 2026-12-24 with the same outcome after the SPEC-079 freeze-check amendment changed the two LeverBoundaryTests of this file; the tests for this scenario are unchanged.",
               "outcome": "passed: 29 tests OK",
               "path": "tests/test_spec091_boundaries.py",
-              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
+              "sha256": "4ed35a8e9b9bc0a243e5c0726691946fdf5c6b13a1332ecc2de27c8331c423fb"
             }
           ],
           "planned_evidence": "Test or procedure output, T017.",
@@ -773,10 +773,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_boundaries",
-              "limits": "Unit tests on synthetic lever builds; no host rollout was run (EUR 0). They show that the arm builder refuses codex and opencode arms, and that the release check refuses every lever build. The release check has no host-specific rule, so a future promotion path needs its own test. T017 on the REQ-046 stop record of 2026-12-10; no lever ships.",
+              "limits": "Unit tests on synthetic lever builds; no host rollout was run (EUR 0). They show that the arm builder refuses codex and opencode arms, and that the release check refuses every lever build. The release check has no host-specific rule, so a future promotion path needs its own test. T017 on the REQ-046 stop record of 2026-12-10; no lever ships. Re-run on 2026-12-24 with the same outcome after the SPEC-079 freeze-check amendment changed the two LeverBoundaryTests of this file; the tests for this scenario are unchanged.",
               "outcome": "passed: 29 tests OK",
               "path": "tests/test_spec091_boundaries.py",
-              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
+              "sha256": "4ed35a8e9b9bc0a243e5c0726691946fdf5c6b13a1332ecc2de27c8331c423fb"
             }
           ],
           "planned_evidence": "Test or procedure output, T017.",
@@ -909,10 +909,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_boundaries",
-              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run.",
+              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run. Re-run on 2026-12-24 with the same outcome after the SPEC-079 freeze-check amendment changed the two LeverBoundaryTests of this file; the tests for this scenario are unchanged.",
               "outcome": "passed: 29 tests OK",
               "path": "tests/test_spec091_boundaries.py",
-              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
+              "sha256": "4ed35a8e9b9bc0a243e5c0726691946fdf5c6b13a1332ecc2de27c8331c423fb"
             }
           ],
           "planned_evidence": "Test or procedure output, T003.",
@@ -1227,10 +1227,10 @@
           "obtained_evidence": [
             {
               "command": "python3.13 -m unittest tests.test_spec091_boundaries",
-              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run.",
+              "limits": "Unit tests of the boundaries at the T017 pull request (#1952), which added two tests to the file; earlier evidence for this scenario was recorded at 40c582d2 (#1807, #1659). No real rollout was run. Re-run on 2026-12-24 with the same outcome after the SPEC-079 freeze-check amendment changed the two LeverBoundaryTests of this file; the tests for this scenario are unchanged.",
               "outcome": "passed: 29 tests OK",
               "path": "tests/test_spec091_boundaries.py",
-              "sha256": "60eb8d709e08b31f01dff77abcc2df54df53abb22ed333364ee36bd090150ff0"
+              "sha256": "4ed35a8e9b9bc0a243e5c0726691946fdf5c6b13a1332ecc2de27c8331c423fb"
             }
           ],
           "planned_evidence": "Test or procedure output, T003.",
@@ -1246,7 +1246,7 @@
       "id": "REQ-046",
       "scenarios": [
         {
-          "given": "the bounds the rule reads (the 2×2 cells and T018 lever arms, or, in the hook-unavailable case, the T018 arms and the T008 overlay arm) all below 0.5",
+          "given": "the bounds the rule reads (the 2\u00d72 cells and T018 lever arms, or, in the hook-unavailable case, the T018 arms and the T008 overlay arm) all below 0.5",
           "id": "SC-057",
           "obtained_evidence": [],
           "planned_evidence": "Test or procedure output, T011.",
@@ -1256,7 +1256,7 @@
           "when": "a later task the stop skips is requested (selection or held-out, or T011 and T012 in the hook-unavailable case)"
         }
       ],
-      "text": "Futility stop before selection. After the 2×2 (T012), or after T018 when the hook arm is recorded unavailable, and before any selection or held-out task, gate B MUST stop when every bound read (each 2×2 cell and T018 lever arm, or each T018 arm and the T008 overlay arm) has an exact one-sided upper bound on item-level recall at α = 0.05, unadjusted, below 0.5, under the counting rules of the T001 addendum of 2026-11-30; the stop is binding, remaining tasks except the OD-12 documentation and T017 are skipped, and resuming needs a new dated owner decision and a newly preregistered design on new data; the rule changes only before the T008 protocol freeze; it is a futility rule, not a gate."
+      "text": "Futility stop before selection. After the 2\u00d72 (T012), or after T018 when the hook arm is recorded unavailable, and before any selection or held-out task, gate B MUST stop when every bound read (each 2\u00d72 cell and T018 lever arm, or each T018 arm and the T008 overlay arm) has an exact one-sided upper bound on item-level recall at \u03b1 = 0.05, unadjusted, below 0.5, under the counting rules of the T001 addendum of 2026-11-30; the stop is binding, remaining tasks except the OD-12 documentation and T017 are skipped, and resuming needs a new dated owner decision and a newly preregistered design on new data; the rule changes only before the T008 protocol freeze; it is a futility rule, not a gate."
     },
     {
       "id": "REQ-047",

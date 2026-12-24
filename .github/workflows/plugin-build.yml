@@ -1,0 +1,103 @@
+name: Build the native plugin twice
+
+on:
+  pull_request:
+    paths:
+      - "agent_braid/**"
+      - "integrations/agent-braid/**"
+      - "integrations/agent-braid-view/web/**"
+      - "docs/tooling/PLUGIN_PACKAGE_README.md"
+      - "scripts/build_native_plugin.py"
+      - "build_support.py"
+      - "MANIFEST.in"
+      - "pyproject.toml"
+      - "requirements-build.txt"
+      - "requirements-native-plugin.txt"
+      - ".github/workflows/plugin-build.yml"
+  push:
+    branches: [develop]
+    paths:
+      - "agent_braid/**"
+      - "integrations/agent-braid/**"
+      - "integrations/agent-braid-view/web/**"
+      - "docs/tooling/PLUGIN_PACKAGE_README.md"
+      - "scripts/build_native_plugin.py"
+      - "build_support.py"
+      - "MANIFEST.in"
+      - "pyproject.toml"
+      - "requirements-build.txt"
+      - "requirements-native-plugin.txt"
+      - ".github/workflows/plugin-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Two identical builds on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the hash-locked build tools
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/plugin/venv"
+          "$RUNNER_TEMP/plugin/venv/bin/python" -m pip install --no-cache-dir --require-hashes -r requirements-build.txt
+
+      # The builder refuses an output that contains the builder's home, and upstream runtime files contain the
+      # runner's. A temporary HOME keeps that check on. The second build uses another checkout, cache and HOME.
+      - name: Build twice and compare the digests
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/plugin"
+          git clone -q --no-local "$GITHUB_WORKSPACE" "$work/second/checkout"
+          test "$(git -C "$work/second/checkout" rev-parse HEAD)" = "$(git rev-parse HEAD)"
+          mkdir -p "$work/first/home" "$work/second/home"
+          build() {
+            HOME="$work/$1/home" "$work/venv/bin/python" "$2/scripts/build_native_plugin.py" \
+              --output "$work/$1/build" --cache "$work/$1/cache"
+            (cd "$work/$1/build" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) > "$work/$1/files.sha256"
+          }
+          build first "$GITHUB_WORKSPACE" | tee "$work/first/build.txt"
+          build second "$work/second/checkout" | tee "$work/second/build.txt"
+          diff "$work/first/files.sha256" "$work/second/files.sha256"
+          digest() { sed -n 's/^  "treeSha256": "\([0-9a-f]\{64\}\)",$/\1/p' "$work/$1/build.txt"; }
+          test -n "$(digest first)"
+          test "$(digest first)" = "$(digest second)"
+          echo "treeSha256 on ${{ matrix.os }}: $(digest first)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the package with its own runtime
+        shell: bash
+        run: HOME="$RUNNER_TEMP/plugin/first/home" "$RUNNER_TEMP/plugin/first/build/plugins/agent-braid/launch" plugin doctor
+
+      # The false-safe corpus (track T1, scripts/run_false_safe_corpus.py) goes here, against the first build and
+      # before the upload, so that a build that fails it is never uploaded.
+
+      # A tar file keeps the executable bits, which an artifact upload drops.
+      - name: Pack the build
+        shell: bash
+        run: tar -czf "$RUNNER_TEMP/plugin/agent-braid-plugin.tar.gz" -C "$RUNNER_TEMP/plugin/first" build files.sha256
+
+      - name: Upload the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-braid-plugin-${{ matrix.os }}
+          path: ${{ runner.temp }}/plugin/agent-braid-plugin.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

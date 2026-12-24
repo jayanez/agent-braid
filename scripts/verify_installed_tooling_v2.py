@@ -5,7 +5,7 @@
 pinned in frozen evidence; it verifies contract v0.1 (package 0.1.0a1, three
 ``agent-braid-*`` prompts). This module loads it unchanged and replaces only
 the two points that differ in v0.2: the candidate distribution version
-(``0.1.0a2``) and the prompt roster (``analyze``, ``plan``, ``evidence`` plus
+(``0.1.0a3``) and the prompt roster (``analyze``, ``plan``, ``evidence`` plus
 the deprecated aliases ``agent-braid-analyze``, ``-plan`` and ``-evidence``).
 Offline install, relay, bounds and receipt layout are inherited. As in v0.1,
 nothing is installed unless --execute-installed is supplied.
@@ -24,7 +24,7 @@ base = importlib.util.module_from_spec(_SPEC)
 assert _SPEC.loader is not None
 _SPEC.loader.exec_module(base)
 
-CANDIDATE_VERSION = "0.1.0a2"
+CANDIDATE_VERSION = "0.1.0a3"
 ProbeError = base.ProbeError
 
 _V01_PROMPT_BLOCK = '''        prompts=await client.list_prompts(); prompt_names=sorted(row.name for row in prompts.prompts)
@@ -52,7 +52,7 @@ _V01_SDK_PROBE_CODE = base._sdk_probe_code
 
 
 def candidate_metadata(path: Path, expected_sha: str) -> dict[str, str]:
-    """The v0.1 checks, with the distribution version pinned to 0.1.0a2."""
+    """The v0.1 checks, with the distribution version pinned to 0.1.0a3."""
     if path.is_symlink() or not path.is_file() or path.suffix != ".whl":
         raise ProbeError("candidate must be a regular wheel file")
     digest = base.sha256_file(path)
