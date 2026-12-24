@@ -410,7 +410,7 @@ SPEC-083 T008 stays not done by the owner's decision of 2026-12-01. Nothing is a
 
 | Date | Act | Who |
 |---|---|---|
-| **2026-12-31** | SPEC-066 T406: mandatory review of the `advise` go. The packet date 2026-11-30 and the live date 2026-12-02 are past with no recorded decision. The mode stays `shadow` | owner |
+| **2026-12-31** | SPEC-066 T406: mandatory review of the `advise` go. The packet date 2026-11-30 and the live date 2026-12-02 are past with no recorded decision. The mode stays `shadow`. **Wrong; see [section 14](#14-dated-correction-2026-12-24)** | owner |
 | 2027-01-14T14:51:03Z | The SPEC-065 issuance lapses, as the founder decided on 2026-12-22. A re-qualification needs its own founder decision, a dated sheet and the owner's native steps | founder |
 | 2027-04-25 | SPEC-060 T011: remove or extend the prompt aliases | owner (the spec names the founder as owner) |
 | 2027-04-25 | SPEC-084 T004: read the provider terms again. An agent can read; only the owner can reopen | owner for the reopening |
@@ -510,7 +510,7 @@ One dated answer. The agent recommends option 3, because no row is met.
 2. **Decline** the exit, for any reason.
 3. **Not ready: keep research alpha** (recommended). Unmet rows: all 13, as section 8 lists them.
 
-If option 3 is chosen, the first owner or founder steps are: decide the T406 review by 2026-12-31; answer the two questions of
+If option 3 is chosen, the first owner or founder steps are: decide the T406 review by 2026-12-31 (done on 2026-12-24, section 14); answer the two questions of
 section 6.1; choose one of the SPEC-080 reopen acts or none; then, after 2027-01-14, let the two security fixes merge so that a candidate can
 exist. These steps alone meet no row. The full list is in section 6 and in the [evaluation](alpha-exit-evaluation-20261223.md#reserved-for-the-owner-or-founder).
 
@@ -562,3 +562,15 @@ grep -nE '/Users/|/home/|/private/|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,
 Result on 2026-12-23: one line, the pattern of this command itself in this file. No path, e-mail address, key or token was found. Account
 names were checked by reading: the only one is the public repository owner in GitHub links. No private corpus content is included; the
 private tasks appear only as a count.
+
+## 14. Dated correction (2026-12-24)
+
+Section 6.4 of this file, obligation O2 of the [matrix](alpha-exit-matrix-20261222.md), item 50 of the
+[addendum](alpha-exit-matrix-20261222-addendum.md) and the [evaluation](alpha-exit-evaluation-20261223.md) say that SPEC-066 T406 had no recorded go or decision, or that the mode stays `shadow`,
+or give no outcome. That was wrong on 2026-12-23. The promotion registry on the owner's machine, which the repository does not show, held a go for DP-1
+dated 2026-12-16, and `advise` was effective there.
+
+The owner made the mandatory review on 2026-12-24 and did not renew the go: DP-1 is back to `shadow`
+([founder decision](../FOUNDER_DECISIONS_20261224.md)). This settles O1. The go came after both dates of O2;
+whether it settles O2 is not evaluated here. The matrix, its addendum and the evaluation are not edited,
+because this file records their hashes. No row was evaluated again: AXM-13 stays "not met", at least on part (c), and the outcome is the same.
