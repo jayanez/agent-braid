@@ -189,7 +189,8 @@ this module does not detect it:
   ``~/a.py``) and a quotation mark that is not at the end of a segment are
   all part of the name: such a path against the plain path is disjoint;
 - a resource of a scheme outside ``PATH_SCHEMES`` with any other mark before
-  its scheme (``(s3://b/k)``, ``<s3://b/k>``, ``see s3://b/k``), or with a
+  its scheme (``(s3://b/k)``, ``<s3://b/k>``, ``see s3://b/k``), with a mark or an
+  invisible character inside or right after the scheme name, or with a
   scheme name that only compatibility normalization shows: it is a plain
   path, disjoint from the resources of that scheme.
 """

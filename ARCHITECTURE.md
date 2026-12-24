@@ -8,7 +8,7 @@ verified plans under an explicit operator policy and grants.
 
 | Capability | Current boundary | Specification |
 |---|---|---|
-| Analyzer and read-only Git adapter | Exact-resource effects, dependencies and conservative unknowns; no execution authority | [SPEC-003](specs/003-read-only-analyzer/spec.md), [SPEC-005](specs/005-git-worktree-adapter/spec.md) |
+| Analyzer and read-only Git adapter | Path-overlap effects, dependencies and conservative unknowns; no execution authority | [SPEC-003](specs/003-read-only-analyzer/spec.md), [SPEC-005](specs/005-git-worktree-adapter/spec.md) |
 | Git laboratory | Isolated replay of fixed immutable commits, tracked-tree comparison and advisory preparation; M2 internally closed | [SPEC-012–017](specs/017-m2-closure/spec.md) |
 | Structured exchange | Restricted `anchored-sequence-v1` producer/consumer and finite controls; M3 internally closed | [SPEC-018](specs/018-structured-exchange/spec.md) |
 | Local Git runtime and stdio MCP | Owned private results, fixed text patches, policy/grants, isolated preparation, serial publication and process-interruption recovery | [SPEC-020](specs/020-m4-local-git-runtime/spec.md), [SPEC-021](specs/021-m4-alpha-runtime/spec.md) |
