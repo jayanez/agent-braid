@@ -565,7 +565,7 @@
               "limits": "Static and offline; AST checks of the three deliverable modules and the plugin source tree; the pointer from the recipe (T026) and the documentation fixes (T029) are not covered; no host or review claim.",
               "outcome": "Six source rules pass on the deliverables and fail on a seeded snippet each; the commands are named only by their own modules; every contract schema pins executionAuthorization to false and emitted objects authorize nothing; the plugin source holds no hook, mod, agent, monitor, channel or orchestration skill and the package test keeps its assertions; no compiler or planner module among the deliverables and the HAR.3 cross-reference names what is reused and what is independent.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t025-t040.json",
-              "sha256": "7f957a877303b6cb710fb0ef39c2a452a2c35294a7f47fa733565a12648e1973"
+              "sha256": "c0be023661526bd951169fc567ae6a9ae1d442cdb78b40b6b1e7915312961dcb"
             }
           ],
           "planned_evidence": "tests/test_orchestration_governance.py and procedure_req_016; exact commands, hashes, failures and limits are in evidence/t025-t040.json. Obtained: the governance static tests (T025) and the cross-reference check of T028; the pointer from the recipe (T026) and T029 are pending. Tasks: T001, T025, T028, T029.",
@@ -610,7 +610,7 @@
               "limits": "Static and offline; the never-collect validator is test code, not a production filter; the deferred telemetry vocabulary (T041) is not touched; no host or review claim.",
               "outcome": "Never-collect validator tests over ten categories with a seeded fixture for each; no command module mentions or loads telemetry and no command has a telemetry option; the SPEC-047 vocabulary and modules name nothing of this specification and are untouched; the specification directory and tests/fixtures/ownership hold no telemetry record; the governance rules forbid socket, direct process launch and host binary in the deliverables.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t025-t040.json",
-              "sha256": "7f957a877303b6cb710fb0ef39c2a452a2c35294a7f47fa733565a12648e1973"
+              "sha256": "c0be023661526bd951169fc567ae6a9ae1d442cdb78b40b6b1e7915312961dcb"
             }
           ],
           "planned_evidence": "tests/test_orchestration_bounds.py (T013 declaration-side controls obtained in evidence/t012-t013.json) and procedure_req_017; exact commands, hashes, failures and limits are recorded when it runs. Obtained: T013 declaration-side bounds and the T018, T020, T021 and T042 refusal contract of the four commands; T025 and T040 are obtained in evidence/t025-t040.json and T041 is deferred. Tasks: T013, T018, T025, T040, T041, T042.",
