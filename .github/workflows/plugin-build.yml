@@ -5,8 +5,11 @@ on:
     paths:
       - "agent_braid/**"
       - "integrations/agent-braid/**"
+      - "integrations/agent-braid-view/web/**"
       - "docs/tooling/PLUGIN_PACKAGE_README.md"
       - "scripts/build_native_plugin.py"
+      - "build_support.py"
+      - "MANIFEST.in"
       - "pyproject.toml"
       - "requirements-build.txt"
       - "requirements-native-plugin.txt"
@@ -16,8 +19,11 @@ on:
     paths:
       - "agent_braid/**"
       - "integrations/agent-braid/**"
+      - "integrations/agent-braid-view/web/**"
       - "docs/tooling/PLUGIN_PACKAGE_README.md"
       - "scripts/build_native_plugin.py"
+      - "build_support.py"
+      - "MANIFEST.in"
       - "pyproject.toml"
       - "requirements-build.txt"
       - "requirements-native-plugin.txt"

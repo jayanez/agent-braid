@@ -3,7 +3,9 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tarfile
@@ -212,6 +214,76 @@ class PluginPackageTests(unittest.TestCase):
             code = f'import sys; sys.path.insert(0, {str(library)!r}); import canary; assert canary.VALUE == 42'
             subprocess.run([sys.executable, '-I', '-c', code], check=True)
             self.assertEqual(cache.read_bytes(), before)
+
+
+class BuildWorkflowTests(unittest.TestCase):
+    """The CI job that builds the plugin twice (.github/workflows/plugin-build.yml)."""
+    TEXT = (ROOT / '.github/workflows/plugin-build.yml').read_text(encoding='utf-8')
+    # Stands in for the builder: records its HOME, checkout and cache, and writes one file and one digest.
+    BUILDER = """#!/bin/sh
+printf '%s %s %s\\n' "$HOME" "$1" "$5" >> "$BUILD_LOG"
+mkdir -p "$3"
+case "$HOME" in *second*) file=$SECOND_FILE digest=$SECOND_DIGEST ;; *) file=a digest=a ;; esac
+echo "$file" > "$3/file"
+printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
+"""
+
+    def run_step(self, **second):
+        block = self.TEXT.split('      - name: Build twice and compare the digests\n', 1)[1]
+        body = block.split('        run: |\n', 1)[1].split('\n      - name:', 1)[0]
+        script = '\n'.join(line[10:] for line in body.splitlines()).replace('${{ matrix.os }}', 'fixture')
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        base = Path(directory.name)
+        checkout = base / 'checkout'
+        subprocess.run(['git', 'init', '-q', str(checkout)], check=True)
+        subprocess.run(['git', '-C', str(checkout), '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                        'commit', '-q', '--allow-empty', '-m', 'fixture'], check=True)
+        python = base / 'temp/plugin/venv/bin/python'
+        python.parent.mkdir(parents=True)
+        python.write_text(self.BUILDER)
+        python.chmod(0o755)
+        environment = {**os.environ, 'HOME': str(base / 'runner'), 'GITHUB_WORKSPACE': str(checkout),
+                       'RUNNER_TEMP': str(base / 'temp'), 'GITHUB_STEP_SUMMARY': str(base / 'summary'),
+                       'BUILD_LOG': str(base / 'log'), 'SECOND_FILE': 'a', 'SECOND_DIGEST': 'a', **second}
+        result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', script], cwd=checkout,
+                                env=environment, capture_output=True, text=True)
+        calls = [line.split() for line in (base / 'log').read_text().splitlines()]
+        return result, calls, str(base / 'runner')
+
+    def test_two_builds_use_a_home_a_checkout_and_a_cache_of_their_own(self):
+        result, calls, runner_home = self.run_step()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('treeSha256 on fixture: ' + 'a' * 64, result.stdout)
+        self.assertEqual(len(calls), 2)
+        for first, second in zip(*calls):
+            self.assertNotEqual(first, second)
+        self.assertNotIn(runner_home, [call[0] for call in calls])
+
+    def test_a_different_file_or_a_different_digest_fails_the_step(self):
+        for second in ({'SECOND_FILE': 'b'}, {'SECOND_DIGEST': 'b'}):
+            with self.subTest(second):
+                self.assertNotEqual(self.run_step(**second)[0].returncode, 0)
+
+    def test_actions_are_pinned_and_the_token_only_reads(self):
+        uses = re.findall(r'uses: *(\S+)', self.TEXT)
+        self.assertEqual(len(uses), 3)
+        for action in uses:
+            self.assertRegex(action, r'^actions/[a-z-]+@[0-9a-f]{40}$')
+        self.assertEqual(re.findall(r'^ *permissions:\n((?: +.*\n)+)', self.TEXT, re.MULTILINE), ['  contents: read\n'])
+        self.assertIn('persist-credentials: false\n', self.TEXT)
+        self.assertIn('        os: [macos-15, ubuntu-24.04]\n', self.TEXT)
+        self.assertIn('    runs-on: ${{ matrix.os }}\n', self.TEXT)
+        self.assertIn('--require-hashes -r requirements-build.txt\n', self.TEXT)
+
+    def test_a_change_to_a_file_that_shapes_the_build_runs_the_job(self):
+        filters = re.findall(r'    paths:\n((?:      - .*\n)+)', self.TEXT)
+        self.assertEqual(len(filters), 2)
+        self.assertEqual(filters[0], filters[1])
+        for path in ('agent_braid/**', 'integrations/agent-braid/**', 'integrations/agent-braid-view/web/**',
+                     'scripts/build_native_plugin.py', 'build_support.py', 'MANIFEST.in', 'pyproject.toml',
+                     'requirements-build.txt', 'requirements-native-plugin.txt', '.github/workflows/plugin-build.yml'):
+            self.assertIn(f'      - "{path}"\n', filters[0])
 
 
 WORKFLOW_FIXTURE = {'braid-gate.js': b"export const meta = { name: 'braid-gate' }\n",

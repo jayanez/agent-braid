@@ -8,6 +8,7 @@ import shutil
 import tempfile
 import unittest
 
+from agent_braid.plugin_opencode import SKILL_IDS
 from agent_braid.plugin_package import inventory, verify_package
 from agent_braid.tooling_assets import load_skill_bundle
 from scripts.build_native_plugin import (HARNESS_SKILL, PLUGIN_ONLY_SKILLS, PREFIXED_TOKEN, ROOT, SKILL_SUBSTITUTIONS,
@@ -190,6 +191,10 @@ class SkillNamingTests(unittest.TestCase):
                     check_package_names(root, harness=harness)
                 shutil.rmtree(extra)
                 check_package_names(root, harness=harness)
+
+    def test_the_opencode_doctor_reserves_the_opt_in_name_too(self):
+        # SPEC-080 amendment of 2026-12-24: harness stays reserved although the default build does not carry it.
+        self.assertEqual(sorted(SKILL_IDS), sorted(POLICY_NAMES | {'harness'}))
 
     def test_package_skill_rejects_unknown_canonical_name(self):
         with self.assertRaises(ValueError):

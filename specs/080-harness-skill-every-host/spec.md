@@ -402,7 +402,9 @@ text; `executionAuthorization` stays `false`.
   is exactly the seven names by default and exactly the eight with the option; a build with any
   other set fails, and that includes a default build that carries `harness` and an opt-in build
   that lacks it. The clauses on `metadata.license` are unchanged. The OpenCode entry still lists
-  eight ids and skips a skill that the package does not carry.
+  eight ids and skips a skill that the package does not carry. `plugin doctor --host opencode` also
+  keeps the eight ids on purpose: `harness` stays a reserved name, because an opt-in build carries it,
+  so the doctor reports a user skill with that name whether or not the installed package has its own.
 - **S080-D5.** Its paragraph "After 'not shipped'" says that the default build still packages the
   skill. That is no longer true. For `0.1.0-alpha.10` only, decision 15 of the same record replaces
   the S080-D5 rule and the publication gate P-079: T012 does not have to be "ship", and the build
