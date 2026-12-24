@@ -214,6 +214,12 @@ class InheritedEnvironmentTests(unittest.TestCase):
         self.assertIn({"status": "B", "path": "sm"}, provenance["operations"][0]["changes"])
         self.assertEqual(report["interactions"][0]["classification"], "unknown")
         self.assertIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+        self.assertIn(git_adapter.USER_CONFIGURATION_LIMIT, report["limits"])
+        # The submodule sentence holds in any environment; the other describes the default one only.
+        report, _ = analyze_git_with_provenance(request, env=analysis_environment())
+        self.assertIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+        self.assertNotIn(git_adapter.USER_CONFIGURATION_LIMIT, report["limits"])
+        self.assertFalse(self.marker.exists())
         # The gitlink itself is still compared: a submodule at another commit is a change.
         _git(self.repo, "branch", "later")
         # Plumbing only: "git commit" would run the filter itself.
@@ -227,8 +233,16 @@ class InheritedEnvironmentTests(unittest.TestCase):
         self.assertFalse(self.marker.exists())
 
     def test_commit_sources_carry_no_working_tree_limit(self):
-        report, _ = analyze_git_with_provenance(self.request())
-        self.assertNotIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+        for env in (None, analysis_environment()):
+            report, _ = analyze_git_with_provenance(self.request(), env=env)
+            self.assertNotIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+            self.assertNotIn(git_adapter.USER_CONFIGURATION_LIMIT, report["limits"])
+
+    def test_the_two_working_tree_sentences_say_different_things(self):
+        self.assertIn("submodule", git_adapter.WORKTREE_LIMIT)
+        self.assertNotIn("user", git_adapter.WORKTREE_LIMIT)
+        self.assertIn("user Git configuration", git_adapter.USER_CONFIGURATION_LIMIT)
+        self.assertNotIn("submodule", git_adapter.USER_CONFIGURATION_LIMIT)
 
     def test_repository_clean_filter_leaves_commit_sources_allowed(self):
         _git(self.repo, "config", "filter.probe.clean", str(self.script()))
@@ -299,16 +313,36 @@ class UserIgnoreFileTests(unittest.TestCase):
         (self.home / ".gitconfig").write_text("[include]\n\tpath = extra.gitconfig\n")
         self.assertEqual(self.analyze(), ("independent-candidate", [["a.txt"], ["b.txt"]]))
 
-    def test_a_caller_environment_gets_no_user_ignore_file_and_no_working_tree_limit(self):
+    def test_an_ignore_file_named_in_a_conditionally_included_file_is_not_applied(self):
+        # Git applies it inside the repository; the lookup runs outside, where "gitdir:" has
+        # nothing to match. The known difference is pinned: the file is reported as a change.
+        (self.home / "ignore-list").write_text(".DS_Store\n")
+        (self.home / "extra.gitconfig").write_text("[core]\n\texcludesFile = ~/ignore-list\n")
+        (self.home / ".gitconfig").write_text(
+            f"[includeIf \"gitdir:{self.root.as_posix()}/\"]\n\tpath = extra.gitconfig\n")
+        inside = subprocess.run(
+            ["git", "-C", str(self.trees[0]), "config", "--type=path", "--get", "core.excludesFile"],
+            env={"PATH": os.environ["PATH"], "HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1"},
+            capture_output=True, text=True, check=False)
+        self.assertEqual(inside.stdout.strip(), str(self.home / "ignore-list"), inside.stderr)
+        with patch.dict(os.environ, {"HOME": str(self.home)}):
+            os.environ.pop("GIT_CONFIG_GLOBAL", None)
+            os.environ.pop("XDG_CONFIG_HOME", None)
+            self.assertIsNone(git_analysis_env.user_excludes_file())
+        self.assertEqual(self.analyze(), ("conflicting", [[".DS_Store", "a.txt"], [".DS_Store", "b.txt"]]))
+
+    def test_a_caller_environment_gets_no_user_ignore_file_and_no_user_configuration_limit(self):
         (self.home / "ignore-list").write_text(".DS_Store\n")
         (self.home / ".gitconfig").write_text("[core]\n\texcludesFile = ~/ignore-list\n")
         report, (classification, paths) = self.analyze(env=analysis_environment(), with_report=True)
         self.assertEqual((classification, paths), ("conflicting", [[".DS_Store", "a.txt"], [".DS_Store", "b.txt"]]))
-        self.assertNotIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+        self.assertIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+        self.assertNotIn(git_adapter.USER_CONFIGURATION_LIMIT, report["limits"])
         # The same request without an environment: the ignore file is applied and the limit says so.
         report, (classification, paths) = self.analyze(with_report=True)
         self.assertEqual((classification, paths), ("independent-candidate", [["a.txt"], ["b.txt"]]))
         self.assertIn(git_adapter.WORKTREE_LIMIT, report["limits"])
+        self.assertIn(git_adapter.USER_CONFIGURATION_LIMIT, report["limits"])
 
     def test_the_default_user_ignore_file_is_applied(self):
         (self.home / ".config" / "git").mkdir(parents=True)

@@ -18,9 +18,11 @@ Worktree sources
     a submodule, so nothing a submodule configures runs. A submodule checked
     out at another commit is still a change of its path; uncommitted changes
     inside a submodule are not observed. A repository clean or process filter
-    is refused. A report with a worktree source carries ``WORKTREE_LIMIT``
-    when the caller passed no environment: the sentence describes that
-    environment only, and says nothing of one the caller built.
+    is refused. Every report with a worktree source carries
+    ``WORKTREE_LIMIT``, the submodule sentence: it holds whatever environment
+    is used. ``USER_CONFIGURATION_LIMIT`` is added only when the caller passed
+    no environment: it describes that environment, and says nothing of one
+    the caller built.
 
 ``allow_moved_base`` (analysis only)
     By default ``baseRevision`` must be an ancestor of every source, because
@@ -82,9 +84,12 @@ MOVED_BASE_LIMIT = (
     "that is an ancestor of every source."
 )
 WORKTREE_LIMIT = (
-    "A working-tree source is read without user Git configuration other than the ignore file, and "
-    "without entering submodules: a file that a user-level filter or line-ending setting would "
-    "normalize can count as changed, and uncommitted changes inside a submodule are not observed."
+    "A working-tree source is read without entering submodules: uncommitted changes inside a "
+    "submodule are not observed."
+)
+USER_CONFIGURATION_LIMIT = (
+    "A working-tree source is read without user Git configuration other than the ignore file: a "
+    "file that a user-level filter or line-ending setting would normalize can count as changed."
 )
 _EMPTY_SNAPSHOT = hashlib.sha256(b"").hexdigest()
 
@@ -264,7 +269,11 @@ def _start(where: Path, base: str, tip: str, label: str, *, env: dict[str, str] 
 
 
 def _folded(path: str) -> tuple[str, ...]:
-    """The folded path ``footprint_overlap`` compares: no segment that folds to nothing."""
+    """The folded path ``footprint_overlap`` compares; the empty tuple is the root.
+
+    No element is empty or holds a ``/``: ``_fold_path`` splits a segment on the separator that
+    normalization produces, and returns the root for a path with a piece that reads as ``..``.
+    """
     return tuple(_fold_path([segment for segment in path.split("/") if segment not in ("", ".")]))
 
 
@@ -273,9 +282,10 @@ def _paths_overlap(left: list[str], right: list[str]) -> bool:
 
     Two Git paths are not disjoint there when the folded segments of one are a prefix of the
     other's (the same file, a directory above it, or a case or normalization variant). A path
-    whose segments all fold to nothing is the root, a prefix of every path. This is that rule
-    over two indexes instead of one ``overlap`` call per pair;
-    ``tests/test_git_adapter_moved_base.py`` holds the two equal.
+    whose segments all fold to nothing, or with a piece that folds to ``..``, is the root, a
+    prefix of every path. This is that rule over two indexes instead of one ``overlap`` call per
+    pair; ``tests/test_git_adapter_moved_base.py`` holds the two equal, on listed and on random
+    paths.
     """
     files, above = set(), set()
     for path in right:
@@ -654,8 +664,10 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     report["limits"].append(
         "Git coverage is syntactic and excludes ignored files, hidden effects, and undeclared semantics."
     )
-    if own_environment and any(operation["source"]["kind"] == "worktree" for operation in operations):
+    if any(operation["source"]["kind"] == "worktree" for operation in operations):
         report["limits"].append(WORKTREE_LIMIT)
+        if own_environment:
+            report["limits"].append(USER_CONFIGURATION_LIMIT)
     merges = []
     if histories:
         if allow_moved_base:

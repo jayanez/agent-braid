@@ -49,15 +49,21 @@ One value is taken from user configuration: the location of the user's ignore
 file (`core.excludesFile`, or Git's default location), read once with
 `git config --global` outside the analysis environment. It is applied to the
 untracked files of a working tree as Git applies it, so a file ignored only
-there is not reported as a change. A caller that passes its own environment
+there is not reported as a change. An ignore file named in a file that the
+user configuration includes unconditionally (`include.path`) is found too.
+Conditional includes (`includeIf`) are evaluated outside the analysed
+repository, where their conditions normally do not match: an ignore file named
+only in a conditionally included file is not applied, and a file ignored only
+there is reported as a change. Nothing else is read from user configuration. A
+filter or line-ending setting defined only there, such as a standard Git LFS
+installation or a user-level `core.autocrlf`, is therefore not applied, and a
+working-tree file it would normalize can count as changed.
+
+A report with a working-tree source carries two limit sentences. The submodule
+sentence is in every such report. The user-configuration sentence is added
+only for the default environment: a caller that passes its own environment
 (replay and the runtime) gets no user ignore file, and its report does not
-carry the working-tree limit sentence, which describes the default environment
-only. An ignore file named in a file that the user configuration includes
-(`include.path`) is found too. Nothing else is read from
-user configuration. A filter or line-ending setting defined only there, such
-as a standard Git LFS installation or a user-level `core.autocrlf`, is
-therefore not applied, and a working-tree file it would normalize can count as
-changed. A report with a working-tree source states these limits.
+carry that sentence, which says nothing of an environment the caller built.
 
 The optional textual merge check (`analyze-git --textual-merge`, and the base
 check of `--allow-moved-base`) runs Git `merge-tree` in a temporary bare

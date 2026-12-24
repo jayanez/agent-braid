@@ -45,11 +45,21 @@ runs ``git config --global --includes`` once, outside the analysis
 environment, and returns the path of the user's ignore file
 (``core.excludesFile``, or Git's default location) when that file exists.
 ``--includes`` is needed because Git follows no ``include`` directive when a
-single configuration file is named; with it, a setting in a file the user
-configuration includes is found, as Git itself finds it. The adapter passes the path to the
-command that lists untracked files, and only when the repository
-configuration names no ignore file of its own, as Git does. No other user
-setting reaches the analysis.
+single configuration file is named; with it, a setting in a file that the
+user configuration includes unconditionally (``include.path``) is found.
+
+Conditional includes (``includeIf``) are a known difference from Git. The
+command runs in the temporary directory, not in the analysed repository, so
+a condition is evaluated there: ``gitdir:`` and ``onbranch:`` have no
+repository to match and ``hasconfig:remote.*.url:`` sees no remote. Such a
+condition normally does not match, and an ignore file named only in a
+conditionally included file is then not applied, although Git would apply it
+inside a matching repository. A file ignored only there is reported as a
+change.
+
+The adapter passes the path to the command that lists untracked files, and
+only when the repository configuration names no ignore file of its own, as
+Git does. No other user setting reaches the analysis.
 """
 
 from __future__ import annotations
