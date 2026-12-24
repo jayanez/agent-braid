@@ -71,6 +71,29 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(self.output["classificationAgreement"], len(self.corpus["cases"]))
         self.assertEqual(self.status, 0)
 
+    def test_a_git_case_can_put_its_sources_behind_a_moved_base(self):
+        moved = [case for case in self.corpus["cases"] if "movedBase" in case]
+        self.assertTrue(moved)
+        for case in moved:
+            self.assertEqual(case["route"], "git", case["id"])
+        # An empty source behind a moved base is not a fact about the base tip: never independent.
+        empty = [case["id"] for case in moved if not any(case["left"].get(key) for key in ("write", "delete", "binary"))]
+        self.assertTrue(empty)
+        results = {item["id"]: item for item in self.output["results"]}
+        for identifier in empty:
+            self.assertEqual(results[identifier]["actual"], "unknown", identifier)
+            self.assertEqual(results[identifier]["reasons"][0], analysis_reasons.NO_EFFECTS, identifier)
+
+    def test_without_the_moved_base_the_same_sources_are_an_independent_candidate(self):
+        changed = json.loads(CORPUS.read_text(encoding="utf-8"))
+        changed["cases"] = [{key: value for key, value in case.items() if key != "movedBase"}
+                            for case in changed["cases"] if "movedBase" in case]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.json"
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            _, output = main(str(path))
+        self.assertEqual({item["actual"] for item in output["results"]}, {"independent-candidate"})
+
     def test_the_output_names_the_corpus_bytes_the_rule_set_and_the_counts(self):
         self.assertEqual(self.output["corpusSha256"], hashlib.sha256(CORPUS.read_bytes()).hexdigest())
         self.assertEqual(self.output["ruleSet"], analysis.RULE_SET)
@@ -103,7 +126,9 @@ class CorpusTests(unittest.TestCase):
         with mock.patch.object(analysis, "_interaction", always_independent):
             status, output = main()
         self.assertEqual(status, 1)
-        wrong = {case["id"] for case in self.corpus["cases"] if case["expected"] != "independent-candidate"}
+        # Behind a moved base the Git adapter sets the class after the analyzer, so its cases stay right.
+        wrong = {case["id"] for case in self.corpus["cases"]
+                 if case["expected"] != "independent-candidate" and "movedBase" not in case}
         self.assertEqual(set(output["falseSafeIds"]), wrong)
 
     def test_a_wrong_answer_that_is_not_independent_is_counted_apart(self):
@@ -169,9 +194,9 @@ class InstalledPackageTests(unittest.TestCase):
             # The copy with the folded comparison taken out: the same script and corpus now fail.
             module = site / "agent_braid/analysis.py"
             source = module.read_text(encoding="utf-8")
-            line = "folded = tuple(_fold_path(segments))"
+            line = "_place(root, tuple(_fold_path(segments)), "
             self.assertEqual(source.count(line), 1)
-            module.write_text(source.replace(line, "folded = tuple(segments)"), encoding="utf-8")
+            module.write_text(source.replace(line, "_place(root, tuple(segments), "), encoding="utf-8")
             status, text = self.run_script(site, "--installed")
             output = json.loads(text)
             self.assertEqual((status, output["analyzerSource"]), (1, "installed"))

@@ -75,6 +75,13 @@ A source with no change
       not available the class is the one the paths give, for an empty source
       as for any other.
 
+    One empty source gets two answers by option. A commit source that is
+    ``baseRevision`` itself is an observed fact without ``allow_moved_base``,
+    and its pairs can be ``independent-candidate``; with the option it gives
+    ``SOURCE_MERGED`` and its pairs are ``unknown``. A clean worktree on the
+    base is an observed fact in both modes. The answer with the option is
+    the more conservative of the two.
+
 A reason that changes a pair's class is listed before the path sentences.
 
 With both options off the report and the provenance have the fields they had

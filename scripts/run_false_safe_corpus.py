@@ -139,8 +139,11 @@ def _run_git(case: dict) -> dict:
             side = case[name]
             sources[name] = _commit(repo, env, base, name, write=side.get("write", {}),
                                     delete=side.get("delete", ()), binary=side.get("binary", ()))
+        # With ``movedBase`` the base revision is a later commit that neither source descends from.
+        moved = "movedBase" in case
+        tip = _commit(repo, env, base, "moved-base", write=case["movedBase"]["write"]) if moved else base
         request = {
-            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": base,
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": tip,
             "operations": [
                 {"instanceId": name, "attemptId": name + "-1",
                  "source": {"kind": "commit", "revision": sources[name]},
@@ -149,7 +152,8 @@ def _run_git(case: dict) -> dict:
                 for name in ("left", "right")
             ],
         }
-        return git_adapter.analyze_git_with_provenance(request, env=env)[0]
+        options = {"allow_moved_base": True} if moved else {}
+        return git_adapter.analyze_git_with_provenance(request, env=env, **options)[0]
 
 
 _RUNNERS = {"aim": _run_aim, "units": _run_units, "git": _run_git}
