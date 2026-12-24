@@ -635,6 +635,14 @@ evidence exists; all were decided at T001 on 2026-11-29 ([record](evidence/t001-
   different arms (REQ-009). Recommendation: (a), with the variant named by the owner at T001. Choosing (b)
   removes the discordance and paired-difference estimates of REQ-032, so REQ-009 cannot size a
   confirmation slice.
+  Note (2026-12-24, SPEC-079 amendment under owner decision 12,
+  [record](../079-kind-choice-tool-fix/evidence/owner-decision-20261224-freeze-check.md)): the decision
+  stands as recorded at T001. The variant is a laboratory build and the pilot edits no canonical file. A
+  later product edit of the canonical analyze skill no longer breaks the SPEC-079 freeze, so the arms
+  check accepts `arms.json` as the record of the canonical skill or, once that skill has changed, only as
+  the exact bytes the pilot freeze recorded, still derived from a skill digest the v4 freeze accepts. The
+  frozen arms, their digests and the plugin commits are unchanged. A new freeze still requires the skill
+  at its plugin commit to be the one `arms.json` was derived from.
 
 ## Risks and assumptions
 

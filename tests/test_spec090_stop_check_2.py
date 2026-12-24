@@ -177,10 +177,10 @@ class FreezeTests(unittest.TestCase):
             (root / check.FREEZE).unlink(missing_ok=True)  # after the freeze PR the committed files are frozen
             (root / check.PROTOCOL).write_text(f'# T024 v2\n\n{check.STATUS_DRAFT} Draft.\n\nBody.\n\n'
                                                f'{check.FROZEN_HEADING}\n', encoding='utf-8')
-            skill = (ROOT / pilot.SKILL).read_bytes() if (ROOT / pilot.SKILL).is_file() else None
-            arms = pilot.check_arms(ROOT)
-            if skill is None or pilot.arms_record(skill) != arms:
-                self.skipTest('the working tree skill is not the arms.json skill')
+            # the skill arms.json was derived from; the canonical file may have changed since (SPEC-079 amendment
+            # of 2026-12-24), and the frozen arms do not follow it
+            skill = (ROOT / 'tests/fixtures/spec079/analyze-skill-20261129.txt').read_bytes()
+            self.assertEqual(pilot.arms_record(skill), pilot.check_arms(ROOT))
             record = check.freeze(root, plugin_commit='a' * 40, skill_at_commit=skill,
                                   host_cli_version='2.1.311 (Claude Code)', model='claude-sonnet-5-5')
             self.assertEqual(record['stopCheck']['rule']['critical'], check.CRITICAL)
