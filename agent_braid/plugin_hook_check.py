@@ -6,9 +6,8 @@ template as `additionalContext`. It fails open: whatever goes wrong, the answer 
 record gets one failure line. It answers only for a registered workspace that contains the `cwd` of the input, and it
 tests that before it starts `git` or opens anything there.
 
-What a handler computes is in `CHECKS`. No check exists yet: the end-of-turn report (H1) is task T007 of SPEC-094 and
-the notice at integration (H2) is T008, and each is built only after the piece before it was observed on a host. Until
-then H1 and H2 run every step around the check and answer `{}`. H3 to H6 are the inbox handlers of T010 and do nothing.
+What a handler computes is in `CHECKS`: the end-of-turn report (H1), which is recorded and not sent, and the notice at
+integration (H2), both in `plugin_notice_checks`. H3 to H6 are the inbox handlers of T010 and do nothing yet.
 
 One process runs one check: it changes its working directory and its temporary directory and does not restore them.
 """
@@ -26,18 +25,20 @@ import stat
 import sys
 import tempfile
 import threading
+import time
 
 from . import plugin_notices as notices
 from . import plugin_registry as registry
 from .git_analysis_env import analysis_environment
-from .git_process import (GitCommandBudget, GitCommandFailure, GitCommandLimitExceeded, GitExecutionTimeout,
-                          GitOutputLimitExceeded, GitProcessStartFailure, GitScratchLimitExceeded, run_git)
+from .git_process import (GitCommandBudget, GitCommandFailure, GitCommandLimitExceeded, GitExecutionCancelled,
+                          GitExecutionTimeout, GitOutputLimitExceeded, GitProcessStartFailure, GitScratchLimitExceeded, run_git)
 from .git_textual_merge import TextualMerge
 
 MAX_INPUT = 1024 * 1024
 DEADLINE = 2.0  # seconds, for H1 and H2
+RESERVE = 0.4  # before the deadline, for a check that stops its own work and still says what it found
 GRACE = 0.5  # after the deadline or a signal, for `git` to stop and the temporary directory to go
-MAX_GIT_COMMANDS = 256
+MAX_GIT_COMMANDS = 512
 SILENT = '{}'
 _NOTICE = re.compile(r'[A-Za-z0-9 .,;:()/-]{1,600}')  # what the wrapper of the companion accepts
 
@@ -48,9 +49,13 @@ class Failure(Exception):
 
 # Failures of a check that have a code of their own. Everything else is `internal`.
 _CODES = ((GitProcessStartFailure, 'git-unavailable'), (GitCommandFailure, 'git-unavailable'),
-          (GitExecutionTimeout, 'timeout'),
+          (GitExecutionTimeout, 'timeout'), (GitExecutionCancelled, 'timeout'),
           (GitOutputLimitExceeded, 'over-bound'), (GitCommandLimitExceeded, 'over-bound'),
           (GitScratchLimitExceeded, 'over-bound'))
+
+
+def failure_code(exc: Exception) -> str:
+    return next((code for kind, code in _CODES if isinstance(exc, kind)), 'internal')
 
 
 @dataclass(frozen=True)
@@ -60,17 +65,39 @@ class Workspace:
     fields: dict
     env: dict
     budget: GitCommandBudget
+    until: float  # `time.monotonic()` at which a check stops its own work
+
+    def left(self) -> float:
+        return max(0.0, self.until - time.monotonic())
 
     def git(self, *args: str) -> bytes:
         return run_git(self.root, args, env=self.env, budget=self.budget).stdout
 
+    def head(self) -> str | None:
+        """The commit of HEAD, or None before the first commit."""
+        found = run_git(self.root, ('rev-parse', '--verify', '--quiet', 'HEAD^{commit}'), env=self.env, budget=self.budget,
+                        allow_failure=True)
+        if found.returncode not in (0, 1):
+            raise Failure('git-unavailable')
+        return found.stdout.decode('ascii').strip() or None
+
     def textual_merge(self) -> TextualMerge:
         """Merges two commits in the temporary directory of this run; the repository gets no object."""
-        return TextualMerge(self.root, env=self.env, cancel_event=self.budget.cancel_event, wall_seconds=DEADLINE)
+        return TextualMerge(self.root, env=self.env, cancel_event=self.budget.cancel_event, wall_seconds=self.left())
+
+
+def _stop_report(workspace: Workspace):
+    from .plugin_notice_checks import stop_report  # here, so that a run that ends before the check does not load it
+    return stop_report(workspace)
+
+
+def _integration_notice(workspace: Workspace):
+    from .plugin_notice_checks import integration_notice
+    return integration_notice(workspace)
 
 
 # Handler -> check. A check returns None for nothing to say, or a reason code of the record and the notice (or None).
-CHECKS: dict = {}
+CHECKS: dict = {'H1': _stop_report, 'H2': _integration_notice}
 
 
 def _need(condition) -> None:
@@ -135,6 +162,7 @@ class _Run:
         self.mode = 'off'
         self.temporary: Path | None = None
         self.stopped = threading.Event()
+        self.until = time.monotonic() + DEADLINE - RESERVE
 
     def watch(self) -> None:
         for name in ('SIGALRM', 'SIGTERM', 'SIGINT', 'SIGHUP'):
@@ -190,7 +218,7 @@ class _Run:
         os.chdir(root)
         budget = GitCommandBudget(temp_root=self.temporary, wall_seconds=DEADLINE, max_commands=MAX_GIT_COMMANDS,
                                   cancel_event=self.stopped)
-        return check(Workspace(Path(root), fields, analysis_environment(), budget))
+        return check(Workspace(Path(root), fields, analysis_environment(), budget, self.until))
 
     def answer(self, home: Path | None) -> str:
         """The one line to print. It does not raise."""
@@ -206,8 +234,7 @@ class _Run:
         except Failure as exc:
             result = f'guard-error:{exc}', None
         except Exception as exc:
-            code = next((code for kind, code in _CODES if isinstance(exc, kind)), 'internal')
-            result = f'guard-error:{code}', None
+            result = f'guard-error:{failure_code(exc)}', None
         self._discard()
         if self.stopped.is_set():
             result = 'guard-error:timeout', None

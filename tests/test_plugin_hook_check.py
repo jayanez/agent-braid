@@ -2,9 +2,10 @@
 """`plugin hook-check` for H1 and H2 (SPEC-094 T004): what it reads, starts, writes and prints.
 
 Every run is a process of its own. `DRIVER` starts the real command with an audit hook that logs each file open,
-process start and socket, and with a stand-in for the checks of T007 and T008, which do not exist yet. `git` is a
-script that logs its directory, arguments and Git variables and then runs the real one. Reads that `git` itself makes
-are not traced; that it changes nothing is tested by comparing the repository before and after.
+process start and socket, and with a stand-in for the check; the real checks have their own modules, which use `Base`
+with the stand-in `none`. `git` is a script that logs its directory, arguments and Git variables and then runs the real
+one. Reads that `git` itself makes are not traced; that it changes nothing is tested by comparing the repository before
+and after.
 """
 import ast
 import json
@@ -74,6 +75,7 @@ checks = {'merge': merge, 'slow_git': slow_git, 'hang': hang, 'broken': broken, 
           'long': lambda _: (notices.CONFLICT, 'a' * 601), 'quote': lambda _: (notices.CONFLICT, 'a "b"')}
 if checks[stand_in]:
     hook.CHECKS.update(H1=checks[stand_in], H2=checks[stand_in])
+hook.DEADLINE = float(os.environ.pop('TEST_DEADLINE', hook.DEADLINE))
 if 'TEST_NAME' in os.environ:
     secrets.token_hex = lambda _size, name=os.environ.pop('TEST_NAME'): name
 sys.addaudithook(audit)
@@ -121,6 +123,27 @@ class Base(unittest.TestCase):
     def register(self, root, worktrees=()):
         preview = registry.plan_setup(self.home, [root], worktree_roots=worktrees)
         registry.apply(self.home, preview, preview['previewDigest'])
+
+    def hostile(self, repo):
+        """Configure hooks, drivers and filters in `repo` and for the user; the file returned exists once one ran."""
+        marker = self.base / 'ran'
+        program = self.base / 'program'
+        program.write_text(f'#!/bin/sh\necho "$0" >> {marker}\nexit 1\n')
+        program.chmod(0o755)
+        hooks = self.base / 'hooks'
+        hooks.mkdir()
+        for name in ('post-index-change', 'reference-transaction', 'pre-merge-commit', 'post-merge'):
+            (hooks / name).symlink_to(program)
+        settings = (('core.fsmonitor', program), ('core.hooksPath', hooks), ('merge.mine.driver', program),
+                    ('diff.external', program), ('diff.mine.textconv', program), ('filter.mine.smudge', program),
+                    ('core.pager', program), ('core.attributesFile', self.base / 'attributes'))
+        (self.base / 'attributes').write_text('* merge=mine diff=mine filter=mine\n')
+        (repo / '.git' / 'info').mkdir(exist_ok=True)
+        (repo / '.git' / 'info' / 'attributes').write_text('* merge=mine diff=mine filter=mine\n')
+        for name, value in settings:
+            git('-C', repo, 'config', name, value)
+            git('config', '--file', self.user / '.gitconfig', name, value)
+        return marker
 
     def input(self, handler='H2', cwd=None, **fields):
         value = {'hook_event_name': 'PreToolUse', 'tool_name': 'Bash', 'tool_input': {'command': 'git merge side'}}
@@ -263,11 +286,11 @@ class OutputTests(Base):
         self.assertEqual(self.hook(), '{}')
 
     def test_without_a_check_the_command_answers_nothing(self):
-        """What ships before T007, T008 and T010."""
-        for handler in ('H1', 'H2', 'H3', 'H4', 'H5', 'H6'):
-            self.assertEqual(self.hook(handler, 'none', self.input('H1' if handler == 'H1' else 'H2')), '{}')
+        """What ships before T010."""
+        for handler in ('H3', 'H4', 'H5', 'H6'):
+            self.assertEqual(self.hook(handler, 'none', self.input()), '{}')
             self.assertEqual((self.lines(), self.git_log.read_text(), list(self.temporary.iterdir())), ([], '', []))
-        self.assertEqual(plugin_hook_check.CHECKS, {})
+        self.assertEqual(set(plugin_hook_check.CHECKS), {'H1', 'H2'})
 
     def test_a_handler_that_is_unknown_or_missing_is_silent(self):
         for arguments in (['--handler', 'H7'], ['--handler', ''], ['--handler', '\x1b[2J'], ['--handler'], []):
@@ -346,23 +369,7 @@ class WorkspaceTests(Base):
         self.assertEqual(path.read_text(), 'audit\n')
 
     def test_the_repository_and_the_user_cannot_run_a_program(self):
-        marker = self.base / 'ran'
-        program = self.base / 'program'
-        program.write_text(f'#!/bin/sh\necho "$0" >> {marker}\nexit 1\n')
-        program.chmod(0o755)
-        hooks = self.base / 'hooks'
-        hooks.mkdir()
-        for name in ('post-index-change', 'reference-transaction', 'pre-merge-commit', 'post-merge'):
-            (hooks / name).symlink_to(program)
-        settings = (('core.fsmonitor', program), ('core.hooksPath', hooks), ('merge.mine.driver', program),
-                    ('diff.external', program), ('diff.mine.textconv', program), ('filter.mine.smudge', program),
-                    ('core.pager', program), ('core.attributesFile', self.base / 'attributes'))
-        (self.base / 'attributes').write_text('* merge=mine diff=mine filter=mine\n')
-        (self.repo / '.git' / 'info').mkdir(exist_ok=True)
-        (self.repo / '.git' / 'info' / 'attributes').write_text('* merge=mine diff=mine filter=mine\n')
-        for name, value in settings:
-            git('-C', self.repo, 'config', name, value)
-            git('config', '--file', self.user / '.gitconfig', name, value)
+        marker = self.hostile(self.repo)
         self.assertIn('additionalContext', self.hook())
         self.assertFalse(marker.exists())
 
