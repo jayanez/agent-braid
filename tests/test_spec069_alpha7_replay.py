@@ -20,7 +20,7 @@ EVIDENCE = json.loads(recorder.OUTPUT.read_text())
 
 # alpha.7 wrote rule set exact-resource-footprints-v1. The recorded evidence holds only the hash of
 # each alpha.7 report, so a candidate report is first written back in that rule set's words: its
-# name, its three sentences and its first limit. Classifications, shared resources, constraints
+# name, its evidence method, its three sentences and its first limit. Classifications, shared resources, constraints
 # and every other reason are compared as they are.
 ALPHA7_SENTENCES = {
     analysis_reasons.OVERLAPPING_WRITE: "At least one exact shared resource has a write-like effect.",
@@ -48,6 +48,7 @@ def strip_label(report: dict) -> dict:
         item.pop("completenessBasis", None)
         if item["evidence"]["ruleSet"] == analysis_reasons.RULE_SET_PATHS:
             item["evidence"]["ruleSet"] = analysis_reasons.RULE_SET_EXACT
+            item["evidence"]["method"] = analysis_reasons.EVIDENCE_METHODS[analysis_reasons.RULE_SET_EXACT]
             item["reasons"] = [ALPHA7_SENTENCES.get(reason, reason) for reason in item["reasons"]]
     stripped["analysisId"] = analysis._digest({**stripped, "analysisId": None})
     return stripped

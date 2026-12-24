@@ -1,5 +1,5 @@
 {
-  "analysisId": "sha256:d32d235eb829722338713ae60692458c28e816d9eaa2c2a306b52c8dfc862e88",
+  "analysisId": "sha256:6dfbe9ae999bb0388c62552cc86337d9dffdd5a32620e268684faee37617aafa",
   "analyzer": {
     "name": "agent-braid",
     "ruleSet": "path-overlap-footprints-v2",
@@ -19,7 +19,7 @@
         "coverage": [
           "complete"
         ],
-        "method": "exact-resource-footprint",
+        "method": "path-overlap-footprint",
         "ruleSet": "path-overlap-footprints-v2"
       },
       "left": "edit-readme",

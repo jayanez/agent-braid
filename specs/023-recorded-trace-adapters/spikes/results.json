@@ -81,7 +81,7 @@
       "projectionDigest": "sha256:9cee42442639d0e5f661a648d4100aebe1f911e5bd73f3ba0391bc74e624379c",
       "provider": "openai",
       "providerCalls": 0,
-      "reportDigest": "sha256:e1ff34979d4ad5a674306a2e7c752697345176b7e090cfc32847259d67c5e265",
+      "reportDigest": "sha256:ccb835b0364563fe72c43e713dbc28439abfee0e3a8d9c8e6c26617bae149763",
       "retainedInPacket": [
         "instanceId",
         "attemptId",
@@ -147,7 +147,7 @@
       "projectionDigest": "sha256:9cee42442639d0e5f661a648d4100aebe1f911e5bd73f3ba0391bc74e624379c",
       "provider": "openai",
       "providerCalls": 0,
-      "reportDigest": "sha256:e1ff34979d4ad5a674306a2e7c752697345176b7e090cfc32847259d67c5e265",
+      "reportDigest": "sha256:ccb835b0364563fe72c43e713dbc28439abfee0e3a8d9c8e6c26617bae149763",
       "retainedInPacket": [
         "instanceId",
         "attemptId",
@@ -227,7 +227,7 @@
       "projectionDigest": "sha256:9cee42442639d0e5f661a648d4100aebe1f911e5bd73f3ba0391bc74e624379c",
       "provider": "openai",
       "providerCalls": 0,
-      "reportDigest": "sha256:e1ff34979d4ad5a674306a2e7c752697345176b7e090cfc32847259d67c5e265",
+      "reportDigest": "sha256:ccb835b0364563fe72c43e713dbc28439abfee0e3a8d9c8e6c26617bae149763",
       "retainedInPacket": [
         "instanceId",
         "attemptId",
@@ -308,7 +308,7 @@
       "projectionDigest": "sha256:564782343b24a831316dc9613904522f62ab3bda763d1498b5539b1c045c2e11",
       "provider": "openai",
       "providerCalls": 0,
-      "reportDigest": "sha256:7af6924e0e4234a42aba9689da562ee8bf62b491453298fc3ea5767d311758e0",
+      "reportDigest": "sha256:fefdc8bf93a969d156a0f61c3ff74a70fccb74314be1302ae0590a66dc6c2609",
       "retainedInPacket": [
         "instanceId",
         "attemptId",
@@ -416,7 +416,7 @@
       "projectionDigest": "sha256:9cee42442639d0e5f661a648d4100aebe1f911e5bd73f3ba0391bc74e624379c",
       "provider": "mcp",
       "providerCalls": 0,
-      "reportDigest": "sha256:e1ff34979d4ad5a674306a2e7c752697345176b7e090cfc32847259d67c5e265",
+      "reportDigest": "sha256:ccb835b0364563fe72c43e713dbc28439abfee0e3a8d9c8e6c26617bae149763",
       "retainedInPacket": [
         "instanceId",
         "attemptId",
@@ -507,7 +507,7 @@
       "projectionDigest": "sha256:9cee42442639d0e5f661a648d4100aebe1f911e5bd73f3ba0391bc74e624379c",
       "provider": "mcp",
       "providerCalls": 0,
-      "reportDigest": "sha256:e1ff34979d4ad5a674306a2e7c752697345176b7e090cfc32847259d67c5e265",
+      "reportDigest": "sha256:ccb835b0364563fe72c43e713dbc28439abfee0e3a8d9c8e6c26617bae149763",
       "retainedInPacket": [
         "instanceId",
         "attemptId",
@@ -613,7 +613,7 @@
       "projectionDigest": "sha256:564782343b24a831316dc9613904522f62ab3bda763d1498b5539b1c045c2e11",
       "provider": "mcp",
       "providerCalls": 0,
-      "reportDigest": "sha256:7af6924e0e4234a42aba9689da562ee8bf62b491453298fc3ea5767d311758e0",
+      "reportDigest": "sha256:fefdc8bf93a969d156a0f61c3ff74a70fccb74314be1302ae0590a66dc6c2609",
       "retainedInPacket": [
         "instanceId",
         "attemptId",
