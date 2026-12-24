@@ -13,8 +13,19 @@ Public contract
 
 ``compare(left: str, right: str) -> tuple[str, str]``
     The same decision with its cause, a token from ``CAUSES``. Symmetric in
-    its arguments too: when both resources are ambiguous, the cause is the one
-    that comes first in ``UNKNOWN_CAUSES``.
+    its arguments too. The cause of an unknown pair is the first that applies
+    in this order, which is the order of the checks and not the order of
+    ``UNKNOWN_CAUSES``:
+
+    1. ``scheme``, for two different schemes;
+    2. the per-resource causes (``scheme`` for a ``file:`` resource with no
+       ``//``, then ``parent-segment``, ``glob``, ``percent-encoding``,
+       ``backslash``, ``fragment``): when several apply, to one resource or
+       to both, the one that comes first in ``UNKNOWN_CAUSES``. The
+       precedence of ``UNKNOWN_CAUSES`` covers these only;
+    3. ``authority``;
+    4. ``absolute-path``;
+    5. ``case-or-unicode``.
 
 ``CONFLICT = "conflict"``
     The two resources are the same path, or one contains the other (a file
@@ -30,11 +41,14 @@ Public contract
     Causes, in ``UNKNOWN_CAUSES``:
 
     ``case-or-unicode``   the paths match only after the folding of rule 7
-                          (letter case, Unicode normalization and the
-                          characters some file systems ignore); they are one
-                          file on some file systems and two files on others
+                          (letter case, Unicode normalization, the
+                          characters some file systems ignore, and white
+                          space or quotation marks around a segment); they
+                          are one file on some file systems or under one
+                          reading, and two files otherwise
     ``scheme``            two different path schemes (plain, ``repo://``,
-                          ``git://``, ``git-unsupported://``, ``file://``)
+                          ``git://``, ``git-unsupported://``, ``file://``),
+                          or a ``file:`` resource with no ``//``
     ``authority``         two different scopes of a scheme in ``SCOPED_SCHEMES``
                           (for ``file://``, two different hosts)
     ``absolute-path``     an absolute path against a relative one
@@ -50,21 +64,29 @@ Rules, in order
 
 1. Identical strings conflict, whatever they contain.
 2. A resource is ``scheme://authority/path`` or a plain path. Scheme names are
-   compared in lower case. ``file:path`` with no ``//`` is a ``file`` resource
-   of the local host, so ``file:a.py`` and ``file:b.py`` are two paths and
-   ``file:a.py`` against the plain ``a.py`` is two schemes.
+   compared in lower case. ``file:path`` with no ``//`` is a file URI of the
+   local host under one reading and a plain name with a colon under the
+   other. It is taken as a ``file`` resource of the local host, and it is
+   unknown, with cause ``scheme``, against every other resource of a path
+   scheme: against the plain ``a.py`` and against ``file:///a.py`` alike.
+   Only the identical string conflicts (rule 1).
 3. Different schemes: unknown when both are in ``PATH_SCHEMES`` (a plain path,
    ``repo``, ``git``, ``git-unsupported``, ``file``), disjoint otherwise.
    Aliases across other schemes are not inferred.
 4. ``git://`` paths are literal, as Git observed them: no fragment or query is
    cut and ``* ? [ ] { } % # \\`` and ``..`` are ordinary characters. Every
    other resource follows the general rules. With a scheme it is read as a
-   URI: the text from the first ``#`` or ``?`` is dropped. A plain path is
-   read as a file path, where ``#`` is a legal character: nothing is dropped,
-   and a ``#`` makes the pair unknown. Then a ``..`` segment, a glob
-   character, ``%`` or a backslash makes the pair unknown. When several of
-   these apply, to one resource or to both, the cause is the first of them in
-   ``UNKNOWN_CAUSES``.
+   URI: the text from the first ``#`` or ``?`` is dropped, before the scope
+   of rule 5 is read, so ``repo://app?q=a/b`` is the root of scope ``app``.
+   A plain path is read as a file path, where ``#`` is a legal character:
+   nothing is dropped, and a ``#`` makes the pair unknown. Then a ``..``
+   segment, a glob character, ``%`` or a backslash makes the pair unknown,
+   and so does ``file:`` with no ``//`` (rule 2), which comes first.
+   When several of these per-resource causes apply, to one resource or to
+   both, the cause is the first of them in ``UNKNOWN_CAUSES``. That
+   precedence covers these causes only: two schemes are decided before them
+   (rule 3), and scope (rule 5), an absolute path (rule 6) and folding
+   (rule 7) after them, in that order.
 5. ``repo://``, ``git://`` and ``git-unsupported://`` scopes that differ are
    unknown: the strings do not show whether two scopes are the same checkout.
    A ``file://`` host that is empty or ``localhost`` is the local host, so
@@ -86,11 +108,38 @@ Rules, in order
    - drops control and format characters (Unicode categories ``Cc`` and
      ``Cf``): a tab, a line break, zero-width characters and the code points
      HFS+ ignores;
-   - drops white space at both ends, a no-break space included, and then
+   - drops white space at both ends, a no-break space included, and
      trailing dots and spaces, as NTFS does. White space inside a segment
-     stays.
+     stays;
+   - drops quotation marks (``"``, ``'`` and a backtick) at both ends, with
+     the white space and dots between them and the name. A writer that
+     quotes a path, in a shell or in Markdown, leaves them there, so
+     ``"src/a.py"`` and ``src/`a.py`.`` are unknown against ``src/a.py``.
+     A mark inside a name stays. No other decoration is read: see Known
+     limits.
 
-   Two segments that fold to nothing are the same segment.
+   A segment that folds to nothing (only dots or spaces, only ignored code
+   points, ``:stream``) is no segment on a file system that folds it away, so
+   it is dropped from the folded comparison: ``a/...`` is then ``a``, and it
+   is unknown against ``a/b``. The exact comparison keeps such a segment.
+
+   Compatibility normalization can turn one character into ``/`` (full-width
+   ``\uff0f``), ``:`` (``\uff1a``) or dots (``\uff0e``, ``\u2025``). The folded
+   comparison reads them in the direction that joins more paths:
+
+   - a normalized segment is split again on ``/``, and each piece is cut at
+     its ``:``, stripped and dropped when empty like a segment, so
+     ``a\uff0fb`` is ``a/b``;
+   - when a segment that was split holds a ``:``, the folded path ends at the
+     name before that ``:``. The text after it is a stream name under one
+     reading and further segments under the other, and the shorter path is
+     not disjoint from anything either reading reaches;
+   - a piece that is ``..`` once its ``:`` text, ignored code points and
+     the white space and quotation marks around it are gone (``..\u200c``,
+     ``\uff0e\uff0e``, ``\u2025``, ``..:s``, ``"..``, and a literal ``..``
+     in a ``git://`` path) makes the folded
+     path the root of its scope: the path may name anything there, so it is
+     unknown against every path of the same scheme and scope.
 
 Containment is the shared prefix rule of ``path_overlap.paths_overlap``.
 
@@ -110,7 +159,15 @@ this module does not detect it:
   schemes here, so the pair is unknown with cause ``scheme``, never disjoint;
 - a ``?`` or ``#`` that is part of a name in a resource with a scheme other
   than ``git``: the text after it is dropped, so the pair may be reported as
-  a conflict.
+  a conflict;
+- any decoration of a path that the rules do not name. A note after the path
+  and a space (``a.py (lines 1-3)``), punctuation after it (``a.py,``,
+  ``a.py;``, ``a.py)``), brackets or quotation marks of another kind around
+  it (``(a.py)``, ``<a.py>``, typographic quotes), a revision or version
+  mark (``a.py@v2``, ``a.py;1``), a variable or a home-directory mark
+  (``$HOME/a.py``, ``~/a.py``) and a quotation mark that is not at the end
+  of a segment are all part of the name: such a path against the plain
+  path is disjoint.
 """
 
 from __future__ import annotations
@@ -127,7 +184,9 @@ DECISIONS = (CONFLICT, DISJOINT, UNKNOWN)
 
 CONFLICT_CAUSES = ("equal", "contains")
 DISJOINT_CAUSES = ("distinct",)
-# The order is the precedence of the per-resource causes (from ``parent-segment`` on).
+# The order is the precedence of the per-resource causes only: ``scheme`` of a ``file:``
+# resource with no ``//``, then the causes from ``parent-segment`` on. ``compare`` decides two
+# different schemes before them and the other three causes after them.
 UNKNOWN_CAUSES = ("case-or-unicode", "scheme", "authority", "absolute-path",
                   "parent-segment", "glob", "percent-encoding", "backslash", "fragment")
 CAUSES = CONFLICT_CAUSES + DISJOINT_CAUSES + UNKNOWN_CAUSES
@@ -142,15 +201,71 @@ _GLOB = frozenset("*?[]{}")
 # Control and format characters: never a visible part of a name. The code points HFS+ ignores
 # (the set Git's core.protectHFS checks) are among them.
 _INVISIBLE = ("Cc", "Cf")
+# Marks a writer puts around a path and that are seldom part of a name.
+_QUOTES = "\"'`"
+# Dropped from the end of a name: the dots and spaces NTFS drops, and those marks.
+_TRAILING = ". " + _QUOTES
+
+
+def _normalized(segment: str) -> str:
+    """Compatibility and case form of a segment, without control and format characters.
+
+    The result can hold ``/``, ``:`` and dots that the segment did not: normalization writes
+    ``\uff0f``, ``\uff1a``, ``\uff0e`` and ``\u2025`` that way.
+    """
+    text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
+    if not text.isascii() or not text.isprintable():
+        text = "".join(character for character in text if unicodedata.category(character) not in _INVISIBLE)
+    return text
+
+
+def _bare(name: str) -> str:
+    """A name without the white space and the quotation marks around it."""
+    while name and (name[0] in _QUOTES or name[0].isspace()):
+        name = name[1:]
+    while name and (name[-1] in _QUOTES or name[-1].isspace()):
+        name = name[:-1]
+    return name
+
+
+def _name(piece: str) -> str:
+    """The folded name of one piece of a normalized segment; empty when nothing is left."""
+    name = piece.split(":", 1)[0]
+    while name and (name[-1] in _TRAILING or name[-1].isspace()):
+        name = name[:-1]
+    while name and (name[0] in _QUOTES or name[0].isspace()):
+        name = name[1:]
+    return name
 
 
 def _fold(segment: str) -> str:
-    """One form for the segments that some file system reads as the same name (rule 7)."""
-    text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
-    text = text.split(":", 1)[0]
-    if not text.isascii() or not text.isprintable():
-        text = "".join(character for character in text if unicodedata.category(character) not in _INVISIBLE)
-    return text.strip().rstrip(". ")
+    """One form for the segments that some file system reads as the same name (rule 7).
+
+    The result is empty for a segment that such a file system drops, and it can hold a ``/``
+    that normalization produced. It is the form of one name, not of a path: two paths are
+    compared through ``_fold_path``, which splits on that ``/`` and reads ``..`` as rule 7 says.
+    """
+    return _name(_normalized(segment))
+
+
+def _fold_path(segments: list[str]) -> list[str]:
+    """The folded segments of a path (rule 7): none is empty and none holds a ``/``.
+
+    The empty list is the root of the scope. It is returned for a path with no segment left
+    and for a path with a piece that reads as ``..``.
+    """
+    pieces = [normalized.split("/") for normalized in map(_normalized, segments)]
+    if any(_bare(piece.split(":", 1)[0]) == ".." for split in pieces for piece in split):
+        return []
+    folded = []
+    for split in pieces:
+        for piece in split:
+            name = _name(piece)
+            if name:
+                folded.append(name)
+            if ":" in piece and len(split) > 1:
+                return folded
+    return folded
 
 
 def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str | None]:
@@ -158,17 +273,19 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
     match = _SCHEME.match(resource)
     scheme = match.group(1).lower() if match else None
     rest = resource[match.end():] if match else resource
+    if scheme is not None and scheme not in LITERAL_SCHEMES:
+        # A URI: the query and the fragment end the path, and the scope when it has no path.
+        rest = re.split("[#?]", rest, maxsplit=1)[0]
     scope = None
+    ambiguous = None
     if not match and resource[:5].lower() == "file:":
-        scheme, scope, rest = "file", "", resource[5:]
+        # A file URI of the local host, or a plain name with a colon: the string does not say.
+        scheme, scope, rest, ambiguous = "file", "", resource[5:], "scheme"
     elif scheme in SCOPED_SCHEMES:
         scope, _, rest = rest.partition("/")
         if scheme == "file" and scope.lower() == "localhost":
             scope = ""
-    ambiguous = None
-    if scheme not in LITERAL_SCHEMES:
-        if scheme is not None:
-            rest = re.split("[#?]", rest, maxsplit=1)[0]
+    if scheme not in LITERAL_SCHEMES and not ambiguous:
         # In the order of UNKNOWN_CAUSES.
         if ".." in rest.split("/"):
             ambiguous = "parent-segment"
@@ -209,7 +326,7 @@ def compare(left: str, right: str) -> tuple[str, str]:
         return UNKNOWN, "absolute-path"
     if _contains(left_segments, right_segments):
         return CONFLICT, "equal" if left_segments == right_segments else "contains"
-    if _contains([_fold(s) for s in left_segments], [_fold(s) for s in right_segments]):
+    if _contains(_fold_path(left_segments), _fold_path(right_segments)):
         return UNKNOWN, "case-or-unicode"
     return DISJOINT, "distinct"
 

@@ -107,6 +107,12 @@ slice (artifact census and descriptive observation), if a host offers an officia
 visualization surface that makes the companion redundant, or if the boundary tests
 cannot be kept.
 
+## Related decisions
+
+[ADR 0051](0051-inbox-observer.md) (2026-12-24, proposed) extends decisions 2 and 3 and the data this record lets
+the viewer hold, for the pending-attention inbox only, under owner decision 18 of that date. The text of
+this record is unchanged.
+
 ## References
 
 - [SPEC-061](../../specs/061-activity-viewer/spec.md)

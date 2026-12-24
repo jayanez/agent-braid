@@ -24,6 +24,8 @@ uvx/pipx require another user prerequisite; frozen Python executables change sys
 
 [ADR 0029](0029-claude-dynamic-workflows.md) proposes a Claude-only `workflows/` component; it is not adopted and this record is otherwise unchanged.
 
+[ADR 0050](0050-companion-notices.md) (2026-12-24, proposed) lets a second, separate plugin, `agent-braid-notify`, ship hooks, under owner decision 16 of that date. The sentence "No installation/session hooks or provider prompts ship" keeps binding the `agent-braid` plugin, and the text of this record is unchanged.
+
 ## Compatibility and review
 
 Legacy CLI/MCP/wheel contracts and historical snapshots remain unchanged. SPEC-046 is additive; SPEC-039/040/042 acceptance is not widened. No constitutional amendment is proposed. Luna technical review, real-host observations, founder acceptance and public release retain separate records.

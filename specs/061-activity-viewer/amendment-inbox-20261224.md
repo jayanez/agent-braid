@@ -1,0 +1,227 @@
+# SPEC-061 amendment: pending-attention inbox (2026-12-24)
+
+**Status:** draft amendment. Nothing here is implemented or observed on a host. It adds REQ-037 to REQ-046, SC-037 to SC-047 and tasks T089 to T096 to SPEC-061. It renumbers nothing. Earlier approvals and snapshots of SPEC-061 do not cover it. It was drafted and corrected by Claude Fable 5.2 agents and decided by the tech lead agent (model: Claude Opus 5.6) under the owner's delegation of 2026-12-24; the owner's own decision is quoted below. Human review: pending.
+
+**Revision r1 (2026-12-24).** That text applied the findings of a design review by a second Claude Fable 5.2 agent that did not write the first draft: the browser side of "memory only" (REQ-040, SC-040), the read cookie, the narrower SPEC-093 note, what `async` hooks do and do not guarantee (REQ-042), and the two matcher groups of H5. That review was not the record of T089.
+
+**Revision r2 (2026-12-24).** This text applies the [record of T089](evidence/delegated-decisions-inbox-20261224.md) and what the [host probe receipt](../094-companion-notices/evidence/probe-20261224.md) of SPEC-094 selects. Three things changed. The sender is `hook-check` and no `view` subcommand is added, so only sessions inside a registered workspace report. The envelope fields and the proof table are the ones the probe fixed, and a turn end is no longer proof. Question text stays allowed as an owner-authorized exception, recorded in a dated note that does not edit SPEC-093, and it waits for the security review of T095. The record is a decision of model agents under the owner's delegation, not owner approval.
+
+**Revision r3 (2026-12-24).** A second independent review of the corrected text found a contradiction and two sentences that said more than the probe receipt. Without the viewer's own hooks the viewer cannot know that a session ended, so the panel no longer says that such rows leave when the session ends. The sentence about a denial or an interrupt now says what was observed, once, on one host version, among six events. And what the host does with a background hook that runs too long is given as a documentation fact, apart from the one thing the probe saw. The [record of T089](evidence/delegated-decisions-inbox-20261224.md) lists these corrections.
+
+This file is the amendment. The edits it requires in `spec.md`, `tasks.md`, `validation-plan.md`, `assurance.json` and the contracts are made by the implementing pull request (T093), not here. The one exception is a dated pointer to this file in `spec.md`, added on 2026-12-24; it changes no requirement.
+
+## Authority
+
+Owner decision 18 of 2026-12-24, in the owner's words:
+
+> **Bandeja de entregas en Loom.** Quiero un panel que avise de las preguntas, mensajes, decisiones y aprobaciones que los agentes tienen pendientes (T11). Autorizo la enmienda de SPEC-061 para que el visor reciba esos eventos solo como observador, y mostrar el texto de la pregunta únicamente en memoria y si el usuario lo activa. Primera versión: avisar, no contestar. Ni Loom ni el plugin complementario conceden permisos.
+
+Other authorities: ADR 0032, amended for this by the [ADR 0051](../../docs/adr/0051-inbox-observer.md) (status Proposed); SPEC-094, whose companion plugin carries the observation hooks; owner decision 16 of the same date, which limits that plugin to the events `Stop`, `PreToolUse`, `Notification` and `PermissionRequest`.
+
+## Why
+
+With several sessions open, the time lost most often is an agent that waits for an answer nobody has seen. Loom shows "waiting" only when one unit of work depends on another. It cannot show that an agent waits for a person: REQ-005 refuses `PreToolUse`, `PermissionRequest`, `UserPromptSubmit` and `Stop` on purpose and drops question text.
+
+## What changes and what does not
+
+- **Unchanged:** the route `/hook/claude` still accepts only the five observational events and still refuses the decision events. The Loom event contract, `/events`, `/snapshot`, replay, recording and export are unchanged. The viewer still takes no part in a host decision and still has no control with an effect.
+- **New:** a second ingest route, `/hook/pending`, receives a small **envelope** that `hook-check`, the read-only hook command of the main plugin (SPEC-094), derives from a hook input. The host never reads a response from the viewer: for these events `hook-check` runs from a background hook, discards the response, and its own output is not passed on. This is the sense in which the viewer receives these events "solo como observador".
+- **New:** an in-memory inbox, a read route `/pending`, and an inbox panel on the page.
+- **New, optional:** the text of a question, in memory only, when the user has turned it on in two places. This is an exception to SPEC-093 REQ-005 that the owner authorized in decision 18; see [Question text](#question-text).
+- **First version:** it notifies. It does not answer, approve or deny, and no later version may grant a permission.
+
+REQ-005 keeps its text. It gains one sentence, added by T093: "The pending-attention inbox (amendment of 2026-12-24) receives reduced envelopes on its own route under REQ-037 to REQ-046; this requirement still governs `/hook/claude`."
+
+## Design
+
+### Sender
+
+The sender is `agent-braid plugin hook-check --handler <H3|H4|H5|H6>`, the hook command of SPEC-094. The companion of SPEC-094 runs it with the hook input on standard input. There is no `agent-braid view forward-pending` command and no new `view` subcommand: the [record of SPEC-094 T001](../094-companion-notices/evidence/delegated-decisions-20261224.md) refused a second command launched from a hook, because owner decision 16 (b) names one (item 6). The code that builds and posts the envelope may be its own module, which `hook-check` calls. In this text "the sender" means that path of `hook-check`.
+
+1. It reads at most 1 MiB and parses it. On any error it prints `{}` and exits 0.
+2. It runs the registered-workspace test of `hook-check` (SPEC-094, step 4). When the hook `cwd` is not inside a registered workspace or a registered worktree, it does nothing more. **Sessions outside a registered workspace are not reported.**
+3. It builds the envelope from the closed field list below and drops everything else in memory.
+4. It looks in the viewer runtime directory for files named `view-owner-<port>`. With none, or more than one, it stops.
+5. It reads the ingest token from its owner-only file and posts the envelope to `http://127.0.0.1:<port>/hook/pending`, with proxies disabled and a total time limit of 1.5 s.
+6. It prints `{}` and exits 0 in every case. It never retries and never queues. The companion's wrapper prints nothing for these handlers.
+
+The sender is the only new code that opens a connection, and only to `127.0.0.1`.
+
+The sender holds its own time limit, because nothing else is known to: the host documentation says the host enforces no timeout on an `async` hook once it runs in the background. The probe saw only that a sleeping background handler was still alive after 15 s (O4.8). The companion's wrapper adds a watchdog as a second bound (SPEC-094, The wrapper). The documentation also says that in a `-p` run `async` hooks still running at the end are killed, so a non-interactive run can lose events, the `Stop` event above all. A failure of the sender is recorded by the companion as a content-free failure line (SPEC-094 REQ-014) that holds no identifier.
+
+To undo: if the owner names a second command that a hook may launch, a dated amendment restores a separate forwarder and forwarding from any directory. The envelope and the routes do not change either way.
+
+### Envelope
+
+| Field | Value | Note |
+|---|---|---|
+| `v` | `1` | Envelope version |
+| `handler` | `H3` to `H6` | Literal from the companion. Both matcher groups of H5 (exact tool names, and MCP tools) send `H5` |
+| `event` | `Stop`, `PreToolUse`, `PermissionRequest`, `Notification` | |
+| `notificationType` | one of the eight types the companion registers | H6 only |
+| `toolName` | at most 128 characters, letters, digits, `_`, `.`, `-` | H4 and H5 |
+| `sessionId` | host identifier | All four handlers. Salted by the viewer on arrival, with the same per-instance key and input form as on `/hook/claude`, so that an event received there can match a row |
+| `toolUseId` | host identifier | H4 only. Salted in the same way |
+| `agentId` | host identifier | H4 only, and only when the input has it. Salted in the same way |
+| `branch` | at most 256 characters, free-text rule | Always present, because only a `cwd` inside a registered workspace is forwarded; read with `git` under the same rule as the rest of `hook-check` in SPEC-094 |
+| `text` | at most 2,000 characters, free-text rule | H4 only, only with both switches on, and not before the decision of T095 is recorded. Only the question strings of the `AskUserQuestion` call: no option labels, no header, never an answer |
+
+The envelope never carries `cwd`, a path, `tool_input`, `tool_response`, a prompt, a message, `transcript_path`, the notification message or title, or a timestamp. Waiting time is measured by the viewer from the moment it receives the envelope.
+
+The fields of each handler are what the probe fixed (O4.5). H3 carries `sessionId`. H4 carries `sessionId`, `toolName`, `toolUseId` and `agentId` when present. H5 carries `sessionId` and `toolName`. H6 carries `sessionId` and `notificationType`. The `PermissionRequest` and `Notification` inputs that the probe logged held no `tool_use_id`, so H5 and H6 carry no `toolUseId` and no `agentId`. `prompt_id` is not added.
+
+### Rows
+
+One row per pending matter. A row shows its type, the tool name where there is one, a session label, the branch where known, the waiting time and where to answer ("in the Claude Code session on branch …"). Rows are ordered oldest first. The page title carries the number of rows in state `pending` and nothing else from a row; rows in state `unconfirmed` are not in that number and are counted separately in the panel. A system notification is offered behind a button the user must press, because the browser asks for permission. A system notification says only that an agent waits and, at most, the row type and the count: never question text, a tool name or a branch name, because the operating system stores notifications on disk.
+
+The session label is "Session" plus the short salted identifier, with the branch when known. No host field gives a readable session name on these events, and the panel says so.
+
+| Row type | Opens on |
+|---|---|
+| `question` | H4: `PreToolUse` for `AskUserQuestion` |
+| `approval` | H5: `PermissionRequest` |
+| `attention` (approval or plan) | H6 `permission_prompt`, only when that session has no open `approval` or `question` row |
+| `form` | H6 `elicitation_dialog`, `elicitation_url_dialog` |
+| `idle` | H6 `idle_prompt`, `agent_needs_input` |
+| `turn-ended` | H3: `Stop` of the main agent; one per session |
+| `finished` | H6 `agent_completed` |
+
+A plan that waits for a decision appears as `attention`. The companion does not hook the plan-exit tool, because naming it in a plugin matcher changes how `/plan` behaves (SPEC-094 REQ-003). The panel does not guess whether an `attention` row is a plan or an approval.
+
+On Claude Code 2.1.358 the probe saw two notification types, `permission_prompt` and `idle_prompt`, and no elicitation. The eight types stay registered, because the protocol's rule for background handlers is per event. The row types `form` and `finished`, and the notification types that were not seen, are shown and published as "not observed on this host version".
+
+Because `permission_prompt` follows each request by about 6 s, a `permission_prompt` or `idle_prompt` of the same session never changes the state of an open `question`, `approval`, `attention` or `form` row.
+
+### Row lifecycle
+
+States: `pending`, `unconfirmed`, and removed. No row is ever shown as "answered".
+
+| Row type | Proof that removes it | Becomes `unconfirmed` when |
+|---|---|---|
+| `question` | `PostToolUse` with an equal salted tool-use identifier, or `SessionEnd` of the session; both reach the viewer only if the user has also set up the existing viewer hooks | An H3 envelope (turn end) of that session arrives, or another H4 envelope from the same session and agent |
+| `approval`, `attention`, `form` | `SessionEnd` of the session only, if the user has set up the existing viewer hooks | An H3 envelope (turn end) of that session arrives |
+| `idle`, `turn-ended`, `finished` | Any later event from that session | Never |
+
+A `PreToolUse` for another call of the same agent is not proof, because calls can run in parallel. Age alone changes nothing: a question nobody answered stays `pending` and rises to the top. Unconfirmed rows stay visible, marked "not confirmed: the viewer saw later activity but no proof". The inbox holds at most 256 rows; beyond that it keeps the oldest and shows how many it could not hold.
+
+The proof events are the ones that probe session P9 of SPEC-094 saw (O9.3): `PostToolUse` after an answer to a question, and `SessionEnd`. The protocol's rule is that an event not seen is removed from the proof table and leaves the row `unconfirmed`. Not seen, and therefore not proof: `PostToolUse` after an approved call, the elicitation events, and any event after a denial or after an interrupt. `Stop` is not proof for any matter row: it did not fire in P9 after the denial and the interrupt, and its firing in P4 selected nothing under the protocol. It would also be unsafe as proof, because an approval envelope carries no agent identifier and a turn end of the main session cannot be tied to one approval. So an H3 envelope turns the open `question`, `approval`, `attention` and `form` rows of its session to `unconfirmed`, and it still opens the `turn-ended` row.
+
+That the tool-use identifier in the `PreToolUse` of a question equals the one in its `PostToolUse` was not observed: the probe logged field names, not values. If they differ, the row stays in place.
+
+Without the viewer's own hooks no `PostToolUse` and no `SessionEnd` reaches the viewer, so the viewer cannot know that such a session ended. Its `question`, `approval`, `attention` and `form` rows can then only become `unconfirmed`, and they leave only when the viewer restarts.
+
+### Saying what the panel cannot see
+
+- No session has ever reported on the inbox route: "No session has reported to this inbox. This does not mean that nothing is pending."
+- A session is known from other viewer events but has never reported on the inbox route: "No inbox connection with this session." This is what a user sees when plugin hooks are blocked by managed settings or the companion is not installed.
+- After a viewer restart: "The inbox started when this viewer started. Earlier events are not known."
+- Always visible: "Sessions outside a registered workspace are not reported."
+- Always visible: "Without the viewer's own hooks, a question, approval, attention or form row can only become not confirmed, and it leaves only when the viewer restarts. With those hooks it also leaves when the session ends."
+- Always visible: "Observed once, on Claude Code 2.1.358: after one denial and after one interrupt, none of Stop, PreToolUse, PermissionRequest, Notification, PostToolUse or SessionEnd was seen." The six events are the ones the probe plugin of session P9 registered, with the matchers of the companion; the probe looked at no other event (O9.3).
+- Always visible, observed on Claude Code 2.1.358 in a terminal: the approval notification arrived 6.0 s after the request and the idle notification 60.1 s after the end of the turn; an approved command can look pending until the viewer sees proof.
+- Always visible, marked "from the documentation, not observed": `agent_completed` arrives only with the agents view open; `agent_needs_input` also arrives without it, for a teammate's setup question and for an auto-mode notice, so an `idle` row of that kind does not always mean that an agent waits for an answer.
+- Always visible: sessions run with `-p` can end before their events are sent, so the inbox can miss them.
+- A row type that the probe did not see on the probed host version (`form` and `finished` on 2.1.358) is listed as "not observed on this host version", never as zero rows. The same holds for a row type whose hook a later host version does not run in the background.
+- Codex and OpenCode: "not reported by this host", never a zero.
+
+### Question text
+
+Off by default. It is shown only when both are on: the source switch of the companion (`agent-braid plugin notices --inbox-text on`) and the viewer flag `serve --inbox-text`. With either off, the text is dropped: at the source it never leaves the hook process, and at the viewer it is discarded before the row is stored.
+
+Text means only the question strings of an `AskUserQuestion` call seen by H4, at most 2,000 characters. It holds no option labels, no header, nothing from H5 or H6, and never an answer.
+
+Until T095 has recorded its decision on the stale owner file of ADR 0032, the envelope never carries `text`, whatever the switches say. With text on, a foreign process that listens on the viewer's port while a stale owner file remains would receive question content, so the security review decides that case first.
+
+When on, the text lives only in the inbox object in process memory, is returned only by `GET /pending` to a client with the read credential, and is destroyed with its row. It is never part of a Loom event, `/events`, `/snapshot`, a recording, a replay, an export, telemetry, a log line or standard output. Answers are never read.
+
+Said plainly: with both switches on, every client that holds the Loom read cookie can read the question text. SPEC-093 REQ-005 rejects a Loom read credential at every interactive endpoint, so this is weaker than REQ-005. It is the exception the owner authorized in decision 18. The specification file of SPEC-093 is not edited, because decision 18 authorizes the amendment of SPEC-061 and no other; the exception is recorded in a separate [dated note](../093-switchboard-pilot/req005-inbox-exception-note-20261224.md) in the SPEC-093 folder, limited to this inbox.
+
+"Memory only" also binds the browser:
+
+- Every `GET /pending` response carries `Cache-Control: no-store`.
+- The page keeps inbox data only in script memory. It uses no `localStorage`, `sessionStorage`, IndexedDB, Cache API, service worker or cookie for it.
+- Question text never enters the page title, a system notification, a URL, a download or the clipboard by an action of the page.
+
+### Routes
+
+| Route | Credential | Behaviour |
+|---|---|---|
+| `POST /hook/pending` | ingest bearer | Accepts one envelope of at most 16 KiB; the response body is always empty and the status is 204 or a refusal status; an invalid envelope, a raw hook payload among them, is refused with an empty body and counted |
+| `GET /pending` | read cookie | Returns the rows, the overflow count and the absence statements as JSON, with `Cache-Control: no-store`. With both text switches on, the rows include question text |
+
+Both keep the existing checks of REQ-004: loopback bind, `Host`, `Origin` and cross-site refusal, method and size limits.
+
+## Requirements
+
+- REQ-037: The viewer MUST accept pending-attention input only as the closed envelope on `POST /hook/pending`, MUST answer every request on that route with an empty body and a status that is 204 or a refusal status, MUST refuse a raw hook payload on that route as an invalid envelope, and MUST keep refusing `PreToolUse`, `PermissionRequest`, `UserPromptSubmit` and `Stop` on `/hook/claude`.
+- REQ-038: The inbox MUST show one row per pending matter with its type, tool name where present, session label, branch, waiting time and where to answer, ordered oldest first, MUST show in the page title the number of rows in state `pending` only, and MUST count `unconfirmed` rows separately in the panel.
+- REQ-039: A row MUST be removed only by a later event that proves it is no longer pending, as listed in the lifecycle table; without such proof it MUST stay `pending` or become `unconfirmed`, and MUST NOT be shown as answered. An event that the probe did not see MUST NOT count as proof, and a turn end MUST NOT remove a `question`, `approval`, `attention` or `form` row.
+- REQ-040: Question text MUST NOT be stored or shown unless both switches are on, MUST be only the question strings of an `AskUserQuestion` call, and when on MUST exist only in process memory and only in `GET /pending` responses; those responses MUST carry `Cache-Control: no-store`; the page MUST NOT put inbox data in web storage of any kind, and MUST NOT put question text in the page title or in a system notification; and the envelope MUST NOT carry text before the decision of T095 is recorded.
+- REQ-041: The inbox MUST state what it cannot see, including that sessions outside a registered workspace are not reported, that without the viewer's own hooks a question, approval, attention or form row can only become not confirmed and leaves only when the viewer restarts, and what was observed after a denial and after an interrupt, in the wording of [Saying what the panel cannot see](#saying-what-the-panel-cannot-see), which names the host version and the events that were looked at; MUST NOT present the absence of events as "nothing pending"; and MUST show a host that reports nothing as absent, not as zero.
+- REQ-042: For H3 to H6, `hook-check` MUST exit 0 within 2 s by its own time limit, with no output other than `{}`, whether the viewer is absent, running or stalled, MUST send nothing for a `cwd` outside a registered workspace, MUST NOT queue or retry, MUST NOT delay or change a host session, and MUST run only from a background (`async`) hook: a handler the host does not run in the background is removed, never made synchronous.
+- REQ-043: The inbox, its routes and the sender MUST NOT grant, deny or answer anything: no route has an effect on a host, no row is a control, and every inbox response carries `executionAuthorization: false`. No later version may grant a permission.
+- REQ-044: The inbox MUST hold at most 256 rows and at most 2,000 characters of text per row, and MUST show the count of rows it could not hold.
+- REQ-045: The envelope MUST NOT carry a path, `cwd`, tool input, tool output, a prompt, a message or a timestamp; identifiers MUST be salted on arrival, with the same per-instance key and input form as on `/hook/claude`; and an envelope MUST be sent only for a `cwd` inside a registered workspace.
+- REQ-046: The sender MUST read the ingest token only from its owner-only file, MUST send it only to `127.0.0.1`, and MUST NOT place it in an argument, an environment value, a log or any output.
+
+## Acceptance scenarios
+
+**SC-037:** Given envelopes that are valid, that carry an extra field, that exceed 16 KiB and that name an event outside the four, given a raw `PreToolUse` hook payload posted to `/hook/pending`, and given a `PreToolUse` payload posted to `/hook/claude`, when they are posted, then only the valid envelope creates a row, every response body is empty, every status on `/hook/pending` is 204 or a refusal status, the raw payload is refused as an invalid envelope, and `/hook/claude` refuses the payload as before. Covers REQ-037.
+
+**SC-038:** Given three envelopes received at known intervals for a question, an approval and a turn end in three sessions, when `GET /pending` is read and the page is rendered, then three rows appear oldest first with the correct type, session label and waiting time, and the page title shows 3; and when one of them becomes `unconfirmed`, then the title shows 2 and the panel counts one row as not confirmed. Covers REQ-038.
+
+**SC-039:** Given a `question` row, when a `PostToolUse` with the same tool-use identifier arrives on `/hook/claude`, then the row is removed; when instead an H3 envelope of the same session arrives, then the row becomes `unconfirmed` and is not removed; when instead a `permission_prompt` or `idle_prompt` envelope of the same session arrives, then its state does not change; when nothing arrives for an hour, then it is still `pending`. Given an `approval` row, when a `PostToolUse` of the same session arrives, then the row stays; when an H3 envelope arrives, then it becomes `unconfirmed`; when `SessionEnd` of the session arrives, then every row of that session is removed. And no state or text contains "answered". Covers REQ-039.
+
+**SC-040:** Given a question whose text holds a sentinel, when it is posted with each of the four combinations of the two switches after the decision of T095 is recorded, then the sentinel is returned by `GET /pending` only with both on, and a sentinel placed in an option label or a header is never returned; before that decision is recorded the sender puts no `text` in the envelope in any combination; and in all four it is absent from the runtime directory, the telemetry store, `/snapshot`, `/events`, a recording, an export and the process output; every `GET /pending` response has `Cache-Control: no-store`; a static scan of the page sources finds no use of `localStorage`, `sessionStorage`, `indexedDB`, `caches`, a service worker registration or `document.cookie` in the inbox code; and given the page loaded in a browser with a fresh profile directory, both switches on and the system notification enabled, when the row is shown and the browser is closed, then the page title and the notification body never held the sentinel and a search of every file of that profile directory finds no match. Covers REQ-040.
+
+**SC-041:** Given a viewer that has received Loom events from session A but no envelope, an envelope from session B, and nothing from a Codex host, when the panel is rendered, then A shows "No inbox connection with this session", B shows its row, Codex shows "not reported by this host", the three always-visible statements about registered workspaces, the viewer's own hooks and the observation after a denial and an interrupt are present in their fixed wording, the last one with its host version and its six event names, the row types `form` and `finished` are listed as "not observed on this host version", and the text "nothing pending" appears nowhere. Covers REQ-041.
+
+**SC-042:** Given no viewer, a running viewer and a listener that accepts and never answers, when `hook-check` runs for H3 to H6 inside a registered workspace, then it exits 0 within 2 s in all three with no output other than `{}`, and no file is created; given a `cwd` outside a registered workspace, then no connection is opened; and given the companion's built `hooks.json`, then H3 to H6 carry `async: true`. Covers REQ-042.
+
+**SC-043:** Given the route table and the page, when they are inspected, then no route accepts an answer, an approval or a denial, no row has a control that sends anything to a host, and every `GET /pending` response has `executionAuthorization` false. Covers REQ-043.
+
+**SC-044:** Given 300 envelopes for distinct matters and a text of 5,000 characters, when they are posted, then 256 rows are held, the overflow count is 44, and the stored text has at most 2,000 characters. Covers REQ-044.
+
+**SC-045:** Given hook inputs with sentinels in `cwd`, `tool_input`, `tool_response`, the prompt and the notification message, in a registered and in an unregistered workspace, when the sender runs, then no sentinel is in the posted body, the body for the registered workspace holds the branch and only the fields of its handler, nothing is posted for the unregistered workspace, two viewer runs give different stored identifiers for the same session, and within one run the same session identifier received on `/hook/claude` and on `/hook/pending` gives the same stored value. Covers REQ-045.
+
+**SC-046:** Given a running viewer and a process listing taken while the sender runs, when arguments, environment and output are searched for the token, then there are zero matches, and a sender pointed at a non-loopback address sends nothing. Covers REQ-046.
+
+**SC-047 (acceptance on a host):** Given three Claude Code sessions in an isolated profile with the companion enabled, each inside a registered workspace, one waiting for an approval, one waiting for an answer to a question whose text holds a sentinel, and one that has finished its turn, when the viewer is open, then three rows appear with the correct type and session; when each matter is answered in the host, then each row is removed or becomes `unconfirmed` without any action in the viewer; when the viewer is closed and the same three situations are repeated, then no session is delayed compared with a run without the companion; and the sentinel is found nowhere on disk under the isolated profile, the Agent Braid data and runtime directories and the browser profile directory used for the viewer. The host's own session transcript holds the question by the host's design, is host-owned storage, and is outside this search. Covers REQ-038, REQ-039, REQ-040, REQ-042.
+
+## Tasks
+
+- [x] T089 (REQ-037 SC-037 REQ-040 SC-040 REQ-043 SC-043): Independent review of this amendment and of the ADR 0051 draft by a Claude Fable agent that did not write them, together with the separate SPEC-093 REQ-005 proposal. A first review (revision r1) agreed narrowly: question text is covered by decision 18 as an exception limited to this inbox, and the scope sentence of the first SPEC-093 proposal was refused. This task writes the dated record of that check. If the record refuses showing question text, T092 is dropped and the inbox ships without text. Output: a dated decision record that names both models. Dependencies: none.
+  Done 2026-12-24: [evidence/delegated-decisions-inbox-20261224.md](evidence/delegated-decisions-inbox-20261224.md). The record allows question text on four conditions (item 14), adopts the second route with conditions (15a), keeps "no grant, no answer" (15b), adopts the ADR after corrections (15c), keeps the refusal of the scope sentence (15d) and adopts the row lifecycle with the proof table the probe selected (15e). The SPEC-093 proposal became a [dated note](../093-switchboard-pilot/req005-inbox-exception-note-20261224.md) that edits no SPEC-093 text. The record is a decision of model agents; it is not owner approval and not human review.
+  Dated note, 2026-12-24, after a second independent review: the record now names the model of the independent reviewer, which this task asks for. The panel sentence that item 15e fixed for rows without the viewer's own hooks did not hold against the proof table and is replaced, and the sentence of item 16 about a denial or an interrupt is reworded to what the probe saw; both changes are in the record under "Corrections after the second independent review".
+- [ ] T090 (REQ-037 SC-037 REQ-039 SC-039 REQ-042 SC-042 REQ-044 SC-044 REQ-045 SC-045 REQ-046 SC-046): Test first, then implement the inbox state machine with the proof table of revision r2, the two routes, and the forwarding module that `hook-check` calls for H3 to H6. No `view` subcommand is added. The empty-body guarantee is extended to the new hook route, and the route contract table and its test gain the two routes. Files: `agent_braid/view_inbox.py`, `agent_braid/view_forward.py`, `agent_braid/view_serve.py`, `agent_braid/view_hooks.py`, `tests/test_view_inbox.py`, `tests/test_view_forward.py`, `tests/test_view_serve.py`, `tests/test_view_boundaries.py`. Dependencies: T089 (done); SPEC-094 T002 for the proof events (done). The wiring into `hook-check` is SPEC-094 T010.
+- [ ] T091 (REQ-038 SC-038 REQ-041 SC-041 REQ-043 SC-043): Test first, then implement the inbox panel: rows, order, title count, absence statements in English and Spanish, and the opt-in system notification. Both page test stubs learn the new fetch. Files: `integrations/agent-braid-view/web/inbox.js`, `integrations/agent-braid-view/web/index.html`, `integrations/agent-braid-view/web/loom.js`, `integrations/agent-braid-view/web/strings.js`, `integrations/agent-braid-view/web/style.css`, `tests/test_view_web_behaviour.py`, `tests/test_view_web_bundle.py`. Dependencies: T090.
+- [ ] T092 (REQ-040 SC-040): Test first, then implement question text behind `serve --inbox-text` and the source switch, limited to the question strings of an `AskUserQuestion` call, with `Cache-Control: no-store`, no web storage, no text in the title or in notifications, and the sentinel test of SC-040 including the browser profile search. The sender puts no `text` in an envelope until the decision of T095 on the stale owner file is recorded. Files: `agent_braid/view_inbox.py`, `agent_braid/view_forward.py`, `agent_braid/view_cli.py`, `tests/test_view_inbox.py`, `tests/test_view_cli.py`. Dependencies: T090; T095 has recorded that decision; T089 allowed the text (done). The diff of this task gets its own security review before T094.
+- [ ] T093 (REQ-037 SC-037 REQ-041 SC-041): Apply the text edits this amendment requires: the sentence in REQ-005, the Security and privacy section, `contracts/ui-security-privacy.md` (decision events, data minimization, never-retained list, deviation table), rule 4 of `contracts/host-parity.md`, the surfaces matrix, `docs/tooling/VIEWER.md`, and the scenarios in `assurance.json`. Dependencies: T090, T091.
+- [ ] T094 (REQ-038 SC-047 REQ-039 REQ-040 REQ-042): Host acceptance of SC-047 in an isolated profile, each session counted in the shared ledger. Record a receipt with the host version, counts and booleans only. If it is not met, publish the negative with its figure and open an issue with what is missing; the beta candidate is not frozen without one of the two. Dependencies: T091, T092 or its recorded drop; SPEC-094 T010.
+- [ ] T095 (REQ-045 SC-045 REQ-046 SC-046): Security review of the routes, the sender and the page by a Claude Fable agent that wrote none of them, given the diff only. No critical or high finding stays open. It decides and records, before any text travels, the stale owner-file case of ADR 0032: whether the owner file must be checked more strictly before the sender posts. Dependencies: T090, T091, T093.
+- [ ] T096 (REQ-041 SC-041): Record what Codex and OpenCode emit for pending attention, from their documentation and from one observation each if the session budget allows; until then both show "not reported by this host". Dependencies: T094.
+
+## Security and privacy
+
+- The viewer still takes no part in a host decision (REQ-037, REQ-043).
+- Question text is double opt-in and memory only, in the viewer process and in the browser (REQ-040). With both switches on, the Loom read cookie is enough to read it. Answers are never read.
+- The envelope is reduced at the source, before anything leaves the hook process, and it is sent only for a `cwd` inside a registered workspace (REQ-045).
+- The ingest token stays out of arguments, environment and logs (REQ-046).
+- Residual risk, already recorded in ADR 0032 for the existing hooks: if the viewer has stopped and another local process holds its port while a stale owner file remains, that process receives the envelope and the bearer token. The sender stops when no owner file exists. With text on, that process would also receive question content. So the envelope carries no text until T095 has decided whether the owner file must be checked more strictly (item 14 of the record of T089).
+
+## Risks and assumptions
+
+- Assumption: plugin `async` command hooks keep firing for the four events as the probe observed on Claude Code 2.1.358 (SPEC-094 probe P4, O4.1). Later versions are not observed. If one does not, its handler is removed and the row type is shown as not observable on that host version.
+- Risk: the host documentation says that the host enforces no timeout on `async` hooks and kills them at the end of a `-p` run; the probe saw only a sleeping background handler still alive after 15 s (O4.8). So the sender's own limit is the bound, and non-interactive runs can lose events (REQ-042).
+- Risk: the probe saw only two proof events, `PostToolUse` after an answered question and `SessionEnd` (SPEC-094 probe P9, O9.3), and it did not compare the tool-use identifiers of a question's two events. If they differ, a question row leaves only at `SessionEnd`.
+- Risk: approvals have no exact proof at all, because the `PermissionRequest` input carries no tool-use identifier. An approved command looks pending, then "not confirmed" after the turn ends. With the viewer's own hooks that lasts until the session ends; without them, until the viewer restarts (REQ-039). The panel says so (REQ-041).
+- Risk: decision 16 limits the companion to four events, so `PostToolUse` and `SessionEnd` reach the inbox only if the user has set up the viewer's own hooks. Without them, the `question`, `approval`, `attention` and `form` rows of a session can only become `unconfirmed` and stay until the viewer restarts.
+- Risk: sessions outside a registered workspace, and sessions in a worktree that is not registered, are invisible to the inbox, because the sender is `hook-check` (REQ-042).
+- Risk: a background browser tab polls late, so the title count can lag (REQ-038).
+- Risk: branch names are repository text. They are shown as text under the free-text rule and never interpreted (REQ-045).
+
+## Open questions
+
+- OQ-A (closed by the [record of T089](evidence/delegated-decisions-inbox-20261224.md), item 14): does decision 18 cover showing question text in the Loom page although SPEC-093 REQ-005 excludes question text from Loom? Yes, as an owner-authorized exception limited to this inbox and recorded in a dated note that does not edit SPEC-093; no, as a narrowing of REQ-005 (item 15d). One line goes to the owner's final list: the owner can say no, and then the text switch is removed.
+- OQ-B (answered by the probe, O9.3): which events after an answer, a denial and an interrupt can serve as proof? After an answer, `PostToolUse`. After a denial and after an interrupt, none: in one session on Claude Code 2.1.358, after one denial and one interrupt, none of the six events the probe plugin registered (`Stop`, `PreToolUse`, `PermissionRequest`, `Notification`, `PostToolUse`, `SessionEnd`) was seen. At the end of the session, `SessionEnd`.
+- OQ-C (owner, after the first version): answering from the panel, reusing the SPEC-093 guarantees. Not part of this amendment. Permission approvals stay in the host in every version.
