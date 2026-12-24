@@ -9,6 +9,7 @@ import types
 import unittest
 from unittest import mock
 
+from agent_braid import plugin_registry
 from agent_braid.plugin_registry import RegistryError, apply, discover, load, plan_setup
 from tests import test_plugin_registry as registry_tests
 
@@ -33,6 +34,8 @@ class RegistryRecoveryTests(unittest.TestCase):
         """The alpha.9 registry module, run from its published bytes."""
         source = git('cat-file', 'blob', ALPHA9_BLOB)
         if source.returncode:
+            if os.environ.get('CI'):
+                self.fail('CI fetches the whole history, so the alpha.9 reader must be there')
             self.skipTest('the Git history that holds the alpha.9 reader is not available')
         for platform in ('macos-arm64', 'linux-x86_64'):
             tagged = git('rev-parse', '--verify', '--quiet', ALPHA9_PATH.format(platform))
@@ -124,6 +127,39 @@ class RegistryRecoveryTests(unittest.TestCase):
             self.assertEqual(discover(self.home, current=plain)['candidates'], [])
             self.install()
         self.assertEqual(load(self.home)['workspaces'][0]['sourceRoot'], str(self.repo))
+
+    def test_a_preview_made_by_hand_over_a_damaged_registry_is_refused(self):
+        self.install()
+        path = self.home / 'registry.json'
+        for damaged in (b'[]', b'{}', b'{"schema": "agent-braid-plugin-registry/v0.2"}'):
+            with self.subTest(damaged):
+                preview = plan_setup(self.home, [], telemetry='off') if damaged == b'[]' else preview
+                path.write_bytes(damaged)
+                preview = {**preview, 'beforeSha256': plugin_registry._hash(damaged)}
+                digest = plugin_registry._hash(plugin_registry._bytes({k: v for k, v in preview.items() if k != 'previewDigest'}))
+                with self.assertRaises(RegistryError):
+                    apply(self.home, {**preview, 'previewDigest': digest}, digest)
+                self.assertEqual(path.read_bytes(), damaged)
+
+    def test_a_directory_that_is_not_a_repository_costs_one_git_process(self):
+        plain = self.base / 'plain'
+        plain.mkdir()
+        with mock.patch.object(plugin_registry, '_git', wraps=plugin_registry._git) as git_calls:
+            self.assertIsNone(plugin_registry._repository(plain))
+        self.assertEqual(git_calls.call_count, 1)
+
+    def test_state_of_another_user_is_named_and_not_changed(self):
+        self.install()
+        rows = load(self.home)['workspaces']
+        with mock.patch.object(plugin_registry.os, 'getuid', return_value=os.getuid() + 1):
+            with self.assertRaises(RegistryError) as caught:
+                load(self.home)
+            repairs = [caught.exception.repair, *plugin_registry.state_repairs(self.home, rows)]
+        self.assertEqual([item['path'] for item in repairs], [str(path) for path in (
+            self.home, self.home / 'registry.lock', self.home / 'results', rows[0]['resultRoot'])])
+        for item in repairs:
+            self.assertIn('belong to the current user', item['note'])
+            self.assertTrue(item['command'].startswith('ls -ld '))
 
     def test_refusal_text_stays_free_of_paths_and_the_repair_names_them(self):
         self.install()

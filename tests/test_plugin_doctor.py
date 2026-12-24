@@ -9,7 +9,7 @@ import sys
 import unittest
 
 from agent_braid.plugin_package import inventory
-from agent_braid.plugin_registry import apply, load, plan_setup
+from agent_braid.plugin_registry import apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,20 +126,93 @@ class PluginDoctorTests(unittest.TestCase):
         self.assertEqual((self.home / 'registry.json.damaged').read_text(), 'an earlier one')
         self.assertEqual((self.home / 'registry.json.damaged-next').read_bytes(), damaged)
 
-    def test_damaged_registry_with_a_backup_is_restored_from_it(self):
+    def test_damaged_registry_does_not_bring_back_withdrawn_consent(self):
+        registry, backup = self.home / 'registry.json', self.home / 'registry.json.bak'
         self.install()
-        previous = load(self.home)
-        self.install([self.second_repo()])
-        (self.home / 'registry.json').write_text('{')
-        report = self.doctor(code=1)
-        self.assertIn('withdrawn', report['problems'][0]['summary'])
-        self.shell(report['problems'][0]['next'])
-        self.assertEqual(load(self.home), previous)
+        for mode in ('local', 'off'):
+            preview = plan_setup(self.home, [], telemetry=mode)
+            apply(self.home, preview, preview['previewDigest'])
+        withdrawn = backup.read_bytes()
+        self.assertEqual(json.loads(withdrawn)['telemetry'], 'local')
+        registry.write_text('{')
+        found, = self.doctor(code=1)['problems']
+        # The copy is named as a separate choice with its risk; the command does not use it.
+        self.assertIn('registry.json.bak', found['summary'])
+        self.assertIn('withdrew', found['summary'])
+        self.assertNotIn('.bak', found['next'])
+        self.shell(found['next'])
+        self.assertEqual(load(self.home), {'schema': 'agent-braid-plugin-registry/v0.2', 'telemetry': 'off', 'workspaces': []})
+        self.assertEqual(backup.read_bytes(), withdrawn)
+        # The user can still choose the copy, and then has the earlier configuration back.
+        shutil.copy2(backup, registry)
+        self.assertEqual(load(self.home)['telemetry'], 'local')
         self.assertEqual(self.doctor()['verdict'], 'ok')
-        # A backup that cannot be read is not offered.
-        (self.home / 'registry.json').write_text('{')
-        (self.home / 'registry.json.bak').write_text('{')
-        self.assertNotIn('.bak', self.doctor(code=1)['problems'][0]['next'])
+        # A copy that cannot be read is not named.
+        registry.write_text('{')
+        backup.write_text('{')
+        self.assertNotIn('.bak', self.doctor(code=1)['problems'][0]['summary'])
+
+    def test_registry_a_newer_version_may_own_only_asks_for_the_update(self):
+        self.install()
+        registry = self.home / 'registry.json'
+        value = json.loads(registry.read_text())
+        for change in ({'schema': 'agent-braid-plugin-registry/v0.3'}, {'added': 1}, {'telemetry': 'later'}, {'systemOne': 'later'}):
+            with self.subTest(change):
+                registry.write_text(json.dumps({**value, **change}))
+                written = registry.read_bytes()
+                report = self.doctor('--host', 'claude', code=1)
+                self.assertEqual(self.codes(report), ['registry-newer'])
+                self.assertEqual(report['problems'][0]['next'], 'claude plugin marketplace update agent-braid && '
+                                 'claude plugin update agent-braid@agent-braid --scope user')
+                refused = self.cli('setup', '--telemetry', 'off')
+                self.assertIn('next: update Agent Braid', refused.stderr)
+                self.assertNotIn('mv ', refused.stderr + self.doctor(code=1)['problems'][0]['next'])
+                self.assertEqual(registry.read_bytes(), written)
+        for change in ({'schema': 'other'}, {'telemetry': None}):
+            with self.subTest(change):
+                registry.write_text(json.dumps({**value, **change}))
+                self.assertEqual(self.codes(self.doctor(code=1)), ['registry-unusable'])
+
+    def test_open_lock_or_results_are_reported_before_setup_refuses_them(self):
+        self.install()
+        identifier = load(self.home)['workspaces'][0]['workspaceId']
+        results = self.home / 'results'
+        for target, mode in ((self.home / 'registry.lock', 0o644), (self.home / 'registry.lock', 0o000),
+                             (results, 0o755), (results / identifier, 0o755)):
+            with self.subTest(target=target.name, mode=oct(mode)):
+                target.chmod(mode)
+                report = self.doctor()
+                self.assertEqual((report['verdict'], self.codes(report)), ('action-required', ['state-not-private']))
+                self.assertIn(str(target), report['problems'][0]['summary'])
+                self.assertEqual(target.stat().st_mode & 0o777, mode)  # doctor itself changes nothing
+                digest = plan_setup(self.home, [], telemetry='off')['previewDigest']
+                change = ('setup', '--telemetry', 'off', '--apply', '--preview-digest', digest)
+                self.assertEqual(self.cli(*change).returncode, 2)
+                self.shell(report['problems'][0]['next'])
+                self.assertEqual(self.doctor()['verdict'], 'ok')
+                self.assertEqual(self.cli(*change).returncode, 0)
+
+    def test_unsafe_workspace_has_a_command_that_previews_its_removal(self):
+        self.install([self.repo, self.second_repo()])
+        registry = self.home / 'registry.json'
+        value = json.loads(registry.read_text())
+        value['workspaces'][0]['worktreeRoots'] = [str(self.home)]
+        registry.write_text(json.dumps(value))
+        self.assertEqual(len(inspect_registry(self.home)['quarantined']), 1)
+        report = self.doctor()
+        self.assertEqual((report['verdict'], self.codes(report)), ('action-required', ['registry-prune']))
+        preview = json.loads(self.shell(report['problems'][0]['next']))
+        self.assertEqual(preview['registry']['workspaces'], value['workspaces'][1:])
+
+    def test_next_commands_use_the_launcher_that_started_doctor(self):
+        plugin = self.package()
+        launch = str(plugin / 'launch')
+        # The packaged launcher exports its root, so --plugin-root is not needed there.
+        for argv, env in (((), {'AGENT_BRAID_PLUGIN_ROOT': str(plugin)}), (('--plugin-root', str(plugin)), {})):
+            with self.subTest(argv):
+                report = self.doctor(*argv, **env)
+                self.assertEqual(report['bundledCli'], launch)
+                self.assertTrue(report['problems'][0]['next'].startswith(f"'{launch}' plugin setup "))
 
     def test_home_behind_a_link_names_the_canonical_one(self):
         self.install()

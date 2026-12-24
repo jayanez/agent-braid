@@ -12,13 +12,19 @@ from . import __version__, host_registry
 from . import plugin_registry as registry
 
 _PLUGIN = 'agent-braid@agent-braid'
-# Host commands doctor prints and never runs. OpenCode has none here: its removal needs the configured source.
-_HOST_COMMANDS = {
-    'claude-code': {'connection': 'claude mcp list',
-                    'reinstall': f'claude plugin uninstall {_PLUGIN} --scope user && claude plugin install {_PLUGIN} --scope user'},
-    'codex': {'connection': 'codex mcp list',
-              'reinstall': f'codex plugin remove {_PLUGIN} && codex plugin add {_PLUGIN}'},
-}
+
+
+def _host_commands(host):
+    """Commands of a host that doctor prints and never runs. OpenCode has none: its removal needs the configured source."""
+    identifier = host_registry.normalize(host)
+    if identifier == 'claude-code':
+        return {'connection': 'claude mcp list',
+                'update': f'claude plugin marketplace update agent-braid && claude plugin update {_PLUGIN} --scope user',
+                'reinstall': f'claude plugin uninstall {_PLUGIN} --scope user && claude plugin install {_PLUGIN} --scope user'}
+    if identifier == 'codex':
+        return {'connection': 'codex mcp list',
+                'reinstall': f'codex plugin remove {_PLUGIN} && codex plugin add {_PLUGIN}'}
+    return {}
 
 
 def add_parser(subparsers):
@@ -70,7 +76,7 @@ def _doctor(args, home):
     from .plugin_mcp import SCHEMA, PluginRouter, _plugin_version
     root = Path(args.plugin_root) if args.plugin_root else None
     cli = str(root / 'launch') if root else 'agent-braid'
-    commands = _HOST_COMMANDS.get(host_registry.normalize(args.host), {})
+    commands = _host_commands(args.host)
     problems = []
 
     def plugin(name, *argv):
@@ -92,12 +98,17 @@ def _doctor(args, home):
     except registry.MigrationRequired:
         pass  # the router reports it as a status
     except registry.RegistryError as exc:
-        problem('registry-unusable', f"{exc}: {exc.repair['path']}; {exc.repair['note']}", exc.repair['command'], 'failed')
+        newer = isinstance(exc, registry.RegistryNewer)
+        problem('registry-newer' if newer else 'registry-unusable', f"{exc}: {exc.repair['path']}; {exc.repair['note']}",
+                (newer and commands.get('update')) or exc.repair['command'], 'failed')
         output = {'schema': SCHEMA, 'version': __version__, 'pluginVersion': _plugin_version(root),
                   'status': 'registry-unusable', 'registryHome': str(home), 'bundledCli': cli if root else None,
                   'executionAuthorization': False}
     else:
         output = PluginRouter(home, root).status()
+        for repair in registry.state_repairs(home, output['workspaces']):
+            problem('state-not-private', f"{repair['path']}: {repair['note']}; until then setup refuses every change",
+                    repair['command'])
     output.update(gitAvailable=git is not None, gitVersion=git)
 
     if output['status'] == 'migration-required':

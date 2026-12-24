@@ -15,8 +15,9 @@ import sys
 import tempfile
 import threading
 
-SCHEMA = 'agent-braid-plugin-registry/v0.2'
-LEGACY_SCHEMA = 'agent-braid-plugin-registry/v0.1'
+SCHEMA_FAMILY = 'agent-braid-plugin-registry/'
+SCHEMA = SCHEMA_FAMILY + 'v0.2'
+LEGACY_SCHEMA = SCHEMA_FAMILY + 'v0.1'
 TELEMETRY_MODES = ('off', 'local')
 SYSTEM_ONE_MODES = ('off', 'shadow', 'advise')
 LIGHTNING_MODES = ('off', 'lab')
@@ -52,6 +53,10 @@ class RegistryStale(RegistryError):
 class MigrationRequired(RegistryError):
     """A valid alpha.2 registry must be migrated through a setup preview."""
     code = 'migration-required'
+
+
+class RegistryNewer(RegistryError):
+    """A well-formed registry with a schema, member or mode this version does not know: a newer one may own it."""
 
 
 class GitMissing(RegistryError):
@@ -112,6 +117,23 @@ def _owned(path: Path, *, directory: bool) -> None:
             exc.repair = (_mode_repair(path, directory=directory) if path.stat().st_uid == os.getuid() else
                           _repair(path, 'it must belong to the current user', 'ls', '-ld', path))
         raise
+
+
+def state_repairs(home: Path, rows) -> list[dict]:
+    """Read-only: a repair for each owned path that `apply` would refuse although the registry itself can be read."""
+    repairs = []
+    for path, directory in ((home / 'registry.lock', False), (home / 'results', True),
+                            *((Path(row['resultRoot']), True) for row in rows)):
+        if not os.path.lexists(path):
+            continue
+        try:
+            _owned(path, directory=directory)
+        except RegistryError as exc:
+            repairs.append(exc.repair or _repair(path, str(exc), 'ls', '-ld', path))
+        else:
+            if not os.access(path, os.R_OK | os.W_OK | (os.X_OK if directory else 0)):
+                repairs.append(_mode_repair(path, directory=directory))
+    return repairs
 
 
 def _bytes(value) -> bytes:
@@ -202,6 +224,11 @@ def _workspace(value: dict, home: Path) -> list[int]:
     return stale
 
 
+def _consent(value, modes: tuple[str, ...], refusal: str) -> None:
+    if value not in modes:
+        raise (RegistryNewer if isinstance(value, str) else RegistryError)(refusal, code='registry-shape')
+
+
 def _row_id(row) -> str | None:
     """A row's workspace id for reporting, only when well formed; never echo other row content."""
     identifier = row.get('workspaceId') if isinstance(row, dict) else None
@@ -227,15 +254,16 @@ def _inspect(raw: bytes | None, home: Path, *, migrate: bool = False) -> dict:
                 raise MigrationRequired('Registry v0.1 must be migrated with a plugin setup preview')
             value = {'schema': SCHEMA, 'telemetry': 'off', 'workspaces': value['workspaces']}
         # `systemOne` and `lightning` are optional: absent means off, and setup never stores an explicit off.
-        if (not isinstance(value, dict) or not {'schema', 'telemetry', 'workspaces'} <= set(value) <= {'schema', 'telemetry', 'workspaces', *OPTIONAL_KEYS}
-                or value['schema'] != SCHEMA):
+        required = {'schema', 'telemetry', 'workspaces'}
+        schema = value.get('schema') if isinstance(value, dict) else None
+        if (isinstance(schema, str) and schema.startswith(SCHEMA_FAMILY) and schema != LEGACY_SCHEMA
+                and (schema != SCHEMA or set(value) - required - OPTIONAL_KEYS)):
+            raise RegistryNewer('Unknown registry schema', code='registry-shape')
+        if schema != SCHEMA or not required <= set(value):
             raise RegistryError('Unknown registry schema', code='registry-shape')
-        if not isinstance(value['telemetry'], str) or value['telemetry'] not in TELEMETRY_MODES:
-            raise RegistryError('Unknown telemetry consent', code='registry-shape')
-        if 'systemOne' in value and (not isinstance(value['systemOne'], str) or value['systemOne'] not in SYSTEM_ONE_MODES):
-            raise RegistryError('Unknown System One consent', code='registry-shape')
-        if 'lightning' in value and (not isinstance(value['lightning'], str) or value['lightning'] not in LIGHTNING_MODES):
-            raise RegistryError('Unknown Braid Lightning consent', code='registry-shape')
+        _consent(value['telemetry'], TELEMETRY_MODES, 'Unknown telemetry consent')
+        _consent(value.get('systemOne', 'off'), SYSTEM_ONE_MODES, 'Unknown System One consent')
+        _consent(value.get('lightning', 'off'), LIGHTNING_MODES, 'Unknown Braid Lightning consent')
         rows = value['workspaces']
         if not isinstance(rows, list) or len(rows) > MAX_WORKSPACES:
             raise RegistryError('Too many registered workspaces', code='registry-shape')
@@ -273,8 +301,8 @@ def _damage_repair(home: Path) -> dict:
     aside = path.with_name(f'{REGISTRY_NAME}.damaged')
     while os.path.lexists(aside):
         aside = aside.with_name(f'{aside.name}-next')
-    repair = _repair(path, 'if a newer Agent Braid wrote it, update the plugin instead; otherwise move it aside and '
-                     'register the repositories again (results are kept)', 'mv', path, aside)
+    repair = _repair(path, 'move it aside and set up again: results are kept, and consent and runtime start off',
+                     'mv', path, aside)
     try:
         backup = _raw(home, BACKUP_NAME)
         if backup is None:
@@ -282,10 +310,10 @@ def _damage_repair(home: Path) -> dict:
         _inspect(backup, home)
     except (RegistryError, OSError):
         return repair
-    return dict(repair, command=f"{repair['command']} && {shlex.join(['cp', '-p', str(home / BACKUP_NAME), str(path)])}",
-                note='if a newer Agent Braid wrote it, update the plugin instead; otherwise restore the registry from '
-                     'before the last change (results are kept), then review it with plugin workspaces: it can hold '
-                     'consent, runtime or repositories withdrawn by that change')
+    # Never the command: a copy skips the preview and digest that every other change of consent needs.
+    return dict(repair, note=f"{repair['note']}. {BACKUP_NAME} beside it is the registry from before the last change; it "
+                             'can hold consent, runtime or repositories which that change withdrew, so read it first and '
+                             f'copy it to {REGISTRY_NAME} only to have all of it back')
 
 
 def _read(home: Path, *, migrate: bool = False) -> tuple[bytes | None, dict]:
@@ -294,6 +322,11 @@ def _read(home: Path, *, migrate: bool = False) -> tuple[bytes | None, dict]:
         raw = _raw(home)
         return raw, _inspect(raw, home, migrate=migrate)
     except MigrationRequired:
+        raise
+    except RegistryNewer as exc:
+        exc.repair = {'path': str(home / REGISTRY_NAME), 'command': 'update Agent Braid with the plugin manager of the host',
+                      'note': 'a newer Agent Braid may have written it, so keep it, update the plugin and run doctor again; '
+                              'if the newest version refuses it too, move it aside and set up again (results are kept)'}
         raise
     except PermissionError as exc:
         refusal = RegistryError('Owned plugin state cannot be read by its user', code='registry-unsafe-path')
@@ -404,7 +437,8 @@ def _repository(path: Path) -> Path | None:
     try:
         path = _safe(path, directory=True)
         result = _git('-C', str(path), 'rev-parse', '--show-toplevel')
-        if result.returncode and git_version() is None:
+        # Git itself reports "not a repository" with 128; only another status can mean a git that does not run.
+        if result.returncode not in (0, 128) and git_version() is None:
             raise GitMissing()
         if result.returncode or len(result.stdout) > 8192:
             return None
@@ -560,7 +594,10 @@ def apply(home: Path | None, preview: dict, digest: str) -> dict:
     raw = _bytes(preview['registry'])
     value = _decode(raw, selected)
     # A row kept as it is gains nothing, so one deleted repository cannot block changes to the others.
-    kept = json.loads(before)['workspaces'] if before is not None else []
+    kept = []
+    if before is not None:
+        _inspect(before, selected, migrate=True)  # a preview not made by plan_setup can name a damaged registry
+        kept = json.loads(before)['workspaces']
     for row in value['workspaces']:
         if row not in kept and _repository(Path(row['sourceRoot'])) != Path(row['sourceRoot']):
             raise RegistryError('A selected repository changed after preview')
