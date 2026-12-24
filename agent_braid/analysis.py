@@ -6,8 +6,9 @@ Rule set ``path-overlap-footprints-v2``: two operations share a resource when
 path contains the other. A shared resource with a write-like effect makes the
 pair ``conflicting``. A pair of resources that the strings cannot settle, with
 a write-like effect on either, makes the pair ``unknown``. A key of
-``readVersions`` counts as a read of that resource. An operation with no
-effect is ``unknown`` unless the Git adapter observed it. Reports of rule set
+``readVersions`` counts as a read of that resource against the write-like
+effects of the other operation. An operation with no effect is ``unknown``
+unless the Git adapter observed it. Reports of rule set
 ``exact-resource-footprints-v1`` compared resource strings for equality only;
 their classifications are not comparable with these.
 """
@@ -245,12 +246,18 @@ class _Footprint(dict):
     __slots__ = ("index",)
 
 
-def _footprint(record: dict) -> _Footprint:
-    """The effects of a record plus a read of every resource named in ``readVersions``."""
-    result = _Footprint(_effect_map(record))
-    for resource in record["readVersions"]:
-        result.setdefault(resource, set()).add("read")
-    return result
+def _footprints(record: dict) -> dict[str, _Footprint]:
+    """The footprints one record is compared on.
+
+    ``effects`` is every resource with its kinds, ``writes`` the resources with a write-like
+    effect, and ``versions`` a read of every resource named in ``readVersions``.
+    """
+    effects = _effect_map(record)
+    return {
+        "effects": _Footprint(effects),
+        "writes": _Footprint({resource: kinds for resource, kinds in effects.items() if kinds & WRITE_LIKE}),
+        "versions": _Footprint({resource: {"read"} for resource in record["readVersions"]}),
+    }
 
 
 def _counted(group: dict, written: bool) -> dict:
@@ -380,10 +387,21 @@ def _only_declared(record: dict) -> bool:
 
 
 def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
-                 footprints: dict[str, _Footprint], observed: bool = False) -> dict:
+                 footprints: dict[str, dict[str, _Footprint]] | None = None, observed: bool = False) -> dict:
+    """Classify one pair. ``footprints`` holds each record's footprints by ``instanceId`` so a batch
+    indexes them once; ``observed`` is true when the records are Git observations."""
     left_id, right_id = left["instanceId"], right["instanceId"]
     left_effects, right_effects = _effect_map(left), _effect_map(right)
-    shared, shared_write, undecided = footprint_overlaps(footprints[left_id], footprints[right_id])
+    mine, theirs = ((footprints or {}).get(name) or _footprints(record)
+                    for name, record in ((left_id, left), (right_id, right)))
+    shared, shared_write, undecided = footprint_overlaps(mine["effects"], theirs["effects"])
+    for versions, writes in ((mine["versions"], theirs["writes"]), (theirs["versions"], mine["writes"])):
+        if versions and writes:
+            # A read version is a read: it conflicts with a write of the same path by the other operation.
+            read, _, doubts = footprint_overlaps(versions, writes)
+            shared = sorted({*shared, *read})
+            shared_write = shared_write or bool(read)
+            undecided = [cause for cause in UNKNOWN_CAUSES if cause in {*undecided, *doubts}]
     all_kinds = {kind for kinds in (*left_effects.values(), *right_effects.values()) for kind in kinds}
     coverage = {left["effects"]["coverage"]["status"], right["effects"]["coverage"]["status"]}
     reasons: list[str] = []
@@ -448,7 +466,7 @@ def analyze(value: object) -> dict:
     _validate_batch(records, _bases(value, len(records)))
     records = sorted(records, key=lambda item: item["instanceId"])
     ancestors = _ancestors(records)
-    footprints = {record["instanceId"]: _footprint(record) for record in records}
+    footprints = {record["instanceId"]: _footprints(record) for record in records}
     interactions = [
         _interaction(left, right, ancestors, footprints, source_kind == GIT_SOURCE_KIND)
         for left, right in combinations(records, 2)
