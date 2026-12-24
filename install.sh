@@ -25,6 +25,28 @@ at_least() {
         for (i = 1; i <= 3; i++) if (h[i] + 0 != n[i] + 0) exit !(h[i] + 0 > n[i] + 0)
     }'
 }
+# json_rows KEY...: the quoted string values of KEYs, one line per object of the JSON array on standard input.
+# Nested objects are not looked at, key order does not matter, and an incomplete document gives no line.
+json_rows() {
+    LC_ALL=C grep -oE '"([^"\\]|\\.)*"|[][{}:,]' | awk -v wanted="$*" '
+        BEGIN { count = split(wanted, keys, " ") }
+        NR == 1 { array = ($0 == "[") }
+        /^[[{]$/ { depth++; if (depth == 2) { split("", value); key = ""; is_value = 0 }; next }
+        /^[]}]$/ {
+            if (depth == 2 && $0 == "}") {
+                row = value[keys[1]]
+                for (i = 2; i <= count; i++) row = row " " value[keys[i]]
+                rows = rows row "\n"
+            }
+            depth--; next
+        }
+        depth != 2 { next }
+        $0 == ":" { is_value = 1; next }
+        $0 == "," { is_value = 0; next }
+        is_value { value[key] = $0; next }
+        { key = substr($0, 2, length($0) - 2) }
+        END { if (array && depth == 0) printf "%s", rows }'
+}
 unsupported() {
     refuse "Unsupported platform: $1. Nothing was installed. The native plugin runs on macOS on Apple silicon (arm64) and on Linux x86_64 with glibc 2.28 or later. On other platforms use the Python fallback install: $plugin_fallback"
 }
@@ -135,7 +157,7 @@ if [ "$plugin_do_claude" = true ]; then
     # A marketplace that is already there keeps its source and its cached version: install alone would leave
     # an older plugin in place and end as success.
     plugin_claude_known=false
-    if claude plugin marketplace list --json </dev/null 2>/dev/null | grep '"name": *"agent-braid"' >/dev/null; then
+    if claude plugin marketplace list --json </dev/null 2>/dev/null | json_rows name | grep -Fx '"agent-braid"' >/dev/null; then
         plugin_claude_known=true
     fi
     if [ "$plugin_claude_known" = true ] && [ "$plugin_dry_run" = false ]; then
@@ -154,11 +176,14 @@ if [ "$plugin_do_claude" = true ]; then
         run claude plugin update agent-braid@agent-braid --scope user
     fi
     if [ "$plugin_dry_run" = false ]; then
-        plugin_installed=$(claude plugin list --json </dev/null 2>/dev/null | tr -d '\n' |
-            sed -n 's/.*"id": *"agent-braid@agent-braid", *"version": *"\([^"]*\)", *"scope": *"user".*/\1/p')
+        plugin_installed=$(claude plugin list --json </dev/null 2>/dev/null | json_rows id scope version |
+            sed -n 's/^"agent-braid@agent-braid" "user" "\([^"]*\)"$/\1/p')
         case "$plugin_ref" in
-            agent-braid--v*) [ -z "$plugin_installed" ] || [ "$plugin_installed" = "${plugin_ref#agent-braid--v}" ] ||
-                refuse "Claude Code has plugin version $plugin_installed, not the requested $plugin_ref" ;;
+            agent-braid--v*)
+                [ -n "$plugin_installed" ] ||
+                    refuse "Could not confirm the installed version: 'claude plugin list --json' shows no version of agent-braid@agent-braid at user scope. The requested release is $plugin_ref; check it with 'claude plugin list'"
+                [ "$plugin_installed" = "${plugin_ref#agent-braid--v}" ] ||
+                    refuse "Claude Code has plugin version $plugin_installed, not the requested $plugin_ref" ;;
         esac
         [ -z "$plugin_installed" ] || printf 'Installed for Claude Code: agent-braid %s\n' "$plugin_installed"
     fi

@@ -153,7 +153,8 @@ The installer stops with exit code 2, before any change, when:
 For Claude Code, a rerun also updates: when the `agent-braid` marketplace is already there,
 the installer runs `claude plugin marketplace update agent-braid` and
 `claude plugin update agent-braid@agent-braid --scope user`, then prints the installed
-version. With `--ref agent-braid--v<version>` it fails if the host reports another version.
+version. With `--ref agent-braid--v<version>` it ends with exit code 2 if the host reports
+another version, or if it cannot read the version that the host has at user scope.
 Claude Code does not change the source of a marketplace it already has. To move between
 `plugin-dist` and a tag, or between two tags, remove it first and rerun the installer:
 
@@ -166,6 +167,9 @@ The removal also uninstalls the plugin and deletes the options that Claude Code 
 it. Registered workspaces, results and consents are stored outside the plugin and stay.
 The installer allows each marketplace clone ten minutes; set
 `CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS` to change that.
+
+Host commands run non-interactively, also from a terminal: they read no answer from you.
+If a host has to ask something, run its native command from this page yourself.
 
 If a native manager fails after an earlier operation succeeds, inspect its
 output and rerun the same selection; native managers own idempotency.

@@ -218,6 +218,18 @@ class ClaudeUpdateTests(InstallerCase):
         self.assertEqual(self.run_installer('--host', 'claude').returncode, 0)
         self.assertEqual(self.log.read_text().splitlines(), [self.INSTALL + 'plugin-dist --scope user'])
 
+    def test_only_the_own_name_of_a_marketplace_counts_as_known(self):
+        for listed, known in [
+                ('[{ "name": "other", "owner": { "name": "agent-braid" } }]', False),
+                ('[{ "name": "other", "plugins": [ { "name": "agent-braid" } ] }]', False),
+                ('[{ "name": "other", "title": "agent-braid" }]', False),
+                ('[{"source":{"name":"x"},"name":"agent-braid"}]', True)]:
+            with self.subTest(listed):
+                self.log.unlink(missing_ok=True)
+                self.host('claude', marketplaces=listed)
+                self.assertEqual(self.run_installer('--host', 'claude').returncode, 0)
+                self.assertEqual(len(self.log.read_text().splitlines()), 3 if known else 1)
+
     def test_a_refused_source_prints_the_exact_remove_command_and_stops(self):
         self.host('claude', marketplaces=self.KNOWN, refuses_install=True)
         result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
@@ -233,6 +245,39 @@ class ClaudeUpdateTests(InstallerCase):
                 result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertEqual('not the requested' in result.stderr, code == 2)
+
+    def test_the_version_is_read_from_any_layout_of_the_plugin_entry(self):
+        for layout in (
+                '[{"scope":"user","version":"%s","id":"agent-braid@agent-braid"}]',
+                '[{ "id": "agent-braid@agent-braid", "enabled": true, "version": "%s", "scope": "user" }]',
+                # The fields of the recorded SPEC-046 host output, plus an escaped quote before the version.
+                '[{ "id": "agent-braid@agent-braid", "note": "a \\" } b", "mcpServers": { "agent-braid": { "version": "7", '
+                '"args": [ "plugin", "serve" ] } }, "version": "%s", "scope": "user", "projectEnabled": false }]',
+                '[{ "id": "agent-braid@agent-braid", "version": "0.0.1", "scope": "project" }, '
+                '{ "version": "%s", "id": "agent-braid@agent-braid", "scope": "user" }]'):
+            for version, code in (('0.1.0-alpha.10', 0), ('0.1.0-alpha.9', 2)):
+                with self.subTest(layout=layout, version=version):
+                    self.host('claude', plugins=layout % version)
+                    result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertEqual(f'plugin version {version}, not the requested' in result.stderr, code == 2)
+                    self.assertEqual('Installed for Claude Code: agent-braid ' + version in result.stdout, code == 0)
+
+    def test_a_pinned_release_that_cannot_be_confirmed_fails(self):
+        entry = '{ "id": "agent-braid@agent-braid", "version": "0.1.0-alpha.10", "scope": "%s" }'
+        for listed in ('[]', '', 'not json', '[' + entry % 'project' + ']', '[' + entry % 'user',
+                       '[{ "id": "agent-braid@agent-braid", "scope": "user" }]',
+                       '[{ "id": "x@y", "scope": "user", "nested": ' + entry % 'user' + ' }]'):
+            with self.subTest(listed):
+                self.host('claude', plugins=listed)
+                result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
+                self.assertEqual(result.returncode, 2)
+                self.assertIn('Could not confirm the installed version', result.stderr)
+                self.assertNotIn('Installed for Claude Code', result.stdout)
+                # Without a pinned release nothing is claimed and nothing fails.
+                result = self.run_installer('--host', 'claude')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn('Installed for Claude Code', result.stdout)
 
     def test_a_piped_installer_is_not_consumed_by_a_host_that_reads_stdin(self):
         self.host('claude', marketplaces=self.KNOWN)
