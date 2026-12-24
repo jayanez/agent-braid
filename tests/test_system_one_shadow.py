@@ -370,6 +370,7 @@ class EpisodeTests(Base):
         # Every sentence constant of the module is in its table, so none can be emitted unmapped.
         sentences = {value for name, value in vars(analysis_reasons).items()
                      if name.isupper() and not name.startswith('RULE_SET') and type(value) is str}
+        sentences -= set(analysis_reasons.TEXTUAL_MERGE_STATUSES)
         sentences.update(analysis_reasons.AMBIGUOUS_PATH.values())
         self.assertEqual(sentences, set(analysis_reasons.REASON_CODES))
 

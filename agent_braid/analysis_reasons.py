@@ -59,6 +59,31 @@ column is the intended use; the table itself only fixes the sentence and the
 code. Constraint tokens are a closed vocabulary too
 (``system_one_shadow.CONSTRAINTS``): a new reason is paired with one of the
 five existing tokens, never with a new one.
+
+Textual merge fields
+--------------------
+
+Optional members of the report and provenance schemas (``schemas/0.1.0-alpha``).
+An artifact without them stays valid.
+
+``report.interactions[].textualMerge``
+    ``{"status": ..., "reason": ...}`` for the pair's two sources.
+
+``provenance.textualMerge``
+    A list of ``{"left": instanceId, "right": instanceId, "status": ...,
+    "reason": ...}``, one item per pair that was checked.
+
+``provenance.operations[].mergeBase``
+    The 40-hex commit the source was compared from, when there is exactly one.
+
+``provenance.operations[].baseTextualMerge``
+    ``{"status": ..., "reason": ...}`` for the source against the base tip.
+
+``status`` is one of ``TEXTUAL_MERGE_STATUSES``: ``MERGE_CLEAN``,
+``MERGE_CONFLICT`` or ``MERGE_UNAVAILABLE``. Anything that is not a completed
+merge with a result is ``MERGE_UNAVAILABLE``, never ``MERGE_CLEAN``. ``reason``
+is optional and is a lower-case token matching ``^[a-z][a-z0-9-]{0,63}$``
+(why a check was unavailable); it is never a path or a Git message.
 """
 
 from __future__ import annotations
@@ -66,6 +91,11 @@ from __future__ import annotations
 RULE_SET_EXACT = "exact-resource-footprints-v1"
 RULE_SET_PATHS = "path-overlap-footprints-v2"
 RULE_SETS = (RULE_SET_EXACT, RULE_SET_PATHS)
+
+MERGE_CLEAN = "clean"
+MERGE_CONFLICT = "conflict"
+MERGE_UNAVAILABLE = "unavailable"
+TEXTUAL_MERGE_STATUSES = (MERGE_CLEAN, MERGE_CONFLICT, MERGE_UNAVAILABLE)
 
 OVERLAPPING_WRITE = "At least one overlapping resource path has a write-like effect."
 PATHS_DISJOINT = "Complete path-aware footprints are disjoint."
