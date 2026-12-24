@@ -446,7 +446,7 @@
           "planned_evidence": "specs/046-native-ai-plugins/evidence/procedure_015.json",
           "test_file": "tests/test_plugin_delete_data.py",
           "test_name": "DeleteDataTests.test_deletes_everything_after_one_question_and_nothing_else",
-          "then": "every product directory that is deleted and everything found that is kept is listed first; only the listed files are deleted; a symbolic link, another owner, an unknown name, a store in use or a change after the list refuses before the first deletion; laboratory stores go only when named; grants, companion settings, repositories and host files stay; the commands that remove the plugin are printed",
+          "then": "every product directory that is deleted and everything found that is kept is listed first; only the listed files are deleted; a symbolic link, another owner or an unknown name is listed as a blocker with everything else, also in the dry run, and a real deletion then refuses before the first file goes, as it does for a store in use or a change after the list; a Finder file (.DS_Store) of the same user goes or stays with its directory; laboratory stores go only when named; grants, companion settings, repositories and host files stay; the commands that remove the plugin are printed",
           "when": "the user runs plugin delete-data, as a dry run or with one confirmation"
         }
       ],

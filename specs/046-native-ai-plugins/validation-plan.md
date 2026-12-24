@@ -109,7 +109,7 @@ Preview without writes; digest drift; symlink and ownership refusal; malformed/o
 | 012 | same shared material and Anthropic limits; candidate largest-file inventory | Documentary preparation obtained; binary/size exception/account/submission/approval pending T015. |
 | 013 | test_plugin_installer.py; real native commands in isolated profiles | Host preflight, no-provider behavior, repeat install, explicit ref ordering and dry-run obtained. |
 | 014 | test_plugin_register.py; alpha.9 registry module loaded from its published bytes | Focused controls pass; native journey with a build remains. |
-| 015 | test_plugin_delete_data.py; link, foreign-file, busy, changed and partial-failure controls | Focused controls pass in a temporary home; native journey with a build remains. |
+| 015 | test_plugin_delete_data.py; link, foreign-file, other-owner, unreadable, Finder-file, busy, changed and partial-failure controls | Focused controls pass in a temporary home; native journey with a build remains. |
 
 Raw private transcripts are hash-bound in the public sanitized observation
 records. Engineering failures were not hidden: the first archive extraction

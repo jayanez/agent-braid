@@ -8,6 +8,7 @@ import subprocess
 import sys
 import unittest
 
+from agent_braid import plugin_cli
 from agent_braid.plugin_package import inventory
 from agent_braid.plugin_registry import apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
@@ -85,8 +86,12 @@ class PluginDoctorTests(unittest.TestCase):
         report = self.doctor(code=1)
         self.assertEqual((report['status'], report['statusHelp']), ('registry-unusable', help_text))
         skill = (ROOT / 'integrations/agent-braid/plugin/setup/SKILL.md').read_text()
+        guide = (ROOT / 'docs/tooling/NATIVE_PLUGINS.md').read_text()
         for status in help_text:
             self.assertIn(f'`{status}`', skill)
+        for text in (skill, guide, help_text['reconnect-required']):  # one meaning and one remedy in the three places
+            self.assertIn(plugin_cli._RECONNECT_MEANING, text)
+            self.assertIn(plugin_cli._RECONNECT_REMEDY, text)
 
     def test_missing_or_broken_git_fails_and_setup_names_it(self):
         self.install()

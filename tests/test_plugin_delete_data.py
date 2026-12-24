@@ -72,6 +72,8 @@ class DeleteDataTests(Base):
         self.assertEqual({area['name'] for area in output['areas']}, {'registry', 'results', 'notices', 'telemetry', 'viewer'})
         for path in (self.home / 'registry.json', self.home / 'results', self.shared / 'telemetry', self.viewer):
             self.assertIn(str(path), err)
+        holds = {area['name']: area['holds'] for area in output['areas']}
+        self.assertIn('system-one-promotion.json', holds['registry'])
         for path in (self.home, self.shared, self.viewer):
             self.assertFalse(os.path.lexists(path), path)
         self.assertEqual((tree(self.repo), outside.is_dir()), (repository, True))
@@ -105,15 +107,95 @@ class DeleteDataTests(Base):
                 path.symlink_to(target) if link else path.write_text('x')
                 before = tree(self.user)
                 if path.name == 'system-one-promotion.json':  # a home name in the shared directory is another home's
-                    self.assertEqual(self.delete('--dry-run')[0], 0)
+                    self.assertEqual(self.delete('--dry-run')[1]['status'], 'preview')
                 else:
                     code, output, err = self.delete('--yes')
-                    self.assertEqual((code, output), (2, None))
+                    reason = 'is a symbolic link' if link else 'is not something that Agent Braid writes'
+                    self.assertEqual((code, output['status'], output['blockers']),
+                                     (2, 'blocked', [{'path': str(path), 'reason': reason}]))
                     self.assertIn('Nothing was deleted', err)
-                    self.assertIn(f"{path} {'is a symbolic link' if link else 'is not something'}", err)
+                    self.assertIn(f'{path}: {reason}', err)
                 self.assertEqual(tree(self.user), before)
                 path.unlink()
         self.assertEqual((target / 'keep').read_text(), 'x')
+
+    def test_what_blocks_the_deletion_is_shown_with_the_whole_list(self):
+        self.fill()
+        self.laboratory()
+        clean = self.delete('--dry-run')[1]
+        self.assertEqual((clean['status'], clean['blockers']), ('preview', []))
+        foreign = [self.home / f'note {index}.txt' for index in range(7)] + [self.shared / 'telemetry' / 'a\x1b[2Jb']
+        for path in foreign:
+            path.write_text('x')
+        closed = self.home / 'results' / ('0' * 32)
+        closed.mkdir()
+        closed.chmod(0)
+        self.addCleanup(closed.chmod, 0o700)
+        before = tree(self.shared)
+        for argv, expected in ((('--dry-run',), 0), ((), 2), (('--yes',), 2)):
+            with self.subTest(argv):
+                code, output, err = self.delete(*argv, answer='y\n')
+                self.assertEqual((code, output['status']), (expected, 'blocked'))
+                self.assertEqual({entry['path'] for entry in output['blockers']}, {str(path) for path in (*foreign, closed)})
+                self.assertEqual((output['areas'], output['kept']), (clean['areas'], clean['kept']))
+                for shown in (*foreign[:7], closed, *(path for area in clean['areas'] for path in area['paths']),
+                              *(entry['path'] for entry in clean['kept'])):
+                    self.assertIn(str(shown), err)
+                self.assertNotIn('\x1b', err)
+                self.assertNotIn('[y/N]', err)  # a question whose yes would be refused
+                self.assertEqual(tree(self.shared), before)
+                self.assertTrue((self.home / 'registry.json').is_file())
+        planned = plugin_data.plan(self.home)
+        with self.assertRaisesRegex(registry.RegistryError, 'paths that block the deletion'):
+            plugin_data.delete(planned)
+
+    def test_a_file_of_another_owner_blocks_the_deletion(self):
+        self.fill()
+        results = next((self.home / 'results').iterdir())
+        (self.home / '.DS_Store').write_text('x')
+        lstat = Path.lstat
+        for path in (self.home / 'registry.json', results, results / 'run-1' / 'repository' / 'any name', self.viewer,
+                     self.home / '.DS_Store'):
+            def other(item, path=path):
+                info = lstat(item)
+                if item != path:
+                    return info
+                fields = list(info)
+                fields[4] = info.st_uid + 1
+                return os.stat_result(fields)
+
+            with self.subTest(path.relative_to(self.user)):
+                before = tree(self.user)
+                with mock.patch.object(Path, 'lstat', other):
+                    code, output, _ = self.delete('--yes')
+                self.assertEqual((code, output['status'], output['blockers']),
+                                 (2, 'blocked', [{'path': str(path), 'reason': 'belongs to another user'}]))
+                self.assertEqual(tree(self.user), before)
+
+    def test_a_finder_file_goes_or_stays_with_its_directory(self):
+        self.fill()
+        results = next((self.home / 'results').iterdir())
+        places = [self.home, self.home / 'results', results, results / 'run-1', self.home / 'notify', self.shared,
+                  self.shared / 'telemetry', self.viewer]
+        for place in places:
+            (place / '.DS_Store').write_text('x')
+        (self.home / 'notify' / 'mode').write_text('off')
+        code, output, err = self.delete('--dry-run')
+        self.assertEqual((code, output['status'], output['blockers']), (0, 'preview', []))
+        kept = {str(self.home / '.DS_Store'), str(self.home / 'notify' / '.DS_Store')}
+        for place in places:
+            self.assertIn(str(results if place.name == 'run-1' else place / '.DS_Store'), err)
+        self.assertLess(kept, {entry['path'] for entry in output['kept']})
+        code, output, err = self.delete('--yes')
+        self.assertEqual((code, output['status'], output['remaining']), (0, 'deleted', []), err)
+        self.assertEqual(sorted(tree(self.home)), ['.DS_Store', 'notify', 'notify/.DS_Store', 'notify/mode'])
+        self.assertFalse(self.shared.exists() or self.viewer.exists())
+        self.assertEqual(self.delete('--yes')[1]['status'], 'nothing-to-delete')
+        for path, make in ((self.home / '.DS_Store', lambda path: path.symlink_to(self.repo)),
+                           (self.home / 'notify' / '.DS_Store', Path.mkdir)):  # only a regular file is Finder's
+            path.unlink()
+            make(path)
+            self.assertIn(str(path), {entry['path'] for entry in self.delete('--dry-run')[1]['blockers']})
 
     def test_a_home_behind_a_link_or_a_wrong_home_is_refused(self):
         self.fill()
@@ -122,11 +204,11 @@ class DeleteDataTests(Base):
         parent = self.user / 'parent'
         parent.symlink_to(self.home.parent)
         for home in (link, parent / self.home.name):
-            code, _, err = self.delete('--yes', '--home', home)
-            self.assertEqual(code, 2)
-            self.assertIn('symbolic link', err)
-        code, _, err = self.delete('--yes', '--home', self.repo)
-        self.assertEqual(code, 2)
+            code, output, err = self.delete('--yes', '--home', home)
+            self.assertEqual((code, output['status']), (2, 'blocked'))
+            self.assertIn(f'{home}: is reached through a symbolic link', err)
+        code, output, err = self.delete('--yes', '--home', self.repo)
+        self.assertEqual((code, output['status']), (2, 'blocked'))
         self.assertIn(str(self.repo / '.git'), err)
         self.assertTrue((self.home / 'registry.json').is_file())
 
@@ -155,6 +237,8 @@ class DeleteDataTests(Base):
         registry.apply(None, preview, preview['previewDigest'])
         lease = self.user / '.local/state/agent-braid'
         lease.mkdir(parents=True)
+        captures = self.user / '.agent-braid'
+        captures.mkdir()
         other = self.user / 'other home'
         self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes', '--home', other)[0], 0)
         code, output, err = self.delete('--dry-run', '--home', other)
@@ -162,9 +246,10 @@ class DeleteDataTests(Base):
         code, output, err = self.delete('--yes')
         self.assertEqual((code, output['status']), (0, 'deleted'), err)
         kept = {entry['path'] for entry in output['kept']}
-        self.assertEqual(kept, {str(self.home / 'notify' / 'mode'), str(self.home / 'notify' / 'inbox'), str(grants), str(lease)})
+        self.assertEqual(kept, {str(self.home / 'notify' / 'mode'), str(self.home / 'notify' / 'inbox'), str(grants), str(lease),
+                                str(captures)})
         self.assertEqual(sorted(tree(self.home)), ['notify', 'notify/inbox', 'notify/mode'])
-        self.assertTrue(grants.is_dir() and lease.is_dir() and (other / 'registry.json').is_file())
+        self.assertTrue(grants.is_dir() and lease.is_dir() and captures.is_dir() and (other / 'registry.json').is_file())
         self.assertEqual(self.delete('--yes')[1]['status'], 'nothing-to-delete')
 
     def test_a_custom_home_inside_the_linux_layout_does_not_reach_the_default_one(self):
