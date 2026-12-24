@@ -56,10 +56,15 @@ class PilotBoundaryTests(unittest.TestCase):
         self.assertTrue(all(items.names_product(c['prompt']) for c in pilot.load_prompts()['cases']))
 
     def test_od21_the_canonical_skill_is_not_edited(self):
-        digest = pilot.sha256((ROOT / pilot.SKILL).read_bytes())
+        """OD-21: the variant is a laboratory build derived from the frozen canonical skill; the pilot edits no
+        canonical file. Since the SPEC-079 amendment of 2026-12-24 a later product edit of the skill is outside
+        this rule, so the test binds the arms to the frozen digests and not to the working tree."""
+        digest = json.loads((PILOT_DIR / 'arms.json').read_text())['digests']['canonicalSha256']
         self.assertIn(digest, v4_mod.skill_digests(ROOT))  # the v4 freeze or its dated amendment
         freeze.check_freeze(ROOT)
-        self.assertEqual(json.loads((PILOT_DIR / 'arms.json').read_text())['digests']['canonicalSha256'], digest)
+        self.assertEqual(pilot.check_arms(ROOT)['digests']['canonicalSha256'], digest)
+        frozen = json.loads((PILOT_DIR / 'FREEZE.json').read_text())['pilot']['arms']
+        self.assertEqual(frozen, {'path': pilot.ARMS, 'sha256': pilot.sha256((ROOT / pilot.ARMS).read_bytes())})
 
     def test_req017_the_pilot_is_a_gated_development_run_of_spec090_t020(self):
         spec = runner.GATED['SPEC-090']

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Agent Braid OpenCode entry (SPEC-068, contract: opencode-surface.md).
-// Registers exactly three transforms and nothing else: the plugin MCP server, the eight
-// packaged skills and two commands. No network, no writes, no child processes, no
+// Registers exactly three transforms and nothing else: the plugin MCP server, the
+// packaged skills (one the package does not carry is skipped) and two commands.
+// No network, no writes, no child processes, no
 // hooks, no event subscriptions. Every registration is idempotent and skipped on
 // any problem, because a failure inside a transform disables the whole plugin and
 // the host offers no write-free warning channel (T002 rows 01, 10).

@@ -49,7 +49,7 @@ The previous `0.1.0-alpha.6` is pinned by tag `agent-braid--v0.1.0-alpha.6` at
 `78cc45a3f1c5dbc7b43e0ce5024fc5d1c5da053e` and is the rollback target; it adds registry
 quarantine, the `telemetry-audit` skill and `pluginVersion` in `plugin-status` (see the
 [alpha.6 record](../../specs/046-native-ai-plugins/release-acceptance-alpha6.md)).
-The Python package version (`0.1.0a2`) is a separate line from the plugin version
+The Python package version (`0.1.0a3` in this source tree) is a separate line from the plugin version
 (see the version update notes under local telemetry consent).
 The earlier `0.1.0-alpha.5` is pinned by tag `agent-braid--v0.1.0-alpha.5` at
 `07e5973fe819591854e6df8bca169b5ec82eae05`; it adds opt-in
@@ -87,10 +87,11 @@ operations. Skills are discovered from the installed plugin; no copying to globa
 skills folders or `npx skills add` is needed. Five product skills come from the
 existing canonical bundle; `setup` owns onboarding and `telemetry-audit` the read-only
 host-log versus local-telemetry audit (from `0.1.0-alpha.6`; alpha.5
-has six skills), both independently of that bundle. Local builds from `develop` also
-package an eighth skill, `harness`, the read-only harness laboratory inspector of
-SPEC-080; it is in no published release and ships only after its held-out validity
-check passes in all three hosts (SPEC-080 REQ-008, REQ-010).
+has six skills), both independently of that bundle. An experimental skill, `harness`,
+the read-only harness laboratory inspector of SPEC-080, is in no published release and
+not in the default build: `scripts/build_native_plugin.py --include-harness` adds it to a
+local build. It ships only after its held-out validity check passes in all three hosts
+(SPEC-080 REQ-008, REQ-010).
 
 Plugin skills are unprefixed. In Claude Code invoke `/agent-braid:analyze`,
 `/agent-braid:plan`, `/agent-braid:evidence`, `/agent-braid:execute`,
@@ -114,7 +115,7 @@ Codex lists no MCP prompts, so this affects Claude Code only.
 The plugin is unchanged by the portable prompt rename (SPEC-060, ADR 0031): no plugin
 release is planned for it, and it still publishes no prompts or aliases.
 
-The optional shell entrypoint delegates to exactly these native commands:
+The optional shell entrypoint delegates to these native commands:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/develop/install.sh \
@@ -140,6 +141,36 @@ replace `develop` in the download URL; `--ref TAG` pins the distribution ref.
 The installer needs curl only for fetching this script and never downloads a
 Python environment, uses sudo, starts a provider session or modifies repository
 configuration. Every selected host is preflighted before the first mutation.
+
+The installer stops with exit code 2, before any change, when:
+
+- the platform is not macOS on Apple silicon (arm64) or Linux x86_64 with glibc 2.28 or
+  later. It names the platform it found and points to the [Python fallback](INSTALL.md).
+  On WSL it installs the Linux package and says that WSL has not been observed;
+- Claude Code is selected and is older than 2.1.292, the oldest version on which an
+  installation of this plugin was observed, or its version cannot be read.
+
+For Claude Code, a rerun also updates: when the `agent-braid` marketplace is already there,
+the installer runs `claude plugin marketplace update agent-braid` and
+`claude plugin update agent-braid@agent-braid --scope user`, then prints the installed
+version. With `--ref agent-braid--v<version>` it ends with exit code 2 if the host reports
+another version, or if it cannot read the version that the host has at user scope.
+Claude Code does not change the source of a marketplace it already has. To move between
+`plugin-dist` and a tag, or between two tags, remove it first and rerun the installer:
+
+```sh
+claude plugin marketplace remove agent-braid
+sh agent-braid-install.sh --host claude --ref agent-braid--v<version>
+```
+
+The removal also uninstalls the plugin and deletes the options that Claude Code saved for
+it. Registered workspaces, results and consents are stored outside the plugin and stay.
+The installer allows each marketplace clone ten minutes; set
+`CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS` to change that.
+
+Host commands run non-interactively, also from a terminal: they read no answer from you.
+If a host has to ask something, run its native command from this page yourself.
+
 If a native manager fails after an earlier operation succeeds, inspect its
 output and rerun the same selection; native managers own idempotency.
 
@@ -168,7 +199,7 @@ The installer runs this string (`--ref TAG` replaces `plugin-dist`):
 What the plugin registers: one MCP server named `agent-braid` (tools appear as
 `agent-braid_<tool>`, with `codemode: false` and `protocol: legacy` set
 explicitly), the seven skills `analyze`, `plan`, `evidence`, `execute`, `recover`, `setup` and
-`telemetry-audit` (an unreleased local build adds `harness`, see above), and two commands,
+`telemetry-audit` (a local build with `--include-harness` adds `harness`, see above), and two commands,
 `agent-braid-setup` and `agent-braid-reconnect`. It
 publishes no MCP prompts, makes no network call or file write (the commands send
 a message into the session), writes no `permission` configuration, and runs no hook. Tool names, schemas and results are the
@@ -776,10 +807,11 @@ configuration is not adopted. Existing Python environments can remain installed.
 
 ## Build a local distribution (maintainers)
 
-Use an isolated **Python 3.12** development environment with the build requirements, a clean
+Use an isolated **Python 3.12** environment with the hash-locked build tools, a clean
 source commit and an output outside the checkout:
 
 ```sh
+.venv/bin/python -m pip install --require-hashes -r requirements-build.txt
 .venv/bin/python scripts/build_native_plugin.py \
   --output /absolute/private/plugin-candidate --cache /absolute/private/runtime-cache
 ```
@@ -790,6 +822,16 @@ inventory, dependency/license metadata and corresponding source archive. Build
 outputs and executables belong in a dedicated reviewed distribution branch with
 versioned tags, never in development branches. `--allow-dirty` explicitly labels
 an engineering artifact and cannot establish clean release provenance.
+
+The command prints `treeSha256`, one digest over every path, content hash and executable
+bit of the build. Two builds of one commit with the same interpreter build must print the
+same value; `provenance.json` records the compiler string of the build interpreter, so
+builds made on macOS and on Linux differ in that file and in the inventory that hashes it.
+The build refuses an output that contains the builder's home, checkout or
+output path. On a CI runner set `HOME` to a temporary directory, because upstream runtime
+files contain the runner's own home path. The
+[plugin build workflow](../../.github/workflows/plugin-build.yml) builds twice on macOS arm64
+and Linux x86_64, compares the digests and uploads the build. It publishes nothing.
 
 Use the resulting absolute catalog path with the commands above, omitting `--ref`
 for local directories. Installed diagnostics verify file inventory and executable

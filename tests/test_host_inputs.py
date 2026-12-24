@@ -96,13 +96,16 @@ class HostOptionTest(unittest.TestCase):
                     self.assertEqual((code, out, old_code), (2, "", 2))
                     self.assertEqual(err.splitlines()[-1], old_err.splitlines()[-1])
 
-    def test_doctor_opencode_option_still_refuses_claude(self):
-        # plugin doctor --host is OpenCode only; neither Claude Code spelling is accepted there.
-        for value in ("claude", "claude-code"):
+    def test_doctor_accepts_every_plugin_host_in_either_spelling(self):
+        # OpenCode only until 2026-12-24; doctor now names the commands of each plugin host.
+        for value, stored in (("claude", "claude"), ("claude-code", "claude"), ("codex", "codex"), ("opencode", "opencode")):
             with self.subTest(value=value):
-                _, code, out, err = _parse(_current("plugin"), ["plugin", "doctor", "--host", value])
-                self.assertEqual((code, out), (2, ""))
-                self.assertIn("invalid choice", err)
+                args, code, _, err = _parse(_current("plugin"), ["plugin", "doctor", "--host", value])
+                self.assertEqual(code, 0, err)
+                self.assertEqual(args.host, stored)
+        _, code, _, err = _parse(_current("plugin"), ["plugin", "doctor", "--host", "bogus"])
+        self.assertEqual(code, 2)
+        self.assertIn("invalid choice", err)
 
     def test_alias_of_an_unsupported_host_is_not_accepted(self):
         # Negative control (procedure_004): a capability without Claude Code must not take its alias.

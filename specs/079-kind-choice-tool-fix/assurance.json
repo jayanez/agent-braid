@@ -290,11 +290,11 @@
           "planned_evidence": "prompts/FREEZE-v4.json, T007.",
           "test_file": "specs/079-kind-choice-tool-fix/validation-plan.md",
           "test_name": "FreezeTests.test_freeze_matches",
-          "then": "every hash matches develop and no v4 run predates it",
+          "then": "every hash matches develop and no v4 run predates it; since the 2026-12-24 amendment the five product files match as the pinned commit holds them, checked inside the plugin a v4 run builds, and the other nine bound files match the working tree",
           "when": "it is validated"
         }
       ],
-      "text": "evaluation-protocol.md preregisters H1-H4, the OD-1 gate, size, host, model, pinned commit and analysis, frozen on a develop commit before any rollout."
+      "text": "evaluation-protocol.md preregisters H1-H4, the OD-1 gate, size, host, model, pinned commit and analysis, frozen on a develop commit before any rollout. Amended 2026-12-24 (owner decision 12): the five product files the freeze binds are checked against the recorded digests inside the plugin built from the pinned commit, not in the working tree; the record is not rewritten."
     },
     {
       "id": "REQ-009",
@@ -342,7 +342,7 @@
           "when": "the boundary check runs"
         }
       ],
-      "text": "No change touches frozen protocol files, the scorer or earlier splits; no quota before the freeze and owner yes."
+      "text": "No change touches frozen protocol files, the scorer or earlier splits; no quota before the freeze and owner yes. Amended 2026-12-24 (owner decision 12): the analyze skill, a product file the SPEC-078 v3 record also binds, is outside the working-tree boundary check; that record keeps its digest."
     },
     {
       "id": "REQ-012",

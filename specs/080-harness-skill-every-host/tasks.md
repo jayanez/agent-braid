@@ -42,6 +42,7 @@ configuration or publishes before T015.
   `tests/test_native_plugin_build.py`, `docs/tooling/NATIVE_PLUGINS.md`.
   Verification: procedure_005, then `quick`. Planned evidence: `evidence/t005.json`;
   obtained: that record (2026-12-02, #1847).
+  Note 2026-12-24 (owner decision 13, spec amendment of that date): the default build goes back to seven skills and `--include-harness` packages the eighth. The record above stays as obtained for its date.
 
 ## Phase P2 — host registry and OpenCode profile
 

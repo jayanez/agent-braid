@@ -738,3 +738,25 @@ CLI subscription route only (extra cash spend EUR 0), first target the
 the experimental `agent-braid lightning init|validate|status|purge` commands and
 `plugin setup --lightning`; BL.1 and BL.2 added subscription-route host runs and
 optimizer calls in the laboratory. As of 2026-11-26 nothing is promoted or released.
+
+## PILOT — Team pilot
+
+An installable pilot with Claude Code for a small team, published as the pre-release
+`0.1.0-alpha.10`. It first fixes three blocking defects: conflicting work reported as
+independent, a Git analysis that can read another repository, and a refusal with no reason
+when the base branch has moved. It is published only when the
+[pilot gate](docs/development/plans/beta-owner-delegation-20261224.md#6-pilot-gate) holds.
+It does not end the research alpha.
+
+**Status:** planned on 2026-12-24 ([plan](docs/development/plans/beta-plan-20261224.md),
+[progress](docs/development/plans/beta-progress.md)).
+
+## BETA — Operational beta
+
+A beta on Claude Code, Codex and OpenCode. Its exit rule is the
+[alpha exit matrix](docs/development/plans/alpha-exit-matrix-20261222.md) with its
+[addendum](docs/development/plans/alpha-exit-matrix-20261222-addendum.md), adopted by the
+founder on 2026-12-24 with changes. Twelve rows must be met on one candidate commit. AXM-11
+(human evidence) is waived and stays unmet. If a condition fails, there is no beta.
+
+**Status:** planned on 2026-12-24. No candidate exists.
