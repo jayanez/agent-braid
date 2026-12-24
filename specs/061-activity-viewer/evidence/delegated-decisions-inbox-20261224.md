@@ -149,8 +149,8 @@ These concern the inbox:
 - **Host timeouts.** That the host enforces no timeout on a background hook and kills it at the end of a
   `-p` run is from the host documentation. The probe saw only that a sleeping background handler was
   still alive after 15 s (O4.8). The amendment and ADR 0051 now keep the two apart.
-- **The model of the reviewing agent.** T089 asks for a record that names both models. This record does
-  not name the model of the independent reviewer; closed since: the "Models" paragraph names it.
+- **The model of the reviewing agent.** T089 asks for a record that names both models. This record did
+  not name the model of the independent reviewer. The "Models" paragraph names it now.
 - **The status line of the amendment** named the tech lead agent as a Claude Fable 5.2 drafter. It now
   says that Claude Fable 5.2 agents drafted and corrected and that the tech lead agent (Claude Opus 5.6)
   decided.
