@@ -326,7 +326,9 @@ from scripts.build_native_plugin import inventory, package_skill  # noqa: E402
 
 DATA = pilot.load_prompts()
 CORPUS = items.load_corpus()
-SKILL_BYTES = (ROOT / pilot.SKILL).read_bytes()
+# The analyze skill `arms.json` was derived from (the 2026-11-29 amended bytes). The canonical file may change after
+# the pilot freeze (SPEC-079 amendment of 2026-12-24); the frozen arms and these tests do not follow it.
+SKILL_BYTES = (ROOT / 'tests/fixtures/spec079/analyze-skill-20261129.txt').read_bytes()
 
 
 class PromptTests(unittest.TestCase):
@@ -426,7 +428,7 @@ class PromptTests(unittest.TestCase):
         v4 = next(e for e in CORPUS.entries if e.family == 'v4')
         window = ' '.join(v4.prompt.split()[:10])
         self.refused('leak-window', lambda d: d['cases'][0].update({'prompt': d['cases'][0]['prompt'] + ' ' + window}))
-        skill_words = ' '.join(SKILL_BYTES.decode().split()[40:50])
+        skill_words = ' '.join((ROOT / pilot.SKILL).read_text('utf-8').split()[40:50])  # the skill in the corpus
         self.refused('leak-window',
                      lambda d: d['cases'][0].update({'prompt': d['cases'][0]['prompt'] + ' ' + skill_words}))
 
@@ -470,14 +472,64 @@ class VariantTests(unittest.TestCase):
             call(*args, **kwargs)
         self.assertEqual(caught.exception.code, code)
 
+    def arms_root(self) -> Path:
+        """A scratch root with what `check_arms` reads: the arms, the pilot freeze, the v4 freeze and the skill."""
+        root = self.base / 'root'
+        for path in (pilot.ARMS, pilot.PILOT_FREEZE, pilot.v4_mod.FREEZE):
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / path, root / path)
+        (root / pilot.SKILL).parent.mkdir(parents=True)
+        (root / pilot.SKILL).write_bytes(SKILL_BYTES)
+        return root
+
     def test_control_arms_json_matches_the_canonical_skill(self):
         record = pilot.check_arms()
         self.assertEqual([a['id'] for a in record['arms']], ['shipped', 'variant', 'shipped-aa'])
         self.assertEqual(record['digests']['canonicalSha256'], pilot.sha256(SKILL_BYTES))
+        self.assertEqual(record, pilot.arms_record(SKILL_BYTES))
+        root = self.arms_root()
+        self.assertEqual(pilot.check_arms(root), record)
         with patch.object(pilot, 'arms_record', return_value={**record, 'digests': {}}):
-            self.refused('arms-stale', pilot.check_arms)
+            self.refused('arms-stale', pilot.check_arms, root)
         with patch.object(pilot.v4_mod, 'skill_digests', return_value=frozenset()):
+            self.refused('skill-changed', pilot.check_arms, root)
             self.refused('skill-changed', pilot.check_arms)
+
+    def test_a_later_skill_edit_keeps_the_frozen_arms_and_nothing_else_does(self):
+        """SPEC-079 amendment of 2026-12-24: once the canonical skill moves on, `arms.json` stands only as the
+        bytes the pilot freeze recorded, still derived from a digest the v4 freeze accepts. It is never rederived."""
+        root = self.arms_root()
+        record = pilot.check_arms(root)
+        frozen = (root / pilot.ARMS).read_bytes()
+        (root / pilot.SKILL).write_bytes(SKILL_BYTES + b'\nA later product edit.\n')
+        with patch.object(pilot, 'arms_record', side_effect=AssertionError('not rederived from the edited skill')):
+            self.assertEqual(pilot.check_arms(root), record)
+        (root / pilot.SKILL).unlink()  # nor is the file needed
+        self.assertEqual(pilot.check_arms(root), record)
+        self.assertEqual((root / pilot.ARMS).read_bytes(), frozen)
+        # arms.json rederived for the edited skill: not the frozen bytes, and not a v4-accepted digest
+        (root / pilot.SKILL).write_bytes(SKILL_BYTES + b'\nA later product edit.\n')
+        (root / pilot.ARMS).write_text(pilot.dump(pilot.arms_record((root / pilot.SKILL).read_bytes())), 'utf-8')
+        self.refused('skill-changed', pilot.check_arms, root)
+        # arms.json edited but still naming the accepted digest: not the frozen bytes
+        (root / pilot.ARMS).write_text(pilot.dump({**record, 'releasable': {}}), 'utf-8')
+        self.refused('arms-stale', pilot.check_arms, root)
+        (root / pilot.ARMS).write_bytes(frozen + b'\n')
+        self.refused('arms-stale', pilot.check_arms, root)
+        (root / pilot.ARMS).write_bytes(frozen)
+        self.assertEqual(pilot.check_arms(root), record)
+        # the pilot freeze is what lets the arms stand: without it, or with another digest in it, they do not
+        freeze_file = root / pilot.PILOT_FREEZE
+        value = json.loads(freeze_file.read_text('utf-8'))
+        for broken in ({**value, 'pilot': {**value['pilot'], 'arms': {'path': pilot.ARMS, 'sha256': '0' * 64}}},
+                       {**value, 'pilot': {**value['pilot'], 'arms': {'path': 'x', 'sha256': pilot.sha256(frozen)}}},
+                       {**value, 'pilot': None}, []):
+            freeze_file.write_text(json.dumps(broken), 'utf-8')
+            self.refused('arms-stale', pilot.check_arms, root)
+        freeze_file.unlink()
+        self.refused('arms-stale', pilot.check_arms, root)
+        (root / pilot.SKILL).write_bytes(SKILL_BYTES)  # with the derivation skill back, today's check applies
+        self.assertEqual(pilot.check_arms(root), record)
 
     def test_the_variant_removes_exactly_the_first_example(self):
         text = SKILL_BYTES.decode()
@@ -494,6 +546,7 @@ class VariantTests(unittest.TestCase):
     def test_build_variant_marks_a_laboratory_copy_that_verifies_and_leaves_the_shipped_build(self):
         shipped = make_build(self.base / 'shipped')
         before = inventory(shipped)
+        canonical = (ROOT / pilot.SKILL).read_bytes()
         record = self.build(shipped)
         variant = self.base / 'variant'
         self.assertEqual(inventory(shipped), before)
@@ -510,7 +563,7 @@ class VariantTests(unittest.TestCase):
         self.assertEqual(verified, {k: v for k, v in record.items() if k != 'shippedBuildDigest'})
         with self.assertRaises(levers.LeverError):  # never mistaken for a SPEC-091 lever arm
             levers.verify_build(variant, levers.Arm(COMMIT, 'claude-code', MODEL, frozenset({'descriptionOverlay'})))
-        self.assertEqual(pilot.sha256(SKILL_BYTES), pilot.sha256((ROOT / pilot.SKILL).read_bytes()))
+        self.assertEqual((ROOT / pilot.SKILL).read_bytes(), canonical)  # the canonical file is not edited
 
     def test_verify_variant_refuses_any_other_change(self):
         variant = self.base / 'variant'
