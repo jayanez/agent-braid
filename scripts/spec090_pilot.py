@@ -52,6 +52,7 @@ SPEC = 'specs/090-lightning-evaluation-v2'
 PILOT = f'{SPEC}/prompts/pilot'
 PROMPTS = f'{PILOT}/prompts.json'
 ARMS = f'{PILOT}/arms.json'
+PILOT_FREEZE = f'{PILOT}/FREEZE.json'  # written by `spec090_pilot_run freeze`; binds `arms.json` by sha256
 PROTOCOL = f'{PILOT}/protocol.md'
 REPORT = f'{SPEC}/evidence/noise-pilot.json'
 SKILL = v4_mod.SKILL                 # the canonical analyze skill; read only
@@ -259,16 +260,43 @@ def arms_record(skill_bytes: bytes) -> dict:
             'releasable': {SHIPPED: True, VARIANT: False, REPEAT: True}}
 
 
+def _frozen_arms_sha256(root: Path) -> str | None:
+    """The sha256 the pilot freeze records for ``arms.json``, or None when there is no such record."""
+    try:
+        entry = json.loads((root / PILOT_FREEZE).read_text('utf-8'))['pilot']['arms']
+        return entry['sha256'] if entry['path'] == ARMS and isinstance(entry['sha256'], str) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def check_arms(root: Path = ROOT) -> dict:
-    """``arms.json`` equals the record of the current canonical skill, and that skill is a v4-accepted digest."""
-    skill = (root / SKILL).read_bytes()
-    if sha256(skill) not in v4_mod.skill_digests(root):
-        raise PilotError('The canonical analyze skill is not at a digest the SPEC-079 freeze accepts', 'skill-changed')
-    expected = arms_record(skill)
-    if json.loads((root / ARMS).read_text('utf-8')) != expected:
-        raise PilotError(f'{ARMS} does not match the canonical skill; rerun `arms --write` before the pilot freeze',
-                         'arms-stale')
-    return expected
+    """``arms.json`` is derived from an analyze skill at a digest the SPEC-079 freeze accepts, and it either equals
+    the record of the canonical skill or is, byte for byte, the file the pilot freeze recorded.
+
+    While the canonical skill is the one ``arms.json`` names, the record is rederived from it and compared, as
+    before any freeze. Once the canonical skill has moved on (SPEC-079 amendment of 2026-12-24: a product edit no
+    longer breaks the v4 freeze), the arms cannot be rederived from the checkout, so they stand only as the bytes
+    ``prompts/pilot/FREEZE.json`` binds. Nothing here writes ``arms.json``; a new freeze still compares the result
+    with ``arms_record`` of the skill at its plugin commit and refuses when they differ.
+    """
+    try:
+        raw = (root / ARMS).read_bytes()
+        recorded = json.loads(raw.decode('utf-8'))
+        canonical = recorded['digests']['canonicalSha256']
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise PilotError(f'{ARMS} is not a readable arms record', 'arms-stale') from exc
+    if canonical not in v4_mod.skill_digests(root):
+        raise PilotError(f'{ARMS} is not derived from an analyze skill at a digest the SPEC-079 freeze accepts',
+                         'skill-changed')
+    skill = root / SKILL
+    if skill.is_file() and sha256(skill.read_bytes()) == canonical:
+        if recorded != arms_record(skill.read_bytes()):
+            raise PilotError(f'{ARMS} does not match the canonical skill; rerun `arms --write` before the pilot '
+                             'freeze', 'arms-stale')
+        return recorded
+    if _frozen_arms_sha256(root) != sha256(raw):
+        raise PilotError(f'{ARMS} matches neither the canonical skill nor the pilot freeze', 'arms-stale')
+    return recorded
 
 
 def _base_arm(plugin_commit: str, model: str) -> levers.Arm:

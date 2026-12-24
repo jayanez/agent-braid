@@ -6,6 +6,13 @@ current commit is the ``origin/develop`` tip, the committed split equals a fresh
 the committed passing report, and no frozen SPEC-069 or SPEC-078 path changed. The freeze commit is the pinned plugin commit (OD-D):
 it holds the T001 refusal, the T002 descriptions and the analyze skill the v4 arm measures.
 
+Where the record is checked (2026-12-24 amendment, ``evidence/owner-decision-20261224-freeze-check.md``). The
+record binds 14 paths. Nine are the protocol, the split, its builder, Gate 0 and the scorer: a run reads them from
+the checkout, so ``check_freeze`` compares the working tree with their recorded digests. Five are product files
+(``PRODUCT``): a v4 run never reads them from the checkout, it measures the plugin built from the pinned commit. For
+those ``built_problems`` compares the files inside that built plugin with the recorded digests, and the working
+tree is not compared, so a later product fix on develop does not break the freeze. The record is unchanged.
+
     python -m scripts.spec079_freeze           # write the v4 freeze on a develop commit
     python -m scripts.spec079_freeze --check   # exit 1 unless the committed v4 freeze matches the files
 """
@@ -28,8 +35,9 @@ SPLIT = f"{SPEC}/prompts/v4-test.json"
 GATE0 = f"{SPEC}/evidence/gate0-v4-report.json"
 SKILL = "integrations/agent-braid/skills/agent-braid-analyze/SKILL.md"
 
-# What the v4 arm and its scoring depend on. The plugin itself is pinned by the freeze commit; these are the
-# files whose bytes the run measures or scores with, bound so a later edit refuses the run.
+# What the v4 arm and its scoring depend on, each bound by sha256 in the record. The plugin itself is pinned by
+# the freeze commit. The files a run reads from the checkout are compared with the working tree; the product files
+# (``PRODUCT`` below) are compared inside the plugin built from the pinned commit.
 BOUND = (
     f"{SPEC}/evaluation-protocol.md",
     SPLIT,
@@ -47,6 +55,21 @@ BOUND = (
     SKILL,
 )
 
+# The bound files that are product: the four tool modules and the analyze skill. A v4 run measures them as the
+# plugin built from the pinned commit carries them, never as the checkout holds them. ``check_freeze`` and
+# ``boundary_problems`` therefore leave them out, and ``built_problems`` checks them in the built plugin.
+PRODUCT = (
+    "agent_braid/tooling_mcp.py",
+    "agent_braid/analysis.py",
+    "agent_braid/units.py",
+    "agent_braid/analyze_work_schema.py",
+    SKILL,
+)
+# Layout of the plugin the pinned commit builds (its ``scripts/build_native_plugin.py`` and ``build_support.py``).
+SITE_PACKAGES = "lib/python3.12/site-packages"
+BUNDLED_SKILL = "agent_braid/tooling_assets/skills/agent-braid-analyze/SKILL.md"  # byte copy inside the wheel
+CANONICAL_SKILL_NAME = "agent-braid-analyze"
+
 # Closed records that SPEC-079 must not change (REQ-011). Each maps a freeze record to the files it binds.
 SPEC069_FREEZE = "specs/069-aim-request-authoring/prompts/FREEZE.json"
 SPEC078_FREEZE = "specs/078-lightning-heldout-v2/prompts/FREEZE.json"
@@ -57,7 +80,10 @@ RECORDS = (SPEC069_FREEZE, SPEC078_FREEZE, SPEC078_FREEZE_V3)
 # Dated owner amendments to the v4 freeze, append-only. FREEZE-v4.json stays the record merged in #1643 (its anchor,
 # ``lightning_heldout_v4.FREEZE_SHA256``, is unchanged). Each amendment lets one bound path move from the digest it
 # holds to exactly one new digest, under the owner decision it names. The v4 arm measures the plugin built from the
-# pinned commit (OD-D), so a v4 run still sees the frozen bytes; any other edit of a bound file still refuses.
+# pinned commit (OD-D), so a v4 run still sees the frozen bytes. Since the 2026-12-24 amendment the working tree is
+# not compared for product files, so this entry no longer gates the checkout; its two digests are still the ones the
+# scored-once rule (``lightning_heldout_v4.skill_digests``) and SPEC-090 ``arms.json`` accept. Other bound files
+# hold their frozen digest only.
 AMENDMENTS = (
     {"date": "2026-11-29",
      "owner": "jayanez",
@@ -114,13 +140,78 @@ def frozen_paths(root: Path) -> dict[str, str]:
 
 
 def boundary_problems(root: Path, records: dict[str, str]) -> list[str]:
-    """REQ-011 / SC-014: the closed freeze records and every path they bind are unchanged."""
+    """REQ-011 / SC-014: the closed freeze records and every non-product path they bind are unchanged.
+
+    The one product path those records bind is the analyze skill. The records keep its digest; the working tree
+    copy is not compared (see ``PRODUCT``).
+    """
     problems = [f"{path} changed after the SPEC-079 freeze" for path, digest in records.items()
                 if not (root / path).is_file() or sha256(root, path) != digest]
     for path, digest in frozen_paths(root).items():
+        if path in PRODUCT:
+            continue
         if not (root / path).is_file() or sha256(root, path) not in amended(path, digest):
             problems.append(f"{path} differs from its SPEC-069/078 freeze")
     return problems
+
+
+def _digest(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() and not path.is_symlink() else None
+
+
+def built_problems(plugin: Path, record: dict) -> list[str]:
+    """Where the plugin built from the pinned commit departs from the product digests ``record`` binds.
+
+    Every runtime the build carries must hold the four product modules and the canonical analyze skill the wheel
+    bundles at their recorded digests, and there must be at least one runtime. The packaged skill a host loads is
+    rewritten by the build (SPEC-054), so its bytes never equal the record: the build's provenance must name the
+    recorded digest as the canonical one, and the packaged file must be the one that provenance names. Only the
+    frozen digest is accepted here, never a dated amendment's: the pinned commit holds the frozen bytes.
+
+    Each problem starts with the bound path it is about.
+    """
+    plugin = Path(plugin)
+    files = record["files"]
+    modules = [path for path in PRODUCT if path != SKILL]
+    runtimes = sorted(path for path in (plugin / "runtime").iterdir() if path.is_dir()) \
+        if (plugin / "runtime").is_dir() else []
+    sites = [(runtime.name, runtime / SITE_PACKAGES) for runtime in runtimes]
+    if not any(site.is_dir() for _, site in sites):
+        return [f"{modules[0]}: the built plugin carries no runtime, so no product file can be checked"]
+    problems = []
+    for name, site in sites:
+        if not site.is_dir():
+            problems.append(f"{modules[0]}: the {name} runtime of the built plugin has no site-packages")
+            continue
+        for path in modules:
+            if _digest(site / path) != files[path]:
+                problems.append(f"{path} in the {name} runtime of the built plugin differs from the v4 freeze")
+        if _digest(site / BUNDLED_SKILL) != files[SKILL]:
+            problems.append(f"{SKILL} bundled in the {name} runtime of the built plugin differs from the v4 freeze")
+    try:
+        provenance = json.loads((plugin / "provenance.json").read_text("utf-8"))
+        entries = [entry for entry in provenance["skillNaming"]["skills"]
+                   if entry.get("canonicalName") == CANONICAL_SKILL_NAME]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        entries = []
+    if len(entries) != 1:
+        problems.append(f"{SKILL}: the built plugin's provenance does not name one analyze skill")
+        return problems
+    entry = entries[0]
+    if entry.get("canonicalSha256") != files[SKILL]:
+        problems.append(f"{SKILL}: the built plugin was packaged from a skill that differs from the v4 freeze")
+    name = entry.get("packagedName")
+    packaged = _digest(plugin / "skills" / name / "SKILL.md") \
+        if isinstance(name, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) else None
+    if packaged is None or packaged != entry.get("packagedSha256"):
+        problems.append(f"{SKILL}: the packaged skill of the built plugin is not the one its provenance names")
+    return problems
+
+
+def check_built(plugin: Path, record: dict) -> None:
+    problems = built_problems(plugin, record)
+    if problems:
+        raise FreezeError("; ".join(problems))
 
 
 def record(root: Path, commit: str) -> dict:
@@ -145,9 +236,12 @@ def load(root: Path) -> dict:
 
 
 def check_freeze(root: Path) -> dict:
+    """The record is the known one, its amendments follow it, and every bound file a run reads from the checkout
+    holds its recorded digest. Product files are checked in the built plugin (``built_problems``)."""
     value = load(root)
     allowed = accepted(value)
-    changed = [path for path in BOUND if not (root / path).is_file() or sha256(root, path) not in allowed[path]]
+    changed = [path for path in BOUND if path not in PRODUCT
+               and (not (root / path).is_file() or sha256(root, path) not in allowed[path])]
     if changed:
         raise FreezeError(f"{', '.join(changed)} differs from the v4 freeze")
     problems = boundary_problems(root, value["closedRecords"])

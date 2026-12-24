@@ -2,6 +2,9 @@
 """SPEC-079 T008 preparation (REQ-008, REQ-009): the SPEC-071 runner knows ``v4-test`` and refuses a v4 run unless
 the v4 freeze holds at develop 331a384e.
 
+Since the 2026-12-24 amendment a product file edited in the checkout does not refuse the run; a real run refuses
+unless the plugin it built from the pinned commit carries the recorded product bytes.
+
 Fake hosts only; no model is contacted, no plugin is built and no quota is spent.
 """
 import hashlib
@@ -21,6 +24,8 @@ from agent_braid import lightning_runner as runner
 from agent_braid import lightning_schema as schema
 from scripts import spec079_freeze as freeze
 from tests import test_spec078_heldout_v2 as base
+from tests.test_spec079_boundaries import (MODULES, PINNED_COMMIT_HERE, _frozen_skill, amended_skill, make_built,
+                                           pinned_files)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -95,9 +100,12 @@ class FreezeGateTests(V4Root):
         self.assertFalse(self.home.exists())
 
     def test_negative_control_an_edited_bound_file_refuses_the_run(self):
-        """Every file the v4 freeze binds: editing one byte refuses the run before the store or a host is touched."""
-        expected = {v4.SKILL: 'skill-hash-mismatch', v4.PROMPT_FILES['v4-test']: 'holdout-hash-mismatch'}
-        for path in freeze.BOUND:
+        """Every bound file a run reads from the checkout (protocol, split, builder, Gate 0, scorer): editing one
+        byte refuses the run before the store or a host is touched."""
+        expected = {v4.PROMPT_FILES['v4-test']: 'holdout-hash-mismatch'}
+        protocol = [path for path in freeze.BOUND if path not in freeze.PRODUCT]
+        self.assertEqual(len(protocol), 9)
+        for path in protocol:
             with self.subTest(path):
                 original = (self.root / path).read_bytes()
                 self.edit(path)
@@ -107,6 +115,14 @@ class FreezeGateTests(V4Root):
                 self.assertIn(path, str(caught.exception))
                 self.assertFalse(self.home.exists())
                 (self.root / path).write_bytes(original)
+
+    def test_a_product_file_edited_in_the_checkout_does_not_refuse(self):
+        """2026-12-24: the run measures the pinned build, so the checkout's product bytes do not gate it."""
+        for path in freeze.PRODUCT:
+            self.edit(path)
+        self.assertEqual(v4.check_freeze(self.root, 'v4-test'), freeze.sha256(ROOT, v4.PROMPT_FILES['v4-test']))
+        cfg = config.build({'rollout': {'repetitions': 3, 'hosts': ['claude-code']}, 'budget': {'maxRollouts': 300}})
+        self.assertEqual(runner.plan(cfg, 'v4-test', self.root)['planned'], 300)
 
     def test_an_edited_closed_record_or_frozen_path_refuses_the_run(self):
         for path in (freeze.SPEC078_FREEZE_V3, 'specs/069-aim-request-authoring/prompts/held-out.json'):
@@ -143,19 +159,21 @@ class FreezeGateTests(V4Root):
         self.assertEqual(freeze.sha256(ROOT, v4.FREEZE), v4.FREEZE_SHA256)
 
     def test_the_skill_check_accepts_the_frozen_and_the_amended_bytes_only(self):
-        """2026-11-29 re-freeze: the checkout skill may hold the frozen or the amended digest, nothing else."""
-        from tests.test_spec079_boundaries import _frozen_skill
-        current = (ROOT / v4.SKILL).read_bytes()
+        """2026-11-29 re-freeze: ``check_skill`` accepts the frozen or the amended digest, nothing else. A v4 run
+        no longer applies it to the checkout (2026-12-24); the two digests remain the scored-once arm."""
+        current = amended_skill()
         for skill in (current, _frozen_skill(current)):
             v4.check_skill(self.root, skill)
+        self.assertEqual(v4.skill_digests(self.root), {hashlib.sha256(skill).hexdigest()
+                                                       for skill in (current, _frozen_skill(current))})
         with self.assertRaises(FreezeError) as caught:
             v4.check_skill(self.root, current + b'\n')
         self.assertEqual(caught.exception.code, 'skill-hash-mismatch')
-        with patch.object(freeze, 'AMENDMENTS', ()):  # mutation control: without the amendment the run refuses
-            with self.assertRaises(runner.RunnerError) as caught:
-                self.run_fake(self.root)
+        with patch.object(freeze, 'AMENDMENTS', ()):  # mutation control: the amendment is what admits the bytes
+            with self.assertRaises(FreezeError) as caught:
+                v4.check_skill(self.root, current)
             self.assertEqual(caught.exception.code, 'skill-hash-mismatch')
-            self.assertFalse(self.home.exists())
+            v4.check_skill(self.root, _frozen_skill(current))
 
     def test_the_plan_refuses_a_broken_freeze_too(self):
         self.edit(v4.PROMPT_FILES['v4-test'])
@@ -195,16 +213,20 @@ class RunnerTests(V4Root):
         self.assertEqual(caught.exception.code, 'test-already-scored')
         self.assertEqual(self.run_fake(run_id=status['runId'], resume=True)['runId'], status['runId'])
 
-    def test_the_amended_skill_is_the_same_arm_scored_once(self):
-        """2026-11-29 re-freeze: a run on the frozen skill bytes and one on the amended bytes are the same pinned
-        arm, so the second is refused, and both record the frozen digest the pinned build measures."""
-        from tests.test_spec079_boundaries import _frozen_skill
+    def test_whatever_skill_the_checkout_holds_is_the_same_arm_scored_once(self):
+        """One pinned arm: a run with the frozen skill in the checkout, one with the amended skill (2026-11-29) and
+        one with a later edit of it and of the tool modules (2026-12-24) are the same arm, so the second is
+        refused, and each records the frozen digest the pinned build measures."""
         for fixture in ('lightning-fake-hosts', 'spec069-fake-hosts'):
             shutil.copytree(ROOT / 'tests/fixtures' / fixture, self.root / 'tests/fixtures' / fixture)
         path = self.root / v4.SKILL
-        amended = path.read_bytes()
+        amended = amended_skill()
         frozen = v4.measured_skill_sha256(self.root)
-        for first, second in ((_frozen_skill(amended), amended), (amended, _frozen_skill(amended))):
+        for module in MODULES:
+            self.edit(module)
+        later = amended + b'\nA later product edit.\n'
+        self.assertNotIn(hashlib.sha256(later).hexdigest(), v4.skill_digests(self.root))
+        for first, second in ((_frozen_skill(amended), amended), (later, _frozen_skill(amended))):
             with self.subTest(first=hashlib.sha256(first).hexdigest()[:8]):
                 shutil.rmtree(self.home, ignore_errors=True)
                 path.write_bytes(first)
@@ -238,6 +260,67 @@ class RunnerTests(V4Root):
             with self.assertRaises(Stop):
                 runner.run(self.home, cfg, prompt_set='v4-test', environ=base.CLEAN_ENV)
         self.assertEqual(seen, [v4.FREEZE_COMMIT])
+
+    def real_run_with(self, plugin):
+        """A real (not fake-host) v4 run whose pinned build returns ``plugin``; it stops when a host is looked up."""
+        class Reached(Exception):
+            pass
+
+        def host(name):
+            raise Reached
+
+        cfg = config.build({'rollout': {'repetitions': 3, 'hosts': ['claude-code']}, 'budget': {'maxRollouts': 300}})
+        with patch.object(runner, 'build_pinned_plugin', lambda commit, work, cache: plugin), \
+                patch.object(runner, 'parent_gate', lambda env: None), patch.object(runner, '_host_binary', host), \
+                patch.object(runner, 'checkout_root', lambda: self.root), \
+                patch('scripts.spec069_native_runs.build_candidate', side_effect=AssertionError('checkout build')):
+            try:
+                runner.run(self.home, cfg, prompt_set='v4-test', environ=base.CLEAN_ENV)
+            except Reached:
+                return 'host-reached'
+        return 'finished'
+
+    def test_a_real_run_refuses_a_pinned_build_that_does_not_carry_the_recorded_bytes(self):
+        """2026-12-24: the product files are checked where the run measures them, before any host is started."""
+        files = {path: f'# {path}\n'.encode() for path in freeze.PRODUCT}  # not the recorded bytes
+
+        def refused(plugin):
+            with self.assertRaises(runner.RunnerError) as caught:
+                self.real_run_with(plugin)
+            return caught.exception
+
+        error = refused(make_built(self.root / 'other', files))
+        self.assertEqual(error.code, 'protocol-hash-mismatch')
+        self.assertIn('agent_braid/tooling_mcp.py in the linux-x86_64 runtime', str(error))
+        error = refused(make_built(self.root / 'none', files, runtimes=()))
+        self.assertEqual(error.code, 'protocol-hash-mismatch')
+        self.assertIn('no runtime', str(error))
+        self.assertEqual(refused(self.root / 'absent').code, 'protocol-hash-mismatch')
+
+    @unittest.skipUnless(PINNED_COMMIT_HERE, 'the freeze commit is not in this clone')
+    def test_a_real_run_accepts_the_bytes_of_the_pinned_commit_and_refuses_one_changed_file(self):
+        """Not synthetic: the files Git holds at the pinned commit pass; one changed module or skill refuses. The
+        checkout copy has every product file edited, to show it is not what is compared."""
+        for path in freeze.PRODUCT:
+            self.edit(path)
+        files = pinned_files()
+        self.assertEqual(self.real_run_with(make_built(self.root / 'pinned', files)), 'host-reached')
+        self.assertEqual(self.real_run_with(make_built(self.root / 'one', files, runtimes=('macos-arm64',))),
+                         'host-reached')
+        for path in freeze.PRODUCT:
+            with self.subTest(path):
+                changed = dict(files, **{path: files[path] + b'\n'})
+                with self.assertRaises(runner.RunnerError) as caught:
+                    self.real_run_with(make_built(self.root / 'changed' / Path(path).stem, changed))
+                self.assertEqual(caught.exception.code,
+                                 'skill-hash-mismatch' if path == v4.SKILL else 'protocol-hash-mismatch')
+                self.assertIn(path, str(caught.exception))
+        plugin = make_built(self.root / 'packaged', files)
+        with (plugin / 'skills/analyze/SKILL.md').open('ab') as handle:
+            handle.write(b'x')
+        with self.assertRaises(runner.RunnerError) as caught:
+            self.real_run_with(plugin)
+        self.assertEqual(caught.exception.code, 'skill-hash-mismatch')
 
     def test_the_pinned_build_uses_a_worktree_at_the_commit_and_always_removes_it(self):
         import subprocess

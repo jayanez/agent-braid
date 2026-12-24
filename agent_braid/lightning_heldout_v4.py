@@ -8,6 +8,10 @@ skill by sha256 at develop ``FREEZE_COMMIT``, and pins the closed SPEC-069 and S
 built from that commit (OD-D). The analysis and reference requests are the v2 ones (``lightning_heldout_v2``).
 A dated owner amendment (``spec079_freeze.AMENDMENTS``) may move one bound file to exactly one new digest; the
 freeze record and its anchor stay as merged.
+
+2026-12-24 amendment: the protocol, split, builder, Gate 0 and scorer files are compared with the checkout
+(``check_freeze``). The five product files (``spec079_freeze.PRODUCT``) are compared where the run measures them, in
+the plugin built from ``FREEZE_COMMIT`` (``check_built``); the checkout's copies are not compared.
 """
 from __future__ import annotations
 
@@ -52,19 +56,32 @@ def load_freeze(root: Path) -> dict:
 
 
 def check_freeze(root: Path, prompt_set: str) -> str:
-    """Refuse a v4 run unless every bound file and closed record matches the freeze; return the split's hash."""
+    """Refuse a v4 run unless every bound file the run reads from the checkout and every closed record matches the
+    freeze; return the split's hash. The product files are checked in the built plugin (``check_built``)."""
     if prompt_set not in PROMPT_FILES:
         raise FreezeError('Unknown v4 prompt set', 'config-enum')
+    definition = _freeze_script()
     record = load_freeze(root)
-    for path, digests in _freeze_script().accepted(record).items():  # the frozen digest or a dated amendment's
+    for path, digests in definition.accepted(record).items():  # also refuses an amendment that does not follow
+        if path in definition.PRODUCT:
+            continue
         if not (root / path).is_file() or sha256(root / path) not in digests:
-            code = ('skill-hash-mismatch' if path == SKILL else 'holdout-hash-mismatch'
-                    if path == PROMPT_FILES['v4-test'] else 'protocol-hash-mismatch')
+            code = 'holdout-hash-mismatch' if path == PROMPT_FILES['v4-test'] else 'protocol-hash-mismatch'
             raise FreezeError(f'{path} differs from the v4 freeze', code)
-    problems = _freeze_script().boundary_problems(root, record['closedRecords'])
+    problems = definition.boundary_problems(root, record['closedRecords'])
     if problems:
         raise FreezeError('; '.join(problems), 'protocol-hash-mismatch')
     return record['files'][PROMPT_FILES['v4-test']]
+
+
+def check_built(root: Path, plugin: Path) -> None:
+    """Refuse a v4 run unless the plugin built from FREEZE_COMMIT carries the product files at the digests the
+    anchored record binds: the four tool modules and the bundled skill in every runtime, and the packaged skill."""
+    problems = _freeze_script().built_problems(plugin, load_freeze(root))
+    if problems:
+        code = 'skill-hash-mismatch' if all(problem.startswith(SKILL) for problem in problems) \
+            else 'protocol-hash-mismatch'
+        raise FreezeError('; '.join(problems), code)
 
 
 def skill_digests(root: Path) -> frozenset[str]:
@@ -78,8 +95,8 @@ def measured_skill_sha256(root: Path) -> str:
 
 
 def check_skill(root: Path, skill_bytes: bytes) -> None:
-    """The checkout's analyze skill is the frozen one or a dated amendment of it; the v4 arm itself measures the
-    plugin built from FREEZE_COMMIT, so it sees the frozen bytes."""
+    """``skill_bytes`` is the frozen analyze skill or a dated amendment of it. A v4 run does not apply this to the
+    checkout since 2026-12-24: the v4 arm measures the plugin built from FREEZE_COMMIT (``check_built``)."""
     if hashlib.sha256(skill_bytes).hexdigest() not in skill_digests(root):
         raise FreezeError('The packaged skill differs from the frozen v4 skill', 'skill-hash-mismatch')
 
