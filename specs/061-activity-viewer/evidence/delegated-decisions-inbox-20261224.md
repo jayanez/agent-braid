@@ -10,6 +10,9 @@ Models, as the tech lead agent's instruction for this record states them:
 - Independent review ("the review" below): an agent that wrote none of the reviewed documents. The owner's
   assignment and the task that asks for this record require a Claude Fable agent for it. The agent that
   wrote this file did not observe that session; it received the review from the tech lead agent.
+  The model id of the reviewing agent, as recorded when it was started, is not known to the agents that
+  wrote and corrected this file, so this record does not name it. Open point: the tech lead agent adds
+  that id here, or states that it was not recorded.
 - Transcription of the review into this record and the corrections in the documents: a Claude Fable 5.2
   agent that did not draft, review or correct the documents before.
 
@@ -88,6 +91,7 @@ in the same change as this record.
 - **Decision.** Adopt REQ-039 with the proof table that the probe selected, given in item 16. The page title counts rows in state `pending` only; `unconfirmed` rows are counted separately in the panel. The panel always shows: 'Without the viewer's own hooks, rows of a session can only become not confirmed; they leave when the session ends or the viewer restarts.'
 - **Reason.** The amendment itself says that an event the probe did not observe is not used as proof. After the probe most rows end as `unconfirmed`, so the title must not count them as pending and the panel must say why they stay.
 - **How to undo.** Restore a proof event only after a later host observation made under a protocol fixed beforehand, by a dated amendment.
+- **Not applied as written.** The panel sentence of this decision contradicts the proof table; see [Corrections after the second independent review](#corrections-after-the-second-independent-review).
 
 The next two items are copied from the SPEC-094 record, because they change the inbox: item 6 moves the
 sender into `hook-check`, and item 16 fixes the envelope fields and the proof table.
@@ -107,6 +111,7 @@ sender into `hook-check`, and item 16 fixes the envelope fields and the proof ta
 - **Decision.** Apply each rule of the protocol as fixed at commit ea2fa94a. HOST VERSION. Rule: 'The exact version is recorded and becomes the declared minimum.' The declared minimum is 2.1.358; SC-020 names it; `install.sh --with-notices` refuses below it. No lower bound may be stated as untested: the rule and REQ-020 leave no room. An exact pin is not required by the rule and is not adopted; a hook cannot learn the host version (O8.4) and the host updates itself after install. Texts say: 'observed on Claude Code 2.1.358 (latest channel), macOS arm64; later versions are not observed; on that day the stable channel was 2.1.352, where the companion is not installed.' The protocol asked for the stable release; the record states that deviation. O1.1 yes: piece 3 as designed; publish that delivery of `PreToolUse` context was observed in a non-interactive run only and is 'not observed' interactively until T008. O1.2, O1.3, O1.5: publish the table; add that a merge through `gh` is not seen; no design change. O2.1, O2.3, O3.1, O3.3, O4.4: recorded for OQ-6; nothing changes. O2.2: the README states that context at the end of a turn costs one more turn. O2.4: H1 reads only `hook_event_name`, `cwd`, `stop_hook_active`, `background_tasks`, plus the presence of `agent_id`, kept as a filter by O10.1 and O10.5; the text says that `agent_id` was seen in no `Stop` input. O3.2: no change. O3.4 no and O9.1 not observed: SC-003's host half is 'not observed'; add to REQ-016 the statement 'the effect on /plan was checked statically only'; H4 and H5 stay. O4.1, O4.2, O4.7: H3 to H6 stay `async`. Their rule is per event, so the eight notification types of H6 stay registered; the types other than `permission_prompt` and `idle_prompt`, and the row types `form` and `finished`, are shown and published as 'not observed on this host version'. O4.3: the panel states 6.0 s and 60.1 s as observed on 2.1.358; its sentences about `agent_completed` and `agent_needs_input` are marked 'from the documentation, not observed'. Because `permission_prompt` follows each request by 6 s, a `permission_prompt` or `idle_prompt` of the same session never changes the state of an open `question`, `approval`, `attention` or `form` row. O4.5, envelope: H3 carries `sessionId`; H4 carries `sessionId`, `toolName`, `toolUseId` and `agentId` when present; H5 carries `sessionId` and `toolName`; H6 carries `sessionId` and `notificationType`; no `toolUseId` or `agentId` for H5 and H6; `prompt_id` is not added. O4.6: published for `Bash` and one MCP tool; the H5 list is not shortened; OQ-3 stays open. O4.8: the watchdog is the only bound. O5.1, O5.2, O6.1, O6.2: no change. O7.1: `command` handlers. O7.2: publish 436 ms. O7.3 otherwise: `hook-check` stays lock-free and the texts say 'parallel hook calls were not observed'. O8.1, O8.5, O8.6: no change. O8.2: allowlist required. O8.3: `hook-check` keeps its symbolic-link test; replace 'silent when the working directory is reached through a symbolic link' by 'silent when the host reports a cwd that is not canonical; on 2.1.358 on macOS the host reported a canonical cwd for a session started through a link'. O8.4: `hostVersion` is always `unobserved`. O9.2: a question row comes from H4 only. O9.3, PROOF TABLE. Rule: 'an event not seen is removed from the proof table and leaves the row unconfirmed.' Seen: `PostToolUse` after an answer and `SessionEnd`. `question`: removed by `PostToolUse` with an equal salted tool-use identifier, or by `SessionEnd`; that the two identifiers are equal was not observed, and a mismatch leaves the row in place. `approval`, `attention`, `form`: removed by `SessionEnd` only; `PostToolUse` after an approval and the elicitation events were not seen. STOP: it did not fire in P9 and its firing in P4 was recorded as selecting nothing, so `Stop` is removed as proof for every matter row; an H3 envelope turns the open matter rows of that session to `unconfirmed`. `Stop` still opens the `turn-ended` row. `idle`, `turn-ended`, `finished`: unchanged. The panel adds: 'A denial or an interrupt sends no event and no turn end.' O10.1 to O10.5: no change. NOT DONE: N2 runs on 2.1.358 when the manifest exists and blocks T006 until it passes; N1, N3, Linux, desktop and cloud stay 'not observed'. T002's JSON receipt is written from the Markdown one with no change of content.
 - **Reason.** The protocol fixed one option per outcome before any session, and its text at the reviewed commit is the text at ea2fa94a. Applied literally it changes the minimum version, the /plan statement, the symbolic-link statement, the envelope fields and the proof table, and it removes `Stop` as proof. Using the P4 `Stop` firing as proof would be a reinterpretation; it would also be unsafe, because an approval envelope carries no agent identifier and a main-session turn end cannot be tied to one approval.
 - **How to undo.** Each change is undone only by a new host observation under a protocol fixed beforehand, followed by a dated amendment. The minimum version changes only by repeating the probe on the new version.
+- **Not applied as written.** Two sentences of this item are not applied as the review wrote them; see [Corrections after the second independent review](#corrections-after-the-second-independent-review): the panel sentence about a denial or an interrupt, and the last sentence, about a JSON receipt, which finding F9 of the SPEC-094 record already set aside.
 
 ## Other findings of the review that concern the inbox
 
@@ -117,6 +122,39 @@ Applied through item 15e.
 Item 14 says that the specification file of SPEC-093 is not edited. The tech lead agent's instruction
 also asks that the dated note be linked from SPEC-093 in the way this repository links dated amendments.
 The link is therefore placed in the SPEC-093 task list and not in its specification file.
+
+## Corrections after the second independent review
+
+Added on 2026-12-24 by a Claude Fable 5.2 agent that neither drafted nor reviewed the documents, on the
+instruction of the tech lead agent, after a second independent agent reviewed the corrected documents.
+They are corrections by a model agent, not decisions of the owner, and the tech lead agent has not yet
+adopted them item by item. The full list, C1 to C8, is in the
+[SPEC-094 record](../../094-companion-notices/evidence/delegated-decisions-20261224.md#corrections-after-the-second-independent-review).
+These concern the inbox:
+
+- **Rows without the viewer's own hooks (item 15e).** The sentence that item 15e gave the panel says
+  that such rows "leave when the session ends or the viewer restarts". By the proof table of the
+  amendment, `SessionEnd` reaches the viewer only through the viewer's own hooks, so without them the
+  viewer cannot know that a session ended. The sentence is replaced, in the amendment and in ADR 0051,
+  by: "Without the viewer's own hooks, a question, approval, attention or form row can only become not
+  confirmed, and it leaves only when the viewer restarts. With those hooks it also leaves when the
+  session ends." The new wording names the four row types because the proof table lets `idle`,
+  `turn-ended` and `finished` rows leave at any later event of the session. How to undo: none that keeps
+  the sentence true.
+- **A denial or an interrupt (item 16).** The sentence "A denial or an interrupt sends no event and no
+  turn end" is universal, and the receipt is not: O9.3 saw one denial and one interrupt in one session on
+  2.1.358 and looked only at the six events its plugin registered. The panel sentence is now: "Observed
+  once, on Claude Code 2.1.358: after one denial and after one interrupt, none of Stop, PreToolUse,
+  PermissionRequest, Notification, PostToolUse or SessionEnd was seen." REQ-041, SC-041 and OQ-B of the
+  amendment and two sentences of ADR 0051 are worded to match.
+- **Host timeouts.** That the host enforces no timeout on a background hook and kills it at the end of a
+  `-p` run is from the host documentation. The probe saw only that a sleeping background handler was
+  still alive after 15 s (O4.8). The amendment and ADR 0051 now keep the two apart.
+- **The model of the reviewing agent.** T089 asks for a record that names both models. This record does
+  not name the model of the independent reviewer; the point is open, as the "Models" paragraph says.
+- **The status line of the amendment** named the tech lead agent as a Claude Fable 5.2 drafter. It now
+  says that Claude Fable 5.2 agents drafted and corrected and that the tech lead agent (Claude Opus 5.6)
+  decided.
 
 ## Consequences for the tasks of the amendment
 
