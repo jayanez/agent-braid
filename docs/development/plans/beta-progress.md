@@ -12,6 +12,16 @@ pushed. It agreed, with corrections that are applied.
 
 ## For the owner
 
+**Stop and tell: a possible exposed secret (entered 2026-12-24).** The host probe of SPEC-094 on 2026-12-24 read the sign-in
+token of your real Claude Code profile from the keychain and put it in the environment of the host process, so every probe hook
+and every command of the ten probe sessions could read it. By the probe's protocol the hooks stored field names and never values,
+and the probe's logs, transcripts and profiles were deleted afterwards. No file-access trace was made, so nothing shows that the
+value was written anywhere and nothing shows that it was not. Your rule for a possible exposed secret is to stop and tell you.
+This entry was made by a model agent that has no channel to you; the tech lead agent tells you directly and enters the date here.
+Until then no host session of SPEC-094 is started. Whether to renew that sign-in is your choice; no agent touches the account or
+the keychain. Details: [record of SPEC-094 T001](../../../specs/094-companion-notices/evidence/delegated-decisions-20261224.md),
+finding F2 and correction C1. **Owner told: pending.**
+
 **To know (no answer needed).** Two defects were reproduced on the published alpha.9: it can call conflicting work independent, and
 it can read another repository if the host starts with `GIT_DIR` set. Your withdrawal rule is read as covering alpha.9. Its
 release page says that it is withdrawn, and why. `plugin-dist` stays on alpha.9, so the default
