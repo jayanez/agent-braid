@@ -7,7 +7,7 @@
 // WebGL2 exists; if it is missing, refused or fails, the page says so and keeps the table. Views are bound to
 // this state: they only call `select` and read the model, the playback position and the filters.
 //
-// Read-only. It fetches /snapshot (the model built by the server) and follows /events (Server-Sent Events,
+// Read-only. It fetches /snapshot (the model built by the server) and /pending (inbox.js), and follows /events (Server-Sent Events,
 // resumed with Last-Event-ID) only to learn that the model changed. Every value from an event reaches the page as a
 // text node: elements are built with createElement and textContent, never from markup strings, which the Trusted
 // Types directive of the content security policy would refuse anyway. All user-facing wording lives in strings.js.
@@ -16,8 +16,9 @@
 import {
   createState, derive, summarize, formatClock, formatDuration, marksOf, sourceOf, sourceKeys, ROOT_PREFIX, orderedRows,
   passesFilters, hasFilters, encodeHash, decodeHash, readPreference, writePreference, waitingTime, LANE_STATES,
-  MARKER_KINDS, markerKind, positioned, liveSubset, derivePlans, shortIds, nowFacts,
+  MARKER_KINDS, markerKind, positioned, liveSubset, derivePlans, shortIds, nowFacts, SHORT_ID_LENGTH,
 } from "./state.js";
+import { createInbox } from "./inbox.js";
 import { createTimeline, iconNode } from "./timeline.js";
 import { createPlanMap } from "./planmap.js";
 import { translate, chooseLanguage, normalizeTag, LANGUAGES } from "./strings.js";
@@ -129,10 +130,17 @@ function detectLanguage() {
   });
 }
 
+// The page title: the number of pending inbox rows in front when there are any, and nothing else from a row.
+let pendingCount = 0;
+
+function applyTitle() {
+  document.title = (pendingCount ? "(" + pendingCount + ") " : "") + t("page.documentTitle");
+}
+
 // Static text carries its English default in the page and a key; this swaps in the chosen language.
 function applyStaticText() {
   if (document.documentElement) document.documentElement.lang = state.lang;
-  document.title = t("page.documentTitle");
+  applyTitle();
   if (typeof document.querySelectorAll !== "function") return;
   for (const node of document.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
   for (const node of document.querySelectorAll("[data-i18n-title]")) node.title = t(node.dataset.i18nTitle);
@@ -152,6 +160,7 @@ function applyLanguage() {
     const select = $("lang-select");
     if (select) select.value = state.langChoice;
     if (noticeKey) setNotice(noticeKey.key, noticeKey.params);
+    inbox.render();
     if (state.model) renderAll();
     else renderChrome();
     if (scene) { labelCanvas(); syncScene(true); }
@@ -263,6 +272,11 @@ function liveNowMs() {
 function derived() {
   refreshDerived();
   return derivedCache.value;
+}
+
+function laneIds() {
+  refreshDerived();
+  return derivedCache.ids;
 }
 
 // VIS.1d (REQ-025): the live loom draws only the events that state a time; plans go to the plan map.
@@ -589,7 +603,7 @@ function renderSummary() {
       () => toggleStatus("running"), statusOnly("running"));
     tile("k-wait", String(facts.waits.length), t("kpi.waiting"), facts.waits.length
       ? facts.waits.slice(0, 2).map((wait) => wait.on ? t("kpi.waitingOn", { name: wait.on.displayLabel }) : wait.lane.displayLabel).join(", ")
-      : t("kpi.nobodyWaits"), () => toggleStatus("waiting"), statusOnly("waiting"));
+      : t(pendingCount ? "kpi.noAgentWaitsOnAnother" : "kpi.nobodyWaits"), () => toggleStatus("waiting"), statusOnly("waiting"));
   }
   if (facts.plans) {
     const resources = [...new Set(facts.conflicts.flatMap((item) => item.pair.resources))];
@@ -2025,6 +2039,20 @@ function labelCanvas() {
   if (scene.refreshLabels && state.view === "map3d") scene.refreshLabels();
 }
 
+// ---------------------------------------------------------------- pending-attention inbox
+
+const inbox = createInbox({
+  h, $, t, tn,
+  // the short id of the session's lane when the loom has one, so both name the session alike
+  sessionLabel: (id) => t("lane.session", { id: laneIds().get(id) || id.slice(0, SHORT_ID_LENGTH) }),
+  onCount: (count) => {
+    if (count === pendingCount) return;
+    pendingCount = count;
+    applyTitle();
+    renderSummary(); // the "Waiting" tile counts waits between agents and must not say "nobody waits" beside a pending row
+  },
+});
+
 // ---------------------------------------------------------------- start
 
 function renderAll() {
@@ -2055,3 +2083,4 @@ restoreView();
 setView(state.view);
 loadSnapshot();
 followEvents();
+inbox.follow();

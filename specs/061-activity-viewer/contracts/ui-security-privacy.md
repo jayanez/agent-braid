@@ -15,7 +15,11 @@ its own boundary review where it widens a route, an origin or a credential (see
   observational events and every response to a hook route has an empty body, so a
   host cannot read an approval, a denial, a rewritten input or a continuation
   instruction from it. Decision events (`PreToolUse`, `PermissionRequest`,
-  `UserPromptSubmit`, `Stop` and any event not listed below) are refused.
+  `UserPromptSubmit`, `Stop` and any event not listed below) are refused on `/hook/claude`.
+- The pending-attention inbox ([amendment of 2026-12-24](../amendment-inbox-20261224.md)) is told that
+  an agent waits for a person through `/hook/pending`, which accepts a reduced envelope and never a hook
+  payload. It notifies only: no route, row or button answers, approves or denies, and its responses to
+  the sender are always empty.
 - Every event carries `executionAuthorization: false`. A rendered class, colour or
   counter is never an authorization, a guarantee, a safety ordering or permission
   to interleave work.
@@ -73,7 +77,7 @@ its own boundary review where it widens a route, an origin or a credential (see
   hash is the SHA-256 of the single inline import map in `index.html`. A `<meta>`
   copy of the policy, if present for file-based viewing, omits `frame-ancestors`,
   which browsers ignore in meta.
-- Bodies: OTLP at most 1 MiB, hooks at most 256 KiB, a `Content-Length` is
+- Bodies: OTLP at most 1 MiB, hooks at most 256 KiB, inbox envelopes at most 16 KiB, a `Content-Length` is
   required, and only the identity content encoding is accepted. JSON parsing
   refuses duplicate members, non-finite numbers (including overflowing literals
   such as `1e400`) and depth beyond 64, checked without recursion.
@@ -100,6 +104,8 @@ its own boundary review where it widens a route, an origin or a credential (see
 | Body over its limit | 413 | none |
 | Content type other than `application/json` or a content encoding other than identity (ingest) | 415 | none |
 | Ninth subscriber or connection limit reached | 503 | none |
+| An inbox envelope outside its closed shape, a raw hook payload included | 400, empty body | none; counted in memory and shown in `/pending` |
+| An internal failure while handling an inbox envelope | 503, empty body | none |
 | Per-kind cap reached on ingest | 503 | input beyond the cap is not stored; one `stream-truncated` gap |
 
 A wrong credential returns 404 so the route space is not revealed. Every response
@@ -114,9 +120,11 @@ records whether the installed Claude Code treats these responses as non-blocking
 | GET | `/` and `/web/<file>` | read cookie | static bundle; only the first-party files the viewer lists (`BUNDLE_FILES`, pinned to the source bundle by a test); the vendored files by the vendor manifest below |
 | GET | `/events` | read cookie | SSE, resumes from `Last-Event-ID` |
 | GET | `/snapshot` | read cookie | current viewer model and the dropped-attribute names inventory |
+| GET | `/pending` | read cookie | the pending-attention inbox: its rows, the count it could not hold and codes for what it cannot see (inbox amendment, 2026-12-24); question text only with `serve --inbox-text` |
 | GET | `/frame.svg`, `/frame.txt` | read cookie | pure frame rendering |
 | POST | `/v1/logs`, `/v1/metrics` | ingest token | OTLP HTTP/JSON ingest, append to memory |
 | POST | `/hook/claude` | ingest token | observational Claude Code HTTP hook ingest, empty response body |
+| POST | `/hook/pending` | ingest token | one reduced envelope of the pending-attention inbox (at most 16 KiB), `204` or a refusal, always with an empty body |
 | POST | `/v1/open-code` | owner token | issues one open code (single use, 120 s) and answers `{"url", "ttlSeconds"}`; no body accepted |
 | POST | `/v1/usage` | read cookie | body `{"event": "<name>"}` with one closed UI interaction name (at most 256 bytes); `204`, no state change in the viewer; counted only when `view serve --telemetry local` (added 2026-11-05) |
 
@@ -166,13 +174,23 @@ OTLP level (resource, scope, log record, metric data point and exemplar):
   name (for example `tool_input.*`, `tool_response.*`, `last_assistant_message`, `cwd`,
   `transcript_path`, `agent_transcript_path`, `scratchpad_dir`, prompt fields) is dropped and
   only its name enters the dropped-attribute inventory.
+- Inbox envelopes on `/hook/pending` (a closed shape; one unknown field refuses the envelope):
+  `v`, `handler` (`H3` to `H6`), `event`, `notificationType` (one of eight registered types), `toolName`
+  (at most 128 letters, digits, `_`, `.`, `-`), `branch` (free-text rule), `sessionId`, `toolUseId` and
+  `agentId` (salted on arrival with the key and input form of `/hook/claude`), and `text` on `H4` only:
+  the question strings of an `AskUserQuestion` call, cut to 2,000 characters and discarded on arrival
+  unless `view serve --inbox-text` is on. The inbox also compares the salted `tool_use_id` of an accepted
+  `PostToolUse` with the call of an open question. At most 256 rows are held, the oldest are kept and the
+  rest are counted; at most 256 salted session identifiers are remembered to say which sessions never
+  reported.
 - Host stream events (`claude -p` stream-json, `codex exec --json`): event type,
   usage counts, model and identifiers (salted); every message, prompt, tool input
   and tool output field is dropped before any other processing.
 
 Rules:
 
-- Never retained: prompt or message text, OTLP log bodies, tool input, tool output,
+- Never retained: prompt or message text (with one exception that is off by default: the question text of
+  the inbox, in memory only, see the deviations below), an answer to a question, OTLP log bodies, tool input, tool output,
   file content, `transcript_path`, user e-mail or account identifiers,
   organisation identifiers, terminal type, absolute timestamps.
 - Kept string values are at most 256 characters and follow the free-text rule: no
@@ -207,6 +225,8 @@ it holds the following categories outside that policy, under owner decision D4:
 | Exact model identifier | process memory | server session | omitted | recorded / exported | comparisons are meaningless across models |
 | Salted identifiers | memory, recordings | server session or recording file | kept (salted, unlinkable across sessions) | same | strand identity |
 | Relative artifact paths and SHA-256 hashes | memory, recordings | server session or recording file | kept | same | Article 14 evidence inspection |
+| Question text of an `AskUserQuestion` call (inbox, `serve --inbox-text`, off by default) | process memory and `GET /pending` responses only | until its row leaves or the viewer stops | omitted | omitted | owner decision 18 of 2026-12-24: see what an agent asks |
+| Branch name and tool name of an inbox row | process memory and `GET /pending` responses only | until its row leaves or the viewer stops | omitted | omitted | say where to answer |
 | Sub-day relative time (`relMs`) | memory, recordings | server session or recording file | kept | same | ordering and playback |
 
 ### Contract v0.2 amendment (2026-11-04, T052)
@@ -264,6 +284,9 @@ public claim under [GOVERNANCE.md](../../../GOVERNANCE.md).
   following symbolic links and refuses any file whose resolved path leaves the
   named root.
 - The viewer never reads or writes the SPEC-047 telemetry store.
+- The inbox is never written anywhere: not to a recording, an export, the telemetry store, a log or
+  standard output. The page keeps it in script memory only, with no web storage, cookie or service worker,
+  and question text never enters the page title or a system notification.
 
 ## Rendering
 

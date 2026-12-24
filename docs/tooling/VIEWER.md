@@ -61,7 +61,7 @@ page never loads code from another origin.
 ```text
 agent-braid view serve    [--replay FILE] [--watch DIR ...] [--no-discover]
                           [--port N] [--surface web] [--runtime-dir DIR]
-                          [--telemetry off|local] [--rotate-token]
+                          [--telemetry off|local] [--rotate-token] [--inbox-text]
 agent-braid view open     [--port N] [--runtime-dir DIR]
 agent-braid view validate FILE
 agent-braid view export   --from FILE --to PATH
@@ -88,6 +88,7 @@ restart).
 | `--port N` | Loopback port, 0 to 65535. The default `0` lets the operating system choose one. (`view env --port` takes 1 to 65535: the port `serve` printed.) |
 | `--runtime-dir DIR` | Absolute path of the private directory (mode 0700) for the ingest token. The default is `$XDG_RUNTIME_DIR/agent-braid-view`, else `~/.local/share/agent-braid-view`. |
 | `--telemetry local` | Count viewer usage in the local telemetry store (default `off`); see [Usage telemetry](#usage-telemetry). |
+| `--inbox-text` | Keep the text of pending questions in memory and show it in the [Pending attention](#pending-attention) panel (default off). |
 | `--rotate-token` | Replace the ingest token instead of reusing it. Restart Claude Code (or export the variable again) afterwards. |
 | `--surface S` | `web` is the only implemented surface. `mod`, `tui` and `mcp-app` report that they are planned and start nothing. |
 
@@ -127,11 +128,16 @@ Watching result roots discovered from the plugin registry (read-only); the page 
 
 **Hooks.** `serve` accepts Claude Code HTTP hooks at `/hook/claude` for
 `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop` and `PostToolUse` only.
-Decision events are refused. The viewer keeps an allowlist of payload field names and
+Decision events are refused on that route. The viewer keeps an allowlist of payload field names and
 drops every other field. A session or subagent that was shown as closed stays closed: if
 Claude Code keeps sending events for it, the page shows
 one gap naming that strand instead of new activity, so the missing activity is not mistaken
 for none.
+
+**Pending-attention inbox.** `serve` also accepts reduced envelopes at `/hook/pending` that say an
+agent waits for a person. **Nothing sends them yet:** the hooks that will are part of the companion
+notices plugin of [SPEC-094](../../specs/094-companion-notices/spec.md) and are not released, so in this
+version the inbox stays empty. See [Pending attention](#pending-attention).
 
 ### Usage telemetry
 
@@ -267,6 +273,27 @@ Summary, Legend and Help.
 Playback reveals events in model order. Counters and absence markers always cover every
 retained event (at most 50,000, with evicted ranges shown as gaps).
 
+### Pending attention
+
+A panel under the tiles lists the agents that wait for a person: a question, an
+approval, a plan, a form, an idle session or a finished turn, oldest first, with the session, the branch, the
+waiting time and where to answer. It appears only while there is a row, and the page title then starts with the
+number of pending rows. It only notifies: you answer in the host session, and no row, button or route of the
+viewer can answer, approve or deny.
+
+- A row leaves only when an event proves that its matter is over. After later activity without proof it stays
+  and is marked "not confirmed". It never leaves because of its age, and no row is ever shown as answered.
+- A question leaves when its tool call ends, and every row of a session leaves when the session ends. Both facts
+  arrive through the viewer's own hooks (`view env`); without them those rows stay until the viewer restarts.
+- An empty inbox does not mean that no agent waits. The Help tab lists what the inbox cannot see: sessions
+  outside a registered workspace, events from before the viewer started, sessions that never reported, and Codex
+  and OpenCode, which do not report.
+- "Notify me" asks the browser for permission and shows a system notification for each new row while the page is
+  open. It says only that an agent waits, the row type and the count, and the choice is not remembered.
+- The rows live in memory, at most 256; beyond that the oldest are kept and the rest are counted. Question text
+  is discarded unless you start the viewer with `--inbox-text`. With that option every browser that opened the
+  viewer can read the text. It is never written to disk, a recording, an export or a log.
+
 ## Hosts
 
 | What you see | Claude Code | Codex | OpenCode |
@@ -274,6 +301,7 @@ retained event (at most 50,000, with evicted ranges shown as gaps).
 | Plan maps from `analyze-work` reports | yes | yes | yes |
 | Result folders found from the plugin registry | yes | yes | yes |
 | Live sessions, subagents, tool calls, waiting | yes (hooks) | planned (VIS.1e) | planned (VIS.1e) |
+| Pending-attention inbox | viewer side only; no released hook sends to it | not reported | not reported |
 | `view env --host` setup | `claude` | planned (VIS.1e) | planned (VIS.1e) |
 | Tokens and effort | planned (VIS.1b) | planned (VIS.1b) | not planned yet |
 | In-host surface | mod pane planned (VIS.2) | MCP App and terminal UI planned (VIS.3) | not planned yet |

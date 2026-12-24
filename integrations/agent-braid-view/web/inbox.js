@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The pending-attention panel: which agents wait for a person (SPEC-061 inbox amendment, REQ-038 to REQ-043).
+//
+// It reads /pending every few seconds and shows its rows, oldest first. It only notifies: a row is never a control,
+// and an answer or an approval is given in the host session the row names. The data stays in the variables below;
+// nothing here writes to browser storage or puts them in a URL. Question text appears in its row and nowhere else:
+// not in the page title, not in the announcement and not in a system notification.
+//
+// With no row the panel stays hidden and the page title is untouched; what the inbox cannot see is then in the Help
+// tab, so an empty inbox is never presented as proof that no agent waits.
+
+import { formatDuration } from "./state.js";
+
+const POLL_MS = 5000;
+const MAX_POLL_MS = 60000;
+const MAX_SESSIONS_LISTED = 8;
+const NOTIFICATION_TAG = "agent-braid-inbox"; // one notice at a time: a new one replaces the last
+
+// `h`, `$`, `t` and `tn` are the page's own helpers; `sessionLabel(id)` names a session as the loom does and
+// `onCount(n)` receives the number of pending rows for the page title.
+export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
+  let inbox = null; // the last document /pending answered
+  let stale = false;
+  let notifying = false;
+  let refused = false;
+  let drawn = "";
+  let times = [];
+
+  function countText() {
+    const pending = inbox.rows.filter((row) => row.state === "pending").length;
+    const unconfirmed = inbox.rows.length - pending;
+    return tn("inbox.pending", pending) + (unconfirmed ? " · " + tn("inbox.unconfirmed", unconfirmed) : "");
+  }
+
+  function limits() {
+    const sessions = inbox.sessionsWithoutInbox;
+    const lines = inbox.statements.map((code) => t("inbox.say." + code));
+    lines.push(...sessions.slice(0, MAX_SESSIONS_LISTED).map((id) => t("inbox.noConnection", { session: sessionLabel(id) })));
+    if (sessions.length > MAX_SESSIONS_LISTED) lines.push(tn("inbox.noConnectionMore", sessions.length - MAX_SESSIONS_LISTED));
+    if (inbox.sessionsNotTracked) lines.push(t("inbox.sessionsNotTracked"));
+    lines.push(...inbox.notObservedRowTypes.map((type) => t("inbox.notObserved", { type: t("inbox.type." + type), version: inbox.observedHostVersion })));
+    lines.push(...inbox.hostsNotReported.map((host) => t("inbox.hostAbsent", { host: t("inbox.host." + host) })));
+    lines.push(t(inbox.questionText ? "inbox.textOn" : "inbox.textOff"));
+    if (inbox.notHeld) lines.push(tn("inbox.notHeld", inbox.notHeld, { limit: inbox.maxRows }));
+    if (inbox.refused) lines.push(tn("inbox.refused", inbox.refused));
+    return lines;
+  }
+
+  function rowNode(row) {
+    const time = h("span", { class: "inbox-time" });
+    times.push(time);
+    return h("li", { class: "inbox-row", "data-state": row.state },
+      h("div", { class: "inbox-facts" },
+        h("strong", null, t("inbox.type." + row.type)), " ",
+        row.toolName ? [h("span", { class: "inbox-tool" }, row.toolName), " "] : null,
+        h("span", null, sessionLabel(row.sessionId)), " ", time, " ",
+        row.state === "unconfirmed" ? h("span", { class: "mark uncertain inbox-mark" }, t("inbox.notConfirmed")) : null),
+      row.text ? h("p", { class: "inbox-text" }, row.text) : null,
+      h("p", { class: "inbox-where" }, row.branch ? t("inbox.where", { branch: row.branch }) : t("inbox.whereUnknown")));
+  }
+
+  function render() {
+    const notify = $("inbox-notify");
+    notify.hidden = typeof Notification !== "function";
+    notify.setAttribute("aria-pressed", notifying ? "true" : "false");
+    const note = stale ? "inbox.stale" : refused ? "inbox.notifyRefused" : null;
+    $("inbox-note").hidden = note === null;
+    $("inbox-note").textContent = note === null ? "" : t(note);
+    const shown = inbox !== null && inbox.rows.length > 0;
+    $("inbox").hidden = !shown;
+    $("inbox-help").hidden = inbox === null;
+    if (inbox === null) return;
+    const lines = limits();
+    // Rebuilt only when something other than the waiting time changed, so a selection in the text survives a poll.
+    const facts = JSON.stringify([inbox.rows.map((row) => ({ ...row, waitingMs: 0, label: sessionLabel(row.sessionId) })), lines]);
+    if (facts !== drawn) {
+      drawn = facts;
+      times = [];
+      $("inbox-rows").replaceChildren(...inbox.rows.map(rowNode));
+      for (const id of ["inbox-say", "inbox-help-say"]) $(id).replaceChildren(...lines.map((line) => h("li", null, line)));
+    }
+    inbox.rows.forEach((row, index) => { times[index].textContent = t("inbox.waiting", { time: formatDuration(row.waitingMs) }); });
+    $("inbox-count").textContent = countText();
+    // The live region sits outside the panel and changes only with the counts, so a screen reader hears each change once.
+    const announcement = shown ? t("inbox.title") + ": " + countText() : "";
+    if ($("inbox-announce").textContent !== announcement) $("inbox-announce").textContent = announcement;
+  }
+
+  function update(next) {
+    if (!next || !Array.isArray(next.rows)) throw new Error("not an inbox document");
+    const known = new Set(inbox === null ? [] : inbox.rows.map((row) => row.id));
+    const pending = next.rows.filter((row) => row.state === "pending");
+    const added = pending.filter((row) => !known.has(row.id));
+    inbox = next;
+    stale = false;
+    render();
+    onCount(pending.length);
+    if (notifying && added.length) {
+      const types = [...new Set(added.map((row) => t("inbox.type." + row.type)))];
+      new Notification(t("inbox.notifyTitle"), { body: types.join(", ") + " · " + tn("inbox.pending", pending.length), tag: NOTIFICATION_TAG });
+    }
+  }
+
+  async function toggleNotifications() {
+    refused = false;
+    if (notifying) notifying = false;
+    else {
+      notifying = await Notification.requestPermission() === "granted";
+      refused = !notifying;
+    }
+    render();
+  }
+
+  async function follow() {
+    let delay = POLL_MS;
+    for (;;) {
+      try {
+        const response = await fetch("/pending", { cache: "no-store", credentials: "same-origin" });
+        if (response.status === 404) { // no inbox on this server, or this page is no longer signed in: asking again cannot help
+          stale = inbox !== null;
+          render();
+          return;
+        }
+        if (!response.ok) throw new Error("status " + response.status);
+        update(await response.json());
+        delay = POLL_MS;
+      } catch (error) {
+        stale = true;
+        render();
+        delay = Math.min(delay * 2, MAX_POLL_MS);
+      }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+
+  $("inbox-notify").addEventListener("click", toggleNotifications);
+  return { follow, render };
+}

@@ -2,7 +2,8 @@
 """`agent-braid view`: the command line of the read-only activity viewer (SPEC-061 T028).
 
 * `serve` wires the loopback `ViewServer` (T016/T017) to a `LoomStore`, the observational Claude Code
-  hook ingest (T019, `/hook/claude` plus the dropped-names inventory), an optional `--replay` stream,
+  hook ingest (T019, `/hook/claude` plus the dropped-names inventory), the pending-attention inbox
+  (`/hook/pending` and `/pending`; `--inbox-text` keeps question text in memory), an optional `--replay` stream,
   optional `--watch` artifact directories (`ArtifactTail`, T020) and the first-party web bundle as the
   static root. Without `--watch`, `serve` discovers watch roots read-only from the `resultRoot` of each
   workspace in the Agent Braid plugin registry (T041; `--no-discover` turns it off, `--watch` replaces
@@ -64,7 +65,8 @@ HOOK_TIMEOUT_SECONDS = 5
 BUNDLE_DIR = WEB_SOURCE_DIR
 # The only first-party files `/web/<file>` may serve (vendored files follow vendor/manifest.json). A new
 # file of the bundle is added here; a test pins the list to the files of the source bundle.
-BUNDLE_FILES = ("index.html", "style.css", "loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js")
+BUNDLE_FILES = ("index.html", "style.css", "loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js",
+                "inbox.js")
 MAX_BUNDLE_FILE_BYTES = 8 * 1024 * 1024
 _IMPORT_MAP = re.compile(rb"<script\b[^>]*\btype\s*=\s*[\"']?importmap[\"']?[^>]*>(.*?)</script\s*>",
                          re.DOTALL | re.IGNORECASE)
@@ -105,6 +107,8 @@ def add_parser(subparsers: Any) -> None:
                        help="private directory for the ingest token (default: per-user location)")
     serve.add_argument("--telemetry", choices=("off", "local"), default="off",
                        help="explicit local usage counters (no content, paths or names); default off")
+    serve.add_argument("--inbox-text", action="store_true",
+                       help="keep the text of pending questions in memory and show it on the page; default off")
     serve.add_argument("--rotate-token", action="store_true",
                        help="replace the ingest token instead of reusing it (then restart the hosts that read it)")
     opener = commands.add_parser("open", help="print a new single-use link to a running viewer (no restart)")
@@ -301,20 +305,26 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) -> 
         raise CliError(f"view serve: surface {args.surface} is planned and not implemented; nothing was started")
     runtime_dir = _runtime_dir(args)
     from .view_hooks import HookIngest
-    from .view_serve import HOOK_PATH, ServeError, ViewServer, language_hint_from_environ
+    from .view_inbox import Inbox
+    from .view_serve import (
+        HOOK_PATH, INBOX_HOOK_PATH, INBOX_PATH, ServeError, ViewServer, language_hint_from_environ,
+    )
 
     bundle_dir = resolve_bundle_dir()
     bundle, import_map_sha256 = load_bundle(bundle_dir)
     store = _replayed_store(args)
     tail, discovered, notes = _watcher(args, store)
     hooks = HookIngest(store)
+    inbox = Inbox(hooks.digest, show_text=args.inbox_text)
+    hooks.observer = inbox.observe
     from .tooling_telemetry import VIEW_UI_EVENTS, record_view
 
     usage = record_view if args.telemetry == "local" else None
     created = _ensure_private_directory(runtime_dir)
     try:
         server = ViewServer(store, runtime_dir, port=args.port, bundle=bundle,
-                            ingest_handlers={HOOK_PATH: hooks.handle}, names_inventory=hooks.dropped_names,
+                            ingest_handlers={HOOK_PATH: hooks.handle, INBOX_HOOK_PATH: inbox.handle},
+                            read_handlers={INBOX_PATH: inbox.document}, names_inventory=hooks.dropped_names,
                             import_map_sha256=import_map_sha256, vendor_dir=vendor_dir_of(bundle_dir),
                             language_hint=language_hint_from_environ(os.environ),
                             rotate_token=args.rotate_token,
@@ -332,6 +342,8 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) -> 
         print("\n".join(_banner(server, tail, discovered, notes)), flush=True)
         if usage is not None:
             print("Usage telemetry: local counts only; see `agent-braid telemetry report`.", flush=True)
+        if args.inbox_text:
+            print("Inbox question text: on, in memory only; every browser that opened this viewer can read it.", flush=True)
         server.count("view-start")
         if tail is not None:
             tail.start()
