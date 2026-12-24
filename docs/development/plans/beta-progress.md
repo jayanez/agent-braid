@@ -7,6 +7,24 @@ decisions, acceptance or evidence by themselves.
 
 **Last update:** 2026-12-24, with pull request 1 (Base) prepared and not merged.
 
+**Blocked:** the branch of pull request 1 is not pushed until an independent Fable has tried to refute the
+[record on alpha.9](beta-decision-alpha9-20261224.md).
+
+## For the owner
+
+**To know (no answer needed).** Two defects were reproduced on the published alpha.9: it can call conflicting work independent, and
+it can read another repository if the host starts with `GIT_DIR` set. Your withdrawal rule is read as covering alpha.9. After the
+refutation, its release page will say that it is withdrawn, and why. `plugin-dist` stays on alpha.9, so the default
+installation still gives this build. Alpha.8 has the same code. See the [record](beta-decision-alpha9-20261224.md).
+
+**Only you can find out.** Please answer in private and not in this repository. The work does not wait for the answers.
+
+| Question | Assumed until you answer |
+|---|---|
+| 1. Which operating systems do your colleagues use? | macOS arm64 and Linux x86_64 |
+| 2. Do their managed settings restrict plugin marketplaces? | not known; the administrator guide will cover it |
+| 3. Do their managed settings restrict plugin hooks? | hooks may be blocked, so the pilot must be useful without the companion |
+
 ## Counters
 
 | Counter | Value | Limit or total |
@@ -16,9 +34,10 @@ decisions, acceptance or evidence by themselves.
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
-| Subagents | 9 before the first work wave | none |
+| Subagents | 9 before the first work wave, as counted by the orchestrating agent; the repository cannot confirm it | none |
 | Pull requests of the plan merged | 0 | none |
-| Pilot conditions met | 0 | 15 |
+| Pilot conditions met | 0 | 14 that hold the pilot |
+| T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
 
 Host sessions are the ones started to test or measure the product, with retries and probes. If three pull requests in a row bring no
@@ -28,8 +47,12 @@ condition closer, the scope is reduced.
 
 | Task | State | Next step |
 |---|---|---|
-| Base: records, milestones, data note | prepared | review, merge, then create the two milestones and record their numbers |
-| Session and money counter | not started | needed before the first host session |
+| Base: records, milestones, data note | prepared, blocked | the refutation of the alpha.9 record, then push, review, merge, and create the two milestones and record their numbers |
+| Base: alpha.9 marked as withdrawn | not started | after the refutation, put the notice on the release page |
+| Base: credentials, checked without showing them | partly done | GitHub and Codex report a login. The Claude Code command line did not report one in the shell that was used, and OpenCode was not checked. Repeat in the test profiles before the first host session |
+| Base: work sessions | started | branches `beta/t0`, `beta/contracts` and `beta/ledger` exist locally |
+| Base: System One prototypes | done | one local commit on the branch `preserve/native-system-one-20261224` of their own repository, not pushed |
+| Session and money counter | written on `beta/ledger`, not reviewed or merged | needed before the first host session |
 | SPEC-094, notices companion | not started | write the spec |
 | T0, SPEC-079 freeze check | not started | merge alone, before any frozen file is edited |
 | Shared contracts and ADR 0050, 0051 | not started | host probe, then one pull request |
@@ -39,16 +62,22 @@ condition closer, the scope is reduced.
 | T4, `doctor` and registry | not started | pilot part first |
 | T5, installer, build and CI | not started | pilot part first |
 | T6, service layer and tool texts | not started | waits for T1 and T2 |
-| T7, qualification script | not started | version and host as parameters |
+| T7, qualification script | not started | written in step 5 of the plan, with version and host as parameters; first use is the pilot |
 | T8, notices, pieces 1 to 3 | not started | waits for the host probe and ADR 0050 |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
 | T10, setup in one step, guides, deletion | not started | pilot part first |
 | T11, inbox | not started | design, then the SPEC-061 amendment |
+| Pilot kit 1: one-page guide | not started | with T10; the gate needs it |
+| Pilot kit 2: administrator guide | not started | managed settings, fixed version, removal |
+| Pilot kit 3: data and licence note | written for alpha.9 | update it for the pilot build, with the deletion command; the gate needs it |
+| Pilot kit 4: protocol with stop criteria | not started | write it before the pilot is published |
+| Pilot kit 5: invitation, draft | not started | only the owner sends it |
 | Decision 2, SPEC-065 withdrawal | **not in effect** | a dated record, just before the pr-1049 and pr-1363 fixes |
 
 ## Pilot conditions
 
 The text of the [pilot gate](beta-owner-delegation-20261224.md#6-pilot-gate) prevails. The list only makes it countable.
+Conditions 1 to 14 hold the pilot.
 
 | # | Condition | State |
 |---|---|---|
@@ -59,16 +88,21 @@ The text of the [pilot gate](beta-owner-delegation-20261224.md#6-pilot-gate) pre
 | 5 | T4 and T5: the parts for Claude Code, the build and CI | not met |
 | 6 | T10: setup in one step with worktrees, one-page guide, data note with the deletion command, message on unsupported platforms | not met |
 | 7 | T8, pieces 1 to 3 | not met |
-| 8 | Install, `doctor`, setup, analysis, update from alpha.9, rollback and uninstall lose no data; time, steps and download size published | not met |
-| 9 | The false "safe" corpus gives 0 | not met |
-| 10 | Eight parallel calls all answer | not met |
-| 11 | Notices find the seeded conflicts, block nothing and fail open; false notice rate published | not met |
+| 8 | Install, `doctor`, setup, analysis, update from alpha.9, rollback and uninstall work and lose no data, on the exact build and in clean profiles, on **both** macOS arm64 and an `ubuntu-24.04` runner; time, steps and download size published | not met |
+| 9 | The false "safe" corpus gives 0, on both platforms | not met |
+| 10 | Eight parallel calls all answer, on both platforms | not met |
+| 11 | Notices find the seeded conflicts, block nothing and fail open. When the commits exist, a `warn` notice appears only if `git merge-tree` gives a textual conflict (`textualMerge`); pairs that share files and merge cleanly get one line that says this does not prove independence. False notice rate published. Observed on macOS only; on Linux declared "not observed in a session" | not met |
 | 12 | CI green on the exact build | not met |
 | 13 | Security review of alpha.9 to the pilot build with no critical or high finding open, and the two required tests | not met |
 | 14 | A second Fable does not refute these points | not met |
-| 15 | T11 accepted. It counts as progress but does not hold the pilot | not met |
+| T11 | Inbox accepted. It counts as progress but does not hold the pilot. The beta candidate does need it, or a published negative result with an open issue | not met |
 
-If only the notices fail (7 and 11), the pilot ships without them and says so.
+What the gate allows if a part fails. Each case is stated in the publication:
+
+- Only the notices fail (7 and 11): the pilot ships without them.
+- The Claude Code command line cannot be used without a login on the runner: Linux is published as "package tested without a
+  host" ("paquete probado sin host").
+- The Linux job does not turn green: the pilot is published for macOS only.
 
 ## Decision log
 
@@ -78,6 +112,13 @@ One line for each reversible decision: what, why, how to undo it.
 |---|---|---|---|
 | 2026-12-24 | Milestones PILOT and BETA are declared with no spec | The tracking tool accepts it, and the work belongs to existing specs | Remove the two entries, and close the milestones if they were created |
 | 2026-12-24 | SPEC-094 goes in a later pull request | It needs its own design and review | Add it to any pull request |
-| 2026-12-24 | The pilot gate is counted as 15 conditions, with T11 as the last | The instruction asks for a count and says that T11 is one more condition | Edit the table; the gate text does not change |
+| 2026-12-24 | The pilot gate is counted as 14 conditions, and T11 apart | The instruction asks for a count and says that T11 is one more condition | Edit the table; the gate text does not change |
 | 2026-12-24 | Quota is published as a state and not as a figure | The figure describes the owner's account | Publish the figure |
-| 2026-12-24 | The data note states the alpha.9 defects that were reproduced | A security reader must know them before installing | Replace the section when a fixed release exists |
+
+Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent
+refutation before it is applied.
+
+| Date | What | Class | Refutation | Record |
+|---|---|---|---|---|
+| 2026-12-24 | The unfixed defects of alpha.9 are described in public | **irreversible** | not obtained | [record](beta-decision-alpha9-20261224.md), section 3 |
+| 2026-12-24 | Alpha.9 is marked as withdrawn | reversible; it applies an owner rule | not obtained | [record](beta-decision-alpha9-20261224.md), section 2 |

@@ -23,7 +23,7 @@ machine, how to delete it, what the licence asks, and what is in the package. It
 | Processes | one local MCP server per host session, over standard input and output. It starts the `git` program of the machine |
 | Hooks | none in this plugin |
 | Privileges | those of the user who runs the host. No administrator rights and no background service |
-| Size | about 410 MB on disk, with one Python runtime for each platform |
+| Size | the plugin directory is about 408 MB, with one Python runtime for each platform. The complete release tree, with the source archive, is about 446 MB |
 
 `analyze-work` reads the repository. In the observed run on two commits it changed no file in the repository, `.git`
 included. The execution functions (`execute` and `recover`) are off after setup, and they also need a grant file that the
@@ -84,9 +84,10 @@ All were observed on the published package, except where the text says otherwise
   that are configured for that repository, as a normal `git diff` does. Register only repositories that you trust.
 - **A refusal can have no reason.** This happens when the base branch has moved. Found by reading, not observed here.
 
-The fixes are planned for the next alpha and are not published. Two more findings, pr-1049 and pr-1363, are in
-laboratory code that the package includes and the MCP server does not use. They stay open
-([packet](../development/plans/har-065-requal-packet-20261222.md)).
+The fixes are planned for the next alpha and are not published. A
+[separate record](../development/plans/beta-decision-alpha9-20261224.md) says how the project's withdrawal rule applies to this
+build. Two more findings, pr-1049 and pr-1363, are in laboratory code that the package includes and the MCP server does
+not use. They stay open ([packet](../development/plans/har-065-requal-packet-20261222.md)).
 
 ## 5. How to delete everything today
 
@@ -100,7 +101,9 @@ There is no single command for this in alpha.9. Uninstalling the plugin does **n
      `~/.config/agent-braid`
    - macOS only: `~/Library/Application Support/AgentBraid`
    - If they are set: `$AGENT_BRAID_HOME`, `$XDG_DATA_HOME/agent-braid`, `$XDG_RUNTIME_DIR/agent-braid-view`
-   - After an old Python installation: `~/.codex/agent-braid-receipts` and `~/.claude/agent-braid-receipts`
+   - After an old Python installation, the `agent-braid-receipts` directory inside each of these: `~/.claude`; `~/.codex`, or
+     `$CODEX_HOME` if it is set; `~/.config/opencode`, or `$XDG_CONFIG_HOME/opencode` if it is set. If it was installed for one
+     project only, look also in `.claude`, `.codex` and `.opencode` inside that project
 5. Delete by hand the grant and export files, backups, and the host's caches, logs and transcripts.
 
 What the existing commands leave behind (observed):
@@ -130,7 +133,7 @@ this note, is under `CC-BY-SA-4.0`.
 | Change it and let users interact with it over a network | offer those users the source of your version, free of charge (section 13) |
 | Give a copy to someone outside | include the licence and notices, and give the matching source; changes stay under the AGPL and are marked (sections 4 to 6) |
 
-- **Ask your lawyers** if contractors or another company of the group will receive copies. The licence turns on whether that
+- **Ask your lawyers** if contractors or another legal entity will receive copies. The licence turns on whether that
   is "conveying" a copy.
 - **Source.** The package includes its source archive, in `sources/`. The repository is public.
 - **No warranty and limited liability** (sections 15 and 16). There is no support contract or service level.

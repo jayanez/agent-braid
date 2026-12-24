@@ -1,0 +1,93 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+# Known defects of alpha.9: withdrawal rule and public disclosure
+
+Decided by the tech lead agent under the owner's delegation of 2026-12-24. This is not an owner decision.
+
+**Status: not in effect. The independent refutation has not been obtained.** The owner's
+[decision rule](beta-owner-delegation-20261224.md#4-who-does-what-and-how-decisions-are-made) asks for it before an irreversible
+decision is applied. Until section 4 is filled in, the branch with this record is not pushed and the release page is not
+changed.
+
+- **Prepared by:** Claude Opus 5.6, 2026-12-24.
+- **To be refuted by:** a Claude Fable 5.2 that did not write or review this change. If it disagrees, the more conservative option
+  of each part applies.
+
+## 1. Evidence
+
+Run on 2026-12-24 on macOS arm64 with Git 2.54.0, on the files of the tag `agent-braid--v0.1.0-alpha.9` (commit
+`fb6db542f547db28df41ea34e7bbe997ed09c81a`), in an empty home directory, through the plugin's own MCP server and with no host
+session. The repositories were made for the test.
+
+| Check | Result |
+|---|---|
+| Two branches that `git merge-tree` reports as a conflict | the answer was `independent-candidate` |
+| Repository A registered, and the server started with `GIT_DIR` set to repository B | the answer had the file names of B |
+| Control: the same request without `GIT_DIR` | no classification and no file name of B |
+| Is alpha.8 a good earlier version? | no. Its `git_adapter.py` and `analysis.py` are the same bytes as in alpha.9. It was compared and not run. Alpha.7 was not checked |
+
+## 2. Is alpha.9 withdrawn?
+
+The [instruction](beta-owner-delegation-20261224.md#7-confirmatory-measurement-stops-and-withdrawal-of-a-build) says that a
+published build is withdrawn if a false "independent" answer is reproduced on it. It makes no exception for alpha.9.
+
+- **Another reading was possible.** The owner knew these defects when he wrote the rule: step 3 of his order lists them. He also
+  keeps `plugin-dist` on alpha.9 and asks for updates from alpha.9. So the rule could cover only the builds that this plan
+  publishes.
+- **Decision: the rule covers alpha.9.** This is the literal and more conservative reading, and it contradicts none of the
+  owner's other lines.
+
+| Part of the rule | How it is applied |
+|---|---|
+| Mark the pre-release as withdrawn, with the reason | The notice of section 5 goes at the top of the release page. Decision 9 allows a correction of that page |
+| Move `plugin-dist` back, if it had moved | It has not moved. It stays on alpha.9, as the owner says. New default installations still get alpha.9, and the notice says so |
+| Tell the owner | [For the owner](beta-progress.md#for-the-owner), and a direct message from the orchestrating agent |
+| Publish the negative result | [Section 4 of the data note](../../tooling/DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9) and the notice |
+| Fix it afterwards | T1 and T2 of the [plan](beta-plan-20261224.md), for `0.1.0-alpha.10` |
+
+The tag and the files of the release are not deleted: the update and rollback tests need them. **To undo it:** remove the notice.
+
+## 3. Are the unfixed defects described in public?
+
+**This is irreversible.** Text that was pushed to a public repository cannot be taken back. [SECURITY.md](../../../SECURITY.md)
+asks reporters not to disclose an exploitable vulnerability in a public issue, and private reporting is enabled in this
+repository.
+
+**Decision proposed: yes, with the level of detail of the data note.**
+
+- People who have alpha.9 can protect themselves today: start the host without `GIT_*` variables, and do not use
+  `independent-candidate` as permission to merge.
+- The owner's rule asks to publish the negative result, and a security reader needs it before an installation.
+- To use the `GIT_DIR` defect, someone must already control the environment in which the host starts. The false answer needs no
+  attacker at all. This is a judgement of the author and not a severity rating.
+- **Against it:** no fixed version exists yet, and `plugin-dist` still installs alpha.9.
+
+**The conservative option, if the refutation disagrees:**
+
+1. The data note, this record and the notice keep the effect and the safe use, and lose the conditions that reproduce each
+   defect.
+2. The details go to a private security advisory until a fixed version is published.
+3. The current branch is not pushed, because its earlier commits have the details. The reduced text goes in a new branch.
+
+## 4. Independent refutation
+
+| Field | Value |
+|---|---|
+| Model | not obtained |
+| Date | not obtained |
+| Section 2, withdrawal | not obtained |
+| Section 3, disclosure | not obtained |
+
+## 5. Notice for the release page
+
+To be placed at the top of the page. The page also still says "candidate, not published" and "Nothing is tagged or published".
+Both have been wrong since 2026-11-16 and are corrected in the same edit.
+
+> **Withdrawn on [date of the edit]: do not use this version for new installations.** Two defects were reproduced on this build:
+>
+> - It can answer `independent-candidate` for work that conflicts. Do not use that answer as permission to merge or to run work
+>   in parallel.
+> - If the host starts with `GIT_DIR` set, a Git analysis can read a repository that is not registered. Start the host without
+>   `GIT_*` variables.
+>
+> No fixed version is published yet. Alpha.8 has the same code for both, so going back to it does not help. The default
+> installation still gives this version. The tag and the files stay available for update and rollback tests.
