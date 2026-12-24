@@ -23,6 +23,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from agent_braid import host_registry
 from agent_braid.view_hooks import _identifier, _text
 from agent_braid.view_ingest import IngestRefusal
 
@@ -55,7 +56,7 @@ _LINE_BREAK_OR_TAB = re.compile(r"\r\n|[\r\n\t]")
 ALWAYS_STATED = ("sinceStart", "unregistered", "withoutHooks", "denial", "timing", "documented", "printMode", "noName")
 OBSERVED_HOST_VERSION = "2.1.358"  # the host probe of SPEC-094
 NOT_OBSERVED_ROW_TYPES = ("form", "finished")
-HOSTS_NOT_REPORTED = ("codex", "opencode")
+HOSTS_NOT_REPORTED = tuple(item.id for item in host_registry.HOSTS if item.id != "claude-code")
 
 
 @dataclass
