@@ -12,15 +12,23 @@ product counts, retries and probes included. A launcher reserves before it start
 
 - A reservation counts at once, at its worst case. If the launcher then crashes, the session stays counted and charged.
 - A session on the ``api`` route is charged at least its worst case, unless the caller passes ``trusted=True`` with the amount
-  really charged. A reported cost of 0 is never trusted there: OpenCode has reported 0 for sessions that were paid.
-- A session on the ``subscription`` route costs EUR 0. The declared route is taken on trust, except that Claude Code may only use
-  its subscription: the ``api`` route is refused, and ``run`` also refuses when its environment holds another Claude credential.
-- Earmarks keep sessions and euros for the measurement and the publication. Other purposes cannot use them.
+  really charged. That is the caller's word: the file records it, and only an amount of exactly 0 is refused, because OpenCode has
+  reported 0 for sessions that were paid.
+- A session on the ``subscription`` route costs EUR 0, so a reservation is refused while the environment holds a credential that
+  the host could bill instead (``paid_credentials``). Claude is used only by subscription: Claude Code has no ``api`` route, and a
+  paid Claude credential is refused for every host and route. Only the environment is checked. A key that a host saved at login, or
+  that its settings name, is not seen, nor is a Claude model behind another provider's key.
+- Earmarks keep sessions and euros for the measurement and the publication. Other purposes cannot use them. Nothing here limits who
+  releases one: a release is a decision of the tech lead, with a dated line in the progress record of the plan.
 
 The file is a chain of JSON lines, each with the SHA-256 of the line before it. It is read whole and checked against every rule
 below before each write, and replaced atomically under a file lock. The lock file also keeps the length and digest of the last
-state, so a deleted, shortened or restored ledger is refused. Nothing here repairs or resets a ledger. The chain detects damage and
-accidents, not a person who rewrites both files on purpose, and two ledgers at two paths do not know of each other: the plan uses one.
+state, so a deleted, shortened or restored ledger is refused while the lock file is intact, and a ledger whose lock file is missing
+or empty is refused too. Nothing here repairs or resets a ledger.
+
+Three limits. Deleting both files, by accident or not, lets ``init`` start again at 0, and a person can rewrite both; the progress
+record of the plan repeats the counters so that a reset shows. Two ledgers at two paths do not know of each other: the plan uses one.
+And only launchers that call this module are counted.
 
 Host, purpose, route and outcome are closed lists, so that no prompt, secret or path can enter the file. It lives outside any Git
 checkout. Amounts are whole millionths of a euro, rounded up; the caller converts other currencies.
@@ -29,11 +37,11 @@ checkout. Amounts are whole millionths of a euro, rounded up; the caller convert
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from decimal import ROUND_CEILING, Context, Decimal, InvalidOperation
 import errno
 import fcntl
 import hashlib
@@ -68,9 +76,18 @@ EARMARKS = {
     "publication": {**dict.fromkeys(HOSTS, 15), EUR: 4 * MICRO},
 }
 
-# Credentials that Claude Code uses before a subscription login.
-CLAUDE_PAID_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_AWS_API_KEY", "ANTHROPIC_PROFILE",
-                   "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
+# What Claude Code uses before a subscription login (its documentation on authentication and environment variables, 2026-12-24).
+CLAUDE_PAID_ENV = re.compile(
+    r"ANTHROPIC_(API_KEY|AUTH_TOKEN|CUSTOM_HEADERS|PROFILE|FEDERATION_RULE_ID|AWS_API_KEY|FOUNDRY_API_KEY|FOUNDRY_AUTH_TOKEN)"
+    r"|CLAUDE_CODE_USE_(BEDROCK|MANTLE|VERTEX|FOUNDRY|GATEWAY|ANTHROPIC_AWS|ANTHROPIC_GOOGLE_CLOUD)")
+# OpenCode takes a key for any of some 300 providers from the environment, and Codex from any name that its configuration gives. So
+# for them every name that looks like a credential counts, with the AWS and Google Cloud names that need no key. Unset the harmless
+# ones for the launch (``env -u NAME``).
+OTHER_PAID_ENV = re.compile(
+    r"(\w+_)?(API)?(KEY|TOKEN|PAT)|AWS_(ACCESS_KEY_ID|PROFILE|BEARER_TOKEN_BEDROCK|WEB_IDENTITY_TOKEN_FILE|CONTAINER_CREDENTIALS_\w+)"
+    r"|GOOGLE_APPLICATION_CREDENTIALS|(GOOGLE_VERTEX|GOOGLE_CLOUD|GCP|GCLOUD)_PROJECT")
+# This product's own, Claude Code's own and the ChatGPT subscription's.
+NOT_PAID_ENV = re.compile(r"(AGENT_BRAID|CLAUDE_CODE)_.*|CODEX_ACCESS_TOKEN")
 
 LOCK_SECONDS = 30.0
 EXIT_REFUSED = 97  # unlikely as the exit code of a host; the JSON line on stderr is what tells a refusal
@@ -106,7 +123,17 @@ def micro_eur(value: Any) -> int:
         refuse("amount-invalid")
     if not amount.is_finite() or not 0 <= amount <= 1_000_000:
         refuse("amount-invalid")
-    return int((amount * MICRO).to_integral_value(ROUND_CEILING))
+    return int(Context(rounding=ROUND_CEILING).multiply(amount, MICRO).to_integral_value(ROUND_CEILING))
+
+
+def paid_credentials(host: str, route: str, env: Mapping[str, str]) -> list[str]:
+    """The names, never the values, of what in ``env`` could be billed outside the ledger."""
+    def paid(name: str) -> bool:
+        if CLAUDE_PAID_ENV.fullmatch(name):
+            return True
+        return (host != "claude-code" and route == "subscription"
+                and bool(OTHER_PAID_ENV.fullmatch(name)) and not NOT_PAID_ENV.fullmatch(name))
+    return sorted(name for name, value in env.items() if value and paid(name))
 
 
 def is_amount(value: Any) -> bool:
@@ -278,9 +305,13 @@ class Ledger:
                 refuse("ledger-exists")
             self._append(lock, State(), [], {"type": "init", "schema": SCHEMA, "caps": CAPS, "earmarks": EARMARKS})
 
-    def reserve(self, host: str, purpose: str, route: str, worst_case_eur: Any) -> str:
-        """Counts one session, at its worst case, and returns its id. Raises LedgerRefusal: then nothing may start."""
+    def reserve(self, host: str, purpose: str, route: str, worst_case_eur: Any, *, env: Mapping[str, str] | None = None) -> str:
+        """Counts one session, at its worst case, and returns its id. Raises LedgerRefusal: then nothing may start.
+
+        ``env`` is the environment that the host will get, when it is not the one of this process."""
         worst = micro_eur(worst_case_eur)
+        if paid := paid_credentials(host, route, os.environ if env is None else env):
+            refuse("paid-credential", ", ".join(paid))
         with self._locked() as lock:
             state, lines = self._load(lock)
             session = state.next_id()
@@ -311,7 +342,7 @@ class Ledger:
         try:
             lock = os.open(self.lock_path, os.O_RDWR | os.O_NOFOLLOW | (os.O_CREAT if create else 0), 0o600)
         except FileNotFoundError:
-            refuse("ledger-missing", "create it once with init; a ledger without its lock file is not used")
+            refuse("ledger-missing", "run init only if no session was ever counted here; a ledger without its lock file is not used")
         try:
             deadline = time.monotonic() + LOCK_SECONDS
             while True:
@@ -331,16 +362,12 @@ class Ledger:
             state, lines = replay(self.path.read_bytes())
         except FileNotFoundError:
             refuse("ledger-missing", "it was created and is gone")
-        head = os.pread(lock, 100, 0)
-        if not head:  # a crash inside init, before anything could be reserved
-            if state.sessions:
-                refuse("ledger-rolled-back")
-        else:
-            # The ledger may be one line ahead, after a crash between the two writes. It is never behind.
-            match = re.fullmatch(rb"(\d{8}) ([0-9a-f]{64})\n", head)
-            count = int(match[1]) if match else 0
-            if not 0 < count <= len(lines) or digest(lines[count - 1]).encode() != match[2]:
-                refuse("ledger-rolled-back")
+        # The ledger may be one line ahead, after a crash between the two writes. It is never behind. An empty lock file is refused as
+        # well: a crash inside init leaves one, before anything was counted, and then both files can be deleted.
+        match = re.fullmatch(rb"(\d{8}) ([0-9a-f]{64})\n", os.pread(lock, 100, 0))
+        count = int(match[1]) if match else 0
+        if not 0 < count <= len(lines) or digest(lines[count - 1]).encode() != match[2]:
+            refuse("ledger-rolled-back")
         return state, lines
 
     def _append(self, lock: int, state: State, lines: list[bytes], event: dict) -> None:
@@ -370,10 +397,13 @@ def run(ledger: Ledger, host: str, purpose: str, route: str, worst_case_eur: Any
     """Reserves, runs ``command`` as one session and settles. Returns its exit code, or 128 + n when signal n ended it.
 
     The wrapper does not know the cost, so a session on the ``api`` route stays at its worst case. A launcher that starts several
-    sessions must reserve each one itself: this counts one."""
-    paid = [name for name in CLAUDE_PAID_ENV if os.environ.get(name)] if host == "claude-code" else []
-    if paid:
-        refuse("claude-paid-credential", ", ".join(paid))
+    sessions must reserve each one itself: this counts one.
+
+    The last line on stderr is JSON and says what happened: ``refused``, or ``session`` with its ``outcome``. The exit code alone does
+    not: a host can end with the same codes, and with 0 after a signal.
+
+    The command gets a session of its own, so that a Ctrl-C in the terminal reaches it once, from here, and not twice. The price: a
+    SIGKILL to the group of the wrapper does not reach it, and it has no controlling terminal."""
     if not command or shutil.which(command[0]) is None:
         refuse("command-not-found")
     child: subprocess.Popen | None = None
@@ -392,12 +422,12 @@ def run(ledger: Ledger, host: str, purpose: str, route: str, worst_case_eur: Any
         outcome, code = "not-started", EXIT_NOT_STARTED
         try:
             if not received:
-                child = subprocess.Popen(command)
+                child = subprocess.Popen(command, start_new_session=True)
                 if received:
                     child.send_signal(received[-1])
                 code = child.wait()
                 outcome = "interrupted" if received else "failed" if code else "completed"
-        except OSError:
+        except (OSError, ValueError):  # ValueError: an argument that no process can get, such as one with a NUL
             pass  # it could not be started; the session stays counted
         report = {"session": session, "outcome": outcome}
         try:
@@ -417,8 +447,9 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("init", help="create the ledger, once")
     commands.add_parser("summary", help="print the counters as JSON")
-    for name, text in (("reserve", "count a session before starting it; prints its id"),
-                       ("run", "reserve, run the command after --, and settle")):
+    for name, text in (("reserve", "count a session before starting it; prints its id. Checks this environment for paid "
+                                   "credentials: call it with the one that the host will get"),
+                       ("run", "reserve, run the command after --, and settle; read the last line on stderr, not the exit code")):
         sub = commands.add_parser(name, help=text)
         sub.add_argument("--host", choices=HOSTS, required=True)
         sub.add_argument("--purpose", choices=PURPOSES, required=True)
@@ -435,7 +466,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     amount.add_argument("--sessions", type=int, help="with --host")
     amount.add_argument("--eur")
     sub.add_argument("--host", choices=HOSTS)
-    sub.add_argument("--release", action="store_true", help="allow a lower amount than now")
+    sub.add_argument("--release", action="store_true", help="allow a lower amount than now: the tech lead decides, on record")
     argv = list(argv)
     split = argv.index("--") if "--" in argv else len(argv)
     args = parser.parse_args(argv[:split])

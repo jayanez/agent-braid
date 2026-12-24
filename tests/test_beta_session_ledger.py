@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -27,6 +29,9 @@ class LedgerCase(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
+        environment = mock.patch.dict(os.environ, {name: "" for name in os.environ if module.paid_credentials("codex", "subscription", {name: "x"})})
+        environment.start()  # the machine that runs the tests may hold credentials; an empty value counts as none
+        self.addCleanup(environment.stop)
         self.path = self.directory / "ledger.jsonl"
         self.ledger = Ledger(self.path)
         self.ledger.init()
@@ -112,6 +117,29 @@ class Reservations(LedgerCase):
     def test_amounts_are_rounded_up(self) -> None:
         self.assertEqual(module.micro_eur("0.0000001"), 1)
         self.assertEqual(module.micro_eur(0.1), 100_000)
+        self.assertEqual(module.micro_eur("1.00000000000000000000000000000001"), 1_000_001)
+        self.assertEqual(module.micro_eur("1e-400"), 1)
+
+    def test_a_credential_that_the_host_could_bill_is_refused(self) -> None:
+        claude = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "CLAUDE_CODE_USE_BEDROCK")
+        other = ("OPENAI_API_KEY", "CODEX_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_API_KEY", "HF_TOKEN", "AWS_PROFILE",
+                 "AWS_BEARER_TOKEN_BEDROCK", "GOOGLE_CLOUD_PROJECT")
+        harmless = ("PATH", "AGENT_BRAID_VIEW_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_POWERSHELL_TOOL", "CODEX_ACCESS_TOKEN")
+        cases = [("claude-code", "subscription", claude, other + harmless)]
+        for host in ("codex", "opencode"):
+            cases += [(host, "subscription", claude + other, harmless), (host, "api", claude, other + harmless)]
+        for host, route, refused, allowed in cases:
+            worst = 0 if route == "subscription" else "0.01"
+            for name in refused:
+                with self.subTest(host=host, route=route, name=name):
+                    before = self.path.read_bytes()
+                    error = self.refused("paid-credential", self.ledger.reserve, host, "probe", route, worst, env={name: "a-value"})
+                    self.assertEqual(error.detail, name)
+                    self.assertEqual(self.path.read_bytes(), before)
+            with self.subTest(host=host, route=route, allowed=allowed):
+                self.ledger.reserve(host, "probe", route, worst, env=dict.fromkeys(allowed, "a-value") | dict.fromkeys(refused, ""))
+        with mock.patch.dict(os.environ, OPENAI_API_KEY="a-value"):
+            self.refused("paid-credential", self.free)
 
 
 class Settlement(LedgerCase):
@@ -231,6 +259,46 @@ class TheFile(LedgerCase):
         self.path.write_bytes(good)
         self.assertEqual(self.free(), "s0002")
 
+    def write_chain(self, *events: dict) -> None:
+        """A ledger whose chain and lock file are right, so that only the rules can refuse it."""
+        lines, previous = [], "0" * 64
+        for event in events:
+            lines.append(module.encode(event | {"at": "2026-12-24T00:00:00Z", "previous": previous}))
+            previous = module.digest(lines[-1])
+        self.path.write_bytes(b"".join(line + b"\n" for line in lines))
+        self.ledger.lock_path.write_text(f"{len(lines):08d} {previous}\n")
+
+    def test_a_well_chained_ledger_with_other_rules_or_order_is_refused(self) -> None:
+        init = {"type": "init", "schema": module.SCHEMA, "caps": CAPS, "earmarks": EARMARKS}
+        first = {"type": "reserve", "id": "s0001", "host": "codex", "purpose": "probe", "route": "subscription", "worstCaseMicroEur": 0}
+        self.write_chain(init, first)
+        self.assertEqual(self.ledger.summary()["sessions"]["codex"]["used"], 1)
+        cases = {
+            "other caps": ("ledger-version", init | {"caps": CAPS | {"codex": 300}}),
+            "other earmarks": ("ledger-version", init | {"earmarks": EARMARKS | {"publication": dict.fromkeys(CAPS, 0)}}),
+            "other schema": ("ledger-version", init | {"schema": "agent-braid-beta-session-ledger/v0"}),
+            "second init": ("event-order", init, first, init),
+            "no init": ("event-order", first),
+            "skipped id": ("session-id", init, first | {"id": "s0002"}),
+            "repeated id": ("session-id", init, first, first),
+        }
+        for name, (code, *events) in cases.items():
+            with self.subTest(name):
+                self.write_chain(*events)
+                before = self.path.read_bytes()
+                self.assertEqual(self.refused("ledger-corrupt", self.free).detail, code)
+                self.assertEqual(self.path.read_bytes(), before)
+
+    def test_another_valid_ledger_in_its_place_is_refused(self) -> None:
+        self.paid(1)
+        other = Ledger(self.directory / "other.jsonl")
+        other.init()
+        for length in (2, 3):  # as long as the real one, and longer
+            other.reserve("codex", "probe", "subscription", 0)
+            self.assertEqual(len(other.path.read_bytes().splitlines()), length)
+            self.path.write_bytes(other.path.read_bytes())
+            self.refused("ledger-rolled-back", self.free)
+
     def test_a_well_chained_line_that_breaks_a_rule_is_refused(self) -> None:
         self.free()
         line = self.path.read_bytes().splitlines()[-1]
@@ -264,6 +332,12 @@ class TheFile(LedgerCase):
         self.free()
         self.ledger.lock_path.write_bytes(b"")
         self.refused("ledger-rolled-back", self.free)
+        before = self.path.read_bytes()
+        self.refused("ledger-exists", self.ledger.init)
+        self.assertEqual((self.path.read_bytes(), self.ledger.lock_path.read_bytes()), (before, b""))
+        self.path.write_bytes(before.splitlines(keepends=True)[0])  # cut back to a ledger with nothing counted
+        self.refused("ledger-rolled-back", self.free)
+        self.path.write_bytes(before)
         self.ledger.lock_path.unlink()
         self.refused("ledger-missing", self.free)
 
@@ -312,8 +386,7 @@ class CommandLine(LedgerCase):
         return [sys.executable, str(SCRIPT), "--ledger", str(self.path), *arguments]
 
     def cli(self, *arguments: str, **env: str) -> subprocess.CompletedProcess:
-        clean = {k: v for k, v in os.environ.items() if k not in module.CLAUDE_PAID_ENV}
-        return subprocess.run(self.argv(*arguments), text=True, capture_output=True, env=clean | env, cwd=self.directory)
+        return subprocess.run(self.argv(*arguments), text=True, capture_output=True, env=os.environ | env, cwd=self.directory)
 
     def run_as(self, *command: str, host: str = "codex", route: tuple[str, ...] = ("subscription",), **env: str):
         return self.cli("run", "--host", host, "--purpose", "probe", "--route", *route, "--", *command, **env)
@@ -340,9 +413,12 @@ class CommandLine(LedgerCase):
     def test_run_starts_nothing_when_refused(self) -> None:
         self.not_started(self.run_as(*self.touch(), route=("api", "--worst-case-eur", str(FREE_EUR + 1))), "budgets-earmarked")
         self.not_started(self.run_as(*self.touch(), host="claude-code", route=("api", "--worst-case-eur", "1")), "claude-subscription-only")
-        done = self.run_as(*self.touch(), host="claude-code", ANTHROPIC_API_KEY="not-a-key")
-        self.not_started(done, "claude-paid-credential")
-        self.assertNotIn("not-a-key", done.stderr)
+        for host, name in (("claude-code", "ANTHROPIC_API_KEY"), ("codex", "OPENAI_API_KEY"), ("opencode", "OPENROUTER_API_KEY")):
+            done = self.run_as(*self.touch(), host=host, **{name: "not-a-key"})
+            self.not_started(done, "paid-credential")
+            self.assertNotIn("not-a-key", done.stderr)
+            reserved = self.cli("reserve", "--host", host, "--purpose", "probe", "--route", "subscription", **{name: "not-a-key"})
+            self.not_started(reserved, "paid-credential")
         self.not_started(self.run_as("no-such-command-anywhere"), "command-not-found")
         self.assertEqual(self.ledger.summary()["sessions"]["codex"]["used"], 0)
         for _ in range(FREE_SESSIONS):
@@ -359,10 +435,40 @@ class CommandLine(LedgerCase):
         self.assertEqual((done.returncode, json.loads(done.stderr)["outcome"]), (module.EXIT_NOT_STARTED, "not-started"))
         self.assertEqual(self.ledger.summary()["sessions"]["codex"]["used"], 1)
 
-    def start_waiting(self) -> subprocess.Popen:
-        code = "import time; print('up', flush=True); time.sleep(60)"
+    def run_here(self, *command: str) -> tuple[int, dict]:
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            code = module.run(self.ledger, "codex", "probe", "subscription", 0, command)
+        return code, json.loads(stderr.getvalue())
+
+    def test_run_reports_an_argument_that_no_process_can_get(self) -> None:
+        report = {"session": "s0001", "outcome": "not-started"}
+        self.assertEqual(self.run_here(*self.touch(), "a\0b"), (module.EXIT_NOT_STARTED, report))
+
+    def test_a_signal_before_the_command_starts_keeps_it_from_starting(self) -> None:
+        def reserve(*arguments):
+            session = Ledger.reserve(self.ledger, *arguments)
+            signal.raise_signal(signal.SIGTERM)
+            return session
+
+        with mock.patch.object(self.ledger, "reserve", reserve):
+            code, report = self.run_here(*self.touch())
+        self.assertEqual((code, report["outcome"]), (module.EXIT_NOT_STARTED, "not-started"))
+        self.assertFalse((self.directory / "started").exists())
+        self.assertEqual(self.ledger.summary()["sessions"]["codex"]["used"], 1)
+
+    def test_a_signal_to_the_whole_group_reaches_the_command_once(self) -> None:
+        code = ("import signal, time\ncount = []\nsignal.signal(signal.SIGINT, lambda *_: count.append(1))\nprint('up', flush=True)\n"
+                "end = time.monotonic() + 20\nwhile not count and time.monotonic() < end: time.sleep(0.01)\n"
+                "time.sleep(0.5)\nprint(len(count), flush=True)\n")
+        wrapper = self.start_waiting(code, start_new_session=True)
+        os.killpg(wrapper.pid, signal.SIGINT)
+        self.assertEqual(wrapper.stdout.read(), "1\n")
+        self.assertEqual(wrapper.wait(20), 0)
+        self.assertEqual(json.loads(wrapper.stderr.read())["outcome"], "interrupted")  # although the exit code is 0
+
+    def start_waiting(self, code: str = "import time; print('up', flush=True); time.sleep(60)", **options) -> subprocess.Popen:
         wrapper = subprocess.Popen(self.argv("run", "--host", "codex", "--purpose", "probe", "--route", "api", "--worst-case-eur", "1",
-                                             "--", sys.executable, "-c", code), text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                             "--", sys.executable, "-c", code), text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **options)
         self.addCleanup(wrapper.stderr.close)
         self.addCleanup(wrapper.stdout.close)
         self.assertEqual(wrapper.stdout.readline(), "up\n")
