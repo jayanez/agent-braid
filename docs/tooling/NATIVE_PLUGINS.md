@@ -672,6 +672,49 @@ held-out result is recorded; that alpha's release record lists it
 - **Telemetry.** The refusal reason is counted in the `other` bucket, because the
   `refusal-reason` vocabulary is unchanged.
 
+### Service changes after 0.1.0-alpha.9 (unreleased)
+
+Not in any published alpha yet (`tests/test_tooling_mcp_service_layer.py`). None of them was measured in a host
+session.
+
+- **`units` uses the analyzer's path rule.** A path inside another path of a different unit is a conflict when
+  either side writes it: `src` against `src/a.py` returns `ok` with `conflicting`, where it was refused and sent to
+  `aim`. A pair the rule cannot decide (letter case, a glob character, `%`, `#`, quotation marks or a trailing dot
+  around a name) returns `ok` with `unknown`. Only units that the rule decides disjoint are still refused with
+  `[units-cannot-answer-independence]`.
+- **`units` results are smaller.** The summary lists the pair counts (`pairs: 3 conflicting, 1 unknown`). When
+  `{report, constructedRequest, provenance}` exceeds 256 KiB, `constructedRequest` is replaced in the inline result
+  by a reference to the evidence artifact, which holds the three fields whole. When the report alone exceeds the
+  limit, the result is that reference, as before.
+- **`git` accepts a base that has moved on and merges as text.** Each source is compared from its merge base with
+  `baseRevision`. Every pair carries `textualMerge` (`clean`, `conflict` or `unavailable` with a reason), and the
+  provenance carries `textualMerge`, and per operation `mergeBase` and `baseTextualMerge` when they apply. A
+  textual conflict makes a pair `conflicting`; a clean merge never makes a pair independent. A source whose files
+  the base changed is never `independent-candidate`. A commit source that is `baseRevision` itself is now
+  `unknown`. The textual merge applies no `.gitattributes` and no merge driver.
+- **A cancelled or timed-out Git analysis** returns `status: unknown` with
+  `Git observation failed (<cause>); no relationship was determined`.
+- **Path refusals name the field.** `... at /repository; expected the configured source root (sourceRoot in
+  plugin-status)` or `... at /operations/<i>/source/path; expected the source root or a registered worktree root
+  (worktreeRoots in plugin-status)`. The text is the same for a missing path and for one outside the roots.
+- **Kind and argument refusals say what is accepted**: the three kinds, or the argument names of the tool. Names
+  the caller sent are not echoed.
+- **Read-only evidence no longer fills the inventory.** When the 128 artifacts or 32 MiB of a connection are
+  used, the oldest evidence of `analyze-work` and `analyze` is removed to admit the next call. Reading removed
+  evidence answers `Owned evidence expired`; repeat the call to produce it again. Evidence of `prepare`, `status`,
+  `verify`, `execute` and `recover` belongs to a run and is never removed, so `inventory-full` is now answered only
+  when that evidence, or the space active calls reserve, leaves no room. A result larger than 256 KiB is delivered
+  only as evidence: read it before about a hundred later calls.
+- **Refused frames are answered.** A JSON-RPC request that is nested too deep, repeats a member, holds a
+  non-finite number or exceeds 1 MiB gets an error reply for its `id`: code `-32601` with `data`
+  `agent-braid/refused-frame/<cause>`. A frame over 1 MiB is read to its newline (up to 16 MiB) and dropped, and
+  the server keeps serving; the `id` of such a frame is read only when it is the first member, the member after
+  `jsonrpc`, or the last one. A frame whose `id` cannot be read, or is not a number or a short printable string,
+  still gets no reply.
+- **Skill name.** The plugin's `analyze-work` description and the `units` refusal name the skill `analyze`, as the
+  plugin packages it. The portable server keeps `agent-braid-analyze`. The plugin description therefore differs by
+  that word from the text SPEC-079 measured.
+
 ### Release notes for 0.1.0-alpha.8
 
 Release notes for the plugin release that ships SPEC-069, version `0.1.0-alpha.8`

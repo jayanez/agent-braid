@@ -45,6 +45,12 @@ synthetic. Copy the matching example and change only what the
 user's work defines. Never call `analyze-work` with an invented shape to see what
 happens.
 
+Paths are compared as text, in every kind. A file inside a named directory
+overlaps that directory, so name the files each unit touches and not a folder
+above them. Write each path one way: two spellings that differ in letter case,
+in quotation marks around the name, or by a `*`, `?`, `[`, `%`, `#` or `..`
+are reported `unknown`, because the text does not say whether they are one file.
+
 ### `aim`
 
 `request` is an AIM envelope, not a free list of units: one AIM 0.2.0-draft
@@ -112,7 +118,9 @@ file the report says `conflicting` with `serialize-or-isolate` instead.
 `repository` is the registered workspace's root directory. Every operation needs
 all five fields, and each `attemptId` must differ from the others (for example
 the `instanceId` plus `-1`). The documented result for this request is
-`independent-candidate` when the two branches change different files:
+`independent-candidate` when the two branches change different files.
+`baseRevision` can be the branch the work will merge into even after that branch
+has moved on: each source is then compared from the commit where it left it.
 
 ```json kind=git result=independent-candidate constraints=requires-execution-contract-before-parallelism
 {"gitAnalysisRequestVersion": "0.1.0-alpha",
@@ -124,6 +132,13 @@ the `instanceId` plus `-1`). The documented result for this request is
   {"instanceId": "branch-two", "attemptId": "branch-two-1", "dependencies": [],
    "uncertainPaths": [], "source": {"kind": "commit", "revision": "feature-two"}}]}
 ```
+
+Each pair also carries `textualMerge`, the result of merging the two commits as
+text without touching the repository: `conflict` makes the pair `conflicting`;
+`clean` and `unavailable` change nothing, and `clean` is no proof that the
+branches are independent. When the base branch changed a file that a source
+changes, that source is never `independent-candidate`; the reason says to
+rebase first.
 
 ### `units`
 
@@ -143,7 +158,14 @@ result for two units that write the same file is `conflicting`:
 If the tool refuses the request, the refusal names a JSON Pointer and the
 expected form. Report the refusal reason verbatim, fix only the field it names
 and call once more; do not invent another shape. An accepted result is final:
-do not call again to get a different classification.
+do not call again to get a different classification. A refusal with code
+`admission-busy` is not about the request: another call is still running, so
+send the same call again when it returns.
+
+`unknown` means the analysis could not decide the pair: coverage is partial, a
+path is ambiguous, or an effect reaches outside the declared files. It is not a
+weaker `independent-candidate`. Treat the pair as one that must not run in
+parallel until someone supplies what is missing.
 
 ## Explain the returned evidence
 
