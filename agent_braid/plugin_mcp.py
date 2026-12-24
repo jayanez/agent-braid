@@ -206,6 +206,8 @@ def write_report_copy(result_root, registered_root, body, *, now=None, max_bytes
 
 
 class WorkspaceService(core.ToolingService):
+    analyze_skill = 'analyze'  # the packaged name (SPEC-054); the canonical one is `agent-braid-analyze`
+
     def __init__(self, identifier, config, registered_root=None):
         self.identifier = identifier
         self.registered_root = registered_root
@@ -285,8 +287,9 @@ class _Admission:
         return self._running > 0
 
     @contextmanager
-    def turn(self, *, alone, cancelled, room=lambda running: True):
-        """Hold a turn. `room(running)` says whether the evidence of one more call fits beside `running` others."""
+    def turn(self, *, alone, cancelled, room=lambda running: True, clear=lambda running: None):
+        """Hold a turn. `room(running)` says whether the evidence of one more call fits beside `running` others,
+        once the evidence that can be given up is gone; `clear(running)` then gives it up, as the turn starts."""
         ticket, deadline = object(), _monotonic() + ADMISSION_WAIT_SECONDS
         with self._changed:
             self._queue.append(ticket)
@@ -294,7 +297,7 @@ class _Admission:
                 while True:
                     if cancelled.is_set():  # a cancelled call leaves the queue; its client gets no answer
                         raise _RouterRefusal('Plugin call cancelled before its turn', code='cancelled')
-                    if not room(0):  # stored evidence only grows, so waiting for the running calls cannot help
+                    if not room(0):  # the evidence left is never given up, so waiting for the running calls cannot help
                         raise _RouterRefusal('Plugin evidence inventory is full: read the evidence you still need, then '
                                              'reconnect the Agent Braid MCP server to continue', code='inventory-full')
                     if self._queue[0] is ticket and (not self._running or not (
@@ -304,6 +307,7 @@ class _Admission:
                         raise _RouterRefusal('Plugin admission is busy: another call is running; send the same call again '
                                              'when it returns', code='admission-busy')
                     self._changed.wait(ADMISSION_POLL_SECONDS)
+                clear(self._running)
                 self._running += 1
                 self._alone = alone
             finally:
@@ -425,21 +429,33 @@ class PluginRouter:
                 if self._unavailable_codes.get(row['workspaceId']) == 'registry-root-missing'
                 and Path(row['sourceRoot']).is_dir() and Path(row['resultRoot']).is_dir()}
 
-    def _inventory(self):
-        """(count, bytes) of the evidence this connection holds, over all its workspaces."""
-        sizes = []
-        for service in self.services.values():
-            with service.lock:
-                sizes.extend(len(artifact.data) for artifact in service.artifacts.values())
-        return len(sizes), sum(sizes)
+    def _inventory(self, kept=False):
+        """(count, bytes) of the evidence this connection holds, over all its workspaces. With `kept`, only the
+        evidence that is never evicted: that of prepare, status, verify, execute and recover, which belongs to a run."""
+        held = [service.inventory()[2 if kept else 0:][:2] for service in self.services.values()]
+        return sum(count for count, _ in held), sum(size for _, size in held)
 
-    def _room(self, running):
-        """Whether one more call fits. Beside a running call it also keeps the bytes that call may store free: until
-        that call ends, the service counts both its stored evidence and its reservation."""
-        count, size = self._inventory()
+    @staticmethod
+    def _fits(count, size, running):
+        """Whether one more call fits beside `running` others when `count` artifacts of `size` bytes are stored.
+        Beside a running call it also keeps the bytes that call may store free: until that call ends, the service
+        counts both its stored evidence and its reservation."""
         calls = running + (2 if running else 1)
         return (count + running < core.MAX_INVENTORY_ARTIFACTS
                 and size + calls * core.MAX_ARTIFACT_BYTES <= core.MAX_INVENTORY_BYTES)
+
+    def _room(self, running):
+        """Whether one more call fits once the read-only evidence is given up (`_clear`): only the evidence that
+        is never evicted counts."""
+        return self._fits(*self._inventory(kept=True), running)
+
+    def _clear(self, running):
+        """Evict read-only evidence, the oldest of the connection first, until one more call fits."""
+        while not self._fits(*self._inventory(), running):
+            oldest = [(order, identifier) for identifier, service in self.services.items()
+                      if (order := service.oldest_evictable()) is not None]
+            if not oldest or not self.services[min(oldest)[1]].evict_oldest():
+                return
 
     def status(self):
         from . import system_one_promotion, system_one_shadow  # lazy outside `serve`, which preloads them
@@ -569,7 +585,8 @@ class PluginRouter:
             if identifier not in self.services:
                 raise _RouterRefusal(select, code='workspace-unregistered')
             service = self.services[identifier]
-            with self.admission.turn(alone=name not in SHARED_TOOLS, cancelled=cancelled, room=self._room):
+            with self.admission.turn(alone=name not in SHARED_TOOLS, cancelled=cancelled, room=self._room,
+                                     clear=self._clear):
                 self._require_current(identifier)  # the registration may have changed while this call waited
                 value = service.invoke(name, {k: v for k, v in args.items() if k != 'workspaceId'}, cancelled, observation)
                 return dict(value, schemaVersion=SCHEMA, workspaceId=identifier)

@@ -61,7 +61,7 @@ class UnitsRedirectTests(unittest.TestCase):
         }
         for label, value in cases.items():
             with self.subTest(label):
-                with patch.object(ToolingService, "_analyze_work", lambda s, a: _pre_change_units(s, a)):
+                with patch.object(ToolingService, "_analyze_work", lambda s, a, c=None: _pre_change_units(s, a)):
                     before = self.call("units", value)
                 self.assertEqual({pair["classification"] for pair in before["result"]["report"]["interactions"]},
                                  {"unknown"})
@@ -96,7 +96,7 @@ class UnitsRedirectTests(unittest.TestCase):
                 with patch("uuid.uuid4") as fake:
                     fake.return_value.hex = "0" * 32
                     after = self.call("units", value)
-                with patch.object(ToolingService, "_analyze_work", lambda s, a: _pre_change_units(s, a)), \
+                with patch.object(ToolingService, "_analyze_work", lambda s, a, c=None: _pre_change_units(s, a)), \
                         patch("uuid.uuid4") as fake:
                     fake.return_value.hex = "0" * 32
                     before = self.call("units", value)

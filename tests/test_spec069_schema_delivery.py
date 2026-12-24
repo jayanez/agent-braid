@@ -192,7 +192,7 @@ class SchemaDeliveryTests(unittest.TestCase):
         self.assertEqual(core._json_bytes(work.inputSchema), core._json_bytes(interim()))
         self.assertTrue(work.description.endswith(INTERIM_HELP))
         per_kind = self.analyze_work("per-kind").description
-        self.assertTrue(per_kind.endswith(core._ANALYZE_WORK_SCHEMA_HELP))
+        self.assertTrue(per_kind.endswith(self.service._skill_text(core._ANALYZE_WORK_SCHEMA_HELP)))
         self.assertNotIn("aimVersion", per_kind)  # the shapes are in the schema, not repeated in prose (D12)
 
     def test_the_ablation_switch_changes_only_the_delivery_line(self):

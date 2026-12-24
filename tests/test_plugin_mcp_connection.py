@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 
 from agent_braid import plugin_mcp, telemetry_audit
+from agent_braid import tooling_mcp as core
 from agent_braid.plugin_mcp import PluginRouter
 from agent_braid.plugin_registry import RegistryError, RegistryStale, apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
@@ -233,6 +234,45 @@ class ParallelCallTests(ConnectionTestCase):
                 refused = self.analyze(router, self.ids()[self.repo])
                 self.assertLess(time.monotonic() - started, 5)  # it does not wait for a turn that cannot help
                 self.assertEqual(refused['result'], {'code': 'inventory-full'})
+
+    def test_read_only_evidence_is_given_up_oldest_first_over_all_workspaces(self):
+        other = self.second_repo()
+        self.install([self.repo, other])
+        router, ids = PluginRouter(self.home), self.ids()
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 4):
+            calls = [self.analyze(router, ids[self.repo if index % 3 else other]) for index in range(12)]
+        self.assertEqual({call['status'] for call in calls}, {'ok'})
+        self.assertEqual(router._inventory()[0], 4)
+        held = {artifact for service in router.services.values() for artifact in service.artifacts}
+        self.assertEqual(held, {call['evidenceRefs'][0]['artifactId'] for call in calls[-4:]})
+        with self.assertRaisesRegex(core.ToolingError, 'expired'):
+            router.read_resource(calls[0]['evidenceRefs'][0]['uri'])
+        newest = calls[-1]['evidenceRefs'][0]
+        self.assertEqual(json.loads(router.read_resource(newest['uri'])[1])['sha256'], newest['sha256'])
+
+    def test_two_hundred_calls_on_one_connection_are_all_answered(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        self.assertEqual({self.analyze(router, identifier)['status'] for _ in range(200)}, {'ok'})
+        self.assertLessEqual(router.status()['evidenceInventory']['count'], core.MAX_INVENTORY_ARTIFACTS)
+
+    def test_evidence_of_a_run_is_never_given_up_and_alone_fills_the_inventory(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service = router.services[identifier]
+        for index, operation in enumerate(('prepare', 'execute', 'recover')):
+            service.artifacts[f'ev-run-{index}'] = core._Artifact(
+                f'ev-run-{index}', 'run-seeded', b'{}', 'application/json', core._digest_bytes(b'{}'), 2, operation, 0)
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 4):
+            for _ in range(5):
+                self.assertEqual(self.analyze(router, identifier)['status'], 'ok')
+            self.assertEqual(router._inventory(kept=True), (3, 6))
+            service.artifacts['ev-run-3'] = core._Artifact(
+                'ev-run-3', 'run-seeded', b'{}', 'application/json', core._digest_bytes(b'{}'), 2, 'status', 0)
+            refused = self.analyze(router, identifier)
+        self.assertEqual(refused['result'], {'code': 'inventory-full'})
+        self.assertIn('reconnect the Agent Braid MCP server to continue', refused['summary'])
+        self.assertLessEqual({f'ev-run-{index}' for index in range(4)}, set(service.artifacts))
 
     def test_a_cancelled_call_leaves_the_queue(self):
         self.install()
@@ -489,7 +529,8 @@ class DeletedPackageTests(ConnectionTestCase):
 
     def test_negative_control_without_the_preload_the_same_calls_fail(self):
         self.install()
-        self.assertEqual(self.probe('lazy', self.calls()), ['ImportError', 'ok', 'ok', 'error'])
+        # The service imports `units` when it is loaded, so only plugin-status still needs the preload.
+        self.assertEqual(self.probe('lazy', self.calls()), ['ImportError', 'ok', 'ok', 'ok'])
 
 
 @unittest.skipUnless(importlib.util.find_spec('mcp'), 'optional mcp==2.3.0 SDK is unavailable')

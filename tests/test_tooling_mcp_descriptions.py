@@ -15,10 +15,14 @@ from tests.test_spec069_schema_delivery import FAKE_TYPES, _Router, cap_violatio
 
 PREFIX = "Bounded Agent Braid {}; host permissions and annotations do not grant runtime authority."
 # Frozen text: a change to these strings changes what hosts read, so it must fail here on purpose.
+# The plugin names the analyze skill as it packages it (`analyze`, SPEC-054); the portable server
+# keeps the canonical name. Until 2026-12-24 the plugin served the canonical name too, and that is
+# the text SPEC-079 measured.
 UNITS_SENTENCE = "Parallel/overlap: aim; units can't show independence, refused if disjoint."
-ANALYZE_WORK_PER_KIND = (
+ANALYZE_WORK_CANONICAL = (
     UNITS_SENTENCE + " Digests: any sha256:<64 hex>, e.g. task-text hash; coverage complete if files named. "
     "git: branches, distinct attemptIds. Example: skill agent-braid-analyze.")
+ANALYZE_WORK_PER_KIND = ANALYZE_WORK_CANONICAL.replace("skill agent-braid-analyze.", "skill analyze.")
 ANALYZE = ("It takes a plan-level request, not an analysis input, and does not compare proposed work for "
            "parallelism or overlap; for parallel or overlap questions use analyze-work.")
 OLD_DIGEST_LINE = "aim needs sha256:<64 hex> digests"
@@ -41,6 +45,11 @@ class DescriptionTests(unittest.TestCase):
         tool = self.listed("per-kind")["analyze-work"]
         self.assertEqual(tool.description, f"{PREFIX.format('analyze-work')} {ANALYZE_WORK_PER_KIND}")
         self.assertNotIn(OLD_DIGEST_LINE, tool.description)
+        self.assertEqual(core._ANALYZE_WORK_SCHEMA_HELP, ANALYZE_WORK_CANONICAL)
+        portable = core.ToolingService(self.service.config)
+        served = {item.name: item for item in core._tool_definitions(portable, FAKE_TYPES, "per-kind")}
+        self.assertEqual(served["analyze-work"].description,
+                         f"{PREFIX.format('analyze-work')} {ANALYZE_WORK_CANONICAL}")
         order = [tool.description.index(part) for part in
                  ("Parallel/overlap: aim", "refused if disjoint", "sha256:", "Example: skill")]
         self.assertEqual(order, sorted(order))
