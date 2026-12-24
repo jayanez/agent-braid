@@ -1,0 +1,268 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The analyzer compares resource paths: overlapping work is never an independent candidate."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import random
+import unittest
+from unittest import mock
+
+from jsonschema import Draft202012Validator
+
+from agent_braid import analysis, analysis_reasons, footprint_overlap, system_one_shadow
+from agent_braid.analysis import analyze
+from tests.test_footprint_overlap import CASES
+
+ROOT = Path(__file__).resolve().parents[1]
+INDEPENDENT = "independent-candidate"
+
+
+def record(identifier, effects, *, coverage="complete", read_versions=None, dependencies=()):
+    return {
+        "aimVersion": "0.2.0-draft", "instanceId": identifier, "attemptId": identifier + "-1",
+        "definition": {"id": "test-" + identifier, "digest": "sha256:" + "1" * 64},
+        "inputDigest": "sha256:" + "a" * 64,
+        "dependencies": list(dependencies), "readVersions": dict(read_versions or {}),
+        "effects": {"declared": [{"kind": kind, "resource": resource} for kind, resource in effects],
+                    "inferred": [], "observed": [],
+                    "coverage": {"status": coverage, "domain": "test", "method": "fixture"}},
+        "evidence": [{"property": "independence", "method": "declared", "domain": "test", "assumptions": [],
+                      "observationContract": "fixture", "executionContract": "none", "assuranceClass": 0}],
+    }
+
+
+def pair(left, right, **options):
+    """The single interaction of two operations given as lists of (kind, resource)."""
+    report = analyze([record("left", left, **options.get("left", {})), record("right", right, **options.get("right", {}))])
+    interaction, = report["interactions"]
+    return interaction
+
+
+class OverlapTests(unittest.TestCase):
+    def test_a_directory_and_a_file_inside_it_conflict_when_one_is_written(self):
+        for left, right in (("src", "src/auth.py"), ("src/auth/", "src/auth/login/form.py"),
+                            (".", "docs/guide.md"), ("repo://app", "repo://app/src/a.py")):
+            for kinds in (("write", "write"), ("read", "write"), ("write", "read")):
+                with self.subTest(left=left, right=right, kinds=kinds):
+                    interaction = pair([(kinds[0], left)], [(kinds[1], right)])
+                    self.assertEqual(interaction["classification"], "conflicting")
+                    self.assertEqual(interaction["sharedResources"], sorted([left, right]))
+                    self.assertEqual(interaction["reasons"], [analysis_reasons.OVERLAPPING_WRITE])
+                    self.assertEqual(interaction["constraints"], ["serialize-or-isolate"])
+                    self.assertEqual(interaction["evidence"]["assuranceClass"], 0)
+
+    def test_two_spellings_of_one_path_conflict_and_both_are_named(self):
+        for left, right in (("./a.py", "a.py"), ("src//a.py", "src/./a.py"), ("docs/", "docs"),
+                            ("docs/a.md#intro", "docs/a.md"), ("repo://app/src/a.py", "repo://app/./src/a.py/")):
+            with self.subTest(left=left, right=right):
+                interaction = pair([("write", left)], [("write", right)])
+                self.assertEqual(interaction["classification"], "conflicting")
+                self.assertEqual(interaction["sharedResources"], sorted([left, right]))
+
+    def test_the_same_string_still_conflicts_whatever_it_contains(self):
+        for resource in ("repo://app/a.py", "src/*.py", "a%20b", "tool://search"):
+            interaction = pair([("write", resource)], [("write", resource)])
+            self.assertEqual(interaction["classification"], "conflicting", resource)
+            self.assertEqual(interaction["sharedResources"], [resource])
+
+    def test_undecided_paths_are_unknown_with_the_sentence_of_their_cause(self):
+        cases = (
+            ("README.md", "readme.md", "case-or-unicode"), ("Docs", "docs/guide.md", "case-or-unicode"),
+            ("caf\u00e9.md", "cafe\u0301.md", "case-or-unicode"),
+            ("src/*.py", "src/a.py", "glob"), ("src/../a.py", "a.py", "parent-segment"),
+            ("src/a%20b.py", "src/a b.py", "percent-encoding"), ("src\\a.py", "src/a.py", "backslash"),
+            ("repo://app/src/a.py", "src/a.py", "scheme"), ("/src/a.py", "src/a.py", "absolute-path"),
+            ("repo://app/src/a.py", "repo://other/src/a.py", "authority"),
+        )
+        for left, right, cause in cases:
+            for kinds in (("write", "write"), ("read", "write"), ("write", "read")):
+                with self.subTest(left=left, right=right, kinds=kinds):
+                    interaction = pair([(kinds[0], left)], [(kinds[1], right)])
+                    self.assertEqual(interaction["classification"], "unknown")
+                    self.assertEqual(interaction["reasons"], [analysis_reasons.UNDECIDED_PATH[cause]])
+                    self.assertEqual(interaction["constraints"], ["serialize-unless-stronger-evidence"])
+                    self.assertEqual(interaction["sharedResources"], [])
+                    self.assertEqual(interaction["evidence"]["assuranceClass"], 0)
+                    self.assertNotIn("completenessBasis", interaction)
+
+    def test_several_causes_give_their_sentences_in_a_fixed_order(self):
+        interaction = pair([("write", "src/*.py"), ("write", "README.md")], [("write", "readme.md"), ("write", "/etc/x")])
+        self.assertEqual(interaction["classification"], "unknown")
+        self.assertEqual(interaction["reasons"], [analysis_reasons.UNDECIDED_PATH[cause]
+                                                  for cause in ("case-or-unicode", "absolute-path", "glob")])
+
+    def test_a_certain_overlap_wins_over_an_undecided_one(self):
+        interaction = pair([("write", "src"), ("write", "README.md")], [("write", "src/a.py"), ("write", "readme.md")])
+        self.assertEqual(interaction["classification"], "conflicting")
+        self.assertEqual(interaction["sharedResources"], ["src", "src/a.py"])
+
+    def test_reads_alone_never_make_a_pair_conflicting_or_unknown(self):
+        for left, right in (("src", "src/a.py"), ("README.md", "readme.md"), ("src/*.py", "src/a.py"),
+                            ("repo://app/a.py", "a.py")):
+            with self.subTest(left=left, right=right):
+                self.assertEqual(pair([("read", left)], [("read", right)])["classification"], INDEPENDENT)
+        for left, right in (("src", "src/a.py"), ("README.md", "readme.md")):
+            with self.subTest(left=left, right=right, writes="elsewhere"):
+                interaction = pair([("read", left), ("write", "left.txt")], [("read", right), ("write", "right.txt")])
+                self.assertEqual(interaction["classification"], INDEPENDENT)
+        interaction = pair([("read", "src")], [("read", "src/a.py")])
+        self.assertEqual(interaction["reasons"], [analysis_reasons.PATHS_NO_WRITE_CONFLICT])
+        self.assertEqual(interaction["sharedResources"], ["src", "src/a.py"])
+
+    def test_distinct_paths_stay_independent_candidates(self):
+        for left, right in (("src/a.py", "src/b.py"), ("src", "src2/a.py"), ("src/a.py", "src/a.pyc"),
+                            ("repo://app/src/a.py", "repo://app/tests/a.py")):
+            with self.subTest(left=left, right=right):
+                interaction = pair([("write", left)], [("write", right)])
+                self.assertEqual(interaction["classification"], INDEPENDENT)
+                self.assertEqual(interaction["reasons"], [analysis_reasons.PATHS_DISJOINT])
+                self.assertEqual(interaction["evidence"]["assuranceClass"], 1)
+
+    def test_earlier_rules_keep_their_class_and_sentence(self):
+        ordered = pair([("write", "src")], [("write", "src/a.py")], right={"dependencies": ["left"]})
+        self.assertEqual(ordered["classification"], "ordered")
+        self.assertEqual(ordered["reasons"], ["An explicit dependency path orders the operations."])
+        partial = pair([("write", "README.md")], [("write", "readme.md")], left={"coverage": "partial"})
+        self.assertEqual(partial["reasons"], ["At least one effect footprint is partial or unknown."])
+        external = pair([("delete", "README.md")], [("write", "readme.md")])
+        self.assertEqual(external["reasons"],
+                         ["External, transforming, destructive, or unknown effects require adapter semantics."])
+        self.assertEqual((partial["classification"], external["classification"]), ("unknown", "unknown"))
+
+
+class ReadVersionTests(unittest.TestCase):
+    def test_a_read_version_key_counts_as_a_read_of_that_resource(self):
+        for key in ("src/a.py", "src", "./src/a.py"):
+            with self.subTest(key=key):
+                interaction = pair([("write", "notes.md")], [("write", "src/a.py")], left={"read_versions": {key: 1}})
+                self.assertEqual(interaction["classification"], "conflicting")
+                self.assertEqual(interaction["sharedResources"], sorted({key, "src/a.py"}))
+                self.assertIn("validate-read-versions-at-use", interaction["constraints"])
+
+    def test_a_read_version_of_an_untouched_resource_changes_nothing(self):
+        interaction = pair([("write", "notes.md")], [("write", "src/b.py")], left={"read_versions": {"src/a.py": 1}})
+        self.assertEqual(interaction["classification"], INDEPENDENT)
+        self.assertEqual(interaction["sharedResources"], [])
+
+    def test_the_operation_resources_of_the_report_are_its_effects_only(self):
+        report = analyze([record("left", [("write", "notes.md")], read_versions={"src/a.py": 1}),
+                          record("right", [("write", "src/b.py")])])
+        self.assertEqual(report["operations"][0]["resources"], ["notes.md"])
+
+
+class NoEffectTests(unittest.TestCase):
+    def test_an_operation_with_no_effect_is_not_an_independent_candidate(self):
+        for other in ([("write", "src/a.py")], [("read", "src/a.py")], []):
+            interaction = pair([], other)
+            self.assertEqual(interaction["classification"], "unknown")
+            self.assertEqual(interaction["reasons"], [analysis_reasons.NO_EFFECTS])
+            self.assertEqual(interaction["constraints"], ["serialize-unless-stronger-evidence"])
+
+    def test_a_read_version_alone_is_not_an_effect(self):
+        interaction = pair([], [("write", "src/b.py")], left={"read_versions": {"src/a.py": 1}})
+        self.assertEqual(interaction["classification"], "unknown")
+        self.assertIn(analysis_reasons.NO_EFFECTS, interaction["reasons"])
+
+    def test_an_empty_git_observation_stays_an_observation(self):
+        value = {"analysisInputVersion": "0.1.0-alpha",
+                 "source": {"kind": analysis.GIT_SOURCE_KIND, "description": "Stable read-only Git snapshots"},
+                 "operations": [record("left", []), record("right", [("write", "git://" + "a" * 64 + "/a.txt")])]}
+        interaction, = analyze(value)["interactions"]
+        self.assertEqual(interaction["classification"], INDEPENDENT)
+
+
+class ReportTests(unittest.TestCase):
+    def test_the_report_names_the_path_rule_set_and_stays_valid(self):
+        schema = json.loads((ROOT / "schemas/0.1.0-alpha/analysis-report.schema.json").read_text(encoding="utf-8"))
+        report = analyze([record("left", [("write", "src")]), record("right", [("write", "src/a.py")]),
+                          record("third", [("write", "README.md")]), record("fourth", [("write", "readme.md")])])
+        Draft202012Validator(schema).validate(report)
+        self.assertEqual(analysis.RULE_SET, analysis_reasons.RULE_SET_PATHS)
+        self.assertEqual(report["analyzer"]["ruleSet"], analysis_reasons.RULE_SET_PATHS)
+        self.assertEqual({item["evidence"]["ruleSet"] for item in report["interactions"]},
+                         {analysis_reasons.RULE_SET_PATHS})
+        self.assertFalse(report["executionAuthorization"])
+        self.assertFalse(any("exact-string" in limit for limit in report["limits"]))
+
+    def test_every_reason_the_analyzer_writes_has_a_shadow_code(self):
+        seen = set()
+        for left, right, _, _ in CASES:
+            for kinds in (("write", "write"), ("read", "read"), ("emit", "write")):
+                for coverage in ("complete", "partial"):
+                    interaction = pair([(kinds[0], left)], [(kinds[1], right)], left={"coverage": coverage})
+                    seen.update(interaction["reasons"])
+        seen.update(pair([], [("write", "a")])["reasons"])
+        seen.update(pair([("write", "a")], [("write", "b")], left={"read_versions": {"c": 1}})["reasons"])
+        seen.update(pair([("write", "a")], [("write", "b")], right={"dependencies": ["left"]})["reasons"])
+        self.assertTrue(seen <= set(system_one_shadow.REASON_TABLE), seen - set(system_one_shadow.REASON_TABLE))
+        self.assertTrue(set(analysis_reasons.UNDECIDED_PATH.values()) <= seen)
+        self.assertTrue({analysis_reasons.OVERLAPPING_WRITE, analysis_reasons.PATHS_DISJOINT,
+                         analysis_reasons.PATHS_NO_WRITE_CONFLICT, analysis_reasons.NO_EFFECTS} <= seen)
+
+    def test_the_answer_does_not_depend_on_the_order_of_the_operations(self):
+        left, right = [("write", "src/*.py"), ("write", "README.md")], [("write", "readme.md"), ("read", "/etc/x")]
+        first = analyze([record("a", left), record("b", right)])
+        second = analyze([record("b", right), record("a", left)])
+        self.assertEqual(first, second)
+        swapped, = analyze([record("a", right), record("b", left)])["interactions"]
+        self.assertEqual(swapped["classification"], first["interactions"][0]["classification"])
+        self.assertEqual(swapped["reasons"], first["interactions"][0]["reasons"])
+
+
+class PairwiseRuleTests(unittest.TestCase):
+    """The indexed comparison gives what `footprint_overlap.compare` gives pair by pair."""
+
+    POOL = ("a", "a/b", "a/b/c", "A/b", "a/B/c", "./a", "a/", "b", "b/c", "ab", ".", "", "/a", "/a/b", "/",
+            "a/*.py", "a/../b", "a%2Fb", "a\\b", "a#x", "caf\u00e9", "cafe\u0301/x",
+            "repo://app/a", "repo://app/a/b", "repo://app/A", "repo://app", "repo://other/a", "repo://app/a*",
+            "git://x/a", "git://x/a/b", "git://x/A", "git://y/a", "git://x/a*", "git://x/a*/b",
+            "git-unsupported://x/a?operation=one", "file:///a", "file:///a/b",
+            "tool://search", "tool://search/web", "tool://fetch", "db://main", "service://mail")
+    KINDS = ("read", "write")
+
+    def brute(self, left, right):
+        shared, written, causes = set(), False, set()
+        for one, one_kinds in left.items():
+            for other, other_kinds in right.items():
+                decision, cause = footprint_overlap.compare(one, other)
+                write = bool((one_kinds | other_kinds) & analysis.WRITE_LIKE)
+                if decision == footprint_overlap.CONFLICT:
+                    shared.update((one, other))
+                    written = written or write
+                elif decision == footprint_overlap.UNKNOWN and write:
+                    causes.add(cause)
+        return sorted(shared), written, [cause for cause in footprint_overlap.UNKNOWN_CAUSES if cause in causes]
+
+    def test_random_footprints_agree_with_the_pairwise_rule(self):
+        generator = random.Random(20261224)
+        pool = [item for item in self.POOL if item]
+        for round_number in range(3000):
+            left = {generator.choice(pool): {generator.choice(self.KINDS)} for _ in range(generator.randint(0, 5))}
+            right = {generator.choice(pool): {generator.choice(self.KINDS)} for _ in range(generator.randint(0, 5))}
+            with self.subTest(round=round_number, left=left, right=right):
+                self.assertEqual(analysis.footprint_overlaps(left, right), self.brute(left, right))
+
+    def test_every_pair_of_the_pool_agrees_with_the_pairwise_rule(self):
+        pool = [item for item in self.POOL if item]
+        for one in pool:
+            for other in pool:
+                for kinds in (("read", "read"), ("write", "read"), ("read", "write")):
+                    left, right = {one: {kinds[0]}}, {other: {kinds[1]}}
+                    self.assertEqual(analysis.footprint_overlaps(left, right), self.brute(left, right), (one, other))
+
+    def test_two_large_footprints_are_compared_without_a_pair_by_pair_scan(self):
+        left = {f"src/pkg{index // 50}/module{index}.py": {"write"} for index in range(4000)}
+        right = {f"lib/pkg{index // 50}/module{index}.py": {"write"} for index in range(4000)}
+        right["src/pkg3"] = {"read"}
+        with mock.patch.object(analysis, "compare", wraps=footprint_overlap.compare) as compare:
+            shared, written, causes = analysis.footprint_overlaps(left, right)
+        self.assertEqual(len(shared), 51)
+        self.assertTrue(written)
+        self.assertEqual(causes, [])
+        self.assertLess(compare.call_count, 1000)
+
+
+if __name__ == "__main__":
+    unittest.main()

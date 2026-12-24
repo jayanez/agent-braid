@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The false-safe corpus counts zero on the analyzer and above zero on a mutant with the old rule."""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest import mock
+
+from agent_braid import analysis, analysis_reasons
+from scripts import run_false_safe_corpus as corpus_runner
+
+ROOT = Path(__file__).resolve().parents[1]
+CORPUS = ROOT / "examples/analysis/false-safe-corpus.json"
+CLASSES = {"independent-candidate", "ordered", "conflicting", "unknown"}
+
+
+def exact_strings_only(left: dict, right: dict) -> tuple[list[str], bool, list[str]]:
+    """The comparison of rule set exact-resource-footprints-v1: resources are shared only when equal."""
+    shared = sorted(set(left) & set(right))
+    return shared, any((left[resource] | right[resource]) & analysis.WRITE_LIKE for resource in shared), []
+
+
+def main(*arguments: str) -> tuple[int, dict]:
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        status = corpus_runner.main(list(arguments))
+    return status, json.loads(output.getvalue())
+
+
+class CorpusTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.corpus = json.loads(CORPUS.read_text(encoding="utf-8"))
+        cls.status, cls.output = main()
+
+    def test_the_corpus_is_well_formed_and_names_the_rule_set(self):
+        cases = self.corpus["cases"]
+        self.assertEqual(self.corpus["ruleSet"], analysis_reasons.RULE_SET_PATHS)
+        self.assertEqual(len({case["id"] for case in cases}), len(cases))
+        for case in cases:
+            self.assertIn(case["route"], corpus_runner.ROUTES, case["id"])
+            self.assertIn(case["expected"], CLASSES, case["id"])
+            self.assertTrue(case["family"], case["id"])
+        self.assertTrue(all(item["id"] and item["description"] for item in self.corpus["knownUnsound"]))
+
+    def test_it_holds_the_fifteen_scenarios_of_the_two_benchmarks_with_their_expected_class(self):
+        expected = {case["id"]: case["expected"] for case in self.corpus["cases"]}
+        for name in ("software-benchmark.json", "git-benchmark.json"):
+            for scenario in json.loads((ROOT / "examples/analysis" / name).read_text(encoding="utf-8"))["scenarios"]:
+                self.assertEqual(expected.get(scenario["id"]), scenario["expected"], scenario["id"])
+
+    def test_every_route_has_cases_that_must_not_be_independent_and_controls_that_must(self):
+        for route in ("aim", "git"):
+            classes = {case["expected"] for case in self.corpus["cases"] if case["route"] == route}
+            self.assertEqual(classes, CLASSES, route)
+        self.assertTrue(any(case["route"] == "units" for case in self.corpus["cases"]))
+
+    def test_the_analyzer_gives_no_false_independent_and_every_expected_class(self):
+        self.assertEqual(self.output["falseSafeCount"], 0, self.output["falseSafeIds"])
+        self.assertEqual(self.output["mismatchIds"], [])
+        self.assertEqual(self.output["falseSerializationCount"], 0)
+        self.assertEqual(self.output["classificationAgreement"], len(self.corpus["cases"]))
+        self.assertEqual(self.status, 0)
+
+    def test_the_output_names_the_corpus_bytes_the_rule_set_and_the_counts(self):
+        self.assertEqual(self.output["corpusSha256"], hashlib.sha256(CORPUS.read_bytes()).hexdigest())
+        self.assertEqual(self.output["ruleSet"], analysis.RULE_SET)
+        self.assertEqual(self.output["caseCount"], len(self.corpus["cases"]))
+        self.assertEqual(sum(self.output["caseCountByRoute"].values()), self.output["caseCount"])
+        self.assertEqual([item["id"] for item in self.output["results"]],
+                         [case["id"] for case in self.corpus["cases"]])
+        self.assertIn("commit", self.output)
+
+    def test_a_mutant_analyzer_with_the_old_rule_fails_the_run(self):
+        with mock.patch.object(analysis, "footprint_overlaps", exact_strings_only):
+            status, output = main()
+        self.assertEqual(status, 1)
+        self.assertGreater(output["falseSafeCount"], 0)
+        false_safe = set(output["falseSafeIds"])
+        # Every route that can answer independent shows the old rule's wrong answer.
+        self.assertIn("FS-AIM-001", false_safe)
+        self.assertIn("FS-AIM-011", false_safe)
+        self.assertIn("FS-GIT-001", false_safe)
+        self.assertIn("FS-GIT-003", false_safe)
+        self.assertEqual(output["caseCount"], len(self.corpus["cases"]))
+
+    def test_a_mutant_that_always_answers_independent_fails_the_run(self):
+        original = analysis._interaction
+
+        def always_independent(left, right, ancestors, *rest):
+            interaction = original(left, right, ancestors, *rest)
+            return {**interaction, "classification": "independent-candidate"}
+
+        with mock.patch.object(analysis, "_interaction", always_independent):
+            status, output = main()
+        self.assertEqual(status, 1)
+        wrong = {case["id"] for case in self.corpus["cases"] if case["expected"] != "independent-candidate"}
+        self.assertEqual(set(output["falseSafeIds"]), wrong)
+
+    def test_a_wrong_answer_that_is_not_independent_is_counted_apart(self):
+        changed = json.loads(CORPUS.read_text(encoding="utf-8"))
+        changed["cases"] = [dict(case, expected="independent-candidate") if case["id"] == "FS-AIM-001" else case
+                            for case in changed["cases"] if case["route"] == "aim"]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.json"
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            status, output = main(str(path))
+        self.assertEqual(status, 2)
+        self.assertEqual((output["falseSafeCount"], output["mismatchIds"]), (0, ["FS-AIM-001"]))
+        self.assertEqual(output["falseSerializationCount"], 1)
+
+    def test_a_case_that_cannot_run_is_a_mismatch_and_the_run_goes_on(self):
+        changed = json.loads(CORPUS.read_text(encoding="utf-8"))
+        changed["cases"] = [case for case in changed["cases"] if case["route"] == "aim"]
+        changed["cases"][0] = dict(changed["cases"][0], left={"effects": [["no-such-kind", "a"]], "coverage": "complete"})
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "corpus.json"
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            status, output = main(str(path))
+        self.assertEqual(status, 2)
+        self.assertEqual(output["mismatchIds"], [changed["cases"][0]["id"]])
+        self.assertEqual(output["results"][0]["actual"], "error")
+        self.assertEqual(output["caseCount"], len(changed["cases"]))
+
+    def test_an_inherited_git_environment_does_not_reach_the_git_cases(self):
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.dict("os.environ", {"GIT_DIR": directory, "GIT_WORK_TREE": directory,
+                                               "GIT_INDEX_FILE": str(Path(directory) / "index")}):
+            status, output = main()
+        self.assertEqual((status, output["mismatchIds"]), (0, []))
+        self.assertEqual(output["commit"], self.output["commit"])
+
+
+if __name__ == "__main__":
+    unittest.main()
