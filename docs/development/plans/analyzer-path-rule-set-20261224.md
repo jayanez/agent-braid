@@ -192,6 +192,7 @@ package of its first build, before the upload. That step has not run yet: it run
   command counts instead of stopping.
 - The units route of the MCP tool still refuses disjoint-looking units with its own string comparison
   (`tooling_mcp._units_disjoint`). `analysis.footprint_overlaps` is public so that layer can use the same rule.
+  Section 10 records the later change that does so.
 - `ARCHITECTURE.md` (line 11, "Exact-resource effects") and `docs/STATUS.md` (line 424, "Exact-resource conflicts")
   still describe the analyzer by its old rule. They are authority and status files with one writer each and are left to
   that writer. Section 9.5 lists the other texts that do.
@@ -383,3 +384,31 @@ None is edited by this change. Line numbers are those of this commit.
 - The reason sentences are not reworded (section 6).
 - The corpus has one moved-base case. A base that changed the files of a source and a textual conflict with the base tip
   stay with the unit tests of the Git track.
+
+## 10. The units kind through the MCP service (2026-12-24)
+
+A later change, on top of section 9. `tooling_mcp._units_disjoint` now decides with `analysis.footprint_overlaps`:
+units are refused and sent to `aim` only when the rule decides every pair disjoint. A path inside another is a conflict
+and a pair the rule leaves undecided stays `unknown`, both with status `ok`.
+
+The corpus gains a route, `units-tool`, which runs the units kind through `tooling_mcp.ToolingService` in two empty
+temporary roots, and six cases, FS-UNITS-101 to FS-UNITS-106. The refusal of disjoint units counts as `unknown`. KU-05
+now says that only the units kind of the service is run.
+
+| | |
+|---|---|
+| SHA-256 | `9d56257f72fe35d89ac79f8c51036e10dadb5d0ebb99a150ea5e5de4d86269a7` |
+| Cases | 102: 74 `aim`, 18 `git`, 4 `units`, 6 `units-tool`. 60 expect `unknown`, 26 `conflicting`, 14 `independent-candidate`, 2 `ordered` |
+
+The hash and the counts of section 5 are those of the 96 cases and stay as dated. Measured on 2026-12-24 on the 102
+cases:
+
+| Analyzer | `falseSafeCount` | Mismatches | Exit |
+|---|---|---|---|
+| This change | 0 | 0 | 0 |
+| This change with `_units_disjoint` replaced by the string comparison it had | 0 | 2 (FS-UNITS-101, FS-UNITS-103) | 2 |
+
+The mutant gives no false-safe answer because the units kind never answers `independent-candidate`: its wrong answer
+is a refusal where a conflict is due. The other rows of section 5 were not measured again on the 102 cases.
+`--installed` now needs `research.lab` beside `agent_braid`, as the plugin package has it; the build job has not run
+with this change.

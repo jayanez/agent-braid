@@ -63,6 +63,29 @@ class CorpusTests(unittest.TestCase):
             classes = {case["expected"] for case in self.corpus["cases"] if case["route"] == route}
             self.assertEqual(classes, CLASSES, route)
         self.assertTrue(any(case["route"] == "units" for case in self.corpus["cases"]))
+        # The units kind through the MCP service never answers independent: a conflict, a pair its
+        # path rule leaves undecided, and the disjoint control it refuses.
+        tool = {(case["family"], case["expected"]) for case in self.corpus["cases"] if case["route"] == "units-tool"}
+        self.assertEqual({expected for _, expected in tool}, {"conflicting", "unknown"})
+        self.assertLessEqual({"directory-contains-file", "path-left-undecided", "control-disjoint"},
+                             {family for family, _ in tool})
+
+    def test_the_units_tool_with_the_old_string_comparison_misses_its_conflicts(self):
+        """The mutant redirects a directory and a file inside it as if they were disjoint."""
+        from agent_braid import tooling_mcp
+
+        def exact_strings(records):
+            users = {}
+            for index, record in enumerate(records):
+                for effect in record["effects"]["declared"]:
+                    users.setdefault(effect["resource"], set()).add(index)
+            return len(records) > 1 and not any(len(indexes) > 1 for indexes in users.values())
+
+        with mock.patch.object(tooling_mcp, "_units_disjoint", exact_strings):
+            status, output = main()
+        self.assertEqual(status, 2)  # wrong answers, none of them independent
+        self.assertEqual(output["falseSafeCount"], 0)
+        self.assertEqual(output["mismatchIds"], ["FS-UNITS-101", "FS-UNITS-103"])
 
     def test_the_analyzer_gives_no_false_independent_and_every_expected_class(self):
         self.assertEqual(self.output["falseSafeCount"], 0, self.output["falseSafeIds"])
@@ -127,8 +150,10 @@ class CorpusTests(unittest.TestCase):
             status, output = main()
         self.assertEqual(status, 1)
         # Behind a moved base the Git adapter sets the class after the analyzer, so its cases stay right.
+        # So does the units tool when it refuses disjoint units: it never asks the analyzer.
         wrong = {case["id"] for case in self.corpus["cases"]
-                 if case["expected"] != "independent-candidate" and "movedBase" not in case}
+                 if case["expected"] != "independent-candidate" and "movedBase" not in case
+                 and (case["route"], case["family"]) != ("units-tool", "control-disjoint")}
         self.assertEqual(set(output["falseSafeIds"]), wrong)
 
     def test_a_wrong_answer_that_is_not_independent_is_counted_apart(self):
@@ -181,7 +206,9 @@ class InstalledPackageTests(unittest.TestCase):
 
     def copy(self, directory: str) -> Path:
         site = Path(directory) / "site"
-        shutil.copytree(ROOT / "agent_braid", site / "agent_braid", ignore=shutil.ignore_patterns("__pycache__"))
+        # The service of the units-tool cases imports research.lab, which the plugin package ships too.
+        for package in ("agent_braid", "research/lab"):
+            shutil.copytree(ROOT / package, site / package, ignore=shutil.ignore_patterns("__pycache__"))
         return site
 
     def test_the_package_on_the_import_path_is_the_one_that_runs(self):

@@ -31,6 +31,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLED = "--installed" in sys.argv[1:] and __name__ == "__main__"
@@ -38,11 +39,11 @@ if not INSTALLED:
     sys.path.insert(0, str(ROOT))
 
 import agent_braid
-from agent_braid import analysis, git_adapter, units
+from agent_braid import analysis, git_adapter, tooling_mcp, units
 
 
 CORPUS = ROOT / "examples/analysis/false-safe-corpus.json"
-ROUTES = ("aim", "units", "git")
+ROUTES = ("aim", "units", "units-tool", "git")
 INDEPENDENT = "independent-candidate"
 SCOPE = "0" * 32
 
@@ -94,12 +95,40 @@ def _run_aim(case: dict) -> dict:
                              "source": {"kind": case["sourceKind"], "description": "false-safe corpus"}})
 
 
-def _run_units(case: dict) -> dict:
+def _units_request(case: dict) -> dict:
     def unit(identifier: str, side: dict) -> dict:
         return {"id": identifier, "effects": [{"kind": kind, "resource": resource} for kind, resource in side["effects"]]}
-    request = {"unitsRequestVersion": units.UNITS_REQUEST_VERSION,
-               "units": [unit("left", case["left"]), unit("right", case["right"])]}
-    return units.analyze(request, SCOPE)["report"]
+    return {"unitsRequestVersion": units.UNITS_REQUEST_VERSION,
+            "units": [unit("left", case["left"]), unit("right", case["right"])]}
+
+
+def _run_units(case: dict) -> dict:
+    return units.analyze(_units_request(case), SCOPE)["report"]
+
+
+def _run_units_tool(case: dict) -> dict:
+    """The units kind of analyze-work as the MCP service answers it, in two empty temporary roots.
+
+    The service refuses units that its path rule decides disjoint and sends the caller to the aim
+    kind. That refusal says the pair can only be ``unknown`` here, so it counts as ``unknown``.
+    Any other refusal is an error of the case.
+    """
+    with tempfile.TemporaryDirectory() as directory:
+        source, results = Path(directory) / "source", Path(directory) / "results"
+        source.mkdir()
+        results.mkdir()
+        service = tooling_mcp.ToolingService(tooling_mcp.ToolingConfig(source, results))
+        envelope = service.invoke("analyze-work", {"kind": "units", "request": _units_request(case)},
+                                  threading.Event())
+    result = envelope["result"]
+    authorization = envelope["provenance"]["executionAuthorization"]
+    if envelope["status"] == "ok":
+        return {**result["report"], "executionAuthorization":
+                result["report"]["executionAuthorization"] or authorization}
+    if envelope["status"] == "refused" and isinstance(result, dict) and "constructedRequest" in result:
+        return {"interactions": [{"classification": "unknown", "reasons": [envelope["summary"]]}],
+                "executionAuthorization": authorization}
+    raise ValueError("the units tool refused the case")
 
 
 def _git(repo: Path, env: dict[str, str], *args: str, data: bytes | None = None) -> str:
@@ -156,7 +185,7 @@ def _run_git(case: dict) -> dict:
         return git_adapter.analyze_git_with_provenance(request, env=env, **options)[0]
 
 
-_RUNNERS = {"aim": _run_aim, "units": _run_units, "git": _run_git}
+_RUNNERS = {"aim": _run_aim, "units": _run_units, "units-tool": _run_units_tool, "git": _run_git}
 
 
 def _commit_id() -> str | None:
