@@ -595,3 +595,6 @@ work. Goal: REQ-029, the same experience in Claude Code, Codex and OpenCode.
 ## Delegation overview candidate
 - [ ] T087 (REQ-030 to REQ-036): Compare timeline-only and synchronized overview on the same replay. Record five-second comprehension, event selection, concurrency and unknown closure with the operator at T035.
 - [ ] T088 (REQ-030 to REQ-036): Verify the desktop and narrow layout, cursor reversal, source filters, overflow, unknown close and reduced motion on the release candidate.
+
+## Pending-attention inbox amendment
+Tasks T089 to T096 are kept in the [amendment of 2026-12-24](amendment-inbox-20261224.md#tasks), with their progress.
