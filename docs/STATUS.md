@@ -421,7 +421,7 @@ The [local telemetry identity reconciliation](../specs/047-local-technical-telem
 
 | Capability | Working surface | What the evidence covers |
 | --- | --- | --- |
-| **Inspect agent interactions** | AIM analyzer, effect graph and JSON/text reports | Exact-resource conflicts, dependency order and conservative `unknown` results. |
+| **Inspect agent interactions** | AIM analyzer, effect graph and JSON/text reports | Conflicts between equal or containing paths, dependency order and conservative `unknown` results. |
 | **Replay changes before execution** | Read-only Git adapter, replay verifier and advisory preparation waves | Every admissible order of **2–4 immutable commits**, under the declared tracked-tree observation. |
 | **Check structured exchanges** | `anchored-sequence-v1` producer and consumer | Context-dependent insert residuals, retained intermediate paths and bounded braid-relation controls. |
 | **Run an owned Git pipeline** | Verified policy plans, local grants, isolated preparation and serial publication | Fixed text patches, checked paths/modes/blobs, private results and process-interruption resume/abort. |

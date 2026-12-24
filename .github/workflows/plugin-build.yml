@@ -13,6 +13,8 @@ on:
       - "pyproject.toml"
       - "requirements-build.txt"
       - "requirements-native-plugin.txt"
+      - "scripts/run_false_safe_corpus.py"
+      - "examples/analysis/false-safe-corpus.json"
       - ".github/workflows/plugin-build.yml"
   push:
     branches: [develop]
@@ -27,6 +29,8 @@ on:
       - "pyproject.toml"
       - "requirements-build.txt"
       - "requirements-native-plugin.txt"
+      - "scripts/run_false_safe_corpus.py"
+      - "examples/analysis/false-safe-corpus.json"
       - ".github/workflows/plugin-build.yml"
   workflow_dispatch:
 
@@ -85,8 +89,27 @@ jobs:
         shell: bash
         run: HOME="$RUNNER_TEMP/plugin/first/home" "$RUNNER_TEMP/plugin/first/build/plugins/agent-braid/launch" plugin doctor
 
-      # The false-safe corpus (track T1, scripts/run_false_safe_corpus.py) goes here, against the first build and
-      # before the upload, so that a build that fails it is never uploaded.
+      # The false-safe corpus runs on the runtime and the agent_braid package of the first build, before the upload,
+      # so that a build that fails it is never uploaded. --installed keeps the checkout off the import path and
+      # stops when the package that was imported is the checkout's. One false "independent" answer fails the step.
+      - name: Run the false-safe corpus on the build
+        shell: bash
+        run: |
+          case "$(uname -s):$(uname -m)" in
+            Darwin:arm64) platform=macos-arm64 ;;
+            Linux:x86_64) platform=linux-x86_64 ;;
+            *) echo "no packaged runtime for this runner" >&2; exit 2 ;;
+          esac
+          python="$RUNNER_TEMP/plugin/first/build/plugins/agent-braid/runtime/$platform/bin/python3.12"
+          output="$RUNNER_TEMP/plugin/false-safe-corpus.json"
+          status=0
+          HOME="$RUNNER_TEMP/plugin/first/home" "$python" -I -B scripts/run_false_safe_corpus.py --installed > "$output" || status=$?
+          test -s "$output"
+          summary() { sed -n "s/^  \"$1\": \(.*\)$/\1/p" "$output" | sed 's/,$//'; }
+          test "$(summary analyzerSource)" = '"installed"'
+          echo "false-safe corpus on ${{ matrix.os }}: exit $status, cases $(summary caseCount), falseSafeCount $(summary falseSafeCount), mismatchCount $(summary mismatchCount), corpus $(summary corpusSha256)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$(summary falseSafeCount)" = 0
+          exit "$status"
 
       # A tar file keeps the executable bits, which an artifact upload drops.
       - name: Pack the build

@@ -11,18 +11,45 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agent_braid import analysis
+from agent_braid import analysis, analysis_reasons
 from agent_braid.tooling_mcp import ToolingConfig, ToolingService
 from scripts import spec069_record_alpha7 as recorder
 
 EVIDENCE = json.loads(recorder.OUTPUT.read_text())
 
 
+# alpha.7 wrote rule set exact-resource-footprints-v1. The recorded evidence holds only the hash of
+# each alpha.7 report, so a candidate report is first written back in that rule set's words: its
+# name, its evidence method, its three sentences and its first limit. Classifications, shared resources, constraints
+# and every other reason are compared as they are.
+ALPHA7_SENTENCES = {
+    analysis_reasons.OVERLAPPING_WRITE: "At least one exact shared resource has a write-like effect.",
+    analysis_reasons.PATHS_DISJOINT: "Complete exact-resource footprints are disjoint.",
+    analysis_reasons.PATHS_NO_WRITE_CONFLICT: "Complete exact-resource footprints have no write conflict.",
+}
+ALPHA7_LIMIT = "Resource identity is exact-string equality; aliases and semantic dependencies are not inferred."
+# Requests whose report differs from alpha.7 beyond those words under rule set
+# path-overlap-footprints-v2 (2026-12-24). Both pairs stay `ordered`; only `sharedResources` grows.
+CHANGED_BY_THE_PATH_RULE_SET = {
+    # A read version of the resource the other operation writes is now a shared resource.
+    "file:examples/workloads/ci-deployment-controller.json",
+    # README.md and README.md#text are one path: both spellings are now shared.
+    "file:examples/workloads/code-agent-repository.json",
+}
+
+
 def strip_label(report: dict) -> dict:
-    """The candidate report as alpha.7 would have produced it: no label, digest recomputed."""
+    """The candidate report as alpha.7 would have written it: no label, alpha.7 words, digest recomputed."""
     stripped = copy.deepcopy(report)
+    if stripped["analyzer"]["ruleSet"] == analysis_reasons.RULE_SET_PATHS:
+        stripped["analyzer"]["ruleSet"] = analysis_reasons.RULE_SET_EXACT
+        stripped["limits"][0] = ALPHA7_LIMIT
     for item in stripped["interactions"]:
         item.pop("completenessBasis", None)
+        if item["evidence"]["ruleSet"] == analysis_reasons.RULE_SET_PATHS:
+            item["evidence"]["ruleSet"] = analysis_reasons.RULE_SET_EXACT
+            item["evidence"]["method"] = analysis_reasons.EVIDENCE_METHODS[analysis_reasons.RULE_SET_EXACT]
+            item["reasons"] = [ALPHA7_SENTENCES.get(reason, reason) for reason in item["reasons"]]
     stripped["analysisId"] = analysis._digest({**stripped, "analysisId": None})
     return stripped
 
@@ -78,7 +105,18 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(EVIDENCE["baseline"]["plugin"], "0.1.0-alpha.7")
 
     def test_accepted_requests_keep_identical_reports_except_the_label(self):
-        self.assertEqual(self.problems(), [])
+        changed = sorted(f"{name}: report differs from alpha.7 beyond the label"
+                         for name in CHANGED_BY_THE_PATH_RULE_SET)
+        self.assertEqual(sorted(self.problems()), changed)
+
+    def test_the_reports_the_path_rule_set_changed_keep_their_classification(self):
+        for name in sorted(CHANGED_BY_THE_PATH_RULE_SET):
+            report = self.candidate(self.requests[name])["result"]["report"]
+            with self.subTest(name):
+                self.assertEqual(report["analyzer"]["ruleSet"], analysis_reasons.RULE_SET_PATHS)
+                self.assertEqual([item["classification"] for item in report["interactions"]], ["ordered"])
+                self.assertEqual(len(report["interactions"][0]["sharedResources"]),
+                                 {"ci-deployment-controller.json": 1, "code-agent-repository.json": 2}[name.rsplit("/", 1)[1]])
 
     def test_the_label_appears_exactly_for_declared_only_independent_candidates(self):
         labelled = unlabelled = 0
@@ -121,8 +159,8 @@ class ReplayTests(unittest.TestCase):
     def test_negative_control_changed_report_bytes_are_detected(self):
         original = analysis._interaction
 
-        def altered(left, right, ancestors):
-            item = original(left, right, ancestors)
+        def altered(left, right, ancestors, *rest):
+            item = original(left, right, ancestors, *rest)
             item["reasons"] = item["reasons"] + ["extra"]
             return item
 

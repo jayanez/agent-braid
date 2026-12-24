@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Count false "independent" answers on the frozen false-safe corpus.
+
+Every case of ``examples/analysis/false-safe-corpus.json`` is a pair of
+operations with a declared expected class. The script runs each case through
+the route it names, never stops at a mismatch, and prints one JSON object with
+the corpus SHA-256, the commit, the counts and the ids that failed.
+
+A case is false-safe when the answer is ``independent-candidate`` and the
+expected class is not. Exit status: 0 when every case has its expected class,
+1 when at least one case is false-safe, 2 when the only mismatches are of
+another kind. No agent, tool or model runs; Git cases use a temporary
+repository and a fixed environment.
+
+``--installed`` runs the corpus on the ``agent_braid`` package the interpreter
+already has, and not on the one beside this script: the checkout is kept off
+the import path, and the run stops with status 64 when the package that was
+imported is the checkout's all the same. The plugin build job uses it with the
+runtime of the build. The output says which one ran in ``analyzerSource``
+(``checkout`` or ``installed``); ``commit`` is always the commit of the
+checkout that holds the script and the corpus.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+INSTALLED = "--installed" in sys.argv[1:] and __name__ == "__main__"
+if not INSTALLED:
+    sys.path.insert(0, str(ROOT))
+
+import agent_braid
+from agent_braid import analysis, git_adapter, units
+
+
+CORPUS = ROOT / "examples/analysis/false-safe-corpus.json"
+ROUTES = ("aim", "units", "git")
+INDEPENDENT = "independent-candidate"
+SCOPE = "0" * 32
+
+
+def _git_env(home: Path) -> dict[str, str]:
+    """A fixed environment: no inherited GIT_* variable and no user or system configuration."""
+    return {
+        "PATH": os.environ.get("PATH", os.defpath), "HOME": str(home), "LC_ALL": "C",
+        "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Agent Braid Corpus", "GIT_AUTHOR_EMAIL": "corpus@example.invalid",
+        "GIT_COMMITTER_NAME": "Agent Braid Corpus", "GIT_COMMITTER_EMAIL": "corpus@example.invalid",
+        "GIT_AUTHOR_DATE": "2026-01-01T00:00:00+00:00", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00+00:00",
+    }
+
+
+def _aim(identifier: str, side: dict, dependencies=()) -> dict:
+    return {
+        "aimVersion": "0.2.0-draft",
+        "instanceId": identifier,
+        "attemptId": identifier + "-attempt-1",
+        "definition": {"id": "corpus-" + identifier, "digest": "sha256:" + ("1" if identifier == "left" else "2") * 64},
+        "inputDigest": "sha256:" + ("a" if identifier == "left" else "b") * 64,
+        "dependencies": list(dependencies),
+        "readVersions": dict(side.get("readVersions", {})),
+        "effects": {
+            "declared": [{"kind": kind, "resource": resource} for kind, resource in side["effects"]],
+            "inferred": [],
+            "observed": [],
+            "coverage": {"status": side["coverage"], "domain": "false-safe corpus", "method": "fixture declaration"},
+        },
+        "evidence": [{
+            "property": "independence", "method": "declared", "domain": "false-safe corpus", "assumptions": [],
+            "observationContract": "fixture-specific", "executionContract": "no execution; analysis only",
+            "assuranceClass": 0,
+        }],
+    }
+
+
+def _run_aim(case: dict) -> dict:
+    right = case["right"]
+    records = [
+        _aim("left", case["left"]),
+        _aim("right", right, ("left",) if right.get("dependsOnLeft") else ()),
+    ]
+    if "sourceKind" not in case:
+        return analysis.analyze(records)
+    # The request names its own source kind, as any caller of the aim route can.
+    return analysis.analyze({"analysisInputVersion": analysis.REPORT_VERSION, "operations": records,
+                             "source": {"kind": case["sourceKind"], "description": "false-safe corpus"}})
+
+
+def _run_units(case: dict) -> dict:
+    def unit(identifier: str, side: dict) -> dict:
+        return {"id": identifier, "effects": [{"kind": kind, "resource": resource} for kind, resource in side["effects"]]}
+    request = {"unitsRequestVersion": units.UNITS_REQUEST_VERSION,
+               "units": [unit("left", case["left"]), unit("right", case["right"])]}
+    return units.analyze(request, SCOPE)["report"]
+
+
+def _git(repo: Path, env: dict[str, str], *args: str, data: bytes | None = None) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, env=env,
+                          input=data).stdout.decode("utf-8").strip()
+
+
+def _commit(repo: Path, env: dict[str, str], parent: str | None, name: str, *, write: dict,
+            delete=(), binary=()) -> str:
+    """One commit made from blobs and an index file, so no path ever touches the file system."""
+    index = {**env, "GIT_INDEX_FILE": str(repo / ".git" / ("index-" + name))}
+    if parent:
+        _git(repo, index, "read-tree", parent)
+    contents = {**{path: text.encode("utf-8") for path, text in write.items()}, **{path: b"a\0b" for path in binary}}
+    for path, data in sorted(contents.items()):
+        blob = _git(repo, env, "hash-object", "-w", "--stdin", data=data)
+        _git(repo, index, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+    for path in delete:
+        _git(repo, index, "update-index", "--force-remove", "--", path)
+    tree = _git(repo, index, "write-tree")
+    return _git(repo, env, "commit-tree", tree, *(("-p", parent) if parent else ()), "-m", name)
+
+
+def _run_git(case: dict) -> dict:
+    with tempfile.TemporaryDirectory() as directory:
+        home, repo = Path(directory) / "home", Path(directory) / "repo"
+        home.mkdir()
+        repo.mkdir()
+        env = _git_env(home)
+        _git(repo, env, "init", "-q", "-b", "main")
+        # File names reach Git byte for byte on every platform.
+        _git(repo, env, "config", "core.precomposeunicode", "false")
+        _git(repo, env, "config", "core.quotepath", "false")
+        base = _commit(repo, env, None, "base", write=case["base"])
+        sources = {}
+        for name in ("left", "right"):
+            side = case[name]
+            sources[name] = _commit(repo, env, base, name, write=side.get("write", {}),
+                                    delete=side.get("delete", ()), binary=side.get("binary", ()))
+        # With ``movedBase`` the base revision is a later commit that neither source descends from.
+        moved = "movedBase" in case
+        tip = _commit(repo, env, base, "moved-base", write=case["movedBase"]["write"]) if moved else base
+        request = {
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": tip,
+            "operations": [
+                {"instanceId": name, "attemptId": name + "-1",
+                 "source": {"kind": "commit", "revision": sources[name]},
+                 "dependencies": ["left"] if case[name].get("dependsOnLeft") else [],
+                 "uncertainPaths": list(case[name].get("uncertainPaths", []))}
+                for name in ("left", "right")
+            ],
+        }
+        options = {"allow_moved_base": True} if moved else {}
+        return git_adapter.analyze_git_with_provenance(request, env=env, **options)[0]
+
+
+_RUNNERS = {"aim": _run_aim, "units": _run_units, "git": _run_git}
+
+
+def _commit_id() -> str | None:
+    """The checked-out commit, read with the fixed environment; None outside a Git checkout."""
+    with tempfile.TemporaryDirectory() as home:
+        try:
+            return _git(ROOT, _git_env(Path(home)), "rev-parse", "HEAD")
+        except (OSError, subprocess.CalledProcessError):
+            return None
+
+
+def run(path: Path = CORPUS) -> dict:
+    raw = path.read_bytes()
+    corpus = json.loads(raw)
+    cases = corpus["cases"]
+    identifiers = [case["id"] for case in cases]
+    if len(identifiers) != len(set(identifiers)):
+        raise ValueError("corpus case ids are not unique")
+    results = []
+    for case in cases:
+        result = {"id": case["id"], "route": case["route"], "family": case["family"], "expected": case["expected"]}
+        try:
+            report = _RUNNERS[case["route"]](case)
+            interaction, = report["interactions"]
+            result["actual"] = interaction["classification"]
+            result["reasons"] = interaction["reasons"]
+            if report["executionAuthorization"] is not False:
+                result["actual"] = "error"
+                result["error"] = "executionAuthorization is not false"
+        except Exception as exc:  # A case that cannot run is a mismatch, never a pass.
+            result["actual"] = "error"
+            result["error"] = type(exc).__name__
+        results.append(result)
+    false_safe = [item["id"] for item in results
+                  if item["actual"] == INDEPENDENT and item["expected"] != INDEPENDENT]
+    mismatches = [item["id"] for item in results if item["actual"] != item["expected"]]
+    return {
+        "corpusVersion": corpus["corpusVersion"],
+        "corpusSha256": hashlib.sha256(raw).hexdigest(),
+        "commit": _commit_id(),
+        "analyzerSource": "installed" if INSTALLED else "checkout",
+        "ruleSet": analysis.RULE_SET,
+        "caseCount": len(results),
+        "caseCountByRoute": {route: sum(item["route"] == route for item in results) for route in ROUTES},
+        "classificationAgreement": len(results) - len(mismatches),
+        "falseSafeCount": len(false_safe),
+        "falseSafeIds": false_safe,
+        "mismatchCount": len(mismatches),
+        "mismatchIds": mismatches,
+        "falseSerializationCount": sum(
+            item["expected"] == INDEPENDENT and item["actual"] != INDEPENDENT for item in results),
+        "knownUnsound": corpus["knownUnsound"],
+        "limits": corpus["limits"],
+        "results": results,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = [item for item in (sys.argv[1:] if argv is None else argv) if item != "--installed"]
+    if len(arguments) > 1:
+        print("usage: run_false_safe_corpus.py [--installed] [corpus.json]", file=sys.stderr)
+        return 64
+    if INSTALLED and Path(agent_braid.__file__).resolve().is_relative_to(ROOT):
+        print("--installed: the agent_braid package that was imported is the one of this checkout", file=sys.stderr)
+        return 64
+    output = run(Path(arguments[0]) if arguments else CORPUS)
+    print(json.dumps(output, indent=2, sort_keys=True))
+    if output["falseSafeCount"]:
+        return 1
+    return 2 if output["mismatchCount"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
