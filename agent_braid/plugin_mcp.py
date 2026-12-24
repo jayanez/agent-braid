@@ -274,6 +274,10 @@ class _Admission:
         self._running = 0
         self._alone = False
 
+    def locked(self):
+        """Whether a call holds a turn, as `threading.Lock.locked` answers."""
+        return self._running > 0
+
     @contextmanager
     def turn(self, *, alone, cancelled, room=lambda running: True):
         """Hold a turn. `room(running)` says whether the evidence of one more call fits beside `running` others."""
