@@ -15,7 +15,8 @@ decisions, acceptance or evidence by themselves.
 **To know (no answer needed).** Two defects were reproduced on the published alpha.9: it can call conflicting work independent, and
 it can read another repository if the host starts with `GIT_DIR` set. Your withdrawal rule is read as covering alpha.9. After the
 refutation, its release page will say that it is withdrawn, and why. `plugin-dist` stays on alpha.9, so the default
-installation still gives this build. Alpha.8 has the same code. See the [record](beta-decision-alpha9-20261224.md).
+installation still gives this build until alpha.10 is qualified. That follows your line about `plugin-dist`, and you can change
+it. Alpha.8 has the same code. See the [record](beta-decision-alpha9-20261224.md).
 
 **Only you can find out.** Please answer in private and not in this repository. The work does not wait for the answers.
 
