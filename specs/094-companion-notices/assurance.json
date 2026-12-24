@@ -13,7 +13,7 @@
     23,
     25
   ],
-  "assumptions": "The plugin cache layout, the delivery of PreToolUse additionalContext and background hooks behave on later host versions as the probe observed them on Claude Code 2.1.358 on macOS arm64. The overlap fix and the textualMerge field of the analysis tracks are merged before hook-check is built.",
+  "assumptions": "The plugin cache layout, the delivery of PreToolUse additionalContext and background hooks behave on later host versions as the probe observed them on Claude Code 2.1.358 on macOS arm64. The overlap fix and the textualMerge field of the analysis tracks are merged before the checks of T007 and T008 call the analyzer; the frame of hook-check (T004) does not call it.",
   "authority_snapshot": {
     "commit": null,
     "hashes": {
