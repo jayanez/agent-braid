@@ -10,8 +10,8 @@ cannot check by machine who wrote or merged it: one account authors and merges e
 
 - **Instruction:** SHA-256 `49dabea49874ec74c2a4ecf950ce328ce6edcc0e243250fbdd7c29e4f9abd558`, computed over the original
   file. The file is not in the repository, so a reader without it cannot check the hash.
-- **Text changes:** line breaks were added. One local path was replaced by `[local path removed]` (section 1). Nothing else inside a
-  quote was changed. Sections of the instruction that are not quoted are listed in section 8.
+- **Text changes:** line breaks were added. Two local paths were replaced by `[local path removed]` (sections 1 and 8).
+  Nothing else inside a quote was changed. The parts of the instruction that are not quoted are listed in section 9.
 - `executionAuthorization` stays false. This record publishes, activates, promotes, qualifies and withdraws nothing by
   itself.
 
@@ -274,10 +274,88 @@ Step 7 of "Orden obligatorio", and the section "Si te atascas".
 > `plugin-dist` a la última versión buena con un commit nuevo si se había movido, avísame y publica el negativo;
 > después corrige. Avísame también, sin detenerte, cuando el piloto esté publicado.
 
-## 8. What this record does not cover
+## 8. Objective, order of work and working rules
 
-- **Not quoted:** the objective, the other steps of "Orden obligatorio", the working rules and the closing section. They
-  organize the work and grant nothing beyond sections 1 to 7. The [plan](beta-plan-20261224.md) follows them.
+These passages are binding limits too. Step 4 of the order is in section 6 and step 7 is in section 7.
+
+> 1. **Piloto de empresa.** Una versión que mis compañeros puedan instalar y usar con Claude Code en sus repositorios:
+>    se instala con una orden, da una primera respuesta útil en menos de 10 minutos, avisa por sí sola de choques
+>    entre agentes y nunca llama independiente a un trabajo que choca.
+> 2. **Beta operativa.** Plugin y paquete Python en un mismo commit, probados en Claude Code, Codex y OpenCode, con la
+>    matriz de salida de alpha cumplida.
+> 3. **Producto de referencia.** El resto de capacidades, System One incluido, listas cuando su evidencia lo permita.
+>
+> Si dos trabajos compiten, gana el que esté antes en esta lista. Los compañeros reciben todas las capacidades que
+> funcionen; las que no tengan evidencia van apagadas y marcadas como experimentales. No prometas ninguna que no esté
+> probada.
+>
+> No canceles ni mandes a Deferred issues que se puedan completar. Crea las que hagan falta, con el problema
+> reproducido y su criterio de aceptación. Al final déjame una lista corta de las que no tengan vía.
+
+The other steps of "Orden obligatorio", and its closing paragraph:
+
+> El resto lo organizas tú.
+>
+> 1. **Base:** registro de mis decisiones, plan breve revisado por otro Fable, hitos «Piloto» y «Beta operativa»,
+>    credenciales comprobadas sin mostrarlas, sesiones en marcha. Conserva los prototipos de [local path removed] con
+>    un commit local en rama nueva, sin push.
+> 2. **T0** antes de tocar archivos congelados.
+> 3. **Los tres fallos que bloquean todo, con el test primero:**
+>    - trabajos que chocan dados por independientes cuando la ruta se escribe distinta o una contiene a la otra;
+>    - lectura de otro repositorio si hay un `GIT_DIR` heredado;
+>    - negativa sin motivo cuando la base ha avanzado. Al arreglarlo, si la base cambió esos mismos archivos la
+>      respuesta nunca es «independiente».
+
+> 5. **Kit del piloto,** listo para que yo lo use: guía de una página, guía de administrador, nota de datos y licencia
+>    para seguridad, protocolo con criterios de parada y mensaje de invitación en borrador. La nota de datos y de
+>    licencia AGPL-3.0 para seguridad y TI me la entregas antes, con el primer PR del paso 1 y sobre alpha.9, junto
+>    con los tres datos que solo yo puedo averiguar: sistemas operativos de mis compañeros y si sus managed settings
+>    limitan marketplaces o hooks de plugins. No esperes respuesta: supón macOS arm64 y Linux x86_64 con hooks
+>    posiblemente bloqueados, y haz que el piloto sea útil también sin el complementario. No esperes al piloto para
+>    seguir.
+> 6. **Matriz y candidato de la beta:** T7, resto de filas, dos builds idénticos, CodeQL y revisión de seguridad
+>    completa. Si cambia el paquete, hay candidato nuevo y se repite lo ligado a sus bytes.
+
+> 8. **Publicar la beta** si se cumple la decisión 14: instálala desde la publicación en un perfil limpio y
+>    compruébala en los tres hosts.
+> 9. **Después:** T9, pieza 4 de T8 y las demás issues que se puedan completar. T9 puede avanzar antes si no retrasa
+>    lo anterior; hasta la retirada de la decisión 2 su código va en módulos nuevos y no edita
+>    `agent_braid/system_one.py`, que SPEC-065 fija por bytes.
+
+> Relee la documentación oficial de Claude Code al implementar T8: cambia cada semana. No dependas de funciones
+> experimentales.
+
+The section "Reglas de trabajo":
+
+> - Solo commits nuevos: sin amend, rebase ni force-push de trabajo subido. Nunca `git stash`, `prune` ni `gc`. Sin
+>   auto-merge.
+> - Sin atribución a Claude ni a ninguna IA en commits, PR, issues, releases o comentarios. El registro de decisiones
+>   sí identifica al agente y su modelo: es evidencia, no autoría.
+> - No pidas, imprimas ni registres secretos. No publiques datos personales, rutas locales ni nombres de cuentas o de
+>   mi empresa.
+> - Un solo escritor por archivo y un worktree por track. Un único track edita `github-tracking.json`, STATUS y
+>   ROADMAP. Las llamadas al MCP de Agent Braid, de una en una hasta que T3 esté publicado e instalado.
+> - Antes de cada PR: tests afectados y las validaciones de AGENTS.md en un clon completo (`git clone --no-local`),
+>   con `python3.13`. El build del plugin exige Python 3.12, que aquí no está instalado: consigue uno en un entorno
+>   aislado (sirve el CPython 3.12 que descarga el propio builder).
+> - **Registro de avance** en `docs/development/plans/`, para que otra sesión pueda continuar. Actualízalo al cerrar
+>   cada PR con tarea, siguiente paso y contadores: sesiones por host, euros, cuota, subagentes, PR, condiciones del
+>   piloto cumplidas y filas AXM cumplidas. Si tres PR seguidos no acercan ninguna condición, reduce alcance.
+
+The section "Fin", without its last line ("Empieza por el paso 1."):
+
+> `develop` valida en un clon limpio, no quedan PR del plan abiertos y ocurre una de estas dos cosas: la beta está
+> publicada y comprobada en los tres hosts, o no hay beta porque se agotaron los dos ciclos o los topes, o falló una
+> condición. En ese caso entrega el mejor alpha que pase sus comprobaciones y la lista exacta de lo que falta. No
+> fuerces el veredicto.
+>
+> Informe final de una página: qué se publicó y cómo instalarlo, resultados negativos, decisiones de mayor impacto y
+> cómo deshacerlas, gasto y sesiones reales, y qué me toca hacer a mí.
+
+## 9. What this record does not cover
+
+- **Not quoted:** the title line, the descriptions of the three working notes and the state of `develop` in "Material de
+  partida", and the last line. They grant and limit nothing.
 - **Not decided by the owner here:** everything that the plan or its later records decide. Those carry the text "Decided by
   the tech lead agent under the owner's delegation of 2026-12-24", with the model and the evidence.
 - **Still only with the owner or founder:** SPEC-065 issuance, amendments of the constitution, G1 for `block` and `ask`,
