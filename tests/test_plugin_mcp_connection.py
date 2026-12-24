@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """One plugin connection: parallel calls, registry changes of other workspaces, damaged registries and replaced packages."""
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 import os
@@ -20,6 +21,7 @@ from agent_braid.plugin_registry import RegistryError, RegistryStale, apply, loa
 from tests import test_plugin_registry as registry_tests
 
 ROOT = Path(__file__).resolve().parents[1]
+BUSY = 'Plugin admission is busy: another call is running; send the same call again when it returns'
 SAMPLE = json.loads((ROOT / 'examples/analysis/file-edits.json').read_text())
 
 
@@ -146,11 +148,91 @@ class ParallelCallTests(ConnectionTestCase):
             refused = self.analyze(router, self.ids()[self.repo])
         self.assertGreaterEqual(time.monotonic() - started, 0.2)
         self.assertEqual((refused['status'], refused['result']), ('refused', {'code': 'admission-busy'}))
-        self.assertIn('send the same call again when it returns', refused['summary'])
+        self.assertEqual(refused['summary'], BUSY)
         self.assertEqual(self.analyze(router, self.ids()[self.repo])['status'], 'ok')
 
-    def test_the_wait_leaves_time_for_the_call_within_the_shortest_host_limit(self):
-        self.assertLessEqual(plugin_mcp.ADMISSION_WAIT_SECONDS, 30)  # Codex ends a tool call after 60 s by default
+    def test_calls_longer_than_the_wait_refuse_the_rest_which_succeed_when_sent_again(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service, release, results = router.services[identifier], threading.Event(), []
+        real = service.invoke
+
+        def slow(*args):
+            release.wait(10)
+            return real(*args)
+        with mock.patch.object(service, 'invoke', side_effect=slow), mock.patch.object(plugin_mcp, 'ADMISSION_WAIT_SECONDS', 0.3):
+            threads = [threading.Thread(target=lambda: results.append(self.analyze(router, identifier))) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            deadline = time.monotonic() + 5
+            while len(results) < 6 and time.monotonic() < deadline:
+                time.sleep(0.01)
+            refused = list(results)
+            release.set()
+            for thread in threads:
+                thread.join()
+        self.assertEqual([(r['result'], r['summary']) for r in refused], [({'code': 'admission-busy'}, BUSY)] * 6)
+        self.assertEqual([r['status'] for r in results[6:]], ['ok'] * 2)
+        self.assertEqual([self.analyze(router, identifier)['status'] for _ in refused], ['ok'] * 6)
+
+    def test_every_other_tool_runs_alone_through_the_router(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service = router.services[identifier]
+        for other in ('prepare', 'execute', 'recover', 'verify', 'analyze'):
+            for first, second in (('analyze-work', other), (other, 'analyze-work'), (other, other)):
+                with self.subTest(first=first, second=second):
+                    entered, inside, release = [], threading.Event(), threading.Event()
+
+                    def held(name, *args):
+                        entered.append(name)
+                        inside.set()
+                        release.wait(10)
+                        return {'status': 'ok'}
+                    with mock.patch.object(service, 'invoke', side_effect=held):
+                        threads = [threading.Thread(target=router.invoke, args=(name, {'workspaceId': identifier}, threading.Event()))
+                                   for name in (first, second)]
+                        threads[0].start()
+                        self.assertTrue(inside.wait(5))
+                        threads[1].start()
+                        deadline = time.monotonic() + 5
+                        while not router.admission._queue and len(entered) == 1 and time.monotonic() < deadline:
+                            time.sleep(0.005)  # until the second call waits (or wrongly entered)
+                        time.sleep(0.02)
+                        before_release = list(entered)
+                        release.set()
+                        for thread in threads:
+                            thread.join()
+                    self.assertEqual(before_release, [first])
+                    self.assertEqual(entered, [first, second])
+
+    def test_a_second_call_needs_room_for_its_evidence_and_that_of_the_running_one(self):
+        self.install()
+        router, eight = PluginRouter(self.home), 8 * 1024 * 1024
+        for count, size, admitted in ((1, eight, True), (1, eight + 1, False), (126, 0, True), (127, 0, False)):
+            with self.subTest(count=count, size=size), mock.patch.object(router, '_inventory', return_value=(count, size)), \
+                    mock.patch.object(plugin_mcp, 'ADMISSION_WAIT_SECONDS', 0):
+                def turn():
+                    return router.admission.turn(alone=False, cancelled=threading.Event(), room=router._room)
+                with turn():
+                    if admitted:
+                        with turn():
+                            pass
+                    else:
+                        with self.assertRaises(plugin_mcp._RouterRefusal) as refused, turn():
+                            pass
+                        self.assertEqual(refused.exception.code, 'admission-busy')
+
+    def test_a_full_inventory_is_named_at_once_beside_a_running_call(self):
+        self.install()
+        router = PluginRouter(self.home)
+        for full in ((128, 0), (1, 24 * 1024 * 1024 + 1)):
+            with self.subTest(full), self.busy(router), mock.patch.object(router, '_inventory', return_value=full), \
+                    mock.patch.object(plugin_mcp, 'ADMISSION_WAIT_SECONDS', 5):
+                started = time.monotonic()
+                refused = self.analyze(router, self.ids()[self.repo])
+                self.assertLess(time.monotonic() - started, 5)  # it does not wait for a turn that cannot help
+                self.assertEqual(refused['result'], {'code': 'inventory-full'})
 
     def test_a_cancelled_call_leaves_the_queue(self):
         self.install()
@@ -164,7 +246,8 @@ class ParallelCallTests(ConnectionTestCase):
             cancelled.set()
             waiting.join(5)
             self.assertFalse(waiting.is_alive())
-        self.assertEqual(results[0]['status'], 'refused')
+        self.assertEqual((results[0]['status'], results[0]['result']), ('refused', {'code': 'cancelled'}))
+        self.assertEqual(telemetry_audit.classify_call_failure(results[0]['summary']), 'router-refused')
         self.assertEqual(router._inventory(), (0, 0))
 
     def test_a_registration_removed_while_the_call_waits_is_refused(self):
@@ -320,7 +403,7 @@ class UnusableRegistryTests(ConnectionTestCase):
             (self.home / 'registry.json').chmod(0o600)
             status = router.status()
             self.assertIsNone(status['registryProblem'])
-            self.assertTrue(status['reconnectRequired'])
+            self.assertEqual((status['status'], status['reconnectRequired']), ('reconnect-required', True))
             self.assertEqual(self.analyze(router, identifier)['result'], {'code': RegistryStale.code})
 
     def test_a_registry_damaged_during_the_session_is_reported_and_serves_again_once_restored(self):
@@ -420,6 +503,27 @@ class ParallelStdioTests(unittest.IsolatedAsyncioTestCase):
             answers = await asyncio.gather(*(client.call_tool('analyze-work', arguments) for _ in range(8)))
         values = [answer.structured_content for answer in answers]
         self.assertEqual([v['status'] for v in values], ['ok'] * 8, [v['summary'] for v in values])
+
+    async def test_status_and_resources_answer_while_many_calls_wait(self):
+        from mcp import Client
+        self.install()
+        router = PluginRouter(self.home)
+        identifier = load(self.home)['workspaces'][0]['workspaceId']
+        arguments = {'workspaceId': identifier, 'kind': 'aim', 'request': SAMPLE}
+        asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(2))  # a small machine
+        async with Client(plugin_mcp.create_server(router)) as client:
+            with router.admission.turn(alone=True, cancelled=threading.Event()):
+                waiting = [asyncio.create_task(client.call_tool('analyze-work', arguments)) for _ in range(8)]
+                async with asyncio.timeout(10):
+                    while len(router.admission._queue) < 8:
+                        await asyncio.sleep(0.01)
+                    status = await client.call_tool('plugin-status', {})
+                    resource = await client.read_resource(f'agent-braid-plugin://{identifier}/capabilities')
+                self.assertFalse(any(task.done() for task in waiting))
+            answers = await asyncio.gather(*waiting)
+        self.assertEqual(status.structured_content['status'], 'ok')
+        self.assertTrue(resource.contents)
+        self.assertEqual([a.structured_content['status'] for a in answers], ['ok'] * 8)
 
     async def test_a_served_connection_answers_after_its_package_is_deleted(self):
         from mcp import Client

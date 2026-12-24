@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import copy
 from datetime import datetime, timedelta, timezone
@@ -28,14 +29,19 @@ from . import tooling_mcp as core
 
 SCHEMA = 'agent-braid-plugin/v0.2'
 
+BOOTSTRAP_TOOLS = ('plugin-status', 'workspaces')
 # Read-only analyses share the connection, two at a time; every other delegated tool runs alone. A service reserves
 # 8 MiB of its 32 MiB for each running call, so two still leave room for the evidence of earlier calls.
 SHARED_TOOLS = frozenset({'analyze-work'})
 MAX_SHARED_CALLS = 2
-# A call waits this long for its turn. Codex ends a tool call after 60 s by default (the shortest default of the
-# supported hosts), so the wait leaves half of that time to the call itself.
+# A call waits this long for its turn and is then refused, so parallel calls all answer only while the queue drains in
+# that time. Clients of the MCP TypeScript SDK end a request after 60 s unless the host sets another limit, so the wait
+# leaves half of that to the call; a call that then runs longer can still pass it. No host's own limit was observed.
 ADMISSION_WAIT_SECONDS = 30
 ADMISSION_POLL_SECONDS = 0.1  # how soon a waiting call notices its cancellation
+# Waiting calls hold a thread each. They have their own, so that plugin-status and resource reads always find one. A call
+# beyond this number starts its wait only when it gets a thread.
+MAX_CALL_THREADS = 32
 
 # SPEC-061 REQ-006 (amendment A2): the private local copy of each analyze-work report. One subdirectory per
 # report holds exactly `analysis.json`, the name the viewer's watcher reads.
@@ -285,15 +291,19 @@ class _Admission:
         with self._changed:
             self._queue.append(ticket)
             try:
-                while not (self._queue[0] is ticket and (not self._running or not (
-                        alone or self._alone or self._running >= MAX_SHARED_CALLS) and room(self._running))):
-                    if cancelled.is_set() or _monotonic() >= deadline:  # a cancelled call leaves the queue
+                while True:
+                    if cancelled.is_set():  # a cancelled call leaves the queue; its client gets no answer
+                        raise _RouterRefusal('Plugin call cancelled before its turn', code='cancelled')
+                    if not room(0):  # stored evidence only grows, so waiting for the running calls cannot help
+                        raise _RouterRefusal('Plugin evidence inventory is full: read the evidence you still need, then '
+                                             'reconnect the Agent Braid MCP server to continue', code='inventory-full')
+                    if self._queue[0] is ticket and (not self._running or not (
+                            alone or self._alone or self._running >= MAX_SHARED_CALLS) and room(self._running)):
+                        break
+                    if _monotonic() >= deadline:
                         raise _RouterRefusal('Plugin admission is busy: another call is running; send the same call again '
                                              'when it returns', code='admission-busy')
                     self._changed.wait(ADMISSION_POLL_SECONDS)
-                if not self._running and not room(0):
-                    raise _RouterRefusal('Plugin evidence inventory is full: read the evidence you still need, then '
-                                         'reconnect the Agent Braid MCP server to continue', code='inventory-full')
                 self._running += 1
                 self._alone = alone
             finally:
@@ -445,8 +455,10 @@ class PluginRouter:
         count, size = self._inventory()
         # version is the Python package; pluginVersion is the native plugin build (None outside a package).
         return {'schema': SCHEMA, 'version': __version__, 'pluginVersion': self.plugin_version,
+                # reconnect-required: the registry this connection could not use at its start is repaired.
                 'status': ('registry-unusable' if problem else 'migration-required' if current is None else
-                           'configured' if self.services else 'setup-required'),
+                           'configured' if self.services else 'reconnect-required' if self.start_problem else
+                           'setup-required'),
                 # A promotion or rollback recorded since this connection started also needs a reconnect, and so does
                 # a workspace whose directories came back. An unusable registry needs its repair first.
                 'reconnectRequired': (problem is None and (
@@ -539,7 +551,7 @@ class PluginRouter:
                 raise _RouterRefusal(str(exc), code=exc.code) from exc
             if not isinstance(args, dict):
                 raise _RouterRefusal('Tool arguments must be an object', code='arguments-invalid')
-            if name in {'plugin-status', 'workspaces'}:
+            if name in BOOTSTRAP_TOOLS:
                 if args:
                     raise _RouterRefusal('Bootstrap tools accept no arguments', code='arguments-invalid')
                 return {'schemaVersion': SCHEMA, 'workspaceId': None, 'operation': name,
@@ -596,7 +608,7 @@ def tool_listing(router, types):
             definition.output_schema['properties']['schemaVersion'] = {'const': SCHEMA}
             definition.output_schema['properties']['workspaceId'] = {'type': ['string', 'null']}
             definitions[definition.name] = definition
-    for name in ('plugin-status', 'workspaces'):
+    for name in BOOTSTRAP_TOOLS:
         definitions[name] = types.Tool(name=name, description='Read-only setup status, bundled CLI location and registered workspace IDs. No registration or grant effects.',
             inputSchema={'type': 'object', 'properties': {}, 'additionalProperties': False},
             annotations=types.ToolAnnotations(readOnlyHint=True, openWorldHint=False))
@@ -658,6 +670,7 @@ def create_server(router):
     import mcp.types as types
 
     overrides = _surface_overrides(getattr(router, 'plugin_root', None))
+    calls = ThreadPoolExecutor(MAX_CALL_THREADS, thread_name_prefix='plugin-call')
 
     async def list_tools(_ctx, _params):
         tools = tool_listing(router, types)
@@ -665,7 +678,8 @@ def create_server(router):
 
     async def call_tool(_ctx, params):
         event = threading.Event()
-        worker = asyncio.create_task(asyncio.to_thread(router.invoke, params.name, params.arguments or {}, event))
+        worker = asyncio.get_running_loop().run_in_executor(
+            None if params.name in BOOTSTRAP_TOOLS else calls, router.invoke, params.name, params.arguments or {}, event)
         try:
             async with asyncio.timeout(core.CALL_TIMEOUT_SECONDS):
                 result = await asyncio.shield(worker)

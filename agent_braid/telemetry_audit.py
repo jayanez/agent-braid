@@ -72,6 +72,7 @@ _ROUTER_SUMMARIES = frozenset({
     'This registered workspace is unavailable; read plugin-status, then repair or remove it with setup',
     'Plugin admission is busy; inspect existing work before retrying',
     'Plugin admission is busy: another call is running; send the same call again when it returns',
+    'Plugin call cancelled before its turn',
     'Plugin evidence inventory is full; inspect evidence before reconnecting',
     'Plugin evidence inventory is full: read the evidence you still need, then reconnect the Agent Braid MCP server to continue',
     'The workspace registry cannot be used; read plugin-status for the cause and the repair'})
