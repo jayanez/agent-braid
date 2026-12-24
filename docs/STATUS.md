@@ -19,10 +19,9 @@ Method: counts computed on 2026-11-26 at `develop` `02b19545` from `specs/`,
 
 | Item | Value | Source |
 | --- | --- | --- |
-| Specs | 86 (`specs/*/spec.md`; SPEC-087 to SPEC-089 added 2026-11-27, SPEC-090 and SPEC-091 added 2026-11-28), all assigned to a milestone | `specs/`, `github-tracking.json` (`specs`) |
-| Published milestones | 40: 32 closed, 8 open as of 2026-12-23 (HAR.3 and HAR.4 closed 2026-12-23; M4.5 reopened on 2026-11-27 for #425 and closed again on 2026-12-10; Host parity created 2026-11-27; HAR.1 closed 2026-12-15; the other per-milestone issue counts in the table below stay as of 2026-11-26, except the HAR.3, HAR.4 and Deferred rows of 2026-12-23) | GitHub milestones API |
+| Specs | 88 (`specs/*/spec.md`; SPEC-087 to SPEC-089 added 2026-11-27, SPEC-090 and SPEC-091 added 2026-11-28, SPEC-092 and SPEC-093 later), all assigned to a milestone | `specs/`, `github-tracking.json` (`specs`) |
+| Published milestones | 42: 32 closed, 10 open as of 2026-12-24 (PILOT and BETA created 2026-12-24; HAR.3 and HAR.4 closed 2026-12-23; M4.5 reopened on 2026-11-27 for #425 and closed again on 2026-12-10; Host parity created 2026-11-27; HAR.1 closed 2026-12-15; the other per-milestone issue counts in the table below stay as of 2026-11-26, except the HAR.3, HAR.4 and Deferred rows of 2026-12-23) | GitHub milestones API |
 | Unpublished milestone | 1 (M4.6 — Claude Code dynamic workflows; no remote record) | `github-tracking.json` (`unpublished_milestones`) |
-| Declared on 2026-12-24, not yet created on GitHub | 2 (PILOT — Team pilot; BETA — Operational beta); no spec assigned | `github-tracking.json` (`milestones`) |
 | Latest plugin release | `0.1.0-alpha.9`, tag `agent-braid--v0.1.0-alpha.9`, published 2026-11-16; rollback target `0.1.0-alpha.8`, which has the same defects. **[Withdrawn](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.9) for new installations on 2026-12-24**: it can call conflicting work independent ([record](development/plans/beta-decision-alpha9-20261224.md)); no fixed version is published yet | [release notes](tooling/RELEASE_NOTES_ALPHA9.md), `git ls-remote --tags` |
 | Python package version | `0.1.0a3` in the source tree, not published; last published `0.1.0a2` | `pyproject.toml` |
 

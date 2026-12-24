@@ -53,6 +53,20 @@ class ReportSchemaTests(unittest.TestCase):
         report["analyzer"]["ruleSet"] = "another-rule-set-v3"
         self.assertTrue(list(self.validator.iter_errors(report)))
 
+    def test_each_rule_set_has_its_evidence_method_and_no_other_is_accepted(self):
+        method = self.validator.schema["properties"]["interactions"]["items"]["properties"]["evidence"][
+            "properties"]["method"]
+        self.assertEqual(tuple(method["enum"]), tuple(analysis_reasons.EVIDENCE_METHODS.values()))
+        self.assertEqual(tuple(analysis_reasons.EVIDENCE_METHODS), analysis_reasons.RULE_SETS)
+        self.assertEqual(self.report["interactions"][0]["evidence"]["method"],
+                         analysis_reasons.EVIDENCE_METHODS[analysis_reasons.RULE_SET_EXACT])
+        report = deepcopy(self.report)
+        for item in report["interactions"]:
+            item["evidence"]["method"] = analysis_reasons.EVIDENCE_METHODS[analysis_reasons.RULE_SET_PATHS]
+        self.validator.validate(report)
+        report["interactions"][0]["evidence"]["method"] = "another-method"
+        self.assertTrue(list(self.validator.iter_errors(report)))
+
     def test_an_interaction_may_carry_a_textual_merge_result(self):
         for status in analysis_reasons.TEXTUAL_MERGE_STATUSES:
             report = deepcopy(self.report)
@@ -92,6 +106,10 @@ class ProvenanceSchemaTests(unittest.TestCase):
             lambda v: v["operations"][0].update(mergeBase="main"),
             lambda v: v["operations"][0].update(mergeBase=[COMMIT, COMMIT]),
             lambda v: v["operations"][0].update(baseTextualMerge={"status": "ok"}),
+            lambda v: v["operations"][0].update(baseTextualMerge={}),
+            lambda v: v["operations"][0].update(baseTextualMerge={"reason": "timeout"}),
+            lambda v: v.update(textualMerge=[{"left": "left", "right": "right", "status": "clean", "paths": ["a"]}]),
+            lambda v: v.update(textualMerge=[{"left": "left", "right": "right", "status": "clean", "extra": 1}]),
             lambda v: v["operations"][0].update(baseTextualMerge={"status": "clean", "output": "text"}),
             lambda v: v.update(textualMerge={"left": "left", "right": "right", "status": "clean"}),
             lambda v: v.update(textualMerge=[{"left": "left", "status": "clean"}]),

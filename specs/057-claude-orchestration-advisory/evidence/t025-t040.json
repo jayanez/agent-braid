@@ -8,7 +8,7 @@
       "command": ".venv-speckit/bin/python -m unittest tests.test_orchestration_governance -v",
       "exitCode": 0,
       "testsRun": 20,
-      "scope": "Six source rules (runtime or grant import, socket, MCP tool, direct process launch, host binary, compiler or planner) pass on the three deliverables and fail on a seeded violating snippet each, with exactly that rule; the four commands are named only by cli.py, ownership_cli.py and ownership.py and only the dispatcher and the implementation import the deliverables; every contract schema that names executionAuthorization pins it to the constant false, four loose seeded schemas fail, and contract examples, a pre-flight and a receipt emitted from fixtures authorize nothing; the plugin source holds no hook, mod, agent, monitor, channel or orchestration skill and tests/test_plugin_package.py keeps its no-component assertions; no deliverable is or defines a hook-profile compiler or orchestration planner and the HAR.3 cross-reference names T005, T006 and T011, what is reused and what is independent."
+      "scope": "Six source rules (runtime or grant import, socket, MCP tool, direct process launch, host binary, compiler or planner) pass on the three deliverables and fail on a seeded violating snippet each, with exactly that rule; the four commands are named only by cli.py, ownership_cli.py and ownership.py and only the dispatcher and the implementation import the deliverables; every contract schema that names executionAuthorization pins it to the constant false, four loose seeded schemas fail, and contract examples, a pre-flight and a receipt emitted from fixtures authorize nothing; the plugin source holds no hook, mod, agent, monitor, channel or orchestration skill and tests/test_plugin_package.py keeps its no-component assertions; no deliverable is or defines a hook-profile compiler or orchestration planner and the HAR.3 cross-reference names T005, T006 and T011, what is reused and what is independent. Refreshed 2026-12-24: the pinned importers of agent_braid/path_overlap.py gained agent_braid/footprint_overlap.py, which reuses the same rule; the three commands were re-run with Python 3.13 (20, 43 and 33 tests, exit 0) and the input hash updated; no earlier finding changed."
     },
     {
       "command": ".venv-speckit/bin/python -m unittest tests.test_orchestration_bounds -v",
@@ -27,7 +27,7 @@
     "agent_braid/ownership.py": "2fed2759ec5798385bcee8e0c7f09907325ef9e971d481247570dfe5f3423f41",
     "agent_braid/ownership_cli.py": "f577ff3c3e7eaf574144e6c78dad4bab3aa357b7edf5983ac457ed31ee24a23d",
     "agent_braid/path_overlap.py": "8345e726e7e35fd98213937cec6e65f60f93712d6755817a333ba38d15ef4342",
-    "tests/test_orchestration_governance.py": "5cc5fe83a85cbef41f06a39bd7348ea326519febf1f69dad304051ea743f94ca",
+    "tests/test_orchestration_governance.py": "67393a19b031679833e044038a0fe1cfaa40f895daf60d00771291bd842bb51d",
     "tests/test_orchestration_bounds.py": "e131726e5eb1a624137da743b11bd6c84b54da0c09ad7dc57e506cfec216fced",
     "specs/057-claude-orchestration-advisory/plan.md": "2a936be4a6c69a14081e70c9faa9b1669ca80b001e53ed0797e3c8fcf4d223db"
   },

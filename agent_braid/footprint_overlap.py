@@ -12,31 +12,38 @@ Public contract
     One of ``CONFLICT``, ``DISJOINT``, ``UNKNOWN``. Symmetric in its arguments.
 
 ``compare(left: str, right: str) -> tuple[str, str]``
-    The same decision with its cause, a token from ``CAUSES``.
+    The same decision with its cause, a token from ``CAUSES``. Symmetric in
+    its arguments too: when both resources are ambiguous, the cause is the one
+    that comes first in ``UNKNOWN_CAUSES``.
 
 ``CONFLICT = "conflict"``
     The two resources are the same path, or one contains the other (a file
     against a directory above it). Causes: ``equal``, ``contains``.
 
 ``DISJOINT = "disjoint"``
-    Neither path contains the other under every rule below. Cause: ``distinct``.
+    Neither path contains the other under the rules below. Cause: ``distinct``.
+    It is a statement about the two strings and the listed rules, not about a
+    file system: see Known limits.
 
 ``UNKNOWN = "unknown"``
     The strings do not settle it. A caller must never treat this as disjoint.
     Causes, in ``UNKNOWN_CAUSES``:
 
-    ``case-or-unicode``   the paths match only after case folding or Unicode
-                          normalization; they are one file on a case-insensitive
-                          or normalization-insensitive file system and two
-                          files on others
+    ``case-or-unicode``   the paths match only after the folding of rule 7
+                          (letter case, Unicode normalization and the
+                          characters some file systems ignore); they are one
+                          file on some file systems and two files on others
     ``scheme``            two different path schemes (plain, ``repo://``,
                           ``git://``, ``git-unsupported://``, ``file://``)
     ``authority``         two different scopes of a scheme in ``SCOPED_SCHEMES``
+                          (for ``file://``, two different hosts)
     ``absolute-path``     an absolute path against a relative one
     ``parent-segment``    a ``..`` segment
     ``glob``              one of ``* ? [ ] { }``
     ``percent-encoding``  a ``%``
     ``backslash``         a backslash
+    ``fragment``          a ``#`` in a plain path: a fragment mark or part of
+                          a file name
 
 Rules, in order
 ---------------
@@ -49,22 +56,56 @@ Rules, in order
    Aliases across other schemes are not inferred.
 4. ``git://`` paths are literal, as Git observed them: no fragment or query is
    cut and ``* ? [ ] { } % # \\`` and ``..`` are ordinary characters. Every
-   other resource follows the general rules: the text after the first ``#``
-   is dropped, and so is the text after the first ``?`` when the resource has
-   a scheme; then a ``..`` segment, a glob character, ``%`` or a backslash
-   makes the pair unknown.
+   other resource follows the general rules. With a scheme it is read as a
+   URI: the text from the first ``#`` or ``?`` is dropped. A plain path is
+   read as a file path, where ``#`` is a legal character: nothing is dropped,
+   and a ``#`` makes the pair unknown. Then a ``..`` segment, a glob
+   character, ``%`` or a backslash makes the pair unknown. When several of
+   these apply, to one resource or to both, the cause is the first of them in
+   ``UNKNOWN_CAUSES``.
 5. ``repo://``, ``git://`` and ``git-unsupported://`` scopes that differ are
    unknown: the strings do not show whether two scopes are the same checkout.
-   For any other scheme the authority is the first segment of the path.
+   A ``file://`` host that is empty or ``localhost`` is the local host, so
+   ``file:///a`` and ``file://localhost/a`` are one scope; two different hosts
+   are unknown. For any other scheme the authority is the first segment of
+   the path.
 6. Empty and ``.`` segments are dropped, so ``./a``, ``a/`` and ``a//b`` equal
    ``a`` and ``a/b``. A plain absolute path against a plain relative one is
    unknown.
-7. Segments are then compared exactly, and again after Unicode normalization
-   and case folding. Equal or containing under the exact comparison is a
-   conflict; only under the folded comparison is unknown. The root (no
-   segment left) contains every path of its scheme and scope.
+7. Segments are then compared exactly, and again after folding. Equal or
+   containing under the exact comparison is a conflict; only under the folded
+   comparison is unknown. The root (no segment left) contains every path of
+   its scheme and scope. Folding a segment, which also applies to ``git://``:
+
+   - applies compatibility normalization and both case mappings, upper case
+     then case folding, so that ``I``, ``i`` and dotless ``\u0131`` are one
+     letter, and so are ``A`` and full-width ``\uff21``;
+   - drops the text from the first ``:`` (an NTFS alternate stream);
+   - drops the code points HFS+ ignores (``\u200c``-``\u200f``,
+     ``\u202a``-``\u202e``, ``\u206a``-``\u206f``, ``\ufeff``);
+   - drops trailing dots and spaces, as NTFS does.
+
+   Two segments that fold to nothing are the same segment.
 
 Containment is the shared prefix rule of ``path_overlap.paths_overlap``.
+
+Known limits
+------------
+
+``DISJOINT`` means that none of the rules above joins the two strings. Two
+strings can still name one file through something the strings do not show, and
+this module does not detect it:
+
+- symbolic links, hard links, mount points, submodules and worktrees;
+- Windows short names (``GIT~1`` for ``.git``) and reserved device names;
+- a file system whose case or normalization tables differ from the Unicode
+  tables of the running Python (the folding was not checked on a real
+  case-insensitive volume);
+- ``git://`` against ``git-unsupported://`` paths of one scope: they are two
+  schemes here, so the pair is unknown with cause ``scheme``, never disjoint;
+- a ``?`` or ``#`` that is part of a name in a resource with a scheme other
+  than ``git``: the text after it is dropped, so the pair may be reported as
+  a conflict.
 """
 
 from __future__ import annotations
@@ -81,22 +122,26 @@ DECISIONS = (CONFLICT, DISJOINT, UNKNOWN)
 
 CONFLICT_CAUSES = ("equal", "contains")
 DISJOINT_CAUSES = ("distinct",)
+# The order is the precedence of the per-resource causes (from ``parent-segment`` on).
 UNKNOWN_CAUSES = ("case-or-unicode", "scheme", "authority", "absolute-path",
-                  "parent-segment", "glob", "percent-encoding", "backslash")
+                  "parent-segment", "glob", "percent-encoding", "backslash", "fragment")
 CAUSES = CONFLICT_CAUSES + DISJOINT_CAUSES + UNKNOWN_CAUSES
 
 LITERAL_SCHEMES = frozenset({"git"})
-SCOPED_SCHEMES = frozenset({"repo", "git", "git-unsupported"})
+SCOPED_SCHEMES = frozenset({"repo", "git", "git-unsupported", "file"})
 # ``None`` is a plain path with no scheme.
 PATH_SCHEMES = frozenset({None, "repo", "git", "git-unsupported", "file"})
 
 _SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*)://")
 _GLOB = frozenset("*?[]{}")
+# Code points HFS+ ignores in a name (the set Git's core.protectHFS checks).
+_IGNORED = dict.fromkeys([*range(0x200C, 0x2010), *range(0x202A, 0x202F), *range(0x206A, 0x2070), 0xFEFF])
 
 
 def _fold(segment: str) -> str:
-    """Canonical caseless form: equal for strings that differ by case or normalization only."""
-    return unicodedata.normalize("NFC", unicodedata.normalize("NFD", segment).casefold())
+    """One form for the segments that some file system reads as the same name (rule 7)."""
+    text = unicodedata.normalize("NFKC", unicodedata.normalize("NFKD", segment).upper().casefold())
+    return text.split(":", 1)[0].translate(_IGNORED).rstrip(". ")
 
 
 def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str | None]:
@@ -107,19 +152,23 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
     scope = None
     if scheme in SCOPED_SCHEMES:
         scope, _, rest = rest.partition("/")
+        if scheme == "file" and scope.lower() == "localhost":
+            scope = ""
     ambiguous = None
     if scheme not in LITERAL_SCHEMES:
-        rest = rest.split("#", 1)[0]
         if scheme is not None:
-            rest = rest.split("?", 1)[0]
-        if "\\" in rest:
-            ambiguous = "backslash"
-        elif "%" in rest:
-            ambiguous = "percent-encoding"
+            rest = re.split("[#?]", rest, maxsplit=1)[0]
+        # In the order of UNKNOWN_CAUSES.
+        if ".." in rest.split("/"):
+            ambiguous = "parent-segment"
         elif _GLOB & set(rest):
             ambiguous = "glob"
-        elif ".." in rest.split("/"):
-            ambiguous = "parent-segment"
+        elif "%" in rest:
+            ambiguous = "percent-encoding"
+        elif "\\" in rest:
+            ambiguous = "backslash"
+        elif "#" in rest:
+            ambiguous = "fragment"
     absolute = scheme is None and rest.startswith("/")
     segments = [segment for segment in rest.split("/") if segment not in ("", ".")]
     return scheme, scope, absolute, segments, ambiguous
@@ -140,8 +189,9 @@ def compare(left: str, right: str) -> tuple[str, str]:
         if left_scheme in PATH_SCHEMES and right_scheme in PATH_SCHEMES:
             return UNKNOWN, "scheme"
         return DISJOINT, "distinct"
-    if left_ambiguous or right_ambiguous:
-        return UNKNOWN, left_ambiguous or right_ambiguous
+    ambiguous = [cause for cause in (left_ambiguous, right_ambiguous) if cause]
+    if ambiguous:
+        return UNKNOWN, min(ambiguous, key=UNKNOWN_CAUSES.index)
     if left_scope != right_scope:
         return UNKNOWN, "authority"
     if left_absolute != right_absolute:

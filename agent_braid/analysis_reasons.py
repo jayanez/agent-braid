@@ -18,6 +18,12 @@ Rule sets
     Resources are compared with ``footprint_overlap.compare``. The report
     schema accepts both names.
 
+``EVIDENCE_METHODS`` maps each rule set to the ``evidence.method`` of its
+interactions: ``exact-resource-footprint`` and ``path-overlap-footprint``. The
+schema accepts both values and cannot tie them to a rule set, so the analyzer
+writes ``EVIDENCE_METHODS[rule_set]`` and one rule-set name in both
+``analyzer.ruleSet`` and every ``evidence.ruleSet`` of a report.
+
 Sentences of the analyzer (``analysis._interaction``)
 -----------------------------------------------------
 
@@ -33,7 +39,7 @@ Constant                        Reason code           Class of the pair
 ==============================  ====================  ======================
 
 ``UNDECIDED_PATH`` maps every cause in ``footprint_overlap.UNKNOWN_CAUSES`` to
-its sentence: ``case-or-unicode`` gives ``PATH_COLLISION`` and the other seven
+its sentence: ``case-or-unicode`` gives ``PATH_COLLISION`` and the other eight
 give their ``AMBIGUOUS_PATH`` sentence. The seven sentences of rule set
 ``exact-resource-footprints-v1`` stay in ``analysis.py`` and stay mapped.
 
@@ -91,6 +97,7 @@ from __future__ import annotations
 RULE_SET_EXACT = "exact-resource-footprints-v1"
 RULE_SET_PATHS = "path-overlap-footprints-v2"
 RULE_SETS = (RULE_SET_EXACT, RULE_SET_PATHS)
+EVIDENCE_METHODS = {RULE_SET_EXACT: "exact-resource-footprint", RULE_SET_PATHS: "path-overlap-footprint"}
 
 MERGE_CLEAN = "clean"
 MERGE_CONFLICT = "conflict"
@@ -101,7 +108,7 @@ OVERLAPPING_WRITE = "At least one overlapping resource path has a write-like eff
 PATHS_DISJOINT = "Complete path-aware footprints are disjoint."
 PATHS_NO_WRITE_CONFLICT = "Complete path-aware footprints have no write conflict."
 NO_EFFECTS = "At least one operation has no declared, inferred, or observed effect."
-PATH_COLLISION = "At least one pair of resource paths differs only by letter case or Unicode normalization."
+PATH_COLLISION = "At least one pair of resource paths differs only in ways that some file systems ignore, such as letter case."
 AMBIGUOUS_PATH = {
     "scheme": "At least one pair of resource paths mixes path schemes that cannot be compared.",
     "authority": "At least one pair of resource paths names two different repository scopes.",
@@ -110,6 +117,7 @@ AMBIGUOUS_PATH = {
     "glob": "At least one resource path has glob characters.",
     "percent-encoding": "At least one resource path has a percent escape.",
     "backslash": "At least one resource path has a backslash.",
+    "fragment": "At least one resource path has a number sign that may start a fragment.",
 }
 UNDECIDED_PATH = {"case-or-unicode": PATH_COLLISION, **AMBIGUOUS_PATH}
 

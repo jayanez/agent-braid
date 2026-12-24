@@ -65,7 +65,7 @@
             "additionalProperties": false,
             "required": ["method", "assuranceClass", "coverage", "ruleSet"],
             "properties": {
-              "method": {"const": "exact-resource-footprint"},
+              "method": {"enum": ["exact-resource-footprint", "path-overlap-footprint"]},
               "assuranceClass": {"type": "integer", "minimum": 0, "maximum": 1},
               "coverage": {"type": "array", "items": {"enum": ["complete", "partial", "unknown"]}, "uniqueItems": true},
               "ruleSet": {"enum": ["exact-resource-footprints-v1", "path-overlap-footprints-v2"]}

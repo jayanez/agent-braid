@@ -99,6 +99,13 @@ code below; a v0.1 line may hold only the first seven. A version that predates
 this amendment refuses a line with a later code, counts it as an invalid line
 and reads the rest of the store.
 
+The set was widened in place on purpose: `schemaVersion` stays `0.2`, so the
+version does not tell a line written before the amendment from one written
+after it. The consequence is for a store that two builds share. The earlier
+build does not read the lines that hold a later code, does not rewrite them,
+and shows the loss only in its count of invalid lines. Use one build per store,
+or read a shared store with the later build.
+
 The table is exact: each sentence is compared byte for byte and never stored.
 The sentences added on 2026-12-24 are the constants of
 `agent_braid/analysis_reasons.py`, copied literally into
@@ -119,7 +126,7 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 | `disjoint` | Complete path-aware footprints are disjoint. |
 | `shared-read-only` | Complete path-aware footprints have no write conflict. |
 | `no-effects` | At least one operation has no declared, inferred, or observed effect. |
-| `path-collision` | At least one pair of resource paths differs only by letter case or Unicode normalization. |
+| `path-collision` | At least one pair of resource paths differs only in ways that some file systems ignore, such as letter case. |
 | `ambiguous-path` | At least one pair of resource paths mixes path schemes that cannot be compared. |
 | `ambiguous-path` | At least one pair of resource paths names two different repository scopes. |
 | `ambiguous-path` | At least one pair of resource paths mixes an absolute path with a relative one. |
@@ -127,6 +134,7 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 | `ambiguous-path` | At least one resource path has glob characters. |
 | `ambiguous-path` | At least one resource path has a percent escape. |
 | `ambiguous-path` | At least one resource path has a backslash. |
+| `ambiguous-path` | At least one resource path has a number sign that may start a fragment. |
 | `base-drift` | The base changed paths that a source changes; rebase first. |
 | `base-textual-conflict` | Git reports a textual merge conflict between a source and the base tip. |
 | `textual-conflict` | Git reports a textual merge conflict between the two sources. |

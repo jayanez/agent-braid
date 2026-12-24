@@ -85,8 +85,8 @@
       "docs/theory/SCIENTIFIC_INTEGRATION.md": "3bdb0e13edf1e7666902c426df864cb51219d33e762f6bd87e8d2702bb1642eb",
       "docs/theory/STRUCTURED_EXCHANGE.md": "522fa1e4f2be6a0873c00ba2f503f475fa04833292a6684620ec01ef725bb710",
       "schemas/0.1.0-alpha/analysis-input.schema.json": "f5d291aa08fc5ad1cd31154da67cea3c6bfe7ef03a9fcf3c68abc4cb0a7ef3a5",
-      "schemas/0.1.0-alpha/analysis-report.schema.json": "dd02152d8ee1d006ce243e6f190dc6cf19d304c992e88fcc6969409854618db3",
-      "schemas/0.1.0-alpha/git-analysis-provenance.schema.json": "403b2e61ff7a7700c0db05df4ac3b11504e2c69e2bab9161b4a9ceb156b1316c",
+      "schemas/0.1.0-alpha/analysis-report.schema.json": "4d665606f04b601b318db0bf7ae3e21609b3a35124ef057618384b9a9d217e62",
+      "schemas/0.1.0-alpha/git-analysis-provenance.schema.json": "c07618fe3f340122b557393a5fa2b4327341bbf4966b7973a8ff6a397da745c4",
       "schemas/0.1.0-alpha/git-analysis-request.schema.json": "9d371421c61d261739ebe99944ba2dd1a973bf2a35a592fdf4c4a77b0f57498b",
       "schemas/0.1.0-alpha/git-integration-prototype-report.schema.json": "417e5ae3f27083dfa0592589bf229fa9db8bd66cd20a29d472d9c0a83509b22e",
       "schemas/0.1.0-alpha/git-integration-prototype-request.schema.json": "3dcde3972f3ab99939bec923416e5be57f9a6c0a2fc73a281830a20f6998222b",
@@ -185,7 +185,7 @@
           "when": "each search decides"
         }
       ],
-      "text": "Proposer failure is not keep-base (U1). When a `harness_search` search ends with 0 scored nodes in any round and at least 1 slot whose last `_obtain` outcome was `failed` (proposer exception at the transport limit), its decision MUST be `inconclusive` with reasons `[\"no-scored-candidate\"]`, the reason `harness_refinement.run_round` already gives for the same condition, and MUST NOT be `keep-base`. The result `counts` MUST carry `proposerFailed`, the number of slots whose last outcome was `failed`; those slots stay counted in `unfilled` too (`proposerFailed` ≤ `unfilled`). `harness_refinement.run_round` is unchanged."
+      "text": "Proposer failure is not keep-base (U1). When a `harness_search` search ends with 0 scored nodes in any round and at least 1 slot whose last `_obtain` outcome was `failed` (proposer exception at the transport limit), its decision MUST be `inconclusive` with reasons `[\"no-scored-candidate\"]`, the reason `harness_refinement.run_round` already gives for the same condition, and MUST NOT be `keep-base`. The result `counts` MUST carry `proposerFailed`, the number of slots whose last outcome was `failed`; those slots stay counted in `unfilled` too (`proposerFailed` \u2264 `unfilled`). `harness_refinement.run_round` is unchanged."
     },
     {
       "id": "REQ-003",
@@ -265,7 +265,7 @@
           "when": "checked"
         }
       ],
-      "text": "Hidden-Unicode detection (G2). `harness_integrity.hidden_unicode(text)` MUST report, for a text of at most 1 MiB in UTF-8, every code point of the contract's `zero-width`, `bidi-control` (U+202A–U+202E, U+2066–U+2069) and `tag` classes with its class and code-point index, and the contract's `advisory` code points (joiners and directional marks used by RTL scripts and emoji) as `advisory` findings that do not make the text unclean. With `return_text=True` it returns the scrubbed text: the input without the reported non-advisory code points. It MUST NOT write a file."
+      "text": "Hidden-Unicode detection (G2). `harness_integrity.hidden_unicode(text)` MUST report, for a text of at most 1 MiB in UTF-8, every code point of the contract's `zero-width`, `bidi-control` (U+202A\u2013U+202E, U+2066\u2013U+2069) and `tag` classes with its class and code-point index, and the contract's `advisory` code points (joiners and directional marks used by RTL scripts and emoji) as `advisory` findings that do not make the text unclean. With `return_text=True` it returns the scrubbed text: the input without the reported non-advisory code points. It MUST NOT write a file."
     },
     {
       "id": "REQ-008",
@@ -425,7 +425,7 @@
           "when": "the integration test and mutation controls run"
         }
       ],
-      "text": "Portfolio validation. Each of the 8 guards and lints MUST have a mutation control, an integration test MUST run U1–G8 together offline, and a capability report MUST state what is implemented, what is not qualified or activated, and the remaining gaps."
+      "text": "Portfolio validation. Each of the 8 guards and lints MUST have a mutation control, an integration test MUST run U1\u2013G8 together offline, and a capability report MUST state what is implemented, what is not qualified or activated, and the remaining gaps."
     }
   ],
   "scientific_limits": "Engineering, not a research protocol. Guards are checked against modeled events and synthetic corpora; no host was run and nothing shows that any guard improves agent outcomes or prevents a real attack. Upstream audits are design input from shallow clones, not reproductions.",
