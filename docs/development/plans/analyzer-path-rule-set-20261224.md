@@ -18,19 +18,22 @@ compares resources with `agent_braid/footprint_overlap.py`, whose docstring is t
 | One path inside the other | `src` and `src/auth.py` | `conflicting` |
 | Differ only by letter case, Unicode normalization or compatibility characters | `README.md` and `readme.md` | `unknown` |
 | Differ only by white space at the ends of a segment, by control or format characters, by final dots or by text after a colon | `src/a.py ` and `src/a.py`; `src/a.py:12` and `src/a.py` | `unknown` |
-| Differ only by `"`, `'` or a backtick at the ends of a segment | `"src/a.py"` and `src/a.py` | `unknown` |
+| Differ only by `"`, `'` or a backtick at the ends of a segment, alone or with `,`, `;` or `)` after the closing mark | `"src/a.py"` and `src/a.py`; `"src/a.py",` and `src/a.py` | `unknown` |
 | Match only when a character that normalization turns into `/`, `:` or dots is read that way, or when a segment that folds to nothing is dropped | `src/a.py` with U+FF0F, the full-width solidus, for its `/`, and `src/a.py`; `src/.../a.py` and `src/a.py` | `unknown` |
 | A glob, a `..` segment, a `%` escape, a backslash, or a `#` in a path with no scheme | `src/*.py` and `src/a.py`; `a.md#intro` and `a.md` | `unknown` |
 | Two path schemes, two repository scopes, absolute against relative | `repo://app/a.py` and `a.py` | `unknown` |
-| `file:` with no `//`, against any other path resource | `file:a.py` and `a.py`; `file:a.py` and `file:b.py` | `unknown` |
+| A resource of a scheme that is not a path scheme, with white space, a quotation mark or an invisible character before the scheme, against a resource of that scheme | `"s3://bucket/key"` and `s3://bucket/key` | `unknown` |
+| Two `file:` resources with no `//` that are one path, or one inside the other, under both readings (a file URI, a plain name with a colon) | `file:src` and `file:src/a.py`; `file:docs/` and `file:docs` | `conflicting` |
+| `file:` with no `//`, against any other path resource | `file:a.py` and `a.py`; `file:a.py` and `file:b.py`; `file:./a` and `file:a` | `unknown` |
 | Distinct paths | `src/a.py` and `src/b.py` | no effect on the pair |
 
 Spellings of one file that are **not** joined, and so can still be answered `independent-candidate`: any decoration of a
 path that the rule does not name, and whatever only the file system knows (symbolic and hard links, mount points, short
-names). Not read as decoration: a note after the path and a space (`a.py (lines 1-3)`); punctuation after it (`a.py,`,
-`a.py;`, `a.py)`); brackets or typographic quotation marks around it (`(a.py)`, `<a.py>`); a revision or version mark
-(`a.py@v2`, `a.py;1`); a variable or a home-directory mark (`$HOME/a.py`, `~/a.py`); a quotation mark or a backtick
-that is not at the end of a segment. The corpus lists them under `knownUnsound` (KU-07).
+names). Not read as decoration: a note after the path and a space (`a.py (lines 1-3)`); punctuation after it with no
+closing quotation mark before it (`a.py,`, `a.py;`, `a.py)`); brackets or typographic quotation marks around it
+(`(a.py)`, `<a.py>`); a revision or version mark (`a.py@v2`, `a.py;1`); a variable or a home-directory mark
+(`$HOME/a.py`, `~/a.py`); a quotation mark or a backtick that is not at the end of a segment; any other mark before a
+scheme that is not a path scheme (`(s3://b/k)`, `see s3://b/k`). The corpus lists them under `knownUnsound` (KU-07).
 
 - `sharedResources` lists every spelling that overlaps for certain. Undecided pairs are not listed.
 - Two reads never make a pair `conflicting` or `unknown`.
@@ -124,35 +127,45 @@ the same three pairs.
 | | |
 |---|---|
 | Corpus | `examples/analysis/false-safe-corpus.json` (`false-safe-v1`) |
-| SHA-256 | `3bfad9145260a045df99b8b38785777a58b57d5053822e554964ac25f923d371` |
+| SHA-256 | `d04f3416b4fe451d702f1847ccbdca1ac3f34f3e2ddec3bc78d4cf2638e71d28` |
 | Command | `python3 scripts/run_false_safe_corpus.py` |
-| Cases | 88: 67 `aim`, 17 `git`, 4 `units`. 51 expect `unknown`, 21 `conflicting`, 14 `independent-candidate`, 2 `ordered` |
-| Contents | The 15 scenarios of the two M1 benchmarks and 73 new pairs: overlapping, doubtful and control |
+| Cases | 96: 74 `aim`, 18 `git`, 4 `units`. 57 expect `unknown`, 23 `conflicting`, 14 `independent-candidate`, 2 `ordered` |
+| Contents | The 15 scenarios of the two M1 benchmarks and 81 new pairs: overlapping, doubtful and control |
 
 A case is false-safe when the answer is `independent-candidate` and the expected class is not. The command runs every
 case, prints the corpus hash, the commit, the counts and the failing ids, and exits 1 on a false-safe answer, 2 on any other
 mismatch and 0 otherwise.
 
-Measured on 2026-12-24 after the integration with `develop` (section 8), on the 88 cases:
+Measured on 2026-12-24 after the corrections of section 9, on the 96 cases:
 
 | Analyzer | `falseSafeCount` | Mismatches | Exit |
 |---|---|---|---|
 | This change | 0 | 0 | 0 |
-| The analyzer of `develop` at `1cd9aa98` (`exact-resource-footprints-v1`), with this corpus and command copied in | 59 | 61 | 1 |
-| This change with the comparison replaced by string equality (the mutant of `tests/test_false_safe_corpus.py`) | 56 | 58 | 1 |
+| The analyzer of `develop` at `9df91129` (`exact-resource-footprints-v1`; its analyzer files are those of `1cd9aa98`), with this corpus and command copied in | 67 | 69 | 1 |
+| This change with the comparison replaced by string equality | 63 | 65 | 1 |
+| This change before the corrections of section 9 (`53d3e5f1`), with this corpus and command copied in | 5 | 7 | 1 |
 
-The mutant keeps the read-version and no-effect rules of this change, which is why it fails three cases fewer than the
-analyzer of `develop`.
+The string-equality mutant keeps the read-version and no-effect rules of this change and the adapter rule for a moved
+base, which is why it fails four cases fewer than the analyzer of `develop`.
 
-The first measurement of 2026-12-24, on the corpus as it was then (77 cases: 59 `aim`, 14 `git`, 4 `units`; SHA-256
-`5326870547a81809ede6da2319f8c0daa2292402015fa1fcc1ac4584b81ba28b`), gave 0 and 0 for the change, 49 and 51 for the
-analyzer of `develop`, and 46 and 48 for the mutant. The eleven cases added since are FS-AIM-045 to FS-AIM-052 and
-FS-GIT-006, FS-GIT-007 and FS-GIT-104.
+Earlier measurements of 2026-12-24 stay as dated and are not comparable with the row above them, because the corpus grew:
+
+- on 77 cases (59 `aim`, 14 `git`, 4 `units`; SHA-256
+  `5326870547a81809ede6da2319f8c0daa2292402015fa1fcc1ac4584b81ba28b`): 0 and 0 for the change, 49 and 51 for the
+  analyzer of `develop`, 46 and 48 for the mutant;
+- on 88 cases (67 `aim`, 17 `git`, 4 `units`; SHA-256
+  `3bfad9145260a045df99b8b38785777a58b57d5053822e554964ac25f923d371`), after the integration with `develop`: 0 and 0
+  for the change, 59 and 61 for the analyzer of `develop` at `1cd9aa98`, 56 and 58 for the mutant. The eleven cases
+  added for it are FS-AIM-045 to FS-AIM-052 and FS-GIT-006, FS-GIT-007 and FS-GIT-104.
+
+The eight cases added for section 9 are FS-AIM-053 to FS-AIM-059 and FS-GIT-008.
 
 Five more mutants of `analysis.py` were run against the corpus of 77 cases on 2026-12-24, each in a copy of the source,
 and each made the command exit 1: the doubts of a read version dropped, an ambiguous resource ignored on the second
 operation, the prefix walk done in one direction only, the no-effect rule removed, and the no-effect exemption read from
 `source.kind`.
+
+Mutants of the corrected change, run against the 96 cases on 2026-12-24, are in section 9.4.
 
 Four mutants of the integration were run against the 88 cases on 2026-12-24, each as a patch of the loaded modules:
 
@@ -163,11 +176,11 @@ Four mutants of the integration were run against the 88 cases on 2026-12-24, eac
 | `file:` with no `//` is an ordinary `file` resource | 1 | 2 | FS-AIM-051 false-safe; FS-AIM-052 `conflicting` |
 | The Git adapter does not pass `observed=True` | 0 | 1 | FS-GIT-104, a false serialization |
 
-Zero on 88 cases says nothing about inputs outside them. The corpus lists what it does not cover under `knownUnsound`:
+Zero on 96 cases says nothing about inputs outside them. The corpus lists what it does not cover under `knownUnsound`:
 symbolic and hard links, undeclared semantic dependencies, an AIM record that claims complete coverage and omits a file,
 doubtful spellings answered `unknown` and not `conflicting`, the MCP tool layer above the analyzer functions, Git cases
-beyond commit sources on one base, every decoration of a path that the rule does not name (KU-07), and file
-names that hold `#` or `?`. Freezing the corpus by path and hash in the alpha exit matrix addendum (AXM-05)
+beyond commit sources and one case of a moved base (KU-06), every decoration of a path that the rule does not name
+(KU-07), and file names that hold `#` or `?`. Freezing the corpus by path and hash in the alpha exit matrix addendum (AXM-05)
 is a separate step and is not done by this note.
 
 The plugin build job (`.github/workflows/plugin-build.yml`) runs the command with `--installed` on the runtime and the
@@ -181,7 +194,7 @@ package of its first build, before the upload. That step has not run yet: it run
   (`tooling_mcp._units_disjoint`). `analysis.footprint_overlaps` is public so that layer can use the same rule.
 - `ARCHITECTURE.md` (line 11, "Exact-resource effects") and `docs/STATUS.md` (line 424, "Exact-resource conflicts")
   still describe the analyzer by its old rule. They are authority and status files with one writer each and are left to
-  that writer.
+  that writer. Section 9.5 lists the other texts that do.
 - The System One stage manifest and advisor still name the analyzer `exact-resource-footprints-v1`. Those files are pinned
   by SPEC-065 and are not edited.
 - The SPEC-079 freeze check runs in the pinned build since `develop` commit `372ec820` of 2026-12-24, which this branch
@@ -189,11 +202,16 @@ package of its first build, before the upload. That step has not run yet: it run
   pass on this change (run on 2026-12-24).
 - A resource written as `word:rest` (`tool:search`) is a plain path whose first segment folds to `word`. Two of them
   with a write are `unknown`, never `independent-candidate`. `file:rest` with no `//` is `unknown` against every other
-  path resource as well (section 8), so a producer that names files `file:a` and `file:b` gets `unknown` for the pair.
+  path resource as well (section 8), so a producer that names files `file:a` and `file:b` gets `unknown` for the pair;
+  two of them that both readings join conflict (section 9).
+- The sentence of a plain path that shows a scheme behind a mark, against a resource of that scheme, is the one of two
+  path schemes ("mixes path schemes that cannot be compared"), although that scheme is not a path scheme. The wording
+  is narrower than the rule, for the same reason as the next item.
 - The sentence of a pair joined by white space or quotation marks is the one of letter case ("differs only in ways that
   some file systems ignore"). No file system ignores a quotation mark: the wording is narrower than the rule, and a new
   sentence would need a new entry in the closed table of the shadow observer.
-- The moved-base and worktree behaviour of the Git adapter is covered by unit tests, not by the corpus (KU-06).
+- The moved-base behaviour of the Git adapter is covered by unit tests and by one corpus case (FS-GIT-008); its
+  worktree behaviour by unit tests only (KU-06).
 - The index of a footprint grows with the length of its resources (about 1.2 MB to compare two resources of 10,000 segments
   each, measured). The analyzer sets no limit on the length of a resource; the MCP tool bounds the whole request.
 
@@ -232,18 +250,22 @@ of the 377,294, it answers `unknown` where the module of this track said `disjoi
 and no `//`). It answers `conflict` where this track said `unknown` or `disjoint` on 271: `develop` cuts a query or a
 fragment before it reads the scope.
 
+Those counts did not say that on part of the 5,280 and 337 pairs both parents had answered `conflict` (`file:src`
+against `file:src/a.py`), so the merge was weaker there than either parent: two writes went from `conflicting` to
+`unknown`. The independent review found it. Section 9 corrects it and measures again.
+
 ### 8.2 Decisions
 
 | Decision | Why | Undo |
 |---|---|---|
-| `file:` with no `//` is `unknown` (cause `scheme`) against every other path resource; only the identical string conflicts | `develop` read `file:a.py` as a plain name with a colon and this track as a file URI. Each reading joined pairs the other called disjoint (`file:a.py` and `file:b.py`; `file:a.py` and `a.py`), and the URI reading compared a relative `file:src/a.py` with an absolute `file:///x/src/a.py` as two paths. No reading is safe alone | In `footprint_overlap._parse`, drop `"scheme"` from the `file:` branch; the URI reading of this track returns |
+| `file:` with no `//` is `unknown` (cause `scheme`) against every other path resource; only the identical string conflicts. Corrected in section 9: two such resources that both readings join conflict | `develop` read `file:a.py` as a plain name with a colon and this track as a file URI. Each reading joined pairs the other called disjoint (`file:a.py` and `file:b.py`; `file:a.py` and `a.py`), and the URI reading compared a relative `file:src/a.py` with an absolute `file:///x/src/a.py` as two paths. No reading is safe alone | In `footprint_overlap._parse`, drop `"scheme"` from the `file:` branch; the URI reading of this track returns |
 | `"`, `'` and a backtick at the ends of a segment are folded away, so the quoted path is `unknown` against the plain one | A writer that quotes a path leaves the marks; folding is exact about which pairs it joins and costs one strip | Empty `footprint_overlap._QUOTES` and take the marks out of `_TRAILING` |
 | Other decorations are not read (KU-07) | Each is a legal part of a name and none can be stripped without joining distinct files | None needed |
 | The Git adapter passes `observed=True`: a source with an empty diff that descends from the base is a fact, and its pairs can be `independent-candidate` | The adapter observed the whole of it; before, every such source was `unknown` | Remove the keyword in `git_adapter.analyze_git_with_provenance` |
 | Behind a moved base, a source with no change of its own gives `NO_EFFECTS` and is never `independent-candidate` | The empty diff is against an older commit and says nothing of the base tip; the safe answer costs a serialization | Remove the three lines after the `BASE_DRIFT` check in `git_adapter._record` |
 | An unavailable merge of the pair leaves the class of an empty source to the paths, as for any source; an unavailable merge with the base tip keeps it `unknown` | The first merge is extra evidence, the second is part of the observation | Not a change: the rule of the Git track, now tested for an empty source |
-| Every reason sentence is a constant of `analysis_reasons`; `evidence_disagreements` names a report whose rule set and method disagree | The shadow observer skips a whole episode for one sentence it does not hold; the schema cannot tie the two fields | Revert the commit; no report changes a byte |
-| The report schema is not changed to tie `evidence.method` to `ruleSet` | Its bytes are an input hash of ten `assurance.json` files of other tracks | Add the `if`/`then` to the schema and refresh those records |
+| Every reason sentence is a constant of `analysis_reasons`; `evidence_disagreements` names a report whose rule set and method disagree | The shadow observer skips a whole episode for one sentence it does not hold; the schema cannot tie the two fields. `evidence_disagreements` is a helper that only tests call: nothing refuses such a report at run time. The agreement holds by construction (`EVIDENCE_METHODS[RULE_SET]`) and by tests | Revert the commit; no report changes a byte |
+| The report schema is not changed to tie `evidence.method` to `ruleSet` | Its bytes are an input hash of 25 `specs/*/assurance.json` files (an earlier text of this row said ten; counted again on 2026-12-24) | Add the `if`/`then` to the schema and refresh those records |
 | `run_false_safe_corpus.py --installed` and a step of the plugin build job that uses it | The corpus must run on the package that is uploaded, not on the checkout | Remove the step and the option |
 
 ### 8.3 Stored pairs whose class changes
@@ -275,3 +297,89 @@ the same classes as before: `spikes/results.json` regenerates byte for byte.
 Checked and not regenerated, because they did not change: the two SPEC-069 inventories (`--check` reports both
 current), the SPEC-060 envelopes, the viewer artifact and `specs/023-recorded-trace-adapters/spikes/results.json` (their
 tests compare them with a fresh run).
+
+## 9. Corrections after the independent review of 2026-12-24
+
+An independent model agent reviewed the integration at `53d3e5f1` and asked for changes. This section is the record of
+them. Decided by the model agent of the track under the owner's delegation of 2026-12-24; each item is reversible and
+says how. The review of these corrections belongs to the pull request and is not claimed here.
+
+### 9.1 What changed
+
+| Change | Why | Undo |
+|---|---|---|
+| Two `file:` resources with no `//` conflict when the text after `file:` has no per-resource cause of its own and the whole strings, split on `/` with empty and `.` segments dropped, are equal or one starts the other | That is a conflict under the file URI reading and under the plain-name reading, and both parent modules answered `conflict`; section 8 had made it `unknown`. `file:./a` against `file:a`, `FILE:a` against `file:a`, `file:/a` against `file:a` and `file:` against `file:a` stay `unknown`: one reading joins them and the other does not | Remove the `_literal` branch of `footprint_overlap.compare` and the `literal` entries of `analysis._index` |
+| `,`, `;` and `)` after a closing `"`, `'` or backtick are folded away with the mark | `"src/a.py",` (an item of a JSON list, a quotation in a sentence) against `src/a.py`, both written with complete coverage, was `independent-candidate`, although KU-07 said the marks were covered. The new fold is a function of the old one, so it joins every pair the old fold joined | Make `footprint_overlap._closed` return its argument |
+| A plain path that shows a scheme outside the path schemes behind white space, a quotation mark or a control or format character is `unknown` (cause `scheme`) against every resource of that scheme | `"s3://b/k"`, ` s3://b/k` and U+200B before `s3://b/k` were disjoint from `s3://b/k` in both parents, so the protections named in KU-04 did not reach resources with such a scheme | Make `footprint_overlap._veiled` return `None` |
+| The two example outputs of `README.md` carry the ids the commands print, and `tests/test_readme_examples.py` compares both blocks with the commands | The ids were older than the evidence-method change and no test compared them | Revert the commit |
+| A git case of the corpus can name a `movedBase` commit; FS-GIT-008 is a source with no change behind a moved base, expected `unknown` | The rule of section 8.2 was covered by unit tests only: a build that lost it passed the corpus | Remove the case and the `movedBase` lines of `scripts/run_false_safe_corpus.py` |
+| The Git adapter text says that a commit source equal to the base is an observed fact without `allow_moved_base` and `SOURCE_MERGED`, so `unknown`, with it; a clean worktree on the base is a fact in both modes | The same empty source gets two answers by option. Checked by running both; the answer with the option is the more conservative one, so the code is not changed | Remove the paragraph |
+
+No pair is answered less safely than at `53d3e5f1`: the first row turns `unknown` into `conflict`, the other two turn
+`disjoint` into `unknown`.
+
+### 9.2 Differential, measured on 2026-12-24
+
+Seed 20261225, 385,293 evaluated pairs: random resources of every scheme, `s3://` and `tool://` among them, with near
+copies that add or drop a mark, a `/segment` or closing punctuation. Scripts kept outside the repository; the lasting
+checks are `tests/test_footprint_overlap.py` and `tests/test_analysis_paths.py`, whose pools hold the new spellings.
+
+| Against | `disjoint` here where it says `conflict` or `unknown` | `unknown` here where it says `conflict` | `unknown` here where it says `disjoint` | `conflict` here where it says `unknown` | `conflict` here where it says `disjoint` |
+|---|---|---|---|---|---|
+| The module of `develop` at `9df91129` | 0 | 233 | 42,896 | 0 | 0 |
+| The module of this track before the integration (`2dba0eaa`) | 0 | 5,286 | 26,623 | 149 | 2 |
+| This change before the corrections (`53d3e5f1`) | 0 | 0 | 4,624 | 454 | 0 |
+
+- Pairs that both parents call `conflict` and this change does not: 0. The `unknown` where one parent says `conflict`
+  (233 and 5,286) are pairs the other parent does not call a conflict.
+- Asymmetric answers of `overlap` or `compare`: 0.
+- `analysis.footprint_overlaps` and `analyze()` against a pair-by-pair scan with `compare`, seed 4243: 60,000 inputs of
+  two operations with one to four effects each and read versions on some, 285,808 resource pairs, 0 disagreements of
+  shared list, written flag, causes or class.
+
+### 9.3 Stored pairs
+
+Measured again with the method of section 8.3: 548 inputs that every analyzer accepts, 2,658 pairs. No pair changes
+class or shared list against `53d3e5f1`. Against `develop` the same 2 pairs change, and against `2dba0eaa` the same 1.
+So no derived file is regenerated for these corrections.
+
+### 9.4 Mutants on the 96 cases
+
+Each in a copy of the source with one edit, run with the command of the corpus on 2026-12-24:
+
+| Mutant | `falseSafeCount` | Mismatches | Exit | Ids |
+|---|---|---|---|---|
+| Two `file:` resources never conflict in the index (the rule before 9.1) | 0 | 2 | 2 | FS-AIM-053, FS-AIM-054 `unknown` |
+| `file:` with no `//` is an ordinary `file` resource | 1 | 2 | 1 | FS-AIM-051 false-safe; FS-AIM-052 `conflicting` |
+| Closing punctuation after a mark is not folded | 2 | 2 | 1 | FS-AIM-055, FS-AIM-056 |
+| Quotation marks are not folded | 5 | 5 | 1 | FS-AIM-049, FS-AIM-050, FS-AIM-055 to FS-AIM-057 |
+| A mark before a scheme is not read by the index | 3 | 3 | 1 | FS-AIM-057 to FS-AIM-059 |
+| The index stores unfolded paths | 27 | 27 | 1 | letter case, normalization, white space and quotation cases of both routes |
+| The prefix walk goes in one direction | 11 | 14 | 1 | containment cases; FS-AIM-053 and two units cases among the other mismatches |
+| No `NO_EFFECTS` behind a moved base | 1 | 1 | 1 | FS-GIT-008 |
+| The Git adapter does not pass `observed=True` | 0 | 1 | 2 | FS-GIT-104, a false serialization |
+
+### 9.5 Texts that still describe the analyzer by its old rule
+
+None is edited by this change. Line numbers are those of this commit.
+
+| Text | Why it is left |
+|---|---|
+| `ARCHITECTURE.md` line 11, "Exact-resource effects, dependencies and conservative unknowns" | Authority file with one writer |
+| `docs/STATUS.md` line 424, "Exact-resource conflicts, dependency order and conservative `unknown` results" | Status file with one writer |
+| `agent_braid/ownership.py` line 821, "The analyzer compares resources by exact string" | Its SHA-256 is an input of six SPEC-057 evidence records; an edit needs those refreshed |
+| `agent_braid/trace_adapter.py` line 229, `observationContract: exact-resource-footprints-v1` | Written into every projected record; changing it changes the digests of stored projections |
+| `agent_braid/harness_orchestration.py` line 17, "exact-resource footprints" | Pinned by SPEC-065 |
+| `agent_braid/mcp_advice.py` line 97, the `analyzerId` constant, with `agent_braid/system_one_advisors.py` and the stage manifest | System One contract; pinned by SPEC-065 where section 6 says so |
+| `docs/strategy/ECOSYSTEM.md` line 99, "resources are exact strings" | Strategy text of another writer |
+| `examples/analysis/file-edits.json` line 5, the description "complete exact-resource footprints" | Its SHA-256 is quoted in records under nine `specs/` directories (SPEC-003, 040, 042, 043, 044, both 046, 066 and 069), and its bytes make the `analysisId` printed in `README.md` |
+| `docs/tooling/M45_ALIGNMENT.md` line 35, "advisory exact-resource analysis" | Historical alignment record |
+| `scripts/capture_feature_evidence.py` line 125, "Synthetic exact-resource corpus only" | A limit sentence written into captured evidence |
+
+### 9.6 Not done here
+
+- `evidence_disagreements` is still not called at run time (section 8.2).
+- `SOURCE_MERGED` still applies to a commit source equal to an unmoved base when the option is on; only the text changed.
+- The reason sentences are not reworded (section 6).
+- The corpus has one moved-base case. A base that changed the files of a source and a textual conflict with the base tip
+  stay with the unit tests of the Git track.
