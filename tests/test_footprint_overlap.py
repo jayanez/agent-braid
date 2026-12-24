@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Overlap of two effect resources: every listed spelling, and never a doubtful disjoint."""
+
+from __future__ import annotations
+
+import unittest
+
+from agent_braid import footprint_overlap
+from agent_braid.footprint_overlap import CONFLICT, DISJOINT, UNKNOWN, compare, overlap
+
+GIT = "git://" + "a" * 64 + "/"
+
+# (left, right, decision, cause)
+CASES = (
+    # Equality and spelling of the same path.
+    ("src/a.py", "src/a.py", CONFLICT, "equal"),
+    ("./src/a.py", "src/a.py", CONFLICT, "equal"),
+    ("src//a.py", "src/./a.py", CONFLICT, "equal"),
+    ("src/", "src", CONFLICT, "equal"),
+    ("docs/a.md#intro", "docs/a.md", CONFLICT, "equal"),
+    ("repo://app/src/a.py", "repo://app/./src/a.py/", CONFLICT, "equal"),
+    ("repo://app/a.md?rev=1", "repo://app/a.md?rev=2", CONFLICT, "equal"),
+    ("REPO://app/a.md", "repo://app/a.md", CONFLICT, "equal"),
+    ("*.py", "*.py", CONFLICT, "equal"),
+    # Containment: a file against a directory above it.
+    ("src", "src/a.py", CONFLICT, "contains"),
+    ("src/auth/", "src/auth/login/form.py", CONFLICT, "contains"),
+    (".", "src/a.py", CONFLICT, "contains"),
+    ("repo://app", "repo://app/src/a.py", CONFLICT, "contains"),
+    ("/srv/app", "/srv/app/a.py", CONFLICT, "contains"),
+    ("tool://search", "tool://search/web", CONFLICT, "contains"),
+    (GIT + "docs", GIT + "docs/guide.md", CONFLICT, "contains"),
+    # Distinct paths.
+    ("src/a.py", "src/b.py", DISJOINT, "distinct"),
+    ("src", "src2/a.py", DISJOINT, "distinct"),
+    ("src/a.py", "src/a.pyc", DISJOINT, "distinct"),
+    ("repo://app/src/a.py", "repo://app/tests/a.py", DISJOINT, "distinct"),
+    ("tool://search", "tool://fetch", DISJOINT, "distinct"),
+    ("tool://search", "db://search", DISJOINT, "distinct"),
+    ("tool://search", "search", DISJOINT, "distinct"),
+    (GIT + "docs/a.md", GIT + "docs/b.md", DISJOINT, "distinct"),
+    # Case and Unicode normalization: one file on some file systems, two on others.
+    ("Foo.txt", "foo.txt", UNKNOWN, "case-or-unicode"),
+    ("Docs", "docs/guide.md", UNKNOWN, "case-or-unicode"),
+    ("caf\u00e9.md", "cafe\u0301.md", UNKNOWN, "case-or-unicode"),
+    ("stra\u00dfe.md", "STRASSE.md", UNKNOWN, "case-or-unicode"),
+    (GIT + "Foo.txt", GIT + "foo.txt", UNKNOWN, "case-or-unicode"),
+    (GIT + "caf\u00e9", GIT + "cafe\u0301/menu.md", UNKNOWN, "case-or-unicode"),
+    # Parent segments.
+    ("src/../a.py", "a.py", UNKNOWN, "parent-segment"),
+    ("../a.py", "b.py", UNKNOWN, "parent-segment"),
+    # Globs.
+    ("src/*.py", "src/a.py", UNKNOWN, "glob"),
+    ("src/*.py", "docs/a.md", UNKNOWN, "glob"),
+    ("src/a?.py", "src/ab.py", UNKNOWN, "glob"),
+    ("src/[ab].py", "src/a.py", UNKNOWN, "glob"),
+    ("src/{a,b}.py", "src/a.py", UNKNOWN, "glob"),
+    # Percent escapes and backslashes.
+    ("src/a%20b.py", "src/a b.py", UNKNOWN, "percent-encoding"),
+    ("a%2Fb", "a/b", UNKNOWN, "percent-encoding"),
+    ("src\\a.py", "src/a.py", UNKNOWN, "backslash"),
+    # Schemes and scopes.
+    ("repo://app/src/a.py", "src/a.py", UNKNOWN, "scheme"),
+    ("repo://app/src/a.py", GIT + "src/a.py", UNKNOWN, "scheme"),
+    ("file:///srv/app/a.py", "/srv/app/a.py", UNKNOWN, "scheme"),
+    (GIT + "docs", "docs/guide.md", UNKNOWN, "scheme"),
+    ("git-unsupported://" + "a" * 64 + "/docs?operation=one", GIT + "docs/guide.md", UNKNOWN, "scheme"),
+    ("repo://app/src/a.py", "repo://other/src/a.py", UNKNOWN, "authority"),
+    ("repo://app/src/a.py", "repo://other/tests/b.py", UNKNOWN, "authority"),
+    ("git://" + "b" * 64 + "/a.py", GIT + "a.py", UNKNOWN, "authority"),
+    ("/src/a.py", "src/a.py", UNKNOWN, "absolute-path"),
+    ("/src/a.py", "docs/a.md", UNKNOWN, "absolute-path"),
+)
+
+# Git paths are literal: these characters are part of the file name.
+GIT_LITERAL = (
+    ("docs/[id].md", "docs/i.md", DISJOINT),
+    ("docs/*.md", "docs/a.md", DISJOINT),
+    ("a%2Fb", "a/b", DISJOINT),
+    ("notes#1", "notes", DISJOINT),
+    ("notes#1", "notes#2", DISJOINT),
+    ("what?.md", "what", DISJOINT),
+    ("a\\b", "a/b", DISJOINT),
+    ("pages/[id]", "pages/[id]/index.tsx", CONFLICT),
+    ("100%/a", "100%", CONFLICT),
+)
+
+
+class FootprintOverlapTests(unittest.TestCase):
+    def test_every_case_has_its_decision_and_cause_in_both_orders(self):
+        for left, right, decision, cause in CASES:
+            with self.subTest(left=left, right=right):
+                self.assertEqual(compare(left, right), (decision, cause))
+                self.assertEqual(compare(right, left), (decision, cause))
+                self.assertEqual(overlap(left, right), decision)
+
+    def test_git_paths_are_literal(self):
+        for left, right, decision in GIT_LITERAL:
+            with self.subTest(left=left, right=right):
+                self.assertEqual(overlap(GIT + left, GIT + right), decision)
+                self.assertEqual(overlap(GIT + right, GIT + left), decision)
+
+    def test_the_same_spellings_outside_git_are_never_disjoint(self):
+        for left, right, _ in GIT_LITERAL:
+            with self.subTest(left=left, right=right):
+                self.assertNotEqual(overlap(left, right), DISJOINT)
+                self.assertNotEqual(overlap("repo://app/" + left, "repo://app/" + right), DISJOINT)
+
+    def test_causes_come_from_the_closed_vocabulary_of_their_decision(self):
+        causes = {CONFLICT: footprint_overlap.CONFLICT_CAUSES, DISJOINT: footprint_overlap.DISJOINT_CAUSES,
+                  UNKNOWN: footprint_overlap.UNKNOWN_CAUSES}
+        seen = set()
+        for left, right, decision, cause in CASES:
+            self.assertIn(cause, causes[decision])
+            seen.add(cause)
+        self.assertEqual(seen, set(footprint_overlap.CAUSES))
+        self.assertEqual(set(footprint_overlap.DECISIONS), set(causes))
+
+    def test_a_doubtful_pair_is_never_disjoint(self):
+        # Every pair below names the same file under some reading of the two strings.
+        same = ("src/a.py", "./src/a.py", "src//a.py", "src/a.py/", "SRC/A.PY", "src/a.py#L1", "src/x/../a.py",
+                "src/*.py", "src/a%2Epy", "src\\a.py", "/src/a.py", "repo://app/src/a.py", "src", "src/", ".",
+                GIT + "src/a.py", GIT + "src", GIT + "SRC/a.py", "file:///src/a.py")
+        for left in same:
+            for right in same:
+                with self.subTest(left=left, right=right):
+                    self.assertNotEqual(overlap(left, right), DISJOINT)
+
+    def test_the_existing_prefix_rule_is_unchanged_for_plain_paths(self):
+        from agent_braid.path_overlap import paths_overlap
+        paths = ("src", "src/a.py", "src/a", "srcs", "docs/a.md", "docs")
+        for left in paths:
+            for right in paths:
+                self.assertEqual(overlap(left, right) == CONFLICT, paths_overlap(left, right))
+                self.assertIn(overlap(left, right), (CONFLICT, DISJOINT))
+
+
+if __name__ == "__main__":
+    unittest.main()
