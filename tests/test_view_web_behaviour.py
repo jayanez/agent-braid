@@ -70,8 +70,11 @@ globalThis.notified = [];
 if (config.notifications) {
   globalThis.Notification = class {
     static permission = config.notifications === "ask-granted" || config.notifications === "ask-denied" ? "default" : config.notifications;
-    static async requestPermission() { return (Notification.permission = config.notifications.replace("ask-", "")); }
-    constructor(title, options) { notified.push({ title, ...options }); }
+    static async requestPermission() { if (config.notificationsThrow === "permission") throw new Error("not here"); return (Notification.permission = config.notifications.replace("ask-", "")); }
+    constructor(title, options) {
+      if (config.notificationsThrow === "constructor") throw new TypeError("Illegal constructor");
+      notified.push({ title, ...options });
+    }
   };
 }
 const encoder = new TextEncoder();
@@ -136,7 +139,8 @@ const observe = () => ({
           endpoints: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pair-endpoint")).map((node) => node.textContent),
           selectedConnectors: find("plan-box").descendants().filter((node) => node.tag === "path" && (node.attrs.class || "").split(" ").includes("selected")).length },
   now: text("summary"), kpis: find("kpis").children.length,
-  inbox: { kpis: text("kpis"), hidden: find("inbox").hidden, title: document.title, count: text("inbox-count"), announce: text("inbox-announce"),
+  inbox: { kpis: text("kpis"), hidden: find("inbox").hidden, empty: find("inbox-empty").hidden ? null : text("inbox-empty"),
+           list: !find("inbox-rows").hidden, compact: find("inbox").attrs["data-empty"], title: document.title, count: text("inbox-count"), announce: text("inbox-announce"),
            rows: find("inbox-rows").children.map((row) => row.textContent), first: find("inbox-rows").children[0] === globalThis.firstRow,
            controls: find("inbox-rows").descendants().filter((node) => ["button", "a", "input", "select"].includes(node.tag)).length,
            say: find("inbox-say").children.map((node) => node.textContent), help: find("inbox-help").hidden,
@@ -290,19 +294,37 @@ class InboxPanelTests(PageBehaviourCase):
         return [result["inbox"] for result in self.drive(*args, **config)]
 
     def test_a_server_without_the_inbox_changes_nothing_and_is_asked_once(self):
-        seen = self.inbox([{"wait": 100}])[-1]
+        model = json.loads(json.dumps(build_model(parse_stream((WEB.parents[2] / "examples/view/delegation.jsonl").read_bytes()))))
+        seen = self.inbox([{"wait": 100}], model=model, hash="")[-1]
         self.assertEqual((seen["hidden"], seen["title"], seen["help"], seen["announce"], seen["requests"]),
                          (True, self.TITLE, True, "", 1))
+        self.assertIn("nobody waits", seen["kpis"])
 
-    def test_an_empty_inbox_shows_no_panel_and_the_help_says_what_it_cannot_see(self):
-        seen = self.inbox(pending=inbox_document())[0]
-        self.assertEqual((seen["hidden"], seen["title"], seen["announce"], seen["help"]), (True, self.TITLE, "", False))
-        self.assertIn("No session has reported to this inbox. This does not mean that nothing is pending.", seen["helpSay"])
+    NONE_REPORTED = "No session has reported to this inbox. This does not mean that nothing is pending."
+    NONE_WAITING = "Nothing that was reported to this inbox is waiting. This does not mean that no agent waits."
+
+    def test_an_inbox_nobody_reported_to_stays_visible_and_says_so_and_what_it_cannot_see(self):
+        seen = self.inbox(pending=inbox_document(sessionsWithoutInbox=["a" * 16]))[0]
+        self.assertEqual((seen["hidden"], seen["compact"], seen["list"], seen["empty"]), (False, "true", False, self.NONE_REPORTED))
+        self.assertEqual((seen["title"], seen["announce"], seen["count"], seen["help"]), (self.TITLE, "", "", False))
+        self.assertEqual([self.NONE_REPORTED, *seen["say"]], seen["helpSay"])  # said once in the panel
+        for sentence in ("Sessions outside a registered workspace are not reported.", "Codex: not reported by this host.",
+                         "Session aaaaa: No inbox connection with this session."):
+            self.assertIn(sentence, seen["say"])
+
+    def test_an_empty_inbox_that_heard_from_a_session_says_that_nothing_reported_waits(self):
+        document = inbox_document()
+        document.update(reported=True, statements=list(view_inbox.ALWAYS_STATED))
+        seen = self.inbox(pending=document)[0]
+        self.assertEqual((seen["hidden"], seen["empty"], seen["title"], seen["announce"]), (False, self.NONE_WAITING, self.TITLE, ""))
+        self.assertEqual(seen["say"], seen["helpSay"])
+        self.assertIn("The inbox started when this viewer started. Earlier events are not known.", seen["say"])
 
     def test_rows_are_listed_in_order_with_their_facts_and_the_title_counts_the_pending_ones(self):
         first, later = self.inbox([{"pending": inbox_document({**self.ROWS[0], "state": "unconfirmed"}, *self.ROWS[1:])}],
                                   pending=inbox_document(*self.ROWS))
         self.assertEqual((first["hidden"], first["title"], len(first["rows"])), (False, "(3) " + self.TITLE, 3))
+        self.assertEqual((first["list"], first["compact"], first["empty"]), (True, "false", None))
         question, approval, ended = first["rows"]
         for part in ("Question", "AskUserQuestion", "Session 11111", "1\u00a0min 1\u00a0s",
                      "in the Claude Code session on branch feature/a"):
@@ -316,9 +338,14 @@ class InboxPanelTests(PageBehaviourCase):
         self.assertIn("not confirmed: the viewer saw later activity but no proof", later["rows"][0])
         self.assertNotIn("not confirmed", later["rows"][1])
 
-    def test_the_panel_disappears_and_the_title_is_restored_when_the_last_row_leaves(self):
-        seen = self.inbox([{"pending": inbox_document(reported=True)}], pending=inbox_document(*self.ROWS))[-1]
-        self.assertEqual((seen["hidden"], seen["title"], seen["announce"]), (True, self.TITLE, ""))
+    def test_the_panel_turns_compact_and_the_title_is_restored_when_the_last_row_leaves(self):
+        empty = {"pending": inbox_document(reported=True)}
+        results = self.inbox([empty, empty, {"pending": inbox_document(self.ROWS[0])}], pending=inbox_document(*self.ROWS))
+        for seen in results[1:3]:
+            self.assertEqual((seen["hidden"], seen["list"], seen["rows"], seen["title"], seen["count"], seen["empty"]),
+                             (False, False, [], self.TITLE, "", self.NONE_WAITING))
+            self.assertEqual(seen["announce"], "Pending attention: " + self.NONE_WAITING)
+        self.assertEqual((results[3]["list"], results[3]["empty"], results[3]["title"]), (True, None, "(1) " + self.TITLE))
 
     def test_the_waiting_tile_does_not_say_nobody_waits_beside_a_pending_row(self):
         model = json.loads(json.dumps(build_model(parse_stream((WEB.parents[2] / "examples/view/delegation.jsonl").read_bytes()))))
@@ -326,7 +353,7 @@ class InboxPanelTests(PageBehaviourCase):
                                        pending=inbox_document(self.ROWS[0]))
         self.assertIn("no agent waits on another", with_row["kpis"])
         self.assertNotIn("nobody waits", with_row["kpis"])
-        self.assertIn("nobody waits", without["kpis"])
+        self.assertIn("no agent waits on another", without["kpis"])  # nor beside a panel that says it cannot know
 
     def test_only_unconfirmed_rows_keep_the_panel_and_not_the_title_count(self):
         seen = self.inbox(pending=inbox_document(inbox_row(1, "approval", "unconfirmed")))[0]
@@ -366,6 +393,11 @@ class InboxPanelTests(PageBehaviourCase):
         self.assertEqual(seen["controls"], 0)
         self.assertNotIn(text, seen["title"] + seen["announce"])
 
+    def test_a_row_says_when_its_question_text_was_not_kept(self):
+        rows = self.inbox(pending=inbox_document({**self.ROWS[0], "textNotKept": True}, self.ROWS[1], questionText=True))[0]["rows"]
+        sentence = "The text of this question was not kept: it has characters that this panel does not show."
+        self.assertEqual([sentence in row for row in rows], [True, False])
+
     def test_waiting_time_moves_without_rebuilding_the_rows_or_announcing_again(self):
         aged = [{**row, "waitingMs": 125_000} for row in self.ROWS]
         first, later = self.inbox([{"pending": inbox_document(*aged)}], pending=inbox_document(*self.ROWS))
@@ -377,7 +409,7 @@ class InboxPanelTests(PageBehaviourCase):
         results = self.inbox([{"pending": "unreachable"}, {"pending": inbox_document(*self.ROWS)}, {"pending": 500},
                               {"pending": {"rows": "x"}}, {"pending": 404}], pending=inbox_document(*self.ROWS))
         self.assertEqual([len(seen["rows"]) for seen in results], [3] * 6)
-        stale = "The inbox could not be read: these rows may be out of date."
+        stale = "The inbox could not be read: what this panel shows may be out of date."
         self.assertEqual([seen["note"] for seen in results], [None, stale, None, stale, stale, stale])
 
     def test_the_language_change_reaches_the_panel(self):
@@ -404,6 +436,16 @@ class InboxPanelTests(PageBehaviourCase):
         self.assertEqual((refused["notify"]["pressed"], refused["note"]),
                          ("false", "The browser does not allow notifications for this page."))
         self.assertTrue(self.inbox(pending=inbox_document(self.ROWS[0]))[0]["notify"]["hidden"])
+
+    def test_a_browser_that_throws_on_a_notification_turns_them_off_and_keeps_reading(self):
+        rows = inbox_document(self.ROWS[0])
+        more = inbox_document(*self.ROWS)
+        for throws, steps in (("constructor", [{"click": "inbox-notify"}, {"pending": more}, {"pending": more}]),
+                              ("permission", [{"click": "inbox-notify"}, {"pending": more}])):
+            with self.subTest(throws=throws):
+                seen = self.inbox(steps, pending=rows, notifications="ask-granted", notificationsThrow=throws)[-1]
+                self.assertEqual((seen["notify"]["pressed"], seen["note"], seen["notified"], len(seen["rows"])),
+                                 ("false", "The browser does not allow notifications for this page.", [], 3))
 
 
 class InboxSourceTests(unittest.TestCase):

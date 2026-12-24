@@ -71,6 +71,7 @@
     <div class="ph-tools"><button type="button" class="ghost sm" id="inbox-notify" aria-pressed="false" hidden data-i18n="inbox.notify" data-i18n-title="inbox.notifyHint" title="System notification while this page is open. It says only that an agent waits, the row type and the count.">Notify me</button></div>
   </div>
   <p class="panel-note" id="inbox-note" role="status" hidden></p>
+  <p class="inbox-empty" id="inbox-empty" hidden></p>
   <div class="inbox-body" tabindex="0" role="group" aria-labelledby="inbox-title">
     <ol class="inbox-rows" id="inbox-rows" role="list"></ol>
     <div class="inbox-limits">
@@ -327,7 +328,7 @@
         </div>
         <div class="card" id="inbox-help" hidden>
         <h3 data-i18n="inbox.helpTitle">Pending attention: what it cannot see</h3>
-        <p class="hint" data-i18n="inbox.helpHint">A panel at the top of the page lists the agents that wait for a person, and appears only when there is one. It notifies; you answer in the host session.</p>
+        <p class="hint" data-i18n="inbox.helpHint">A panel at the top of the page lists the agents that wait for a person. It notifies; you answer in the host session. An empty panel does not mean that no agent waits.</p>
         <ul id="inbox-help-say" class="plain steps"></ul>
         </div>
         </div>

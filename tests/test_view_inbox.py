@@ -148,6 +148,23 @@ class LifecycleTests(InboxCase):
         self.hooks.handle(hook("PostToolUse", call="call-1"))
         self.assertEqual(self.rows(), [])
 
+    def test_a_post_tool_use_without_a_usable_call_id_removes_nothing(self):
+        self.post(question(), approval("s2"), notification("permission_prompt", "s3"), notification("elicitation_dialog", "s4"))
+        before = self.states()
+        for session in ("s1", "s2", "s3", "s4"):
+            self.hooks.handle(hook("PostToolUse", session))
+            for call in (7, "", ["call-1"]):
+                self.hooks.handle(hook("PostToolUse", session, call=call))
+        self.assertEqual(self.states(), before)
+
+    def test_a_question_envelope_that_arrives_after_its_own_proof_opens_a_row_that_stays(self):
+        self.hooks.handle(hook("PostToolUse", call="call-1"))
+        self.post(question(call="call-1"))
+        self.hooks.handle(hook("PostToolUse", call="call-2"))
+        self.assertEqual(self.states(), [("question", "pending")])  # a known limit, stated in the implementation notes
+        self.hooks.handle(hook("SessionEnd"))
+        self.assertEqual(self.rows(), [])
+
     def test_an_unconfirmed_question_still_leaves_on_its_proof(self):
         self.post(question(), turn_end())
         self.hooks.handle(hook("PostToolUse", call="call-1"))
@@ -191,6 +208,15 @@ class LifecycleTests(InboxCase):
         self.assertEqual(self.states(), [("approval", "pending")])
         self.post(turn_end(), notification("permission_prompt"))
         self.assertEqual(self.states(), [("approval", "unconfirmed"), ("attention", "pending")])
+
+    def test_a_session_holds_one_pending_attention_row(self):
+        self.post(notification("permission_prompt"))
+        self.now += 5 * SECOND
+        self.post(notification("permission_prompt"), notification("permission_prompt"), notification("permission_prompt", "s2"))
+        self.assertEqual(self.states(), [("attention", "pending")] * 2)
+        self.assertEqual(self.rows()[0]["waitingMs"], 5_000)  # the first one stays, with its waiting time
+        self.post(turn_end(), notification("permission_prompt"), notification("permission_prompt"))
+        self.assertEqual(self.states(), [("attention", "unconfirmed"), ("attention", "pending"), ("attention", "pending")])
 
     def test_age_alone_changes_nothing(self):
         self.post(question())
@@ -296,7 +322,8 @@ class DocumentTests(InboxCase):
         self.assertNotEqual(json.loads(other.document()[0])["rows"][0]["sessionId"], lane)
 
     def test_text_is_discarded_while_the_switch_is_off(self):
-        self.post(question(text=SENTINEL))
+        self.post(question(text=SENTINEL), question("s2", call="c2", text="a\x00b"))
+        self.assertEqual([row for row in self.rows() if "textNotKept" in row], [])
         self.assertNotIn(SENTINEL, repr(vars(self.inbox)) + repr(self.inbox._rows) + self.inbox.document()[0].decode())
         self.assertFalse(self.document()["questionText"])
 
@@ -324,9 +351,19 @@ class QuestionTextTests(InboxCase):
         self.hooks.handle(hook("PostToolUse", call="call-1"))
         self.assertNotIn("qqq", repr(self.inbox._rows))
 
-    def test_text_that_breaks_the_free_text_rule_is_dropped_and_the_row_stays(self):
-        self.post(question(text="a\u202eb"), question("s2", call="c2", text=""), question("s3", call="c3", text="\ud800"))
-        self.assertEqual([(row["type"], "text" in row) for row in self.rows()], [("question", False)] * 3)
+    def test_line_breaks_and_tabs_become_spaces(self):
+        self.post(question(text="One?\nTwo?\r\nThree?\rFour?\tFive?\n"), question("s2", call="c2", text="\n" + "q" * 2001))
+        self.assertEqual([row["text"] for row in self.rows()], ["One? Two? Three? Four? Five?", "q" * 2000])
+
+    def test_text_that_breaks_the_free_text_rule_is_dropped_and_its_row_says_so(self):
+        for index, text in enumerate(("a\u202eb", "\ud800", "a\x00b", "a\x1b[31mb", "a\x0bb", "\x1ca", "a\x85b")):
+            self.post(question(f"s{index}", call=f"c{index}", text=text))
+        rows = self.rows()
+        self.assertEqual([(row["type"], "text" in row, row.get("textNotKept")) for row in rows], [("question", False, True)] * 7)
+
+    def test_a_row_without_a_question_text_does_not_say_that_one_was_lost(self):
+        self.post(question("s1"), question("s2", call="c2", text=""), question("s3", call="c3", text=" \n "), approval("s4"))
+        self.assertEqual([("text" in row, "textNotKept" in row) for row in self.rows()], [(False, False)] * 4)
 
 
 class ServerCase(unittest.TestCase):

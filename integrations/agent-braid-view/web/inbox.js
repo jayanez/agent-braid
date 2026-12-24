@@ -6,8 +6,9 @@
 // nothing here writes to browser storage or puts them in a URL. Question text appears in its row and nowhere else:
 // not in the page title, not in the announcement and not in a system notification.
 //
-// With no row the panel stays hidden and the page title is untouched; what the inbox cannot see is then in the Help
-// tab, so an empty inbox is never presented as proof that no agent waits.
+// With no row the panel stays, in a compact form: it says that nothing reported is waiting, or that no session has
+// reported yet, and what the inbox cannot see, so an empty inbox is never presented as proof that no agent waits.
+// Until a server answers /pending the panel is hidden and nothing on the page changes.
 
 import { formatDuration } from "./state.js";
 
@@ -17,7 +18,7 @@ const MAX_SESSIONS_LISTED = 8;
 const NOTIFICATION_TAG = "agent-braid-inbox"; // one notice at a time: a new one replaces the last
 
 // `h`, `$`, `t` and `tn` are the page's own helpers; `sessionLabel(id)` names a session as the loom does and
-// `onCount(n)` receives the number of pending rows for the page title.
+// `onCount(n)` receives the number of pending rows, for the page title and the "Waiting" tile.
 export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
   let inbox = null; // the last document /pending answered
   let stale = false;
@@ -56,6 +57,7 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
         h("span", null, sessionLabel(row.sessionId)), " ", time, " ",
         row.state === "unconfirmed" ? h("span", { class: "mark uncertain inbox-mark" }, t("inbox.notConfirmed")) : null),
       row.text ? h("p", { class: "inbox-text" }, row.text) : null,
+      row.textNotKept ? h("p", { class: "inbox-where" }, t("inbox.textNotKept")) : null,
       h("p", { class: "inbox-where" }, row.branch ? t("inbox.where", { branch: row.branch }) : t("inbox.whereUnknown")));
   }
 
@@ -66,10 +68,15 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
     const note = stale ? "inbox.stale" : refused ? "inbox.notifyRefused" : null;
     $("inbox-note").hidden = note === null;
     $("inbox-note").textContent = note === null ? "" : t(note);
-    const shown = inbox !== null && inbox.rows.length > 0;
-    $("inbox").hidden = !shown;
+    $("inbox").hidden = inbox === null;
     $("inbox-help").hidden = inbox === null;
     if (inbox === null) return;
+    const empty = inbox.rows.length === 0;
+    const none = empty ? t(inbox.reported ? "inbox.noneWaiting" : "inbox.say.noneReported") : "";
+    $("inbox").setAttribute("data-empty", empty ? "true" : "false");
+    $("inbox-rows").hidden = empty;
+    $("inbox-empty").hidden = !empty;
+    $("inbox-empty").textContent = none;
     const lines = limits();
     // Rebuilt only when something other than the waiting time changed, so a selection in the text survives a poll.
     const facts = JSON.stringify([inbox.rows.map((row) => ({ ...row, waitingMs: 0, label: sessionLabel(row.sessionId) })), lines]);
@@ -77,13 +84,16 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
       drawn = facts;
       times = [];
       $("inbox-rows").replaceChildren(...inbox.rows.map(rowNode));
-      for (const id of ["inbox-say", "inbox-help-say"]) $(id).replaceChildren(...lines.map((line) => h("li", null, line)));
+      $("inbox-help-say").replaceChildren(...lines.map((line) => h("li", null, line)));
+      $("inbox-say").replaceChildren(...lines.filter((line) => line !== none).map((line) => h("li", null, line))); // said once
     }
     inbox.rows.forEach((row, index) => { times[index].textContent = t("inbox.waiting", { time: formatDuration(row.waitingMs) }); });
-    $("inbox-count").textContent = countText();
+    $("inbox-count").textContent = empty ? "" : countText();
     // The live region sits outside the panel and changes only with the counts, so a screen reader hears each change once.
-    const announcement = shown ? t("inbox.title") + ": " + countText() : "";
-    if ($("inbox-announce").textContent !== announcement) $("inbox-announce").textContent = announcement;
+    // A page that opens with no row announces nothing.
+    const announced = $("inbox-announce").textContent;
+    const announcement = empty && !announced ? "" : t("inbox.title") + ": " + (empty ? none : countText());
+    if (announced !== announcement) $("inbox-announce").textContent = announcement;
   }
 
   function update(next) {
@@ -97,7 +107,14 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
     onCount(pending.length);
     if (notifying && added.length) {
       const types = [...new Set(added.map((row) => t("inbox.type." + row.type)))];
-      new Notification(t("inbox.notifyTitle"), { body: types.join(", ") + " · " + tn("inbox.pending", pending.length), tag: NOTIFICATION_TAG });
+      const body = types.join(", ") + " · " + tn("inbox.pending", pending.length);
+      try {
+        new Notification(t("inbox.notifyTitle"), { body, tag: NOTIFICATION_TAG });
+      } catch (error) { // some browsers have the constructor and refuse it on a page: the read itself did not fail
+        notifying = false;
+        refused = true;
+        render();
+      }
     }
   }
 
@@ -105,7 +122,11 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
     refused = false;
     if (notifying) notifying = false;
     else {
-      notifying = await Notification.requestPermission() === "granted";
+      try {
+        notifying = await Notification.requestPermission() === "granted";
+      } catch (error) {
+        notifying = false;
+      }
       refused = !notifying;
     }
     render();

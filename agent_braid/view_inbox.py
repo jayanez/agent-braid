@@ -11,7 +11,8 @@ over arrives there. The contract is specs/061-activity-viewer/amendment-inbox-20
 * A row leaves on an event that proves its matter is over, never by age. Without proof it stays `pending` or becomes
   `unconfirmed`. A turn end is not proof for a question, an approval, an attention or a form row.
 * Everything lives in this object: at most `MAX_ROWS` rows (the oldest are kept, the rest are counted) and at most
-  `MAX_TEXT_LENGTH` characters of question text per row, discarded on arrival unless `show_text` is on.
+  `MAX_TEXT_LENGTH` characters of question text per row, discarded on arrival unless `show_text` is on. Line breaks and
+  tabs in it become spaces; a text that still breaks the free-text rule is not kept, and its row says so.
 """
 from __future__ import annotations
 
@@ -48,6 +49,7 @@ _HANDLERS: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {
 }
 _REQUIRED = frozenset({"v", "handler", "event", "sessionId"})
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_.-]{1,128}")
+_LINE_BREAK_OR_TAB = re.compile(r"\r\n|[\r\n\t]")
 
 # What the inbox cannot see, as codes; the page holds the fixed wording (`inbox.say.<code>` in strings.js).
 ALWAYS_STATED = ("sinceStart", "unregistered", "withoutHooks", "denial", "timing", "documented", "printMode", "noName")
@@ -67,6 +69,7 @@ class _Row:
     agent: str | None = None
     tool_use: str | None = None
     text: str | None = None
+    text_not_kept: bool = False
     state: str = "pending"
 
 
@@ -151,11 +154,14 @@ class Inbox:
                 or handler == "H4" and tool != QUESTION_TOOL \
                 or handler == "H6" and not (isinstance(kind, str) and kind in NOTIFICATION_ROWS):
             raise IngestRefusal(400)
+        # With the switch off the text is discarded here, before anything looks at it.
+        text = _LINE_BREAK_OR_TAB.sub(" ", text).strip(" ")[:MAX_TEXT_LENGTH] if self._show_text else ""
+        kept = _text(text, MAX_TEXT_LENGTH)
         return {
             "session": self._salted("session", envelope["sessionId"]), "branch": _text(branch), "tool_name": tool,
             "tool_use": self._salted("tool-use", envelope["toolUseId"]) if "toolUseId" in envelope else None,
             "agent": self._salted("agent", envelope["agentId"]) if "agentId" in envelope else None,
-            "text": _text(text[:MAX_TEXT_LENGTH], MAX_TEXT_LENGTH) if self._show_text else None,
+            "text": kept, "text_not_kept": bool(text) and kept is None,
         }
 
     def _salted(self, kind: str, value: Any) -> str:
@@ -181,9 +187,9 @@ class Inbox:
             self._open("approval", fields)
         else:
             row_type = NOTIFICATION_ROWS[notification or ""]
-            if row_type == "attention" and any(row.state == "pending" and row.type in ("approval", "question")
+            if row_type == "attention" and any(row.state == "pending" and row.type in ("approval", "question", "attention")
                                                for row in own):
-                return  # the host's own notice about a matter that already has a row
+                return  # the host's own notice about a matter that already has a row, or one more of the same notice
             if row_type is not None:
                 self._open(row_type, fields)
 
@@ -207,6 +213,8 @@ class Inbox:
     def _public(row: _Row, now: int) -> dict[str, Any]:
         value = {"id": row.id, "type": row.type, "state": row.state, "toolName": row.tool_name,
                  "sessionId": row.session, "branch": row.branch, "waitingMs": max(0, now - row.opened) // 1_000_000}
+        if row.text_not_kept:
+            value["textNotKept"] = True
         return value if row.text is None else {**value, "text": row.text}
 
 

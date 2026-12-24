@@ -131,7 +131,7 @@ function detectLanguage() {
 }
 
 // The page title: the number of pending inbox rows in front when there are any, and nothing else from a row.
-let pendingCount = 0;
+let pendingCount = null; // null until a server with an inbox answers
 
 function applyTitle() {
   document.title = (pendingCount ? "(" + pendingCount + ") " : "") + t("page.documentTitle");
@@ -603,7 +603,7 @@ function renderSummary() {
       () => toggleStatus("running"), statusOnly("running"));
     tile("k-wait", String(facts.waits.length), t("kpi.waiting"), facts.waits.length
       ? facts.waits.slice(0, 2).map((wait) => wait.on ? t("kpi.waitingOn", { name: wait.on.displayLabel }) : wait.lane.displayLabel).join(", ")
-      : t(pendingCount ? "kpi.noAgentWaitsOnAnother" : "kpi.nobodyWaits"), () => toggleStatus("waiting"), statusOnly("waiting"));
+      : t(pendingCount === null ? "kpi.nobodyWaits" : "kpi.noAgentWaitsOnAnother"), () => toggleStatus("waiting"), statusOnly("waiting"));
   }
   if (facts.plans) {
     const resources = [...new Set(facts.conflicts.flatMap((item) => item.pair.resources))];
@@ -2049,7 +2049,7 @@ const inbox = createInbox({
     if (count === pendingCount) return;
     pendingCount = count;
     applyTitle();
-    renderSummary(); // the "Waiting" tile counts waits between agents and must not say "nobody waits" beside a pending row
+    renderSummary(); // the "Waiting" tile counts waits between agents and must not say "nobody waits" beside the inbox
   },
 });
 
