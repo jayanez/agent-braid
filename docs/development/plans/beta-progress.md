@@ -7,16 +7,16 @@ decisions, acceptance or evidence by themselves.
 
 **Last update:** 2026-12-24, with pull request 1 (Base) prepared and not merged.
 
-**Blocked:** the branch of pull request 1 is not pushed until an independent Fable has tried to refute the
-[record on alpha.9](beta-decision-alpha9-20261224.md).
+**Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
+pushed. It agreed, with corrections that are applied.
 
 ## For the owner
 
 **To know (no answer needed).** Two defects were reproduced on the published alpha.9: it can call conflicting work independent, and
-it can read another repository if the host starts with `GIT_DIR` set. Your withdrawal rule is read as covering alpha.9. After the
-refutation, its release page will say that it is withdrawn, and why. `plugin-dist` stays on alpha.9, so the default
+it can read another repository if the host starts with `GIT_DIR` set. Your withdrawal rule is read as covering alpha.9. Its
+release page says that it is withdrawn, and why. `plugin-dist` stays on alpha.9, so the default
 installation still gives this build until alpha.10 is qualified. That follows your line about `plugin-dist`, and you can change
-it. Alpha.8 has the same code. See the [record](beta-decision-alpha9-20261224.md).
+it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-alpha9-20261224.md).
 
 **Only you can find out.** Please answer in private and not in this repository. The work does not wait for the answers.
 
@@ -48,14 +48,14 @@ condition closer, the scope is reduced.
 
 | Task | State | Next step |
 |---|---|---|
-| Base: records, milestones, data note | prepared, blocked | the refutation of the alpha.9 record, then push, review, merge, and create the two milestones and record their numbers |
-| Base: alpha.9 marked as withdrawn | not started | after the refutation, put the notice on the release page |
+| Base: records, milestones, data note | in review | merge, then create the two milestones and record their numbers |
+| Base: alpha.9 marked as withdrawn | done with this pull request | none until alpha.10 |
 | Base: credentials, checked without showing them | partly done | GitHub and Codex report a login. The Claude Code command line did not report one in the shell that was used, and OpenCode was not checked. Repeat in the test profiles before the first host session |
 | Base: work sessions | started | branches `beta/t0`, `beta/contracts` and `beta/ledger` exist locally |
 | Base: System One prototypes | done | one local commit on the branch `preserve/native-system-one-20261224` of their own repository, not pushed |
-| Session and money counter | written on `beta/ledger`, not reviewed or merged | needed before the first host session |
-| SPEC-094, notices companion | not started | write the spec |
-| T0, SPEC-079 freeze check | not started | merge alone, before any frozen file is edited |
+| Session and money counter | reviewed, pull request #2046 | all launchers use one ledger file outside the repository, at the location that the orchestrating agent passes as `--ledger`; its counters are copied here when each pull request closes; releasing an earmark needs a dated line here with purpose, amount and reason |
+| SPEC-094, notices companion | designed, in review | then the host probe (12 sessions at most) and ADR 0050 |
+| T0, SPEC-079 freeze check | reviewed, pull request #2047 | merge after this one, before any frozen file is edited |
 | Shared contracts and ADR 0050, 0051 | not started | host probe, then one pull request |
 | T1, analyzer: false "safe" answers | not started | write the failing corpus first |
 | T2, Git: environment, moved base, textual merge | not started | write the failing tests first |
@@ -121,5 +121,5 @@ refutation before it is applied.
 
 | Date | What | Class | Refutation | Record |
 |---|---|---|---|---|
-| 2026-12-24 | The unfixed defects of alpha.9 are described in public | **irreversible** | not obtained | [record](beta-decision-alpha9-20261224.md), section 3 |
-| 2026-12-24 | Alpha.9 is marked as withdrawn | reversible; it applies an owner rule | not obtained | [record](beta-decision-alpha9-20261224.md), section 2 |
+| 2026-12-24 | The unfixed defects of alpha.9 are described in public | **irreversible** | agrees | [record](beta-decision-alpha9-20261224.md), section 3 |
+| 2026-12-24 | Alpha.9 is marked as withdrawn | reversible; it applies an owner rule | agrees with corrections, applied | [record](beta-decision-alpha9-20261224.md), section 2 |

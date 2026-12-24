@@ -80,8 +80,9 @@ All were observed on the published package, except where the text says otherwise
 - **It can call conflicting work independent.** One branch added a file and another added a directory with the same name.
   The answer was `independent-candidate`, and `git` reports a conflict for that merge. Do not use an
   `independent-candidate` answer as permission to merge or to run work in parallel.
-- **It can run commands that the repository configuration names.** For uncommitted worktrees, `git` runs the `clean` filters
-  that are configured for that repository, as a normal `git diff` does. Register only repositories that you trust.
+- **`git` can run commands that its configuration names.** This happens when uncommitted work is analysed, as with a normal
+  `git status`: for example `clean` filters, including user-level ones such as Git LFS that the repository's `.gitattributes`
+  selects, and `core.fsmonitor`. Register only repositories that you trust.
 - **A refusal can have no reason.** This happens when the base branch has moved. Found by reading, not observed here.
 
 The fixes are planned for the next alpha and are not published. A

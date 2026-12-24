@@ -108,6 +108,12 @@ Install the **native user plugin** for your agent host: it bundles its own
 runtime, registers its skills and guides you through selecting repositories.
 Git and the selected host (Claude Code, Codex or OpenCode) must already be installed.
 
+> **⚠️ `0.1.0-alpha.9` is withdrawn for new installations (2026-12-24).** The commands below still
+> install it. It can answer `independent-candidate` for work that conflicts, so do not use that answer
+> as permission to merge or to run work in parallel. See the
+> [known defects](docs/tooling/DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9). A fixed version is
+> not published yet.
+
 > **⚡ One command, every host on your PATH**
 >
 > For **macOS arm64** and **Linux x86_64 (glibc 2.28+)**, with the bundled
