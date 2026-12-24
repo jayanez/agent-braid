@@ -316,6 +316,52 @@ class BuiltPluginTests(unittest.TestCase):
         self.assertEqual(len(problems), 2)  # one per runtime
         self.assertTrue(all(problem.startswith("agent_braid/analysis.py ") for problem in problems))
 
+    @unittest.skipUnless(PINNED_COMMIT_HERE, "the freeze commit is not in this clone")
+    def test_the_layout_constants_are_the_ones_the_pinned_builder_writes(self):
+        """``make_built`` builds its trees from the constants under test, so a wrong constant would pass every
+        synthetic test and refuse every real run. This reads the builder sources at the pinned commit from Git and
+        checks the path and key strings the constants depend on. It reads source text; it does not run a build."""
+        def at_pinned(path: str) -> str:
+            return subprocess.run(["git", "-C", str(ROOT), "show", f"{self.real['commit']}:{path}"], check=True,
+                                  capture_output=True).stdout.decode("utf-8")
+
+        builder = at_pinned("scripts/build_native_plugin.py")
+        for text in (
+                "target = plugin / 'runtime' / platform",                          # runtime/<platform>
+                f"site = target / '{freeze.SITE_PACKAGES}'",                       # where the wheel is installed
+                "'--target', str(site), str(wheel)]",                              # the wheel that carries the modules
+                "destination = plugin / 'skills' / SKILL_SUBSTITUTIONS[skill.name] / 'SKILL.md'",
+                "SKILL_SUBSTITUTIONS = {f'agent-braid-{x}': x for x in ('analyze',",
+                "'canonicalName': skill.name, 'packagedName': SKILL_SUBSTITUTIONS[skill.name]",
+                "'canonicalSha256': skill.sha256, 'packagedSha256': hashlib.sha256(packaged.encode()).hexdigest()",
+                "'skills': skill_provenance}",
+                "_json(plugin / 'provenance.json',"):
+            with self.subTest(text):
+                self.assertEqual(builder.count(text), 1)
+        self.assertIn("'skillNaming': {", builder)
+        support = at_pinned("build_support.py")  # the wheel's build step: the canonical skill as a byte copy
+        for text in (
+                'destination = Path(self.build_lib) / "agent_braid" / "tooling_assets"',
+                'relative = Path("skills") / f"agent-braid-{name}" / "SKILL.md"',
+                "mapping[str(destination / relative)] = str(source / relative)",
+                'names = ["analyze",'):
+            with self.subTest(text):
+                self.assertEqual(support.count(text), 1)
+        self.assertEqual(freeze.BUNDLED_SKILL,
+                         f"agent_braid/tooling_assets/skills/{freeze.CANONICAL_SKILL_NAME}/SKILL.md")
+        self.assertEqual(freeze.SKILL, f"integrations/agent-braid/skills/{freeze.CANONICAL_SKILL_NAME}/SKILL.md")
+        for path in MODULES:  # the wheel installs the package under site-packages at the same relative path
+            self.assertTrue(path.startswith("agent_braid/") and path.count("/") == 1, path)
+
+    def test_the_pinned_commit_is_here_when_the_clone_is_complete(self):
+        """Three tests of this track use the pinned bytes and skip without the freeze commit. A complete clone has
+        it (it is an ancestor of develop), so a silent skip there would be a lost check."""
+        shallow = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--is-shallow-repository"],
+                                 capture_output=True, text=True)
+        if shallow.returncode != 0 or shallow.stdout.strip() != "false":
+            self.skipTest("not a complete Git clone")
+        self.assertTrue(PINNED_COMMIT_HERE)
+
     @property
     def real(self) -> dict:
         return freeze.load(ROOT)

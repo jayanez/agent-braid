@@ -17,6 +17,11 @@
   `integrations/agent-braid/skills/agent-braid-analyze/SKILL.md` MUST stay byte-identical while
   `specs/079-kind-choice-tool-fix/prompts/FREEZE-v4.json` binds them (`scripts/spec079_freeze.py` BOUND,
   checked by `tests/test_spec079_boundaries.py`); SPEC-079 T009 and T010 are open (REQ-023, REQ-043).
+  Note (2026-12-24): the sentence above is kept as planned. The REQ-023 amendment of 2026-12-24 in
+  [spec.md](spec.md) supersedes it for the working tree: `FREEZE-v4.json` still binds both files, as the
+  pinned SPEC-079 commit holds them, and a v4 run checks them inside the plugin it builds from that commit.
+  A later product change of either file is therefore not a breach of this line. The lever builds of this
+  specification still edit no repository file (REQ-043).
 
 ## Constitution check before research
 

@@ -87,6 +87,7 @@ Owner decisions (2026-11-22, `speckit-clarify`):
   path the closed SPEC-078 `FREEZE-v3.json` also binds. The v4 arm still measures the plugin
   built from the pinned commit (OD-D), records the frozen skill digest, and is scored once
   whichever digest the checkout holds ([record](evidence/owner-decision-20261129-refreeze.md)).
+  Superseded for the working tree on 2026-12-24: see the next item.
 - **Where the freeze is checked (2026-12-24).** Owner decision 12 of 2026-12-24 ratifies checking
   the v4 freeze against its recorded digests. `prompts/FREEZE-v4.json`, the v4 prompt set and the
   measured result are unchanged. The record binds 14 files. The nine a run reads from the checkout
