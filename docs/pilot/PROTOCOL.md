@@ -83,7 +83,7 @@ Optional: did you get a first answer within 30 minutes of starting the installat
 | Criterion | What happens |
 |---|---|
 | Somebody reports a wrong `independent-candidate` | the owner pauses the pilot, tells everybody the same day and tries to reproduce it |
-| It is confirmed: two pieces of work touch the same path and the answer was `independent-candidate` | the pilot ends and the build is withdrawn |
+| It is confirmed: two pieces of work touch the same path, or one path contains the other, and the answer was `independent-candidate` | the pilot ends and the build is withdrawn |
 | A critical or high security problem in the build, or an update that loses data | the pilot ends and the build is withdrawn |
 | Fewer than three in five participants get an answer within 30 minutes | stop, and fix the installation first |
 | From the second week, the median participant uses it once a week or less | stop: it is not useful enough as it is |
