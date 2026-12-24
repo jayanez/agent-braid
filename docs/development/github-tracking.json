@@ -438,6 +438,10 @@
     "093-switchboard-pilot": {
       "milestone": "Switchboard — single-host pilot",
       "state": "open"
+    },
+    "094-companion-notices": {
+      "milestone": "PILOT — Team pilot",
+      "state": "open"
     }
   },
   "task_state_overrides": {
@@ -694,7 +698,9 @@
     "HAR.4 — Harness evaluation platform": 37,
     "M4.9 — AI tooling integration for Pi and ThinkRail": 38,
     "Host parity": 39,
-    "BL.6 — Lightning evaluation gates": 40
+    "BL.6 — Lightning evaluation gates": 40,
+    "PILOT — Team pilot": 41,
+    "BETA — Operational beta": 42
   },
   "task_cancellations": {
     "SPEC-078/T007": {

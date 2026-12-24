@@ -5,7 +5,7 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-24, with pull request 1 (Base) prepared and not merged.
+**Last update:** 2026-12-24, with the pull request of the shared contracts.
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -30,13 +30,13 @@ it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-al
 
 | Counter | Value | Limit or total |
 |---|---|---|
-| Host sessions, Claude Code | 0 | 150 |
+| Host sessions, Claude Code | 10 (host probe of SPEC-094; all completed) | 150 |
 | Host sessions, Codex | 0 | 150 |
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 9 before the first work wave, as counted by the orchestrating agent; the repository cannot confirm it | none |
-| Pull requests of the plan merged | 0 | none |
+| Pull requests of the plan merged | 3 (#2046, #2047, #2048) | none |
 | Pilot conditions met | 0 | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
@@ -48,23 +48,23 @@ condition closer, the scope is reduced.
 
 | Task | State | Next step |
 |---|---|---|
-| Base: records, milestones, data note | in review | merge, then create the two milestones and record their numbers |
-| Base: alpha.9 marked as withdrawn | done with this pull request | none until alpha.10 |
+| Base: records, milestones, data note | done (#2048); milestones 41 and 42 created | none |
+| Base: alpha.9 marked as withdrawn | done | put the notice in the release notes file of the repository too |
 | Base: credentials, checked without showing them | partly done | GitHub and Codex report a login. The Claude Code command line did not report one in the shell that was used, and OpenCode was not checked. Repeat in the test profiles before the first host session |
-| Base: work sessions | started | pull requests #2046 to #2048 are open; the tracks T1 to T5 and the shared contracts are being written in branches of their own |
+| Base: work sessions | started | the tracks T1 to T5 and the shared contracts are written in branches of their own |
 | Base: System One prototypes | done | one local commit on the branch `preserve/native-system-one-20261224` of their own repository, not pushed |
-| Session and money counter | reviewed, pull request #2046 | all launchers use one ledger file outside the repository, at the location that the orchestrating agent passes as `--ledger`; its counters are copied here when each pull request closes; releasing an earmark needs a dated line here with purpose, amount and reason |
-| SPEC-094, notices companion | designed; its independent review runs before a pull request is opened | then the host probe (12 sessions at most) and ADR 0050 |
-| T0, SPEC-079 freeze check | reviewed, pull request #2047 | merge after this one, before any frozen file is edited |
-| Shared contracts and ADR 0050, 0051 | not started | host probe, then one pull request |
-| T1, analyzer: false "safe" answers | not started | write the failing corpus first |
-| T2, Git: environment, moved base, textual merge | not started | write the failing tests first |
-| T3, server: parallel calls and start | not started | |
-| T4, `doctor` and registry | not started | pilot part first |
-| T5, installer, build and CI | not started | pilot part first |
+| Session and money counter | done (#2046) | all launchers use one ledger file outside the repository, at the location that the orchestrating agent passes as `--ledger`; its counters are copied here when each pull request closes; releasing an earmark needs a dated line here with purpose, amount and reason. The older launchers are not wired to it yet |
+| SPEC-094, notices companion | designed, reviewed and probed on a host (10 of 12 sessions used) | implementation (T8) |
+| T0, SPEC-079 freeze check | done (#2047) | none |
+| Shared contracts and ADR 0050, 0051 | in this pull request | then T1 and T2 |
+| T1, analyzer: false "safe" answers | in progress | review |
+| T2, Git: environment, moved base, textual merge | first review done, corrections in progress | second review |
+| T3, server: parallel calls and start | written, in review | |
+| T4, `doctor` and registry | pilot part reviewed, pull request #2049 | merge |
+| T5, installer, build and CI | first review done, corrections in progress | second review |
 | T6, service layer and tool texts | not started | waits for T1 and T2 |
 | T7, qualification script | not started | written in step 5 of the plan, with version and host as parameters; first use is the pilot |
-| T8, notices, pieces 1 to 3 | not started | waits for the host probe and ADR 0050 |
+| T8, notices, pieces 1 to 3 | not started | waits for ADR 0050, T1 and T2 |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
 | T10, setup in one step, guides, deletion | not started | pilot part first |
 | T11, inbox | not started | design, then the SPEC-061 amendment |
