@@ -26,7 +26,7 @@ from .analysis_reasons import (
     EVIDENCE_METHODS, NO_EFFECTS, OVERLAPPING_WRITE, PATHS_DISJOINT, PATHS_NO_WRITE_CONFLICT, RULE_SET_PATHS,
     UNDECIDED_PATH,
 )
-from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold, _parse
+from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold_path, _parse
 
 
 REPORT_VERSION = "0.1.0-alpha"
@@ -271,8 +271,9 @@ def _index(effects: dict[str, set[str]]) -> dict:
 
     ``{scheme: {count, written, unclear: [(resource, cause, written)], clear: {count, written},
     scopes: {scope: {count, written, roots: {absolute: {count, written, paths, ends}}}}}}``.
-    ``paths`` maps the folded segments of a path to its entries ``(resource, segments, written)``
-    and ``ends`` maps the last mark of a folded path (``_marks``) to the paths that end on it.
+    ``paths`` maps the folded path (``footprint_overlap._fold_path``, the same form ``compare``
+    uses, so it can be shorter or longer than the segments) to its entries ``(resource, segments,
+    written)`` and ``ends`` maps the last mark of a folded path (``_marks``) to the paths that end on it.
     No prefix of a path is stored, so the index grows with the length of the resources.
     """
     index = getattr(effects, "index", None)
@@ -291,7 +292,7 @@ def _index(effects: dict[str, set[str]]) -> dict:
         scoped = _counted(group["scopes"].setdefault(scope, {"count": 0, "written": 0, "roots": {}}), written)
         root = _counted(scoped["roots"].setdefault(absolute, {"count": 0, "written": 0, "paths": {}, "ends": {}}),
                         written)
-        folded = tuple(_fold(segment) for segment in segments)
+        folded = tuple(_fold_path(segments))
         entry = (resource, tuple(segments), written)
         if folded not in root["paths"]:
             root["ends"].setdefault(deque(_marks(folded), maxlen=1)[0], []).append(folded)

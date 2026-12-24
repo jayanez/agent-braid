@@ -255,7 +255,17 @@ class PairwiseRuleTests(unittest.TestCase):
             "repo://app/a", "repo://app/a/b", "repo://app/A", "repo://app", "repo://other/a", "repo://app/a*",
             "git://x/a", "git://x/a/b", "git://x/A", "git://y/a", "git://x/a*", "git://x/a*/b",
             "git-unsupported://x/a?operation=one", "file:///a", "file:///a/b",
-            "tool://search", "tool://search/web", "tool://fetch", "db://main", "service://mail")
+            "tool://search", "tool://search/web", "tool://fetch", "db://main", "service://mail",
+            # Segments whose folded form is not one name: a separator, a stream mark or dots that
+            # normalization writes, a segment that folds to nothing, and one that reads as "..".
+            "a\uff0fb", "a\uff0f", "\uff0f", "a\uff0fb\uff0fc", "a:s\uff0fb/c", "a\uff1as/c", "x\uff0fa:s\uff0fb",
+            "\u2025", "a/\u2025/b", "\uff0e\uff0e", "..:s", "..\u200c", "...", "a/...", "a/.../b", "a/ /b", ":s",
+            "a/:s/b", "a/\u200c", " a", "a ", "a\t/b", "a\u00a0", "a\u200b/b", "\uff41/b", "a/b:12",
+            # Quotation marks around a segment, and ``file:`` with no ``//``.
+            '"a"', "`a/b`", "'a'/b", '"..', "file:a", "file:a/b", "FILE:b", "file:../a", "file:a*",
+            "repo://app/a\uff0fb", "repo://app/\u2025", "repo://app/a/...", 'repo://app/"a"',
+            "git://x/a\uff0fb", "git://x/..", "git://x/a/...", "git://x/a:s\uff0fb/c", "git://x/`a`",
+            "file:///a\uff0fb", "file:///...")
     KINDS = ("read", "write")
 
     def brute(self, left, right):

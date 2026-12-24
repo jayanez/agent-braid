@@ -55,6 +55,26 @@ Worktree sources
     unavailable result of the pair's own merge never changes a
     classification. The provenance gains a ``textualMerge`` list.
 
+A source with no change
+    The adapter tells the analyzer that its records are observations
+    (``analyze(..., observed=True)``; no other caller does), so a source whose
+    diff is empty is a fact and not a missing declaration: its pairs can be
+    ``independent-candidate``. That holds only where the adapter observed the
+    whole of it, which is a source that descends from ``baseRevision`` and
+    has no uncertain path. Otherwise the pair is never independent:
+
+    - an uncertain path makes the coverage ``partial``, and a history that
+      settles no merge base makes it ``unknown`` (``HISTORY_INCOMPLETE``,
+      ``MERGE_BASE_AMBIGUOUS``);
+    - behind a moved base (``allow_moved_base``) a source with no change of
+      its own gives ``NO_EFFECTS``: the empty diff is against an older
+      commit and says nothing of the base tip. ``SOURCE_MERGED`` and an
+      unavailable merge with the base tip (``TEXTUAL_UNAVAILABLE``) apply as
+      for any other source;
+    - the pair's own merge (``textual_merge``) is extra evidence. When it is
+      not available the class is the one the paths give, for an empty source
+      as for any other.
+
 A reason that changes a pair's class is listed before the path sentences.
 
 With both options off the report and the provenance have the fields they had
@@ -492,6 +512,9 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             if _paths_overlap([_decode(item, "changed path") for item in drift.split(b"\0") if item],
                               [path for _, path in changes]):
                 history["reasons"].append(reasons.BASE_DRIFT)
+            if not changes:
+                # Nothing of its own behind a base that moved: not a fact about the base tip.
+                history["reasons"].append(reasons.NO_EFFECTS)
     effects = []
     partial = False
     for status, path in sorted(changes, key=lambda item: (item[1], item[0])):
@@ -660,7 +683,7 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
         "analysisInputVersion": "0.1.0-alpha",
         "source": {"kind": "git-worktree-adapter", "description": "Stable read-only Git snapshots"},
         "operations": records,
-    })
+    }, observed=True)
     report["limits"].append(
         "Git coverage is syntactic and excludes ignored files, hidden effects, and undeclared semantics."
     )
