@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Fixed reason sentences and rule-set names shared by the analyzer and the Git adapter.
+
+An interaction's ``reasons`` are fixed English sentences. The System One shadow
+observer maps each sentence to a reason code through an exact table
+(``system_one_shadow.REASON_TABLE``); one sentence that is not in the table
+makes the observer skip every pair of that analysis. So a module that adds a
+reason to a report takes it from here, byte for byte, and never builds one from
+a request value, a path or a Git message.
+
+Rule sets
+---------
+
+``RULE_SET_EXACT = "exact-resource-footprints-v1"``
+    Resources are shared only when their strings are equal.
+
+``RULE_SET_PATHS = "path-overlap-footprints-v2"``
+    Resources are compared with ``footprint_overlap.compare``. The report
+    schema accepts both names.
+
+Sentences of the analyzer (``analysis._interaction``)
+-----------------------------------------------------
+
+==============================  ====================  ======================
+Constant                        Reason code           Class of the pair
+==============================  ====================  ======================
+``OVERLAPPING_WRITE``           ``overlap-write``     ``conflicting``
+``PATHS_DISJOINT``              ``disjoint``          ``independent-candidate``
+``PATHS_NO_WRITE_CONFLICT``     ``shared-read-only``  ``independent-candidate``
+``NO_EFFECTS``                  ``no-effects``        ``unknown``
+``PATH_COLLISION``              ``path-collision``    ``unknown``
+``AMBIGUOUS_PATH[cause]``       ``ambiguous-path``    ``unknown``
+==============================  ====================  ======================
+
+``UNDECIDED_PATH`` maps every cause in ``footprint_overlap.UNKNOWN_CAUSES`` to
+its sentence: ``case-or-unicode`` gives ``PATH_COLLISION`` and the other seven
+give their ``AMBIGUOUS_PATH`` sentence. The seven sentences of rule set
+``exact-resource-footprints-v1`` stay in ``analysis.py`` and stay mapped.
+
+Sentences of the Git adapter (``kind`` ``git``)
+-----------------------------------------------
+
+==============================  =========================  =================
+Constant                        Reason code                Class of the pair
+==============================  =========================  =================
+``BASE_DRIFT``                  ``base-drift``             never independent
+``BASE_TEXTUAL_CONFLICT``       ``base-textual-conflict``  never independent
+``TEXTUAL_CONFLICT``            ``textual-conflict``       ``conflicting``
+``TEXTUAL_CLEAN``               ``textual-clean``          unchanged
+``TEXTUAL_UNAVAILABLE``         ``textual-unavailable``    unchanged
+``SOURCE_MERGED``               ``source-merged``          ``unknown``
+``MERGE_BASE_AMBIGUOUS``        ``merge-base-ambiguous``   ``unknown``
+``HISTORY_INCOMPLETE``          ``history-incomplete``     ``unknown``
+``SOURCE_ANCESTRY``             ``source-ancestry``        ``ordered``
+==============================  =========================  =================
+
+``REASON_CODES`` maps every sentence of this module to its code. The class
+column is the intended use; the table itself only fixes the sentence and the
+code. Constraint tokens are a closed vocabulary too
+(``system_one_shadow.CONSTRAINTS``): a new reason is paired with one of the
+five existing tokens, never with a new one.
+"""
+
+from __future__ import annotations
+
+RULE_SET_EXACT = "exact-resource-footprints-v1"
+RULE_SET_PATHS = "path-overlap-footprints-v2"
+RULE_SETS = (RULE_SET_EXACT, RULE_SET_PATHS)
+
+OVERLAPPING_WRITE = "At least one overlapping resource path has a write-like effect."
+PATHS_DISJOINT = "Complete path-aware footprints are disjoint."
+PATHS_NO_WRITE_CONFLICT = "Complete path-aware footprints have no write conflict."
+NO_EFFECTS = "At least one operation has no declared, inferred, or observed effect."
+PATH_COLLISION = "At least one pair of resource paths differs only by letter case or Unicode normalization."
+AMBIGUOUS_PATH = {
+    "scheme": "At least one pair of resource paths mixes path schemes that cannot be compared.",
+    "authority": "At least one pair of resource paths names two different repository scopes.",
+    "absolute-path": "At least one pair of resource paths mixes an absolute path with a relative one.",
+    "parent-segment": "At least one resource path has a parent-directory segment.",
+    "glob": "At least one resource path has glob characters.",
+    "percent-encoding": "At least one resource path has a percent escape.",
+    "backslash": "At least one resource path has a backslash.",
+}
+UNDECIDED_PATH = {"case-or-unicode": PATH_COLLISION, **AMBIGUOUS_PATH}
+
+BASE_DRIFT = "The base changed paths that a source changes; rebase first."
+BASE_TEXTUAL_CONFLICT = "Git reports a textual merge conflict between a source and the base tip."
+TEXTUAL_CONFLICT = "Git reports a textual merge conflict between the two sources."
+TEXTUAL_CLEAN = "Git reports a clean textual merge; that does not show the operations are independent."
+TEXTUAL_UNAVAILABLE = "The textual merge check was not available."
+SOURCE_MERGED = "A source is already merged into the base and shows no change of its own."
+MERGE_BASE_AMBIGUOUS = "A source has more than one merge base with the base revision."
+HISTORY_INCOMPLETE = "The Git history needed to compare a source with the base is incomplete."
+SOURCE_ANCESTRY = "One source commit is an ancestor of the other."
+
+REASON_CODES = {
+    OVERLAPPING_WRITE: "overlap-write",
+    PATHS_DISJOINT: "disjoint",
+    PATHS_NO_WRITE_CONFLICT: "shared-read-only",
+    NO_EFFECTS: "no-effects",
+    PATH_COLLISION: "path-collision",
+    **{sentence: "ambiguous-path" for sentence in AMBIGUOUS_PATH.values()},
+    BASE_DRIFT: "base-drift",
+    BASE_TEXTUAL_CONFLICT: "base-textual-conflict",
+    TEXTUAL_CONFLICT: "textual-conflict",
+    TEXTUAL_CLEAN: "textual-clean",
+    TEXTUAL_UNAVAILABLE: "textual-unavailable",
+    SOURCE_MERGED: "source-merged",
+    MERGE_BASE_AMBIGUOUS: "merge-base-ambiguous",
+    HISTORY_INCOMPLETE: "history-incomplete",
+    SOURCE_ANCESTRY: "source-ancestry",
+}

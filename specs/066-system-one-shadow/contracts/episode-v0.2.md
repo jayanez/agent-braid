@@ -59,7 +59,7 @@ The v0.1 fields keep their v0.1 meaning, except that `effectKinds` is now filled
 |---|---|---|
 | `system2` | string | `independent-candidate`, `ordered`, `conflicting` or `unknown` |
 | `system2Determinate` | boolean | `false` only for `unknown` |
-| `reasonCodes` | array | Closed set from v0.1 (exact sentence table) |
+| `reasonCodes` | array | Closed set: the seven v0.1 codes and the codes added on 2026-12-24 (see Reason codes) |
 | `constraints` | array | Closed constraint vocabulary from v0.1 |
 | `coverage` | array | Sorted subset of `complete`, `partial`, `unknown` |
 | `sharedResourceCount` | integer | 0–4096 |
@@ -89,6 +89,58 @@ The v0.1 fields keep their v0.1 meaning, except that `effectKinds` is now filled
   side unavailable, and the pair records `null`.
 - `effectKinds` is `null` when no request was handed off (AIM), or when either
   side is unavailable.
+
+## Reason codes
+
+Amended 2026-12-24. The first seven codes are the v0.1 set and keep their
+sentences. The others were added for the analyzer rule set
+`path-overlap-footprints-v2` and for the Git adapter. A v0.2 line may hold any
+code below; a v0.1 line may hold only the first seven. A version that predates
+this amendment refuses a line with a later code, counts it as an invalid line
+and reads the rest of the store.
+
+The table is exact: each sentence is compared byte for byte and never stored.
+The sentences added on 2026-12-24 are the constants of
+`agent_braid/analysis_reasons.py`, copied literally into
+`system_one_shadow.REASON_TABLE`; a test compares the two. Several sentences may
+share a code. `analyzer.ruleSet` tells which rule set produced a line, so
+`disjoint` and `shared-read-only` are read together with it.
+
+| Code | Sentence |
+|---|---|
+| `dependency-order` | An explicit dependency path orders the operations. |
+| `shared-write` | At least one exact shared resource has a write-like effect. |
+| `partial-coverage` | At least one effect footprint is partial or unknown. |
+| `external-effect` | External, transforming, destructive, or unknown effects require adapter semantics. |
+| `disjoint` | Complete exact-resource footprints are disjoint. |
+| `shared-read-only` | Complete exact-resource footprints have no write conflict. |
+| `read-version` | Read-version preconditions remain point-of-use obligations. |
+| `overlap-write` | At least one overlapping resource path has a write-like effect. |
+| `disjoint` | Complete path-aware footprints are disjoint. |
+| `shared-read-only` | Complete path-aware footprints have no write conflict. |
+| `no-effects` | At least one operation has no declared, inferred, or observed effect. |
+| `path-collision` | At least one pair of resource paths differs only by letter case or Unicode normalization. |
+| `ambiguous-path` | At least one pair of resource paths mixes path schemes that cannot be compared. |
+| `ambiguous-path` | At least one pair of resource paths names two different repository scopes. |
+| `ambiguous-path` | At least one pair of resource paths mixes an absolute path with a relative one. |
+| `ambiguous-path` | At least one resource path has a parent-directory segment. |
+| `ambiguous-path` | At least one resource path has glob characters. |
+| `ambiguous-path` | At least one resource path has a percent escape. |
+| `ambiguous-path` | At least one resource path has a backslash. |
+| `base-drift` | The base changed paths that a source changes; rebase first. |
+| `base-textual-conflict` | Git reports a textual merge conflict between a source and the base tip. |
+| `textual-conflict` | Git reports a textual merge conflict between the two sources. |
+| `textual-clean` | Git reports a clean textual merge; that does not show the operations are independent. |
+| `textual-unavailable` | The textual merge check was not available. |
+| `source-merged` | A source is already merged into the base and shows no change of its own. |
+| `merge-base-ambiguous` | A source has more than one merge base with the base revision. |
+| `history-incomplete` | The Git history needed to compare a source with the base is incomplete. |
+| `source-ancestry` | One source commit is an ancestor of the other. |
+
+`dependency` is true only for `dependency-order`. A pair ordered by
+`source-ancestry` has `system2` `ordered` and `dependency` false. The DP-1 rule
+still answers `likely-independent` only when every code of the pair is
+`partial-coverage` or `read-version`, so no added code makes a pair eligible.
 
 ## Path rules
 

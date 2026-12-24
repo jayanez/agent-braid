@@ -7,6 +7,13 @@ and appends it to a private local store. It never changes a result, never raises
 into its caller, and records only closed-vocabulary values, counts and per-repo
 salted 16-hex pseudonyms: no resource names, identifiers, digests of input or text.
 v0.1 lines written by earlier versions stay readable.
+
+Reason codes come from `REASON_TABLE`, an exact copy of every reason sentence a
+report can carry: the seven of rule set `exact-resource-footprints-v1`
+(`analysis.py`) and those of `analysis_reasons.py` for rule set
+`path-overlap-footprints-v2` and the Git adapter. A sentence outside the table
+makes the whole episode `skipped` with `unmapped-reason`, so a new sentence is
+added to `analysis_reasons.py` and to the table in the same change.
 """
 from __future__ import annotations
 
@@ -46,8 +53,13 @@ RETENTION_DAYS = 30
 OPERATIONS = ('analyze', 'analyze-work')
 KINDS = ('aim', 'git', 'units')  # `units` episodes are derived from the constructed AIM request (SPEC-069 REQ-014)
 CLASSIFICATIONS = ('independent-candidate', 'ordered', 'conflicting', 'unknown')
-REASON_CODES = ('dependency-order', 'shared-write', 'partial-coverage', 'external-effect',
-                'disjoint', 'shared-read-only', 'read-version')
+# The codes a v0.1 line may hold; v0.2 lines also take the later ones (contract v0.2, 2026-12-24).
+REASON_CODES_V01 = ('dependency-order', 'shared-write', 'partial-coverage', 'external-effect',
+                    'disjoint', 'shared-read-only', 'read-version')
+REASON_CODES = REASON_CODES_V01 + (
+    'overlap-write', 'no-effects', 'path-collision', 'ambiguous-path',
+    'base-drift', 'base-textual-conflict', 'textual-conflict', 'textual-clean', 'textual-unavailable',
+    'source-merged', 'merge-base-ambiguous', 'history-incomplete', 'source-ancestry')
 CONSTRAINTS = ('preserve-dependency-order', 'serialize-or-isolate', 'serialize-unless-stronger-evidence',
                'requires-execution-contract-before-parallelism', 'validate-read-versions-at-use')
 COVERAGE = ('complete', 'partial', 'unknown')
@@ -68,8 +80,10 @@ WORKER_LOCK_WAIT = 0.05  # seconds the off-request worker waits for a busy store
 _POLL_SECONDS = 0.002
 _OWN_FILES = frozenset({'store.lock', SALT_FILE, SALT_TEMPORARY})
 
-# Exact, versioned mapping of agent_braid/analysis.py `_interaction` reason sentences
-# (rule set exact-resource-footprints-v1). An unmapped sentence is never stored.
+# Exact, versioned mapping of every reason sentence a report can carry. An unmapped
+# sentence is never stored. First the sentences of agent_braid/analysis.py `_interaction`
+# under rule set exact-resource-footprints-v1; then a literal copy of
+# agent_braid/analysis_reasons.py (rule set path-overlap-footprints-v2 and the Git adapter).
 REASON_TABLE = {
     'An explicit dependency path orders the operations.': 'dependency-order',
     'At least one exact shared resource has a write-like effect.': 'shared-write',
@@ -78,6 +92,27 @@ REASON_TABLE = {
     'Complete exact-resource footprints are disjoint.': 'disjoint',
     'Complete exact-resource footprints have no write conflict.': 'shared-read-only',
     'Read-version preconditions remain point-of-use obligations.': 'read-version',
+    'At least one overlapping resource path has a write-like effect.': 'overlap-write',
+    'Complete path-aware footprints are disjoint.': 'disjoint',
+    'Complete path-aware footprints have no write conflict.': 'shared-read-only',
+    'At least one operation has no declared, inferred, or observed effect.': 'no-effects',
+    'At least one pair of resource paths differs only by letter case or Unicode normalization.': 'path-collision',
+    'At least one pair of resource paths mixes path schemes that cannot be compared.': 'ambiguous-path',
+    'At least one pair of resource paths names two different repository scopes.': 'ambiguous-path',
+    'At least one pair of resource paths mixes an absolute path with a relative one.': 'ambiguous-path',
+    'At least one resource path has a parent-directory segment.': 'ambiguous-path',
+    'At least one resource path has glob characters.': 'ambiguous-path',
+    'At least one resource path has a percent escape.': 'ambiguous-path',
+    'At least one resource path has a backslash.': 'ambiguous-path',
+    'The base changed paths that a source changes; rebase first.': 'base-drift',
+    'Git reports a textual merge conflict between a source and the base tip.': 'base-textual-conflict',
+    'Git reports a textual merge conflict between the two sources.': 'textual-conflict',
+    'Git reports a clean textual merge; that does not show the operations are independent.': 'textual-clean',
+    'The textual merge check was not available.': 'textual-unavailable',
+    'A source is already merged into the base and shows no change of its own.': 'source-merged',
+    'A source has more than one merge base with the base revision.': 'merge-base-ambiguous',
+    'The Git history needed to compare a source with the base is incomplete.': 'history-incomplete',
+    'One source commit is an ancestor of the other.': 'source-ancestry',
 }
 
 _UUID4 = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
@@ -495,6 +530,7 @@ def validate_episode(value) -> dict:
     _need(type(value['schemaVersion']) is str and value['schemaVersion'] in SCHEMAS)
     _need(value['surface'] == 'mcp')
     pair_fields = V02_PAIR_FIELDS if value['schemaVersion'] == SCHEMA else V01_PAIR_FIELDS
+    reason_codes = REASON_CODES if value['schemaVersion'] == SCHEMA else REASON_CODES_V01
     _need(type(value['episodeId']) is str and _UUID4.fullmatch(value['episodeId']))
     _need(type(value['day']) is str and _DAY.fullmatch(value['day']))
     try:
@@ -518,7 +554,7 @@ def validate_episode(value) -> dict:
         _need(type(pair['system2']) is str and pair['system2'] in CLASSIFICATIONS)
         _need(type(pair['system2Determinate']) is bool
               and pair['system2Determinate'] == (pair['system2'] != 'unknown'))
-        _need(_strings(pair['reasonCodes'], REASON_CODES) and _strings(pair['constraints'], CONSTRAINTS))
+        _need(_strings(pair['reasonCodes'], reason_codes) and _strings(pair['constraints'], CONSTRAINTS))
         _need(_strings(pair['coverage'], COVERAGE) and _int(pair['sharedResourceCount'], 0, 4096))
         kinds = pair['effectKinds']
         _need(kinds is None or (type(kinds) is dict and set(kinds) == {'left', 'right'}
