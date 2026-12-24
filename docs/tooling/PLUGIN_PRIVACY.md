@@ -31,6 +31,29 @@ workspace's private result root, for the read-only activity viewer
 ([SPEC-061](../../specs/061-activity-viewer/spec.md)). Copies are never uploaded and are removed
 after 30 days, or oldest first beyond 64 MiB or 1,500 copies.
 
+Git analysis (`analyze-work` with kind `git`, and `agent-braid analyze-git`) runs
+local Git commands in the selected repository. They get an environment built from
+an allowlist: inherited `GIT_*` variables are dropped, system and user Git
+configuration and the user attributes file are not read, pathspecs are literal,
+replace refs are ignored, no missing object is fetched and the index is not
+rewritten. No hook, file-system monitor, external diff or text conversion program
+runs. The repository's own configuration is still read and trusted. A working
+tree whose repository configuration defines a clean or process filter is refused
+with that reason; commits of the same repository can still be analyzed. Because
+user configuration is not read, a user-level ignore file is not applied (a file
+ignored only there counts as a change of a working tree), and a repository that
+Git accepts only through a user-level `safe.directory` entry is refused.
+
+The optional textual merge check (`analyze-git --textual-merge`, and the base
+check of `--allow-moved-base`) runs Git `merge-tree` in a temporary bare
+repository that only reads the selected repository's objects. It writes no
+object, ref or file to the selected repository and deletes the temporary
+repository afterwards. It applies no `.gitattributes`, merge driver or
+repository merge setting, so its result can differ from a merge in the
+repository; a clean result is not evidence that two changes are independent,
+and an unavailable result (old Git, a time limit, an unexpected exit) is never
+reported as clean. A moved base is accepted for analysis only.
+
 An optional, Claude-only `braid-gate` workflow is specified but unreleased
 ([recipe](CLAUDE_WORKFLOWS.md)); Codex ignores it and the product skills and setup
 skill are unchanged. If present, its agents read the committed file contents and
