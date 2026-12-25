@@ -107,7 +107,7 @@ class BuildTests(unittest.TestCase):
         del expected['hooks']['Stop'][0], expected['hooks']['PreToolUse'][0]  # H1 and H2
         hooks = inbox[prefix + 'hooks/hooks.json'][0].decode()
         self.assertEqual(json.loads(hooks), expected)
-        self.assertEqual(sorted(re.findall(r'notify-hook\.sh (H\d)', hooks)), ['H3', 'H4', 'H5', 'H5', 'H6'])
+        self.assertEqual(re.findall(r'notify-hook\.sh (H\d)', hooks), ['H3', 'H4', 'H5', 'H5', 'H6'])
         entry = json.loads(inbox['.claude-plugin/marketplace.json'][0])['plugins'][1]
         manifest = json.loads(inbox[prefix + '.claude-plugin/plugin.json'][0])
         source = json.loads((NOTICES_SOURCE / '.claude-plugin/plugin.json').read_text())

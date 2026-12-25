@@ -91,14 +91,17 @@ build. The release notes say why.
 
 def keep_inbox_hooks(companion):
     """Take H1 and H2 out of a copy of the companion, and say so in its description and its README."""
+    def write(path, value):  # in the order of the source, so that the two builds differ in nothing else
+        path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + '\n')
+
     path = companion / 'hooks/hooks.json'
     value = json.loads(path.read_text())
     for event, groups in value['hooks'].items():
         value['hooks'][event] = [group for group in groups
                                  if not any(NOTICES_HANDLER.findall(hook['command'])[0] in ('H1', 'H2') for hook in group['hooks'])]
-    _json(path, value)
+    write(path, value)
     path = companion / '.claude-plugin/plugin.json'
-    _json(path, {**json.loads(path.read_text()), 'description': INBOX_ONLY_DESCRIPTION})
+    write(path, {**json.loads(path.read_text()), 'description': INBOX_ONLY_DESCRIPTION})
     path = companion / 'README.md'
     title, _, rest = path.read_text().partition('\n')
     path.write_text(title + '\n' + INBOX_ONLY_README + rest)
