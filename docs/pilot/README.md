@@ -29,11 +29,12 @@ What can change before that build, and where the kit speaks of it:
 |---|---|
 | the tool accepts a base branch that has moved | "If `main` has moved" in the guide, "When `main` has moved" in the full answers, known limits in the administrator guide, refusals in the protocol |
 | a plan with a directory and a file inside it is answered and not refused | known limits in the administrator guide |
-| the notices companion is in the build | the two "Notices" sections, the administrator guide and the invitation: keep them if it is, delete them if not |
+| the check of textual merges is in the tool | the three example answers in the full answers, which gain lines, and the usage counts: run them again |
+| the notices companion is in the build | the two "Notices" sections, the administrator guide and the invitation: keep them if it is, delete them if not. SPEC-094 T013 also asks the guide to quote the fixed sentence about files in common and the command that prints it; today only the full answers do |
 
 `tests/test_pilot_docs.py` runs without a host. It checks that the commands, options and links exist, and that the registration preview, the example
 answers, the refusals and the usage-count lines are what the product prints. It does not check sizes, times, digests, anything of Claude Code or the
 managed settings.
 
-The guide was rendered to PDF. It fits one A4 or Letter page at 10 pt with 10 mm margins. At the 12 pt that a browser uses by default it takes two:
-print it at a smaller scale.
+The guide was rendered to PDF. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact spacing (line height 1.3). With the wider
+spacing of a GitHub page, or at 12 pt, it takes two.

@@ -129,6 +129,17 @@ class PilotCommands(unittest.TestCase):
                     self.assertIn("conditional", section.lower(), f"{path.name}: {section.splitlines()[0]}")
         self.assertTrue(found or companion_is_built())
 
+    def test_every_text_about_the_companion_opens_as_conditional(self):
+        if companion_is_built():
+            return
+        notices = [part for path in KIT for part in re.split(r"^#+ ", read(path), flags=re.M) if part.startswith("Notices\n")]
+        self.assertEqual(len(notices), 2)
+        for part in notices:
+            self.assertIn("**Conditional", part[:40])
+        plugin = [line for line in read(PILOT / "INVITATION_DRAFT.md").splitlines() if "plugin with notices" in line]
+        self.assertEqual(len(plugin), 1)
+        self.assertIn("[Conditional, only if the pilot build has the companion:", plugin[0])
+
     def test_installer(self):
         repository = re.search(r"^plugin_marketplace=https://github\.com/(\S+)\.git$", INSTALLER, re.M).group(1)
         text = usage()
@@ -359,7 +370,8 @@ class PilotText(unittest.TestCase):
     def test_the_guide_stays_short(self):
         """Rendered at 10 pt on A4 and on Letter, this size was one page. Longer text goes to EXAMPLES.md, or render it again."""
         guide = read(PILOT / "GUIDE.md")
-        self.assertLessEqual((len(guide.splitlines()) <= 66, len(guide) <= 3700), (True, True))
+        self.assertLessEqual(len(guide.splitlines()), 66)
+        self.assertLessEqual(len(guide), 3700)
 
 
 if __name__ == "__main__":
