@@ -13,7 +13,8 @@ the user (settings, hooks, plugins, MCP servers, memory, CLAUDE.md) are kept out
 
 ``run`` is refused, before any session, when the protocol, this program, the plan, the receipt of the preflight, a plugin, the
 host, a seeded case, the results or the ledger are not the ones that the plan fixed. The work directory is made here, and
-nothing is removed that was not made here. Exit status: 0, or 64 with one JSON line on stderr for a refusal.
+nothing is removed that was not made here. Exit status: 0, or 64 with one JSON line on stderr for a refusal: a wrong input, or
+a file that is missing or damaged. Anything else is an error, with a traceback and the status 1; a session may then have run.
 """
 
 from __future__ import annotations
@@ -108,9 +109,31 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def read_object(path: Path, code: str, **needed: type) -> dict:
+    """The JSON object of a file, with the keys that are needed and their types. A missing or damaged file is a refusal."""
+    try:
+        value = json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        value = None
+    if not isinstance(value, dict) or not all(isinstance(value.get(key), kind) for key, kind in needed.items()):
+        refuse(code, f"{path.name} is missing or damaged")
+    return value
+
+
 def tree_digest(root: Path) -> str:
     """The digest of a plugin tree: its inventory of paths, hashes, sizes and modes, as the build computes it."""
-    return sha256(json.dumps(inventory(root), sort_keys=True).encode())
+    try:
+        return sha256(json.dumps(inventory(root), sort_keys=True).encode())
+    except (OSError, ValueError):
+        refuse("plugin-unreadable", f"{root.name}: missing, or not a tree of a build")
+
+
+def holds(check: Callable[[], bool]) -> bool:
+    """For a check after a session, where nothing can be refused any more: what cannot be looked at does not hold."""
+    try:
+        return check()
+    except Refused:
+        return False
 
 
 def launcher() -> str:
@@ -193,7 +216,7 @@ class HostRoute:
     ``work`` is a directory of the launcher, outside every repository and outside every home. In it, ``box`` is made new for
     each session and holds its repository, the data of Agent Braid, the temporary files and the Git configuration."""
 
-    executable: Path
+    executable: Path  # for a session: from ``pinned``
     work: Path
 
     @property
@@ -248,17 +271,22 @@ class HostRoute:
         return sorted({place.resolve() for place in places if place.is_file()})
 
     def host(self) -> dict[str, str] | None:
-        """``files`` with the version, or None: no installed host, the pinned executable is the installed file itself, which
-        can update itself, or the programs do not all print one version. This starts no session, and no program gets the
-        home of the user."""
+        """``files`` with the version, or None: no installed host, or the programs do not all print one version. Refuses a
+        program that the system cannot start, and a pinned executable that is the installed file itself, which can update
+        itself. This starts no session, and no program gets the home of the user."""
         installed, found = self.installed(), set()
-        if not installed or self.executable.resolve() in installed:
+        if not installed:
             return None
+        if self.executable.resolve() in installed:
+            refuse("host-executable", "it is the installed host itself, and not a copy")
         for program in (self.executable, *installed):
             try:
                 done = subprocess.run([str(program), "--version"], cwd=self.box, env=self.tool_environment(),
                                       capture_output=True, text=True, timeout=60)
-            except (OSError, subprocess.TimeoutExpired):
+            except OSError:
+                refuse("host-executable", "the system cannot start the "
+                       + ("pinned executable" if program == self.executable else "installed host"))
+            except subprocess.TimeoutExpired:
                 return None
             match = VERSION.match(done.stdout)
             found.add(match[0] if match and not done.returncode else None)
@@ -312,6 +340,14 @@ class HostRoute:
         return problems
 
 
+def pinned(path: Path) -> Path:
+    """The pinned host by its absolute path without links, taken once: the host starts in another directory than the launcher."""
+    path = Path(os.path.realpath(path))
+    if not path.is_file() or not os.access(path, os.R_OK | os.X_OK):
+        refuse("host-executable", "not a file that can be read and run")
+    return path
+
+
 def closed(root: Path) -> None:
     """The companion drops a main plugin that the group or others can write, and then it is silent."""
     for path in (root, *sorted(root.rglob("*"))):
@@ -326,7 +362,7 @@ def stage(main: Path, companion: Path, target: Path, extra: Mapping[str, Path] |
     roots = {}
     fresh(target)
     for name, source in {MAIN: main, COMPANION: companion, **(extra or {})}.items():
-        manifest = json.loads((source / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+        manifest = read_object(source / ".claude-plugin/plugin.json", "plugin-unreadable")
         if manifest.get("name") != name:
             refuse("plugin-name", name)
         closed(source)
@@ -502,7 +538,7 @@ def sealed(plan: Mapping[str, Any]) -> str:
 def make_plan(protocol: Path, main: Path, companion: Path, route: HostRoute, ledger: Ledger) -> dict:
     work = route.work
     preflight = work / "preflight.json"
-    receipt = json.loads(preflight.read_text(encoding="utf-8")) if preflight.exists() else {"host": {}}
+    receipt = read_object(preflight, "preflight", host=dict, ledger=str)
     bound = {"protocolSha256": registered(protocol), "launcherSha256": launcher(), "host": receipt["host"] | route.files(),
              "plugins": {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}}
     confirmed = {"ok": True, "route": REGISTERED["route"], **bound}
@@ -520,14 +556,15 @@ def make_plan(protocol: Path, main: Path, companion: Path, route: HostRoute, led
 def load_plan(path: Path, protocol: Path) -> dict:
     if not path.exists():
         refuse("no-plan")
-    plan = json.loads(path.read_text(encoding="utf-8"))
+    plan = read_object(path, "plan-changed")
     if plan.get("planSha256") != sealed(plan) or plan.get("registered") != REGISTERED:
         refuse("plan-changed")
     if plan["protocolSha256"] != registered(protocol):
         refuse("protocol-changed")
     if plan["launcherSha256"] != launcher():
         refuse("launcher-changed")
-    if plan["preflightSha256"] != file_hash(path.with_name("preflight.json")):
+    receipt = path.with_name("preflight.json")
+    if not receipt.is_file() or plan["preflightSha256"] != file_hash(receipt):
         refuse("preflight-changed")
     return plan
 
@@ -544,7 +581,7 @@ def read_results(path: Path, plan: Mapping[str, Any]) -> list[dict]:
             row = json.loads(line)
         except ValueError:  # cut by a loss of power, or edited
             row = {}
-        if row.get("previous") != previous or row.get("plan") != plan["planSha256"]:
+        if not isinstance(row, dict) or row.get("previous") != previous or row.get("plan") != plan["planSha256"]:
             refuse("results-changed")
         rows.append(row)
         previous = sha256(line)
@@ -598,7 +635,7 @@ def ledger_view(ledger: Ledger, work: Path, results: Sequence[Mapping[str, Any]]
     if sha256(b"".join(raw.splitlines(keepends=True)[:start["rows"]])) != start["sha256"]:
         refuse("ledger", "its first rows are not those of the ledger of the plan of the pilot and beta")
     receipt = work / "preflight.json"
-    preflights = [json.loads(receipt.read_text(encoding="utf-8"))["ledger"]] if receipt.exists() else []
+    preflights = [read_object(receipt, "preflight", ledger=str)["ledger"]] if receipt.exists() else []
     sessions = [row["ledger"] for row in results if row["row"] == "started"]
     return {"preflight": preflights, "sessions": sessions, "unaccounted": sorted(held ^ {*preflights, *sessions}),
             "open": counts["open"], "byPurpose": counts["byPurpose"]}
@@ -846,8 +883,8 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
         (log / "transcript.jsonl").write_text(transcript, encoding="utf-8")
     except OSError:
         transcript = None
-    changed = [name for name, digest in digests.items() if tree_digest(roots[name]) != digest]
-    if route.host() != host:
+    changed = [name for name, digest in digests.items() if not holds(lambda: tree_digest(roots[name]) == digest)]  # noqa: B023
+    if not holds(lambda: route.host() == host):
         changed.append("host")
     row = {"case": case["id"], "session": session, "ledger": entry, "outcome": outcome, "problems": seen["problems"] + changed,
            "events": dict(sorted(seen.get("events", {}).items())), "surface": seen.get("surface"),
@@ -870,8 +907,8 @@ def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: P
     if file_hash(route.executable) != plan["host"]["executableSha256"]:
         refuse("host-changed")
     route.prepare()
-    if route.host() != plan["host"]:
-        reason = "the installed host is not at the path of the plan, or not both programs have the version of the plan"
+    if not route.files().items() <= plan["host"].items() or route.host() != plan["host"]:
+        reason = "the installed host is not at the path of the plan, or not both programs print the version of the plan"
         (route.work / STOPPED).write_text(reason, encoding="utf-8")
         append_result(results_path, plan, {"row": "stop", "stop": reason})
         refuse("measurement-stopped", reason)
@@ -911,7 +948,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
     check_ledger(ledger_view(ledger, route.work))
     digests = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
     latency = route.work / "latency.json"
-    shown = json.loads(latency.read_text(encoding="utf-8")) if latency.exists() else {}
+    shown = read_object(latency, "latency")
     needed = {"plugins": digests, "runs": LATENCY_RUNS, "protocolSha256": protocol_sha256, "launcherSha256": launcher()}
     if {key: shown.get(key) for key in needed} != needed:
         refuse("latency", "no full run of `latency` on these plugins, with this protocol and this program, has shown that the "
@@ -919,7 +956,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
     route.prepare()
     host = route.host()
     if host is None:
-        refuse("host-version", "no installed host at the places of the protocol, or the pinned executable is not a copy with its version")
+        refuse("host-version", "no installed host at the places of the protocol, or the pinned copy has another version")
     probe = fresh(route.work / "probe-source")
     for name in (".claude-plugin", "hooks"):
         (probe / name).mkdir()
@@ -1154,7 +1191,7 @@ def execute_in(work: Path, args: argparse.Namespace) -> Any:
     if args.action == "plan":
         if plan_path.exists():
             refuse("plan-exists", "a plan is written once")
-        plan = make_plan(PROTOCOL, args.main, args.companion, HostRoute(args.host_executable, work), Ledger(args.ledger))
+        plan = make_plan(PROTOCOL, args.main, args.companion, HostRoute(pinned(args.host_executable), work), Ledger(args.ledger))
         plan_path.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return {"planSha256": plan["planSha256"], "sessions": len(plan["order"])}
     if args.action == "latency":
@@ -1164,10 +1201,10 @@ def execute_in(work: Path, args: argparse.Namespace) -> Any:
         result = handler_latency(work, args.main, args.companion, args.runs) | bound
         (work / "latency.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return result
-    route = HostRoute(args.host_executable, work)
+    if args.action == "preflight" and (work / "preflight.json").exists():
+        refuse("preflight-exists", "one preflight for this cycle, whatever it showed")
+    route = HostRoute(pinned(args.host_executable), work)
     if args.action == "preflight":
-        if (work / "preflight.json").exists():
-            refuse("preflight-exists", "one preflight for this cycle, whatever it showed")
         receipt = preflight(route, PROTOCOL, args.main, args.companion, Ledger(args.ledger))
         (work / "preflight.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return receipt

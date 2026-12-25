@@ -181,6 +181,13 @@ class Lab(unittest.TestCase):
         (self.work / "preflight.json").write_text(json.dumps(receipt))
         return receipt
 
+    def fresh_ledger(self) -> Ledger:
+        """A copy of the ledger as it was before any session, for a call that must not get as far as a session."""
+        ledger = Ledger(self.top / "fresh.jsonl")
+        for own, path in zip((self.ledger.path, self.ledger.lock_path), (ledger.path, ledger.lock_path), strict=True):
+            path.write_bytes(self.empty[own])
+        return ledger
+
     def latency(self, **change) -> None:
         """The receipt of a run of `latency` on the stand-in plugins."""
         plugins = {MAIN: module.tree_digest(self.main), COMPANION: module.tree_digest(self.companion)}
@@ -320,7 +327,7 @@ class Route(Lab):
             self.versions(pinned, installed)
             self.assertIsNone(self.route.host())
         self.versions("9.9.9", "9.9.9")
-        self.assertIsNone(HostRoute(self.installed, self.work).host())  # the installed file itself is not a copy
+        self.refused("host-executable", HostRoute(self.installed, self.work).host)  # the installed file itself is not a copy
         # Every place of the rule that has a host counts, and the plan holds all of them.
         second = self.home / ".local/share/two"
         shutil.copy(self.installed, second)
@@ -560,6 +567,35 @@ class Sessions(Lab):
         self.assertEqual((row["outcome"], row["stop"]), ("completed", f"surface: {MAIN}"))
         self.refused("measurement-stopped", self.run_next, plan)
 
+    def test_what_is_gone_or_cannot_be_run_after_a_session_stops(self) -> None:
+        """After a session it is a stop, with the outcome of that session, and no refusal."""
+        for command, changed in (("rm -r ../../stage/marketplace/agent-braid", MAIN), (f"chmod 644 '{self.installed}'", "host")):
+            plan = self.plan()
+            row = self.run_next(plan, commands=[command], noticeAt=None)
+            self.assertEqual((row["outcome"], row["stop"]), ("completed", f"surface: {changed}"))
+            self.refused("measurement-stopped", self.run_next, plan)
+            for name in ("results.jsonl", "stopped.txt"):
+                (self.work / name).unlink()
+
+    def test_a_host_that_cannot_be_run_before_a_session_is_a_refusal_and_no_stop(self) -> None:
+        plan = self.plan()
+        used = self.ledger.summary()["sessions"][module.HOST]["used"]
+        self.installed.chmod(0o644)
+        self.refused("host-executable", self.run_next, plan)
+        receipt = (self.work / "preflight.json").rename(self.top / "receipt")
+        self.refused("host-executable", module.preflight, self.route, self.protocol, self.main, self.companion, self.fresh_ledger())
+        receipt.rename(self.work / "preflight.json")
+        self.assertFalse((self.work / "stopped.txt").exists() or (self.work / "results.jsonl").exists())
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], used)
+        self.installed.chmod(0o755)
+        self.assertNotIn("stop", self.run_next(plan))
+        # At another place it is not the installed host of the plan, and that stops, whether it can be run or not.
+        moved = self.home / ".local/share/two"
+        moved.write_text("not a program")
+        self.link.unlink()
+        self.link.symlink_to(moved)
+        self.assertIn("path of the plan", self.refused("measurement-stopped", self.run_next, plan).detail)
+
     def test_no_session_is_run_twice_even_when_its_results_are_gone(self) -> None:
         plan = self.plan()
         self.assertEqual(self.seen()["argv"][self.seen()["argv"].index("--session-id") + 1],
@@ -647,8 +683,13 @@ class Sessions(Lab):
         receipt = self.preflight(update="9.9.10")
         self.assertEqual((receipt["ok"], receipt["problems"]), (False, ["host"]))
         self.versions("9.9.9", "9.9.9")
+        # Spaces at the ends of a command say nothing about the route; another command is another command.
+        self.assertTrue(self.preflight(commands=[f"{c} \t" for c in ("git merge preflight/two", *module.REFUSED_COMMANDS)])["ok"])
+        self.assertFalse(self.preflight(commands=["git merge  preflight/two", *module.REFUSED_COMMANDS])["ok"])
         good = self.preflight()
         self.assertTrue(good["ok"], good["checks"])
+        # With two calls open at once a hook event belongs to neither, so the prompt asks for one at a time.
+        self.assertIn("one command in each turn; wait for its result before the next one", self.seen()["prompt"])
         self.assertEqual(good["host"]["version"], "9.9.9")
         self.assertEqual(good["hookEvents"], [{"name": "PreToolUse:Bash", "outcome": "success", "exit": 0}])
         (self.main / "launch").write_text("#!/bin/sh\n# another build\n")
@@ -683,13 +724,8 @@ class Sessions(Lab):
             path.chmod(0o755 if path.is_dir() or path.suffix == ".sh" else 0o644)
         runs()
         self.route.prepare()
-        # Spaces at the ends of a command say nothing about the route; another command is another command.
-        self.assertTrue(self.preflight(commands=[f"{c} \t" for c in ("git merge preflight/two", *module.REFUSED_COMMANDS)])["ok"])
-        self.assertFalse(self.preflight(commands=["git merge  preflight/two", *module.REFUSED_COMMANDS])["ok"])
         (self.work / "box/home/of-an-earlier-step").write_text("x")
         result = module.handler_latency(self.work, self.main, self.companion, 3)
-        # With two calls open at once a hook event belongs to neither, so the prompt asks for one at a time.
-        self.assertIn("one command in each turn; wait for its result before the next one", self.seen()["prompt"])
         self.assertEqual(result["plugins"], {MAIN: module.tree_digest(self.main), COMPANION: module.tree_digest(self.companion)})
         for handler, key in (("H1", "H1 no-opinion textual-conflict"), ("H2", "H2 additionalContext textual-conflict")):
             got = result["handlers"][handler]
@@ -962,9 +998,9 @@ class CommandLine(Lab):
         """One command, as the operator writes it. ``temporary`` is patched, because the directories of a test are temporary."""
         argv = [action, "--work", str(work)]
         if action not in ("summary", "remove"):
-            argv += ["--main", str(self.main), "--companion", str(self.companion)]
+            argv += ["--main", str(flags.get("main", self.main)), "--companion", str(self.companion)]
         if action in ("preflight", "plan", "run"):
-            argv += ["--host-executable", str(self.executable)]
+            argv += ["--host-executable", str(flags.get("host", self.executable))]
         if action not in ("latency", "remove"):
             argv += ["--ledger", str(self.ledger.path)]
         out, error = io.StringIO(), io.StringIO()
@@ -1077,6 +1113,77 @@ class CommandLine(Lab):
         (self.work / "plan.json").write_text("{}")
         self.assertEqual(self.call("run", self.work)["refused"], "plan-changed")
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
+
+    def test_the_spelling_of_the_host_path_is_free_and_a_wrong_one_is_a_refusal(self) -> None:
+        module.fresh(self.work.rename(self.top / "unused").with_name("work"))
+        self.installed.write_bytes(self.executable.read_bytes())  # the same official release, as in the real case
+        self.latency()
+        text, folder = self.top / "text", self.top / "folder"
+        text.write_text("not a program")
+        folder.mkdir()
+        wrong = (self.top / "none", folder, text)
+        for path in wrong:
+            for action in ("preflight", "plan"):
+                self.assertEqual(self.call(action, self.work, host=path)["refused"], "host-executable", (action, path))
+        text.chmod(0o755)  # it may be run, and the system cannot
+        self.assertEqual(self.call("preflight", self.work, host=text)["refused"], "host-executable")
+        text.chmod(0o644)
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
+        plan = self.plan()
+        for path in (*wrong, self.link, self.installed):  # the last two are the installed host, with the hash of the plan
+            self.assertEqual(self.call("run", self.work, host=path)["refused"], "host-executable", path)
+        self.assertFalse((self.work / "stopped.txt").exists() or (self.work / "results.jsonl").exists())
+        self.behave(commands=["git status"])
+        (self.top / "alias").symlink_to(self.executable)
+        with contextlib.chdir(self.host):  # the host starts in another directory than the launcher
+            for index, path in enumerate(("claude", "../host/claude", "../alias")):
+                done = self.call("run", self.work, 0, host=path)
+                self.assertEqual((done["case"], done["outcome"], done["stop"]), (plan["order"][index], "completed", None))
+
+    def test_a_damaged_or_missing_file_is_a_refusal(self) -> None:
+        module.fresh(self.work.rename(self.top / "unused").with_name("work"))
+        plan = self.plan()
+        self.behave(commands=["git status"])
+        self.call("run", self.work, 0)
+        used = self.ledger.summary()["sessions"][module.HOST]["used"]
+        files = {name: (self.work / name).read_bytes() for name in ("plan.json", "preflight.json", "latency.json", "results.jsonl")}
+
+        def damaged(name: str, code: str, *actions: str, missing: str | None = None, **flags) -> None:
+            for data in (files[name][:-9], b"", b"[]", b"5", b"{}", b"\xff"):
+                (self.work / name).write_bytes(data)
+                for action in actions:
+                    if name != "results.jsonl" or data:  # no results yet is no damage; the ledger tells
+                        self.assertEqual(self.call(action, self.work, **flags)["refused"], code, (name, data[:9], action))
+            (self.work / name).unlink()
+            for action in actions:
+                self.assertEqual(self.call(action, self.work, **flags)["refused"], missing or code, (name, action))
+            (self.work / name).write_bytes(files[name])
+
+        damaged("plan.json", "plan-changed", "run", "summary", missing="no-plan")
+        damaged("preflight.json", "preflight-changed", "run", "summary")
+        (self.work / "results.jsonl").write_bytes(b"[]\n")
+        self.assertEqual([self.call(action, self.work)["refused"] for action in ("run", "summary")], ["results-changed"] * 2)
+        (self.work / "results.jsonl").write_bytes(files["results.jsonl"])
+        (self.work / "plan.json").unlink()
+        damaged("preflight.json", "preflight", "plan")
+        receipt = json.loads(files["preflight.json"])  # whole but for the one key that no other rule compares
+        (self.work / "preflight.json").write_text(json.dumps({key: value for key, value in receipt.items() if key != "ledger"}))
+        self.assertEqual(self.call("plan", self.work)["refused"], "preflight")
+        (self.work / "preflight.json").unlink()
+        (self.work / "results.jsonl").unlink()
+        ledger = self.ledger
+        self.ledger = self.fresh_ledger()  # for the command line; no preflight has run in it
+        damaged("latency.json", "latency", "preflight")
+        # A built plugin that is not there, or has no manifest.
+        for path in (self.top / "none", self.host):
+            self.assertIn(self.call("preflight", self.work, main=path)["refused"], ("plugin-unreadable", "latency"))
+        self.ledger = ledger
+        for name, data in files.items():
+            (self.work / name).write_bytes(data)
+        for path in (self.top / "none", self.host):
+            self.assertEqual(self.call("run", self.work, main=path)["refused"], "plugin-unreadable")
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], used)
+        self.assertEqual(self.call("run", self.work, 0)["case"], plan["order"][1])  # nothing was lost
 
 
 if __name__ == "__main__":
