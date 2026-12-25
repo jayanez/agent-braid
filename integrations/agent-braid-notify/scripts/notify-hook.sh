@@ -123,7 +123,6 @@ judge() {
     case $body in '' | *[!A-Za-z0-9\ .,\;:\(\)/-]*) record output-rejected; return ;; esac
     [ "${#body}" -le 600 ] || { record output-rejected; return; }
     [ "$handler $mode" = 'H2 warn' ] || return
-    trap '' PIPE  # the host may have stopped reading
     printf '%s\n' "$output"
 }
 

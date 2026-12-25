@@ -269,6 +269,9 @@ class OutputTests(WrapperCase):
                 self.output(output.encode() + b'\n')
                 self.assertEqual(self.wrapper('H2', shell), b'', output[:200])
                 self.assertEqual(self.codes(), [('H2', 'output-rejected')], output[:200])
+            self.output(b'{}\n{}')  # the end of the second line is missing, and it is still a second line
+            self.assertEqual(self.wrapper('H2', shell), b'')
+            self.assertEqual(self.codes(), [('H2', 'output-rejected')])
 
     def test_output_of_the_other_handlers_is_judged_the_same_and_never_printed(self):
         self.output(b'not JSON\n')
