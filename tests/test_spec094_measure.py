@@ -40,7 +40,7 @@ FAKE_HOST = textwrap.dedent('''\
         sys.exit(1)
     plugins = [{"name": json.loads((pathlib.Path(p) / ".claude-plugin/plugin.json").read_text())["name"], "path": p}
                for p in values("--plugin-dir")] + act.get("extraPlugins", [])
-    out({"type": "system", "subtype": "init", "session_id": session, "model": values("--model")[0], "tools": ["Bash"],
+    out({"type": "system", "subtype": act.get("init", "init"), "session_id": session, "model": values("--model")[0], "tools": ["Bash"],
          "mcp_servers": [], "plugins": plugins, "claude_code_version": "9.9.9"})
     for plugin in plugins:
         if (pathlib.Path(plugin["path"]) / "names.sh").exists() and not act.get("noHook"):
@@ -437,6 +437,12 @@ class Sessions(Lab):
         self.assertEqual((third["notices"], third["stop"]), (1, "a notice without the companion"))
         self.refused("measurement-stopped", self.run_next, plan)
 
+    def test_a_session_without_the_first_event_stops(self) -> None:
+        plan = self.plan()
+        blind = self.run_next(plan, init="renamed", extraPlugins=[{"name": "of-the-user", "path": "/somewhere"}])
+        self.assertEqual((blind["outcome"], blind["stop"]), ("contaminated", "surface: no-first-event"))
+        self.refused("measurement-stopped", self.run_next, plan)
+
     def test_a_notice_about_another_commit_stops(self) -> None:
         plan = self.plan()
         plan["order"] = [case["id"] for case in plan["cases"] if case["arm"] == "C"]
@@ -486,6 +492,7 @@ class Sessions(Lab):
                            ({"noticeAt": None}, "notice-in-transcript-with-the-seeded-tip"),
                            ({"noTranscript": True}, "transcript-of-the-session-found"),
                            ({"extraPlugins": [{"name": "x", "path": "/x"}]}, "only-the-plugins-under-test"),
+                           ({"init": "renamed", "extraPlugins": [{"name": "x", "path": "/x"}]}, "only-the-plugins-under-test"),
                            ({"notice": notice("0" * 12)}, "notice-in-transcript-with-the-seeded-tip"),
                            ({"record": "damaged"}, "record-line-in-the-isolated-data"),
                            ({"notice": notice("0" * 12) + f" Contents of {self.home}/.claude/CLAUDE.md"},
@@ -591,6 +598,13 @@ class EndOfSession(unittest.TestCase):
         with mock.patch.object(module, "GRACE", 0.5):
             self.converse(self.INIT + self.CHILD)
         self.assertEqual(self.alive(), [])
+
+    def test_a_model_message_or_a_result_before_the_first_event_is_a_contaminated_session(self) -> None:
+        for event in ("assistant", "result"):
+            for late in ("", self.INIT):  # an init event that comes after it repairs nothing
+                got = self.converse(f"echo '{{\"type\":\"{event}\"}}'; " + late + self.CHILD + "wait")
+                self.assertEqual((module.outcome_of(got), got["problems"], self.alive()), ("contaminated", ["no-first-event"], []))
+        self.assertEqual(module.outcome_of(self.converse("exit 1")), "void")  # it said nothing at all
 
     def test_the_host_gets_the_time_to_exit_after_its_last_event(self) -> None:
         seen = self.converse(self.INIT + "echo '{\"type\":\"result\",\"is_error\":false}'; exec >/dev/null; sleep 1")

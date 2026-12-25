@@ -532,7 +532,7 @@ GRACE = 5.0  # seconds for what the host started to end by itself; the wrapper o
 def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str, seconds: float, log: Path,
              check: Any) -> dict:
     """Runs the host and reads its stream. ``check`` gets the first event and returns what is wrong with it: then the host
-    is stopped at once. Returns what the stream showed, when no process of the group of the host is left; no text of the
+    is stopped at once, and so it is when the model speaks or a result comes before that event. Returns what the stream showed, when no process of the group of the host is left; no text of the
     model is kept in it. ``denials`` stays None until the host lists the commands that it refused."""
     seen = {"init": False, "problems": [], "assistant": 0, "bash": [], "denials": None, "result": None, "events": Counter(),
             "expired": False}
@@ -584,6 +584,9 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
                     seen["surface"] = {key: sorted(map(str, event.get(key, ()))) for key in ("tools", "slash_commands", "skills", "agents")}
                     if seen["problems"]:
                         break
+                if not seen["init"] and event.get("type") in ("assistant", "result"):
+                    seen["problems"] = ["no-first-event"]  # nobody knows the surface of this session
+                    break
                 content = (event.get("message") or {}).get("content")
                 seen["assistant"] += event.get("type") == "assistant"
                 for part in content if isinstance(content, list) else ():
