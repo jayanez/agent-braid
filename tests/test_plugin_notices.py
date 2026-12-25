@@ -269,6 +269,15 @@ class StatusTests(Notices):
             stream.write('something else\n')
         self.assertEqual(self.command()['unrecognizedLines'], 1)
 
+    def test_a_main_plugin_that_was_not_found_says_where_its_causes_are(self):
+        self.append('guard-error:runtime-not-found')
+        self.append('guard-error:timeout')
+        self.assertEqual({row['code']: row['meaning'] for row in self.command()['counts']}, {
+            'guard-error:runtime-not-found': "the main plugin was not found; see 'If it stays silent' in the companion README",
+            'guard-error:timeout': 'failures; nothing was sent'})
+        readme = Path(notices.__file__).parents[1] / 'integrations/agent-braid-notify/README.md'
+        self.assertIn('\n### If it stays silent\n', readme.read_text())
+
     def test_a_record_that_cannot_be_read_does_not_hide_the_mode(self):
         self.append()
         self.command('--mode', 'audit')

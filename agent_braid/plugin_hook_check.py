@@ -7,7 +7,8 @@ record gets one failure line. It answers only for a registered workspace that co
 tests that before it starts `git` or opens anything there.
 
 What a handler computes is in `CHECKS`: the end-of-turn report (H1), which is recorded and not sent, and the notice at
-integration (H2), both in `plugin_notice_checks`. H3 to H6 are the inbox handlers of T010 and do nothing yet.
+integration (H2), both in `plugin_notice_checks`. H3 to H6 (T010) have no check: `_InboxRun` reduces the input to the
+closed envelope of the SPEC-061 inbox amendment and hands it to `view_forward`, the only code here that opens a socket.
 
 One process runs one check: it changes its working directory and its temporary directory and does not restore them.
 """
@@ -226,7 +227,7 @@ class _Run:
         try:
             self.home = registry.home_path(home)
             self.mode = notices.setting(self.home, notices.MODE)[0]
-            if self.mode == 'off' or self.handler not in ('H1', 'H2'):
+            if self.mode == 'off':
                 return SILENT
             result = self._check()
             if result is not None and result[1] is not None and not _NOTICE.fullmatch(result[1]):
@@ -251,6 +252,86 @@ class _Run:
                           separators=(',', ':'))
 
 
+INBOX_DEADLINE = 1.5  # seconds, for H3 to H6
+INBOX_GRACE = 0.2  # after it, instead of GRACE: with the start of Python, the process ends within 2 s
+# Handler -> its event, and the envelope fields it adds with their names in the hook input, as the host probe fixed them
+# (O4.5). The text of a question is not among them: SPEC-061 T095 has not recorded its decision, so no switch is read.
+ENVELOPES = {
+    'H3': ('Stop', {}),
+    'H4': ('PreToolUse', {'toolName': 'tool_name', 'toolUseId': 'tool_use_id', 'agentId': 'agent_id'}),
+    'H5': ('PermissionRequest', {'toolName': 'tool_name'}),
+    'H6': ('Notification', {'notificationType': 'notification_type'}),
+}
+# What a code of `view_forward.CODES` is in the record. The inbox amendment stops without a viewer and with several of
+# them, so neither is a failure. The codes that are not named here have no code of their own in the record: `internal`.
+_NO_FAILURE = ('sent', 'no-viewer', 'several-viewers')
+_FAILURES = {'timeout': 'timeout', 'invalid': 'malformed-input'}
+
+
+def _envelope(handler: str, raw: bytes) -> tuple[str, dict]:
+    """The `cwd` of the input and the envelope without its branch. The sender checks the values, by the viewer's rules."""
+    if len(raw) > MAX_INPUT:
+        raise Failure('over-bound')
+    try:
+        value = json.loads(raw.decode('utf-8'))
+    except (ValueError, RecursionError):
+        raise Failure('malformed-input') from None  # the cause would quote the input
+    event, names = ENVELOPES[handler]
+    _need(isinstance(value, dict) and value.get('hook_event_name') == event and isinstance(value.get('cwd'), str))
+    fields = {field: value[name] for field, name in {'sessionId': 'session_id', **names}.items()
+              if value.get(name) is not None}
+    return value['cwd'], {'v': 1, 'handler': handler, 'event': event, **fields}
+
+
+class _InboxRun(_Run):
+    """H3 to H6: the same frame with its own time limit and switch, and nothing to say to the model."""
+
+    def __init__(self, handler: str):
+        super().__init__(handler)
+        self.until = time.monotonic() + INBOX_DEADLINE
+
+    def watch(self) -> None:
+        super().watch()
+        signal.setitimer(signal.ITIMER_REAL, INBOX_DEADLINE)
+
+    def _stop(self, number, frame) -> None:
+        first = not self.stopped.is_set()
+        super()._stop(number, frame)
+        if first:
+            signal.setitimer(signal.ITIMER_REAL, INBOX_GRACE)
+
+    def _check(self) -> None:
+        if notices.setting(self.home, notices.INBOX)[0] != 'on':
+            return
+        cwd, envelope = _envelope(self.handler, sys.stdin.buffer.read(MAX_INPUT + 1))
+        usable, registered = _roots(self.home)
+        with suppress(OSError):
+            notices.sweep(registered)
+        root = _registered_root(usable, cwd)
+        if root is None:
+            return
+        os.chdir(root)
+        envelope['branch'] = self._branch(root)
+        from .view_forward import forward  # here, so that only an event that is sent pays for the viewer modules
+        code = forward(envelope, self.until)
+        if code not in _NO_FAILURE:
+            raise Failure(_FAILURES.get(code, 'internal'))
+
+    def _branch(self, root: str) -> str | None:
+        """The branch of HEAD, also before its first commit; None when detached, or for a name that the inbox cannot show."""
+        budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=1,
+                                  cancel_event=self.stopped)  # this command writes nothing, so there is no directory
+        found = run_git(Path(root), ('symbolic-ref', '--quiet', 'HEAD'), env=analysis_environment(), budget=budget,
+                        allow_failure=True)
+        if found.returncode not in (0, 1):
+            raise Failure('git-unavailable')
+        name = found.stdout.removesuffix(b'\n')
+        if not name.startswith(b'refs/heads/'):
+            return None
+        from .view_hooks import _text  # the free-text rule of the viewer
+        return _text(name.removeprefix(b'refs/heads/').decode('utf-8', 'surrogateescape'))
+
+
 def _print(line: str) -> None:
     with suppress(OSError):  # nobody reads it any more
         os.write(1, line.encode() + b'\n')
@@ -263,7 +344,7 @@ def refuse(_message: str):
 
 
 def main(handler: str, home: Path | None = None) -> int:
-    run = _Run(handler)
+    run = (_InboxRun if handler in ENVELOPES else _Run)(handler)
     run.watch()
     _print(run.answer(home))
     return 0
