@@ -11,8 +11,8 @@ file and bearer check, `Host`, `Origin` and `Sec-Fetch-Site` checks, the respons
 connection and timeout limits, strict JSON body parsing, and the route table with its refusals.
 T017 adds Server-Sent Events on `/events` with `Last-Event-ID` resume, `/snapshot` (the viewer model
 of the retained events plus the dropped-attribute names inventory) and replay loading.
-What plugs in later: hook ingest (T019), OTLP ingest (T018), frames (T027) and the static bundle
-(T024). They register through `read_handlers`, `ingest_handlers`, `bundle` and `names_inventory`;
+What plugs in later: hook ingest (T019), the pending-attention inbox (T090), OTLP ingest (T018), frames
+(T027) and the static bundle (T024). They register through `read_handlers`, `ingest_handlers`, `bundle` and `names_inventory`;
 a route with nothing registered answers 404.
 
 Vendored code (SPEC-061 T025): `/web/vendor/<path>` serves a nested file of the vendored Three.js tree
@@ -61,6 +61,7 @@ SOCKET_TIMEOUT = 10.0
 HEARTBEAT_SECONDS = 15.0
 OTLP_BODY_LIMIT = 1024 * 1024
 HOOK_BODY_LIMIT = 256 * 1024
+INBOX_BODY_LIMIT = 16 * 1024
 MAX_JSON_DEPTH = 64
 INGEST_TOKEN_NAME = "view-ingest-token"
 OWNER_TOKEN_PREFIX = "view-owner-"  # "<prefix><port>": the owner credential of one running viewer (T067)
@@ -70,6 +71,8 @@ MAX_PENDING_OPEN_CODES = 4
 MAX_READ_SESSIONS = 8  # browsers holding a read cookie at once; the oldest is dropped beyond this
 COOKIE_PREFIX = "braid_view"  # each server names its own cookie "<prefix>_<port>"
 HOOK_PATH = "/hook/claude"
+INBOX_HOOK_PATH = "/hook/pending"  # reduced envelopes for the pending-attention inbox (view_inbox)
+INBOX_PATH = "/pending"
 USAGE_PATH = "/v1/usage"  # closed UI interaction names for opt-in local telemetry
 USAGE_BODY_LIMIT = 256
 EVENT_POLL_SECONDS = 0.25
@@ -90,15 +93,18 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/web/<file>", "read cookie"),
     ("GET", "/events", "read cookie"),
     ("GET", "/snapshot", "read cookie"),
+    ("GET", INBOX_PATH, "read cookie"),
     ("GET", "/frame.svg", "read cookie"),
     ("GET", "/frame.txt", "read cookie"),
     ("POST", "/v1/logs", "ingest token"),
     ("POST", "/v1/metrics", "ingest token"),
     ("POST", HOOK_PATH, "ingest token"),
+    ("POST", INBOX_HOOK_PATH, "ingest token"),
     ("POST", OPEN_CODE_PATH, "owner token"),
     ("POST", USAGE_PATH, "read cookie"),
 )
-_BODY_LIMITS = {"/v1/logs": OTLP_BODY_LIMIT, "/v1/metrics": OTLP_BODY_LIMIT, HOOK_PATH: HOOK_BODY_LIMIT}
+_BODY_LIMITS = {"/v1/logs": OTLP_BODY_LIMIT, "/v1/metrics": OTLP_BODY_LIMIT, HOOK_PATH: HOOK_BODY_LIMIT,
+                INBOX_HOOK_PATH: INBOX_BODY_LIMIT}
 _KIND = {"open code": "open", "read cookie": "read", "ingest token": "ingest", "owner token": "owner"}
 _ROUTE_KIND = {route: _KIND[credential] for _, route, credential in ROUTES if "<" not in route}
 _ROUTE_KIND[USAGE_PATH] = "usage"
@@ -790,7 +796,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _send(self, status: int, body: bytes = b"", content_type: str | None = None,
               extra: tuple[tuple[str, str], ...] = ()) -> None:
-        if getattr(self, "path", "").partition("?")[0] == HOOK_PATH:
+        if getattr(self, "path", "").partition("?")[0] in (HOOK_PATH, INBOX_HOOK_PATH):
             body = b""  # every response on a hook route has an empty body
         if self.request_version == "HTTP/0.9":
             self.request_version = "HTTP/1.0"  # always answer with a status line and the contract headers
@@ -995,9 +1001,11 @@ class _Handler(BaseHTTPRequestHandler):
         except Exception:
             if operation:
                 self.server.count(operation, "error")
-            return self._send(500)
+            return self._send(503 if path == INBOX_HOOK_PATH else 500)
         if operation:
             self.server.count(operation)
+        if path == INBOX_HOOK_PATH:
+            return self._send(204)
         self._send(200, b"{}", "application/json")
 
     def _usage_event(self) -> None:

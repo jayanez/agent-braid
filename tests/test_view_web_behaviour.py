@@ -3,20 +3,23 @@
 panel and the scene-failure fallback.
 
 The real `loom.js` runs under Node with the minimal DOM of `test_view_web_bundle`, a scripted `fetch`
-(`/snapshot` and `/events`) and a recording scene stub. Timers over 20 ms are shortened so reconnects and
+(`/snapshot`, `/events` and `/pending`) and a recording scene stub. Timers over 20 ms are shortened so reconnects and
 playback steps finish quickly. Nothing here reads the script as text.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
+from agent_braid import view_inbox
+from agent_braid.view_inbox import Inbox
 from agent_braid.view_loom import parse_stream
 from agent_braid.view_model import build_model
-from tests.test_view_web_bundle import DOM_STUB, EXAMPLE, MODULES, WEB
+from tests.test_view_web_bundle import DOM_STUB, EXAMPLE, MODULES, WEB, strings_table
 
 SCENE_STUB = """
 globalThis.sceneCalls = [];
@@ -62,10 +65,28 @@ globalThis.history = { replaceState: (state, title, url) => { globalThis.hashWri
 
 const requests = [];
 const queue = [...config.events];
+const pending = config.pending === undefined ? [404] : [config.pending];
+globalThis.notified = [];
+if (config.notifications) {
+  globalThis.Notification = class {
+    static permission = config.notifications === "ask-granted" || config.notifications === "ask-denied" ? "default" : config.notifications;
+    static async requestPermission() { if (config.notificationsThrow === "permission") throw new Error("not here"); return (Notification.permission = config.notifications.replace("ask-", "")); }
+    constructor(title, options) {
+      if (config.notificationsThrow === "constructor") throw new TypeError("Illegal constructor");
+      notified.push({ title, ...options });
+    }
+  };
+}
 const encoder = new TextEncoder();
 globalThis.fetch = async (url, options = {}) => {
   requests.push({ url, headers: options.headers || {} });
   if (url === "/snapshot") return { ok: true, status: 200, json: async () => ({ model, droppedAttributeNames: [], uiLanguageHint: config.hint }) };
+  if (url === "/pending") {
+    while (!pending.length) await sleep(5);
+    const answer = pending.shift();
+    if (answer === "unreachable") throw new Error("unreachable");
+    return typeof answer === "number" ? { ok: false, status: answer } : { ok: true, status: 200, json: async () => answer };
+  }
   const plan = queue.shift();
   if (!plan) return new Promise(() => {});
   if (plan.status !== 200) return { ok: false, status: plan.status, body: null };
@@ -118,13 +139,26 @@ const observe = () => ({
           endpoints: find("plan-box").descendants().filter((node) => (node.attrs.class || "").split(" ").includes("pair-endpoint")).map((node) => node.textContent),
           selectedConnectors: find("plan-box").descendants().filter((node) => node.tag === "path" && (node.attrs.class || "").split(" ").includes("selected")).length },
   now: text("summary"), kpis: find("kpis").children.length,
+  inbox: { kpis: text("kpis"), hidden: find("inbox").hidden, empty: find("inbox-empty").hidden ? null : text("inbox-empty"),
+           list: !find("inbox-rows").hidden, compact: find("inbox").attrs["data-empty"], title: document.title, count: text("inbox-count"), announce: text("inbox-announce"),
+           rows: find("inbox-rows").children.map((row) => row.textContent), first: find("inbox-rows").children[0] === globalThis.firstRow,
+           controls: find("inbox-rows").descendants().filter((node) => ["button", "a", "input", "select"].includes(node.tag)).length,
+           say: find("inbox-say").children.map((node) => node.textContent), help: find("inbox-help").hidden,
+           helpSay: find("inbox-help-say").children.map((node) => node.textContent),
+           note: find("inbox-note").hidden ? null : text("inbox-note"),
+           notify: { hidden: find("inbox-notify").hidden, pressed: find("inbox-notify").attrs["aria-pressed"] },
+           notified: [...notified], requests: requests.filter((request) => request.url === "/pending").length },
   scene: { section: find("scene-section").hidden, box: find("scene-box").hidden, note: text("scene-note"),
            legend: find("legend-scene-block").hidden, calls: [...(globalThis.sceneCalls || [])], selected: [...(globalThis.sceneSelected || [])],
            distinctX: globalThis.sceneXs || 0 },
 });
 const results = [observe()];
 for (const step of steps) {
-  if (step.click) find(step.click).listeners.click[0]();
+  if (step.pending !== undefined) {
+    globalThis.firstRow = find("inbox-rows").children[0];
+    pending.push(step.pending);
+  } else if (step.language) find("lang-select").listeners.change[0]({ target: { value: step.language } });
+  else if (step.click) find(step.click).listeners.click[0]();
   else if (step.resizePlan) {
     find("plan-box").clientWidth = step.resizePlan;
     resizePlan();
@@ -236,6 +270,208 @@ class PlaybackTests(PageBehaviourCase):
         results = self.drive([{"click": "pb-start"}, {"range": 4}])
         self.assertEqual(results[1]["scene"]["calls"][-1], [])
         self.assertEqual(results[2]["scene"]["calls"][-1], self.seqs[:4])
+
+
+def inbox_row(identifier, row_type, state="pending", **changes):
+    return {"id": identifier, "type": row_type, "state": state, "toolName": None, "sessionId": f"{identifier:x}" * 16,
+            "branch": "feature/a", "waitingMs": 61_000, **changes}
+
+
+def inbox_document(*rows, **changes):
+    """What the real server answers, with these rows."""
+    document = json.loads(Inbox(lambda kind, value: value).document()[0])
+    reported = {"reported": True, "statements": [code for code in document["statements"] if code != "noneReported"]}
+    return {**document, **(reported if rows else {}), "rows": list(rows), **changes}
+
+
+class InboxPanelTests(PageBehaviourCase):
+    """SPEC-061 inbox amendment, REQ-038, REQ-040, REQ-041 and REQ-043: the panel of the real page."""
+    TITLE = "Agent Braid activity viewer"
+    ROWS = (inbox_row(1, "question", toolName="AskUserQuestion"), inbox_row(2, "approval", toolName="Bash", branch=None),
+            inbox_row(3, "turn-ended"))
+
+    def inbox(self, *args, **config):
+        return [result["inbox"] for result in self.drive(*args, **config)]
+
+    def test_a_server_without_the_inbox_changes_nothing_and_is_asked_once(self):
+        model = json.loads(json.dumps(build_model(parse_stream((WEB.parents[2] / "examples/view/delegation.jsonl").read_bytes()))))
+        seen = self.inbox([{"wait": 100}], model=model, hash="")[-1]
+        self.assertEqual((seen["hidden"], seen["title"], seen["help"], seen["announce"], seen["requests"]),
+                         (True, self.TITLE, True, "", 1))
+        self.assertIn("nobody waits", seen["kpis"])
+
+    NONE_REPORTED = "No session has reported to this inbox. This does not mean that nothing is pending."
+    NONE_WAITING = "Nothing that was reported to this inbox is waiting. This does not mean that no agent waits."
+
+    def test_an_inbox_nobody_reported_to_stays_visible_and_says_so_and_what_it_cannot_see(self):
+        seen = self.inbox(pending=inbox_document(sessionsWithoutInbox=["a" * 16]))[0]
+        self.assertEqual((seen["hidden"], seen["compact"], seen["list"], seen["empty"]), (False, "true", False, self.NONE_REPORTED))
+        self.assertEqual((seen["title"], seen["announce"], seen["count"], seen["help"]), (self.TITLE, "", "", False))
+        self.assertEqual([self.NONE_REPORTED, *seen["say"]], seen["helpSay"])  # said once in the panel
+        for sentence in ("Sessions outside a registered workspace are not reported.", "Codex: not reported by this host.",
+                         "Session aaaaa: No inbox connection with this session."):
+            self.assertIn(sentence, seen["say"])
+
+    def test_an_empty_inbox_that_heard_from_a_session_says_that_nothing_reported_waits(self):
+        document = inbox_document()
+        document.update(reported=True, statements=list(view_inbox.ALWAYS_STATED))
+        seen = self.inbox(pending=document)[0]
+        self.assertEqual((seen["hidden"], seen["empty"], seen["title"], seen["announce"]), (False, self.NONE_WAITING, self.TITLE, ""))
+        self.assertEqual(seen["say"], seen["helpSay"])
+        self.assertIn("The inbox started when this viewer started. Earlier events are not known.", seen["say"])
+
+    def test_rows_are_listed_in_order_with_their_facts_and_the_title_counts_the_pending_ones(self):
+        first, later = self.inbox([{"pending": inbox_document({**self.ROWS[0], "state": "unconfirmed"}, *self.ROWS[1:])}],
+                                  pending=inbox_document(*self.ROWS))
+        self.assertEqual((first["hidden"], first["title"], len(first["rows"])), (False, "(3) " + self.TITLE, 3))
+        self.assertEqual((first["list"], first["compact"], first["empty"]), (True, "false", None))
+        question, approval, ended = first["rows"]
+        for part in ("Question", "AskUserQuestion", "Session 11111", "1\u00a0min 1\u00a0s",
+                     "in the Claude Code session on branch feature/a"):
+            self.assertIn(part, question)
+        self.assertIn("Approval", approval)
+        self.assertIn("branch not known", approval)
+        self.assertIn("Turn ended", ended)
+        self.assertEqual(first["count"], "3 pending")
+        self.assertEqual(later["title"], "(2) " + self.TITLE)
+        self.assertEqual(later["count"], "2 pending · 1 not confirmed")
+        self.assertIn("not confirmed: the viewer saw later activity but no proof", later["rows"][0])
+        self.assertNotIn("not confirmed", later["rows"][1])
+
+    def test_the_panel_turns_compact_and_the_title_is_restored_when_the_last_row_leaves(self):
+        empty = {"pending": inbox_document(reported=True)}
+        results = self.inbox([empty, empty, {"pending": inbox_document(self.ROWS[0])}], pending=inbox_document(*self.ROWS))
+        for seen in results[1:3]:
+            self.assertEqual((seen["hidden"], seen["list"], seen["rows"], seen["title"], seen["count"], seen["empty"]),
+                             (False, False, [], self.TITLE, "", self.NONE_WAITING))
+            self.assertEqual(seen["announce"], "Pending attention: " + self.NONE_WAITING)
+        self.assertEqual((results[3]["list"], results[3]["empty"], results[3]["title"]), (True, None, "(1) " + self.TITLE))
+
+    def test_the_waiting_tile_does_not_say_nobody_waits_beside_a_pending_row(self):
+        model = json.loads(json.dumps(build_model(parse_stream((WEB.parents[2] / "examples/view/delegation.jsonl").read_bytes()))))
+        with_row, without = self.inbox([{"pending": inbox_document(reported=True)}], model=model, hash="",
+                                       pending=inbox_document(self.ROWS[0]))
+        self.assertIn("no agent waits on another", with_row["kpis"])
+        self.assertNotIn("nobody waits", with_row["kpis"])
+        self.assertIn("no agent waits on another", without["kpis"])  # nor beside a panel that says it cannot know
+
+    def test_only_unconfirmed_rows_keep_the_panel_and_not_the_title_count(self):
+        seen = self.inbox(pending=inbox_document(inbox_row(1, "approval", "unconfirmed")))[0]
+        self.assertEqual((seen["hidden"], seen["title"], seen["count"]), (False, self.TITLE, "0 pending · 1 not confirmed"))
+
+    def test_the_fixed_statements_are_in_the_panel(self):
+        unreached = "a" * 16
+        seen = self.inbox(pending=inbox_document(self.ROWS[0], sessionsWithoutInbox=[unreached], notHeld=44))[0]
+        for sentence in (
+                "Session aaaaa: No inbox connection with this session.",
+                "The inbox started when this viewer started. Earlier events are not known.",
+                "Sessions outside a registered workspace are not reported.",
+                "Without the viewer's own hooks, a question, approval, attention or form row can only become not confirmed, "
+                "and it leaves only when the viewer restarts. With those hooks it also leaves when the session ends.",
+                "Observed once, on Claude Code 2.1.358: after one denial and after one interrupt, none of Stop, PreToolUse, "
+                "PermissionRequest, Notification, PostToolUse or SessionEnd was seen.",
+                "Form: not observed on this host version (Claude Code 2.1.358).",
+                "Finished: not observed on this host version (Claude Code 2.1.358).",
+                "Codex: not reported by this host.", "OpenCode: not reported by this host.",
+                "44 more rows could not be held: the inbox keeps the oldest 256."):
+            self.assertIn(sentence, seen["say"])
+        self.assertNotIn("No session has reported", " ".join(seen["say"]))
+        self.assertEqual(seen["say"], seen["helpSay"])
+        self.assertNotIn("nothing pending", json.dumps(seen).lower())
+
+    def test_many_sessions_without_a_connection_are_counted_past_the_first_ones(self):
+        sessions = [f"{index:05x}".ljust(16, "0") for index in range(12)]
+        say = self.inbox(pending=inbox_document(self.ROWS[0], sessionsWithoutInbox=sessions, sessionsNotTracked=True))[0]["say"]
+        self.assertEqual(len([line for line in say if "No inbox connection" in line]), 8)
+        self.assertIn("4 more sessions have no inbox connection.", say)
+        self.assertIn("There are more sessions than the inbox can remember, so this list is not complete.", say)
+
+    def test_rows_have_no_control_and_question_text_is_plain_text(self):
+        text = "<b>Which</b> branch?"
+        seen = self.inbox(pending=inbox_document({**self.ROWS[0], "text": text}, questionText=True))[0]
+        self.assertIn(text, seen["rows"][0])
+        self.assertEqual(seen["controls"], 0)
+        self.assertNotIn(text, seen["title"] + seen["announce"])
+
+    def test_a_row_says_when_its_question_text_was_not_kept(self):
+        rows = self.inbox(pending=inbox_document({**self.ROWS[0], "textNotKept": True}, self.ROWS[1], questionText=True))[0]["rows"]
+        sentence = "The text of this question was not kept: it has characters that this panel does not show."
+        self.assertEqual([sentence in row for row in rows], [True, False])
+
+    def test_waiting_time_moves_without_rebuilding_the_rows_or_announcing_again(self):
+        aged = [{**row, "waitingMs": 125_000} for row in self.ROWS]
+        first, later = self.inbox([{"pending": inbox_document(*aged)}], pending=inbox_document(*self.ROWS))
+        self.assertIn("2\u00a0min 5\u00a0s", later["rows"][0])
+        self.assertTrue(later["first"])
+        self.assertEqual((first["announce"], later["announce"]), ("Pending attention: 3 pending",) * 2)
+
+    def test_a_failed_read_keeps_the_rows_and_says_they_may_be_out_of_date(self):
+        results = self.inbox([{"pending": "unreachable"}, {"pending": inbox_document(*self.ROWS)}, {"pending": 500},
+                              {"pending": {"rows": "x"}}, {"pending": 404}], pending=inbox_document(*self.ROWS))
+        self.assertEqual([len(seen["rows"]) for seen in results], [3] * 6)
+        stale = "The inbox could not be read: what this panel shows may be out of date."
+        self.assertEqual([seen["note"] for seen in results], [None, stale, None, stale, stale, stale])
+
+    def test_the_language_change_reaches_the_panel(self):
+        seen = self.inbox([{"language": "es"}], pending=inbox_document(*self.ROWS))[-1]
+        self.assertIn("Pregunta", seen["rows"][0])
+        self.assertTrue(seen["title"].startswith("(3) "))
+        self.assertNotIn("nada pendiente", " ".join(seen["say"]).lower())
+
+    def test_the_system_notification_is_opt_in_and_says_only_type_and_count(self):
+        extra = inbox_row(9, "approval", toolName="SecretTool", branch="secret/branch")
+        text = {**self.ROWS[0], "text": "SENTINEL"}
+        steps = [{"pending": inbox_document(text)}, {"click": "inbox-notify"}, {"pending": inbox_document(text)},
+                 {"pending": inbox_document(text, extra)}, {"pending": inbox_document(text, extra)},
+                 {"click": "inbox-notify"}, {"pending": inbox_document(text, extra, inbox_row(10, "form"))}]
+        results = self.inbox(steps, pending=inbox_document(self.ROWS[0]), notifications="ask-granted")
+        self.assertEqual([len(seen["notified"]) for seen in results], [0, 0, 0, 0, 1, 1, 1, 1])
+        self.assertEqual([seen["notify"]["pressed"] for seen in results],
+                         ["false", "false", "true", "true", "true", "true", "false", "false"])
+        self.assertEqual(results[-1]["notified"], [{"title": "An agent waits for you", "body": "Approval · 2 pending",
+                                                    "tag": "agent-braid-inbox"}])
+
+    def test_a_refused_or_missing_notification_permission_turns_nothing_on(self):
+        refused = self.inbox([{"click": "inbox-notify"}], pending=inbox_document(self.ROWS[0]), notifications="ask-denied")[-1]
+        self.assertEqual((refused["notify"]["pressed"], refused["note"]),
+                         ("false", "The browser does not allow notifications for this page."))
+        self.assertTrue(self.inbox(pending=inbox_document(self.ROWS[0]))[0]["notify"]["hidden"])
+
+    def test_a_browser_that_throws_on_a_notification_turns_them_off_and_keeps_reading(self):
+        rows = inbox_document(self.ROWS[0])
+        more = inbox_document(*self.ROWS)
+        for throws, steps in (("constructor", [{"click": "inbox-notify"}, {"pending": more}, {"pending": more}]),
+                              ("permission", [{"click": "inbox-notify"}, {"pending": more}])):
+            with self.subTest(throws=throws):
+                seen = self.inbox(steps, pending=rows, notifications="ask-granted", notificationsThrow=throws)[-1]
+                self.assertEqual((seen["notify"]["pressed"], seen["note"], seen["notified"], len(seen["rows"])),
+                                 ("false", "The browser does not allow notifications for this page.", [], 3))
+
+
+class InboxSourceTests(unittest.TestCase):
+    """REQ-040, REQ-041, REQ-043: what the page sources may not contain."""
+
+    def test_the_inbox_code_uses_no_browser_storage(self):
+        source = (WEB / "inbox.js").read_text(encoding="utf-8")
+        self.assertNotRegex(source, r"localStorage|sessionStorage|indexedDB|\bcaches\b|serviceWorker|document\.cookie|writePreference"
+                                    r"|clipboard|createObjectURL|location|history")
+        self.assertEqual(set(re.findall(r"fetch\((\S+?),", source)), {'"/pending"'})
+
+    def test_no_page_source_presents_silence_as_nothing_pending(self):
+        for path in WEB.iterdir():
+            if path.is_file():
+                self.assertNotIn("nothing pending", path.read_text(encoding="utf-8").lower(), path.name)
+
+    def test_every_code_and_key_of_the_inbox_has_its_words(self):
+        table = strings_table()["en"]
+        source = (WEB / "inbox.js").read_text(encoding="utf-8")
+        asked = set(re.findall(r'\bt\("(inbox\.[A-Za-z.]+[a-zA-Z])"', source))
+        asked |= {key + form for key in re.findall(r'\btn\("(inbox\.[A-Za-z.]+)"', source) for form in (".one", ".other")}
+        asked |= {f"inbox.say.{code}" for code in ("noneReported", *view_inbox.ALWAYS_STATED)}
+        asked |= {f"inbox.type.{row_type}" for row_type in view_inbox.ROW_TYPES}
+        asked |= {f"inbox.host.{host}" for host in view_inbox.HOSTS_NOT_REPORTED}
+        self.assertGreater(len(asked), 25)
+        self.assertEqual(sorted(asked - set(table)), [])
 
 
 RICH = Path(__file__).resolve().parents[1] / "specs/061-activity-viewer/vis1c/audit/fixture/rich.jsonl"
