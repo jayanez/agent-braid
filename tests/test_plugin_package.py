@@ -11,6 +11,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 from agent_braid.plugin_package import inventory, verify_package
 from scripts import build_native_plugin
@@ -371,13 +372,32 @@ def _fake_run(command, **options):
     if '--wheel' in command:
         outdir = Path(command[command.index('--outdir') + 1])
         outdir.mkdir(parents=True, exist_ok=True)
-        (outdir / 'agent_braid-0-py3-none-any.whl').write_bytes(b'fixture wheel')
+        with zipfile.ZipFile(outdir / 'agent_braid-0-py3-none-any.whl', 'w') as archive:
+            archive.writestr('agent_braid/__init__.py', 'fixture wheel')
 
 
 def _fake_extract(archive, destination, expected):
     runtime = Path(destination) / 'python'
     (runtime / 'lib/python3.12/site-packages').mkdir(parents=True)
     return runtime
+
+
+class WheelDigestTests(unittest.TestCase):
+    def test_the_umask_of_the_checkout_does_not_change_it_and_the_contents_do(self):
+        def digest(*members):
+            with tempfile.TemporaryDirectory() as name:
+                wheel = Path(name) / 'fixture.whl'
+                with zipfile.ZipFile(wheel, 'w') as archive:
+                    for filename, text, mode in members:
+                        member = zipfile.ZipInfo(filename)
+                        member.external_attr = (0o100000 | mode) << 16
+                        archive.writestr(member, text)
+                return build_native_plugin.wheel_digest(wheel)
+        first = digest(('a.py', 'a', 0o644), ('b', 'b', 0o755))
+        self.assertEqual(first, digest(('a.py', 'a', 0o664), ('b', 'b', 0o775)))
+        for other in ((('a.py', 'x', 0o644), ('b', 'b', 0o755)), (('c.py', 'a', 0o644), ('b', 'b', 0o755)),
+                      (('a.py', 'a', 0o755), ('b', 'b', 0o755)), (('a.py', 'a', 0o644),)):
+            self.assertNotEqual(first, digest(*other))
 
 
 class WorkflowPackagingTests(unittest.TestCase):

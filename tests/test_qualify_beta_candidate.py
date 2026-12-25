@@ -29,7 +29,9 @@ SESSION_CHECKS = [name for name, (needs, _says) in module.CHECKS.items() if need
 # A server that answers only when it has read COUNT calls, in the opposite order, so that a client that waits for each
 # answer never finishes. The first BUSY calls are refused with CODE and TEXT. After that round every call is answered at once,
 # and the first AGAIN of them are refused once more.
-SERVER = """import json, sys
+SERVER = """import json, os, sys
+with open(sys.argv[0] + ".path", "a") as log:
+    log.write(os.environ["PATH"] + "\\n")
 count, busy, code, text, again = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], sys.argv[4], int(sys.argv[5])
 held = []
 def answer(message, refused):
@@ -326,17 +328,18 @@ print(keychain, network, sys.argv[1:])
         for build, text in ((first, "one"), (second, "two")):
             (build / "same").write_text("same")
             (build / "other").write_text(text)
+            (build / f"only-{text}").write_text("same")
         owner = mock.Mock(args=mock.Mock(build=first, build_sha256=module.tree_digest(first), second_build=second))
-        with self.assertRaisesRegex(module.CheckFailed, "1 files differ: other$"):
+        with self.assertRaisesRegex(module.CheckFailed, "3 files differ: only-one, only-two, other$"):
             module.Qualification.build_identical(owner)
         owner.args.second_build = first
         self.assertEqual(module.Qualification.build_identical(owner), {"treeSha256": owner.args.build_sha256})
 
     def test_the_slow_git_is_the_real_one_after_a_pause(self):
-        folder = module.slow_git(self.directory, 0.2)
+        folder = module.slow_git(self.directory, 1)
         started = time.monotonic()
         done = subprocess.run([str(folder / "git"), "--version"], capture_output=True, text=True, check=True)
-        self.assertGreaterEqual(time.monotonic() - started, 0.2)
+        self.assertGreaterEqual(time.monotonic() - started, 1)
         self.assertTrue(done.stdout.startswith("git version"))
 
     def test_changed_data_is_seen(self):
@@ -427,6 +430,34 @@ class ConnectionTests(Case):
         qualification.long, qualification.work = {"request": module.work("w", "git", {}), "pause": 0.1}, self.directory
         return qualification, module.Profile(self.directory / "profile", tools), package
 
+    def first_on_path(self) -> list[str]:
+        """For each start of the server since the last call, the name of the directory that it finds first."""
+        log = self.directory / "server.py.path"
+        lines = log.read_text().splitlines()
+        log.unlink()
+        return [Path(line.split(":")[0]).name for line in lines]
+
+    def test_a_call_is_long_only_when_it_takes_long_and_has_the_right_class(self):
+        self.assertEqual((module.LONG_SECONDS, module.CLIENT_LIMIT_SECONDS), (10, 60))
+        qualification, profile, package = self.qualification(0, 0, "")
+        qualification.long = None
+
+        def call(expected: str) -> dict:
+            with mock.patch.object(module, "git_request", return_value={"expected": expected}):
+                return qualification.long_call(profile, package, "w", self.directory)
+
+        with self.assertRaisesRegex(module.CheckNotRun, "no analysis took 10 s"):
+            call("independent-candidate")
+        pauses = [float(name.removeprefix("slow-git-")) for name in self.first_on_path()]
+        self.assertEqual((len(pauses), pauses[0], pauses), (5, 0.3, sorted(set(pauses))))
+        self.assertIsNone(qualification.long)
+        with self.assertRaisesRegex(module.CheckFailed, "the class is conflicting"):
+            call("conflicting")
+        self.first_on_path()
+        with mock.patch.object(module, "LONG_SECONDS", 0):
+            tried, = call("independent-candidate")["tried"]
+        self.assertEqual((tried["pauseSeconds"], qualification.long["pause"], self.first_on_path()), (0.3, 0.3, ["slow-git-0.3"]))
+
     def test_eight_calls_are_in_flight_at_once_and_a_refused_one_fails_the_check(self):
         for busy in (0, 1):
             with self.subTest(busy=busy):
@@ -451,6 +482,7 @@ class ConnectionTests(Case):
         self.assertEqual([len(detail["resultSeconds"]), len(detail["refusalSeconds"])], [6, 2])
         for path in (package, profile.root, self.directory / "tools"):
             shutil.rmtree(path)
+        self.assertEqual(self.first_on_path(), ["slow-git-0.1"])
         qualification, profile, package = self.qualification(8, 1, "registry-stale")
         with self.assertRaisesRegex(module.CheckFailed, "another reason"):
             qualification.parallel_long(profile, package, "w")
@@ -478,7 +510,7 @@ class ConnectionTests(Case):
 
 class SessionTests(Case):
     def run_sessions(self, *, sessions: bool = True, calls: int = 8, reserve: bool = True, repository: bool = False,
-                     error: bool = False) -> dict:
+                     error: bool = False, long: float = 0) -> dict:
         self.log, self.ledger = self.directory / "log", self.directory / "ledger.jsonl"
         Ledger(self.ledger).init()
         package = self.folder("build/plugins/agent-braid")
@@ -498,7 +530,7 @@ class SessionTests(Case):
             self.ledger.unlink()
         if repository:
             self.folder(".git")
-        with contextlib.redirect_stderr(io.StringIO()), mock.patch.object(module, "LONG_SECONDS", 0):
+        with contextlib.redirect_stderr(io.StringIO()), mock.patch.object(module, "LONG_SECONDS", long):
             module.Sessions(owner).run()
         return {name: owner.record.results[name] for name in SESSION_CHECKS}
 
@@ -526,6 +558,11 @@ class SessionTests(Case):
             self.assertEqual("/slow-git-" in start["path"], number == 3)  # only the session of the long call
         self.assertEqual((self.directory / "log.gone").read_text(), "0" * 11 + "1")  # deleted only between the last two calls
         self.assertEqual([event["outcome"] for event in self.events() if event["type"] == "settle"], ["completed"] * 4)
+
+    def test_a_call_of_a_session_that_is_not_long_shows_nothing(self):
+        results = self.run_sessions(long=10)
+        self.assertEqual({name: result["result"] for name, result in results.items()},
+                         {**dict.fromkeys(SESSION_CHECKS, "pass"), "session-long-call": "not-run"})
 
     def test_fewer_results_than_asked_for_fail_the_check(self):
         results = self.run_sessions(calls=7)
@@ -581,6 +618,7 @@ class WorkflowTests(unittest.TestCase):
         for rule in ('.conclusion == "success"', '(.event == "push" or .event == "workflow_dispatch")', '.head_branch == "develop"', '"$GITHUB_REF" == refs/heads/develop',
                      "if: ${{ inputs.run_id != '' || inputs.sha256 != '' }}"):
             self.assertIn(rule, checked)
+        self.assertIn("python-version: ${{ runner.os == 'Linux' && needs.candidate.outputs.python || '3.12' }}\n", qualified)
         steps = [step.split("\n", 1)[0] for step in qualified.split("\n      - name: ")[1:]]
         self.assertEqual(steps[-3:], ["Take the candidate from its run", "Qualify the build", "Upload the record"])
         self.assertEqual(qualified.count("gh run download"), 1)
