@@ -950,8 +950,8 @@ Sources for the notes:
 Both hosts share Agent Braid's registry and results outside plugin caches:
 
 - macOS: `~/Library/Application Support/AgentBraid`.
-- Linux: `$XDG_DATA_HOME/agent-braid`, or `~/.local/share/agent-braid`.
-- Override: `AGENT_BRAID_HOME`, or an explicit `plugin ... --home PATH`.
+- Linux: `$XDG_DATA_HOME/agent-braid`, or `~/.local/share/agent-braid` when that variable is unset, empty or not absolute.
+- Override: `AGENT_BRAID_HOME`, which must be an absolute path, or an explicit `plugin ... --home PATH`.
   A native host must forward custom environment variables to its MCP process
   for an environment override to take effect there; inspect the returned
   `registryHome` instead of assuming a shell variable survived host filtering.

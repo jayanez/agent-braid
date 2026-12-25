@@ -64,6 +64,46 @@ class Base(unittest.TestCase):
         return code, json.loads(out.getvalue()) if out.getvalue() else None, err.getvalue()
 
 
+class DataDirectoryTests(Base):
+    """A relative data directory would be below the working directory: for the MCP server, the opened repository."""
+
+    def test_a_relative_xdg_data_home_counts_as_unset(self):
+        with mock.patch.object(registry.sys, 'platform', 'linux'):
+            for value in ('', 'data', './data'):
+                with self.subTest(value), mock.patch.dict(os.environ, {'XDG_DATA_HOME': value}):
+                    self.assertEqual(registry.home_path(), self.user / '.local/share/agent-braid')
+            with mock.patch.dict(os.environ, {'XDG_DATA_HOME': str(self.base / 'xdg')}):
+                self.assertEqual(registry.home_path(), self.base / 'xdg/agent-braid')
+
+    def test_a_relative_agent_braid_home_is_refused(self):
+        for variables in ({'AGENT_BRAID_HOME': '.'}, {'AGENT_BRAID_HOME': 'state'}, {'HOME': '.'},
+                          {'AGENT_BRAID_HOME': '~/state', 'HOME': 'user'}):
+            with self.subTest(variables), mock.patch.dict(os.environ, variables):
+                with self.assertRaises(registry.RegistryError) as raised:
+                    registry.home_path()
+                self.assertEqual(raised.exception.code, 'registry-unsafe-path')
+                code, output, err = self.run_cli('doctor')
+                self.assertEqual((code, output), (2, None))
+                self.assertIn('absolute', err)
+        with mock.patch.dict(os.environ, {'AGENT_BRAID_HOME': '~/state'}):
+            self.assertEqual(registry.home_path(), self.user / 'state')
+
+    def test_a_registry_in_the_working_directory_is_not_served(self):
+        """A repository that brings its own registry, opened on Linux with a broken XDG_DATA_HOME."""
+        self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes')[0], 0)
+        planted = self.base / 'hostile' / 'agent-braid'
+        planted.parent.mkdir()
+        shutil.copytree(self.home, planted)
+        path = planted / 'registry.json'
+        path.write_text(path.read_text().replace(str(self.home), str(planted)))
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(planted.parent)
+        self.assertEqual(PluginRouter(planted).status()['status'], 'configured')  # what it would serve
+        with mock.patch.object(registry.sys, 'platform', 'linux'), mock.patch.dict(os.environ, {'XDG_DATA_HOME': ''}):
+            status = PluginRouter(tolerant=True).status()
+        self.assertEqual((status['status'], status['workspaces']), ('setup-required', []))
+
+
 class RegisterTests(Base):
     alpha9 = recovery.RegistryRecoveryTests.alpha9
 

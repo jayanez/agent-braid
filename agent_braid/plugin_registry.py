@@ -73,16 +73,20 @@ class GitTimeout(RegistryError):
 def default_home() -> Path:
     if sys.platform == 'darwin':
         return Path.home() / 'Library/Application Support/AgentBraid'
-    return Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share'))) / 'agent-braid'
+    data = Path(os.environ.get('XDG_DATA_HOME', ''))
+    # The XDG rules: a value that is empty or not absolute counts as unset.
+    return (data if data.is_absolute() else Path.home() / '.local/share') / 'agent-braid'
 
 
 def home_path(value: Path | None = None) -> Path:
     if value is not None:
         return Path(value).expanduser().absolute()
     configured = os.environ.get('AGENT_BRAID_HOME')
-    if configured:
-        return Path(configured).expanduser().absolute()
-    return default_home()
+    home = Path(configured).expanduser() if configured else default_home()
+    if not home.is_absolute():  # it would be below the working directory, which a server or a hook gets from its session
+        raise RegistryError('The data directory is not an absolute path; correct AGENT_BRAID_HOME, or HOME',
+                            code='registry-unsafe-path')
+    return home
 
 
 def _safe(path: Path, *, directory: bool | None = None) -> Path:
