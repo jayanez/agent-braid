@@ -532,8 +532,18 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn(f"--name {module.CANDIDATE_ARTIFACT} ", self.TEXT)
         self.assertIn(f".github/workflows/{module.CANDIDATE_WORKFLOW}", self.TEXT)
         self.assertIn('--candidate-run "$RUN_ID"', self.TEXT)
-        line, = (line for line in self.TEXT.splitlines() if line.strip().startswith("[["))
-        self.assertTrue(line.endswith("]] || exit 1"))  # the bash 3.2 of macOS goes on after a [[ ]] that is false
+        lines = [line for line in self.TEXT.splitlines() if line.strip().startswith("[[")]
+        self.assertEqual(len(lines), 4)
+        for line in lines:
+            self.assertTrue(line.endswith("]] || exit 1"), line)  # the bash 3.2 of macOS goes on after a [[ ]] that is false
+
+    def test_nothing_is_installed_or_built_after_the_artifact_is_on_the_machine(self):
+        checked, qualified = self.TEXT.split("\n  qualify:\n", 1)
+        self.assertNotIn("uses:", checked.split("\njobs:\n", 1)[1])  # no checkout: it runs nothing of the repository
+        self.assertIn("compare/develop...$commit", checked)
+        steps = [step.split("\n", 1)[0] for step in qualified.split("\n      - name: ")[1:]]
+        self.assertEqual(steps[-3:], ["Take the candidate from its run", "Qualify the build", "Upload the record"])
+        self.assertEqual(qualified.count("gh run download"), 1)
 
     @unittest.skipIf(shutil.which("jq") is None, "jq is not installed")
     def test_the_last_step_accepts_only_checks_that_it_cannot_carry_out_as_not_run(self):

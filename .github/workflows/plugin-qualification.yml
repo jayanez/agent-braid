@@ -35,8 +35,40 @@ env:
   CANDIDATE_SHA256: ${{ inputs.sha256 }}
 
 jobs:
+  # It runs nothing from the artifact and nothing from the repository. Two checked values leave it: the commit, which must be in
+  # develop, and the number of the interpreter that the build records, because the second build needs the same one.
+  candidate:
+    name: Check the run that made the candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.run.outputs.commit }}
+      python: ${{ steps.run.outputs.python }}
+    steps:
+      # A pull request run is refused: it builds a merge commit, and a fork can change its workflow.
+      - name: Check the run and read its interpreter
+        id: run
+        if: ${{ inputs.run_id != '' || inputs.sha256 != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq 'select((.path | split("@")[0]) == ".github/workflows/plugin-build.yml" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .head_sha')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          place="$(gh api "repos/$GITHUB_REPOSITORY/compare/develop...$commit" --jq .status)"
+          [[ "$place" == behind || "$place" == identical ]] || exit 1
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name agent-braid-plugin-ubuntu-24.04 --dir "$RUNNER_TEMP/artifact"
+          tar -xzOf "$RUNNER_TEMP/artifact/agent-braid-plugin.tar.gz" build/plugins/agent-braid/provenance.json > "$RUNNER_TEMP/provenance.json"
+          jq -e --arg commit "$commit" '.sourceCommit == $commit' "$RUNNER_TEMP/provenance.json"
+          python="$(jq -er '.runtimes["linux-x86_64"].bytecode.compiler | split(" ")[0]' "$RUNNER_TEMP/provenance.json")"
+          [[ "$python" =~ ^3\.12\.[0-9]+$ ]] || exit 1
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "python=$python" >> "$GITHUB_OUTPUT"
+
   qualify:
     name: Package without a host on ${{ matrix.os }}
+    needs: candidate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -53,32 +85,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # A pull request run is refused: it builds a merge commit, and a fork can change its workflow.
-      - name: Take the candidate from its run
-        id: candidate
-        if: ${{ inputs.run_id != '' || inputs.sha256 != '' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # "exit 1" is needed: the bash 3.2 of macOS does not stop at a [[ ]] that is false.
-          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
-          work="$RUNNER_TEMP/plugin"
-          mkdir -p "$work/first"
-          commit="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq 'select((.path | split("@")[0]) == ".github/workflows/plugin-build.yml" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .head_sha')"
-          test -n "$commit"
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name agent-braid-plugin-ubuntu-24.04 --dir "$work/artifact"
-          tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build
-          provenance="$work/first/build/plugins/agent-braid/provenance.json"
-          jq -e --arg commit "$commit" '.sourceCommit == $commit' "$provenance"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          # The build records its interpreter, so the second build needs the same one.
-          echo "python=$(jq -er '.runtimes["linux-x86_64"].bytecode.compiler | split(" ")[0]' "$provenance")" >> "$GITHUB_OUTPUT"
-
       - name: Set up Python 3.12
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: ${{ steps.candidate.outputs.python || '3.12' }}
+          python-version: ${{ needs.candidate.outputs.python || '3.12' }}
 
       - name: Install the hash-locked build tools
         shell: bash
@@ -91,7 +101,7 @@ jobs:
       - name: Build
         shell: bash
         env:
-          CANDIDATE_COMMIT: ${{ steps.candidate.outputs.commit }}
+          CANDIDATE_COMMIT: ${{ needs.candidate.outputs.commit }}
         run: |
           work="$RUNNER_TEMP/plugin"
           build() {
@@ -116,6 +126,19 @@ jobs:
           git fetch -q --depth 1 origin "refs/tags/agent-braid--v$BASELINE_VERSION"
           mkdir "$RUNNER_TEMP/plugin/baseline"
           git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/plugin/baseline"
+
+      # Last, so that nothing is installed or built after the artifact is on this machine. The next step compares its digest
+      # before it runs anything of it.
+      - name: Take the candidate from its run
+        if: ${{ inputs.run_id != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work="$RUNNER_TEMP/plugin"
+          mkdir -p "$work/first"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name agent-braid-plugin-ubuntu-24.04 --dir "$work/artifact"
+          tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build
 
       - name: Qualify the build
         shell: bash
