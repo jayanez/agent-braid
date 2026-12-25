@@ -393,10 +393,79 @@ class FailureTests(WrapperCase):
 
     def test_a_child_that_never_stops_writing_is_a_timeout(self):
         """Our lines arrive whole, also in the middle of a line of the child. The shell still reads what is in the pipe, byte
-        by byte, so a busy machine gets more time, and few run at once."""
+        by byte, so a busy machine needs long here, and few run at once. The next test shows when the child is stopped."""
         for body in ('exec yes', f"exec yes '{notice()}'", 'yes & sleep 30'):
             with self.subTest(body):
-                self.slow(body, 'timeout', ('H1', 'H2'), limit=12)
+                self.slow(body, 'timeout', ('H1', 'H2'), limit=25)  # a child that is not stopped sleeps 30 s
+
+    def group(self, shell):
+        """A run of H2 in a process group of its own, so that what it leaves can be seen and ended."""
+        with mock.patch.object(subprocess, 'Popen', functools.partial(subprocess.Popen, start_new_session=True)):
+            process = self.start('H2', shell)
+
+        def end():
+            with suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+
+        self.addCleanup(end)
+        process.stdin.close()
+        process.stdin = None
+        return process
+
+    def until(self, seconds, found, message):
+        end = time.monotonic() + seconds
+        while not found():
+            self.assertLess(time.monotonic(), end, message)
+            time.sleep(0.05)
+
+    @staticmethod
+    def gone(number, kill=os.kill):
+        try:
+            kill(number, 0)
+        except ProcessLookupError:
+            return True
+        except PermissionError:  # macOS says this of a group in which every process has ended and waits for its parent
+            pass
+        return False
+
+    def test_a_child_is_killed_although_nobody_reads_the_pipe(self):
+        """The line of the watchdog then waits in a full pipe, and the child must not wait with it. The reader is stopped, so this
+        does not depend on how busy the machine is."""
+        ready, reader = self.base / 'ready', self.base / 'reader'
+        self.program('sleep', 'exec /bin/sleep "$@"')
+        self.body(f'''main=$(ps -o ppid= -p $PPID | tr -d ' ')
+until [ -n "$reader" ]; do
+    reader=$(ps -A -o pid=,ppid= | awk -v main="$main" -v run="$PPID" '$2 == main && $1 != run {{ print $1 }}')
+done
+kill -STOP "$reader"; echo "$reader" >'{reader}'; echo $$ >'{ready}.new'; mv '{ready}.new' '{ready}'
+exec yes''')
+        for shell, _ in self.each(('H2',)):
+            ready.unlink(missing_ok=True)
+            process = self.group(shell)
+            self.until(30, ready.exists, 'the child did not start')
+            child = int(ready.read_text())
+            self.until(30, lambda: self.gone(child), 'the child still runs')
+            self.assertIsNone(process.poll())  # the wrapper itself waits for the reader
+            os.kill(int(reader.read_text()), signal.SIGCONT)
+            self.assertEqual((*process.communicate(timeout=60), process.returncode), (b'', b'', 0))
+            self.assertEqual(self.codes(), [('H2', 'timeout')])
+            self.until(10, lambda: self.gone(process.pid, os.killpg), 'a process is left')
+
+    def test_a_child_that_ends_after_term_leaves_no_process_of_ours(self):
+        self.program('sleep', '[ "$1" = 3 ] || set -- 60; exec /bin/sleep "$@"')  # the time of KILL is far away
+        self.body('exec /bin/sleep 60')
+        for shell, _ in self.each(('H2',)):
+            process = self.group(shell)
+            self.assertEqual((*process.communicate(timeout=40), process.returncode), (b'', b'', 0))
+            self.assertEqual(self.codes(), [('H2', 'timeout')])
+            self.until(20, lambda: self.gone(process.pid, os.killpg), 'a process is left')
+
+    def test_a_child_that_another_process_kills_is_no_timeout(self):
+        self.body('kill -KILL $$')
+        for shell, _ in self.each(('H2',)):
+            self.assertEqual(self.wrapper('H2', shell), b'')
+            self.assertEqual(self.codes(), [('H2', 'child-failed')])
 
     def test_the_watchdog_ends_with_the_child(self):
         self.program('sleep', 'echo $$ >>"$TEST_PROGRAMS"; exec /bin/sleep "$@"')
@@ -405,15 +474,8 @@ class FailureTests(WrapperCase):
             self.body("/bin/sleep 0.5; echo '{}'")  # long enough for the watchdog to be asleep
             self.assertEqual(self.wrapper('H2', shell), b'')
             numbers = [int(line) for line in self.programs.read_text().splitlines() if line.isdigit()]
-            self.assertEqual(len(numbers), 1)
-            for _ in range(50):
-                try:
-                    os.kill(numbers[0], 0)
-                except ProcessLookupError:
-                    break
-                time.sleep(0.02)
-            else:
-                self.fail('the watchdog is still asleep')
+            self.assertEqual(len(numbers), 2)  # one for each signal, and no more
+            self.until(2, lambda: all(map(self.gone, numbers)), 'a watchdog is still asleep')
 
     def test_the_wrapper_does_not_wait_for_a_watchdog_that_misses_its_signal(self):
         """A shell can miss TERM for as long as its `sleep` lasts. Here the caller ignores TERM, and no shell can undo that."""
@@ -554,6 +616,61 @@ class SettingTests(WrapperCase):
             else:
                 self.notify.unlink()
 
+    def test_a_place_that_is_not_private_starts_nothing_and_gets_no_line(self):
+        """Its mode file, or the place of the record, could be the choice of another user. The registry refuses it too."""
+        self.body('exit 1')
+        for prepared in (False, True):
+            if prepared:
+                self.set('mode', 'warn')
+            for path in (self.home, self.notify)[:1 + prepared]:
+                for mode in (0o755, 0o777, 0o710):
+                    path.chmod(mode)
+                    before = sorted(self.home.rglob('*'))
+                    for shell, handler in self.each(('H1', 'H2')):
+                        with self.subTest(path=path.name, mode=oct(mode)):
+                            self.assertEqual(self.wrapper(handler, shell), b'')
+                            self.assertEqual((self.runs(), sorted(self.home.rglob('*'))), ([], before))
+                path.chmod(0o700)
+        self.program('id', 'echo 54321')
+        for shell, handler in self.each(('H1', 'H2')):
+            self.assertEqual((self.wrapper(handler, shell), self.runs(), self.codes()), (b'', [], []))
+
+    def test_the_wrapper_and_the_registry_accept_the_same_modes(self):
+        """Where they differ, one of them is silent, or writes, in a place that the other has judged otherwise."""
+        modes = [special | mode for mode in (0o700, 0o710, 0o701, 0o770, 0o707, 0o740, 0o704, 0o720, 0o702)
+                 for special in (0, 0o1000, 0o2000, 0o3000, 0o4000, 0o7000)]
+        self.set('mode', 'warn')
+        self.addCleanup(self.home.chmod, 0o700)
+        accepted = set()
+        for path in (self.home, self.notify):
+            for mode in modes:
+                path.chmod(mode)
+                if stat.S_IMODE(path.stat().st_mode) != mode:
+                    continue  # the system does not let this user set it here
+                try:
+                    registry._private(path, directory=True)
+                    accepted.add(mode)
+                except registry.RegistryError:
+                    pass
+                expected = int(mode in accepted)
+                self.assertEqual(notices.setting(self.home, 'mode'), ('warn', 'user', True) if expected else ('off', 'user', False))
+                for shell, _ in self.each(('H1',)):
+                    with self.subTest(path=path.name, mode=oct(mode)):
+                        self.wrapper('H1', shell)
+                        self.assertEqual(len(self.runs()), expected)
+            path.chmod(0o700)
+        self.assertLessEqual({0o700, 0o1700}, accepted)
+
+    def test_a_data_directory_that_is_a_link_starts_nothing(self):
+        self.body('exit 1')
+        link = self.base / 'link'
+        for target in (self.home, self.base / 'none'):
+            link.unlink(missing_ok=True)
+            link.symlink_to(target)
+            for shell, handler in self.each(('H1', 'H2')):
+                self.assertEqual(self.wrapper(handler, shell, AGENT_BRAID_HOME=str(link)), b'')
+                self.assertEqual((self.runs(), list(self.home.iterdir())), ([], []))
+
     def test_the_words_that_run(self):
         for content in ('warn', 'warn\n', 'audit', 'audit\n'):
             self.set('mode', content)
@@ -605,15 +722,15 @@ class SettingTests(WrapperCase):
         self.linux()
         before = sorted(self.base.rglob('*'))
         for extra in ({'AGENT_BRAID_HOME': '.'}, {'AGENT_BRAID_HOME': 'user/state'}, {'AGENT_BRAID_HOME': '~someone/x'},
-                      {'AGENT_BRAID_HOME': '~', 'HOME': '.'}, {'AGENT_BRAID_HOME': None, 'HOME': '.'},
-                      {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': ''}, {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': 'user'}):
+                      {'AGENT_BRAID_HOME': '~', 'HOME': '.'}, {'AGENT_BRAID_HOME': None, 'HOME': '.'}):
             with self.subTest(extra=extra):
                 self.silent(('H1', 'H2'), **extra)
                 self.assertEqual(sorted(self.base.rglob('*')), before)
 
     def test_the_data_directory_of_linux(self):
         self.linux()
-        for extra, home in (({}, self.user / '.local/share/agent-braid'),
+        default = self.user / '.local/share/agent-braid'  # also for a value that the XDG rules call invalid
+        for extra, home in (({}, default), ({'XDG_DATA_HOME': ''}, default), ({'XDG_DATA_HOME': 'user'}, default),
                             ({'XDG_DATA_HOME': str(self.base / 'xdg')}, self.base / 'xdg/agent-braid')):
             with self.subTest(extra=extra):
                 self.wrapper('H2', SHELLS[0], AGENT_BRAID_HOME=None, **extra)
@@ -621,6 +738,7 @@ class SettingTests(WrapperCase):
                 (home / 'notify').mkdir(parents=True)
                 (home / 'notify/mode').write_text('off')
                 self.silent(('H2',), AGENT_BRAID_HOME=None, **extra)
+                shutil.rmtree(home)
 
 
 class LookupTests(WrapperCase):
@@ -669,12 +787,14 @@ class LookupTests(WrapperCase):
         self.expect(None)
 
     def test_another_owner(self):
-        self.program('id', 'echo 54321')
+        self.program('ls', 'case "$2" in *"plugin cache"*) /bin/ls "$@" | awk \'{ $3 = 54321; print }\' ;; *) exec /bin/ls "$@" ;; esac')
         self.expect(None)
 
     def test_a_missing_owner(self):
+        """Without `id` nothing can be shown to be of this user, the place of the record neither."""
         self.program('id', 'exit 1')
-        self.expect(None)
+        for shell, handler in self.each(('H1', 'H2')):
+            self.assertEqual((self.wrapper(handler, shell), self.runs(), self.codes()), (b'', [], []))
 
     def test_writable_by_others(self):
         for path in (self.launch, self.launch.parent, self.launch.parents[1]):

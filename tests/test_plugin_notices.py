@@ -103,6 +103,33 @@ class SettingsTests(Notices):
         self.assertEqual(notices.setting(self.home, notices.MODE), ('off', 'user', False))
         self.assert_unreadable()
 
+    def test_a_place_that_is_not_private_decides_nothing_and_gets_nothing(self):
+        """Whoever can write there could choose the mode, or where the files go."""
+        self.directory.mkdir(mode=0o700)
+        (self.directory / 'mode').write_text('warn\n')
+        for path in (self.home, self.directory):
+            for mode in (0o755, 0o777, 0o710):
+                with self.subTest(path=path.name, mode=oct(mode)):
+                    path.chmod(mode)
+                    self.assertEqual(notices.setting(self.home, notices.MODE), ('off', 'user', False))
+                    self.assert_unreadable()
+                    for write in (self.append, lambda: notices.store(self.home, 'mode', 'audit')):
+                        with self.assertRaises((OSError, registry.RegistryError)):
+                            write()
+                    self.assertEqual(self.run_cli('notices', '--reset')[0], 2)
+                    self.assertEqual((self.names(), self.text('mode')), (['mode'], 'warn\n'))
+                    path.chmod(0o700)
+        with mock.patch.object(os, 'getuid', return_value=os.getuid() + 1):
+            self.assertEqual(notices.setting(self.home, notices.MODE), ('off', 'user', False))
+        (self.directory / 'mode').unlink()
+        self.directory.rmdir()
+        for mode in (0o755, 0o777):
+            self.home.chmod(mode)
+            self.assertEqual(notices.setting(self.home, notices.MODE), ('off', 'user', False))
+            with self.assertRaises(OSError):
+                self.append()
+            self.assertEqual(list(self.home.iterdir()), [])
+
     def assert_unreadable(self):
         output = self.command('--status')
         self.assertEqual((output['mode'], output['modeSource']), ('off', 'user'))

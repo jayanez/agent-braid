@@ -11,3 +11,6 @@ specs/049-harness-evaluation-learning/evidence/native-t014/*.txt -whitespace
 specs/082-harness-task-qa-infra-controls/corpus/tasks/*/*.patch -whitespace
 # Vendored third-party bytes stay unmodified (ADR 0048); upstream whitespace is not ours to fix.
 scripts/vendor/acorn/** -whitespace
+# Licence texts of third parties are bound by digest: no line end is converted, and their whitespace is not ours to fix.
+integrations/agent-braid/plugin/runtime-licenses/crates/** -text -whitespace
+integrations/agent-braid/plugin/runtime-licenses/LICENSE.* -text -whitespace

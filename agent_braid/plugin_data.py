@@ -8,7 +8,7 @@ was listed is what goes.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import fcntl
 import os
 from pathlib import Path
@@ -234,7 +234,10 @@ def _elsewhere(home: Path) -> list[tuple[Path, str]]:
         rows = []
     for grants in sorted({row['grantStore'] for row in rows if row['grantStore']}):
         kept.append((Path(grants), 'an execution grant store, which its operator owns'))
-    for other in dict.fromkeys((registry.home_path(), registry.default_home())):
+    others = [registry.default_home()]
+    with suppress(registry.NoDataDirectory):  # the person can have named `home` because the environment names none
+        others.insert(0, registry.home_path())
+    for other in dict.fromkeys(others):
         if other != home and any(os.path.lexists(other / name) for name in (registry.REGISTRY_NAME, 'results')):
             kept.append((other, 'another Agent Braid home; run this again with --home for it'))
     for name, reason in (('.local/state/agent-braid', 'forecasting laboratory state and owner approvals'),

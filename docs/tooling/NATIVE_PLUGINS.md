@@ -452,7 +452,7 @@ Two values of `status` mean that every call of the session stops. `doctor` expla
 
 | `status` | Meaning | What to do |
 |---|---|---|
-| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version. No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
+| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version, or the data directory is not an absolute path (`registryHome` is then `null`). No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
 | `reconnect-required` | The session is older than the registry: either the registry could not be used when the session connected and is repaired now (`status` of plugin-status), or the workspace or a consent changed after that (code of a refused call). | Reconnect the Agent Braid MCP server in that session (in Claude Code, `/mcp`) or start a new one. |
 
 As the code of a refused call, `reconnect-required` stops only the calls to that workspace, as in the section above; the
@@ -950,8 +950,8 @@ Sources for the notes:
 Both hosts share Agent Braid's registry and results outside plugin caches:
 
 - macOS: `~/Library/Application Support/AgentBraid`.
-- Linux: `$XDG_DATA_HOME/agent-braid`, or `~/.local/share/agent-braid`.
-- Override: `AGENT_BRAID_HOME`, or an explicit `plugin ... --home PATH`.
+- Linux: `$XDG_DATA_HOME/agent-braid`, or `~/.local/share/agent-braid` when that variable is unset, empty or not absolute.
+- Override: `AGENT_BRAID_HOME`, which must be an absolute path, or an explicit `plugin ... --home PATH`.
   A native host must forward custom environment variables to its MCP process
   for an environment override to take effect there; inspect the returned
   `registryHome` instead of assuming a shell variable survived host filtering.
@@ -1046,9 +1046,15 @@ outputs and executables belong in a dedicated reviewed distribution branch with
 versioned tags, never in development branches. `--allow-dirty` explicitly labels
 an engineering artifact and cannot establish clean release provenance.
 
+The package has a list of the [libraries inside the Python runtimes](../development/THIRD_PARTY.md#libraries-inside-the-python-runtimes-of-the-plugin)
+and of the Rust crates inside the wheels, with their license texts, in `LICENSES/runtime`. The build stops when a library or a
+crate has no text there, or when a text is not the one of the list. It leaves out the parts of the
+runtime that nothing uses: Tcl/Tk with `tkinter`, IDLE and `turtle`, `_dbm` and `ensurepip`.
+
 `--include-notices` adds the experimental [notices companion](#notices-companion-experimental-unreleased) as a second
 plugin, `plugins/agent-braid-notify`, with its own inventory and a second entry in the Claude Code catalog. The bytes of
-`plugins/agent-braid` are the same with and without it.
+`plugins/agent-braid` are the same with and without it. `--include-notices inbox` adds the same companion without the notice
+and the end-of-turn report: H1 and H2 are not in its `hooks/hooks.json`, and its description and README say so.
 
 The command prints `treeSha256`, one digest over every path, content hash and executable
 bit of the build. Two builds of one commit with the same interpreter build must print the

@@ -3,6 +3,7 @@
 """Assemble an offline native plugin. Only this build step downloads dependencies."""
 from __future__ import annotations
 import argparse
+import ast
 import compileall
 import gzip
 import hashlib
@@ -17,6 +18,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -31,6 +33,18 @@ DISTRIBUTION_ATTRIBUTES = '* -text -filter -ident\n'
 WORKFLOWS_SOURCE = ROOT / 'integrations/agent-braid/plugin/workflows'
 NOTICES_SOURCE = ROOT / 'integrations/agent-braid-notify'
 OPENCODE_SOURCE = ROOT / 'integrations/agent-braid/plugin/opencode/index.js'
+RUNTIME_LICENSES = ROOT / 'integrations/agent-braid/plugin/runtime-licenses'
+# Parts of the upstream runtime that nothing in the package imports: the Tk windows and the programs that need them, the
+# interface to Berkeley DB, and the installer of pip. They would add Tcl/Tk, X11, Berkeley DB and what pip carries.
+OMITTED_MODULES = frozenset({'tkinter', '_tkinter', 'idlelib', 'turtle', 'turtledemo', '_dbm', 'ensurepip'})
+# The terminal capability databases stay out too: the CLI and MCP never use them, and some entries are cyclic symlinks.
+OMITTED_RUNTIME = re.compile(
+    r'python/(share/terminfo|bin/idle3[^/]*|lib/(lib)?(tcl|tk|itcl|thread)[^/]*|lib/python3\.12/'
+    r'(tkinter|idlelib|turtledemo|ensurepip|turtle\.py|lib-dynload/_(dbm|tkinter)\.[^/]*))(/.*)?')
+# The native files of CPython itself; every other one needs an entry in the licence list.
+CPYTHON_NATIVE = re.compile(r'bin/python(3(\.12)?)?|lib/libpython3[^/]*|lib/python3\.12/config-3\.12-[^/]*/python\.o')
+PACKAGE_LICENSE = re.compile(r'\.dist-info/licenses/(license|copying)', re.IGNORECASE)
+NATIVE_MAGIC = (b'\x7fELF', b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'!<ar')  # ELF, Mach-O, universal Mach-O, archive
 ENGINEERING_MARKER = 'ENGINEERING-ONLY.json'
 ENGINEERING_MARKER_VALUE = {
     'schema': 'agent-braid-plugin-engineering-only/v1', 'component': 'workflows', 'releasable': False,
@@ -41,7 +55,7 @@ ENGINEERING_MARKER_VALUE = {
 def copy_tracked_workflows(source, destination):
     """Copy only Git-tracked regular files; ignored, untracked and symlinked content never ships.
 
-    The companion of the notices is copied with it too."""
+    The companion of the notices and the licence texts are copied with it too."""
     source = Path(source)
     listing = subprocess.check_output(['git', 'ls-files', '--cached', '-z', '--', '.'], cwd=source)
     names = sorted({os.fsdecode(raw) for raw in listing.split(b'\0') if raw})
@@ -65,6 +79,33 @@ NOTICES_NAME = 'agent-braid-notify'
 # Its closed layout, and whether the file is executable.
 NOTICES_FILES = {'.claude-plugin/plugin.json': False, 'README.md': False, 'hooks/hooks.json': False,
                  'scripts/notify-hook.sh': True}
+NOTICES_HANDLER = re.compile(r'notify-hook\.sh (H[1-6])\b')
+# What a companion without H1 and H2 says of itself, where its user sees it (SPEC-094, rule 5 of the seeded measurement).
+INBOX_ONLY_DESCRIPTION = ('Experimental inbox events for Agent Braid; it sends no notice. It needs the agent-braid plugin of the '
+                          'same marketplace and does nothing without it.')
+INBOX_ONLY_README = '''
+**This build has the inbox events only.** The notice at `git merge` and `git rebase` and the end-of-turn report are not
+registered: nothing checks a merge, and the model receives nothing. What this file says about them does not apply to this
+build. The release notes say why.
+'''
+
+
+def keep_inbox_hooks(companion):
+    """Take H1 and H2 out of a copy of the companion, and say so in its description and its README."""
+    def write(path, value):  # in the order of the source, so that the two builds differ in nothing else
+        path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + '\n')
+
+    path = companion / 'hooks/hooks.json'
+    value = json.loads(path.read_text())
+    for event, groups in value['hooks'].items():
+        value['hooks'][event] = [group for group in groups
+                                 if not any(NOTICES_HANDLER.findall(hook['command'])[0] in ('H1', 'H2') for hook in group['hooks'])]
+    write(path, value)
+    path = companion / '.claude-plugin/plugin.json'
+    write(path, {**json.loads(path.read_text()), 'description': INBOX_ONLY_DESCRIPTION})
+    path = companion / 'README.md'
+    title, _, rest = path.read_text().partition('\n')
+    path.write_text(title + '\n' + INBOX_ONLY_README + rest)
 
 
 def opencode_package_json():
@@ -113,7 +154,8 @@ def check_package_names(staging, *, opencode=False, harness=False, notices=False
     ``staging`` is the marketplace root holding ``plugins/agent-braid``. A ``package.json`` is
     checked whenever present (SPEC-068) and required with ``opencode=True``. The harness skill must
     be there with ``harness=True`` and must not be there without it, and the same holds for the
-    notices companion, its marketplace entry and ``notices=True`` (SPEC-094). Every packaged
+    notices companion, its marketplace entry and ``notices=True`` (SPEC-094), or ``notices='inbox'``
+    for one that registers only the inbox events. Every packaged
     skill's frontmatter must pass ``parse_skill_frontmatter`` (SPEC-080 OD-2)."""
     staging = Path(staging)
     plugin = staging / 'plugins' / PLUGIN_NAME
@@ -133,7 +175,7 @@ def check_package_names(staging, *, opencode=False, harness=False, notices=False
         names = [PLUGIN_NAME, NOTICES_NAME] if notices and path.parent.name == '.claude-plugin' else [PLUGIN_NAME]
         require([x.get('name') for x in market.get('plugins', [])] == names, f'{path.name} entry name')
     companion = staging / 'plugins' / NOTICES_NAME
-    require(companion.exists() == notices, 'companion directory')
+    require(companion.exists() == bool(notices), 'companion directory')
     if notices:
         require({name: entry.get('executable') for name, entry in inventory(companion).items()} == NOTICES_FILES,
                 'companion layout')
@@ -141,6 +183,8 @@ def check_package_names(staging, *, opencode=False, harness=False, notices=False
         require((manifest.get('name'), manifest.get('version')) == (NOTICES_NAME, VERSION), 'companion name or version')
         require('experimental' in manifest.get('description', '').lower(), 'companion description')
         require('dependencies' not in manifest, 'companion declares dependencies')
+        handlers = set(NOTICES_HANDLER.findall((companion / 'hooks/hooks.json').read_text()))
+        require(handlers == {'H3', 'H4', 'H5', 'H6'} | (set() if notices == 'inbox' else {'H1', 'H2'}), 'companion hooks')
     for filename in ('mcp.json', '.mcp.json'):
         require(list(load(plugin / filename).get('mcpServers', {})) == [PLUGIN_NAME], f'{filename} server key')
     manifest = plugin / 'package.json'
@@ -180,13 +224,111 @@ def extract_runtime(archive, destination, expected):
             raise ValueError('Runtime archive exceeds extraction bounds')
         if any(not x.name.startswith('python/') or x.isdev() or x.isfifo() for x in members):
             raise ValueError('Runtime archive has unexpected entries')
-        # CLI/MCP never use bundled terminal capability databases. Some upstream
-        # entries are cyclic symlinks; omit this unused subtree, never bypass data_filter.
-        members = [item for item in members if not item.name.startswith('python/share/terminfo/')
-                   and item.name.rstrip('/') != 'python/share/terminfo']
+        members = [item for item in members if not OMITTED_RUNTIME.fullmatch(item.name.rstrip('/'))]
         stream.extractall(destination, members=members, filter='data')
     return destination / 'python'
 
+
+
+def check_omitted_imports(site):
+    """Stop the build when a packaged module imports a part of the runtime that ``extract_runtime`` leaves out."""
+    for path in sorted(Path(site).rglob('*.py')):
+        for node in ast.walk(ast.parse(path.read_bytes())):
+            names = [x.name for x in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and not node.level else []
+            for name in names:
+                if name.partition('.')[0] in OMITTED_MODULES:
+                    raise ValueError(f'{path.relative_to(site).as_posix()} imports {name}, which the package leaves out')
+
+
+def check_license_texts(directory, texts):
+    """Stop the build unless each text is there with the bytes that the list gives by digest."""
+    for name, digest in texts.items():
+        if not _has_text(directory, name):
+            raise ValueError(f'{name} has no licence text')
+        if file_hash(Path(directory) / name) != digest:
+            raise ValueError(f'{name} is not the text of the list')
+
+
+def check_sbom(path, package, libraries, listed):
+    """Stop the build when an SBOM of a wheel names a part that neither licence list knows in exactly that version.
+
+    A crate of the registry is known by the digest of its archive, and a crate of the wheel itself by the wheel."""
+    crates = {(x['name'], x['version'], x['sha256']) for x in listed['crates']
+              if x['texts'] and set(x['texts']) <= set(listed['texts'])}
+    own = {(x['name'], x['version'], x['partOf']) for x in listed['ownCrates']}
+    sbom = json.loads(path.read_text(encoding='utf-8'))
+    parts = [*filter(None, [sbom.get('metadata', {}).get('component')]), *sbom.get('components', [])]
+    for part in parts:
+        parts += part.get('components', [])  # the loop goes on with them
+        purl, _, origin = part.get('purl', '').partition('?')
+        kind, _, crate = purl.partition('pkg:cargo/')
+        name, _, version = urllib.parse.unquote(crate).rpartition('@')
+        if kind or not crate:
+            known = purl in libraries
+        elif origin:
+            known = origin.startswith('download_url=file:') and (name, version, package) in own
+        else:
+            known = any((name, version, x['content']) in crates for x in part.get('hashes', []) if x['alg'] == 'SHA-256')
+        if not known:
+            raise ValueError(f"The licence list does not know {part.get('name')} {part.get('version')} in {path.name} of {package}")
+
+
+def runtime_libraries(runtime, platform, archive_sha256, licenses):
+    """The third-party libraries inside one runtime, each with its licence text; a ValueError when one has none.
+
+    ``libraries.json`` says what upstream linked into each extension module of the archive with this digest, and
+    ``crates.json`` has the Rust crates that the SBOMs of the wheels name. A native file or a crate that they do not know, a
+    text with another digest, or a package without a licence file also stops the build."""
+    listed, crates = (json.loads((Path(licenses) / x).read_text(encoding='utf-8')) for x in ('libraries.json', 'crates.json'))
+    check_license_texts(licenses, {**listed['texts'], **crates['texts']})
+    entry = listed['runtimes'][platform]
+    if entry['archiveSha256'] != archive_sha256:
+        raise ValueError(f'The licence list is for another runtime archive of {platform}')
+    links = {'python'}.union(*entry['builtin'].values())
+    packaged, prefix = set(), 'lib/python3.12/site-packages/'
+    for path in sorted(Path(runtime).rglob('*')):
+        if not path.is_file():
+            continue
+        with path.open('rb') as stream:
+            if stream.read(4) not in NATIVE_MAGIC:
+                continue
+        name = path.relative_to(runtime).as_posix()
+        module = re.fullmatch(r'lib/python3\.12/lib-dynload/(\w+)\.[^/]*', name)
+        if name.startswith(prefix):
+            packaged.add(name.removeprefix(prefix))
+        elif module and module[1] in entry['shared']:
+            links.update(entry['shared'][module[1]])
+        elif not CPYTHON_NATIVE.fullmatch(name):
+            raise ValueError(f'The licence list does not know the native file {name} of {platform}')
+    for package in metadata.distributions(path=[str(Path(runtime) / prefix)]):
+        name, files = package.metadata['Name'], {str(x) for x in package.files or []}
+        if not any(PACKAGE_LICENSE.search(x) and _has_text(Path(runtime) / prefix, x) for x in files):
+            raise ValueError(f'{name} {package.version} has no licence text')
+        wheel = entry['wheels'].get(name)
+        sboms = sorted(x for x in files if '.dist-info/sboms/' in x)
+        if [Path(x).name for x in sboms] != (wheel['sboms'] if wheel else []):
+            raise ValueError(f'The licence list does not know the SBOMs of {name} {package.version}')
+        for sbom in sboms:
+            check_sbom(Path(runtime) / prefix / sbom, name, {x['purl'] for x in listed['libraries'] if 'purl' in x}, crates)
+        if files & packaged:
+            packaged -= files
+            if not wheel or wheel['version'] != package.version:
+                raise ValueError(f'The licence list does not know the native files of {name} {package.version}')
+            links.update(wheel['links'])
+    if packaged:
+        raise ValueError(f'No package owns these native files: {", ".join(sorted(packaged))}')
+    libraries = [x for x in listed['libraries'] if links & set(x['links'])]
+    unknown = links.difference(*(x['links'] for x in libraries if x['text'] in listed['texts']))
+    if unknown:
+        raise ValueError(f'These libraries of {platform} have no licence text: {", ".join(sorted(unknown))}')
+    return [{'name': x['name'], 'version': x['version'], 'license': x['license'], 'text': 'LICENSES/runtime/' + x['text']}
+            for x in libraries]
+
+
+def _has_text(directory, name):
+    path = Path(directory) / name
+    return path.is_file() and bool(path.read_bytes().strip())
 
 
 def materialize_runtime_links(runtime):
@@ -370,6 +512,9 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
                        # pip splits this variable at spaces, so it gets a URL and not a path.
                        env={**os.environ, 'SOURCE_DATE_EPOCH': str(epoch), 'PIP_CONSTRAINT': BUILD_TOOLS_LOCK.as_uri()})
         wheel = next(wheels.glob('*.whl'))
+        # First, so that the check of each runtime reads the texts that ship.
+        copy_tracked_workflows(ROOT / 'LICENSES', plugin / 'LICENSES')
+        copy_tracked_workflows(RUNTIME_LICENSES, plugin / 'LICENSES/runtime')
         runtime_provenance = {}
         package_licenses = {}
         for platform in selected:
@@ -399,8 +544,11 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
                             '--target', str(site), str(wheel)], check=True)
             drop_target_install_artifacts(site)
             aliases = materialize_runtime_links(target)
+            check_omitted_imports(site)
+            libraries = runtime_libraries(target, platform, entry['sha256'], plugin / 'LICENSES/runtime')
             bytecode = prepare_bytecode(target, platform)
-            runtime_provenance[platform] = {**entry, 'pythonVersion': lock['pythonVersion'], 'build': lock['build'], 'bytecode': bytecode, 'materializedAliases': aliases}
+            runtime_provenance[platform] = {**entry, 'pythonVersion': lock['pythonVersion'], 'build': lock['build'], 'bytecode': bytecode, 'materializedAliases': aliases,
+                                            'libraries': libraries}
             package_licenses[platform] = sorted([{'name': d.metadata['Name'], 'version': d.version,
                 'license': d.metadata.get('License-Expression') or d.metadata.get('License', 'unknown'),
                 'licenseFiles': [str(p) for p in (d.files or []) if 'license' in str(p).lower() or 'copying' in str(p).lower()]}
@@ -465,12 +613,13 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         if include_notices:
             companion = staging / 'plugins' / NOTICES_NAME
             copy_tracked_workflows(NOTICES_SOURCE, companion)
+            if include_notices == 'inbox':
+                keep_inbox_hooks(companion)
             manifest = json.loads((companion / '.claude-plugin/plugin.json').read_text())
             market = json.loads((staging / '.claude-plugin/marketplace.json').read_text())
             market['plugins'].append({'name': NOTICES_NAME, 'source': f'./plugins/{NOTICES_NAME}',
                                       'description': manifest['description'], 'version': manifest['version']})
             _json(staging / '.claude-plugin/marketplace.json', market)
-        shutil.copytree(ROOT / 'LICENSES', plugin / 'LICENSES')
         for filename in ('LICENSE', 'NOTICE', 'TRADEMARKS.md'):
             shutil.copyfile(ROOT / filename, plugin / filename)
         shutil.copyfile(ROOT / 'docs/tooling/PLUGIN_PACKAGE_README.md', plugin / 'README.md')
@@ -542,8 +691,9 @@ def main():
                         help='explicit opt-in: add the Claude-only workflow directory; the artifact is engineering-only')
     parser.add_argument('--include-harness', action='store_true',
                         help='explicit opt-in: add the experimental harness skill, which no default build carries')
-    parser.add_argument('--include-notices', action='store_true',
-                        help='explicit opt-in: add the experimental notices companion as a second plugin (Claude Code only)')
+    parser.add_argument('--include-notices', nargs='?', const=True, default=False, choices=('inbox',),
+                        help='explicit opt-in: add the experimental notices companion as a second plugin (Claude Code only); '
+                             'with "inbox" it registers only the inbox events and no notice')
     args = parser.parse_args()
     print(json.dumps(assemble(args.output, args.cache, platforms=args.platform, allow_dirty=args.allow_dirty,
                               include_workflows=args.include_workflows,

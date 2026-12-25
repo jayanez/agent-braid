@@ -169,3 +169,37 @@ Exactly two files are vendored, byte-identical to the tarball, under
 module pins the file's SHA-256 and the Acorn version. Other upstream files, the command
 line tool and the ES module build are not vendored; updates repeat the manifest and the
 provenance check and require review.
+
+## Libraries inside the Python runtimes of the plugin
+
+The plugin carries CPython 3.12.15 of `python-build-standalone`, release 20261013, for macOS arm64 and Linux x86_64. The
+archives and their SHA-256 are in `integrations/agent-braid/plugin/runtime-lock.json`. They contain other libraries, for
+example OpenSSL, but only the license text of CPython. The list of those libraries and their texts are in
+`integrations/agent-braid/plugin/runtime-licenses/`, and the package has them in `LICENSES/runtime/`.
+
+- **Source.** `libraries.json` names, per platform, the full archive of the same release and its SHA-256, which is also in
+  the `SHA256SUMS` file of that release. Nothing of it was executed. The texts are unmodified copies of its
+  `python/licenses/`, which are the same for both platforms. The libraries linked into each extension module are from
+  `build_info` in its `python/PYTHON.json` (the entries that have `path_static`).
+- **Versions.** They are from the build data of that release (`downloads.json`). All except libuuid and libedit also write
+  their version into the binary, and it was the same there.
+- **Not in the package.** Tcl/Tk with `tkinter`, IDLE and `turtle`, the interface to Berkeley DB (`_dbm`) and `ensurepip`.
+  Nothing in the package imports them, and the build stops if a package starts to. X11 and Berkeley DB leave with them.
+- **Rust crates.** The wheels of cryptography, pydantic_core and rpds-py name the crates compiled into them in
+  `dist-info/sboms`, the same ones on both platforms, but carry no text of them. `crates.json` lists those 139 crates, and
+  `crates/` has their 72 different license files. Each archive came from `static.crates.io`, was only read, and has the
+  SHA-256 that both the SBOM and the index of the registry give. The files are unmodified copies: all with a name such as
+  `LICENSE`, `COPYING`, `COPYRIGHT` or `UNLICENSE`, and the `AUTHORS` file of `r-efi`, which holds its license. One archive,
+  `wit-bindgen-rt` 0.39.0, has no license file. It is marked so, with the license that it declares and the standard text of
+  Apache-2.0 with the LLVM exception, and no copyright line was added. The SBOMs also name crates that only the build of a
+  wheel uses; they are listed too. The crates of the wheels themselves are under `ownCrates`; the license files of each wheel
+  cover them.
+- **Not covered.** `notListed` in `libraries.json` says it: notices that stand only inside the source files of a crate, what
+  a compiler adds (compiler-rt, libgcc, the Rust standard library), and some code in the source tree of CPython.
+
+The build compares the lists with the runtime that it has assembled. It stops when the archive is another one, when a linked
+library has no text, when there is a native file that the list does not know, and when a Python package has no license file.
+It also stops when an SBOM names a crate that `crates.json` does not have with the same version and archive SHA-256, when a
+wheel has other SBOM files than the list says, and when a text does not have its SHA-256. Only files that Git tracks are
+copied, and the check reads the copies. To change the runtime or a wheel with native files, read the new archives in the
+same way and update the lists; the message of the build names the first part that is missing.
