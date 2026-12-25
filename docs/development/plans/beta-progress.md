@@ -29,6 +29,12 @@ release page says that it is withdrawn, and why. `plugin-dist` stays on alpha.9,
 installation still gives this build until another one has passed install, update from alpha.9 and rollback on the three hosts. That follows your line about `plugin-dist`, and you can change
 it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-alpha9-20261224.md).
 
+**Only you can do, 2026-12-26: the version of the installed Claude Code.** The Claude Code that Homebrew installed on the Mac is 2.1.311.
+The notices companion declares 2.1.358 as its minimum, and the protocol of the measurement lets a session start only when the installed
+program and the pinned copy have one version. So no measured session, no session check of the qualification and no host observation can
+start. It was found by comparing the versions; no session was used. The protocol is not loosened for it, and the tech lead agent does not
+change your Claude Code. It needs the Homebrew package `claude-code@latest` in place of `claude-code`. The work that needs no session goes on.
+
 **Only you can find out.** Please answer in private and not in this repository. The work does not wait for the answers.
 
 | Question | Assumed until you answer |

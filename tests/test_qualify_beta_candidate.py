@@ -357,6 +357,7 @@ class CommandTests(Case):
         self.assertEqual((code, record["exitCode"], record["status"]), (1, 1, "failed"))
         self.assertEqual(record["failed"], ["build-digest", "baseline-digest"])
         self.assertEqual(record["counts"]["pass"], 0)
+        self.assertIsNone(record["parameters"]["variant"])
         self.assertEqual(len(record["checks"]), len(module.CHECKS))
         self.assertTrue(all(check["reason"] for check in record["checks"]))
         self.assertNotIn(str(self.directory), json.dumps(record))
@@ -372,6 +373,8 @@ class CommandTests(Case):
                 record = json.loads((self.directory / "record.json").read_text())
                 origin = record["parameters"]["buildOrigin"]
                 self.assertEqual((origin["candidate"], origin.get("runId")), (candidate, run))
+                self.assertEqual(record["parameters"]["variant"], None if start == self.main else "inbox")
+                self.assertEqual(origin.get("artifact"), f"{module.CANDIDATE_ARTIFACT}-inbox" if candidate else None)
                 self.assertEqual(any("not the candidate" in limit for limit in record["limits"]), not candidate)
                 self.assertTrue(any("recovery of a real run" in limit for limit in record["limits"]))
                 (self.directory / "record.json").unlink()
@@ -390,7 +393,7 @@ class CommandTests(Case):
     def main_with_accepted_builds(self, **changes: object) -> int:
         """The builds pass their checks, and the script stops before the next one."""
         def accept(record, name, _action, after=()):
-            record.put(name, module.PASS)
+            record.put(name, module.PASS, detail={"variant": "inbox"} if name == "build-digest" else None)
             return True
         with mock.patch.object(module.Record, "run", accept), \
                 mock.patch.object(module, "unpack_source", side_effect=OSError(f"no space in {self.directory}/work")):

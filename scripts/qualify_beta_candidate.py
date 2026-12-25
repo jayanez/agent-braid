@@ -268,7 +268,9 @@ def check_build(build: Path, digest: str, version: str, platform_name: str, *, c
         need(not (plugin / "skills/harness").exists(), "it has the harness skill, which no default build carries")
         need(not (plugin / "hooks").exists(), "it has hooks, which the main plugin never installs")
     companion = build / "plugins" / notices.COMPANION
-    return {"treeSha256": found, "variant": notices.variant_of(companion) if companion.exists() else "none", "version": version, "sourceCommit": provenance["sourceCommit"],
+    # By the registered hooks only: scripts/check_notices_release.py checks the rest of the companion.
+    variant = notices.variant_of(companion) if candidate and companion.exists() else "none" if candidate else None
+    return {"treeSha256": found, "variant": variant, "version": version, "sourceCommit": provenance["sourceCommit"],
             "packageInventorySha256": file_hash(plugin / "package-inventory.json"),
             "files": len(read_json(plugin / "package-inventory.json")["files"]),
             "bytes": sum(path.stat().st_size for path in build.rglob("*") if path.is_file())}
@@ -1562,7 +1564,7 @@ def build_origin(run: int | None, same_digest: bool, variant: str | None) -> dic
     if run is None:
         return {"candidate": False, "from": "a build made here, for work in progress"}
     return {"candidate": same_digest, "from": "the artifact of a workflow run, as the caller says" if same_digest
-            else "refused: other bytes than the digest given for this run", "workflow": CANDIDATE_WORKFLOW,
+            else "refused: build-digest did not pass", "workflow": CANDIDATE_WORKFLOW,
             "artifact": f"{CANDIDATE_ARTIFACT}-{variant}" if variant else None, "runId": run}
 
 
