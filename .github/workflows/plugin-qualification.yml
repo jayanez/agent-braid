@@ -4,7 +4,7 @@ name: Qualify a plugin build without a host
 # model session stay "not-run" in the record; this job never counts them as passed.
 #
 # The candidate is one artifact: the Linux upload of the run of plugin-build.yml on the release commit. Give the number of that
-# run and the treeSha256 that it printed, and both platforms get those bytes; other bytes fail. Without a run, each platform
+# run, the variant and the treeSha256 that it printed, and both platforms get those bytes; other bytes fail. Without a run, each platform
 # builds this commit for itself. That is for work in progress, and the record says that it is not the candidate.
 on:
   workflow_dispatch:
@@ -21,6 +21,12 @@ on:
         description: "Candidate: the treeSha256 of its ubuntu-24.04 build. Needed with a run"
         required: false
         type: string
+      variant:
+        description: "Notices companion in the build: none, inbox (inbox events only) or full"
+        required: true
+        default: none
+        type: choice
+        options: [none, inbox, full]
 
 permissions:
   contents: read
@@ -33,6 +39,7 @@ env:
   VERSION: ${{ inputs.version }}
   RUN_ID: ${{ inputs.run_id }}
   CANDIDATE_SHA256: ${{ inputs.sha256 }}
+  VARIANT: ${{ inputs.variant }}
 
 jobs:
   # It runs nothing from the artifact and nothing from the repository. Two checked values leave it: the commit, which must be in
@@ -59,7 +66,7 @@ jobs:
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || exit 1
           place="$(gh api "repos/$GITHUB_REPOSITORY/compare/develop...$commit" --jq .status)"
           [[ "$place" == behind || "$place" == identical ]] || exit 1
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name agent-braid-plugin-ubuntu-24.04 --dir "$RUNNER_TEMP/artifact"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "agent-braid-plugin-ubuntu-24.04-$VARIANT" --dir "$RUNNER_TEMP/artifact"
           tar -xzOf "$RUNNER_TEMP/artifact/agent-braid-plugin.tar.gz" build/plugins/agent-braid/provenance.json > "$RUNNER_TEMP/provenance.json"
           jq -e --arg commit "$commit" '.sourceCommit == $commit' "$RUNNER_TEMP/provenance.json"
           python="$(jq -er '.runtimes["linux-x86_64"].bytecode.compiler | split(" ")[0]' "$RUNNER_TEMP/provenance.json")"
@@ -105,11 +112,17 @@ jobs:
         env:
           CANDIDATE_COMMIT: ${{ needs.candidate.outputs.commit }}
         run: |
+          case "$VARIANT" in
+            none) options=() ;;
+            inbox) options=(--include-notices inbox) ;;
+            full) options=(--include-notices) ;;
+            *) exit 2 ;;
+          esac
           work="$RUNNER_TEMP/plugin"
           build() {
             mkdir -p "$work/$1/home"
             HOME="$work/$1/home" "$work/venv/bin/python" "$2/scripts/build_native_plugin.py" \
-              --output "$work/$1/build" --cache "$work/$1/cache"
+              --output "$work/$1/build" --cache "$work/$1/cache" "${options[@]}"
           }
           if [ -n "$RUN_ID" ]; then
             git fetch -q --depth 1 origin "$CANDIDATE_COMMIT:refs/heads/to-qualify"
@@ -139,7 +152,7 @@ jobs:
         run: |
           work="$RUNNER_TEMP/plugin"
           mkdir -p "$work/first"
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name agent-braid-plugin-ubuntu-24.04 --dir "$work/artifact"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "agent-braid-plugin-ubuntu-24.04-$VARIANT" --dir "$work/artifact"
           tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build
 
       - name: Qualify the build
@@ -149,7 +162,7 @@ jobs:
           record="$work/qualification.json"
           if [ -n "$RUN_ID" ]; then
             digest="$CANDIDATE_SHA256"
-            options=(--candidate-run "$RUN_ID")
+            options=(--candidate-run "$RUN_ID" --candidate-variant "$VARIANT")
           else
             digest="$(sed -n 's/^  "treeSha256": "\([0-9a-f]\{64\}\)",$/\1/p' "$work/build.txt")"
             options=()

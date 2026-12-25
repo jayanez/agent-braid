@@ -239,6 +239,8 @@ printf '%s %s %s\\n' "$HOME" "$1" "$5" >> "$BUILD_LOG"
 mkdir -p "$3"
 case "$HOME" in *second*) file=$SECOND_FILE digest=$SECOND_DIGEST ;; *) file=a digest=a ;; esac
 echo "$file" > "$3/file"
+shift 5
+echo "$*" >> "$BUILD_LOG.options"
 printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
 """
 
@@ -259,20 +261,28 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
         python.chmod(0o755)
         environment = {**os.environ, 'HOME': str(base / 'runner'), 'GITHUB_WORKSPACE': str(checkout),
                        'RUNNER_TEMP': str(base / 'temp'), 'GITHUB_STEP_SUMMARY': str(base / 'summary'),
-                       'BUILD_LOG': str(base / 'log'), 'SECOND_FILE': 'a', 'SECOND_DIGEST': 'a', **second}
+                       'BUILD_LOG': str(base / 'log'), 'SECOND_FILE': 'a', 'SECOND_DIGEST': 'a', 'VARIANT': 'none', **second}
         result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', script], cwd=checkout,
                                 env=environment, capture_output=True, text=True)
         calls = [line.split() for line in (base / 'log').read_text().splitlines()]
+        self.options = (base / 'log.options').read_text().splitlines()
         return result, calls, str(base / 'runner')
 
     def test_two_builds_use_a_home_a_checkout_and_a_cache_of_their_own(self):
         result, calls, runner_home = self.run_step()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('treeSha256 on fixture: ' + 'a' * 64, result.stdout)
+        self.assertIn('treeSha256 on fixture, notices none: ' + 'a' * 64, result.stdout)
         self.assertEqual(len(calls), 2)
         for first, second in zip(*calls):
             self.assertNotEqual(first, second)
         self.assertNotIn(runner_home, [call[0] for call in calls])
+
+    def test_each_variant_of_the_notices_companion_is_built_twice_with_its_option(self):
+        self.assertIn('        variant: [none, inbox, full]\n', self.TEXT)
+        for variant, option in (('none', ''), ('inbox', '--include-notices inbox'), ('full', '--include-notices')):
+            with self.subTest(variant):
+                self.assertEqual(self.run_step(VARIANT=variant)[0].returncode, 0)
+                self.assertEqual(self.options, [option, option])
 
     def test_a_different_file_or_a_different_digest_fails_the_step(self):
         for second in ({'SECOND_FILE': 'b'}, {'SECOND_DIGEST': 'b'}):
@@ -294,7 +304,7 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
         filters = re.findall(r'    paths:\n((?:      - .*\n)+)', self.TEXT)
         self.assertEqual(len(filters), 2)
         self.assertEqual(filters[0], filters[1])
-        for path in ('agent_braid/**', 'integrations/agent-braid/**', 'integrations/agent-braid-view/web/**',
+        for path in ('agent_braid/**', 'integrations/agent-braid/**', 'integrations/agent-braid-notify/**', 'integrations/agent-braid-view/web/**',
                      'scripts/build_native_plugin.py', 'build_support.py', 'MANIFEST.in', 'pyproject.toml',
                      'requirements-build.txt', 'requirements-native-plugin.txt', '.github/workflows/plugin-build.yml',
                      'scripts/run_false_safe_corpus.py', 'examples/analysis/false-safe-corpus.json'):

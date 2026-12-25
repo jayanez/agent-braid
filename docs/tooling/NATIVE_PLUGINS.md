@@ -1065,9 +1065,10 @@ The build refuses an output that contains the builder's home, checkout or
 output path. On a CI runner set `HOME` to a temporary directory, because upstream runtime
 files contain the runner's own home path. The
 [plugin build workflow](../../.github/workflows/plugin-build.yml) builds twice on macOS arm64
-and Linux x86_64, compares the digests and uploads the build. It publishes nothing.
+and Linux x86_64, compares the digests and uploads the build. It does so for each of the three
+variants of the notices companion: `none`, `inbox` and `full`. It publishes nothing.
 
-The candidate for a publication is one artifact: `agent-braid-plugin-ubuntu-24.04`, uploaded by
+The candidate for a publication is one artifact, `agent-braid-plugin-ubuntu-24.04-VARIANT`, uploaded by
 the run of that workflow on the release commit and kept there for 14 days. It carries both
 runtimes, and its `treeSha256` is in the summary of the run. Every platform is qualified on those
 bytes, and the publication must use them: compare the digest again when you publish. A build made
@@ -1089,15 +1090,16 @@ run the script inside another sandbox; on macOS it refuses. Without a signed-in 
 a Linux runner, the four checks are `not-run`.
 
 The manual [qualification workflow](../../.github/workflows/plugin-qualification.yml) runs the
-checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run and the
-digest of the candidate: other bytes fail. Without them each platform builds the commit for
+checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run, the variant
+and the digest of the candidate: other bytes fail. Without them each platform builds the commit for
 itself, and the record says that this build is not the candidate. For a local run with a host,
 take the same artifact, and give its digest and the number of its run:
 
 ```sh
-gh run download RUN_ID --repo jayanez/agent-braid --name agent-braid-plugin-ubuntu-24.04
+gh run download RUN_ID --repo jayanez/agent-braid --name agent-braid-plugin-ubuntu-24.04-VARIANT
 tar -xzf agent-braid-plugin.tar.gz
-python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID ...
+python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID \
+  --candidate-variant VARIANT ...
 ```
 
 `scripts/check_notices_release.py` is the release check of the notices companion (SPEC-094 T015). Run it on the same bytes, before

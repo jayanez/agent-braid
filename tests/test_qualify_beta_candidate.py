@@ -861,9 +861,15 @@ class WorkflowTests(unittest.TestCase):
     def test_the_candidate_is_the_one_artifact_that_the_build_workflow_uploads(self):
         build = (ROOT / ".github/workflows" / module.CANDIDATE_WORKFLOW).read_text(encoding="utf-8")
         prefix, _, system = module.CANDIDATE_ARTIFACT.partition("plugin-")
-        self.assertIn(f"name: {prefix}plugin-${{{{ matrix.os }}}}\n", build)
+        self.assertIn(f"name: {prefix}plugin-${{{{ matrix.os }}}}-${{{{ matrix.variant }}}}\n", build)
+        self.assertIn(f"variant: [{', '.join(module.VARIANTS)}]\n", build)
+        self.assertIn(f"options: [{', '.join(module.VARIANTS)}]\n", self.TEXT)
         self.assertRegex(build, rf"os: \[.*\b{system}\]")
-        self.assertIn(f"--name {module.CANDIDATE_ARTIFACT} ", self.TEXT)
+        self.assertEqual(self.TEXT.count(f'--name "{module.CANDIDATE_ARTIFACT}-$VARIANT" '), self.TEXT.count("gh run download"))
+        self.assertIn('--candidate-variant "$VARIANT"', self.TEXT)
+        choice = 'case "$VARIANT" in' + build.split('case "$VARIANT" in', 1)[1].split("esac", 1)[0]
+        self.assertIn(choice, self.TEXT)  # the second build on Linux has the options of the candidate
+        self.assertEqual(module.build_origin(7, True, "inbox")["artifact"], f"{module.CANDIDATE_ARTIFACT}-inbox")
         self.assertIn(f".github/workflows/{module.CANDIDATE_WORKFLOW}", self.TEXT)
         self.assertIn('--candidate-run "$RUN_ID"', self.TEXT)
         lines = [line for line in self.TEXT.splitlines() if line.strip().startswith("[[")]
