@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
 
 from agent_braid.plugin_package import inventory, verify_package
 from scripts import build_native_plugin
@@ -29,7 +30,8 @@ def _fake_run(command, **options):
     if '--wheel' in command:
         outdir = Path(command[command.index('--outdir') + 1])
         outdir.mkdir(parents=True, exist_ok=True)
-        (outdir / 'agent_braid-0-py3-none-any.whl').write_bytes(b'fixture wheel')
+        with zipfile.ZipFile(outdir / 'agent_braid-0-py3-none-any.whl', 'w') as archive:
+            archive.writestr('agent_braid/__init__.py', 'fixture wheel')
 
 
 def _fake_extract(archive, destination, expected):
