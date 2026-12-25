@@ -5,7 +5,7 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-25, with the pull request of T7.
+**Last update:** 2026-12-25, with the pull request of the pilot kit.
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -46,8 +46,8 @@ it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-al
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
-| Subagents | 99 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
-| Pull requests of the plan merged | 13 (#2046 to #2053, #2073 to #2076, #2079) | none |
+| Subagents | 109 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
+| Pull requests of the plan merged | 14 (#2046 to #2053, #2073 to #2076, #2079, #2080) | none |
 | Pilot conditions met | 3 (T1, T2 and T6) | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
@@ -60,7 +60,7 @@ condition closer, the scope is reduced.
 | Task | State | Next step |
 |---|---|---|
 | Base: records, milestones, data note | done (#2048); milestones 41 and 42 created | none |
-| Base: alpha.9 marked as withdrawn | done | put the notice in the release notes file of the repository too |
+| Base: alpha.9 marked as withdrawn | done, on its release page and in the release notes of the repository | none |
 | Base: credentials, checked without showing them | partly done | GitHub and Codex report a login. The Claude Code command line did not report one in the shell that was used, and OpenCode was not checked. Repeat in the test profiles before the first host session |
 | Base: work sessions | started | the tracks T1 to T5 and the shared contracts are written in branches of their own |
 | Base: System One prototypes | done | one local commit on the branch `preserve/native-system-one-20261224` of their own repository, not pushed |
@@ -74,16 +74,16 @@ condition closer, the scope is reduced.
 | T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
 | T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
 | T6, service layer and tool texts | done (#2079), reviewed twice | a pull request of its own for the time of large Git analyses (one process per changed file: about 10 s with 100 files for each branch) and for a full inventory, which runs one call at a time; then how a real host shows a refused frame and a result that is a reference, with T7 |
-| T7, qualification script | in this pull request, reviewed twice. Trial on macOS arm64 with a work build: 26 pass, 0 fail, 4 not run | the first run of its workflow on GitHub, on both platforms; a shield for the four checks that start a session; a recovery that needs the grant of an operator is not covered |
+| T7, qualification script | done (#2080), reviewed twice and the workflow once more. Trial on macOS arm64 with a work build: 26 pass, 0 fail, 4 not run | the first run of its workflow on GitHub, on both platforms; a shield for the four checks that start a session; a recovery that needs the grant of an operator is not covered; five minor points of the last check: accept only runs of the `develop` branch, start only from `develop`, one new result for each workspace, a probe that hangs, and tests for five conditions |
 | T8, notices, pieces 1 to 3 | the frame of `hook-check` and the mode files are written and reviewed once; no notice can be sent yet | corrections, then the companion package and the two checks |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
 | T10, setup in one step, guides, deletion | setup in one step, deletion and platform message done (#2075) | the run on a built package and on Linux, with the pilot gate |
 | T11, inbox | panel done (#2076) | the sender, SPEC-061 T090 |
-| Pilot kit 1: one-page guide | draft, reviewed twice | its pull request, after T6 |
-| Pilot kit 2: administrator guide | draft, reviewed twice | managed settings tried in a disposable runner |
+| Pilot kit 1: one-page guide | in this pull request, reviewed three times | the values and the rendering of the published build |
+| Pilot kit 2: administrator guide | in this pull request, reviewed three times | managed settings tried in a disposable runner |
 | Pilot kit 3: data and licence note | written for alpha.9 | update it for the pilot build, with the deletion command; the gate needs it |
-| Pilot kit 4: protocol with stop criteria | draft, reviewed twice | its pull request |
-| Pilot kit 5: invitation, draft | draft, reviewed twice | only the owner sends it |
+| Pilot kit 4: protocol with stop criteria | in this pull request, reviewed three times | the values of the published build |
+| Pilot kit 5: invitation, draft | in this pull request, reviewed three times | only the owner sends it |
 | Decision 2, SPEC-065 withdrawal | **not in effect** | a dated record, just before the pr-1049 and pr-1363 fixes |
 
 ## Pilot conditions
