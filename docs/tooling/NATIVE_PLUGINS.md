@@ -951,7 +951,8 @@ and Linux x86_64, compares the digests and uploads the build. It publishes nothi
 The candidate for a publication is one artifact: `agent-braid-plugin-ubuntu-24.04`, uploaded by
 the run of that workflow on the release commit and kept there for 14 days. It carries both
 runtimes, and its `treeSha256` is in the summary of the run. Every platform is qualified on those
-bytes, and the same bytes are published. A build made anywhere else has another digest.
+bytes, and the publication must use them: compare the digest again when you publish. A build made
+with another interpreter build, for example on macOS, has another digest.
 
 `scripts/qualify_beta_candidate.py` checks one exact build, given by its path and `treeSha256`,
 in isolated profiles, and writes one JSON record: installation, registration, analyses, parallel

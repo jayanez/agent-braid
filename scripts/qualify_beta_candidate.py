@@ -19,7 +19,8 @@ Isolation. Every command gets an environment made here: a new HOME, configuratio
 no variable of the caller, no system Git configuration, and Git limited to local files. The marketplace address of the
 installer is answered by a local repository with the two builds. Nothing is read from or written to the profile of the user.
 Claude Code asks for the Keychain also in a new HOME and for a command that needs no session, so on macOS every such command runs
-under ``sandbox-exec`` without the Keychain and without the network. The sessions below run without that shield.
+under ``sandbox-exec`` without the Keychain and without connections to other machines; the system resolver can still look up a
+name. The script must not run inside another sandbox, where the shield cannot be applied. The sessions below run without it.
 
 Results. Every check of ``CHECKS`` is in the record as ``pass``, ``fail`` or ``not-run``; the last two have a reason. A
 check whose prerequisite did not pass is ``not-run``. Exit status: 0 when every check passed, 1 when one failed, 3 when none
@@ -275,6 +276,9 @@ def place_host(executable: Path, tools: Path) -> None:
     command.write_text(f'#!/bin/sh\nexec /usr/bin/sandbox-exec -f {shlex.quote(str(profile))} {shlex.quote(str(executable))} "$@"\n',
                        encoding="utf-8")
     command.chmod(0o755)
+    probe = subprocess.run(["/usr/bin/sandbox-exec", "-f", str(profile), "/usr/bin/true"], capture_output=True, text=True, timeout=60)
+    if probe.returncode:
+        raise Refused(f"the Keychain shield cannot be applied here, for example inside another sandbox: {probe.stderr.strip()[-200:]}")
 
 
 class Market:
@@ -396,8 +400,8 @@ def same_state(before: dict, after: dict) -> dict:
     return {"dataPaths": len(before), "dataSha256": hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()}
 
 
-def kept_state(before: dict, after: dict) -> dict:
-    """The data after a version was used: all of ``before``, and besides it only whole directories of new results."""
+def kept_state(before: dict, after: dict, analyses: int) -> dict:
+    """The data after a version was used: all of ``before``, and besides it one whole directory of results for each analysis."""
     grown = 0
     for name, (mode, content, *counts) in before.items():
         need(name in after, f"{name} is gone; {difference(before, after)}")
@@ -407,9 +411,11 @@ def kept_state(before: dict, after: dict) -> dict:
             grown += after[name][1] != content
         else:
             need(after[name][1] == content, f"{name} has another content")
-    first = [name for name in after.keys() - before.keys() if str(Path(name).parent) in before]  # with all that is below them
+    new = after.keys() - before.keys()
+    first = [name for name in new if str(Path(name).parent) not in new]  # the top of each new tree, a new data root included
     foreign = sorted(name for name in first if after[name][1] != "directory" or not RESULT.fullmatch(name))
     need(not foreign, f"new paths that are not results: {', '.join(foreign[:5])}")
+    need(len(first) == analyses, f"{len(first)} new results after {analyses} analyses")
     return {"keptPaths": len(before), "grownFiles": grown, "newResults": len(first)}
 
 
@@ -1018,7 +1024,7 @@ class Qualification:
         need(doctor["package"]["status"] == "verified" and doctor["pluginVersion"] == version, "doctor does not verify the package")
         need(doctor.get("verdict", "ok") == "ok" and doctor["status"] == "configured", "doctor finds a problem")
         used = self.use(profile, package)
-        return package, {**kept_state(before, profile.state()), "workspacesUsed": used}
+        return package, {**kept_state(before, profile.state(), used), "workspacesUsed": used}
 
     def update_and_rollback(self) -> None:
         run, args = self.record.run, self.args
@@ -1335,7 +1341,7 @@ def environment(args: argparse.Namespace) -> dict:
              "python": platform.python_version(), "git": version("git"), "host": None}
     if args.host_executable:
         found["host"] = {"id": args.host, "version": version("claude"), "sha256": file_hash(args.host_executable),
-                         "shield": "sandbox-exec: no Keychain, no network" if sys.platform == "darwin" else "a new HOME only"}
+                         "shield": "sandbox-exec: no Keychain, no connection to another machine" if sys.platform == "darwin" else "a new HOME only"}
     return {**found, **problems}
 
 
@@ -1384,10 +1390,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         validate(args)
+        document = qualify(args)
     except Refused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return EXIT_REFUSED
-    document = qualify(args)
     with args.output.open("x", encoding="utf-8") as stream:
         stream.write(json.dumps(document, indent=2) + "\n")
     print(json.dumps({key: document[key] for key in ("status", "exitCode", "counts", "failed", "notRun")}))

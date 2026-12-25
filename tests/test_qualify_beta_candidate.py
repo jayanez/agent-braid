@@ -320,6 +320,7 @@ print(keychain, network, sys.argv[1:])
                 module.same_state(before, after)
 
 
+@unittest.skipIf(HERE is None, "no packaged runtime for this machine")
 class KeptDataTests(Case):
     """The update and the rollback with a small product in place of the package, on the route without a host."""
 
@@ -361,6 +362,7 @@ class KeptDataTests(Case):
             "leaves a foreign directory": "if rows: (data / 'other').mkdir(exist_ok=True)",
             "leaves a loose file among the reports": "for path in reports[:1]: (path.parents[1] / 'loose').touch()",
             "rewrites the registry": "if rows: registry.write_text(json.dumps(rows, indent=1))",
+            "leaves a directory among the reports": "for path in reports[:1]: (path.parents[1] / 'loose').mkdir(exist_ok=True)",
             "starts the counters again": "if rows: (counters / 'metrics.sqlite3').unlink(); count(0)",
         }
         for name, harm in harms.items():
@@ -368,6 +370,11 @@ class KeptDataTests(Case):
                 results = self.results(new=harm)
                 self.assertEqual(results["update-keeps-data"]["result"], "fail", results)
                 self.assertEqual(results["rollback-keeps-data"]["result"], "not-run")
+        with self.subTest("a data root that did not exist"):
+            before = {"one": (0o700, "directory")}
+            after = {**before, "two/data": (0o700, "directory"), "two/data/foreign.txt": (0o600, "digest")}
+            with self.assertRaisesRegex(Exception, "two/data$"):
+                module.kept_state(before, after, 0)
         with self.subTest("the baseline after a rollback"):  # the third repository is registered by the candidate
             results = self.results(old="if len(rows) == 3: shutil.rmtree(reports[0].parent)")
             self.assertEqual([value["result"] for value in results.values()], ["pass", "fail"], results)
