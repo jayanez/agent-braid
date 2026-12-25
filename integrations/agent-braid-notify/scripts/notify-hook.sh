@@ -72,12 +72,16 @@ record() {
     printf '%s\n' "agent-braid-notify-record/v0.1 false ${now%% *}-$$ ${now#* } unobserved $handler $mode no-opinion none guard-error:$1" >>"$log"
 }
 
+# Our own lines go through the pipe of the child's output. Each begins with `mark`, which has the number of this process,
+# and has its only line end at its end: a shell can write at each line end, and a write of its own can be cut in two.
+
 # watch PID: TERM after 3 s, with a line of our own before it, and KILL after 4 s. TERM ends it with its sleep.
 watch() {
+    trap '' PIPE  # with the reader gone, the line would end the watchdog before it stops the child
     trap 'kill "$!"; exit' TERM
     sleep 3 &
     wait "$!"
-    printf '\nnotify-hook-timeout\n' >&4
+    printf '%s timeout\n' "$mark" >&4
     kill -TERM "$1"
     sleep 1 &
     wait "$!"
@@ -94,7 +98,7 @@ run() {
     wait "$child"
     status=$?
     kill "$watchdog"  # and no `wait` for it: a shell that is about to wait for its sleep can handle TERM only after it
-    printf '\nnotify-hook-end %s\n' "$status"
+    printf '%s end %s\n' "$mark" "$status"
 }
 
 # judge: read what `run` writes, up to its last line and not to the end: a process that the child left can hold the pipe.
@@ -103,19 +107,22 @@ judge() {
     count=0 output='' status='' watchdog=''
     while IFS= read -r line; do
         case $line in
-            notify-hook-timeout) watchdog=1 ;;
-            'notify-hook-end '*) status=${line#* }; break ;;
+            *"$mark timeout") watchdog=1; continue ;;
+            *"$mark end "*) status=${line##*"$mark end "} line=${line%"$mark end "*} ;;
         esac
-        count=$((count + 1))
-        [ "$count" -gt 1 ] || output=$line
-        [ "$count" -eq 1 ] || [ -z "$line" ] || count=3
+        # Before our last line stands nothing, or a last line of the child without its end.
+        if [ -z "$status" ] || [ -n "$line" ]; then
+            count=$((count + 1))
+            [ "$count" -gt 1 ] || output=$line
+        fi
+        [ -z "$status" ] || break
     done
     if [ "$status" != 0 ]; then
         if [ "$watchdog" = 1 ]; then record timeout; else record child-failed; fi
         return
     fi
     [ "$watchdog" != 1 ] || return  # it ended with 0 after TERM and has written its own line
-    [ "$count" -le 2 ] || { record output-rejected; return; }  # its line, and the start of ours
+    [ "$count" -le 1 ] || { record output-rejected; return; }
     [ "$output" != '{}' ] || return
     prefix='{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"' suffix='"}}'
     body=
@@ -126,6 +133,7 @@ judge() {
     printf '%s\n' "$output"
 }
 
+mark=notify-hook-$$
 handler=$1
 case $handler in H[1-6]) ;; *) exit 0 ;; esac
 # The data directory as `plugin_registry.home_path` finds it. The runtime supports two systems; only macOS has this path.
@@ -142,9 +150,10 @@ case $AGENT_BRAID_HOME in
     '~' | '~/'*)
         [ -n "$HOME" ] || exit 0
         home=$HOME${AGENT_BRAID_HOME#'~'} ;;
-    '~'*) exit 0 ;;  # the home of another user is not looked up
     *) home=$AGENT_BRAID_HOME ;;
 esac
+# Anything else is below the working directory, which is the repository of the session; so is the `~name` of another user.
+case $home in /*) ;; *) exit 0 ;; esac
 setting mode warn
 mode=$word
 case $mode in audit | warn) ;; *) exit 0 ;; esac

@@ -3,7 +3,9 @@
 import json
 from pathlib import Path
 import re
+import shlex
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -144,13 +146,67 @@ class InstallTests(InstallerCase):
     MAIN = ('claude plugin install agent-braid --marketplace https://github.com/jayanez/agent-braid.git#plugin-dist '
             '--scope user')
 
+    def setUp(self):
+        super().setUp()
+        self.base = self.base.resolve()
+        self.cache = self.base / "o'neil cache/agent-braid"  # a cache can be below any home directory
+        self.launch = self.cache / 'agent-braid/0.1/launch'
+        self.companion = self.cache / 'agent-braid-notify/0.1'
+
+    def claude(self, version='2.1.358 (Claude Code)', marketplaces='[]', plugins=None, notices='', main=''):
+        """A host that copies the two plugins into its cache with the umask of its caller, and leaves what is there."""
+        self.host('claude', version=version, marketplaces=marketplaces)
+        (self.base / 'plugins.json').write_text(plugins if plugins is not None else json.dumps([
+            {'id': 'agent-braid-notify@agent-braid', 'version': '9', 'scope': 'project', 'installPath': '/nonexistent'},
+            {'id': 'agent-braid-notify@agent-braid', 'version': '0.1', 'scope': 'user', 'enabled': True,
+             'installPath': str(self.companion)}]))
+        script = self.base / 'claude'
+        text = script.read_text()
+        self.assertEqual(text.count("echo '[]'; exit ;;\nesac"), 1)
+        launch, companion = shlex.quote(str(self.launch)), shlex.quote(str(self.companion))
+        script.write_text(text.replace("echo '[]'; exit ;;\nesac", f"cat '{self.base}/plugins.json'; exit ;;\nesac") + f"""
+case "$*" in
+  'plugin install agent-braid '*)
+    [ -e {launch} ] || {{
+        mkdir -p "$(dirname {launch})"
+        printf '#!/bin/sh\necho "{{}}"\necho run >>"$PLUGIN_TEST_LOG"\n' >{launch}
+        chmod +x {launch}
+    }}
+    {main or ':'} ;;
+  'plugin install agent-braid-notify@'*)
+    {notices or ':'}
+    [ -e {companion} ] || {{ mkdir -p "$(dirname {companion})"; cp -R '{NOTICES_SOURCE}' {companion}; }} ;;
+esac
+""")
+
+    def run_installer(self, *args, umask=0o022, shell='/bin/sh'):
+        return subprocess.run([shell, str(ROOT / 'install.sh'), *args], env=self.env, capture_output=True, text=True,
+                              stdin=subprocess.DEVNULL, umask=umask)
+
+    def modes(self):
+        return [stat.S_IMODE(path.stat().st_mode) for path in (self.launch.parents[1], self.launch.parent, self.launch)]
+
+    def heard(self):
+        """Whether the installed wrapper, started as the host starts it, finds the main plugin."""
+        data = self.base / 'data'
+        data.mkdir(exist_ok=True)
+        subprocess.run([str(self.companion / 'scripts/notify-hook.sh'), 'H2'], input=b'{}', check=True, capture_output=True,
+                       env={**self.env, 'AGENT_BRAID_HOME': str(data), 'CLAUDE_PLUGIN_ROOT': str(self.companion)})
+        log = data / 'notify/notices.log'
+        missed = log.exists()
+        if missed:
+            self.assertIn('guard-error:runtime-not-found', log.read_text())
+            log.unlink()
+        self.assertEqual(self.calls(), [] if missed else ['run'])
+        return not missed
+
     def calls(self):
         lines = self.log.read_text().splitlines() if self.log.exists() else []
         self.log.unlink(missing_ok=True)
         return lines
 
     def test_only_the_option_installs_the_companion(self):
-        self.host('claude', version='2.1.358 (Claude Code)')
+        self.claude()
         result = self.run_installer('--host', 'claude')
         self.assertEqual((result.returncode, self.calls()), (0, [self.MAIN]))
         self.assertNotIn('notices', result.stdout + result.stderr)
@@ -161,7 +217,7 @@ class InstallTests(InstallerCase):
             self.assertIn('experimental', result.stdout)
 
     def test_a_rerun_updates_both_and_only_with_the_option(self):
-        self.host('claude', version='2.2.0 (Claude Code)', marketplaces='[{"name": "agent-braid"}]')
+        self.claude(version='2.2.0 (Claude Code)', marketplaces='[{"name": "agent-braid"}]')
         update = 'claude plugin update agent-braid@agent-braid --scope user'
         main = [self.MAIN, 'claude plugin marketplace update agent-braid', update]
         self.assertEqual((self.run_installer('--host', 'claude').returncode, self.calls()), (0, main))
@@ -177,7 +233,7 @@ class InstallTests(InstallerCase):
     def test_an_older_host_gets_the_main_plugin_and_the_reason(self):
         for version, code in (('2.1.357', 3), ('2.1.99', 3), ('2.0.400', 3), ('2.1.358', 0), ('2.1.1000', 0), ('3.0.0', 0)):
             with self.subTest(version):
-                self.host('claude', version=f'{version} (Claude Code)')
+                self.claude(version=f'{version} (Claude Code)')
                 result = self.run_installer('--host', 'claude', '--with-notices')
                 if version == '2.1.99' or version == '2.0.400':  # too old for the main plugin
                     self.assertEqual((result.returncode, self.calls()), (2, []))
@@ -187,7 +243,7 @@ class InstallTests(InstallerCase):
                     self.assertEqual((result.returncode, self.calls()), (0, [self.MAIN, self.NOTICES]))
 
     def test_a_directory_marketplace_gets_the_main_plugin_and_the_reason(self):
-        self.host('claude', version='2.1.358 (Claude Code)')
+        self.claude()
         (self.base / 'catalog').mkdir()
         for source in ('/catalog', './catalog', '../catalog', '~/catalog', '.', 'catalog'):
             with self.subTest(source):
@@ -202,11 +258,137 @@ class InstallTests(InstallerCase):
                 self.assertEqual(self.calls()[1:], [self.NOTICES])
 
     def test_a_marketplace_without_the_companion_leaves_the_main_plugin(self):
-        self.host('claude', version='2.1.358 (Claude Code)')
-        script = self.base / 'claude'
-        script.write_text(script.read_text() + 'case "$*" in *agent-braid-notify*) exit 1 ;; esac\n')
+        self.claude(notices='exit 1')
         self.assert_main_only(self.run_installer('--host', 'claude', '--with-notices'), [self.MAIN, self.NOTICES],
                               'Claude Code did not')
+
+    SHELLS = [shell for shell in ('/bin/sh', '/bin/dash') if Path(shell).exists()]
+
+    def test_a_umask_that_lets_the_group_write_does_not_silence_the_companion(self):
+        self.claude()
+        for shell in self.SHELLS:
+            for umask, modes in ((0o002, [0o755] * 3), (0o000, [0o755] * 3), (0o022, [0o755] * 3), (0o077, [0o700] * 3)):
+                with self.subTest(shell=shell, umask=oct(umask)):
+                    result = self.run_installer('--host', 'claude', '--with-notices', umask=umask, shell=shell)
+                    self.assertEqual((result.returncode, result.stderr, self.calls()), (0, '', [self.MAIN, self.NOTICES]))
+                    self.assertIn('Installed for Claude Code: the experimental notices companion', result.stdout)
+                    self.assertEqual(self.modes(), modes)
+                    self.assertTrue(self.heard())
+                    shutil.rmtree(self.cache)
+
+    def test_only_the_claude_code_commands_of_this_route_get_the_other_umask(self):
+        for name in ('codex', 'opencode'):
+            self.host(name)
+            script = self.base / name
+            script.write_text(script.read_text() + f"umask >'{self.base}/{name}.umask'\n")
+        for options, modes in ((['--with-notices'], [0o755] * 3), ([], [0o775] * 3)):
+            self.claude()
+            self.assertEqual(self.run_installer('--host', 'all', *options, umask=0o002).returncode, 0)
+            self.assertEqual(self.modes(), modes)
+            for name in ('codex', 'opencode'):
+                self.assertEqual(int((self.base / f'{name}.umask').read_text(), 8), 0o002)
+            shutil.rmtree(self.cache)
+
+    def assert_silent(self, result, *reasons):
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertNotIn('the experimental notices companion', result.stdout)
+        for reason in ('The notices companion does not work', *reasons):
+            self.assertIn(reason, result.stderr)
+        self.assertIn('claude plugin uninstall agent-braid-notify@agent-braid --scope user', result.stderr)
+        self.calls()
+
+    def test_an_older_cache_that_the_group_can_write_is_reported_and_left_alone(self):
+        for shell in self.SHELLS:
+            with self.subTest(shell):
+                self.claude()
+                self.assertEqual(self.run_installer('--host', 'claude', umask=0o002, shell=shell).returncode, 0)
+                self.claude(marketplaces='[{"name": "agent-braid"}]')
+                before = self.modes()
+                result = self.run_installer('--host', 'claude', '--with-notices', umask=0o002, shell=shell)
+                self.assert_silent(result, 'the group or others can write to the main plugin')
+                self.assertEqual((before, self.modes()), ([0o775] * 3, [0o775] * 3))
+                self.assertFalse(self.heard())
+                command = re.findall(r'^  (chmod .*)$', result.stderr, re.M)
+                self.assertEqual([shlex.split(line) for line in command],
+                                 [['chmod', '-R', 'go-w', str(self.cache / 'agent-braid')]])
+                subprocess.run(['/bin/sh', '-c', command[0]], check=True)
+                result = self.run_installer('--host', 'claude', '--with-notices', umask=0o002, shell=shell)
+                self.assertEqual((result.returncode, result.stderr), (0, ''))
+                self.calls()
+                self.assertTrue(self.heard())
+                shutil.rmtree(self.cache)
+
+    def test_the_installer_and_the_wrapper_agree(self):
+        """Each case changes the cache after a good installation; the wrapper says whether the companion can work."""
+        def other(version, orphaned=False):
+            shutil.copytree(self.launch.parent, self.cache / 'agent-braid' / version)
+            if orphaned:
+                (self.cache / 'agent-braid' / version / '.orphaned_at').write_text('')
+
+        def linked():
+            self.launch.rename(self.base / 'launch')
+            self.launch.symlink_to(self.base / 'launch')
+
+        opened = 'the group or others can write'
+        cases = {
+            'untouched': (lambda: None, None, False),
+            'version directory': (lambda: self.launch.parent.chmod(0o775), opened, True),
+            'plugin directory': (lambda: self.launch.parents[1].chmod(0o757), opened, True),
+            'launch': (lambda: self.launch.chmod(0o775), opened, True),
+            'file that the rule does not name': (lambda: self.companion.chmod(0o775), None, False),
+            'replaced version': (lambda: other('0.0', orphaned=True), None, False),
+            'replaced version, and the new one open': (
+                lambda: (other('0.0', orphaned=True), self.launch.chmod(0o775)), opened, True),
+            'two versions': (lambda: other('0.2'), '2 versions', False),
+            'two versions, all open': (lambda: (other('0.2'), self.launch.parents[1].chmod(0o775)), '2 versions', False),
+            'second version open': (lambda: (other('0.2'), (self.cache / 'agent-braid/0.2').chmod(0o775)), None, False),
+            'no main plugin': (lambda: shutil.rmtree(self.cache / 'agent-braid'), 'no main plugin', False),
+            'link': (linked, 'a link', False),
+            'link in an open directory': (lambda: (linked(), self.launch.parent.chmod(0o775)), 'a link', False),
+        }
+        for name, (change, reason, command) in cases.items():
+            for shell in self.SHELLS:
+                with self.subTest(name, shell=shell):
+                    self.claude()
+                    self.assertEqual(self.run_installer('--host', 'claude', '--with-notices').returncode, 0)
+                    change()
+                    # Nothing but the check is left to do for this host, so it leaves the cache as it is.
+                    self.claude(main='exit 0', notices='exit 0')
+                    if name == 'no main plugin':
+                        script = self.base / 'claude'
+                        script.write_text(script.read_text().replace('plugin install agent-braid ', 'plugin none '))
+                    self.calls()
+                    result = self.run_installer('--host', 'claude', '--with-notices', shell=shell)
+                    self.calls()
+                    self.assertEqual(self.heard(), reason is None)
+                    if reason is None:
+                        self.assertEqual((result.returncode, result.stderr), (0, ''))
+                    else:
+                        self.assert_silent(result, reason)
+                        self.assertEqual('chmod' in result.stderr, command)
+                    shutil.rmtree(self.cache)
+
+    def test_another_owner_is_reported(self):
+        self.claude()
+        self.script('id', 'echo 54321\n')
+        self.assert_silent(self.run_installer('--host', 'claude', '--with-notices'), 'another user')
+
+    def test_an_installation_that_cannot_be_looked_at_is_not_reported_as_installed(self):
+        entry = {'id': 'agent-braid-notify@agent-braid', 'scope': 'user', 'installPath': str(self.companion)}
+        for listed in ('', 'not json', '[]', *(json.dumps([{**entry, **change}]) for change in (
+                {'scope': 'project'}, {'id': 'x@y'}, {'installPath': ''}, {'installPath': 'relative'},
+                {'installPath': str(self.base / 'none/a/b')}))):
+            with self.subTest(listed):
+                self.claude(plugins=listed)
+                result = self.run_installer('--host', 'claude', '--with-notices')
+                self.assert_silent(result, 'claude plugin list --json')
+                self.assertNotIn('chmod', result.stderr)
+
+    def test_the_rule_is_the_text_of_the_wrapper(self):
+        functions = [re.findall(r'^(facts|own|find_launch)\(\) \{\n(.*?)^\}$', path.read_text(), re.M | re.S)
+                     for path in (ROOT / 'install.sh', NOTICES_SOURCE / 'scripts/notify-hook.sh')]
+        self.assertEqual([name for name, _ in functions[1]], ['facts', 'own', 'find_launch'])
+        self.assertEqual(*functions)
 
     def test_the_companion_needs_claude_code_and_is_refused_before_any_change(self):
         self.host('codex')
@@ -216,7 +398,7 @@ class InstallTests(InstallerCase):
             self.assertIn('Claude Code', result.stderr)
 
     def test_other_hosts_are_still_installed_when_the_companion_is_not(self):
-        self.host('claude', version='2.1.357 (Claude Code)')
+        self.claude(version='2.1.357 (Claude Code)')
         self.host('codex')
         self.host('opencode')
         result = self.run_installer('--host', 'all', '--with-notices')
@@ -224,7 +406,7 @@ class InstallTests(InstallerCase):
         self.assertEqual([line.split()[0] for line in self.calls()], ['codex', 'codex', 'claude', 'opencode'])
 
     def test_a_dry_run_changes_nothing(self):
-        self.host('claude', version='2.1.358 (Claude Code)')
+        self.claude()
         result = self.run_installer('--host', 'claude', '--with-notices', '--dry-run')
         self.assertEqual((result.returncode, self.calls()), (0, []))
         self.assertIn('Would run: <claude> <plugin> <install> <agent-braid-notify@agent-braid> <--scope> <user>', result.stdout)

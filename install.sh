@@ -14,6 +14,7 @@ plugin_claude_minimum=2.1.292
 plugin_notices=false
 plugin_notices_minimum=2.1.358
 plugin_notices_refusal=
+plugin_notices_silence=
 plugin_fallback=https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md
 usage() {
     printf '%s\n' 'Usage: sh install.sh [--host codex|claude|opencode|all] [--marketplace URL_OR_PATH] [--ref REF] [--with-notices] [--dry-run]'
@@ -53,6 +54,78 @@ json_rows() {
         { key = substr($0, 2, length($0) - 2) }
         END { if (array && depth == 0) printf "%s", rows }'
 }
+# The next three functions are the rule by which the companion finds the main plugin. They are the text of its
+# scripts/notify-hook.sh, and a test compares the two.
+# shellcheck disable=SC2034  # only the companion reads the size
+
+# facts PATH: its mode, numeric owner and size as `ls` prints them; empty if it does not exist.
+facts() {
+    set -f  # a name can hold a pattern
+    # shellcheck disable=SC2046  # the fields are what is wanted
+    set -- $(ls -ldn "$1")
+    bits=$1 owner=$3 size=$5
+}
+
+# own PATH...: each is no link, belongs to this user and cannot be written by the group or others.
+own() {
+    for path do
+        [ ! -h "$path" ] || return 1
+        facts "$path"
+        case $bits in ?????-??-*) ;; *) return 1 ;; esac
+        [ "$owner" = "$user" ] || return 1
+    done
+}
+
+# find_launch: the one usable `launch` of the main plugin in the marketplace directory of this plugin.
+find_launch() {
+    launch=
+    case $CLAUDE_PLUGIN_ROOT in /*) ;; *) return 1 ;; esac
+    market=$(CDPATH='' cd -P "$CLAUDE_PLUGIN_ROOT/../.." && pwd -P) && user=$(id -u) || return 1
+    for candidate in "$market"/agent-braid/*/launch; do
+        version=${candidate%/launch}
+        [ ! -e "$version/.orphaned_at" ] || continue
+        [ -f "$candidate" ] || continue
+        own "$market/agent-braid" "$version" "$candidate" || continue
+        [ -z "$launch" ] || return 1
+        launch=$candidate
+    done
+    [ -n "$launch" ]
+}
+
+# notices_silence ROOT: why the companion that is installed in ROOT finds no main plugin; empty if it finds one.
+# A second line, if there is one, is the command that lets it.
+notices_silence() (
+    set +eu
+    exec 2>/dev/null
+    CLAUDE_PLUGIN_ROOT=$1
+    market='' user=''
+    if find_launch; then exit 0; fi
+    set +f  # `facts` sets it
+    if [ -z "$market" ]; then
+        echo "'claude plugin list --json' shows no directory of it at user scope that can be read"
+        exit 0
+    fi
+    count=0 foreign=''
+    for candidate in "$market"/agent-braid/*/launch; do
+        version=${candidate%/launch}
+        [ ! -e "$version/.orphaned_at" ] && [ -f "$candidate" ] || continue
+        count=$((count + 1))
+        for name in "$market/agent-braid" "$version" "$candidate"; do
+            facts "$name"
+            [ ! -h "$name" ] && [ "$owner" = "$user" ] || foreign=1
+        done
+    done
+    if [ "$count" = 0 ]; then
+        echo "there is no main plugin in $market"
+    elif [ "$count" != 1 ]; then
+        echo "there are $count versions of the main plugin in $market/agent-braid, and the host has not marked the old one yet; run this installer again later"
+    elif [ -n "$foreign" ]; then
+        echo "the main plugin in $market/agent-braid is a link or belongs to another user"
+    else
+        echo "the group or others can write to the main plugin in $market/agent-braid"
+        printf "chmod -R go-w '%s'\\n" "$(printf '%s\n' "$market/agent-braid" | sed "s/'/'\\\\''/g")"
+    fi
+)
 unsupported() {
     refuse "Unsupported platform: $1. Nothing was installed. The native plugin runs on macOS on Apple silicon (arm64) and on Linux x86_64 with glibc 2.28 or later. On other platforms use the Python fallback install: $plugin_fallback"
 }
@@ -171,6 +244,9 @@ fi
 if [ "$plugin_do_claude" = true ]; then
     # The package is over 100 MiB; Claude Code stops a clone after 120 s unless told otherwise.
     export CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS="${CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS:-600000}"
+    plugin_umask=$(umask)
+    # The host creates its cache with this umask, and the companion refuses a main plugin that others can write.
+    [ "$plugin_notices:$plugin_notices_refusal" != true: ] || umask go-w
     plugin_claude_source=$plugin_marketplace
     [ -z "$plugin_ref" ] || plugin_claude_source="$plugin_marketplace#$plugin_ref"
     # A marketplace that is already there keeps its source and its cached version: install alone would leave
@@ -212,13 +288,19 @@ if [ "$plugin_do_claude" = true ]; then
             run claude plugin install agent-braid-notify@agent-braid --scope user
             [ "$plugin_claude_known" = false ] || run claude plugin update agent-braid-notify@agent-braid --scope user
         ); then
-            [ "$plugin_dry_run" = true ] || printf '%s\n' \
-                'Installed for Claude Code: the experimental notices companion, agent-braid-notify. Its hooks run in every session, also with the main plugin disabled.' \
-                'To remove it: claude plugin uninstall agent-braid-notify@agent-braid --scope user'
+            if [ "$plugin_dry_run" = false ]; then
+                plugin_notices_root=$(claude plugin list --json </dev/null 2>/dev/null | json_rows id scope installPath |
+                    sed -n 's/^"agent-braid-notify@agent-braid" "user" "\(.*\)"$/\1/p')
+                plugin_notices_silence=$(notices_silence "$plugin_notices_root")
+                [ -n "$plugin_notices_silence" ] || printf '%s\n' \
+                    'Installed for Claude Code: the experimental notices companion, agent-braid-notify. Its hooks run in every session, also with the main plugin disabled.' \
+                    'To remove it: claude plugin uninstall agent-braid-notify@agent-braid --scope user'
+            fi
         else
             plugin_notices_refusal='Claude Code did not accept it; see its output above. The release that you selected may not have the companion'
         fi
     fi
+    umask "$plugin_umask"
 fi
 if [ "$plugin_do_opencode" = true ]; then
     # OpenCode installs from a Git source, not a marketplace: map the marketplace to one.
@@ -235,5 +317,16 @@ printf '%s\n' 'Next: open Agent Braid setup in your selected local host, select 
 printf '%s\n' 'No provider session was started. Native managers own plugin updates and removal.'
 if [ -n "$plugin_notices_refusal" ]; then
     printf 'Agent Braid installer: The notices companion was not installed: %s. The main plugin does not depend on it.\n' "$plugin_notices_refusal" >&2
+    exit 3
+fi
+if [ -n "$plugin_notices_silence" ]; then
+    printf 'Agent Braid installer: The notices companion does not work: Claude Code has added it, but it cannot find the main plugin and says nothing, because %s. The main plugin does not depend on it.\n' \
+        "$(printf '%s\n' "$plugin_notices_silence" | sed 1q)" >&2
+    plugin_notices_command=$(printf '%s\n' "$plugin_notices_silence" | sed 1d)
+    if [ -n "$plugin_notices_command" ]; then
+        printf '%s\n' 'This installer changes no permission. To correct it, run this command and then this installer again:' \
+            "  $plugin_notices_command" >&2
+    fi
+    printf '%s\n' 'To remove the companion: claude plugin uninstall agent-braid-notify@agent-braid --scope user' >&2
     exit 3
 fi
