@@ -206,12 +206,13 @@ class CommandTests(Base):
         """A submodule that both sides moved, in a repository that is told to ignore submodules."""
         first, second = self.id('zq-side'), self.id('zq-clean')
         link = lambda commit: git('-C', self.zq, 'update-index', '--add', '--cacheinfo', f'160000,{commit},sub')
+        (self.zq / '.gitmodules').write_text('[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n')
+        git('-C', self.zq, 'add', '.gitmodules')
         for branch, start, commit in (('zq-link', 'zq-behind', first), ('zq-link-a', 'zq-link', second), ('zq-link-b', 'zq-link', second)):
             git('-C', self.zq, 'switch', '-q', '-c', branch, start)
             link(commit)
             git('-C', self.zq, 'commit', '-q', '-m', branch)
         git('-C', self.zq, 'config', 'diff.ignoreSubmodules', 'all')
-        git('-C', self.zq, 'config', 'submodule.sub.ignore', 'all')
         self.assertEqual((self.merge('git merge zq-link-a'), self.lines()), ('{}', [SHARED % 'warn']))
 
     def test_a_list_of_refs_over_the_bound(self):

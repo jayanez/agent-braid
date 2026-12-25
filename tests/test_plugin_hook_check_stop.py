@@ -121,7 +121,7 @@ class ReportTests(Base):
         self.assertEqual(self.check(root), (notices.SHARED, None))
 
     def test_other_files(self):
-        root = self.agents('iii', ('a', ONE), ('b', OWN))
+        root = self.agents('iii', ('a', {**ONE, 'one/place/a': 'x\n'}), ('b', {**OWN, 'one/place/b': 'x\n'}))
         self.seen(root, None)
         self.assertIsNone(self.check(root))
 
@@ -174,9 +174,10 @@ class ReportTests(Base):
         self.assertEqual(self.report(root), (2, {self.pair('a', 'c'), self.pair('b', 'c')}, None, 0, 0))
 
     def test_a_file_where_the_other_branch_has_a_directory(self):
-        root = self.agents('inside', ('a', {'new': 'file\n'}), ('b', {'new/deep/file': 'x\n'}), ('c', {'newer': 'x\n'}))
+        root = self.agents('inside', ('a', {'new': 'file\n'}), ('b', {'new/deep/file': 'x\n'}), ('c', {'newer/file': 'x\n'}),
+                           ('d', {'newer': 'x\n'}))
         self.seen(root, CONFLICT)
-        self.assertEqual(self.report(root), (1, {self.pair('a', 'b')}, None, 0, 0))
+        self.assertEqual(self.report(root), (2, {self.pair('a', 'b'), self.pair('c', 'd')}, None, 0, 0))
 
     def test_a_history_that_git_shows_changed_is_unknown(self):
         """A replace ref, a grafts file and a shallow clone: no pair is examined, so nothing is found and nothing is clean."""
@@ -230,6 +231,8 @@ class ReportTests(Base):
                 checks._fill(checks.NOTICE, **{**good, **bad})
         with self.assertRaisesRegex(Failure, '^internal$'):
             checks._fill(checks.NOTICE + ' {tip}' * 30, **good)
+        with self.assertRaisesRegex(Failure, '^internal$'):
+            checks._fill('commit: {tip}', tip='a' * 13)
 
     def test_a_conflict_and_a_shared_file_in_one_run(self):
         root = self.agents('ix', ('a', ONE), ('b', TWO), ('c', {'mine': text([(0, 'c')])}), ('d', {'mine': text([(25, 'd')])}))
