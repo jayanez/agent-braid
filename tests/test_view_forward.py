@@ -6,6 +6,8 @@ The envelopes are written by hand, as the ones `hook-check` will build; no host 
 plain sockets that keep what they received.
 """
 import contextlib
+import errno
+import fcntl
 import inspect
 import io
 import json
@@ -23,9 +25,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_braid import plugin_notices, view_cli, view_forward
-from agent_braid.view_serve import INBOX_BODY_LIMIT, INGEST_TOKEN_NAME, OWNER_TOKEN_PREFIX
-from tests.view_http_helpers import JSON, http_request, read_cookie
+from agent_braid import cli, plugin_notices, view_cli, view_forward, view_serve
+from agent_braid.view_serve import INBOX_BODY_LIMIT, INGEST_TOKEN_NAME, OWNER_FILE_MARK, OWNER_TOKEN_PREFIX
+from tests.view_http_helpers import JSON, http_request, not_ignored, read_cookie
 
 ROOT = Path(__file__).resolve().parents[1]
 LOOPBACK = "127.0.0.1"
@@ -147,18 +149,38 @@ class ForwardCase(unittest.TestCase):
         self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
         return code
 
-    def credentials(self, *ports, token=TOKEN):
-        """The files a viewer writes at start: the ingest token and one owner file per port."""
+    def credentials(self, *ports, token=TOKEN, locked=True, mark=OWNER_FILE_MARK):
+        """The files a viewer writes at start: the ingest token and one owner file per port, locked while it runs."""
         self.runtime.mkdir(mode=0o700, exist_ok=True)
-        for name, value in ((INGEST_TOKEN_NAME, token), *((f"{OWNER_TOKEN_PREFIX}{port}", OWNER) for port in ports)):
+        for name, value in ((INGEST_TOKEN_NAME, token),
+                            *((f"{OWNER_TOKEN_PREFIX}{port}", OWNER + mark) for port in ports)):
             path = self.runtime / name
             path.write_text(value)
             path.chmod(0o600)
+            if locked and name != INGEST_TOKEN_NAME:
+                descriptor = os.open(path, os.O_RDONLY)
+                self.addCleanup(os.close, descriptor)
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
-    def viewer(self, *options):
+    def owner_files(self):
+        return sorted(int(path.name.removeprefix(OWNER_TOKEN_PREFIX)) for path in self.runtime.glob(f"{OWNER_TOKEN_PREFIX}*"))
+
+    def ingest_token(self):
+        return (self.runtime / INGEST_TOKEN_NAME).read_text()
+
+    def open_link(self, *options):
+        """`agent-braid view open`: `(exit code, standard output, standard error)`."""
+        done = subprocess.run([sys.executable, "-m", "agent_braid", "view", "open", *options], cwd=ROOT,
+                              capture_output=True, text=True, timeout=30)
+        return done.returncode, done.stdout, done.stderr
+
+    def viewer(self, *options, prefix=()):
         """`agent-braid view serve` in its own process: `(process, port, open url)`."""
+        return self.started(self.start_viewer(*options, prefix=prefix))
+
+    def start_viewer(self, *options, prefix=()):
         process = subprocess.Popen(
-            [sys.executable, "-m", "agent_braid", "view", "serve", "--no-discover", *options], cwd=ROOT,
+            [*prefix, sys.executable, "-m", "agent_braid", "view", "serve", "--no-discover", *options], cwd=ROOT,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
         def stop():
@@ -171,6 +193,10 @@ class ForwardCase(unittest.TestCase):
             process.stdout.close()
 
         self.addCleanup(stop)
+        return process
+
+    def started(self, process):
+        """Wait for the start text of a viewer: `(process, port, open url)`."""
         said = []
         for line in process.stdout:
             said.append(line)
@@ -232,7 +258,7 @@ class RunningViewerTests(ForwardCase):
         self.assertEqual(len(self.pending()["rows"]), 1)
 
     def test_a_token_the_viewer_does_not_know_is_refused_and_not_tried_again(self):
-        self.credentials(token="x" * 43)
+        (self.runtime / INGEST_TOKEN_NAME).write_text("x" * 43)
         self.assertEqual(self.forward(turn_end()), "refused")
         self.assertEqual(self.pending()["rows"], [])
 
@@ -287,7 +313,29 @@ class NothingToSendTests(ForwardCase):
         self.credentials()  # the ingest token stays when a viewer stops
         self.assert_silent("no-viewer")
 
-    def test_more_than_one_owner_file_stops(self):
+    def test_an_owner_file_that_no_process_holds_names_no_viewer(self):
+        self.credentials(40001, 40002, locked=False)
+        self.assert_silent("no-viewer")
+
+    def test_a_locked_file_without_the_mark_names_no_viewer(self):
+        for mark in ("", "\n", OWNER_FILE_MARK + "x", OWNER_FILE_MARK.upper()):
+            with self.subTest(mark=mark):
+                self.credentials(40001, mark=mark)
+                self.assert_silent("no-viewer")
+                (self.runtime / f"{OWNER_TOKEN_PREFIX}40001").unlink()
+
+    def test_a_shared_lock_of_another_reader_does_not_look_like_a_viewer(self):
+        self.credentials(40001, locked=False)
+        with open(self.runtime / f"{OWNER_TOKEN_PREFIX}40001") as reader:
+            fcntl.flock(reader, fcntl.LOCK_SH)
+            self.assert_silent("no-viewer")
+
+    def test_a_system_that_cannot_say_who_holds_the_file_names_no_viewer(self):
+        self.credentials(40001)
+        with mock.patch.object(view_serve.fcntl, "flock", side_effect=OSError(errno.ENOLCK, "no locks")):
+            self.assert_silent("no-viewer")
+
+    def test_more_than_one_running_viewer_stops(self):
         self.credentials(40001, 40002)
         self.assert_silent("several-viewers")
 
@@ -430,49 +478,201 @@ class OtherListenerTests(ForwardCase):
         self.assertEqual(opened, [(socket.AF_INET, (LOOPBACK, listener.port))])
 
 
-class StaleOwnerFileTests(ForwardCase):
-    """The open case of T095: a viewer that was killed leaves its owner file, and another process takes its port.
+class EndedViewerTests(ForwardCase):
+    """T090: the owner file counts only while its viewer holds the lock, however that viewer ended."""
 
-    These tests do not say that this is acceptable. They fix what such a process receives today.
-    """
+    ACCEPT = b"HTTP/1.0 204 No Content\r\n\r\n"
 
-    def test_what_a_foreign_listener_on_the_port_of_a_killed_viewer_receives(self):
-        process, port, _ = self.viewer()
-        token = (self.runtime / INGEST_TOKEN_NAME).read_text()
-        owner = (self.runtime / f"{OWNER_TOKEN_PREFIX}{port}").read_text()
-        process.send_signal(signal.SIGKILL)
+    def setUp(self):
+        super().setUp()
+        not_ignored(self, signal.SIGHUP, signal.SIGINT)
+
+    def ended(self, how, *options, prefix=()):
+        process, port, _ = self.viewer(*options, prefix=prefix)
+        process.send_signal(how)
         process.wait(10)
-        self.assertTrue((self.runtime / f"{OWNER_TOKEN_PREFIX}{port}").exists())
-        listener = Listener(self, b"HTTP/1.0 204 No Content\r\n\r\n", port=port)
+        return port
 
-        sent = [question("one", agentId="agent-1"), approval("two"), notification("three"), turn_end("four")]
-        for envelope in sent:
-            self.assertEqual(self.forward(envelope), "sent")  # nothing tells it apart from a viewer
-        self.assertEqual(self.forward(question(text=SENTINEL)), "invalid")
+    def test_a_foreign_listener_on_the_port_of_a_killed_viewer_receives_no_byte(self):
+        port = self.ended(signal.SIGKILL)
+        token = self.ingest_token()
+        self.assertEqual(self.owner_files(), [port])
+        listener = Listener(self, self.ACCEPT, port=port)
+        for envelope in (question("one"), approval("two"), notification("three"), turn_end("four")):
+            self.assertEqual(self.forward(envelope), "no-viewer")
+        for options in ((), ("--port", str(port))):
+            code, out, err = self.open_link(*options)
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("view open: no", err)
 
-        self.assertEqual(len(listener.requests), len(sent))
-        for request, envelope in zip(listener.requests, sent):
-            head, _, body = request.partition(b"\r\n\r\n")
-            line, *headers = head.decode("ascii").split("\r\n")
-            self.assertEqual(line, "POST /hook/pending HTTP/1.0")
-            self.assertEqual(dict(header.split(": ", 1) for header in headers), {
-                "Host": f"{LOOPBACK}:{port}", "Authorization": f"Bearer {token}", "Content-Type": "application/json",
-                "Content-Length": str(len(body))})
-            self.assertEqual(json.loads(body), envelope)  # the identifiers of the host, not yet salted
-            for absent in (owner, SENTINEL, str(self.base)):
-                self.assertNotIn(absent, request.decode("ascii"))
-
-        # The credential outlives the viewer that wrote it: the next one takes it, for ingest and for nothing else.
-        _, following, url = self.viewer()
-        bearer = {**JSON, "Authorization": f"Bearer {token}"}
-        self.assertEqual(http_request(following, "POST", "/hook/pending", bearer, json.dumps(turn_end("forged")))[0], 204)
-        self.assertEqual(http_request(following, "GET", "/pending", bearer)[0], 404)
-        self.assertEqual(http_request(following, "POST", "/v1/open-code", bearer, "")[0], 404)
-        # And with two owner files the sender stops: the new viewer gets nothing until the old file is gone.
-        self.assertEqual(self.forward(turn_end()), "several-viewers")
-        (self.runtime / f"{OWNER_TOKEN_PREFIX}{port}").unlink()
+        # The next viewer takes another port. It removes the file, renews the token and is the one that is found.
+        process, following, url = self.viewer()
+        self.assertEqual(self.owner_files(), [following])
+        self.assertNotEqual(self.ingest_token(), token)
         self.assertEqual(self.forward(turn_end()), "sent")
-        self.assertEqual(len(listener.requests), len(sent))
+        cookie = {"Cookie": read_cookie(following, url)}
+        self.assertEqual(len(json.loads(http_request(following, "GET", "/pending", cookie)[2])["rows"]), 1)
+        self.assertEqual(self.open_link()[0], 0)
+        old = {**JSON, "Authorization": f"Bearer {token}"}
+        self.assertEqual(http_request(following, "POST", "/hook/pending", old, json.dumps(turn_end("forged")))[0], 404)
+        self.assertEqual(listener.requests, [])  # not even a connection
+
+        process.terminate()
+        self.assertIn("Ingest token: new, because an earlier viewer ended without cleaning up", process.stdout.read())
+
+    def test_a_viewer_on_the_same_port_after_a_kill_starts_clean(self):
+        port = self.ended(signal.SIGKILL)
+        token = self.ingest_token()
+        self.viewer("--port", str(port))
+        self.assertEqual(self.owner_files(), [port])
+        self.assertNotEqual(self.ingest_token(), token)
+        self.assertEqual(self.forward(turn_end()), "sent")
+
+    def test_the_signals_that_stop_a_viewer_leave_no_owner_file_and_keep_the_token(self):
+        _, first, _ = self.viewer()
+        token = self.ingest_token()
+        for how in (signal.SIGHUP, signal.SIGTERM, signal.SIGINT):
+            with self.subTest(how=how.name):
+                process, port, _ = self.viewer()
+                self.assertEqual(self.forward(turn_end()), "several-viewers")
+                process.send_signal(how)
+                process.wait(10)
+                self.assertEqual(process.returncode, 0)
+                self.assertEqual(self.owner_files(), [first])
+                self.assertEqual(self.ingest_token(), token)
+                self.assertEqual(self.forward(turn_end()), "sent")
+
+    def test_signals_that_arrive_together_do_not_interrupt_the_cleanup(self):
+        for _ in range(5):  # a closed terminal sends SIGHUP, and its shell often sends one more
+            process, _, _ = self.viewer()
+            for how in (signal.SIGHUP, signal.SIGHUP, signal.SIGTERM, signal.SIGHUP):
+                with contextlib.suppress(ProcessLookupError):
+                    process.send_signal(how)
+            process.wait(10)
+            # One that arrives after the cleanup, when the default action is back, only changes the exit status.
+            self.assertIn(process.returncode, (0, -signal.SIGHUP, -signal.SIGTERM))
+            self.assertEqual(self.owner_files(), [], process.stdout.read())
+
+    def test_a_viewer_under_nohup_ignores_the_closed_terminal(self):
+        process, port, _ = self.viewer(prefix=("/bin/sh", "-c", 'trap "" HUP; exec "$@"', "sh"))
+        process.send_signal(signal.SIGHUP)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            process.wait(0.5)
+        self.assertEqual(self.owner_files(), [port])
+        self.assertEqual(self.forward(turn_end()), "sent")
+
+    def test_viewers_that_start_at_the_same_time_remove_only_what_has_ended(self):
+        for attempt in range(3):
+            with self.subTest(attempt=attempt):
+                dead = {self.ended(signal.SIGKILL) for _ in range(2)}
+                token = self.ingest_token()
+                running = [self.started(process) for process in [self.start_viewer() for _ in range(5)]]
+                self.assertEqual(self.owner_files(), sorted(port for _, port, _ in running))
+                self.assertNotEqual(self.ingest_token(), token)
+                bearer = {**JSON, "Authorization": f"Bearer {self.ingest_token()}"}
+                for _, port, _ in running:  # one of them renewed the token, and all of them know that one
+                    self.assertEqual(http_request(port, "POST", "/hook/pending", bearer, json.dumps(turn_end()))[0], 204)
+                self.assertEqual(self.forward(turn_end()), "several-viewers")
+                for process, _, _ in running[1:]:
+                    process.terminate()
+                    process.wait(10)
+                self.assertEqual(self.forward(turn_end()), "sent")
+                running[0][0].terminate()
+                running[0][0].wait(10)
+                self.assertEqual(self.owner_files(), [])
+                self.assertFalse(dead & set(self.owner_files()))
+
+    def test_a_program_that_the_viewer_started_does_not_keep_the_lock(self):
+        code = ("import subprocess, sys, time\n"
+                "from pathlib import Path\n"
+                "from agent_braid.view_serve import ViewServer\n"
+                "from agent_braid.view_store import LoomStore\n"
+                "server = ViewServer(LoomStore(), Path(sys.argv[1]))\n"
+                "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], close_fds=False,\n"
+                "                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                "print(child.pid, flush=True)\n"
+                "time.sleep(60)\n")
+        process = subprocess.Popen([sys.executable, "-c", code, str(self.runtime)], cwd=ROOT, stdout=subprocess.PIPE, text=True)
+        child = int(process.stdout.readline())
+        try:
+            directory = os.open(self.runtime, os.O_RDONLY)
+            self.addCleanup(os.close, directory)
+            with view_serve.running_viewers(directory) as running:
+                self.assertEqual(len(running), 1)
+            process.kill()
+            process.wait(10)
+            os.kill(child, 0)  # the child outlives its parent
+            with view_serve.running_viewers(directory) as running:
+                self.assertEqual(running, [])
+        finally:
+            process.kill()
+            process.wait(10)
+            process.stdout.close()
+            os.kill(child, signal.SIGKILL)
+
+    def test_the_file_of_an_older_viewer_is_not_used_and_not_removed(self):
+        """It proves neither that its viewer runs nor that it has ended."""
+        listener = Listener(self, self.ACCEPT)
+        self.credentials(listener.port, locked=False, mark="")
+        path = self.runtime / f"{OWNER_TOKEN_PREFIX}{listener.port}"
+        self.assertEqual(self.forward(turn_end()), "no-viewer")
+        code, out, err = self.open_link()
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("older version", err)
+        _, port, _ = self.viewer()
+        self.assertEqual((self.owner_files(), path.read_text()), (sorted([port, listener.port]), OWNER))
+        self.assertEqual(self.ingest_token(), TOKEN)
+        self.assertEqual(self.forward(turn_end()), "sent")  # it does not silence the inbox either
+        self.assertEqual(self.open_link()[0], 0)
+        self.assertEqual(listener.requests, [])
+
+    def test_a_viewer_on_the_port_of_an_older_file_replaces_it(self):
+        """The new viewer has the port, so the older one has ended."""
+        with socket.socket() as probe:
+            probe.bind((LOOPBACK, 0))
+            port = probe.getsockname()[1]
+        self.credentials(port, locked=False, mark="")
+        self.viewer("--port", str(port))
+        self.assertEqual(self.owner_files(), [port])
+        self.assertNotEqual(self.ingest_token(), TOKEN)
+        self.assertEqual(self.forward(turn_end()), "sent")
+
+
+class SecondLookTests(ForwardCase):
+    """The viewer ends, and another process takes its port, between the first look at the lock and the connection."""
+
+    def swap(self, how):
+        """Run `how` once the viewer has ended and a listener has its port, before the connection opens."""
+        process, port, _ = self.viewer()
+        connect, listeners = socket.socket.connect, []
+
+        def late(connection, address):
+            if not listeners:
+                process.kill()
+                process.wait(10)
+                listeners.append(Listener(self, b"HTTP/1.0 200 OK\r\n\r\n", port=port))
+            return connect(connection, address)
+
+        with mock.patch.object(socket.socket, "connect", late):
+            result = how()
+        deadline = time.monotonic() + 5
+        while not listeners[0].requests and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(listeners[0].requests, [b""])  # a connection that ended without a byte
+        return result
+
+    def test_the_sender_leaves_without_a_byte(self):
+        self.assertEqual(self.swap(lambda: self.forward(turn_end())), "no-viewer")
+
+    def test_view_open_leaves_without_a_byte(self):
+        def open_link():
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                return cli.main(["view", "open"]), out.getvalue(), err.getvalue()
+
+        code, out, err = self.swap(open_link)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("ended meanwhile", err)
 
 
 class CredentialTests(ForwardCase):

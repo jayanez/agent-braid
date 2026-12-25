@@ -47,16 +47,23 @@ its own boundary review where it widens a route, an origin or a credential (see
     cookie values are valid at once; the oldest is dropped beyond that. The read cookie
     never mints a code, and the page has no control that does.
   - **Owner token** (amendment 2026-11-05, VIS.1d T067). New at every start and written
-    to `<runtime dir>/view-owner-<port>`, created exclusively with mode 0600. A file left
-    by a viewer that did not stop cleanly is replaced only when it is a regular file
-    owned by the user. The file is removed when the viewer stops. It is sent only by
-    `agent-braid view open` as `Authorization: Bearer <token>` on the loopback port. It
+    to `<runtime dir>/view-owner-<port>`, created exclusively with mode 0600. The viewer
+    holds an exclusive lock on the file for as long as it has the port, and removes the
+    file when it stops, also on `SIGTERM` and `SIGHUP`. A file whose lock is free is stale:
+    nobody uses it, and the next start removes it when it is a safe file of the user that
+    says that its viewer locks it (its second line). A file without that line, from an
+    older version, is not used and not removed, except by the viewer that has bound its
+    port ([owner file](../amendment-inbox-20261224.md#the-owner-file-and-its-lock), 2026-12-25).
+    The token is sent only by
+    `agent-braid view open` as `Authorization: Bearer <token>` on the loopback port, after
+    the connection is open and the lock was seen held again. It
     grants only the open-code route: it cannot read and cannot ingest. It is never
     printed, never put in a URL and never written into host configuration.
   - **Ingest token.** Kept in a file with owner-only permissions in a per-user
     runtime directory. At start an existing file is reused when it is a regular file
     (no symbolic link, one link) owned by the user, mode 0600, holding one well-formed
-    token; otherwise, or with `serve --rotate-token`, a new token is written to a file
+    token; otherwise, with `serve --rotate-token`, or when an earlier viewer ended
+    without cleaning up, a new token is written to a file
     created exclusively and moved into place. The file is kept when the viewer stops,
     so hosts that read it once keep working across restarts (amendment 2026-11-04 in
     the spec). The start text says whether it was reused or is new. It is sent by host exporters as `Authorization: Bearer <token>`. It grants ingest
@@ -98,8 +105,9 @@ no name lookup, no proxy and no redirect. The response is used for the code only
 
 | Situation | Code | What leaves the process |
 |---|---|---|
-| No runtime directory, one that is not private to the user, or no usable `view-owner-<port>` file | `no-viewer` | nothing |
-| More than one `view-owner-<port>` file | `several-viewers` | nothing |
+| No runtime directory, one that is not private to the user, or no safe `view-owner-<port>` file that a running viewer holds locked | `no-viewer` | nothing |
+| More than one such file | `several-viewers` | nothing |
+| The lock is no longer held once the connection is open | `no-viewer` | a connection without a byte |
 | `view-ingest-token` missing or not a safe owner-only file | `no-token` | nothing |
 | Not the closed envelope, a body over 16 KiB, or a `text` field, even an empty one | `invalid` | nothing |
 | Nothing listens on the port | `unreachable` | nothing |
@@ -108,9 +116,8 @@ no name lookup, no proxy and no redirect. The response is used for the code only
 | The other side answers `204` | `sent` | the envelope and the ingest token |
 | Any other error | `internal` | as far as it got |
 
-`sent` does not prove that a viewer received the envelope. See
-[what the minimization does not cover](#data-minimization) for a process that took the port of a viewer that was
-killed.
+A viewer has its port for as long as it holds the lock, so a connection between two looks at a held lock reached that
+viewer. See [what the minimization does not cover](#data-minimization) for the cases in which this does not hold.
 
 ### Refusal statuses
 
@@ -238,9 +245,10 @@ listens on that port receives it; if the viewer is not running and another proce
 holds the port, hosts send their telemetry to that process. Users configure
 exporters only while the viewer runs, and `view env` says so.
 
-The inbox sender narrows this and does not close it. It sends nothing without an owner file, but a viewer that ends
-without cleaning up leaves that file. The process that then listens on the port receives each envelope, with host
-identifiers that are not yet salted, and the ingest token. The
+The inbox sender narrows this and does not close it completely. It sends nothing unless a running viewer holds its
+owner file locked, before and after the connection opens. What is left is a process that takes the port in the instant in
+which the kernel closes a killed viewer, and a container that shares the runtime directory and not the network. Such a
+process would receive an envelope, with host identifiers that are not yet salted, and the ingest token. The
 [inbox amendment](../amendment-inbox-20261224.md#the-stale-owner-file-input-for-t095) lists what that is worth to it.
 T095 decides the case.
 

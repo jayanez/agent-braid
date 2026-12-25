@@ -162,6 +162,14 @@ class LoopbackTests(unittest.TestCase):
         for forbidden in ("environ", "sys.", "logging", "print("):
             self.assertNotIn(forbidden, source)
 
+    def test_no_viewer_module_makes_a_copy_of_its_process(self):
+        """A plain fork would share the lock of the owner file; a program that is started does not (PEP 446)."""
+        for path in VIEW_MODULES:
+            with self.subTest(path.name):
+                source = path.read_text(encoding="utf-8")
+                self.assertFalse({"multiprocessing", "concurrent", "pty"} & imported_modules(source))
+                self.assertNotRegex(source, r"\bfork|set_inheritable|pass_fds")
+
     def test_only_the_hook_command_may_call_the_inbox_sender(self):
         importers = {path.name for path in PACKAGE.glob("*.py")
                      if re.search(r"\bview_forward\b", path.read_text(encoding="utf-8")) and path.name != SENDER_MODULE}
