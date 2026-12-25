@@ -86,6 +86,7 @@ All of this section is **documented** and was **not tried** by this project. Tes
 **Allow only this marketplace, at one version.** The address and the tag must match exactly, so a different tag is refused. Add your
 other marketplaces to the list, because the list blocks everything that it does not name.
 
+<!-- managed: allow -->
 ```json
 {
   "strictKnownMarketplaces": [
@@ -96,6 +97,7 @@ other marketplaces to the list, because the list blocks everything that it does 
 
 **Install it for the users** (optional). Each user still registers their own repositories.
 
+<!-- managed: install -->
 ```json
 {
   "extraKnownMarketplaces": {
@@ -110,9 +112,42 @@ other marketplaces to the list, because the list blocks everything that it does 
 
 **Block it.**
 
+<!-- managed: block -->
 ```json
 {"enabledPlugins": {"agent-braid@agent-braid": false}}
 ```
+
+**Allow its server**, if you already have a list of allowed MCP servers. The path has the version in it.
+
+<!-- managed: server -->
+```json
+{
+  "allowedMcpServers": [
+    {"serverCommand": [
+      "${HOME}/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch", "plugin", "serve",
+      "--plugin-root", "${HOME}/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10"
+    ]}
+  ]
+}
+```
+
+<!-- managed results -->
+| Managed file | Add `<tag>` | Add another tag | Add another marketplace | Install | Server | Plugin installed before | Its server |
+|---|---|---|---|---|---|---|---|
+| no file | yes | yes | yes | yes | yes | yes | yes |
+| allow | yes | no | no | yes | yes | yes | yes |
+| install | yes | yes | yes | yes | yes | yes | yes |
+| block | yes | yes | yes | no | no | no | no |
+| server | yes | yes | yes | yes | yes | yes | yes |
+| `{"strictKnownMarketplaces": [{"source": "github", "repo": "your-org/plugins"}]}` | no | no | no | no | no | no | no |
+| `{"blockedMarketplaces": [{"source": "git", "url": "https://github.com/jayanez/agent-braid.git"}]}` | no | no | yes | no | no | no | no |
+| `{"allowManagedHooksOnly": true}` | yes | yes | yes | yes | yes | yes | yes |
+| `managed-mcp.json` with `{"mcpServers": {}}` | yes | yes | yes | yes | no | yes | no |
+| `{"allowedMcpServers": [{"serverName": "your-server"}]}` | yes | yes | yes | yes | no | yes | no |
+
+<!-- managed messages -->
+- `Marketplace "agent-braid" is not in the allowed marketplace list`
+
 
 | If you already use | Effect on the pilot |
 |---|---|
