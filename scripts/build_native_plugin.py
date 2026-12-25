@@ -78,6 +78,30 @@ NOTICES_NAME = 'agent-braid-notify'
 # Its closed layout, and whether the file is executable.
 NOTICES_FILES = {'.claude-plugin/plugin.json': False, 'README.md': False, 'hooks/hooks.json': False,
                  'scripts/notify-hook.sh': True}
+NOTICES_HANDLER = re.compile(r'notify-hook\.sh (H[1-6])\b')
+# What a companion without H1 and H2 says of itself, where its user sees it (SPEC-094, rule 5 of the seeded measurement).
+INBOX_ONLY_DESCRIPTION = ('Experimental inbox events for Agent Braid; it sends no notice. It needs the agent-braid plugin of the '
+                          'same marketplace and does nothing without it.')
+INBOX_ONLY_README = '''
+**This build has the inbox events only.** The notice at `git merge` and `git rebase` and the end-of-turn report are not
+registered: nothing checks a merge, and the model receives nothing. What this file says about them does not apply to this
+build. The release notes say why.
+'''
+
+
+def keep_inbox_hooks(companion):
+    """Take H1 and H2 out of a copy of the companion, and say so in its description and its README."""
+    path = companion / 'hooks/hooks.json'
+    value = json.loads(path.read_text())
+    for event, groups in value['hooks'].items():
+        value['hooks'][event] = [group for group in groups
+                                 if not any(NOTICES_HANDLER.findall(hook['command'])[0] in ('H1', 'H2') for hook in group['hooks'])]
+    _json(path, value)
+    path = companion / '.claude-plugin/plugin.json'
+    _json(path, {**json.loads(path.read_text()), 'description': INBOX_ONLY_DESCRIPTION})
+    path = companion / 'README.md'
+    title, _, rest = path.read_text().partition('\n')
+    path.write_text(title + '\n' + INBOX_ONLY_README + rest)
 
 
 def opencode_package_json():
@@ -126,7 +150,8 @@ def check_package_names(staging, *, opencode=False, harness=False, notices=False
     ``staging`` is the marketplace root holding ``plugins/agent-braid``. A ``package.json`` is
     checked whenever present (SPEC-068) and required with ``opencode=True``. The harness skill must
     be there with ``harness=True`` and must not be there without it, and the same holds for the
-    notices companion, its marketplace entry and ``notices=True`` (SPEC-094). Every packaged
+    notices companion, its marketplace entry and ``notices=True`` (SPEC-094), or ``notices='inbox'``
+    for one that registers only the inbox events. Every packaged
     skill's frontmatter must pass ``parse_skill_frontmatter`` (SPEC-080 OD-2)."""
     staging = Path(staging)
     plugin = staging / 'plugins' / PLUGIN_NAME
@@ -146,7 +171,7 @@ def check_package_names(staging, *, opencode=False, harness=False, notices=False
         names = [PLUGIN_NAME, NOTICES_NAME] if notices and path.parent.name == '.claude-plugin' else [PLUGIN_NAME]
         require([x.get('name') for x in market.get('plugins', [])] == names, f'{path.name} entry name')
     companion = staging / 'plugins' / NOTICES_NAME
-    require(companion.exists() == notices, 'companion directory')
+    require(companion.exists() == bool(notices), 'companion directory')
     if notices:
         require({name: entry.get('executable') for name, entry in inventory(companion).items()} == NOTICES_FILES,
                 'companion layout')
@@ -154,6 +179,8 @@ def check_package_names(staging, *, opencode=False, harness=False, notices=False
         require((manifest.get('name'), manifest.get('version')) == (NOTICES_NAME, VERSION), 'companion name or version')
         require('experimental' in manifest.get('description', '').lower(), 'companion description')
         require('dependencies' not in manifest, 'companion declares dependencies')
+        handlers = set(NOTICES_HANDLER.findall((companion / 'hooks/hooks.json').read_text()))
+        require(handlers == {'H3', 'H4', 'H5', 'H6'} | (set() if notices == 'inbox' else {'H1', 'H2'}), 'companion hooks')
     for filename in ('mcp.json', '.mcp.json'):
         require(list(load(plugin / filename).get('mcpServers', {})) == [PLUGIN_NAME], f'{filename} server key')
     manifest = plugin / 'package.json'
@@ -539,6 +566,8 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         if include_notices:
             companion = staging / 'plugins' / NOTICES_NAME
             copy_tracked_workflows(NOTICES_SOURCE, companion)
+            if include_notices == 'inbox':
+                keep_inbox_hooks(companion)
             manifest = json.loads((companion / '.claude-plugin/plugin.json').read_text())
             market = json.loads((staging / '.claude-plugin/marketplace.json').read_text())
             market['plugins'].append({'name': NOTICES_NAME, 'source': f'./plugins/{NOTICES_NAME}',
@@ -617,8 +646,9 @@ def main():
                         help='explicit opt-in: add the Claude-only workflow directory; the artifact is engineering-only')
     parser.add_argument('--include-harness', action='store_true',
                         help='explicit opt-in: add the experimental harness skill, which no default build carries')
-    parser.add_argument('--include-notices', action='store_true',
-                        help='explicit opt-in: add the experimental notices companion as a second plugin (Claude Code only)')
+    parser.add_argument('--include-notices', nargs='?', const=True, default=False, choices=('inbox',),
+                        help='explicit opt-in: add the experimental notices companion as a second plugin (Claude Code only); '
+                             'with "inbox" it registers only the inbox events and no notice')
     args = parser.parse_args()
     print(json.dumps(assemble(args.output, args.cache, platforms=args.platform, allow_dirty=args.allow_dirty,
                               include_workflows=args.include_workflows,

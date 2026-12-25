@@ -1052,7 +1052,8 @@ out the parts of the runtime that nothing uses: Tcl/Tk with `tkinter`, IDLE and 
 
 `--include-notices` adds the experimental [notices companion](#notices-companion-experimental-unreleased) as a second
 plugin, `plugins/agent-braid-notify`, with its own inventory and a second entry in the Claude Code catalog. The bytes of
-`plugins/agent-braid` are the same with and without it.
+`plugins/agent-braid` are the same with and without it. `--include-notices inbox` adds the same companion without the notice
+and the end-of-turn report: H1 and H2 are not in its `hooks/hooks.json`, and its description and README say so.
 
 The command prints `treeSha256`, one digest over every path, content hash and executable
 bit of the build. Two builds of one commit with the same interpreter build must print the

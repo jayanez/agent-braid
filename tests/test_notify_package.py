@@ -33,6 +33,7 @@ class BuildTests(unittest.TestCase):
         cls.base = Path(scratch.name)
         cls.without, cls.plain = cls.build('without')
         cls.market, cls.built = cls.build('first/with', include_notices=True)
+        cls.inbox, _ = cls.build('inbox', include_notices='inbox')
         cls.again, cls.rebuilt = cls.build('second/deeper/with', include_notices=True)
 
     @classmethod
@@ -95,6 +96,33 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(files(self.market), files(self.again))
         self.assertNotEqual(self.built['treeSha256'], self.plain['treeSha256'])
 
+    def test_a_build_with_the_inbox_events_only(self):
+        """SPEC-094, rule 5 of the seeded measurement: H1 and H2 are not registered, and the companion says so."""
+        full, inbox = files(self.market), files(self.inbox)
+        changed = {name for name in set(full) | set(inbox) if full.get(name) != inbox.get(name)}
+        prefix = 'plugins/agent-braid-notify/'
+        self.assertEqual(changed, {'.claude-plugin/marketplace.json'} | {prefix + name for name in (
+            '.claude-plugin/plugin.json', 'README.md', 'hooks/hooks.json', 'package-inventory.json')})
+        expected = json.loads((NOTICES_SOURCE / 'hooks/hooks.json').read_text())
+        del expected['hooks']['Stop'][0], expected['hooks']['PreToolUse'][0]  # H1 and H2
+        hooks = inbox[prefix + 'hooks/hooks.json'][0].decode()
+        self.assertEqual(json.loads(hooks), expected)
+        self.assertEqual(sorted(re.findall(r'notify-hook\.sh (H\d)', hooks)), ['H3', 'H4', 'H5', 'H5', 'H6'])
+        entry = json.loads(inbox['.claude-plugin/marketplace.json'][0])['plugins'][1]
+        manifest = json.loads(inbox[prefix + '.claude-plugin/plugin.json'][0])
+        source = json.loads((NOTICES_SOURCE / '.claude-plugin/plugin.json').read_text())
+        self.assertEqual({**manifest, 'description': source['description']}, source)
+        self.assertEqual(entry['description'], manifest['description'])
+        self.assertIn('it sends no notice', manifest['description'])
+        self.assertIn('**This build has the inbox events only.**', inbox[prefix + 'README.md'][0].decode())
+        self.assertEqual(verify_package(self.inbox / 'plugins/agent-braid-notify')['status'], 'verified')
+
+    def test_the_hooks_of_a_build_are_those_that_were_asked_for(self):
+        for market, asked, other in ((self.market, True, 'inbox'), (self.inbox, 'inbox', True)):
+            check_package_names(market, opencode=True, notices=asked)
+            with self.assertRaisesRegex(ValueError, 'companion hooks'):
+                check_package_names(market, opencode=True, notices=other)
+
     def test_a_companion_that_differs_from_its_contract_stops_the_build(self):
         manifest = 'plugins/agent-braid-notify/.claude-plugin/plugin.json'
         market = '.claude-plugin/marketplace.json'
@@ -134,10 +162,11 @@ class BuildTests(unittest.TestCase):
             check_package_names(root, opencode=True)
 
     def test_the_option_of_the_command_line(self):
-        for argv, expected in (([], False), (['--include-notices'], True)):
+        for argv, expected in (([], False), (['--include-notices'], True), (['--include-notices', 'inbox'], 'inbox')):
             with mock.patch.object(build_native_plugin, 'assemble', return_value={}) as built, mock.patch('builtins.print'), \
                     mock.patch('sys.argv', ['build', '--output', 'o', '--cache', 'c', *argv]):
                 build_native_plugin.main()
+            self.assertIs(type(built.call_args.kwargs['include_notices']), type(expected))
             self.assertEqual(built.call_args.kwargs['include_notices'], expected)
 
 
