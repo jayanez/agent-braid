@@ -102,7 +102,9 @@ for turn, line in enumerate(sys.stdin):
             "interactions": [{{"classification": "independent-candidate" if "apart" in text else "conflicting"}}]}}}}}}
         for kind, part in (("assistant", {{"type": "tool_use", "id": str(number), "name": f"mcp__{{server}}__analyze-work", "input": {{}}}}),
                            ("user", {{"type": "tool_result", "tool_use_id": str(number),
-                                     "content": [{{"type": "text", "text": json.dumps(value)}}]}})):
+                                     "content": [{{"type": "text", "text": act.get("instead") or json.dumps(value)}}]}})):
+            if kind == "user" and act.get("unanswered"):
+                continue
             say(type=kind, message={{"content": [part]}})
     if act.get("limited"):
         say(type="assistant", error="rate_limit", message={{"content": [{{"type": "text", "text": "Limit reached"}}]}})
@@ -739,6 +741,18 @@ class SessionTests(Case):
         results = self.run_sessions(calls=7)
         self.assertEqual(results["session-parallel-8"]["result"], "fail")
 
+    def test_a_call_without_the_envelope_of_the_server_is_the_last_session(self):
+        """The host can answer in the place of the server, for example with a refusal. Nobody can tell that from a server that ended,
+        so the check keeps its result, and the sessions of the other checks are not spent on the same answer."""
+        for act in ({"instead": "Permission to use the tool was denied"}, {"instead": '{"error": "x"}'}, {"unanswered": True},
+                    {"instead": "denied", "error": True}):
+            with self.subTest(act):
+                self.setUp()
+                results = self.run_sessions(**act)
+                self.assertEqual([result["result"] for result in results.values()], ["fail", "not-run", "not-run", "not-run"], results)
+                self.assertEqual({"without an envelope" in result["reason"] for result in list(results.values())[1:]}, {True}, results)
+                self.assertEqual((len(self.outcomes()), len(self.starts())), (1, 1))
+
     def test_no_session_starts_when_the_ledger_refuses_it(self):
         results = self.run_sessions(reserve=False)
         self.assertEqual({result["result"] for result in results.values()}, {"not-run"})
@@ -784,7 +798,7 @@ class SessionTests(Case):
         cases = {"mcp-servers": {"mcp_servers": [{"name": "agent-braid", "status": "connected"}, {"name": "x", "status": "connected"}]},
                  "mcp-servers ": {"mcp_servers": [{"name": "agent-braid", "status": "failed"}]}, "mcp-servers  ": {"mcp_servers": []},
                  "tools": {"tools": ["Bash", "mcp__agent-braid__analyze-work", "mcp__agent-braid__plugin-status"]},
-                 "tools ": {"tools": ["mcp__agent-braid__plugin-status"]}, "plugins": {"plugins": []},
+                 "mcp-servers   ": {"mcp_server_errors": [{"name": "x"}]}, "tools ": {"tools": ["mcp__agent-braid__plugin-status"]}, "plugins": {"plugins": []},
                  "model": {"model": "x"}, "host-version": {"claude_code_version": "1.0.0"}}
         for name, init in cases.items():
             with self.subTest(name):
