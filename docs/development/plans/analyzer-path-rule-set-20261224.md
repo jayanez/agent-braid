@@ -470,3 +470,61 @@ not run with this change.
   the inventory fills, oldest first.
 - A request frame whose id is a lone surrogate still gets no reply.
 - None of this was observed in a host session.
+
+## 12. Slots of a full inventory, and the number of Git commands (2026-12-25)
+
+Decided by the model agent of the track under the owner's delegation of 2026-12-24. The review of this change belongs
+to the pull request and is not claimed here. Sections 10 and 11 keep their text as dated.
+
+### 12.1 A full inventory serves calls side by side
+
+The independent review of section 11 found that a connection that had stored about 127 results served one call at a
+time from then on: evidence was given up until one call fitted alone, so the inventory stayed at 127 or 128 of 128 and
+a second simultaneous call had no place. Now one more artifact goes for each call that is really running, in
+`tooling_mcp.ToolingService._admit` and in the `_room` and `_clear` of `plugin_mcp.PluginRouter`. Evidence of runs,
+the newest result of a workspace and the artifact of a call that has not returned still never go, and when too few
+artifacts can go, none goes for the running calls. This replaces, for the number of artifacts only, the row of section
+11.1 that says evidence is given up only for what is stored; the bytes that running calls reserve are still not made
+by evicting, so calls still take turns once more than 8 MiB is stored on the plugin, or 16 MiB on the portable
+server. Undo: restore those three functions from `729bc86a`.
+
+### 12.2 Git commands of one analysis
+
+The adapter ran two commands for each added or edited file of a commit, and one for each of a worktree, in each of two
+observations. Now the number of commands of an observation depends on the bytes of contents and of changed paths, and
+not on the number of files (module text of `agent_braid/git_adapter.py`). Classifications, fingerprints, digests and refusals are those of
+the previous implementation, which `tests/test_git_adapter_batch.py` keeps as the reference of a differential test,
+with these exceptions:
+
+- on macOS a commit with a decomposed Unicode name (one Linux writes as given) was refused, because Git composed the
+  name on the command line and did not find it; it is now read like any other;
+- the total output budget also counts what the shorter commands print about each file, up to about 100 bytes more for
+  a file and an observation, and fewer commands count against the command budget;
+- the list of changed files of a commit now carries modes and object ids, about 95 bytes more for each file, under the
+  same 8 MB limit: by arithmetic, not by a run, a commit source with more than about 60,000 changed files is refused;
+- a caller that passes its own environment without literal pathspecs (replay, the prototype) no longer has a file name
+  read as a pattern;
+- without a budget (the command line), the text about an object Git cannot read names its id, and not its path.
+
+Measured on 2026-12-25 on macOS arm64 with Git 2.54, two sources with N edited files each, moved base and textual
+merge on. Seconds, Git processes and the one-minute load average during the run. The machine was shared and its load
+differed between runs, so the times are not a controlled comparison; the process counts do not depend on it.
+
+| Source | N | Before | After |
+|---|---|---|---|
+| commit | 25 | 4.1 s, 232 processes, load 11 | 0.7 s, 40 processes, load 12 |
+| commit | 100 | 13.7 s, 832, load 11 | 0.8 s, 40, load 12 |
+| commit | 400 | 82.9 s, 3,232, load 16 to 26 | 0.8 s, 40, load 11 |
+| commit | 2,000 | 588.8 s, 16,032, load 53 to 117 | 0.9 s, 40, load 11 |
+| worktree | 25 | 2.7 s, 151, load 11 | 1.0 s, 55, load 12 |
+| worktree | 100 | 7.4 s, 451, load 10 | 1.0 s, 55, load 12 |
+| worktree | 400 | 58.9 s, 1,651, load 26 to 53 | 1.3 s, 55, load 11 |
+| worktree | 2,000 | 190.4 s, 8,051, load 117 to 29 | 2.5 s, 55, load 11 |
+| commit, `analyze-work` over stdio | 400 | 63.8 s, load 65 to 32 | 1.2 s, load 67 |
+| worktree, `analyze-work` over stdio | 400 | 37.0 s, load 23 to 20 | 1.7 s, load 67 |
+| commit, `analyze-work` over stdio | 2,000 | not measured | 1.0 s, load 65 |
+
+Undo: restore `_mode` and `_snapshot` from `729bc86a`.
+
+The analysis identifier was the same before and after in every row that has both, except over stdio, where only the
+status and the size of the reply were compared. Not observed in a host session.
