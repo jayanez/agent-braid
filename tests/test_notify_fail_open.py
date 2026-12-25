@@ -400,6 +400,7 @@ class DiskTests(Case):
             self.assertEqual(sorted(handler for handler, _ in codes), sorted(HANDLERS))
             # Nothing puts TERM one second before KILL then: after a KILL that came first, the watchdog may end without its line.
             self.assertLessEqual({code for _, code in codes}, {'timeout', 'child-failed'})
+            self.assertEqual(self.left(), '')
         (self.bin / 'date').unlink()
         self.expect(None, PATH=str(self.bin))
         (self.bin / 'id').unlink()

@@ -162,7 +162,7 @@ jobs:
           record="$work/qualification.json"
           if [ -n "$RUN_ID" ]; then
             digest="$CANDIDATE_SHA256"
-            options=(--candidate-run "$RUN_ID" --candidate-variant "$VARIANT")
+            options=(--candidate-run "$RUN_ID")
           else
             digest="$(sed -n 's/^  "treeSha256": "\([0-9a-f]\{64\}\)",$/\1/p' "$work/build.txt")"
             options=()
@@ -179,18 +179,19 @@ jobs:
             --baseline "$work/baseline" --baseline-version "$BASELINE_VERSION" --baseline-sha256 "$BASELINE_SHA256" \
             --work "$work/qualification" --output "$record" || status=$?
           test -s "$record"
-          jq -r '"qualification of \(.parameters.buildSha256) on \(.parameters.platform), candidate: \(.parameters.buildOrigin.candidate): \(.status), \(.counts)",
+          jq -r '"qualification of \(.parameters.buildSha256) on \(.parameters.platform), notices \(.parameters.variant), candidate: \(.parameters.buildOrigin.candidate): \(.status), \(.counts)",
                  (.checks[] | select(.result != "pass") | "- \(.id): \(.result), \(.reason)")' "$record" | tee -a "$GITHUB_STEP_SUMMARY"
           # 3 is "nothing failed, something was not run". That is right only for the checks that need a host, and for the
           # comparison with a second build where there is none.
           test "$status" = 3
+          jq -e --arg variant "$VARIANT" '.parameters.variant == $variant' "$record"
           jq -e --argjson second "$second" '.failed == [] and all(.checks[]; .result == "pass" or (.result == "not-run" and (.needs != "build" or (.id == "build-identical" and ($second | not)))))' "$record"
 
       - name: Upload the record
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: agent-braid-qualification-${{ matrix.platform }}
+          name: agent-braid-qualification-${{ matrix.platform }}-${{ inputs.variant }}
           path: ${{ runner.temp }}/plugin/qualification.json
           if-no-files-found: error
           retention-days: 90
