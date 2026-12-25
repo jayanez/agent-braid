@@ -427,6 +427,8 @@ class Sessions(Lab):
         self.refused("results-changed", go)
         results.write_bytes(lines[0] + lines[1].replace(b'"detected":false', b'"detected":true') + b"".join(lines[2:]))
         self.refused("results-changed", go)
+        results.write_bytes(b"".join(lines)[:-9])  # a line that a loss of power has cut
+        self.refused("results-changed", go)
         results.write_bytes(b"".join(lines))
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["byPurpose"]["notice-test"], 4)  # none of them started
 
@@ -1049,8 +1051,16 @@ class CommandLine(Lab):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             module.parse_args(["latency", "--work", "w", "--main", "m", "--companion", "c", "--runs", "5"])
 
+    def test_one_command_at_a_time(self) -> None:
+        module.fresh(self.work.rename(self.top / "unused").with_name("work"))
+        with module.alone(self.work):
+            for action in self.ACTIONS:
+                self.assertEqual(self.call(action, self.work)["refused"], "work-directory-busy", action)
+        self.assertEqual(self.call("remove", self.work, 0), {"removed": "work"})
+
     def test_a_refusal_is_one_json_line_and_exit_64(self) -> None:
         module.fresh(self.work.rename(self.top / "unused").with_name("work"))
+        self.assertEqual([self.call(action, self.work)["refused"] for action in ("plan", "run", "summary")], ["preflight", "no-plan", "no-plan"])
         (self.work / "plan.json").write_text("{}")
         self.assertEqual(self.call("run", self.work)["refused"], "plan-changed")
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)

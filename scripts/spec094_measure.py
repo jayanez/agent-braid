@@ -20,9 +20,10 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
-from contextlib import suppress
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+import fcntl
 import hashlib
 import json
 import math
@@ -159,6 +160,20 @@ def fresh(path: Path) -> Path:
     path.mkdir(mode=0o700)
     (path / MARK).write_bytes(_mark(path))
     return path
+
+
+@contextmanager
+def alone(work: Path) -> Iterator[None]:
+    """One command at a time in a work directory. The system lets go of the lock when the process ends, however it ends."""
+    held = os.open(work, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            refuse("work-directory-busy", "another command of the launcher is at work in it")
+        yield
+    finally:
+        os.close(held)
 
 
 # ----------------------------------------------------------------------------
@@ -486,7 +501,7 @@ def sealed(plan: Mapping[str, Any]) -> str:
 def make_plan(protocol: Path, main: Path, companion: Path, route: HostRoute, ledger: Ledger) -> dict:
     work = route.work
     preflight = work / "preflight.json"
-    receipt = json.loads(preflight.read_text(encoding="utf-8"))
+    receipt = json.loads(preflight.read_text(encoding="utf-8")) if preflight.exists() else {"host": {}}
     bound = {"protocolSha256": registered(protocol), "launcherSha256": launcher(), "host": receipt["host"] | route.files(),
              "plugins": {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}}
     confirmed = {"ok": True, "route": REGISTERED["route"], **bound}
@@ -502,6 +517,8 @@ def make_plan(protocol: Path, main: Path, companion: Path, route: HostRoute, led
 
 
 def load_plan(path: Path, protocol: Path) -> dict:
+    if not path.exists():
+        refuse("no-plan")
     plan = json.loads(path.read_text(encoding="utf-8"))
     if plan.get("planSha256") != sealed(plan) or plan.get("registered") != REGISTERED:
         refuse("plan-changed")
@@ -522,7 +539,10 @@ def read_results(path: Path, plan: Mapping[str, Any]) -> list[dict]:
         return []
     rows, previous = [], ZERO
     for line in path.read_bytes().splitlines():
-        row = json.loads(line)
+        try:
+            row = json.loads(line)
+        except ValueError:  # cut by a loss of power, or edited
+            row = {}
         if row.get("previous") != previous or row.get("plan") != plan["planSha256"]:
             refuse("results-changed")
         rows.append(row)
@@ -644,9 +664,9 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
         before = {number: signal.signal(number, told) for number in (signal.SIGTERM, signal.SIGHUP)}
         try:
             timer.start()
-            with suppress(BrokenPipeError):  # the host did not read its prompt; its stream says what it did
-                process.stdin.write(prompt.encode())
-                process.stdin.close()
+            for send_prompt in (lambda: process.stdin.write(prompt.encode()), process.stdin.close):
+                with suppress(BrokenPipeError):  # the host did not read its prompt; its stream says what it did
+                    send_prompt()
             for index, line in enumerate(process.stdout):
                 copy.write(line)
                 try:
@@ -1111,6 +1131,11 @@ def execute(args: argparse.Namespace) -> Any:
         fresh(work)
     if not made_here(work) or work.stat().st_mode & 0o077:
         refuse("work-directory", "not a directory with the mode 0700 that `latency` made here for this measurement")
+    with alone(work):
+        return execute_in(work, args)
+
+
+def execute_in(work: Path, args: argparse.Namespace) -> Any:
     if args.action == "remove":
         shutil.rmtree(work)
         return {"removed": work.name}
