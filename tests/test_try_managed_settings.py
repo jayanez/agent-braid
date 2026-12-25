@@ -120,6 +120,14 @@ class Guide(unittest.TestCase):
                 self.assertIn(old, GUIDE)
                 module.read_guide(GUIDE.replace(old, new, 1))
 
+    def test_a_guide_that_lost_a_row_is_an_error(self):
+        rows = module.after(GUIDE, "<!-- managed results -->\n", "\n\n").splitlines(True)[2:]
+        for number, row in enumerate(rows):
+            with self.subTest(row=row[:60]), self.assertRaises(ValueError):
+                module.read_guide(GUIDE.replace(row, "", 1))
+            with self.subTest(twice=row[:60]), self.assertRaises(ValueError):
+                module.read_guide(GUIDE.replace(row, rows[number - 1], 1))
+
     def test_a_guide_with_nothing_to_compare_is_an_error(self):
         section = module.after(GUIDE, "\n## Managed settings\n", "\n## ")
         rows = module.after(section, "<!-- managed results -->\n", "\n\n").splitlines(True)
@@ -207,6 +215,14 @@ class Observation(unittest.TestCase):
         self.assertTrue(self.trial.turned_off().startswith("accepted"))
         (self.trial.home / "after").unlink()
         self.assertEqual(self.trial.turned_off(), "failed with exit 1")
+
+    def test_an_installation_that_the_list_does_not_show_is_a_difference(self):
+        answers = {"fresh": None, "asked": "yes", "server": "no", "turned_off": "yes"}
+        for listed, expected in (("no", "install yes, listed no"), ("yes", "yes")):
+            with contextlib.ExitStack() as stack:
+                for name, answer in {**answers, "plugin": listed}.items():
+                    stack.enter_context(mock.patch.object(self.trial, name, return_value=answer))
+                self.assertEqual(self.trial.observe()["Install"], expected)
 
     def test_the_facts_outside_the_table(self):
         marketplaces = json.dumps([{"name": "agent-braid", "ref": module.COMMIT}])

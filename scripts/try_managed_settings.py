@@ -6,8 +6,8 @@
 
 It runs only on a GitHub-hosted Linux runner, because it writes the managed settings of the whole machine. The examples, the
 expected results and the quoted messages all come from the guide. It starts no session and needs no login, so what only a
-session shows is listed as not observed. Exit status: 0 the guide is right, 1 it differs, 2 the trial could not run. There is
-a record in every case.
+session shows is listed as not observed. Exit status: 0 the guide is right, 1 it differs, 2 the trial could not run. A command
+that fails for another reason during an example, such as the network, counts as a difference. There is a record in every case.
 """
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ PLUGIN = "agent-braid@agent-braid"
 COLUMNS = ("Add `<tag>`", "Add another tag", "Add another marketplace", "Install", "Its server",
            "Before: loads", "Before: its server", "Before: user turns it off")
 WORDS = ("yes", "no")
+ROWS = 11  # of the table. Change it with the table, so that a row cannot get lost
 # What the guide says outside the table, in its own words. Each one has a check in `Trial.fact`.
 FACTS = {
     "install by name": "Until then `claude plugin install agent-braid@agent-braid` fails, because the marketplace is declared and not yet added.",
@@ -86,6 +87,9 @@ def read_guide(text: str) -> tuple[list[dict], dict[str, str]]:
     rows = table[2:]
     if not rows:
         raise ValueError("the table of results has no row")
+    names = {row[0] for row in rows}
+    if "no file" not in names or not len(names) == len(rows) == ROWS:
+        raise ValueError(f"the table of results does not have {ROWS} different rows with 'no file' among them")
     examples = []
     for name, *cells in rows:
         if len(cells) != len(COLUMNS) or not set(cells) <= set(WORDS):
