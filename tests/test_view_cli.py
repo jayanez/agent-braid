@@ -220,6 +220,26 @@ class ServeTests(ServeCase):
         self.assertEqual(self.request(server, "POST", "/v1/logs",
                                       {**JSON_HEADERS, "Authorization": f"Bearer {self.token(server)}"}, "{}")[0], 404)
 
+    def test_the_inbox_is_wired_to_both_hook_routes_and_keeps_text_only_with_the_option(self):
+        question = {"v": 1, "handler": "H4", "event": "PreToolUse", "sessionId": "s1", "branch": "feature/a",
+                    "toolName": "AskUserQuestion", "toolUseId": "call-1", "text": "SENTINEL-question"}
+        answered = {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "AskUserQuestion",
+                    "tool_use_id": "call-1"}
+        for options, kept in (((), False), (("--inbox-text",), True)):
+            with self.subTest(options=options):
+                server, result, thread = self.serve("--no-discover", *options)
+                cookie = self.cookie(server)
+                headers = {**JSON_HEADERS, "Authorization": f"Bearer {self.token(server)}"}
+                self.assertEqual(self.request(server, "POST", "/hook/pending", headers, json.dumps(question))[0], 204)
+                document = json.loads(self.request(server, "GET", "/pending", cookie)[2])
+                self.assertEqual([row.get("text") for row in document["rows"]], ["SENTINEL-question" if kept else None])
+                self.assertEqual(self.request(server, "POST", "/hook/claude", headers, json.dumps(answered))[0], 200)
+                self.assertEqual(json.loads(self.request(server, "GET", "/pending", cookie)[2])["rows"], [])
+                server.shutdown()
+                thread.join(10)
+                self.assertEqual("Inbox question text: on" in result["stdout"], kept)
+                self.assertNotIn("SENTINEL", result["stdout"] + result["stderr"])
+
     def test_watch_feeds_artifacts_into_the_store(self):
         watched = self.base / "artifacts"
         watched.mkdir()

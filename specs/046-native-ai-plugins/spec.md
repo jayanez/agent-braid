@@ -118,6 +118,26 @@ Offer a POSIX curl entrypoint that uses native user-scoped plugin managers, requ
 
 Verification: [procedure_013](validation-plan.md); T013.
 
+### REQ-014 — One-step registration
+
+Added on 2026-12-24. An additional route for one repository; the preview, digest and wizard of REQ-005 and SC-005 are unchanged.
+
+Register the current repository and its existing worktrees with one command that shows exactly what it registers and asks once. Keep authority, consents and the registry format; refuse surprising roots and unsupported platforms with a reason.
+
+**SC-014:** Given A supported platform, a Git repository with linked worktrees, and a registry that is absent or holds other workspaces, consents or an execution-enabled workspace, when the user runs plugin register, reads the list and answers its one question, or uses the explicit non-interactive option, then the main checkout and its existing worktrees are registered in one transaction for analysis only; consents, grants, execution settings and every other row are unchanged; the registry has no new key and the published 0.1.0-alpha.9 reader loads it; repeating the command writes nothing; any answer but yes writes nothing; the home directory or one above it, the file-system root, temporary directories and a repository inside another one are refused with a reason; an unsupported platform is named before anything is written.
+
+Verification: [procedure_014](validation-plan.md); T022.
+
+### REQ-015 — Deletion of local data
+
+Added on 2026-12-24. REQ-008 still holds: removing a workspace or the plugin keeps the data.
+
+List and, after one confirmation, delete every directory that Agent Braid keeps for the user, and nothing else.
+
+**SC-015:** Given A user with registry, results, telemetry, viewer and companion data, and possibly laboratory stores, grants, links or foreign files beside them, when the user runs plugin delete-data, as a dry run or with one confirmation, then every product directory that is deleted and everything found that is kept is listed first; only the listed files are deleted; a symbolic link, another owner or an unknown name is listed as a blocker with everything else, also in the dry run, and a real deletion then refuses before the first file goes, as it does for a store in use or a change after the list; a Finder file (.DS_Store) of the same user goes or stays with its directory; laboratory stores go only when named; grants, companion settings, repositories and host files stay; the commands that remove the plugin are printed.
+
+Verification: [procedure_015](validation-plan.md); T023.
+
 ## Scientific boundaries and compatibility
 
 Engineering only. No new effect domain, grant issuance, provider launch, scientific claim, registered 108-slot amendment, historical acceptance or milestone closure. Official approval and public release remain separate founder/provider decisions.

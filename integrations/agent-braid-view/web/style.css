@@ -179,6 +179,27 @@ button:disabled { opacity: 0.45; cursor: default; }
 .kpi.k-risk .v { color: var(--predict); }
 .kpi.k-hit .v { color: var(--observed); }
 
+/* ---- pending-attention inbox: compact while it has no row, hidden while the server has no inbox ---- */
+.inbox { margin: 0 var(--gutter) 16px; }
+.inbox-body { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--s-3) var(--s-5); max-height: min(44vh, 340px); overflow: auto; padding: 0 18px 14px; border-radius: 0 0 var(--r-panel) var(--r-panel); }
+.inbox-body:focus-visible { outline-offset: -2px; }
+.inbox-rows { margin: 0; padding: 0; list-style: none; align-self: start; }
+.inbox-row { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.inbox-row:first-child { border-top: 0; padding-top: 2px; }
+.inbox-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); }
+.inbox-facts strong { font-weight: 600; }
+.inbox-row[data-state="unconfirmed"] strong { color: var(--muted); }
+.inbox-tool, .inbox-time { color: var(--muted); font-size: var(--t-label); }
+.inbox-mark { white-space: normal; }
+.inbox-text { margin: 4px 0 0; max-width: 72ch; }
+.inbox-where { margin: 2px 0 0; color: var(--muted); font-size: var(--t-label); }
+.inbox-limits { color: var(--muted); font-size: var(--t-meta); }
+.inbox-limits h3 { margin-top: 2px; }
+.inbox-limits ul { margin: 0; padding-left: var(--s-4); display: grid; gap: 4px; }
+.inbox-empty { margin: 0; padding: 0 18px 8px; max-width: 90ch; }
+.inbox[data-empty="true"] .inbox-body { grid-template-columns: minmax(0, 1fr); max-height: 104px; }
+.inbox[data-empty="true"] .inbox-limits ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 4px var(--s-5); }
+
 /* ---- toolbar: filters and kinds ---- */
 .notice { margin: 0 var(--gutter) var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--warn-line); border-radius: var(--r-md); background: var(--warn-bg); color: var(--warn-text); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: 0 var(--gutter) 16px; }
@@ -575,6 +596,7 @@ tbody tr.current td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
   .kind-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   .menu { position: static; }
   .dash { gap: 12px; }
+  .inbox-body { grid-template-columns: minmax(0, 1fr); }
 
   .timeline-box { max-height: none; }
   body:has(.detail.open) { padding-bottom: 50vh; }

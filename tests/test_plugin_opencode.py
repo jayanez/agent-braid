@@ -264,7 +264,7 @@ class OpenCodeDoctorCliTests(unittest.TestCase):
             status = PluginRouter(self.state, None).status()
         report = json.loads(result.stdout)
         self.assertEqual({key: report[key] for key in status}, status)
-        self.assertEqual(set(report) - set(status), {'verdict', 'problems', 'gitVersion', 'notChecked'})
+        self.assertEqual(set(report) - set(status), {'verdict', 'problems', 'gitVersion', 'notChecked', 'statusHelp'})
 
     def test_with_host_the_report_extends_the_existing_fields(self):
         skill(self.project / '.opencode' / 'skills', 'analyze')

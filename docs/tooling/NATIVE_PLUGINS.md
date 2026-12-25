@@ -17,7 +17,10 @@ page is reference:
 |---|---|
 | Which version is published, its tag and rollback target | [Published experimental marketplace](#published-experimental-marketplace) |
 | Install, update and per-host notes | [Install for your user](#install-for-your-user), [OpenCode](#opencode-from-010-alpha7) |
+| Register one repository and its worktrees in one step | [One step for one repository](#one-step-for-one-repository) |
 | Register repositories, previews and digests, registry changes | [Setup and repository suggestions](#setup-and-repository-suggestions) |
+| What `plugin-status` and `doctor` report, and the two statuses that stop every call | [Reading the status](#reading-the-status) |
+| Delete all local data | [Delete all local data](#delete-all-local-data) |
 | Unreleased Claude-only gate workflow | [Optional Claude-only gate workflow](#optional-claude-only-gate-workflow-unreleased) |
 | Telemetry consent and per-version update/rollback notes (alpha.3 to alpha.8) | [Local telemetry consent](#local-telemetry-consent), [Version update and rollback notes](#version-update-and-rollback-notes) |
 | `analyze-work` request kinds and the alpha.8 release notes | [`analyze-work` request kinds](#analyze-work-request-kinds-spec-069) |
@@ -242,6 +245,43 @@ exceptions such as asking before reading `.env` files and some deny rules; rule 
 target `agent-braid_*`. Whether OpenCode prompts when a model calls these tools was
 not observed (it needs a model turn).
 
+## One step for one repository
+
+Unreleased: this command is in the source and not in `0.1.0-alpha.9`. Run it in a terminal, inside the repository:
+
+```sh
+"/installed/plugin/launch" plugin register
+```
+
+It shows the repository, the worktrees that it would add, what it leaves out and why, and the registry file. Then it asks
+one question. Only `y` or `yes` registers; no answer changes nothing.
+
+| Option | Effect |
+|---|---|
+| `--repository PATH` | any directory of another repository, instead of the current one |
+| `--dry-run` | show the list, ask nothing and write nothing |
+| `--yes` | show the list and register without the question |
+| `--home PATH` | the registry to use, as for the other commands |
+
+- **What is registered.** The main checkout is the workspace, also when you run the command in one of its worktrees. Its
+  existing worktrees are added to the workspace, up to 64. Worktrees that you create later need the command again; then it
+  adds only the new ones. When there is nothing to add it asks nothing and writes nothing.
+- **What does not change.** The registration is for analysis only. It gives no execution authority, changes no consent and
+  no other repository, and removes nothing. A repository with execution enabled gains no worktree in this way.
+- **What it refuses, with the reason.** The root of the file system, your home directory or one above it, a temporary
+  directory, a repository inside another one (a submodule, for example), the private Agent Braid directory, and a registry
+  that needs a repair or a migration first. A single worktree in such a place is left out and listed. If
+  you do want one of them, `plugin setup` below still registers it after a preview. If Git does not answer in time, the
+  command says so; run it again.
+- **Unsupported platforms.** The command stops before it writes anything and names the platform. The native plugin runs on
+  macOS arm64 and on Linux x86_64 with glibc 2.28 or later; elsewhere use the [Python installation](INSTALL.md).
+- **Output.** The list and the question go to standard error. Standard output has one JSON object with `status`
+  (`registered`, `already-registered`, `preview` or `cancelled`), `added`, `skipped` and `reconnectRequired`. The exit
+  status is 0, 1 when you answer no, and 2 for a refusal.
+
+The registry keeps its format, so `0.1.0-alpha.9` reads the result. Then reconnect the MCP server in the sessions that are
+already open (in Claude Code, `/mcp`).
+
 ## Setup and repository suggestions
 
 Open Agent Braid onboarding in Codex (select the Agent Braid `setup` skill), or invoke `/agent-braid:setup` in Claude
@@ -279,8 +319,8 @@ launcher path for the following commands (shell quotes are required for spaces):
 ```
 
 After a registry change, reconnect MCP using the host's native reconnect/restart
-operation. Each connection keeps immutable workspace bindings and refuses stale
-configuration. Every delegated call identifies `workspaceId`; callers cannot
+operation. Each connection keeps immutable workspace bindings and refuses calls to a
+workspace whose configuration changed. Every delegated call identifies `workspaceId`; callers cannot
 supply arbitrary source or result roots. Resource URIs are workspace-scoped.
 The legacy stdio MCP endpoint retains its existing contract.
 
@@ -289,12 +329,14 @@ The legacy stdio MCP endpoint retains its existing contract.
 A `plugin setup --apply` (or `plugin workspaces --remove`) from any session or
 from the CLI changes the shared registry, so it can invalidate connections that
 are already running in other sessions. A connection compares the *effective
-configuration* (telemetry consent and the normalized workspace rows) with the
+configuration* (the consents and the normalized workspace rows) with the
 one it snapshotted at start. An idempotent re-apply, a reordering or a raw
 byte-level rewrite is not a change; an added, removed or changed workspace,
-grant or consent is.
+grant or consent is. After `0.1.0-alpha.9` (unreleased), each call is judged on its own workspace and the
+consents: a change to another workspace no longer refuses it, although `plugin-status` still reports
+`reconnectRequired: true`, because it compares the whole configuration.
 
-When a connection is stale:
+When a connection is stale for a call:
 
 1. Delegated tools and resource reads refuse with the code `reconnect-required`
    and a summary that names the reconnect step. They never act on the old or
@@ -361,6 +403,33 @@ treats each row on its own so one stale entry never disables the plugin:
   while other workspaces keep serving. Repair it with
   `plugin workspaces --remove WORKSPACE_ID` (preview, then apply the exact
   digest), which unregisters it and preserves results.
+
+### Reading the status
+
+The fields in this section are unreleased, except where `0.1.0-alpha.9` is named. `plugin-status` is an MCP tool, so it
+describes the connection of that session. `plugin doctor` runs in a terminal, reads the registry at that moment and cannot
+see open sessions.
+
+Two values of `status` mean that every call of the session stops. `doctor` explains both in `statusHelp`:
+
+| `status` | Meaning | What to do |
+|---|---|---|
+| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version. No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
+| `reconnect-required` | The session is older than the registry: either the registry could not be used when the session connected and is repaired now (`status` of plugin-status), or the workspace or a consent changed after that (code of a refused call). | Reconnect the Agent Braid MCP server in that session (in Claude Code, `/mcp`) or start a new one. |
+
+As the code of a refused call, `reconnect-required` stops only the calls to that workspace, as in the section above; the
+`status` can then still be `configured`.
+
+| Field of `plugin-status` | Content |
+|---|---|
+| `registryProblem` | `null`, or `code`, `reason` and `repair` (what to do, in words) for an unusable registry |
+| `evidenceInventory` | what this connection keeps in memory: `count` and `sizeBytes`, with their limits `maxCount` (128) and `maxSizeBytes` (32 MiB). A full inventory refuses new calls with `inventory-full`; reconnect to empty it |
+| `systemOne.promotion` | the owner decisions for System One advice. It is `null` when the registry cannot be used, because nothing is read then |
+| `reconnectRequired`, `baselineDigest`, `currentDigest` | whether the whole configuration changed since the connection started (also in `0.1.0-alpha.9`) |
+
+**Parallel calls.** Up to two `analyze-work` calls run at once in a connection, and any other tool runs alone. The rest
+wait in order for up to 30 seconds. After that a call answers `refused` with the code `admission-busy`: nothing ran, and the
+same call can be sent again. `plugin-status`, `workspaces` and resource reads do not wait.
 
 ## Optional Claude-only gate workflow (unreleased)
 
@@ -854,6 +923,52 @@ plugin removes its installed files; shared Agent Braid configuration and results
 remain for reinstall/migration. Inspect `codex plugin --help`,
 `claude plugin --help` and `opencode plugin --help` for commands supported by your
 exact host version. OpenCode's own cache behavior is described in the OpenCode section above.
+
+### Delete all local data
+
+Unreleased: this command is in the source and not in `0.1.0-alpha.9`. For that version, use the manual steps of the
+[data note](DATA_AND_LICENSE_NOTE.md#5-how-to-delete-everything-today). Close every session that uses Agent Braid, and run
+it **before** you uninstall the plugin, because the command is part of the plugin:
+
+```sh
+"/installed/plugin/launch" plugin delete-data --dry-run   # only the list
+"/installed/plugin/launch" plugin delete-data             # the list, one question, then the deletion
+```
+
+`--yes` deletes without the question. The deletion cannot be undone. The list always has everything: what goes, what stays
+and what blocks the deletion.
+
+| Data | Deleted |
+|---|---|
+| Registry with its backup copy: repositories, worktrees, consents, execution settings; and the owner decisions on System One (`system-one-promotion.json`) | yes |
+| Results: analysis reports and execution runs of every repository | yes |
+| Local telemetry and the tokens of the activity viewer | yes |
+| The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
+| The settings of the companion, in the same directory | no: without them, a companion that you turned off would be on again |
+| Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
+| Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |
+| `.DS_Store` files that macOS Finder left in these directories | with their directory: listed, and deleted or kept as it is |
+| Your repositories, files that you exported, receipts of an old Python installation | no |
+| The plugin, and the caches, logs and transcripts of the host | no: the host owns them |
+
+- **It deletes only what it listed.** A symbolic link, a file of another user, a path that cannot be read or a name that
+  Agent Braid does not write in one of these directories blocks the whole deletion. The status is then `blocked`, and the
+  list and `blockers` have every such path with its reason. The dry run ends with exit status 0; without `--dry-run` the
+  command asks nothing, deletes nothing and ends with 2. Look at each path, move or remove it, and run the command again.
+  Inside one analysis or run directory of the results, every regular file counts as a result.
+- **It refuses while Agent Braid is writing,** or when the data changed after the list was shown.
+- **If a file cannot be removed,** the answer is `incomplete` with the paths in `remaining` and exit status 1. The registry
+  goes first, so no consent stays configured. Run the command again after you solve the cause.
+
+Then remove the plugin with the host's own commands. The output has them in `removePlugin`:
+
+```sh
+claude plugin uninstall agent-braid@agent-braid --scope user && claude plugin marketplace remove agent-braid
+codex plugin remove agent-braid@agent-braid
+opencode plugin remove '<the exact source in its configuration>'
+```
+
+### Legacy Python installation
 
 For a legacy Python installation, setup offers receipt discovery and an explicit
 migration preview:

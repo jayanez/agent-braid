@@ -25,7 +25,8 @@ from installed plugin files and repositories. `AGENT_BRAID_HOME` can select an
 alternative private location. Registration is previewed before application.
 Unregistering a workspace and uninstalling the plugin retain its results. Users
 can inspect and remove their own retained application data after preserving any
-needed evidence. No deletion request to a remote Agent Braid service is needed.
+needed evidence: `plugin delete-data` (unreleased) lists every directory, asks once
+and deletes only what it listed ([what it deletes and what it keeps](NATIVE_PLUGINS.md#delete-all-local-data)). No deletion request to a remote Agent Braid service is needed.
 Each successful `analyze-work` call also keeps a local copy of its report in that
 workspace's private result root, for the read-only activity viewer
 ([SPEC-061](../../specs/061-activity-viewer/spec.md)). Copies are never uploaded and are removed
