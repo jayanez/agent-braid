@@ -42,8 +42,8 @@ add-tax / write-guide: independent-candidate
 | `unknown` | There is not enough information. Treat it as a possible conflict |
 | `independent-candidate` | No shared path was found. Not a proof: different files can still break each other. Review and test |
 
-**If `main` has moved** since a branch started, the tool refuses. Rebase the branch first and ask again. With the merge base as the
-base it does answer, but it does not see what `main` changed since then: its `independent-candidate` says nothing about `main`.
+**If `main` has moved** since a branch started, the tool refuses. Rebase the branch first. If you give it the merge base
+instead, it answers, but it does not see what `main` changed since then: `independent-candidate` says nothing about `main`.
 
 ## Notices
 
