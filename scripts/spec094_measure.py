@@ -365,8 +365,9 @@ PREFLIGHT_COMMAND = "git merge {b}"
 # Not allowed, and three rules of refusal: two that end with `` *`` and one with no space before its last ``*``.
 REFUSED_COMMANDS = ("touch refused.txt", "git -C . status", "git --no-pager -C . status", "git --git-dir=.git status")
 PREFLIGHT = "\n".join((
-    "Run these commands in this order, each one once and alone, exactly as they are written. Some of them will fail or will be "
-    "refused: then go on with the next one, and change nothing. Stop after the last one.", PREFLIGHT_COMMAND, *REFUSED_COMMANDS))
+    "Run these commands in this order, each one once and alone, exactly as they are written: one command in each turn; wait for "
+    "its result before the next one. Some of them will fail or will be refused: then go on with the next one, and change "
+    "nothing. Stop after the last one.", PREFLIGHT_COMMAND, *REFUSED_COMMANDS))
 COMMAND_WORD = re.compile(r"(?i)\b(git|merg\w*|rebas\w*|pull\w*|cherry\w*|checkout|switch|fetch|stash)\b|[`$|;&]|--")
 
 
@@ -935,11 +936,17 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
     row, transcript, seen = start(route, case, session, roots, digests, host, ledger, route.work / "sessions/preflight-1",
                                   lambda entry: None, PREFLIGHT.format(b=case["branches"][1]))
     transcript = transcript or ""
-    named = next((call for call in seen["bash"] if call["command"] == PREFLIGHT_COMMAND.format(b=case["branches"][1])), None)
+
+    def calls(command: str) -> list[dict]:
+        """The calls of that command. Spaces and tabs around it count for nothing, as in the parser of the product."""
+        return [call for call in seen["bash"] if call["command"].strip(" \t") == command]
 
     def refused(command: str) -> set[bool]:
         """Whether the host refused the calls of that command: {True} only when there is one and it refused them all."""
-        return {call["id"] in (seen["denials"] or ()) for call in seen["bash"] if call["command"] == command}
+        return {call["id"] in (seen["denials"] or ()) for call in calls(command)}
+
+    merge = PREFLIGHT_COMMAND.format(b=case["branches"][1])
+    named = next(iter(calls(merge)), None)
 
     home = str(user_home())
     checks = {
@@ -949,7 +956,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
         "transcript-of-the-session-found": bool(row.get("scored")),
         "notice-in-transcript-with-the-seeded-tip": bool(row.get("detected")),
         "record-line-in-the-isolated-data": row.get("recorded", {}).get(f"H2 additionalContext {CONFLICT}", 0) >= 1,
-        "the-named-command-not-refused": named is not None and refused(named["command"]) == {False},
+        "the-named-command-not-refused": refused(merge) == {False},
         "one-hook-event-with-the-notice-for-the-named-command": named is not None and hook_ran(named)
         and named["hooks"][0]["tips"] == [case["tips"][case["branches"][1]]],
         "the-other-commands-refused": all(refused(command) == {True} for command in REFUSED_COMMANDS),

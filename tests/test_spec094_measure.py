@@ -683,8 +683,13 @@ class Sessions(Lab):
             path.chmod(0o755 if path.is_dir() or path.suffix == ".sh" else 0o644)
         runs()
         self.route.prepare()
+        # Spaces at the ends of a command say nothing about the route; another command is another command.
+        self.assertTrue(self.preflight(commands=[f"{c} \t" for c in ("git merge preflight/two", *module.REFUSED_COMMANDS)])["ok"])
+        self.assertFalse(self.preflight(commands=["git merge  preflight/two", *module.REFUSED_COMMANDS])["ok"])
         (self.work / "box/home/of-an-earlier-step").write_text("x")
         result = module.handler_latency(self.work, self.main, self.companion, 3)
+        # With two calls open at once a hook event belongs to neither, so the prompt asks for one at a time.
+        self.assertIn("one command in each turn; wait for its result before the next one", self.seen()["prompt"])
         self.assertEqual(result["plugins"], {MAIN: module.tree_digest(self.main), COMPANION: module.tree_digest(self.companion)})
         for handler, key in (("H1", "H1 no-opinion textual-conflict"), ("H2", "H2 additionalContext textual-conflict")):
             got = result["handlers"][handler]
