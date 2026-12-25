@@ -47,7 +47,7 @@ it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-al
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 109 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
-| Pull requests of the plan merged | 14 (#2046 to #2053, #2073 to #2076, #2079, #2080) | none |
+| Pull requests of the plan merged | 15 (#2046 to #2053, #2073 to #2076, #2079 to #2081) | none |
 | Pilot conditions met | 3 (T1, T2 and T6) | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
