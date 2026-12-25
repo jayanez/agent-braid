@@ -1,0 +1,1404 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Qualify one exact build of the native plugin and write one JSON record.
+
+    python3 scripts/qualify_beta_candidate.py --version 0.1.0-alpha.10 --platform macos-arm64 --host claude-code \\
+        --build DIR --build-sha256 DIGEST --second-build DIR --baseline DIR --baseline-sha256 DIGEST \\
+        --host-executable /path/to/claude --work NEW_DIR --output NEW_FILE.json --candidate-run RUN_ID
+
+The candidate is one artifact: ``agent-braid-plugin-ubuntu-24.04`` of the run of ``plugin-build.yml`` on the release commit. It
+has the runtimes of both platforms, and macOS and Linux are qualified on those bytes, given by the number of the run and the
+digest; another digest fails ``build-digest`` and nothing else runs on it. Without ``--candidate-run`` the build is work in
+progress, and the record says that it is not the candidate. The number of the run is what the caller says; the digest is checked.
+
+The digest is the ``treeSha256`` that ``build_native_plugin.py`` prints. The baseline is the published ``0.1.0-alpha.9``:
+the files of its tag. ``--host none`` checks the package without a host. The installer and the false-safe corpus come from
+the source archive inside the build, and the MCP calls are JSON-RPC lines over the real stdio of the installed package.
+
+Isolation. Every command gets an environment made here: a new HOME, configuration and temporary directory below ``--work``,
+no variable of the caller, no system Git configuration, and Git limited to local files. The marketplace address of the
+installer is answered by a local repository with the two builds. Nothing is read from or written to the profile of the user.
+Claude Code asks for the Keychain also in a new HOME and for a command that needs no session, so on macOS every such command runs
+under ``sandbox-exec`` without the Keychain and without connections to other machines; the system resolver can still look up a
+name. The script must not run inside another sandbox, where the shield cannot be applied. The sessions below run without it.
+
+Results. Every check of ``CHECKS`` is in the record as ``pass``, ``fail`` or ``not-run``; the last two have a reason. A
+check whose prerequisite did not pass is ``not-run``. Exit status: 0 when every check passed, 1 when one failed, 3 when none
+failed and at least one was not run; 64 when the command was refused, or 2 when an argument has a wrong form, and then there is
+no record. So 0 also needs the host sessions and the second build.
+
+Host sessions. The checks with ``needs: session`` start a model session. They run only with ``--run-host-sessions``, and each
+one is reserved in the ledger of the plan (``beta_session_ledger.py``) before it starts. They need ``--session-home``, a test
+home where a person signed in to the host before; its files are not read here, and the home of the user is refused.
+
+Fixed before the first run. A long call is one that takes at least 10 s alone. Eight of them do not all fit in the 30 s that a
+call waits for its turn, so ``parallel-8-long`` asks for what the server promises: each call is answered within 60 s, the
+default limit of the MCP TypeScript SDK, with a result or with the refusal ``admission-busy``; at least one has its result, and
+each refused call gives its result when it is sent again. The record has the seconds of each answer. It shows the documented
+limit of the queue. The condition of the pilot that eight parallel calls all answer is claimed from ``parallel-8``, which accepts
+no refusal.
+
+Data. The update and the rollback compare the data twice: after the change of version, when it must be identical, and after the
+version now in place was used in every workspace. Then every earlier path has the same mode and content, the only new paths are
+whole directories of new results, and the telemetry database, the one file that use changes, has no counter that went down.
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Callable
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import queue
+import re
+import shlex
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from agent_braid import host_registry  # noqa: E402
+from agent_braid.plugin_package import file_hash, inventory  # noqa: E402
+from scripts.beta_session_ledger import Ledger, LedgerRefusal  # noqa: E402
+
+SCHEMA = "agent-braid-beta-qualification/v1"
+NO_HOST = "none"
+WRITTEN_HOSTS = ("claude-code",)  # Codex and OpenCode: the part of T7 that belongs to the beta candidate
+PLATFORMS = {"macos-arm64": ("Darwin", "arm64"), "linux-x86_64": ("Linux", "x86_64")}
+MARKETPLACE = "https://github.com/jayanez/agent-braid.git"  # the default of install.sh
+BRANCH = "plugin-dist"
+PLUGIN = "agent-braid@agent-braid"
+CANDIDATE_WORKFLOW = "plugin-build.yml"
+CANDIDATE_ARTIFACT = "agent-braid-plugin-ubuntu-24.04"
+TOOLS = ["analyze", "analyze-work", "plugin-status", "prepare", "workspaces"]
+COUNTERS = "metrics.sqlite3"  # local telemetry: the only file that using a version may change
+RESULT = re.compile(r".*/results/[0-9a-f]{32}/[^/]+")  # one analysis or run of one workspace
+LONG_SECONDS = 10
+CLIENT_LIMIT_SECONDS = 60
+PASS, FAIL, NOT_RUN = "pass", "fail", "not-run"
+SHIELD = """(version 1)
+(allow default)
+(deny process-exec (literal "/usr/bin/security"))
+(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc"))
+(deny file-read* file-write* (regex #"/Library/Keychains/"))
+(deny network-outbound (remote ip "*:*"))
+(allow network-outbound (remote ip "localhost:*"))
+"""
+NO_RECOVERY = ("No recovery of a real run was tried after the deletion of the version directory, nor an execution: both need the "
+               "grant of an operator, and this script issues none.")
+EXIT = {"passed": 0, "failed": 1, "incomplete": 3}
+EXIT_REFUSED = 64
+
+# Check -> (what it needs, what it says when it passes). ``host``: a host command, no session. ``session``: a model session.
+CHECKS = {
+    "build-digest": ("build", "The build has the given digest and version, a clean source and the runtime of this platform"),
+    "build-identical": ("build", "A second build of the same source has the same digest"),
+    "baseline-digest": ("build", "The published baseline has the given digest and version"),
+    "installer-fresh": ("host", "The release installer installs the exact build by its tag in a new profile"),
+    "doctor-unregistered": ("build", "doctor verifies the package and asks for a registration"),
+    "register-one-step": ("build", "One command registers a repository with its worktrees, asks first and gives no authority"),
+    "doctor-registered": ("build", "doctor gives the verdict ok after the registration"),
+    "plugin-status": ("build", "Over stdio the server names its version, the five tools and the registered workspace"),
+    "host-connection": ("host", "The host starts the server of the installed plugin and reports it as connected"),
+    "analysis-aim": ("build", "kind aim: a conflict and an independent pair have their class"),
+    "analysis-git": ("build", "kind git: commits and registered worktrees have their class"),
+    "analysis-units": ("build", "kind units: a conflict has its class and separate units are never called independent"),
+    "false-safe-corpus": ("build", "The false-safe corpus on the installed package gives 0 and no mismatch"),
+    "parallel-8": ("build", "Eight parallel calls on one connection all give their own result (the condition of the pilot)"),
+    "long-call": ("build", f"A call that takes {LONG_SECONDS} s or more gives its result"),
+    "parallel-8-long": ("build", "The limit of the queue is the documented one: of eight parallel long calls at least one gives its "
+                                 "result, and a refused one gives it when sent again"),
+    "version-dir-deleted": ("build", "Status and the three kinds answer after the version directory is deleted"),
+    "version-dir-deleted-recover": ("build", "prepare and status answer, and recover without a grant is refused, after that deletion"),
+    "reinstall-after-deletion": ("host", "The plugin works again after the host reinstalls it, with the same data"),
+    "delete-data": ("build", "delete-data shows, refuses a foreign file, deletes all data and leaves the repositories"),
+    "update-keeps-data": ("build", "The update from the baseline, and the use of the new version after it, keep all the data"),
+    "installer-update-tag": ("host", "After the documented steps the host has only the new tag, with the files of the build"),
+    "installer-update-branch": ("host", "The installer run again follows plugin-dist to the new version, and its use keeps all the data"),
+    "rollback-keeps-data": ("build", "The rollback to the baseline, and the use of the baseline after it, keep all the data"),
+    "installer-rollback": ("host", "After the documented steps back the host has only the tag of the baseline, with its files"),
+    "uninstall-keeps-data": ("host", "The host removes the plugin and leaves every data file identical"),
+    "session-explicit-analysis": ("session", "A model session that is asked for one analysis gets its class"),
+    "session-parallel-8": ("session", "A model session that is asked for eight calls at once gets eight results"),
+    "session-long-call": ("session", f"The host waits for a call that takes {LONG_SECONDS} s or more"),
+    "session-version-dir-deleted": ("session", "A session keeps its answers after the version directory is deleted"),
+}
+
+
+class Refused(ValueError):
+    """The command cannot start: no check ran and no record is written."""
+
+
+class CheckFailed(Exception):
+    """The product did not do what a check asks for."""
+
+
+class CheckNotRun(Exception):
+    """A check could not be carried out; it says nothing about the product."""
+
+
+def need(condition: object, message: str) -> None:
+    if not condition:
+        raise CheckFailed(message)
+
+
+# ----------------------------------------------------------------------------
+# The record
+# ----------------------------------------------------------------------------
+class Record:
+    """The result of every check, each written once."""
+
+    def __init__(self) -> None:
+        self.results: dict[str, dict] = {}
+        self.hidden: list[tuple[str, str]] = []  # (local path, what the record says instead)
+
+    def put(self, name: str, result: str, reason: str | None = None, detail: Any = None, seconds: float = 0.0) -> None:
+        if name not in CHECKS or name in self.results:
+            raise RuntimeError(f"check {name} is unknown or already has a result")
+        self.results[name] = {"id": name, "needs": CHECKS[name][0], "says": CHECKS[name][1], "result": result,
+                              "reason": reason, "seconds": round(seconds, 1), "detail": detail}
+
+    def passed(self, name: str) -> bool:
+        return self.results.get(name, {}).get("result") == PASS
+
+    def run(self, name: str, action: Callable[[], Any], after: tuple[str, ...] = ()) -> bool:
+        """Carry out one check. Anything it raises is its result, so the next check still runs."""
+        missing = [other for other in after if not self.passed(other)]
+        if missing:
+            self.put(name, NOT_RUN, f"prerequisite without a pass: {', '.join(missing)}")
+            return False
+        start, result, reason, detail = time.monotonic(), PASS, None, None
+        try:
+            detail = action()
+        except CheckNotRun as exc:
+            result, reason = NOT_RUN, str(exc)
+        except Exception as exc:  # noqa: BLE001 - a check that breaks is a failed check, never a missing one
+            result, reason = FAIL, str(exc) if isinstance(exc, CheckFailed) else f"{type(exc).__name__}: {exc}"
+        self.put(name, result, reason, detail, time.monotonic() - start)
+        print(f"{result:8}{name}{': ' + self.hide(reason) if reason else ''}", file=sys.stderr, flush=True)
+        return result == PASS
+
+    def hide(self, text: str) -> str:
+        for path, label in self.hidden:
+            text = text.replace(path, label)
+        return text
+
+    def finish(self) -> dict:
+        """Counts and status. A check that nobody reached is written down as not run."""
+        for name in CHECKS:
+            if name not in self.results:
+                self.put(name, NOT_RUN, "not reached")
+        checks = [self.results[name] for name in CHECKS]
+        counts = {result: sum(check["result"] == result for check in checks) for result in (PASS, FAIL, NOT_RUN)}
+        status = "failed" if counts[FAIL] else "incomplete" if counts[NOT_RUN] else "passed"
+        return {"status": status, "exitCode": EXIT[status], "counts": counts,
+                "failed": [check["id"] for check in checks if check["result"] == FAIL],
+                "notRun": [check["id"] for check in checks if check["result"] == NOT_RUN], "checks": checks}
+
+
+# ----------------------------------------------------------------------------
+# Builds and the local marketplace
+# ----------------------------------------------------------------------------
+def tree_digest(root: Path) -> str:
+    """The ``treeSha256`` of build_native_plugin.py; a test keeps the two equal."""
+    return hashlib.sha256(json.dumps(inventory(root), sort_keys=True).encode()).hexdigest()
+
+
+def plugin_of(build: Path) -> Path:
+    return build / "plugins/agent-braid"
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def check_build(build: Path, digest: str, version: str, platform_name: str, *, candidate: bool) -> dict:
+    found = tree_digest(build)
+    need(found == digest, f"the digest is {found}, not the given one")
+    plugin = plugin_of(build)
+    provenance = read_json(plugin / "provenance.json")
+    versions = {provenance["version"], read_json(plugin / "package-inventory.json")["version"],
+                read_json(plugin / "plugin.json")["version"], read_json(plugin / ".claude-plugin/plugin.json")["version"],
+                read_json(build / ".claude-plugin/marketplace.json")["plugins"][0]["version"]}
+    need(versions == {version}, f"the build says version {', '.join(sorted(versions))}")
+    need(provenance["sourceDirty"] is False, "the build comes from a source with uncommitted changes")
+    source = provenance["correspondingSource"]
+    need(file_hash(build / source["path"]) == source["sha256"], "the source archive differs from its record")
+    need((plugin / "runtime" / platform_name / "bin/python3.12").is_file(), f"there is no runtime for {platform_name}")
+    if candidate:
+        need(not (plugin / "ENGINEERING-ONLY.json").exists(), "it is an engineering-only build")
+        need(not (plugin / "skills/harness").exists(), "it has the harness skill, which no default build carries")
+        need(not (plugin / "hooks").exists(), "it has hooks, which the main plugin never installs")
+    return {"treeSha256": found, "version": version, "sourceCommit": provenance["sourceCommit"],
+            "packageInventorySha256": file_hash(plugin / "package-inventory.json"),
+            "files": len(read_json(plugin / "package-inventory.json")["files"]),
+            "bytes": sum(path.stat().st_size for path in build.rglob("*") if path.is_file())}
+
+
+def unpack_source(build: Path, destination: Path) -> Path:
+    archive = build / read_json(plugin_of(build) / "provenance.json")["correspondingSource"]["path"]
+    destination.mkdir()
+    with tarfile.open(archive, "r:gz") as stream:
+        stream.extractall(destination, filter="data")
+    return destination
+
+
+def base_environment(home: Path, temporary: Path, tools: Path) -> dict[str, str]:
+    """Everything a command gets. Nothing comes from the caller, so no credential, GIT_* or host variable does either."""
+    return {"HOME": str(home), "TMPDIR": str(temporary), "PATH": f"{tools}:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8",
+            "CLAUDE_CONFIG_DIR": str(home / ".claude"), "DISABLE_AUTOUPDATER": "1",
+            "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+            "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file"}
+
+
+def place_host(executable: Path, tools: Path) -> None:
+    """The host command that every check without a session uses."""
+    command = tools / "claude"
+    if sys.platform != "darwin":
+        command.symlink_to(executable)
+        return
+    profile = tools / "host.sb"
+    profile.write_text(SHIELD, encoding="utf-8")
+    command.write_text(f'#!/bin/sh\nexec /usr/bin/sandbox-exec -f {shlex.quote(str(profile))} {shlex.quote(str(executable))} "$@"\n',
+                       encoding="utf-8")
+    command.chmod(0o755)
+    probe = subprocess.run(["/usr/bin/sandbox-exec", "-f", str(profile), "/usr/bin/true"], capture_output=True, text=True, timeout=60)
+    if probe.returncode:
+        raise Refused(f"the Keychain shield cannot be applied here, for example inside another sandbox: {probe.stderr.strip()[-200:]}")
+
+
+class Market:
+    """The local repository that answers for the marketplace address: one commit and tag for each build."""
+
+    def __init__(self, path: Path, env: dict[str, str]) -> None:
+        self.path, self.env = path, env
+        self.git("init", "-q", "--bare", "-b", BRANCH, str(path), where=False)
+
+    def git(self, *arguments: str, where: bool = True) -> str:
+        done = subprocess.run(["git", *(["--git-dir", str(self.path)] if where else []), "-c", "user.name=Qualification",
+                               "-c", "user.email=qualification@example.invalid", *arguments],
+                              env=self.env, capture_output=True, text=True, timeout=600)
+        if done.returncode:
+            raise RuntimeError(f"git {arguments[0]} failed: {done.stderr[-500:]}")
+        return done.stdout.strip()
+
+    def publish(self, build: Path, version: str, *, move_branch: bool) -> None:
+        self.git("read-tree", "--empty")
+        self.git("--work-tree", str(build), "add", "-A", "-f", ".")
+        tree = self.git("write-tree")
+        parents = [] if move_branch else ["-p", self.git("rev-parse", BRANCH)]
+        commit = self.git("commit-tree", tree, *parents, "-m", f"Agent Braid {version}")
+        self.git("tag", tag_of(version), commit)
+        if move_branch:
+            self.git("update-ref", f"refs/heads/{BRANCH}", commit)
+
+    def follow(self, version: str) -> None:
+        self.git("update-ref", f"refs/heads/{BRANCH}", self.git("rev-parse", f"{tag_of(version)}^{{commit}}"))
+
+
+def tag_of(version: str) -> str:
+    return f"agent-braid--v{version}"
+
+
+# ----------------------------------------------------------------------------
+# One isolated profile
+# ----------------------------------------------------------------------------
+class Profile:
+    """A home of its own, with fixture repositories, and the commands that run in it."""
+
+    def __init__(self, root: Path, tools: Path, market: Path | None = None) -> None:
+        self.root, self.home, self.projects = root, root / "home", root / "home/projects"
+        for path in (root, self.home, root / "tmp", self.projects):
+            path.mkdir(mode=0o700)
+        self.env = base_environment(self.home, root / "tmp", tools)
+        lines = ["[user]", "\tname = Qualification", "\temail = qualification@example.invalid"]
+        if market:
+            lines += [f'[url "file://{market}"]', f"\tinsteadOf = {MARKETPLACE}"]
+        (self.home / ".gitconfig").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.data = self.home / ("Library/Application Support/AgentBraid" if sys.platform == "darwin"
+                                 else ".local/share/agent-braid")
+
+    def command(self, *argv: object, cwd: Path | None = None, answer: str = "", accept: tuple[int, ...] = (0,),
+                timeout: float = 900) -> subprocess.CompletedProcess:
+        words = [str(word) for word in argv]
+        done = subprocess.run(words, env=self.env, cwd=cwd or self.home, input=answer, capture_output=True, text=True,
+                              timeout=timeout)
+        shown = " ".join([Path(words[0]).name, *words[1:4]])
+        need(done.returncode in accept, f"'{shown}' ended with {done.returncode}: {(done.stderr or done.stdout)[-700:].strip()}")
+        return done
+
+    def plugin(self, package: Path, *arguments: object, **options: Any) -> dict:
+        return json.loads(self.command(package / "launch", "plugin", *arguments, **options).stdout)
+
+    def git(self, repo: Path, *arguments: str) -> str:
+        return self.command("git", "-C", repo, *arguments).stdout.strip()
+
+    def state(self) -> dict[str, list]:
+        """Every data path of Agent Braid with its mode and, for a file, its digest; for the telemetry database also its counters."""
+        found: dict[str, list] = {}
+        for root in dict.fromkeys((self.data, self.home / ".local/share/agent-braid")):
+            for path in [root, *sorted(root.rglob("*"))] if root.exists() else []:
+                found[str(path.relative_to(self.home))] = [oct(path.lstat().st_mode & 0o7777),
+                                                           file_hash(path) if path.is_file() else "directory"]
+                if path.name == COUNTERS:
+                    found[str(path.relative_to(self.home))].append(counters(path))
+        return found
+
+    def repository(self, name: str) -> Path:
+        """main, with ``left`` and ``right`` that change the same file and ``apart`` that changes another one."""
+        repo = self.projects / name
+        self.command("git", "init", "-q", "-b", "main", repo)
+        (repo / "shared.txt").write_text("base\n", encoding="utf-8")
+        (repo / "other.txt").write_text("base\n", encoding="utf-8")
+        self.git(repo, "add", ".")
+        self.git(repo, "commit", "-q", "-m", "base")
+        for branch, file in (("left", "shared.txt"), ("right", "shared.txt"), ("apart", "other.txt")):
+            self.git(repo, "switch", "-q", "-c", branch, "main")
+            (repo / file).write_text(f"{branch}\n", encoding="utf-8")
+            self.git(repo, "commit", "-q", "-am", branch)
+        self.git(repo, "switch", "-q", "main")
+        return repo
+
+    def worktrees(self, repo: Path) -> list[Path]:
+        """Two worktrees beside the repository with an uncommitted change of the same file."""
+        paths = [repo.with_name(f"{repo.name}-{name}") for name in ("one", "two")]
+        for path in paths:
+            self.git(repo, "worktree", "add", "-q", "--detach", str(path), "main")
+            (path / "shared.txt").write_text(f"{path.name}\n", encoding="utf-8")
+        return paths
+
+
+def counters(database: Path) -> dict[str, int]:
+    connection = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
+    try:
+        return {json.dumps(key): count for *key, count in connection.execute("SELECT * FROM cells")}
+    finally:
+        connection.close()
+
+
+def difference(before: dict, after: dict) -> str:
+    names = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+    return f"{len(names)} data paths differ: {', '.join(names[:5])}"
+
+
+def same_state(before: dict, after: dict) -> dict:
+    need(before == after, difference(before, after))
+    return {"dataPaths": len(before), "dataSha256": hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()}
+
+
+def kept_state(before: dict, after: dict, analyses: int) -> dict:
+    """The data after a version was used: all of ``before``, and besides it one whole directory of results for each analysis."""
+    grown = 0
+    for name, (mode, content, *counts) in before.items():
+        need(name in after, f"{name} is gone; {difference(before, after)}")
+        need(after[name][0] == mode, f"{name} has another mode")
+        if counts:
+            need(all(after[name][2].get(key, -1) >= count for key, count in counts[0].items()), f"a counter of {name} went down")
+            grown += after[name][1] != content
+        else:
+            need(after[name][1] == content, f"{name} has another content")
+    new = after.keys() - before.keys()
+    first = [name for name in new if str(Path(name).parent) not in new]  # the top of each new tree, a new data root included
+    foreign = sorted(name for name in first if after[name][1] != "directory" or not RESULT.fullmatch(name))
+    need(not foreign, f"new paths that are not results: {', '.join(foreign[:5])}")
+    need(len(first) == analyses, f"{len(first)} new results after {analyses} analyses")
+    return {"keptPaths": len(before), "grownFiles": grown, "newResults": len(first)}
+
+
+# ----------------------------------------------------------------------------
+# The two ways to put a version in place
+# ----------------------------------------------------------------------------
+class PackageOnly:
+    """No host: a version is a directory, and an update writes the new one and removes the old one."""
+
+    route = "package without a host"
+
+    def __init__(self, profile: Profile, builds: dict[str, Path]) -> None:
+        self.profile, self.builds = profile, builds
+        self.cache = profile.root / "cache"
+
+    def place(self, version: str) -> Path:
+        target = self.cache / version
+        shutil.rmtree(target, ignore_errors=True)
+        shutil.copytree(plugin_of(self.builds[version]), target, symlinks=True)
+        for other in self.cache.iterdir():
+            if other != target:
+                shutil.rmtree(other)
+        return target
+
+    change = restore = place
+
+
+class ClaudeCode:
+    """The release installer and the native commands of Claude Code. No command here starts a session."""
+
+    route = "claude-code"
+
+    def __init__(self, profile: Profile, builds: dict[str, Path], installer: Path) -> None:
+        self.profile, self.builds, self.installer = profile, builds, installer
+
+    def install(self, version: str | None) -> None:
+        self.profile.command("/bin/sh", self.installer, "--host", "claude", *(["--ref", tag_of(version)] if version else []))
+
+    def rows(self) -> list[dict]:
+        rows = json.loads(self.profile.command("claude", "plugin", "list", "--json").stdout)
+        return [row for row in rows if row["id"] == PLUGIN]
+
+    def installed(self, version: str) -> Path:
+        rows = self.rows()
+        need(len(rows) == 1 and rows[0]["version"] == version, f"the host has {[row['version'] for row in rows]}, not {version}")
+        path = Path(rows[0]["installPath"])
+        need(path.is_relative_to(self.profile.home), "the plugin is installed outside the isolated home")
+        given = plugin_of(self.builds[version])
+        need(inventory(path, allow_host_markers=True) == inventory(given)
+             and file_hash(path / "package-inventory.json") == file_hash(given / "package-inventory.json"),
+             "the files of the installed package are not the ones of the given build")
+        return path
+
+    def place(self, version: str) -> Path:
+        self.install(version)
+        return self.installed(version)
+
+    def change(self, version: str) -> Path:
+        """Another tag, by the two documented steps: Claude Code keeps the source of a marketplace that it already has."""
+        self.profile.command("claude", "plugin", "marketplace", "remove", "agent-braid")
+        return self.place(version)
+
+    def restore(self, version: str) -> Path:
+        """The reinstallation that doctor names."""
+        self.profile.command("claude", "plugin", "uninstall", PLUGIN, "--scope", "user")
+        self.profile.command("claude", "plugin", "install", PLUGIN, "--scope", "user")
+        return self.installed(version)
+
+
+# ----------------------------------------------------------------------------
+# MCP over stdio
+# ----------------------------------------------------------------------------
+class Connection:
+    """One client of the installed server: JSON-RPC lines, many calls in flight. The server command is the package's own."""
+
+    def __init__(self, package: Path, env: dict[str, str], cwd: Path, log: Path) -> None:
+        server = read_json(package / ".mcp.json")["mcpServers"]["agent-braid"]
+        argv = [word.replace("${CLAUDE_PLUGIN_ROOT}", str(package)) for word in (server["command"], *server["args"])]
+        self.log = log.open("ab")
+        self.process = subprocess.Popen(argv, env=env, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log)
+        self.next, self.lock = 0, threading.Lock()
+        self.waiting: dict[int, tuple[float, queue.Queue]] = {}
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self) -> None:
+        for line in self.process.stdout:
+            try:
+                message = json.loads(line)
+            except ValueError:
+                continue
+            with self.lock:
+                entry = self.waiting.pop(message.get("id"), None) if "method" not in message else None
+            if entry:
+                entry[1].put((time.monotonic() - entry[0], message))
+        with self.lock:
+            entries, self.waiting = list(self.waiting.values()), {}
+        for started, answers in entries:
+            answers.put((time.monotonic() - started, None))
+
+    def send(self, method: str, params: dict | None = None, *, notify: bool = False) -> queue.Queue:
+        answers: queue.Queue = queue.Queue()
+        message: dict[str, Any] = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+        with self.lock:
+            if not notify:
+                self.next += 1
+                message["id"] = self.next
+                self.waiting[self.next] = (time.monotonic(), answers)
+            self.process.stdin.write(json.dumps(message).encode() + b"\n")
+            self.process.stdin.flush()
+        return answers
+
+    @staticmethod
+    def answer(answers: queue.Queue, timeout: float) -> tuple[float, dict]:
+        try:
+            seconds, message = answers.get(timeout=timeout)
+        except queue.Empty:
+            raise CheckFailed(f"a request got no answer in {timeout:.0f} s") from None
+        need(message is not None, "the server ended before it answered")
+        need("result" in message, f"the server answered with a protocol error: {message.get('error')}")
+        return seconds, message["result"]
+
+    def start(self) -> None:
+        self.answer(self.send("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                             "clientInfo": {"name": "agent-braid-qualification", "version": "1"}}), 60)
+        self.send("notifications/initialized", notify=True)
+
+    def tools(self) -> list[str]:
+        return sorted(tool["name"] for tool in self.answer(self.send("tools/list"), 60)[1]["tools"])
+
+    def ask(self, name: str, arguments: dict | None = None) -> queue.Queue:
+        return self.send("tools/call", {"name": name, "arguments": arguments or {}})
+
+    def call(self, name: str, arguments: dict | None = None, timeout: float = 120) -> dict:
+        return self.answer(self.ask(name, arguments), timeout)[1]["structuredContent"]
+
+    def close(self) -> None:
+        try:
+            self.process.stdin.close()
+        except BrokenPipeError:
+            pass
+        try:
+            self.process.wait(30)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait(10)
+        self.reader.join(10)
+        self.process.stdout.close()
+        self.log.close()
+
+
+@contextmanager
+def connected(profile: Profile, package: Path):
+    connection = Connection(package, profile.env, profile.home, profile.root / "server.log")
+    try:
+        connection.start()
+        yield connection
+    finally:
+        connection.close()
+
+
+def aim(left: str, right: str) -> dict:
+    def record(name: str, resource: str, digit: str) -> dict:
+        return {"aimVersion": "0.2.0-draft", "instanceId": name, "attemptId": f"{name}-1",
+                "definition": {"id": "qualification-edit", "digest": "sha256:" + digit * 64},
+                "inputDigest": "sha256:" + digit * 64, "dependencies": [], "readVersions": {},
+                "effects": {"declared": [{"kind": "write", "resource": resource}], "inferred": [], "observed": [],
+                            "coverage": {"status": "complete", "domain": "qualification fixture", "method": "fixture"}},
+                "evidence": [{"property": "independence", "method": "declared", "domain": "qualification fixture",
+                              "assumptions": [], "observationContract": "fixture", "executionContract": "analysis only",
+                              "assuranceClass": 0}]}
+    return {"analysisInputVersion": "0.1.0-alpha", "source": {"kind": "aim", "description": "qualification fixture"},
+            "operations": [record("left", left, "1"), record("right", right, "2")]}
+
+
+def git_request(repo: Path, *sources: str | Path) -> dict:
+    """A branch name is a commit source and a path is a worktree source."""
+    return {"gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": "main", "operations": [
+        {"instanceId": f"op-{index}", "attemptId": f"op-{index}-1", "dependencies": [], "uncertainPaths": [],
+         "source": {"kind": "worktree", "path": str(source)} if isinstance(source, Path)
+         else {"kind": "commit", "revision": source}} for index, source in enumerate(sources)]}
+
+
+def units(left: str, right: str) -> dict:
+    return {"unitsRequestVersion": "0.1.0-alpha", "units": [
+        {"id": name, "effects": [{"kind": "write", "resource": resource}]} for name, resource in (("left", left), ("right", right))]}
+
+
+def work(workspace: str, kind: str, request: dict) -> dict:
+    return {"workspaceId": workspace, "kind": kind, "request": request}
+
+
+def class_of(value: dict) -> str:
+    """The class of the only pair of an analysis that ended ok."""
+    need(value["status"] == "ok", f"the call ended {value['status']}: {value['summary']}")
+    report = value["result"]["report"]
+    need(report["executionAuthorization"] is False, "the report gives execution authority")
+    pair, = report["interactions"]
+    return pair["classification"]
+
+
+# ----------------------------------------------------------------------------
+# The checks without a session
+# ----------------------------------------------------------------------------
+class Qualification:
+    def __init__(self, args: argparse.Namespace) -> None:
+        self.args, self.record = args, Record()
+        self.work: Path = args.work
+        self.builds = {args.version: args.build, args.baseline_version: args.baseline}
+        self.tools = self.work / "tools"
+        self.source = self.work / "source"
+        self.market: Market | None = None
+        self.long: dict | None = None  # the request of a long call and its number of files
+        self.stopped = ""  # why the script itself stopped before some checks
+        self.record.hidden = sorted({(str(path), label) for path, label in (
+            (self.work, "<work>"), (args.build, "<build>"), (args.second_build, "<second build>"), (args.baseline, "<baseline>"),
+            (args.host_executable, "<host executable>"), (args.session_home, "<session home>"), (args.ledger, "<ledger>"),
+            (ROOT, "<checkout>"), (Path.home(), "<home>")) if path}, key=lambda item: -len(item[0]))
+
+    @property
+    def hosted(self) -> bool:
+        return self.args.host != NO_HOST
+
+    def run(self) -> dict:
+        args, record = self.args, self.record
+        self.tools.mkdir()
+        (self.tools / "git").symlink_to(shutil.which("git"))
+        if self.hosted:
+            place_host(args.host_executable, self.tools)
+        record.run("build-digest", lambda: check_build(args.build, args.build_sha256, args.version, args.platform, candidate=True))
+        record.run("build-identical", self.build_identical, after=("build-digest",))
+        record.run("baseline-digest", lambda: check_build(args.baseline, args.baseline_sha256, args.baseline_version,
+                                                          args.platform, candidate=False))
+        if record.passed("build-digest"):  # another build says nothing about this one
+            if self.stage(self.prepare):
+                self.stage(self.first_use)
+                if record.passed("baseline-digest"):
+                    self.stage(self.update_and_rollback)
+        self.close_open_checks()
+        self.stage(Sessions(self).run)
+        self.close_open_checks()
+        return record.finish()
+
+    def stage(self, action: Callable[[], Any]) -> bool:
+        """The fixtures of a group of checks. An error here stops the group, and its checks are written down as not run."""
+        try:
+            action()
+        except Exception as exc:  # noqa: BLE001 - the record must be written in any case
+            self.stopped = f"the script stopped before this check: {type(exc).__name__}: {exc}"
+            print(self.record.hide(self.stopped), file=sys.stderr, flush=True)
+            return False
+        return True
+
+    def build_identical(self) -> dict:
+        if self.args.second_build is None:
+            raise CheckNotRun("no second build was given (--second-build)")
+        found = tree_digest(self.args.second_build)
+        need(found == self.args.build_sha256, f"the second build has the digest {found}")
+        return {"treeSha256": found}
+
+    def prepare(self) -> None:
+        unpack_source(self.args.build, self.source)
+        if self.hosted:
+            home = self.work / "market-home"
+            home.mkdir()
+            self.market = Market(self.work / "market.git", base_environment(home, self.work, self.tools))
+            if self.record.passed("baseline-digest"):
+                self.market.publish(self.args.baseline, self.args.baseline_version, move_branch=True)
+                self.market.publish(self.args.build, self.args.version, move_branch=False)
+            else:
+                self.market.publish(self.args.build, self.args.version, move_branch=True)
+
+    def close_open_checks(self) -> None:
+        """Give a reason of its own to every check that the parameters or an earlier result left out."""
+        for name, (needs, _says) in CHECKS.items():
+            if name in self.record.results or needs == "session" and not self.stopped:
+                continue
+            if self.stopped:
+                reason = self.stopped
+            elif not self.record.passed("build-digest"):
+                reason = "prerequisite without a pass: build-digest"
+            elif needs == "host" and not self.hosted:
+                reason = "needs a host, and this run has none (--host none)"
+            else:
+                reason = "prerequisite without a pass: baseline-digest"
+            self.record.put(name, NOT_RUN, reason)
+
+    def profile(self, name: str) -> tuple[Profile, PackageOnly | ClaudeCode]:
+        profile = Profile(self.work / name, self.tools, self.market.path if self.market else None)
+        if self.hosted:
+            return profile, ClaudeCode(profile, self.builds, self.source / "install.sh")
+        (profile.root / "cache").mkdir()
+        return profile, PackageOnly(profile, self.builds)
+
+    # -- a new user --------------------------------------------------------------
+    def first_use(self) -> None:
+        run = self.record.run
+        profile, driver = self.profile("fresh")
+        place: dict[str, Any] = {}
+
+        def install() -> dict:
+            place["package"] = driver.place(self.args.version)
+            return {"route": driver.route, "version": self.args.version}
+
+        if self.hosted:
+            run("installer-fresh", install)
+            installed = ("installer-fresh",)
+        else:
+            install()
+            installed = ("build-digest",)
+        repo = profile.repository("app")
+        trees = profile.worktrees(repo)
+
+        def package() -> Path:
+            return place["package"]
+
+        def doctor() -> dict:
+            value = profile.plugin(package(), "doctor")
+            need(value["package"]["status"] == "verified" and value["runtimeIncluded"], "doctor does not verify the package")
+            need(value["pluginVersion"] == self.args.version, f"doctor names version {value['pluginVersion']}")
+            return value
+
+        def unregistered() -> dict:
+            value = doctor()
+            need(value["verdict"] == "action-required" and [item["code"] for item in value["problems"]] == ["setup-required"],
+                 f"the verdict is {value['verdict']} with {[item['code'] for item in value['problems']]}")
+            need(not profile.state(), "doctor wrote data")
+            return {"verdict": value["verdict"], "files": value["package"]["files"]}
+
+        def registered() -> dict:
+            value = doctor()
+            need(value["verdict"] == "ok" and not value["problems"],
+                 f"the verdict is {value['verdict']} with {[item['code'] for item in value['problems']]}")
+            return {"verdict": value["verdict"]}
+
+        def register() -> dict:
+            where = trees[0]  # from inside a worktree, where an agent usually is
+            preview = profile.plugin(package(), "register", "--dry-run", cwd=where)
+            need(preview["status"] == "preview" and not profile.state(), "the dry run wrote data")
+            refused = profile.plugin(package(), "register", cwd=where, answer="n\n", accept=(1,))
+            need(refused["status"] == "cancelled" and not profile.state(), "the answer no wrote data")
+            value = profile.plugin(package(), "register", cwd=where, answer="y\n")
+            need(value["status"] == "registered" and value["sourceRoot"] == str(repo), f"the registration says {value['status']}")
+            need(sorted(value["added"]) == sorted(map(str, trees)) and not value["skipped"], "the worktrees are not the ones of Git")
+            row, = profile.plugin(package(), "workspaces")["workspaces"]
+            need(row["runtimeEnabled"] is False and row["grantStore"] is None and value["executionAuthorization"] is False,
+                 "the registration gives execution authority")
+            before = profile.state()
+            again = profile.plugin(package(), "register", "--yes", cwd=where)
+            need(again["status"] == "already-registered" and profile.state() == before, "the second registration changed data")
+            place["workspace"] = row["workspaceId"]
+            return {"worktrees": len(value["added"]), "commands": 1, "questions": 1}
+
+        run("doctor-unregistered", unregistered, after=installed)
+        run("register-one-step", register, after=installed)
+        ready = ("register-one-step",)
+        run("doctor-registered", registered, after=ready)
+
+        def status() -> dict:
+            with connected(profile, package()) as client:
+                names, value = client.tools(), client.call("plugin-status")["result"]
+            need(names == TOOLS, f"the tools are {names}")
+            need(value["status"] == "configured" and value["pluginVersion"] == self.args.version, f"the status is {value['status']}")
+            need(value["registryHome"] == str(profile.data), "the server uses another registry")
+            need([row["workspaceId"] for row in value["workspaces"]] == [place["workspace"]], "the workspace is not served")
+            need(value["registryProblem"] is None and value["reconnectRequired"] is False
+                 and value["executionAuthorization"] is False, "the status has a problem, a reconnection or authority")
+            return {"tools": names, "status": value["status"]}
+
+        run("plugin-status", status, after=ready)
+        if self.hosted:
+            run("host-connection", lambda: self.host_connection(profile), after=ready)
+
+        def classes(kind: str, requests: list[tuple[dict, str]]) -> dict:
+            with connected(profile, package()) as client:
+                found = [class_of(client.call("analyze-work", work(place["workspace"], kind, request))) for request, _ in requests]
+            expected = [name for _, name in requests]
+            need(found == expected, f"the classes are {found}, not {expected}")
+            return {"classes": found}
+
+        run("analysis-aim", lambda: classes("aim", [
+            (aim("shared.txt", "shared.txt"), "conflicting"), (aim("src", "src/a.py"), "conflicting"),
+            (aim("a.txt", "b.txt"), "independent-candidate")]), after=ready)
+        run("analysis-git", lambda: classes("git", [
+            (git_request(repo, "left", "right"), "conflicting"), (git_request(repo, "left", "apart"), "independent-candidate"),
+            (git_request(repo, *trees), "conflicting")]), after=ready)
+
+        def unit_classes() -> dict:
+            found = classes("units", [(units("shared.txt", "shared.txt"), "conflicting")])
+            with connected(profile, package()) as client:
+                apart = client.call("analyze-work", work(place["workspace"], "units", units("a.txt", "b.txt")))
+            separate = class_of(apart) if apart["status"] == "ok" else apart["status"]
+            need(separate in {"refused", "unknown"}, f"separate units are answered {separate}")
+            return {**found, "separateUnits": separate}
+
+        run("analysis-units", unit_classes, after=ready)
+        run("false-safe-corpus", lambda: self.corpus(profile, package()), after=installed)
+        run("parallel-8", lambda: self.parallel(profile, package(), place["workspace"], repo), after=ready)
+        run("long-call", lambda: self.long_call(profile, package(), place["workspace"], repo), after=ready)
+        run("parallel-8-long", lambda: self.parallel_long(profile, package(), place["workspace"]), after=("long-call",))
+        self.deleted_directory(profile, driver, place, repo, ready)
+        run("delete-data", lambda: self.delete_data(profile, package(), repo, trees), after=ready)
+
+    def host_connection(self, profile: Profile) -> dict:
+        lines = [line for line in profile.command("claude", "mcp", "list").stdout.splitlines() if "plugin:agent-braid:" in line]
+        need(len(lines) == 1 and "Connected" in lines[0], f"the host says: {lines or 'no server of this plugin'}")
+        return {"connected": True}
+
+    def corpus(self, profile: Profile, package: Path) -> dict:
+        python = package / "runtime" / self.args.platform / "bin/python3.12"
+        done = profile.command(python, "-I", "-B", self.source / "scripts/run_false_safe_corpus.py", "--installed", accept=(0, 1, 2))
+        value = json.loads(done.stdout)
+        need(value["analyzerSource"] == "installed", "the corpus did not run on the installed package")
+        need(value["falseSafeCount"] == 0, f"{value['falseSafeCount']} false safe answers: {value['falseSafeIds']}")
+        need(value["mismatchCount"] == 0 and done.returncode == 0, f"cases with another class: {value['mismatchIds']}")
+        return {key: value[key] for key in ("corpusSha256", "ruleSet", "caseCount", "caseCountByRoute", "falseSafeCount",
+                                            "mismatchCount")}
+
+    def parallel(self, profile: Profile, package: Path, workspace: str, repo: Path) -> dict:
+        cases = [("git", git_request(repo, "left", "right"), "conflicting"),
+                 ("git", git_request(repo, "left", "apart"), "independent-candidate"),
+                 ("aim", aim("shared.txt", "shared.txt"), "conflicting"), ("aim", aim("a.txt", "b.txt"), "independent-candidate")] * 2
+        with connected(profile, package) as client:
+            asked = [client.ask("analyze-work", work(workspace, kind, request)) for kind, request, _ in cases]
+            answers = [client.answer(item, 120) for item in asked]
+        found = [class_of(value["structuredContent"]) for _, value in answers]
+        need(found == [expected for *_, expected in cases], f"the classes are {found}")
+        return {"calls": 8, "ok": 8, "slowestSeconds": round(max(seconds for seconds, _ in answers), 1)}
+
+    def long_call(self, profile: Profile, package: Path, workspace: str, repo: Path) -> dict:
+        """Two branches with more and more changed files, until one analysis takes long enough on this machine."""
+        files, tried = 100, []
+        for _ in range(5):
+            names = self.wide_branches(profile, repo, files)
+            request = work(workspace, "git", git_request(repo, *names))
+            with connected(profile, package) as client:
+                seconds, value = client.answer(client.ask("analyze-work", request), 360)
+            tried.append({"changedFiles": 2 * files, "seconds": round(seconds, 1)})
+            found = class_of(value["structuredContent"])
+            need(found == "independent-candidate", f"the class is {found}")
+            if seconds >= LONG_SECONDS:
+                self.long = {"request": request, "files": files}
+                return {"tried": tried}
+            files = math.ceil(files * max(1.2, 1.3 * LONG_SECONDS / seconds))
+        raise CheckNotRun(f"no analysis took {LONG_SECONDS} s on this machine: {tried}")
+
+    @staticmethod
+    def wide_branches(profile: Profile, repo: Path, files: int) -> list[str]:
+        base, names, stream = profile.git(repo, "rev-parse", "main"), [], []
+        for side in ("left", "right"):
+            names.append(f"wide-{files}-{side}")
+            stream.append(f"commit refs/heads/{names[-1]}\ncommitter Qualification <qualification@example.invalid> 0 +0000\n"
+                          f"data 4\nwide\nfrom {base}\n")
+            stream += [f"M 100644 inline {side}/{index}.txt\ndata 2\nx\n\n" for index in range(files)]
+        profile.command("git", "-C", repo, "fast-import", "--quiet", answer="".join(stream))
+        return names
+
+    def parallel_long(self, profile: Profile, package: Path, workspace: str) -> dict:
+        with connected(profile, package) as client:
+            asked = [client.ask("analyze-work", self.long["request"]) for _ in range(8)]
+            answers = [client.answer(item, 360) for item in asked]
+            answers = [(seconds, value["structuredContent"]) for seconds, value in answers]
+            busy = [value for _, value in answers if value["status"] != "ok"]
+            codes = [(value.get("result") or {}).get("code") for value in busy]
+            again = [client.call("analyze-work", self.long["request"], 360)["status"] for _ in busy]
+        slowest = max(seconds for seconds, _ in answers)
+        detail = {"calls": 8, "ok": 8 - len(busy), "admissionBusy": codes.count("admission-busy"),
+                  "resultSeconds": sorted(round(seconds, 1) for seconds, value in answers if value["status"] == "ok"),
+                  "refusalSeconds": sorted(round(seconds, 1) for seconds, value in answers if value["status"] != "ok"),
+                  "sentAgainOk": again.count("ok")}
+        need(set(codes) <= {"admission-busy"}, f"a call was refused for another reason: {detail}")
+        need(len(busy) < 8, f"no call gave its result: {detail}")
+        need(all("send" in value["summary"].lower() for value in busy), "the refusal does not say to send the call again")
+        need(slowest <= CLIENT_LIMIT_SECONDS, f"an answer took more than {CLIENT_LIMIT_SECONDS} s: {detail}")
+        need(set(again) <= {"ok"}, f"a call sent again has no result: {detail}")
+        return detail
+
+    def deleted_directory(self, profile: Profile, driver: PackageOnly | ClaudeCode, place: dict, repo: Path, ready: tuple) -> None:
+        """An update can delete the directory of a running server. One connection serves the two checks."""
+        run, held = self.record.run, {}
+        runtime = profile.repository("runtime")
+
+        def deleted() -> dict:
+            grants = profile.root / "grants"  # empty: this script issues no grant
+            grants.mkdir(mode=0o700)
+            options = ("setup", "--source-root", runtime, "--enable-runtime", "--grant-store", grants)
+            preview = profile.plugin(place["package"], *options)
+            profile.plugin(place["package"], *options, "--apply", "--preview-digest", preview["previewDigest"])
+            rows = profile.plugin(place["package"], "workspaces")["workspaces"]
+            held["workspace"], = (row for row in rows if row["sourceRoot"] == str(runtime))
+            client = held["client"] = Connection(place["package"], profile.env, profile.home, profile.root / "server.log")
+            client.start()
+            client.tools()
+            shutil.rmtree(place["package"])
+            found = {"plugin-status": client.call("plugin-status")}
+            for kind, request in (("aim", aim("shared.txt", "shared.txt")), ("git", git_request(repo, "left", "right")),
+                                  ("units", units("shared.txt", "shared.txt"))):
+                found[kind] = client.call("analyze-work", work(place["workspace"], kind, request))
+            bad = {name: value["summary"] for name, value in found.items() if value["status"] != "ok"}
+            need(not bad, f"after the deletion: {bad}")
+            return {"answered": list(found)}
+
+        def recover() -> dict:
+            client, row = held["client"], held["workspace"]
+            commits = {name: profile.git(runtime, "rev-parse", name) for name in ("main", "left", "apart")}
+            tree = profile.git(runtime, "merge-tree", "--write-tree", "left", "apart")
+            request = {"gitRuntimeRequestVersion": "0.1.0-alpha", "repository": str(runtime), "baseRevision": commits["main"],
+                       "expectedFinalTree": tree, "order": ["left", "apart"], "operations": [
+                           {"instanceId": name, "attemptId": f"{name}-1", "source": {"kind": "commit", "revision": commits[name]},
+                            "dependencies": [], "uncertainPaths": [], "declaredWrites": [path]}
+                           for name, path in (("left", "shared.txt"), ("apart", "other.txt"))]}
+            common = {"workspaceId": row["workspaceId"]}
+            prepared = client.call("prepare", {**common, "request": request, "runDirectory": f"{row['resultRoot']}/run"}, 360)
+            need(prepared["status"] == "ok", f"prepare ended {prepared['status']}: {prepared['summary']}")
+            plan = prepared["result"]
+            need(isinstance(plan, dict) and "runtimeManifest" in plan, "prepare gave no plan inline")
+            status = client.call("status", {**common, "plan": plan}, 360)
+            need(status["status"] == "ok", f"status ended {status['status']}: {status['summary']}")
+            value = client.call("recover", {**common, "plan": plan, "grantId": "0" * 32, "action": "abort"}, 360)
+            need(value["status"] == "refused", f"recover without a grant ended {value['status']}: {value['summary']}")
+            return {"prepare": "ok", "status": status["result"]["status"], "recover": "refused", "limit": NO_RECOVERY}
+
+        try:
+            run("version-dir-deleted", deleted, after=ready)
+            run("version-dir-deleted-recover", recover, after=("version-dir-deleted",))
+        finally:
+            if "client" in held:
+                held["client"].close()
+
+        def reinstall() -> dict:
+            before = profile.state()
+            place["package"] = driver.restore(self.args.version)
+            need(profile.plugin(place["package"], "doctor")["verdict"] == "ok", "doctor does not say ok")
+            return same_state(before, profile.state())
+
+        deleted_now = "package" in place and not place["package"].exists()
+        if self.hosted:
+            run("reinstall-after-deletion", reinstall, after=() if deleted_now else ("version-dir-deleted",))
+        elif deleted_now:
+            driver.restore(self.args.version)  # a copy made by this script, for delete-data: it says nothing about the product
+
+    @staticmethod
+    def delete_data(profile: Profile, package: Path, repo: Path, trees: list[Path]) -> dict:
+        if not package.exists():
+            raise CheckNotRun("the package was not put back after the deletion of its directory")
+        preview = profile.plugin(package, "setup", "--telemetry", "local")
+        profile.plugin(package, "setup", "--telemetry", "local", "--apply", "--preview-digest", preview["previewDigest"])
+        workspace = next(row for row in profile.plugin(package, "workspaces")["workspaces"] if row["sourceRoot"] == str(repo))
+        with connected(profile, package) as client:  # so that there are results and telemetry to delete
+            class_of(client.call("analyze-work", work(workspace["workspaceId"], "aim", aim("a.txt", "b.txt"))))
+        before = profile.state()
+        shown = profile.plugin(package, "delete-data", "--dry-run")
+        areas = [area["name"] for area in shown["areas"]]
+        need(shown["status"] == "preview" and profile.state() == before, "the dry run changed data")
+        need({"registry", "results", "telemetry"} <= set(areas), f"the list has only {areas}")
+        foreign = profile.data / "foreign.txt"
+        foreign.write_text("not of Agent Braid\n", encoding="utf-8")
+        blocked = profile.plugin(package, "delete-data", "--yes", accept=(2,))
+        foreign.unlink()
+        need(blocked["status"] == "blocked" and profile.state() == before, "a foreign file did not stop the deletion")
+        files = {path: file_hash(path) for root in (repo, *trees) for path in root.rglob("*") if path.is_file()}
+        done = profile.plugin(package, "delete-data", "--yes")
+        left = profile.state()
+        need(done["status"] == "deleted" and not left, f"the deletion says {done['status']} and leaves {sorted(left)[:5]}")
+        need(all(path.is_file() and file_hash(path) == digest for path, digest in files.items()), "a repository changed")
+        need(profile.plugin(package, "delete-data", "--yes")["status"] == "nothing-to-delete", "a second run found data")
+        return {"areas": areas, "files": sum(area["files"] for area in shown["areas"]), "left": 0}
+
+    # -- a user of the baseline ----------------------------------------------------
+    def populate(self, profile: Profile, package: Path) -> dict:
+        """What a user of the baseline has: two repositories, one with worktrees, local telemetry and results."""
+        first, second = profile.repository("first"), profile.repository("second")
+        worktree = profile.worktrees(first)[0]
+        for options in (("--source-root", first, "--worktree-root", worktree), ("--source-root", second), ("--telemetry", "local")):
+            preview = profile.plugin(package, "setup", *options)
+            profile.plugin(package, "setup", *options, "--apply", "--preview-digest", preview["previewDigest"])
+        for _ in range(2):  # more use than after the change of version, so that counters that start again are lower
+            self.use(profile, package)
+        state = profile.state()
+        need(any("telemetry" in name for name in state) and any("/results/" in name for name in state),
+             "the baseline left no results or no telemetry, so the comparison would show little")
+        return {"first": first, "second": second}
+
+    @staticmethod
+    def rows(profile: Profile, package: Path) -> list[dict]:
+        return profile.plugin(package, "workspaces")["workspaces"]
+
+    def use(self, profile: Profile, package: Path) -> int:
+        """One analysis in every registered workspace over stdio."""
+        rows = self.rows(profile, package)
+        with connected(profile, package) as client:
+            for row in rows:
+                found = class_of(client.call("analyze-work", work(row["workspaceId"], "git",
+                                                                  git_request(Path(row["sourceRoot"]), "left", "apart"))))
+                need(found == "independent-candidate", f"the class is {found}")
+        return len(rows)
+
+    def moved(self, profile: Profile, old: Path, version: str, change: Callable[[], Path]) -> tuple[Path, dict]:
+        """Change the version and use every workspace with it. The data is compared after the change and again after the use."""
+        rows = self.rows(profile, old)
+        before = profile.state()  # after the last command of the old version
+        package = change()
+        same_state(before, profile.state())
+        need(self.rows(profile, package) == rows, "the two versions read other workspaces from one registry")
+        doctor = profile.plugin(package, "doctor")
+        need(doctor["package"]["status"] == "verified" and doctor["pluginVersion"] == version, "doctor does not verify the package")
+        need(doctor.get("verdict", "ok") == "ok" and doctor["status"] == "configured", "doctor finds a problem")
+        used = self.use(profile, package)
+        return package, {**kept_state(before, profile.state(), used), "workspacesUsed": used}
+
+    def update_and_rollback(self) -> None:
+        run, args = self.record.run, self.args
+        profile, driver = self.profile("update")
+        held: dict[str, Any] = {}
+
+        def move(version: str) -> dict:
+            held["package"], result = self.moved(profile, held["package"], version, lambda: driver.change(version))
+            return {**result, "route": driver.route}
+
+        def update() -> dict:
+            held["package"] = driver.place(args.baseline_version)
+            self.populate(profile, held["package"])
+            return move(args.version)
+
+        def rollback() -> dict:
+            third = profile.repository("third")  # registered by the candidate, read by the baseline
+            profile.worktrees(third)
+            value = profile.plugin(held["package"], "register", "--yes", cwd=third)
+            need(value["status"] == "registered" and len(value["added"]) == 2, "the candidate did not register the third repository")
+            self.use(profile, held["package"])
+            return move(args.baseline_version)
+
+        def on_host(version: str) -> dict:
+            """What the host itself has now, read again after the use."""
+            return {"version": version, "packageInventorySha256": file_hash(driver.installed(version) / "package-inventory.json")}
+
+        def uninstall() -> dict:
+            before = profile.state()
+            profile.command("claude", "plugin", "uninstall", PLUGIN, "--scope", "user")
+            need(not driver.rows(), "the host still lists the plugin")
+            return same_state(before, profile.state())
+
+        def by_branch() -> dict:
+            other, installer = self.profile("branch")
+            installer.install(None)
+            package = installer.installed(args.baseline_version)
+            self.populate(other, package)
+
+            def follow() -> Path:
+                self.market.follow(args.version)
+                installer.install(None)
+                return installer.installed(args.version)
+
+            return self.moved(other, package, args.version, follow)[1]
+
+        run("update-keeps-data", update)
+        if self.hosted:
+            run("installer-update-tag", lambda: on_host(args.version), after=("update-keeps-data",))
+        run("rollback-keeps-data", rollback, after=("update-keeps-data",))
+        if self.hosted:
+            run("installer-rollback", lambda: on_host(args.baseline_version), after=("rollback-keeps-data",))
+            run("uninstall-keeps-data", uninstall, after=("rollback-keeps-data",))
+            run("installer-update-branch", by_branch)
+
+
+# ----------------------------------------------------------------------------
+# The checks with a model session
+# ----------------------------------------------------------------------------
+class Sessions:
+    """Four sessions of Claude Code in print mode, each reserved in the ledger first. Off unless asked for.
+
+    The package is loaded for the session only (``--plugin-dir``) and nothing is installed in ``--session-home``. The data of
+    Agent Braid is below ``--work``. The session has no built-in tool and can call two read-only tools of the plugin.
+    """
+
+    PREFIX = "mcp__plugin_agent-braid_agent-braid__"
+    TIMEOUT = 900
+
+    def __init__(self, owner: Qualification) -> None:
+        self.owner, self.args, self.record = owner, owner.args, owner.record
+
+    def missing(self) -> str | None:
+        if not self.owner.hosted:
+            return "needs a host session, and this run has no host (--host none)"
+        if not self.args.run_host_sessions:
+            return "needs a host session; declared and not started (--run-host-sessions was not given)"
+        if not self.record.passed("register-one-step") or self.owner.long is None:
+            return "prerequisite without a pass: register-one-step, long-call"
+        return None
+
+    def run(self) -> None:
+        names = [name for name, (needs, _says) in CHECKS.items() if needs == "session" and name not in self.record.results]
+        if not names:
+            return
+        reason = self.missing()
+        if reason:
+            for name in names:
+                self.record.put(name, NOT_RUN, reason)
+            return
+        profile = Profile(self.owner.work / "session", self.owner.tools)
+        profile.env["AGENT_BRAID_HOME"] = str(profile.root / "data")
+        package = profile.root / "package"
+        shutil.copytree(plugin_of(self.args.build), package, symlinks=True)
+        repo = profile.repository("app")
+        workspace = profile.plugin(package, "register", "--yes", cwd=repo)["workspaceId"]
+        conflict = work(workspace, "git", git_request(repo, "left", "right"))
+        wide = work(workspace, "git", git_request(repo, *self.owner.wide_branches(profile, repo, self.owner.long["files"])))
+
+        def ask(arguments: dict, times: str) -> str:
+            return (f"Call the tool analyze-work of the plugin agent-braid {times} with exactly these arguments. "
+                    f"Do not change them and do not call it again. Then answer with the word done.\n{json.dumps(arguments)}")
+
+        def expect(calls: list[dict], count: int, classes: set[str]) -> dict:
+            found = [class_of(call["value"]) for call in calls if call["name"] == "analyze-work"]
+            need(len(found) == count and set(found) == classes, f"the session has the results {found}")
+            return {"results": len(found), "seconds": [round(call["seconds"], 1) for call in calls]}
+
+        def one() -> dict:
+            return expect(self.session(profile, package, [ask(conflict, "once")]), 1, {"conflicting"})
+
+        def eight() -> dict:
+            text = ask(conflict, "eight times, as eight parallel tool calls in one message,")
+            return expect(self.session(profile, package, [text]), 8, {"conflicting"})
+
+        def slow() -> dict:
+            calls = self.session(profile, package, [ask(wide, "once")])
+            result = expect(calls, 1, {"independent-candidate"})
+            if calls[-1]["seconds"] < LONG_SECONDS:
+                raise CheckNotRun(f"the call took only {calls[-1]['seconds']:.1f} s in the session")
+            return result
+
+        def deleted() -> dict:
+            calls = self.session(profile, package, [ask(conflict, "once"), ask(conflict, "once more")],
+                                 between=lambda: shutil.rmtree(package))
+            return expect(calls, 2, {"conflicting"})
+
+        for name, action in zip(names, (one, eight, slow, deleted), strict=True):  # the deletion is the last one
+            self.record.run(name, action)
+
+    def host_environment(self, profile: Profile) -> dict[str, str]:
+        """Only the host gets the test home, and Git keeps the configuration of the profile, not that of a person."""
+        return {**profile.env, "HOME": str(self.args.session_home), "CLAUDE_CONFIG_DIR": str(self.args.session_home / ".claude"),
+                "GIT_CONFIG_GLOBAL": str(profile.home / ".gitconfig")}
+
+    def session(self, profile: Profile, package: Path, turns: list[str], between: Callable[[], Any] | None = None) -> list[dict]:
+        """One session with its turns; returns the tool calls with their envelopes. It is counted before it starts."""
+        env = self.host_environment(profile)
+        try:
+            ledger = Ledger(self.args.ledger)
+            identifier = ledger.reserve(self.args.host, "qualification", "subscription", "0", env=env)
+        except LedgerRefusal as exc:
+            raise CheckNotRun(f"the session ledger refused the session: {exc}") from exc
+        outcome = "failed"
+        try:
+            calls, outcome = self.converse(profile, env, package, turns, between)
+        finally:
+            ledger.settle(identifier, None, outcome)
+        need(outcome == "completed", f"the session ended as {outcome}")
+        return calls
+
+    def converse(self, profile: Profile, env: dict[str, str], package: Path, turns: list[str], between) -> tuple[list[dict], str]:
+        argv = [str(self.args.host_executable), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
+                "--verbose", "--plugin-dir", str(package), "--tools", "", "--permission-mode", "dontAsk",
+                "--allowedTools", f"{self.PREFIX}analyze-work,{self.PREFIX}plugin-status", "--no-session-persistence",
+                *(["--model", self.args.session_model] if self.args.session_model else [])]
+        calls: dict[str, dict] = {}
+        with (profile.root / "session.log").open("ab") as log:
+            process = subprocess.Popen(argv, env=env, cwd=profile.projects / "app", stdin=subprocess.PIPE,
+                                       stdout=subprocess.PIPE, stderr=log, text=True)
+            expired = threading.Event()
+            timer = threading.Timer(self.TIMEOUT, lambda: (expired.set(), process.kill()))
+            timer.start()
+            try:
+                ended = 0
+                for index, text in enumerate(turns):
+                    if index and between:
+                        between()
+                    process.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
+                    process.stdin.flush()
+                    for line in process.stdout:
+                        event = json.loads(line)
+                        self.collect(event, calls)
+                        if event.get("type") == "result":
+                            ended += not event.get("is_error")
+                            break
+                process.stdin.close()
+                code = process.wait(60)
+            except (BrokenPipeError, subprocess.TimeoutExpired):
+                ended, code = -1, 1
+            finally:
+                timer.cancel()
+                if process.poll() is None:
+                    process.kill()
+                process.wait(10)
+                process.stdout.close()
+        done = [call for call in calls.values() if "value" in call]
+        return done, "timeout" if expired.is_set() else "completed" if ended == len(turns) and not code else "failed"
+
+    def collect(self, event: dict, calls: dict[str, dict]) -> None:
+        content = (event.get("message") or {}).get("content") if event.get("type") in {"assistant", "user"} else None
+        for part in content if isinstance(content, list) else ():
+            if part.get("type") == "tool_use" and part["name"].startswith(self.PREFIX):
+                calls[part["id"]] = {"name": part["name"].removeprefix(self.PREFIX), "at": time.monotonic()}
+            elif part.get("type") == "tool_result" and part.get("tool_use_id") in calls:
+                call, text = calls[part["tool_use_id"]], part.get("content")
+                text = "".join(item.get("text", "") for item in text) if isinstance(text, list) else str(text)
+                try:
+                    value = json.loads(text)
+                except ValueError:
+                    value = None
+                if not isinstance(value, dict) or "status" not in value:  # the host cut it, or answered in its place
+                    value = {"status": "without a result", "summary": text[:200]}
+                call.update(value=value, seconds=time.monotonic() - call.pop("at"))
+
+
+# ----------------------------------------------------------------------------
+# The command line
+# ----------------------------------------------------------------------------
+def digest_argument(text: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{64}", text):
+        raise argparse.ArgumentTypeError("expected 64 lowercase hexadecimal digits")
+    return text
+
+
+def version_argument(text: str) -> str:
+    if not re.fullmatch(r"\d+\.\d+\.\d+(-(alpha|beta)\.\d+)?", text):
+        raise argparse.ArgumentTypeError("expected a version such as 0.1.0-alpha.10")
+    return text
+
+
+def run_argument(text: str) -> int:
+    if not re.fullmatch(r"[1-9]\d*", text):
+        raise argparse.ArgumentTypeError("expected the number of a run")
+    return int(text)
+
+
+def host_argument(text: str) -> str:
+    try:
+        return NO_HOST if text == NO_HOST else host_registry.normalize(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
+    parser.add_argument("--version", type=version_argument, required=True, help="the version of the build")
+    parser.add_argument("--platform", choices=PLATFORMS, required=True, help="the platform of this machine")
+    parser.add_argument("--host", type=host_argument, required=True, help="claude-code, or none for the package without a host")
+    parser.add_argument("--host-executable", type=Path, help="the host command; needed with a host")
+    parser.add_argument("--build", type=Path, required=True, help="the output directory of build_native_plugin.py")
+    parser.add_argument("--build-sha256", type=digest_argument, required=True, help="its treeSha256")
+    parser.add_argument("--candidate-run", type=run_argument, help=f"the build is the artifact {CANDIDATE_ARTIFACT} of this run of "
+                        f"{CANDIDATE_WORKFLOW}; without it the record says that the build is not the candidate")
+    parser.add_argument("--second-build", type=Path, help="another build of the same source commit")
+    parser.add_argument("--baseline", type=Path, required=True, help="the files of the published version to update from")
+    parser.add_argument("--baseline-sha256", type=digest_argument, required=True)
+    parser.add_argument("--baseline-version", type=version_argument, default="0.1.0-alpha.9")
+    parser.add_argument("--work", type=Path, required=True, help="a new directory for the isolated profiles; several GB")
+    parser.add_argument("--keep-work", action="store_true", help="do not delete it at the end")
+    parser.add_argument("--output", type=Path, required=True, help="the JSON record, a new file outside --work")
+    parser.add_argument("--run-host-sessions", action="store_true", help="also run the checks that start model sessions")
+    parser.add_argument("--ledger", type=Path, help="the session ledger of the plan; needed with --run-host-sessions")
+    parser.add_argument("--session-home", type=Path, help="a test home signed in to the host with HOME "
+                        "and CLAUDE_CONFIG_DIR=$HOME/.claude; needed with --run-host-sessions")
+    parser.add_argument("--session-model", help="the model of the sessions; default: the one of the host")
+    return parser.parse_args(argv)
+
+
+def validate(args: argparse.Namespace) -> None:
+    """Refuse before anything is written."""
+    system = (platform.system(), platform.machine())
+    if PLATFORMS[args.platform] != system:
+        raise Refused(f"--platform {args.platform} is not this machine ({' '.join(system)})")
+    if args.version == args.baseline_version:
+        raise Refused("the version and the baseline version are the same")
+    for name in ("build", "second_build", "baseline", "host_executable", "ledger", "session_home"):
+        path = getattr(args, name)
+        if path is not None:
+            if not path.exists():
+                raise Refused(f"--{name.replace('_', '-')} does not exist")
+            setattr(args, name, path.resolve())
+    if args.second_build == args.build:
+        raise Refused("--second-build is the build itself")
+    if args.host == NO_HOST:
+        if args.host_executable or args.run_host_sessions:
+            raise Refused("--host none has no host executable and no sessions")
+    elif args.host not in WRITTEN_HOSTS:
+        raise Refused(f"the checks for {args.host} are not written yet; this script has {', '.join(WRITTEN_HOSTS)} and none")
+    elif args.host_executable is None:
+        raise Refused("a host needs --host-executable")
+    if args.run_host_sessions:
+        if args.ledger is None or args.session_home is None:
+            raise Refused("--run-host-sessions needs --ledger and --session-home")
+        user = Path.home().resolve()
+        if args.session_home == user or user.is_relative_to(args.session_home):
+            raise Refused("--session-home is the home of the user; use a test home")
+    args.work, args.output = args.work.absolute(), args.output.absolute()
+    for path, label in ((args.work, "--work"), (args.output, "--output")):
+        if os.path.lexists(path):
+            raise Refused(f"{label} already exists")
+        if not path.parent.is_dir() or path.parent.resolve() != path.parent:
+            raise Refused(f"the directory of {label} must exist, and its path must have no symbolic link")
+    if args.output.is_relative_to(args.work):
+        raise Refused("--output is inside --work, which is deleted at the end")
+    if shutil.which("git") is None:
+        raise Refused("Git was not found")
+
+
+def environment(args: argparse.Namespace) -> dict:
+    """What ran. The checks are done, so an error here is written down and stops nothing."""
+    home, tools, problems = args.work / "version-home", args.work / "tools", {}
+    home.mkdir()
+
+    def version(name: str) -> str | None:
+        try:
+            return subprocess.run([str(tools / name), "--version"], env=base_environment(home, home, tools), capture_output=True,
+                                  text=True, timeout=60, check=True).stdout.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            problems["reason"] = f"no version: {type(exc).__name__}"
+            return None
+
+    found = {"system": platform.system(), "release": platform.release(), "machine": platform.machine(),
+             "python": platform.python_version(), "git": version("git"), "host": None}
+    if args.host_executable:
+        found["host"] = {"id": args.host, "version": version("claude"), "sha256": file_hash(args.host_executable),
+                         "shield": "sandbox-exec: no Keychain, no connection to another machine" if sys.platform == "darwin" else "a new HOME only"}
+    return {**found, **problems}
+
+
+def build_origin(run: int | None, same_digest: bool) -> dict:
+    if run is None:
+        return {"candidate": False, "from": "a build made here, for work in progress"}
+    return {"candidate": same_digest, "from": "the artifact of a workflow run, as the caller says" if same_digest
+            else "refused: other bytes than the digest given for this run", "workflow": CANDIDATE_WORKFLOW,
+            "artifact": CANDIDATE_ARTIFACT, "runId": run}
+
+
+def qualify(args: argparse.Namespace) -> dict:
+    started = datetime.now(timezone.utc)
+    args.work.mkdir(mode=0o700)
+    try:
+        qualification = Qualification(args)
+        outcome = qualification.run()
+        origin = build_origin(args.candidate_run, qualification.record.passed("build-digest"))
+        document = {
+            "schema": SCHEMA, **{key: outcome[key] for key in ("status", "exitCode", "counts", "failed", "notRun")},
+            "parameters": {"version": args.version, "platform": args.platform, "host": args.host,
+                           "buildSha256": args.build_sha256, "buildOrigin": origin,
+                           "baselineVersion": args.baseline_version, "baselineSha256": args.baseline_sha256, "secondBuild": args.second_build is not None,
+                           "hostSessions": args.run_host_sessions},
+            "environment": environment(args), "startedAt": started.isoformat(timespec="seconds"),
+            "finishedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "checks": outcome["checks"],
+            "executionAuthorization": False,
+            "limits": [*([] if origin["candidate"] else ["This build is not the candidate: the record supports no claim about "
+                                                         "the published bytes."]),
+                       "A check that was not run is not a pass.",
+                       "The marketplace was a local repository: no download from GitHub and no download time was measured.",
+                       "It is an engineering record of a script: no human observation, approval or release decision.",
+                       "Eight parallel calls that all answer is claimed from parallel-8. parallel-8-long shows the documented limit "
+                       "of the queue: it accepts the refusal admission-busy once for each call, and its detail has the counts.",
+                       NO_RECOVERY,
+                       "Without a host an update and a rollback are copies of a directory: only what the versions do with the data "
+                       "is checked, not an installer.",
+                       "The false-safe corpus counts its own cases only."]}
+        return json.loads(qualification.record.hide(json.dumps(document)))
+    finally:
+        if not args.keep_work:
+            shutil.rmtree(args.work, ignore_errors=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        validate(args)
+        document = qualify(args)
+    except Refused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    with args.output.open("x", encoding="utf-8") as stream:
+        stream.write(json.dumps(document, indent=2) + "\n")
+    print(json.dumps({key: document[key] for key in ("status", "exitCode", "counts", "failed", "notRun")}))
+    return document["exitCode"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
