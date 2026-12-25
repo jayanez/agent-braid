@@ -412,10 +412,10 @@ class BoundedInputTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(line, "{\n")
         self.assertEqual("{\n", await _BoundedInput(io.StringIO("\ud800\n")).__anext__())
 
-    async def test_stream_caps_and_closes_on_oversized_line(self):
+    async def test_stream_caps_an_oversized_line_and_drains_it_within_a_bound(self):
         class CountingStream:
-            def __init__(self):
-                self.remaining = MAX_FRAME_BYTES + 50_000
+            def __init__(self, extra):
+                self.remaining = MAX_FRAME_BYTES + extra
                 self.calls = 0
             def readline(self, size=-1):
                 self.calls += 1
@@ -424,11 +424,20 @@ class BoundedInputTests(unittest.IsolatedAsyncioTestCase):
                 count = min(size, self.remaining)
                 self.remaining -= count
                 return b"x" * count
-        stream = CountingStream()
-        line = await _BoundedInput(stream).__anext__()
-        self.assertEqual(line, "{\n")
+        # A line a little over the limit is read to its newline and dropped: the input stays open.
+        stream = CountingStream(50_000)
+        bounded = _BoundedInput(stream)
+        self.assertEqual(await bounded.__anext__(), "{\n")
         self.assertLess(stream.calls, 200)
+        self.assertEqual(stream.remaining, 0)
+        self.assertFalse(bounded.closed)
+        # Past the drain bound the input is closed without reading the rest.
+        stream = CountingStream(100 * MAX_FRAME_BYTES)
+        bounded = _BoundedInput(stream)
+        self.assertEqual(await bounded.__anext__(), "{\n")
         self.assertGreater(stream.remaining, 0, "oversized input should close without unbounded draining")
+        self.assertTrue(bounded.closed)
+        self.assertLess(stream.calls, 1000)
 
 
 class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):

@@ -741,6 +741,71 @@ held-out result is recorded; that alpha's release record lists it
 - **Telemetry.** The refusal reason is counted in the `other` bucket, because the
   `refusal-reason` vocabulary is unchanged.
 
+### Service changes after 0.1.0-alpha.9 (unreleased)
+
+Not in any published alpha yet (`tests/test_tooling_mcp_service_layer.py`). None of them was measured in a host
+session.
+
+- **`units` uses the analyzer's path rule.** A path inside another path of a different unit is a conflict when
+  either side writes it: `src` against `src/a.py` returns `ok` with `conflicting`, where it was refused and sent to
+  `aim`. A pair the rule cannot decide returns `ok` with `unknown`: a path under a directory that the other unit
+  spells in another letter case (`Src/a.py` against `src`), a `*` or `[`, a `%`, quotation marks around a name, or
+  a trailing dot or space. Three spellings never reach the rule as written. `units` refuses a `..` segment, and it
+  refuses two resources that differ only in letter case (`[case-only-duplicate-resource]`). It compares a path only
+  up to its first `#` or `?`, so `a#1.py` against `a#2.py` is `conflicting` and `a#1.py` against `b.py` is
+  disjoint. Paths that differ in letter case and in more than that (`Src/a.py` against `src/b.py`) are disjoint.
+  A unit with an effect of kind `call`, `transform`, `emit`, `delete` or `deploy` is `unknown` against every other
+  unit under `aim` too, with any coverage. So units that the rule decides disjoint are refused with
+  `[units-cannot-answer-independence]` only when at least two of them have none of those kinds, which is when
+  `aim` could call a pair independent; otherwise they return `ok` with `unknown`.
+- **`ok` units replies stay under 256 KiB.** The summary lists the pair counts (`pairs: 3 conflicting, 1 unknown`).
+  In an `ok` result, `constructedRequest` is always a reference to the evidence artifact, which holds `{report,
+  constructedRequest, provenance}` whole; read the artifact to replay the request under `aim`. A tool reply carries
+  the result twice, as text and as structured content, and the limit is on the reply as delivered. When the report
+  does not fit twice, the whole result is that reference: with short names this happens above about 25 units, and
+  32 units (496 pairs) are always a reference. Measured over stdio with 32 units: about 510 KB before, under 3 KB
+  now. The `[units-cannot-answer-independence]` refusal still carries `constructedRequest` inline and is not held
+  to this limit; with 32 units of short names it is about 86 KB.
+- **`git` accepts a base that has moved on and merges as text.** Each source is compared from its merge base with
+  `baseRevision`. Every pair carries `textualMerge` (`clean`, `conflict` or `unavailable` with a reason), and the
+  provenance carries `textualMerge`, and per operation `mergeBase` and `baseTextualMerge` when they apply. A
+  textual conflict makes a pair `conflicting`; a clean merge never makes a pair independent. A source whose files
+  the base changed is never `independent-candidate`. A commit source that is `baseRevision` itself is now
+  `unknown`. The textual merge applies no `.gitattributes` and no merge driver.
+- **A cancelled or timed-out Git analysis** returns `status: unknown` with
+  `Git observation failed (<cause>); no relationship was determined`.
+- **Path refusals name the field.** `... at /repository; expected the configured source root (sourceRoot in
+  plugin-status)` or `... at /operations/<i>/source/path; expected the source root or a registered worktree root
+  (worktreeRoots in plugin-status)`. The text is the same for a missing path and for one outside the roots.
+- **Kind and argument refusals say what is accepted**: the three kinds, or the argument names of the tool. Names
+  the caller sent are not echoed.
+- **Read-only evidence no longer fills the inventory.** When the 128 artifacts or 32 MiB of a connection are
+  used, the oldest evidence that can be produced again is removed to admit the next call: that of `analyze-work`
+  and `analyze`, and that of `status` and `verify` except the newest of each per run. Reading removed evidence
+  answers `Owned evidence expired`; repeat the call to produce it again. Three things are never removed: evidence
+  of `prepare`, `execute` and `recover`, which belongs to a run; the evidence of a call that is still running; and
+  the newest evidence of each workspace, which is the result it answered last. `inventory-full` is answered only
+  when what is never removed leaves no room.
+- **Evidence is removed for what is stored, not for what running calls reserve.** Each running call reserves
+  8 MiB. A call that would fit alone but not beside the running ones removes nothing: on the plugin it waits its
+  turn, up to the 30 s queue limit, and on the portable server it is refused with `admission-busy` (`Evidence space
+  is reserved by the active calls`); the same call fits when one of them has returned. On the portable server a
+  fourth simultaneous call is therefore admitted only while nothing is stored. Once a connection has stored about 127
+  results, it runs one call at a time: the plugin makes the others wait, and the portable server refuses them. A result delivered only as a
+  reference should be read before later calls fill the inventory: about a hundred small results, or three of the
+  8 MiB maximum.
+- **Refused frames are answered.** A JSON-RPC request that is nested too deep, repeats a member, holds a
+  non-finite number or exceeds 1 MiB gets an error reply for its `id`: code `-32600` (Invalid Request), a message
+  that says why, and the cause in `data` (`frame-too-deep`, `frame-duplicate-member`, `frame-non-finite-number` or
+  `frame-too-large`). Before the handshake the reply is the SDK's `-32602`. A frame over 1 MiB is read to its
+  newline (up to 16 MiB) and dropped, and the server keeps serving; the `id` of such a frame is read only when it
+  is the first member, the member after `jsonrpc`, or the last one. A frame whose `id` cannot be read, or is not a
+  number or a short printable string, still gets no reply, and neither does an oversize frame that starts as a
+  response does (`result` or `error` before any `method`).
+- **Skill name.** The plugin's `analyze-work` description and the `units` refusal name the skill `analyze`, as the
+  plugin packages it. The portable server keeps `agent-braid-analyze`. The plugin description therefore differs by
+  that word from the text SPEC-079 measured.
+
 ### Release notes for 0.1.0-alpha.8
 
 Release notes for the plugin release that ships SPEC-069, version `0.1.0-alpha.8`

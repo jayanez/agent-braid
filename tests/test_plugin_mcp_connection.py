@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 
 from agent_braid import plugin_mcp, telemetry_audit
+from agent_braid import tooling_mcp as core
 from agent_braid.plugin_mcp import PluginRouter
 from agent_braid.plugin_registry import RegistryError, RegistryStale, apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
@@ -40,6 +41,10 @@ class ConnectionTestCase(unittest.TestCase):
     def busy(self, router):
         """Hold the connection as a call that runs alone does."""
         return router.admission.turn(alone=True, cancelled=threading.Event())
+
+    def busy_shared(self, router):
+        """Hold the connection as a running analysis does."""
+        return router.admission.turn(alone=False, cancelled=threading.Event())
 
     def analyze(self, router, identifier, cancelled=None):
         return router.invoke('analyze-work', {'workspaceId': identifier, 'kind': 'aim', 'request': SAMPLE},
@@ -233,6 +238,164 @@ class ParallelCallTests(ConnectionTestCase):
                 refused = self.analyze(router, self.ids()[self.repo])
                 self.assertLess(time.monotonic() - started, 5)  # it does not wait for a turn that cannot help
                 self.assertEqual(refused['result'], {'code': 'inventory-full'})
+
+    def test_read_only_evidence_is_given_up_oldest_first_over_all_workspaces(self):
+        other = self.second_repo()
+        self.install([self.repo, other])
+        router, ids = PluginRouter(self.home), self.ids()
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 4):
+            calls = [self.analyze(router, ids[self.repo if index % 3 else other]) for index in range(12)]
+        self.assertEqual({call['status'] for call in calls}, {'ok'})
+        self.assertEqual(router._inventory()[0], 4)
+        held = {artifact for service in router.services.values() for artifact in service.artifacts}
+        self.assertEqual(held, {call['evidenceRefs'][0]['artifactId'] for call in calls[-4:]})
+        with self.assertRaisesRegex(core.ToolingError, 'expired'):
+            router.read_resource(calls[0]['evidenceRefs'][0]['uri'])
+        newest = calls[-1]['evidenceRefs'][0]
+        self.assertEqual(json.loads(router.read_resource(newest['uri'])[1])['sha256'], newest['sha256'])
+
+    def test_two_hundred_calls_on_one_connection_are_all_answered(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        self.assertEqual({self.analyze(router, identifier)['status'] for _ in range(200)}, {'ok'})
+        self.assertLessEqual(router.status()['evidenceInventory']['count'], core.MAX_INVENTORY_ARTIFACTS)
+
+    def store(self, service, name, operation, size=2):
+        data = b'x' * size
+        service._store(core._Artifact(name, 'run-seeded', data, 'application/json', core._digest_bytes(data), size,
+                                      operation, next(core._artifact_order)))
+
+    def test_evidence_of_a_run_is_never_given_up_and_alone_fills_the_inventory(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service = router.services[identifier]
+        for index, operation in enumerate(('prepare', 'execute', 'recover')):
+            self.store(service, f'ev-run-{index}', operation)
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 5):
+            for _ in range(5):
+                self.assertEqual(self.analyze(router, identifier)['status'], 'ok')
+            self.assertEqual(router._inventory(kept=True)[0], 4)  # the three of the run and the newest result
+            self.store(service, 'ev-run-3', 'prepare')
+            self.assertEqual(self.analyze(router, identifier)['status'], 'ok')  # the older results made room
+            self.store(service, 'ev-run-4', 'execute')
+            self.store(service, 'ev-run-5', 'prepare')
+            refused = self.analyze(router, identifier)
+        self.assertEqual(refused['result'], {'code': 'inventory-full'})
+        self.assertIn('reconnect the Agent Braid MCP server to continue', refused['summary'])
+        self.assertLessEqual({f'ev-run-{index}' for index in range(6)}, set(service.artifacts))
+
+    def test_older_status_evidence_of_a_run_is_given_up_and_its_newest_is_kept(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service = router.services[identifier]
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 4):
+            for index in range(12):
+                self.store(service, f'ev-status-{index}', 'status')
+                self.assertEqual(self.analyze(router, identifier)['status'], 'ok')
+        self.assertIn('ev-status-11', service.artifacts)
+        self.assertLessEqual(len(service.artifacts), 4)
+        self.assertIn('ev-status-0', service.expired)
+
+    def test_a_second_call_waits_for_the_first_instead_of_evicting_for_its_reservation(self):
+        """Stored evidence that fits beside one call is not given up to fit two."""
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service = router.services[identifier]
+        for index in range(2):
+            self.store(service, f'ev-large-{index}', 'analyze-work', core.MAX_ARTIFACT_BYTES)
+        earlier = self.analyze(router, identifier)['evidenceRefs'][0]
+        entered, release, results = threading.Event(), threading.Event(), []
+        real = service.invoke
+
+        def slow(*args):
+            entered.set()
+            release.wait(10)
+            return real(*args)
+        with mock.patch.object(service, 'invoke', side_effect=slow) as served:
+            threads = [threading.Thread(target=lambda: results.append(self.analyze(router, identifier))) for _ in range(2)]
+            threads[0].start()
+            self.assertTrue(entered.wait(5))
+            threads[1].start()
+            deadline = time.monotonic() + 5
+            while not router.admission._queue and time.monotonic() < deadline:
+                time.sleep(0.005)
+            time.sleep(0.2)
+            self.assertEqual(served.call_count, 1)  # the second call waits
+            self.assertEqual(dict(service.expired), {})
+            self.assertEqual(router.read_resource(earlier['uri'])[0], 'application/json')
+            release.set()
+            for thread in threads:
+                thread.join()
+        self.assertEqual([r['status'] for r in results], ['ok', 'ok'], [r['summary'] for r in results])
+        self.assertEqual(dict(service.expired), {})
+        self.assertEqual(router._inventory()[0], 5)
+
+    def test_a_second_call_that_cannot_wait_longer_is_told_busy_and_nothing_is_evicted(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service = router.services[identifier]
+        for index in range(2):
+            self.store(service, f'ev-large-{index}', 'analyze-work', core.MAX_ARTIFACT_BYTES)
+        with self.busy_shared(router), mock.patch.object(plugin_mcp, 'ADMISSION_WAIT_SECONDS', 0.2):
+            refused = self.analyze(router, identifier)
+        self.assertEqual((refused['result'], refused['summary']), ({'code': 'admission-busy'}, BUSY))
+        self.assertEqual(dict(service.expired), {})
+        self.assertEqual(self.analyze(router, identifier)['status'], 'ok')
+        self.assertEqual(dict(service.expired), {})
+
+    def test_a_call_alone_gives_up_only_what_its_own_evidence_needs(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service = router.services[identifier]
+        for index in range(4):
+            self.store(service, f'ev-large-{index}', 'analyze-work', core.MAX_ARTIFACT_BYTES)
+        self.assertEqual(self.analyze(router, identifier)['status'], 'ok')
+        self.assertEqual(list(service.expired), ['ev-large-0'])
+
+    def test_the_result_each_workspace_answered_last_is_not_given_up_for_another_workspace(self):
+        other = self.second_repo()
+        self.install([self.repo, other])
+        router, ids = PluginRouter(self.home), self.ids()
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 3):
+            first = self.analyze(router, ids[other])['evidenceRefs'][0]
+            later = [self.analyze(router, ids[self.repo]) for _ in range(10)]
+        self.assertEqual({call['status'] for call in later}, {'ok'})
+        self.assertEqual(json.loads(router.read_resource(first['uri'])[1])['sha256'], first['sha256'])
+        self.assertEqual(router._inventory()[0], 3)
+
+    def test_many_threads_over_two_workspaces_lose_no_result_that_was_just_answered(self):
+        other = self.second_repo()
+        self.install([self.repo, other])
+        router, ids = PluginRouter(self.home), self.ids()
+        problems, answered = [], []
+
+        def work(identifier):
+            for _ in range(12):
+                envelope = self.analyze(router, identifier)
+                if envelope['status'] != 'ok':
+                    problems.append(envelope['summary'])
+                    continue
+                reference = envelope['evidenceRefs'][0]
+                answered.append(reference['artifactId'])
+                try:
+                    router.read_resource(reference['uri'])
+                except core.ToolingError as exc:
+                    # Only a result that a later call of the same workspace has replaced as its newest may be gone.
+                    if 'expired' not in str(exc) or router.services[identifier].newest == reference['artifactId']:
+                        problems.append(str(exc))
+
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 6):
+            threads = [threading.Thread(target=work, args=(ids[repo],)) for repo in (self.repo, other) for _ in range(4)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(120)
+            self.assertLessEqual(router._inventory()[0], 6)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(answered), 96)
+        for service in router.services.values():
+            self.assertEqual((service.held, service.active_calls, service.reserved_bytes), ({}, 0, 0))
+            self.assertIn(service.newest, service.artifacts)
 
     def test_a_cancelled_call_leaves_the_queue(self):
         self.install()
@@ -489,7 +652,8 @@ class DeletedPackageTests(ConnectionTestCase):
 
     def test_negative_control_without_the_preload_the_same_calls_fail(self):
         self.install()
-        self.assertEqual(self.probe('lazy', self.calls()), ['ImportError', 'ok', 'ok', 'error'])
+        # The service imports `units` when it is loaded, so only plugin-status still needs the preload.
+        self.assertEqual(self.probe('lazy', self.calls()), ['ImportError', 'ok', 'ok', 'ok'])
 
 
 @unittest.skipUnless(importlib.util.find_spec('mcp'), 'optional mcp==2.3.0 SDK is unavailable')
@@ -564,6 +728,68 @@ class ParallelStdioTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(answer['result']['status'], 'registry-unusable')
         self.assertIn('plugin refused: The workspace registry is damaged', text)
         self.assertNotIn(str(self.base), text)
+
+
+@unittest.skipUnless(importlib.util.find_spec('mcp'), 'optional mcp==2.3.0 SDK is unavailable')
+class RawStdioTests(unittest.TestCase):
+    """Lines as the plugin server writes them: the size of a units reply and the answer to a refused frame."""
+    setUp = registry_tests.PluginRegistryTests.setUp
+    install = registry_tests.PluginRegistryTests.install
+
+    def serve(self):
+        self.install()
+        server = subprocess.Popen([sys.executable, '-m', 'agent_braid', 'plugin', 'serve', '--home', str(self.home)],
+                                  cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+        def stop():
+            server.stdin.close()
+            server.stdout.close()
+            server.wait(timeout=10)
+        self.addCleanup(stop)
+        self.server = server
+        self.send({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+            'protocolVersion': '2025-11-25', 'capabilities': {}, 'clientInfo': {'name': 'raw', 'version': '1'}}})
+        self.assertEqual(json.loads(self.line())['id'], 1)
+        self.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+        return load(self.home)['workspaces'][0]['workspaceId']
+
+    def send(self, frame):
+        self.server.stdin.write(frame if isinstance(frame, bytes) else json.dumps(frame).encode() + b'\n')
+        self.server.stdin.flush()
+
+    def line(self):
+        import select
+        ready, _, _ = select.select([self.server.stdout], [], [], 30)
+        self.assertTrue(ready, 'the server sent no reply')
+        return self.server.stdout.readline()
+
+    def test_the_reply_to_32_units_is_under_256_kib_on_the_wire(self):
+        identifier = self.serve()
+        for count, inline in ((20, True), (32, False)):
+            units = [{'id': f'unit-{index:02d}', 'effects': [{'kind': 'write', 'resource': f'src/m{index}/f.py'},
+                                                            {'kind': 'write', 'resource': 'docs/shared.md'}]}
+                     for index in range(count)]
+            self.send({'jsonrpc': '2.0', 'id': count, 'method': 'tools/call', 'params': {
+                'name': 'analyze-work', 'arguments': {'workspaceId': identifier, 'kind': 'units', 'request': {
+                    'unitsRequestVersion': '0.1.0-alpha', 'units': units}}}})
+            line = self.line()
+            envelope = json.loads(line)['result']['structuredContent']
+            with self.subTest(count=count):
+                self.assertEqual(envelope['summary'], f'analyze-work completed; pairs: {count * (count - 1) // 2} conflicting')
+                self.assertLess(len(line), core.INLINE_RESULT_BYTES)
+                self.assertEqual('report' in envelope['result'], inline)
+                reference = envelope['result']['constructedRequest'] if inline else envelope['result']
+                self.assertEqual(reference['type'], 'evidence-artifact-reference')
+                self.assertEqual(reference['uri'], envelope['evidenceRefs'][0]['uri'])
+
+    def test_a_refused_frame_is_answered_as_an_invalid_request(self):
+        self.serve()
+        self.send(b'{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"plugin-status","arguments":'
+                  + b'[' * 60 + b']' * 60 + b'}}\n')
+        reply = json.loads(self.line())
+        self.assertEqual((reply['id'], reply['error']['code'], reply['error']['data']), (7, -32600, 'frame-too-deep'))
+        self.send({'jsonrpc': '2.0', 'id': 8, 'method': 'tools/call', 'params': {'name': 'plugin-status', 'arguments': {}}})
+        self.assertEqual(json.loads(self.line())['result']['structuredContent']['status'], 'ok')
 
 
 if __name__ == '__main__':

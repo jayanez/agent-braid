@@ -192,6 +192,7 @@ package of its first build, before the upload. That step has not run yet: it run
   command counts instead of stopping.
 - The units route of the MCP tool still refuses disjoint-looking units with its own string comparison
   (`tooling_mcp._units_disjoint`). `analysis.footprint_overlaps` is public so that layer can use the same rule.
+  Section 10 records the later change that does so.
 - `ARCHITECTURE.md` (line 11, "Exact-resource effects") and `docs/STATUS.md` (line 424, "Exact-resource conflicts")
   still describe the analyzer by its old rule. They are authority and status files with one writer each and are left to
   that writer. Section 9.5 lists the other texts that do.
@@ -383,3 +384,89 @@ None is edited by this change. Line numbers are those of this commit.
 - The reason sentences are not reworded (section 6).
 - The corpus has one moved-base case. A base that changed the files of a source and a textual conflict with the base tip
   stay with the unit tests of the Git track.
+
+## 10. The units kind through the MCP service (2026-12-24)
+
+A later change, on top of section 9. `tooling_mcp._units_disjoint` now decides with `analysis.footprint_overlaps`:
+units are refused and sent to `aim` only when the rule decides every pair disjoint. A path inside another is a conflict
+and a pair the rule leaves undecided stays `unknown`, both with status `ok`.
+
+The corpus gains a route, `units-tool`, which runs the units kind through `tooling_mcp.ToolingService` in two empty
+temporary roots, and six cases, FS-UNITS-101 to FS-UNITS-106. The refusal of disjoint units counts as `unknown`. KU-05
+now says that only the units kind of the service is run.
+
+| | |
+|---|---|
+| SHA-256 | `9d56257f72fe35d89ac79f8c51036e10dadb5d0ebb99a150ea5e5de4d86269a7` |
+| Cases | 102: 74 `aim`, 18 `git`, 4 `units`, 6 `units-tool`. 60 expect `unknown`, 26 `conflicting`, 14 `independent-candidate`, 2 `ordered` |
+
+The hash and the counts of section 5 are those of the 96 cases and stay as dated. Measured on 2026-12-24 on the 102
+cases:
+
+| Analyzer | `falseSafeCount` | Mismatches | Exit |
+|---|---|---|---|
+| This change | 0 | 0 | 0 |
+| This change with `_units_disjoint` replaced by the string comparison it had | 0 | 2 (FS-UNITS-101, FS-UNITS-103) | 2 |
+
+The mutant gives no false-safe answer because the units kind never answers `independent-candidate`: its wrong answer
+is a refusal where a conflict is due. The other rows of section 5 were not measured again on the 102 cases.
+`--installed` now needs `research.lab` beside `agent_braid`, as the plugin package has it; the build job has not run
+with this change.
+
+## 11. Corrections to the service layer after the independent review (2026-12-25)
+
+An independent model agent reviewed section 10's change and asked for changes. Decided by the model agent of the track
+under the owner's delegation of 2026-12-24; each item is reversible and says how. The review of these corrections
+belongs to the pull request and is not claimed here. Section 10 keeps its figures as dated.
+
+### 11.1 What changed
+
+| Change | Why | Undo |
+|---|---|---|
+| An `ok` units result always carries `constructedRequest` as a reference to its evidence artifact. When the reply as delivered (the envelope as text and again as structured content) would pass 256 KiB less a 4 KiB margin, the whole result is that reference | Measured over stdio before: 510 KB for 32 units, because the limit was applied to the result counted once | Restore the inline branch of `tooling_mcp.ToolingService._envelope` |
+| Units are redirected to `aim` only when at least two of them are free of the effect kinds of `analysis.EXTERNAL_OR_TRANSFORMING` | With fewer, every pair is `unknown` under `aim` with complete coverage too. The review asked for no redirect when any unit has such a kind; that would also keep from `aim` two plain units beside a third, a pair `aim` can decide, so the rule is narrower than asked | Remove the `decidable` lines of `tooling_mcp._units_disjoint` |
+| Evidence is given up only for what is stored: until the call would fit with no other call running. Space that running calls reserve answers `admission-busy` on the portable server; on the plugin router the call waits its turn | A fourth simultaneous call emptied the inventory, and a result answered a moment before could be gone | Restore `_make_room` and the `_room` and `_clear` of `plugin_mcp.PluginRouter` from `2b64ed7c` |
+| The newest artifact of a service and the artifact of a call that has not returned are never given up | A result delivered as a reference exists only as evidence | Drop the two terms from `ToolingService._evictable` |
+| Older `status` and `verify` evidence of a run is given up; the newest of each per run stays | Asking for the status of one run 128 times can fill the inventory of the connection (read in the code, not reproduced with a runtime). No plan, grant or run refers to an artifact id, and the call can be repeated | Empty `tooling_mcp._RUN_INSPECTION` |
+| A refused frame is answered with `-32600` and its cause, through a handler the SDK calls; an oversize frame that starts as a response does gets no reply | `-32601 Method not found` read as "this server has no such method". The SDK stays the only writer of the output | Remove `answer_refused_frames` and its two calls |
+| The corpus runner knows `answered`: in such a case the units tool must answer with a report, and its redirect is an error | Without it the redirect counted as `unknown`, so the cases below could not tell the two answers apart | Remove the key from the three cases and the two lines of `_run_units_tool` |
+
+No pair is answered less safely: the units kind still never answers `independent-candidate`, and the second row turns
+a refusal into `unknown`.
+
+### 11.2 Corpus
+
+Three cases are added, FS-UNITS-107 to FS-UNITS-109, all `units-tool` with `answered`: a write against a delete on
+disjoint paths, two calls of one resource, and a file under a directory that the other unit spells in another letter
+case. KU-05 names the new range.
+
+| | |
+|---|---|
+| SHA-256 | `37ccb36596579d2f4cc0fdc48e25f93bf26aa3e7e9f096d7de4a80c7bf77bfa0` |
+| Cases | 105: 74 `aim`, 18 `git`, 4 `units`, 9 `units-tool`. 63 expect `unknown`, 26 `conflicting`, 14 `independent-candidate`, 2 `ordered` |
+
+Measured on 2026-12-25 on the 105 cases:
+
+| Analyzer | `falseSafeCount` | Mismatches | Exit |
+|---|---|---|---|
+| This change, from the checkout (Python 3.13) | 0 | 0 | 0 |
+| This change, `--installed` on the runtime of a plugin built locally from commit `f25be6c3` with Python 3.12 (macOS arm64, `treeSha256` `edf49fa382cb62f09253a668a6e435ae146bba564bc315c424d36cd3ab5428d1`) | 0 | 0 | 0 |
+| `_units_disjoint` replaced by the string comparison it had before section 10 | 0 | 4 (FS-UNITS-101, FS-UNITS-103, FS-UNITS-107, FS-UNITS-109) | 2 |
+| `_units_disjoint` as section 10 left it, the path rule with no regard to effect kinds | 0 | 2 (FS-UNITS-107, FS-UNITS-108) | 2 |
+
+The two mutant rows are tests of `tests/test_false_safe_corpus.py`. The other rows of section 5 were not measured again
+on the 105 cases. The `--installed` run needs `research.lab` beside `agent_braid`, and the built package has it. The
+build was made once, on one platform; the two-build comparison and the Linux build are the plugin build job's and have
+not run with this change.
+
+### 11.3 Limits
+
+- The 256 KiB limit as delivered holds for `ok` units results. The redirect still carries `constructedRequest` inline
+  (about 86 KB as delivered for 32 units of short names), and the `aim` and `git` kinds keep the limit on the result
+  counted once, so their reply can be about twice 256 KiB.
+- On the portable server a fourth simultaneous call is admitted only while nothing is stored, because four calls
+  reserve the whole inventory. Before section 10 it was refused with `inventory-full`; now the code is `admission-busy`.
+- A result delivered as a reference is safe until the next result of its workspace exists; after that it goes when
+  the inventory fills, oldest first.
+- A request frame whose id is a lone surrogate still gets no reply.
+- None of this was observed in a host session.
