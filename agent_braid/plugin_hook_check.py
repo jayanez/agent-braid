@@ -60,6 +60,16 @@ def failure_code(exc: Exception) -> str:
     return next((code for kind, code in _CODES if isinstance(exc, kind)), 'internal')
 
 
+def _output_or_none(found) -> bytes:
+    """What `git` printed when it may also answer that there is none, which is status 1 without a message.
+
+    With a message status 1 is a failure too, such as the one of the macOS `git` without its developer tools.
+    """
+    if found.returncode not in (0, 1) or found.returncode and found.stderr:
+        raise Failure('git-unavailable')
+    return found.stdout
+
+
 @dataclass(frozen=True)
 class Workspace:
     """What a check may use: the closed fields of the input, and `git` in the registered root."""
@@ -79,9 +89,7 @@ class Workspace:
         """The commit of HEAD, or None before the first commit."""
         found = run_git(self.root, ('rev-parse', '--verify', '--quiet', 'HEAD^{commit}'), env=self.env, budget=self.budget,
                         allow_failure=True)
-        if found.returncode not in (0, 1):
-            raise Failure('git-unavailable')
-        return found.stdout.decode('ascii').strip() or None
+        return _output_or_none(found).decode('ascii').strip() or None
 
     def textual_merge(self) -> TextualMerge:
         """Merges two commits in the temporary directory of this run; the repository gets no object."""
@@ -331,9 +339,7 @@ class _InboxRun(_Run):
                                   cancel_event=self.stopped)  # this command writes nothing, so there is no directory
         found = run_git(Path(root), ('symbolic-ref', '--quiet', 'HEAD'), env=analysis_environment(), budget=budget,
                         allow_failure=True)
-        if found.returncode not in (0, 1):
-            raise Failure('git-unavailable')
-        name = found.stdout.removesuffix(b'\n')
+        name = _output_or_none(found).removesuffix(b'\n')
         if not name.startswith(b'refs/heads/'):
             return None
         from .view_hooks import _text  # the free-text rule of the viewer
