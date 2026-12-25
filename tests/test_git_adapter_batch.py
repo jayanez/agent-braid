@@ -359,6 +359,12 @@ class CommitDifferentialTests(BatchTestCase):
             git_adapter._nul_in_blobs(self.repo, [name], analysis_environment())
         self.assertEqual(commands.call_count, 1)
 
+    def test_an_object_read_alone_keeps_its_place_after_a_batch(self):
+        names = [git(self.repo, "hash-object", "-w", "--stdin", data=data).decode().strip()
+                 for data in (b"\0", b"text\n" * 100, b"small\n")]
+        with patch.object(git_adapter, "BATCH_BYTES", 200):
+            self.assertEqual(git_adapter._nul_in_blobs(self.repo, names, analysis_environment()), [True, False, False])
+
     def test_many_files_in_one_commit(self):
         """1,100 changes against the previous implementation (most are deletions, which it read with no command each),
         and 1,500 added or edited files against what the test wrote."""
@@ -503,6 +509,15 @@ class WorktreeDifferentialTests(BatchTestCase):
                 statuses = dict((path, status) for status, path in result[1][0])
                 # "dir" is untracked, and the first index entry below it is a symbolic link.
                 self.assertEqual([statuses[name] for name in ("staged-link", "dir", "nested/f")], ["B", "B", "A"])
+
+    def test_a_gitlink_in_the_index_over_a_regular_file(self):
+        self.commits(main={"file": ("100644", b"one\n")})
+        tree = self.worktree("tree")
+        git(tree, "update-index", "-z", "--index-info", data=f"160000 {'4' * 40} 0\tfile\0".encode())
+        (tree / "file").write_text("two\n")
+        result = self.assert_same(tree, {})
+        self.assertEqual([path for _, path in result[1][0]], ["file"])
+        self.assertEqual(result[1][0][0][0], "B")
 
     def test_large_and_unsafe_files(self):
         self.commits(main={"tracked": ("100644", b"a" * 100 + b"\n" + b"b" * MAX_GIT_OUTPUT)})

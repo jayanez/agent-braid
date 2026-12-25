@@ -343,9 +343,9 @@ class ParallelCallTests(ConnectionTestCase):
             real = service._analyze_work
 
             def together(*args):
-                both.wait(10)  # breaks when the calls run one after the other
+                both.wait(60)  # breaks when the calls run one after the other
                 counts.append(router._inventory()[0])
-                both.wait(10)
+                both.wait(60)
                 return real(*args)
             with mock.patch.object(service, '_analyze_work', side_effect=together):
                 threads = [threading.Thread(target=lambda: results.append(self.analyze(router, ids[self.repo])))

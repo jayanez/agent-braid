@@ -500,6 +500,8 @@ with these exceptions:
   name on the command line and did not find it; it is now read like any other;
 - the total output budget also counts what the shorter commands print about each file, up to about 100 bytes more for
   a file and an observation, and fewer commands count against the command budget;
+- the list of changed files of a commit now carries modes and object ids, about 95 bytes more for each file, under the
+  same 8 MB limit: by arithmetic, not by a run, a commit source with more than about 60,000 changed files is refused;
 - a caller that passes its own environment without literal pathspecs (replay, the prototype) no longer has a file name
   read as a pattern;
 - without a budget (the command line), the text about an object Git cannot read names its id, and not its path.
