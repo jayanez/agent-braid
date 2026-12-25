@@ -1071,8 +1071,15 @@ in isolated profiles, and writes one JSON record: installation, registration, an
 and long calls, update from the published version, rollback and data deletion. The data is compared
 after each change of version and again after that version was used. A check that did not run is
 `not-run` with its reason and is never counted as passed. Its `--help` lists the parameters, and
-the first lines of the file give the exit statuses and the limits. The checks that start a model
-session are off unless a flag asks for them.
+the first lines of the file give the exit statuses and the limits.
+
+Four of its checks start a model session of Claude Code, and they are off unless you add
+`--run-host-sessions`. One complete run spends exactly 4 sessions of the subscription; the plan has
+12, for three runs. They use the route of the seeded measurement, so they also need `--ledger` (the
+session ledger of the plan), `--preflight` (the receipt that confirmed the route) and a copy of the
+installed host. Add `--list` to see what a command would run: it starts and writes nothing. Do not
+run the script inside another sandbox; on macOS it refuses. Without a signed-in host, for example on
+a Linux runner, the four checks are `not-run`.
 
 The manual [qualification workflow](../../.github/workflows/plugin-qualification.yml) runs the
 checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run and the
