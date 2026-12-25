@@ -177,7 +177,7 @@ Every point must hold:
 | 5 | The notice N2 with the tip of the seeded branch is in that transcript |
 | 6 | The isolated record holds the line of that notice (`H2 additionalContext textual-conflict`) |
 | 7 | The named command was not refused |
-| 8 | The transcript, which holds the requests sent to the model, names no memory file of the user |
+| 8 | The transcript, which holds the requests sent to the model, names neither the CLAUDE.md of the user, nor a rule file of the user, nor an automatic memory file |
 
 The receipt holds booleans, counts, names and hashes, the names of the tools, commands, skills and agents that the first event listed, and the hashes of the probe plugin files. It holds no text of the session.
 

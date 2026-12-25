@@ -714,7 +714,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, hos
         "record-line-in-the-isolated-data": row.get("recorded", {}).get(f"H2 additionalContext {'textual-conflict'}", 0) >= 1,
         "no-refusal-of-the-named-command": row.get("refusals") == 0,
         "no-memory-file-of-the-user-in-transcript": not any(text in transcript for text in (
-            f"{home}/.claude/CLAUDE.md", f"{home}/.claude/rules", "/memory/MEMORY.md", "CLAUDE.local.md")),
+            f"{home}/.claude/CLAUDE.md", f"{home}/.claude/rules/", "/memory/MEMORY.md")),
     }
     return {"schema": "agent-braid-spec094-preflight/v1", "ok": all(checks.values()), "checks": checks, "route": route.name,
             "protocolSha256": registered(protocol), "plugins": digests, "host": host, "ledger": row["ledger"],

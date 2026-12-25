@@ -310,7 +310,9 @@ class Sessions(Lab):
                            ({"extraPlugins": [{"name": "x", "path": "/x"}]}, "only-the-plugins-under-test"),
                            ({"deny": [0]}, "no-refusal-of-the-named-command"),
                            ({"notice": notice("0" * 12)}, "notice-in-transcript-with-the-seeded-tip"),
-                           ({"record": "damaged"}, "record-line-in-the-isolated-data")):
+                           ({"record": "damaged"}, "record-line-in-the-isolated-data"),
+                           ({"notice": notice("0" * 12) + f" Contents of {self.home}/.claude/CLAUDE.md"},
+                            "no-memory-file-of-the-user-in-transcript")):
             receipt = self.preflight(**act)
             self.assertFalse(receipt["checks"][check], check)
             self.assertFalse(receipt["ok"])
