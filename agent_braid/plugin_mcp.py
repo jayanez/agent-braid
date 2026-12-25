@@ -448,14 +448,24 @@ class PluginRouter:
 
     def _room(self, running):
         """Whether one more call fits beside `running` others. Alone, it fits once the evidence that can be given
-        up is gone (`_clear`), so only the evidence that is kept counts. Beside a running call nothing is given up
-        to make the room that call reserves: everything stored counts, and a call that does not fit waits."""
-        return self._fits(*self._inventory(kept=not running), running)
+        up is gone (`_clear`), so only the evidence that is kept counts. Beside a running call evidence is given up
+        for the number of artifacts, not for the bytes that call reserves: every stored byte counts, and a call that
+        does not fit waits."""
+        if not running:
+            return self._fits(*self._inventory(kept=True), 0)
+        # Counted first: a running call that stores its evidence in between only makes the answer stricter.
+        spare = sum(service.evictable_count() for service in self.services.values())
+        count, size = self._inventory()
+        return self._fits(count - spare, size, running)
 
     def _clear(self, running):
-        """Give up evidence, the oldest of the connection first, until a call alone fits beside what is stored.
-        Never more than that: beside `running` others the call was admitted because it already fits."""
-        while not self._fits(*self._inventory(), 0):
+        """Give up evidence, the oldest of the connection first, until a call alone fits beside what is stored, and
+        one artifact more for each of the `running` others. Never more than that: beside them the call was admitted
+        because its bytes already fit."""
+        def fits():
+            count, size = self._inventory()
+            return self._fits(count + running, size, 0)
+        while not fits():
             oldest = [(order, identifier) for identifier, service in self.services.items()
                       if (order := service.oldest_evictable()) is not None]
             if not oldest or not self.services[min(oldest)[1]].evict_oldest():
