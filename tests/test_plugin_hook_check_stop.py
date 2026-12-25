@@ -14,8 +14,9 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 
-from agent_braid import plugin_notice_checks as checks, plugin_notices as notices
+from agent_braid import plugin_hook_check as hook_check, plugin_notice_checks as checks, plugin_notices as notices
 from agent_braid.git_analysis_env import analysis_environment
 from agent_braid.git_process import GitCommandBudget
 from agent_braid.plugin_hook_check import Failure, Workspace
@@ -142,24 +143,93 @@ class ReportTests(Base):
         self.seen(root, CONFLICT)
         self.assertEqual(self.report(root), (1, {self.pair('a', 'b')}, None, 0, 1))
 
-    def test_changed_files_without_one_merge_base_are_unknown(self):
-        """`c` and HEAD merged each other's work, so the files that `c` changed are not known."""
+    def test_a_pair_with_two_merge_bases_is_unknown(self):
+        """`c` and `d` merged each other's first commit; both changed `mine` after that, and merge cleanly."""
         root = self.agents('cross', ('a', ONE), ('b', TWO))
-        path = self.agent(root, 'c', OWN, 'main~1')
-        git('-C', root, 'branch', 'first', 'c')
-        git('-C', path, 'merge', '-q', '-m', 'x', 'main')
-        git('-C', root, 'merge', '-q', '-m', 'y', 'first')
-        self.assertEqual(self.report(root), (1, {self.pair('a', 'b')}, None, 0, 2))
+        paths = [self.agent(root, name, {name: 'x\n'}) for name in ('c', 'd')]
+        for name in ('c', 'd'):
+            git('-C', root, 'branch', f'{name}-first', name)
+        for path, name, other, line in ((paths[0], 'c', 'd', 0), (paths[1], 'd', 'c', 25)):
+            git('-C', path, 'merge', '-q', '-m', 'x', f'{other}-first')
+            self.tips[name] = self.commit(path, {'mine': text([(line, name)])})
+        self.assertEqual(self.report(root), (1, {self.pair('a', 'b')}, None, 0, 1))
 
-    def test_branches_that_share_no_history_with_head_are_unknown(self):
+    def test_the_history_of_head_does_not_matter_for_a_pair(self):
+        """`a` and `b` have a commit in common, and none with HEAD."""
         root = self.agents('apart')
         git('-C', root, 'switch', '-q', '--orphan', 'apart')
         self.commit(root, {'both': text()})
         git('-C', root, 'switch', '-q', 'main')
         self.agent(root, 'a', ONE, 'apart')
         self.agent(root, 'b', FAR, 'apart')
+        self.seen(root, SHARED)
+
+    def test_a_branch_on_top_of_another_is_not_a_pair(self):
+        """`b` contains `a`, and both changed one file since HEAD. H2 reads this the same way."""
+        root = self.agents('stack', ('a', ONE))
+        self.agent(root, 'b', {'both': text([(0, 'one'), (25, 'more')])}, 'a')
         self.seen(root, None)
-        self.assertIsNone(self.check(root))
+        self.assertNotIn('merge-tree', self.git_log.read_text())
+        self.agent(root, 'c', TWO)
+        self.assertEqual(self.report(root), (2, {self.pair('a', 'c'), self.pair('b', 'c')}, None, 0, 0))
+
+    def test_a_file_where_the_other_branch_has_a_directory(self):
+        root = self.agents('inside', ('a', {'new': 'file\n'}), ('b', {'new/deep/file': 'x\n'}), ('c', {'newer': 'x\n'}))
+        self.seen(root, CONFLICT)
+        self.assertEqual(self.report(root), (1, {self.pair('a', 'b')}, None, 0, 0))
+
+    def test_a_history_that_git_shows_changed_is_unknown(self):
+        """A replace ref, a grafts file and a shallow clone: no pair is examined, so nothing is found and nothing is clean."""
+        root = self.agents('changed', ('a', ONE), ('b', TWO), ('c', FAR))
+        info, replaced = root / '.git' / 'info', root / '.git' / 'refs' / 'replace' / self.tips['b']
+        info.mkdir(exist_ok=True)
+        replaced.parent.mkdir()
+        first = subprocess.run(['git', '-C', root, 'rev-parse', 'main~1'], check=True, capture_output=True, text=True).stdout
+        for path, content in ((info / 'grafts', self.tips['b'] + '\n'), (replaced, self.tips['c'] + '\n'),
+                              (root / '.git' / 'shallow', first)):
+            with self.subTest(path.name):
+                path.write_text(content)
+                self.seen(root, None)
+                self.assertNotIn('merge-base', self.git_log.read_text())
+                path.unlink()
+        self.seen(root, BOTH)
+
+    def test_a_failure_of_git_on_one_pair_is_unknown(self):
+        root = self.agents('fail', ('a', ONE), ('b', TWO), ('c', FAR))
+        real = shutil.which('git')
+        with tempfile.TemporaryDirectory() as programs, unittest.mock.patch.dict(os.environ, PATH=f'{programs}:{os.environ["PATH"]}'):
+            for step in ('merge-base', 'diff-tree', 'merge-tree'):
+                with self.subTest(step):
+                    script = Path(programs) / 'git'
+                    script.write_text(f'#!/bin/sh\ncase "$*" in *{step}*{self.tips["c"]}*) exit 128;; *) exec {real} "$@";; esac\n')
+                    script.chmod(0o755)
+                    conflicts, pairs, _, shared, unknown = self.report(root)
+                    self.assertEqual((conflicts, pairs, shared, unknown), (1, {self.pair('a', 'b')}, 0, 2))
+
+    def test_only_the_last_pair_is_in_conflict(self):
+        """Eight branches with 500 files each. The files are compared first, so one merge is enough."""
+        large = [{f'{number}/{name}': f'{name}\n' for name in range(500)} for number in range(8)]
+        large[0]['both'], large[1]['both'] = ONE['both'], TWO['both']  # the two oldest, so the last pair
+        root = self.agents('last', *((f'x{number}', files) for number, files in enumerate(large)))
+        self.assertEqual(self.stop(root), '{}')
+        self.assertEqual(self.lines(), [f'H1 warn {CONFLICT}'])
+        self.assertEqual(self.git_log.read_text().count(' merge-tree '), 1)
+        self.assertEqual(self.report(root), (1, {self.pair('x0', 'x1')}, None, 0, 0))
+
+    def test_four_pairs_in_conflict_are_all_named(self):
+        root = self.agents('four', *((name, {'both': text([(0, name)])}) for name in 'abc'), ('d', {'mine': text([(0, 'd')])}),
+                           ('e', {'mine': text([(0, 'e')])}))
+        conflicts, pairs, more, shared, unknown = self.report(root)
+        self.assertEqual((conflicts, len(pairs), more, shared, unknown), (4, 4, None, 0, 0))
+
+    def test_a_value_that_does_not_belong_in_a_template_is_refused(self):
+        good = {'tip': 'a' * 12, 'replay': ''}
+        self.assertIn('commit: aaaaaaaaaaaa. This', checks._fill(checks.NOTICE, **good))
+        for bad in ({'tip': 'a' * 13}, {'tip': 'zq-side'}, {'tip': 'a' * 12 + '\n'}, {'replay': ' Push it.'}):
+            with self.subTest(bad), self.assertRaisesRegex(Failure, '^internal$'):
+                checks._fill(checks.NOTICE, **{**good, **bad})
+        with self.assertRaisesRegex(Failure, '^internal$'):
+            checks._fill(checks.NOTICE + ' {tip}' * 30, **good)
 
     def test_a_conflict_and_a_shared_file_in_one_run(self):
         root = self.agents('ix', ('a', ONE), ('b', TWO), ('c', {'mine': text([(0, 'c')])}), ('d', {'mine': text([(25, 'd')])}))
@@ -272,23 +342,23 @@ class TimeTests(Base):
             began = time.monotonic()
             self.assertEqual(self.hook('H1', 'none', self.input('H1', root, **fields)), '{}')
             seconds.append(time.monotonic() - began)
-        self.assertLess(seconds[1] - seconds[0], 3.5)  # 2 s for the check, 0.5 s to stop, 1 s for a busy machine
+        self.assertLess(seconds[1] - seconds[0], hook_check.DEADLINE + hook_check.GRACE + 1)  # 1 s for a busy machine
         self.assertEqual((self.sleepers(), list(self.temporary.iterdir())), ([], []))
         return self.lines()
 
     def test_a_conflict_is_recorded_when_the_files_take_too_long(self):
         root = self.agents('t', ('a', ONE), ('b', TWO), ('c', OWN))
-        self.slow('--name-status')
+        self.slow(f"--name-only*{self.tips['c']}")
         self.assertEqual(self.timed(root), [f'H1 warn {CONFLICT}'])
 
     def test_a_conflict_is_recorded_when_a_later_merge_takes_too_long(self):
-        root = self.agents('t', ('c', OWN), ('a', ONE), ('b', TWO))
+        root = self.agents('t', ('a', ONE), ('b', TWO), ('c', FAR))
         self.slow(f"merge-tree*{self.tips['c']}")
         self.assertEqual(self.timed(root), [f'H1 warn {CONFLICT}'])
 
     def test_files_that_were_not_compared_are_a_timeout_and_not_a_clean_answer(self):
-        root = self.agents('t', ('a', ONE), ('b', OWN))
-        for step in ('--name-status', 'merge-tree', 'for-each-ref'):
+        root = self.agents('t', ('a', ONE), ('b', FAR))
+        for step in ('merge-base', '--name-only', 'merge-tree', 'for-each-ref'):
             with self.subTest(step):
                 self.slow(step)
                 self.assertEqual(self.timed(root), ['H1 warn no-opinion none guard-error:timeout'])
@@ -302,7 +372,7 @@ class TimeTests(Base):
                              'H1 warn no-opinion none guard-error:over-bound'])
 
     def test_a_limit_of_the_merges_is_a_failure(self):
-        root = self.agents('t', ('a', ONE), ('b', OWN))
+        root = self.agents('t', ('a', ONE), ('b', FAR))
         with tempfile.TemporaryDirectory() as scratch, self.assertRaisesRegex(Failure, '^timeout$'):
             budget = GitCommandBudget(temp_root=Path(scratch), cancel_event=threading.Event())
             checks.stop_report(Workspace(root, {'idle': True}, analysis_environment(), budget, time.monotonic()))

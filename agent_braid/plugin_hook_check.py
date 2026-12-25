@@ -38,7 +38,8 @@ MAX_INPUT = 1024 * 1024
 DEADLINE = 2.0  # seconds, for H1 and H2
 RESERVE = 0.4  # before the deadline, for a check that stops its own work and still says what it found
 GRACE = 0.5  # after the deadline or a signal, for `git` to stop and the temporary directory to go
-MAX_GIT_COMMANDS = 512
+# So a run takes at most DEADLINE + GRACE, and the start of the interpreter before it.
+MAX_GIT_COMMANDS = 256
 SILENT = '{}'
 _NOTICE = re.compile(r'[A-Za-z0-9 .,;:()/-]{1,600}')  # what the wrapper of the companion accepts
 
