@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import tempfile
 import threading
 import unittest
@@ -46,30 +47,52 @@ class UnitsRedirectTests(unittest.TestCase):
         return value
 
     def test_disjoint_units_are_refused(self):
-        """SC-001: every declaration whose pre-change report has only `unknown` pairs is refused.
+        """SC-001: a declaration whose pre-change report has only `unknown` pairs is refused when `aim` could
+        answer it.
 
         Sharing a resource conflicts only through a write-like effect (`analysis.WRITE_LIKE`), so units
-        that share a `call` or an `emit`/`read` target are disjoint too.
+        that share a read target are disjoint too.
         """
         cases = {
             "different writes": DISJOINT,
             "shared read": request(unit("a", ("read", "README.md"), ("write", "a.txt")),
                                    unit("b", ("read", "README.md"), ("write", "b.txt")),
                                    unit("c", ("emit", "events/c"))),
-            "call/call": request(unit("a", ("call", "api/x")), unit("b", ("call", "api/x"))),
-            "emit/read": request(unit("a", ("emit", "events/x")), unit("b", ("read", "events/x"))),
         }
         for label, value in cases.items():
             with self.subTest(label):
                 with patch.object(ToolingService, "_analyze_work", lambda s, a, c=None: _pre_change_units(s, a)):
                     before = self.call("units", value)
-                self.assertEqual({pair["classification"] for pair in before["result"]["report"]["interactions"]},
-                                 {"unknown"})
+                self.assertEqual(before["summary"].split("pairs: ")[1].split(" ", 1)[1], "unknown")
                 envelope = self.call("units", value)
                 self.assertEqual(envelope["status"], "refused", envelope["summary"])
                 self.assertTrue(envelope["summary"].endswith(f"[{CODE}]"), envelope["summary"])
                 self.assertNotIn("report", envelope["result"])
                 self.assertEqual(envelope["evidenceRefs"], [])
+
+    def test_units_that_aim_could_not_decide_either_are_not_redirected(self):
+        """Narrowed on 2026-12-25: when fewer than two units are free of the effect kinds the analyzer never
+        calls independent, `aim` answers `unknown` for every pair with any coverage, so the redirect would send
+        the caller there for nothing. Such units keep the units path and its `unknown` pairs."""
+        cases = {
+            "one plain unit": request(unit("a", ("read", "README.md"), ("write", "a.txt")),
+                                      unit("b", ("read", "README.md"), ("transform", "b.txt")),
+                                      unit("c", ("emit", "events/c"))),
+            "call/call": request(unit("a", ("call", "api/x")), unit("b", ("call", "api/x"))),
+            "emit/read": request(unit("a", ("emit", "events/x")), unit("b", ("read", "events/x"))),
+            "write/delete": request(unit("a", ("write", "src/a.py")), unit("b", ("delete", "lib/a.py"))),
+        }
+        for label, value in cases.items():
+            with self.subTest(label):
+                envelope = self.call("units", value)
+                self.assertEqual(envelope["status"], "ok", envelope["summary"])
+                self.assertEqual(envelope["summary"].split("pairs: ")[1].split(" ", 1)[1], "unknown")
+                whole = self.service.artifacts[envelope["evidenceRefs"][0]["artifactId"]].data
+                constructed = json.loads(whole)["constructedRequest"]
+                for operation in constructed["operations"]:
+                    operation["effects"]["coverage"]["status"] = "complete"
+                under_aim = self.call("aim", constructed)["result"]["report"]["interactions"]
+                self.assertEqual({pair["classification"] for pair in under_aim}, {"unknown"})
 
     def test_refusal_reason_reaches_the_observation(self):
         observation = type("Observation", (), {"reason": None})()

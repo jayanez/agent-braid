@@ -53,6 +53,14 @@ class ServiceTestCase(unittest.TestCase):
         return self.call("units", units_request(("left", [left]), ("right", [right])), service)
 
 
+def delivered(envelope, identifier=1):
+    """The JSON-RPC line a server writes for `envelope`, as both `call_tool` handlers build it."""
+    text = tooling_mcp._json_bytes(envelope).decode()
+    return json.dumps({"jsonrpc": "2.0", "id": identifier, "result": {
+        "content": [{"type": "text", "text": text}], "structuredContent": envelope, "isError": False}},
+        ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+
+
 class UnitsPathRuleTests(ServiceTestCase):
     def test_a_path_inside_another_is_a_conflict_and_not_a_redirect(self):
         for left, right in ((("write", "src"), ("write", "src/a.py")),
@@ -88,6 +96,38 @@ class UnitsPathRuleTests(ServiceTestCase):
                 self.assertIn(REDIRECT, envelope["summary"])
                 self.assertIn("constructedRequest", envelope["result"])
 
+    def test_an_effect_the_analyzer_never_calls_independent_stays_unknown(self):
+        """Under aim with complete coverage these pairs are unknown, so the redirect would be for nothing."""
+        kinds = sorted(tooling_mcp.analysis.EXTERNAL_OR_TRANSFORMING - {"unknown"})
+        self.assertEqual(kinds, ["call", "delete", "deploy", "emit", "transform"])
+        for kind in kinds:
+            for left, right in ((("write", "src/a.py"), (kind, "lib/a.py")), ((kind, "lib/a.py"), ("read", "src/a.py")),
+                                ((kind, "api/x"), (kind, "api/y"))):
+                with self.subTest(left=left, right=right):
+                    envelope = self.pair(left, right)
+                    self.assertEqual(envelope["status"], "ok", envelope["summary"])
+                    self.assertEqual(envelope["summary"], "analyze-work completed; pairs: 1 unknown")
+                    whole = json.loads(self.service.artifacts[envelope["evidenceRefs"][0]["artifactId"]].data)
+                    for operation in whole["constructedRequest"]["operations"]:
+                        operation["effects"]["coverage"]["status"] = "complete"
+                    under_aim, = self.call("aim", whole["constructedRequest"])["result"]["report"]["interactions"]
+                    self.assertEqual(under_aim["classification"], "unknown")
+
+    def test_units_are_redirected_only_when_aim_could_call_some_pair_independent(self):
+        """One plain unit beside such effects has no pair that `aim` could decide; two plain units have one."""
+        one_plain = self.call("units", units_request(
+            ("a", [("write", "a.py")]), ("b", [("emit", "events/b")]), ("c", [("read", "c.py"), ("call", "api/c")])))
+        self.assertEqual(one_plain["summary"], "analyze-work completed; pairs: 3 unknown")
+        two_plain = self.call("units", units_request(
+            ("a", [("write", "a.py")]), ("b", [("write", "b.py")]), ("c", [("read", "c.py"), ("emit", "events/c")])))
+        self.assertEqual(two_plain["status"], "refused")
+        self.assertIn(REDIRECT, two_plain["summary"])
+        constructed = two_plain["result"]["constructedRequest"]
+        for operation in constructed["operations"]:
+            operation["effects"]["coverage"]["status"] = "complete"
+        under_aim = self.call("aim", constructed)["result"]["report"]["summary"]["classifications"]
+        self.assertEqual((under_aim["independent-candidate"], under_aim["unknown"]), (1, 2))
+
     def test_the_decision_is_the_analyzers_for_every_pair(self):
         """Redirected exactly when the analyzer's rule finds no conflict and no doubt in any pair."""
         paths = ["src", "src/a.py", "src/b.py", "SRC/a.py", "docs", "docs/g.md", "docs/g.md.", "x*.py", "x1.py"]
@@ -112,38 +152,72 @@ class UnitsPathRuleTests(ServiceTestCase):
 
 
 class UnitsResultSizeTests(ServiceTestCase):
-    def many(self, count, shared):
-        return units_request(*((f"unit-{index:02d}-" + "n" * 40,
-                                [("write", f"src/module_{index}/file.py")] + [("write", path) for path in shared])
+    SHAPES = {"short names": ("u{:02d}", "docs/shared.md"),
+              "long ids": ("unit-{:02d}-" + "n" * 40, "docs/shared.md"),
+              "long ids and paths": ("unit-{:02d}-" + "n" * 200, "docs/" + "p" * 200 + ".md"),
+              "not ASCII": ("unidad-{:02d}-" + "\u00f1" * 40, "docs/gu\u00eda-\u4e2d\u6587.md")}
+
+    def many(self, count, identifier="unit-{:02d}-" + "n" * 40, shared="docs/shared.md"):
+        return units_request(*((identifier.format(index), [("write", f"src/module_{index}/file.py"), ("write", shared)])
                                for index in range(count)))
 
-    def test_a_large_result_stays_inline_without_the_constructed_request(self):
-        envelope = self.call("units", self.many(32, ["docs/shared.md"]))
-        self.assertEqual(envelope["status"], "ok", envelope["summary"])
-        self.assertEqual(envelope["summary"], "analyze-work completed; pairs: 496 conflicting")
-        result, reference = envelope["result"], envelope["evidenceRefs"][0]
-        self.assertGreater(reference["sizeBytes"], INLINE_RESULT_BYTES)
-        self.assertLessEqual(len(tooling_mcp._json_bytes(result)), INLINE_RESULT_BYTES)
-        self.assertEqual(len(result["report"]["interactions"]), 496)
-        self.assertEqual(result["constructedRequest"]["type"], "evidence-artifact-reference")
-        self.assertEqual(result["constructedRequest"]["sha256"], reference["sha256"])
-        whole = json.loads(self.service.artifacts[reference["artifactId"]].data)
-        self.assertEqual(whole["report"], result["report"])
-        self.assertEqual(len(whole["constructedRequest"]["operations"]), 32)
+    def whole(self, envelope, service=None):
+        return json.loads((service or self.service).artifacts[envelope["evidenceRefs"][0]["artifactId"]].data)
 
-    def test_a_result_that_fits_keeps_its_three_fields(self):
+    def test_the_constructed_request_is_always_a_reference(self):
         envelope = self.pair(("write", "src"), ("write", "src/a.py"))
-        self.assertEqual(sorted(envelope["result"]), ["constructedRequest", "provenance", "report"])
-        self.assertEqual(len(envelope["result"]["constructedRequest"]["operations"]), 2)
+        result, reference = envelope["result"], envelope["evidenceRefs"][0]
+        self.assertEqual(sorted(result), ["constructedRequest", "provenance", "report"])
+        self.assertEqual(result["constructedRequest"]["type"], "evidence-artifact-reference")
+        self.assertEqual((result["constructedRequest"]["uri"], result["constructedRequest"]["sha256"]),
+                         (reference["uri"], reference["sha256"]))
+        whole = self.whole(envelope)
+        self.assertEqual((whole["report"], whole["provenance"]), (result["report"], result["provenance"]))
+        self.assertEqual(len(whole["constructedRequest"]["operations"]), 2)
+        self.assertEqual(self.call("aim", whole["constructedRequest"])["result"]["report"]["interactions"],
+                         result["report"]["interactions"])
 
-    def test_a_report_too_large_for_the_inline_limit_is_still_a_whole_reference(self):
-        envelope = self.call("units", self.many(32, [f"docs/shared-{index}-{'p' * 60}.md" for index in range(6)]))
-        self.assertEqual(envelope["status"], "ok", envelope["summary"])
-        self.assertEqual(envelope["result"]["type"], "evidence-artifact-reference")
-        self.assertEqual(envelope["summary"], "analyze-work completed; pairs: 496 conflicting")
+    def test_the_delivered_reply_stays_under_the_inline_limit_up_to_32_units(self):
+        """The reply carries the envelope as text and as structured content: both count."""
+        plugin = plugin_mcp.WorkspaceService("0" * 32, self.service.config)
+        inline = set()
+        for label, (identifier, shared) in self.SHAPES.items():
+            for count in (2, 8, 16, 20, 22, 23, 24, 28, 32):
+                for service in (self.service, plugin):
+                    with self.subTest(label, count=count, plugin=service is plugin):
+                        envelope = self.call("units", self.many(count, identifier, shared), service)
+                        self.assertEqual(envelope["status"], "ok", envelope["summary"])
+                        pairs = count * (count - 1) // 2
+                        self.assertEqual(envelope["summary"], f"analyze-work completed; pairs: {pairs} conflicting")
+                        if service is plugin:  # what the router adds to the envelope of a workspace
+                            envelope = dict(envelope, schemaVersion=plugin_mcp.SCHEMA, workspaceId="0" * 32)
+                        self.assertLess(len(delivered(envelope, "i" * 128)), INLINE_RESULT_BYTES)
+                        result = envelope["result"]
+                        if result.get("type") == "evidence-artifact-reference":
+                            self.assertEqual(len(self.whole(envelope, service)["report"]["interactions"]), pairs)
+                        else:
+                            inline.add(count)
+                            self.assertEqual(len(result["report"]["interactions"]), pairs)
+                            self.assertEqual(result["constructedRequest"]["type"], "evidence-artifact-reference")
+        self.assertIn(20, inline)     # a report that fits is still read without a second call
+        self.assertNotIn(32, inline)  # 496 pairs do not fit twice in 256 KiB
 
-    def test_the_summary_of_the_other_kinds_is_unchanged(self):
-        self.assertEqual(self.call("aim", SAMPLE)["summary"], "analyze-work completed with a valid core result")
+    def test_the_limit_is_on_the_delivered_bytes_and_not_on_the_result(self):
+        """Mutant control: the largest inline reply is more than half the limit as a result counted once."""
+        sizes = {}
+        for count in range(16, 33):
+            envelope = self.call("units", self.many(count))
+            if envelope["result"].get("type") != "evidence-artifact-reference":
+                sizes[count] = (len(tooling_mcp._json_bytes(envelope["result"])), len(delivered(envelope)))
+        result, reply = sizes[max(sizes)]
+        self.assertLess(result, INLINE_RESULT_BYTES // 2)
+        self.assertGreater(reply, INLINE_RESULT_BYTES * 3 // 4)
+        self.assertLess(max(sizes), 32)
+
+    def test_the_summary_and_the_result_of_the_other_kinds_are_unchanged(self):
+        envelope = self.call("aim", SAMPLE)
+        self.assertEqual(envelope["summary"], "analyze-work completed with a valid core result")
+        self.assertEqual(sorted(envelope["result"]), ["provenance", "report"])
 
 
 class GitToolTests(ServiceTestCase):
@@ -284,8 +358,8 @@ class RefusalTextTests(ServiceTestCase):
 class EvictionTests(ServiceTestCase):
     def seed(self, artifact_id, operation, run_id="run-seeded", size=16):
         data = b"x" * size
-        self.service.artifacts[artifact_id] = _Artifact(
-            artifact_id, run_id, data, "application/json", tooling_mcp._digest_bytes(data), size, operation, 0)
+        self.service._store(_Artifact(
+            artifact_id, run_id, data, "application/json", tooling_mcp._digest_bytes(data), size, operation, 0))
 
     def test_two_hundred_calls_on_one_service_are_all_answered(self):
         envelopes = [self.call("aim", SAMPLE) for _ in range(200)]
@@ -301,14 +375,14 @@ class EvictionTests(ServiceTestCase):
             fourth = self.call("aim", SAMPLE)["evidenceRefs"][0]
         self.assertEqual(list(self.service.artifacts), [third["artifactId"], fourth["artifactId"]])
         for gone in (first, second):
-            with self.assertRaisesRegex(tooling_mcp.ToolingError, "expired.*repeat the analysis call"):
+            with self.assertRaisesRegex(tooling_mcp.ToolingError, "expired.*repeat the call"):
                 self.service.read_resource(gone["uri"])
         with self.assertRaisesRegex(tooling_mcp.ToolingError, "missing or stale"):
             self.service.read_resource(first["uri"].replace(first["artifactId"], "ev-never-existed"))
 
     def test_evidence_of_a_run_is_never_evicted(self):
-        """What prepare, status, verify, execute and recover stored stays, and so does anything a plan names."""
-        for index, operation in enumerate(("prepare", "status", "verify", "execute", "recover")):
+        """What prepare, execute and recover stored stays, and so does anything a plan names."""
+        for index, operation in enumerate(("prepare", "execute", "recover")):
             self.seed(f"ev-run-{index}", operation)
         self.seed("ev-of-a-plan", "analyze", run_id="run-planned")
         self.service.plans["run-planned"] = {"planDigest": "x"}
@@ -317,13 +391,54 @@ class EvictionTests(ServiceTestCase):
             for _ in range(20):
                 self.assertEqual(self.call("aim", SAMPLE)["status"], "ok")
             self.assertLessEqual(kept, set(self.service.artifacts))
-            self.assertEqual(self.service.inventory()[2], 6)
-            self.seed("ev-run-6", "prepare"), self.seed("ev-run-7", "execute")
+            self.assertEqual(self.service.inventory()[2], 5)  # the four of the runs and the newest result
+            for index in range(3, 6):
+                self.seed(f"ev-run-{index}", "prepare")
+            self.seed("ev-run-6", "execute")
+            kept |= {f"ev-run-{index}" for index in range(3, 7)}
             refused = self.call("aim", SAMPLE)
         self.assertEqual(refused["status"], "refused")
         self.assertIn("inventory is full of evidence that runs refer to", refused["summary"])
-        self.assertLessEqual(kept, set(self.service.artifacts))
+        self.assertEqual(set(self.service.artifacts), kept)
         self.assertEqual(self.service.expired.keys() & kept, set())
+
+    def test_status_and_verify_evidence_keeps_the_newest_of_each_run(self):
+        """Asking for the status of one run many times does not fill the inventory."""
+        self.seed("ev-prepared", "prepare", run_id="run-a")
+        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 6):
+            for index in range(30):
+                self.seed(f"ev-status-a-{index}", "status", run_id="run-a")
+                self.seed(f"ev-verify-a-{index}", "verify", run_id="run-a")
+                self.seed(f"ev-status-b-{index}", "status", run_id="run-b")
+                self.assertEqual(self.call("aim", SAMPLE)["status"], "ok", index)
+        held = set(self.service.artifacts)
+        self.assertLessEqual({"ev-prepared", "ev-status-a-29", "ev-verify-a-29", "ev-status-b-29"}, held)
+        self.assertLessEqual(len(held), 6)
+        self.assertIn("ev-status-a-0", self.service.expired)
+        with self.assertRaisesRegex(tooling_mcp.ToolingError, "expired.*repeat the call"):
+            self.service.read_resource("agent-braid://runs/run-a/evidence/ev-status-a-0")
+
+    def test_negative_control_with_the_set_emptied_every_status_and_verify_artifact_stays(self):
+        """The undo recorded beside `_RUN_INSPECTION`."""
+        with mock.patch.object(tooling_mcp, "_RUN_INSPECTION", frozenset()), \
+                mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 6):
+            for index in range(3):
+                self.seed(f"ev-status-{index}", "status", run_id="run-a")
+                self.seed(f"ev-verify-{index}", "verify", run_id="run-a")
+            refused = self.call("aim", SAMPLE)
+        self.assertIn("inventory is full", refused["summary"])
+        self.assertEqual(len(self.service.artifacts), 6)
+
+    def test_the_result_that_was_just_answered_is_not_given_up(self):
+        for index in range(3):
+            self.seed(f"ev-run-{index}", "prepare")
+        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 4):
+            answered = self.call("aim", SAMPLE)
+            refused = self.call("aim", SAMPLE)
+        self.assertEqual((answered["status"], refused["status"]), ("ok", "refused"))
+        self.assertIn("inventory is full", refused["summary"])
+        reference = answered["evidenceRefs"][0]
+        self.assertEqual(json.loads(self.service.read_resource(reference["uri"])[1])["sha256"], reference["sha256"])
 
     def test_bytes_are_freed_the_same_way(self):
         size = tooling_mcp.MAX_ARTIFACT_BYTES
@@ -335,11 +450,185 @@ class EvictionTests(ServiceTestCase):
                          ["ev-big-1", "ev-big-2", "ev-big-3"])
 
     def test_the_remembered_expired_ids_are_bounded(self):
-        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 1), \
+        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 2), \
                 mock.patch.object(tooling_mcp, "MAX_EXPIRED_IDS", 3):
             for _ in range(8):
-                self.call("aim", SAMPLE)
+                self.assertEqual(self.call("aim", SAMPLE)["status"], "ok")
         self.assertEqual(len(self.service.expired), 3)
+
+
+class HeldCalls:
+    """Calls of one service that stop inside the analysis, and optionally again after storing their evidence."""
+
+    def __init__(self, test, service):
+        self.test, self.service, self.threads, self.envelopes = test, service, [], {}
+        self.inside, self.stored = threading.Semaphore(0), threading.Semaphore(0)
+        self.analysis, self.reply = {}, {}
+        real_analysis, real_summary = service._analyze_work, tooling_mcp._summary
+
+        def analyze(args, cancelled=None):
+            gate = self.analysis.get(threading.current_thread().name)
+            if gate is not None:
+                self.inside.release()
+                gate.wait(20)
+            return real_analysis(args, cancelled)
+
+        def summary(*arguments, **options):  # `_envelope` builds the summary after it stored the artifact
+            gate = self.reply.get(threading.current_thread().name)
+            if gate is not None and arguments[1] == "ok":
+                self.stored.release()
+                gate.wait(20)
+            return real_summary(*arguments, **options)
+
+        for patch in (mock.patch.object(service, "_analyze_work", analyze),
+                      mock.patch.object(tooling_mcp, "_summary", summary)):
+            patch.start()
+            test.addCleanup(patch.stop)
+        test.addCleanup(self.release)
+
+    def start(self, name, after_storing=False):
+        """Start a call and return once it is inside the analysis."""
+        self.analysis[name] = threading.Event()
+        if after_storing:
+            self.reply[name] = threading.Event()
+
+        def run():
+            self.envelopes[name] = self.service.invoke(
+                "analyze-work", {"kind": "aim", "request": SAMPLE}, threading.Event())
+        thread = threading.Thread(target=run, name=name)
+        self.threads.append(thread)
+        thread.start()
+        self.test.assertTrue(self.inside.acquire(timeout=20))
+
+    def store(self, name):
+        """Let a call started with `after_storing` go on until its evidence is stored."""
+        self.analysis[name].set()
+        self.test.assertTrue(self.stored.acquire(timeout=20))
+
+    def release(self):
+        for gate in (*self.analysis.values(), *self.reply.values()):
+            gate.set()
+        for thread in self.threads:
+            thread.join(20)
+        return self.envelopes
+
+
+class ConcurrentEvictionTests(ServiceTestCase):
+    """Room is made from what is stored, never for the space that running calls reserve."""
+
+    def read(self, reference):
+        return json.loads(self.service.read_resource(reference["uri"])[1])["sha256"]
+
+    def test_a_fourth_call_beside_three_running_ones_gives_up_nothing(self):
+        stored = [self.call("aim", SAMPLE)["evidenceRefs"][0] for _ in range(5)]
+        held = HeldCalls(self, self.service)
+        for name in ("one", "two", "three"):
+            held.start(name)
+        fourth = self.call("aim", SAMPLE)
+        self.assertEqual(fourth["status"], "refused")
+        self.assertEqual(fourth["summary"], "analyze-work refused: Evidence space is reserved by the active calls; "
+                                            "retry after an active call completes")
+        self.assertEqual((self.service.inventory()[0], dict(self.service.expired)), (5, {}))
+        for reference in stored:
+            self.assertEqual(self.read(reference), reference["sha256"])
+        self.assertEqual({envelope["status"] for envelope in held.release().values()}, {"ok"})
+        self.assertEqual(self.call("aim", SAMPLE)["status"], "ok")  # the same call, sent again
+        self.assertEqual(self.service.inventory()[0], 9)
+        self.assertEqual(dict(self.service.expired), {})
+
+    def test_the_refusal_code_of_reserved_space_is_admission_busy(self):
+        self.call("aim", SAMPLE)
+        held = HeldCalls(self, self.service)
+        for name in ("one", "two", "three"):
+            held.start(name)
+        observation = type("Observation", (), {"reason": None})()
+        self.service.invoke("analyze-work", {"kind": "aim", "request": SAMPLE}, threading.Event(), observation)
+        self.assertEqual(observation.reason, "admission-busy")
+
+    def test_four_calls_run_together_while_nothing_is_stored(self):
+        held = HeldCalls(self, self.service)
+        for name in ("one", "two", "three", "four"):
+            held.start(name)
+        fifth = self.call("aim", SAMPLE)
+        self.assertIn("Adapter concurrency limit is full", fifth["summary"])
+        self.assertEqual({envelope["status"] for envelope in held.release().values()}, {"ok"})
+
+    def test_a_result_answered_beside_running_calls_survives_the_next_call(self):
+        held = HeldCalls(self, self.service)
+        for name in ("one", "two", "three"):
+            held.start(name)
+        answered = self.call("aim", SAMPLE)
+        self.assertEqual(answered["status"], "ok", answered["summary"])
+        following = self.call("aim", SAMPLE)
+        self.assertEqual(following["status"], "refused")
+        self.assertIn("reserved by the active calls", following["summary"])
+        reference = answered["evidenceRefs"][0]
+        self.assertEqual(self.read(reference), reference["sha256"])
+        self.assertEqual(dict(self.service.expired), {})
+
+    def test_the_evidence_of_a_call_that_is_still_running_is_not_given_up(self):
+        """It is the oldest evidence that could go, and not the newest, when the next call needs room."""
+        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 2):
+            held = HeldCalls(self, self.service)
+            held.start("slow", after_storing=True)
+            held.start("fast")
+            held.store("slow")           # stored, and its call has not returned
+            held.analysis["fast"].set()  # a newer result is stored and answered
+            held.threads[1].join(20)
+            self.assertEqual(len(self.service.artifacts), 2)
+            slow_artifact = next(iter(self.service.artifacts))
+            self.assertNotEqual(slow_artifact, self.service.newest)
+            self.assertEqual(list(self.service.held), [slow_artifact])
+            waiting = self.call("aim", SAMPLE)
+            self.assertEqual(waiting["status"], "refused")
+            self.assertIn("reserved by the active calls", waiting["summary"])
+            self.assertEqual(dict(self.service.expired), {})
+            slow = held.release()["slow"]
+            self.assertEqual(slow["status"], "ok")
+            self.assertEqual(self.read(slow["evidenceRefs"][0]), slow["evidenceRefs"][0]["sha256"])
+            self.assertEqual(self.service.held, {})
+            # Once its call has returned and a newer result exists, it is the oldest and can go.
+            self.assertEqual(self.call("aim", SAMPLE)["status"], "ok")
+            self.assertEqual(list(self.service.expired), [slow_artifact])
+
+    def test_a_call_that_fails_releases_what_it_held(self):
+        with mock.patch.object(tooling_mcp, "_summary", side_effect=[RuntimeError("after storing"), "summary"]):
+            envelope = self.call("aim", SAMPLE)
+        self.assertEqual(envelope["status"], "error")
+        self.assertEqual((self.service.held, self.service.active_calls, self.service.reserved_bytes), ({}, 0, 0))
+
+    def test_many_threads_on_a_small_inventory_lose_no_answered_result(self):
+        """Every ok reply can be read when it arrives, whatever the other threads do meanwhile."""
+        problems, counts = [], {"ok": 0, "busy": 0}
+
+        def work():
+            for _ in range(25):
+                envelope = self.call("aim", SAMPLE)
+                if envelope["status"] == "ok":
+                    counts["ok"] += 1
+                    reference = envelope["evidenceRefs"][0]
+                    try:
+                        if self.read(reference) != reference["sha256"]:
+                            problems.append("digest")
+                    except tooling_mcp.ToolingError as exc:
+                        if reference["artifactId"] != self.service.newest and "expired" in str(exc):
+                            continue  # a later result of another thread took its place: it was not the newest
+                        problems.append(str(exc))
+                elif "retry after an active call completes" in envelope["summary"]:
+                    counts["busy"] += 1
+                else:
+                    problems.append(envelope["summary"])
+
+        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 6):
+            threads = [threading.Thread(target=work) for _ in range(6)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(60)
+        self.assertEqual(problems, [])
+        self.assertGreater(counts["ok"], 0)
+        self.assertEqual((self.service.held, self.service.active_calls, self.service.reserved_bytes), ({}, 0, 0))
+        self.assertLessEqual(len(self.service.artifacts), 6)
 
 
 class BoundedInputTests(unittest.IsolatedAsyncioTestCase):
@@ -348,7 +637,8 @@ class BoundedInputTests(unittest.IsolatedAsyncioTestCase):
             return [line async for line in _BoundedInput(io.BytesIO(raw))]
 
     def refused(self, identifier, cause):
-        return json.dumps({"jsonrpc": "2.0", "id": identifier, "method": REFUSED_FRAME_METHOD + cause}) + "\n"
+        return json.dumps({"jsonrpc": "2.0", "id": identifier, "method": REFUSED_FRAME_METHOD,
+                           "params": {"cause": cause}}) + "\n"
 
     async def test_a_refused_request_is_answered_for_its_id(self):
         deep = b'{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"arguments":' + b"[" * 60 + b"]" * 60 + b"}}\n"
@@ -385,10 +675,33 @@ class BoundedInputTests(unittest.IsolatedAsyncioTestCase):
         filler = b"a" * (MAX_FRAME_BYTES + 10)
         following = '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n'
         for frame in (b'{"method":"m","params":{"x":"' + filler + b'","id":5}}\n',       # an id inside params
+                      b'{"method":"m","params":{"id":5,"x":"' + filler + b'"}}\n',       # the same, in the first bytes
+                      b'{"jsonrpc":"2.0","method":"m","params":[{"id": 5, "x":"' + filler + b'"}]}\n',
                       b'{"method":"m","params":"' + filler + b'\\"id\\":5}"}\n',        # an id inside a string
                       filler + b"\n"):
-            with self.subTest(frame=frame[-30:]):
+            with self.subTest(frame=frame[:40] + frame[-30:]):
                 self.assertEqual(await self.lines(frame + following.encode()), ["{\n", following])
+
+    async def test_an_oversize_response_gets_no_reply(self):
+        """A response carries an id too, and a reply to it would be a frame the peer never asked for."""
+        filler = b'"' + b"a" * (MAX_FRAME_BYTES + 10) + b'"'
+        following = '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n'
+        for frame in (b'{"jsonrpc":"2.0","id":5,"result":{"x":' + filler + b"}}\n",
+                      b'{"id":"five","jsonrpc":"2.0","result":{"x":' + filler + b"}}\n",
+                      b'{"id": 5, "error": {"code":-1,"message":' + filler + b"}}\n",
+                      b'{"jsonrpc":"2.0","result":{"x":' + filler + b'},"id":5}\n',
+                      b'{"result":{"x":' + filler + b'},"jsonrpc":"2.0","id":5}\n',
+                      b'{"jsonrpc":"2.0","error":{"code":-1,"message":' + filler + b'},"id":"five"}\n'):
+            with self.subTest(frame=frame[:40]):
+                self.assertEqual(await self.lines(frame + following.encode()), ["{\n", following])
+
+    async def test_a_request_that_only_mentions_result_is_still_answered(self):
+        filler = b'"' + b"a" * (MAX_FRAME_BYTES + 10) + b'"'
+        for frame in (b'{"jsonrpc":"2.0","id":5,"method":"m","params":{"result":' + filler + b"}}\n",
+                      b'{"id":5,"params":{"error":' + filler + b'},"method":"m"}\n',
+                      b'{"method":"result","params":{"result":' + filler + b'},"id":5}\n'):
+            with self.subTest(frame=frame[:40]):
+                self.assertEqual(await self.lines(frame), [self.refused(5, "frame-too-large")])
 
     async def test_draining_is_bounded_and_then_the_input_is_closed(self):
         class Endless:
@@ -436,23 +749,74 @@ class StdioFrameTests(ServiceTestCase):
         self.assertTrue(ready, "the server sent no reply")
         return json.loads(self.server.stdout.readline())
 
-    def test_refused_frames_are_answered_and_the_server_survives_them(self):
+    def initialize(self):
         self.send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
             "protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "raw", "version": "1"}}})
         self.assertEqual(self.reply()["id"], 1)
         self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def test_refused_frames_are_answered_as_invalid_requests_and_the_server_survives_them(self):
+        self.initialize()
         self.send(b'{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"analyze-work","arguments":'
                   b'{"kind":"aim","request":' + b"[" * 40 + b"]" * 40 + b"}}}\n")
         deep = self.reply()
-        self.assertEqual((deep["id"], deep["error"]["data"]), (7, REFUSED_FRAME_METHOD + "frame-too-deep"))
+        self.assertEqual(deep, {"jsonrpc": "2.0", "id": 7, "error": {
+            "code": -32600, "data": "frame-too-deep",
+            "message": "Invalid Request: the frame was not served because its JSON is nested deeper than this "
+                       "server accepts"}})
         self.send(b'{"method":"tools/list","params":{"x":"' + b"a" * 1_100_000 + b'"},"jsonrpc":"2.0","id":8}\n')
         large = self.reply()
-        self.assertEqual((large["id"], large["error"]["data"]), (8, REFUSED_FRAME_METHOD + "frame-too-large"))
+        self.assertEqual((large["id"], large["error"]["code"], large["error"]["data"]), (8, -32600, "frame-too-large"))
+        self.assertIn("larger than the 1 MiB frame limit", large["error"]["message"])
+        self.send(b'{"jsonrpc":"2.0","id":"dup","method":"tools/list","params":{"a":1,"a":2}}\n')
+        self.assertEqual(self.reply()["error"]["data"], "frame-duplicate-member")
+        # An oversize response is dropped without a reply: the next reply is the one of the next request.
+        self.send(b'{"jsonrpc":"2.0","id":77,"result":{"x":"' + b"a" * 1_100_000 + b'"}}\n')
         self.send({"jsonrpc": "2.0", "id": 9, "method": "tools/list"})
         listed = self.reply()
         self.assertEqual(listed["id"], 9)
         self.assertIn("analyze-work", {tool["name"] for tool in listed["result"]["tools"]})
         self.assertIsNone(self.server.poll())
+
+    def test_before_the_handshake_a_refused_frame_still_gets_an_error_for_its_id(self):
+        self.send(b'{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{"a":1,"a":2}}\n')
+        reply = self.reply()
+        self.assertEqual((reply["id"], reply["error"]["code"]), (4, -32602))
+        self.initialize()
+        self.send({"jsonrpc": "2.0", "id": 5, "method": "tools/list"})
+        self.assertEqual(self.reply()["id"], 5)
+
+    def test_a_cause_that_is_not_one_of_this_server_is_not_echoed(self):
+        self.initialize()
+        self.send({"jsonrpc": "2.0", "id": 3, "method": REFUSED_FRAME_METHOD, "params": {"cause": "<anything>"}})
+        reply = self.reply()
+        self.assertEqual((reply["error"]["code"], reply["error"]["data"]), (-32600, "frame-malformed"))
+        self.assertNotIn("anything", json.dumps(reply))
+
+    def test_the_reply_to_32_units_is_under_256_kib_on_the_wire(self):
+        self.initialize()
+        sizes = {}
+        for count in (20, 32):
+            units = [{"id": f"unit-{index:02d}", "effects": [{"kind": "write", "resource": f"src/m{index}/f.py"},
+                                                            {"kind": "write", "resource": "docs/shared.md"}]}
+                     for index in range(count)]
+            self.send({"jsonrpc": "2.0", "id": count, "method": "tools/call", "params": {
+                "name": "analyze-work", "arguments": {"kind": "units", "request": {
+                    "unitsRequestVersion": "0.1.0-alpha", "units": units}}}})
+            ready, _, _ = select.select([self.server.stdout], [], [], 30)
+            self.assertTrue(ready, "the server sent no reply")
+            line = self.server.stdout.readline()
+            sizes[count] = len(line)
+            reply = json.loads(line)
+            envelope = reply["result"]["structuredContent"]
+            self.assertEqual(envelope["summary"],
+                             f"analyze-work completed; pairs: {count * (count - 1) // 2} conflicting")
+            self.assertEqual(json.loads(reply["result"]["content"][0]["text"]), envelope)
+            # The helper the other size tests use measures what the SDK writes, within a few bytes.
+            self.assertLess(abs(len(delivered(envelope, count)) - len(line)), 64)
+        self.assertLess(sizes[20], INLINE_RESULT_BYTES)
+        self.assertLess(sizes[32], INLINE_RESULT_BYTES)
+        self.assertEqual(envelope["result"]["type"], "evidence-artifact-reference")
 
 
 class PreloadTests(unittest.TestCase):

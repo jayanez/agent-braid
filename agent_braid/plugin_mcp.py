@@ -288,8 +288,9 @@ class _Admission:
 
     @contextmanager
     def turn(self, *, alone, cancelled, room=lambda running: True, clear=lambda running: None):
-        """Hold a turn. `room(running)` says whether the evidence of one more call fits beside `running` others,
-        once the evidence that can be given up is gone; `clear(running)` then gives it up, as the turn starts."""
+        """Hold a turn. `room(running)` says whether the evidence of one more call fits beside `running` others;
+        for a call alone, once the evidence that can be given up is gone. `clear(running)` gives that up, as the
+        turn starts."""
         ticket, deadline = object(), _monotonic() + ADMISSION_WAIT_SECONDS
         with self._changed:
             self._queue.append(ticket)
@@ -431,7 +432,8 @@ class PluginRouter:
 
     def _inventory(self, kept=False):
         """(count, bytes) of the evidence this connection holds, over all its workspaces. With `kept`, only the
-        evidence that is never evicted: that of prepare, status, verify, execute and recover, which belongs to a run."""
+        evidence that is not given up: that of prepare, execute and recover, the newest status and verify of
+        each run, and the newest artifact of each workspace, which is the result it answered last."""
         held = [service.inventory()[2 if kept else 0:][:2] for service in self.services.values()]
         return sum(count for count, _ in held), sum(size for _, size in held)
 
@@ -445,13 +447,15 @@ class PluginRouter:
                 and size + calls * core.MAX_ARTIFACT_BYTES <= core.MAX_INVENTORY_BYTES)
 
     def _room(self, running):
-        """Whether one more call fits once the read-only evidence is given up (`_clear`): only the evidence that
-        is never evicted counts."""
-        return self._fits(*self._inventory(kept=True), running)
+        """Whether one more call fits beside `running` others. Alone, it fits once the evidence that can be given
+        up is gone (`_clear`), so only the evidence that is kept counts. Beside a running call nothing is given up
+        to make the room that call reserves: everything stored counts, and a call that does not fit waits."""
+        return self._fits(*self._inventory(kept=not running), running)
 
     def _clear(self, running):
-        """Evict read-only evidence, the oldest of the connection first, until one more call fits."""
-        while not self._fits(*self._inventory(), running):
+        """Give up evidence, the oldest of the connection first, until a call alone fits beside what is stored.
+        Never more than that: beside `running` others the call was admitted because it already fits."""
+        while not self._fits(*self._inventory(), 0):
             oldest = [(order, identifier) for identifier, service in self.services.items()
                       if (order := service.oldest_evictable()) is not None]
             if not oldest or not self.services[min(oldest)[1]].evict_oldest():
@@ -730,11 +734,13 @@ def create_server(router):
             raise
         return types.ReadResourceResult(contents=[types.TextResourceContents(uri=str(params.uri), mimeType=mime, text=value)])
 
-    return Server('agent-braid-plugin', version=__version__,
+    server = Server('agent-braid-plugin', version=__version__,
         instructions=INSTRUCTIONS if overrides is None or not overrides[1] else f'{INSTRUCTIONS} {overrides[1]}',
         on_list_tools=list_tools, on_call_tool=call_tool,
         on_list_resources=list_resources, on_read_resource=read_resource,
         on_list_resource_templates=list_resource_templates)
+    core.answer_refused_frames(server, types)
+    return server
 
 
 def _preload():

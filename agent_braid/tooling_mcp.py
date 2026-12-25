@@ -37,6 +37,10 @@ MAX_INPUT_DEPTH = 32
 MAX_OPERATIONS = 32
 MAX_IDENTIFIER_BYTES = 256
 INLINE_RESULT_BYTES = 256 * 1024
+# A tool reply carries the envelope twice, as text and as structured content. A units reply is held
+# under INLINE_RESULT_BYTES as delivered; this much is left for the JSON-RPC frame around it and for
+# what the plugin adds to the envelope.
+REPLY_MARGIN_BYTES = 4 * 1024
 MAX_SUMMARY_BYTES = 16 * 1024
 MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
 MAX_INVENTORY_BYTES = 32 * 1024 * 1024
@@ -229,6 +233,12 @@ def _digest_bytes(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _delivered_bytes(envelope: dict[str, Any]) -> int:
+    """The bytes a tool reply spends on `envelope`: once as structured content and once as a JSON string."""
+    text = _json_bytes(envelope)
+    return len(text) + len(json.dumps(text.decode("utf-8"), ensure_ascii=False).encode("utf-8"))
+
+
 class _UnitsRedirect(ToolingError):
     """SPEC-079 REQ-002: a refusal that carries the constructed AIM envelope (coverage partial) as its result."""
 
@@ -251,11 +261,24 @@ def _units_disjoint(records: list[dict[str, Any]]) -> bool:
     Disjoint means that the analyzer's path rule (`analysis.footprint_overlaps`, which applies
     `footprint_overlap.compare`) decides every pair, and decides it disjoint: no dependency edge, no
     path of one unit equal to or inside a path of another with a write-like effect
-    (`analysis.WRITE_LIKE`) on either, and no pair of paths the rule leaves undecided (letter case,
-    a glob character, `%`, `#`, marks around a name). Units coverage is always partial, so every such
-    pair is `unknown`. Any dependent, conflicting or undecided pair, or a single unit, keeps the units
-    path: a conflict is reported as one, and an undecided pair stays `unknown`, as it would under
-    `aim`, where the redirect would send the caller for nothing.
+    (`analysis.WRITE_LIKE`) on either, and no pair of paths the rule leaves undecided. Units
+    coverage is always partial, so every such pair is `unknown`. Any dependent, conflicting or
+    undecided pair, or a single unit, keeps the units path: a conflict is reported as one, and an
+    undecided pair stays `unknown`, as it would under `aim`, where the redirect would send the
+    caller for nothing.
+
+    It would also be for nothing when no pair could be independent under `aim` with complete
+    coverage: the analyzer never calls a pair independent when either side has an effect kind of
+    `analysis.EXTERNAL_OR_TRANSFORMING` (call, transform, emit, delete, deploy). So the units are
+    redirected only when at least two of them have none of those kinds; otherwise they keep the
+    units path and every pair is `unknown`.
+
+    What the rule leaves undecided between two constructed units resources: a path under a
+    directory that the other unit spells in another letter case, `*` or `[`, `%`, a trailing dot or
+    space, and quotation marks around a name. `units.construct` has already refused a `..` segment
+    and two resources that differ only in letter case, and the rule reads a `repo://` resource only
+    up to its first `#` or `?`: `a#1.py` and `a#2.py` are one path here, so they conflict, and
+    `Src/a.py` against `src/b.py` is disjoint.
     """
     if len(records) < 2 or any(record["dependencies"] for record in records):
         return False
@@ -265,6 +288,10 @@ def _units_disjoint(records: list[dict[str, Any]]) -> bool:
         for effect in record["effects"]["declared"]:
             effects.setdefault(effect["resource"], set()).add(effect["kind"])
         footprints.append(effects)
+    decidable = [effects for effects in footprints
+                 if not any(kinds & analysis.EXTERNAL_OR_TRANSFORMING for kinds in effects.values())]
+    if len(decidable) < 2:
+        return False
     for left, right in itertools.combinations(footprints, 2):
         _, written, undecided = analysis.footprint_overlaps(left, right)
         if written or undecided:
@@ -391,8 +418,17 @@ class _Artifact:
 # Evidence of these operations can be produced again by repeating the call, and no plan, grant or
 # run refers to it, so it is what the inventory gives up when it is full.
 _READ_ONLY_EVIDENCE = frozenset({"analyze-work", "analyze"})
+# Evidence of these operations is an observation of a run, which the same call takes again, and no
+# plan, grant or run refers to an artifact id. The newest of each per run stays; older ones are given
+# up like read-only evidence, so that asking for the status of one run many times cannot fill the
+# inventory. Undo: empty this set, and every status and verify artifact is kept again.
+_RUN_INSPECTION = frozenset({"status", "verify"})
 _EXPIRED = ("Owned evidence expired: it was removed to make room for newer results; "
-            "repeat the analysis call to produce it again")
+            "repeat the call to produce it again")
+_INVENTORY_FULL = ("Owned evidence inventory is full of evidence that runs refer to; "
+                   "read the evidence you still need, then restart this local server")
+_CALLS_FULL = "Adapter concurrency limit is full; retry after an active call completes"
+_SPACE_RESERVED = "Evidence space is reserved by the active calls; retry after an active call completes"
 _artifact_order = itertools.count(1)  # one sequence for every service of the process
 
 
@@ -406,6 +442,10 @@ class ToolingService:
     reserved_bytes: int = 0
     active_calls: int = 0
     expired: dict[str, None] = field(default_factory=dict)  # ids of evicted artifacts, oldest first
+    newest: str | None = None  # id of the artifact stored last: the result that was just answered
+    held: dict[str, int] = field(default_factory=dict)  # artifact id -> thread of the active call that stored it
+    latest: dict[tuple[str, str], str] = field(default_factory=dict)  # (run, status or verify) -> its newest artifact
+    call: threading.local = field(default_factory=threading.local)  # the call that runs on this thread
     analyze_skill = "agent-braid-analyze"  # the name this surface gives the analyze skill
 
     def __post_init__(self) -> None:
@@ -425,13 +465,16 @@ class ToolingService:
                observation: Any = None) -> dict[str, Any]:
         """Run one call. A caller that owns the measurement (the plugin router) passes its telemetry
         `observation`; the service then only reports the refusal reason into it and never records."""
-        if observation is None:
-            envelope = self._invoke_measured(name, args, cancelled)
-        else:
-            envelope = self._invoke(name, args, cancelled, observation)
-        if self.config.system_one in {"shadow", "advise"}:  # advise also records shadow episodes
-            self._shadow(name, args, envelope)
-        return envelope
+        try:
+            if observation is None:
+                envelope = self._invoke_measured(name, args, cancelled)
+            else:
+                envelope = self._invoke(name, args, cancelled, observation)
+            if self.config.system_one in {"shadow", "advise"}:  # advise also records shadow episodes
+                self._shadow(name, args, envelope)
+            return envelope
+        finally:
+            self.call.__dict__.pop("constructed", None)
 
     def _shadow(self, name: str, args: Any, envelope: dict[str, Any]) -> None:
         """SPEC-066: hand the final report to the off-request worker; never changes the envelope.
@@ -456,13 +499,9 @@ class ToolingService:
             kind = args.get("kind", "aim") if name == "analyze-work" else "aim"
             request = args.get("request")
             if kind == "units":
-                # The episode is derived from the constructed AIM records, not the declaration. A
-                # large result carries a reference in their place: then there is no request, as
-                # when the whole result is a reference.
-                result = envelope.get("result")
-                request = result.get("constructedRequest") if type(result) is dict else None
-                if type(request) is not dict or "operations" not in request:
-                    request = None
+                # The episode is derived from the constructed AIM records, not the declaration. The
+                # result carries a reference in their place, so they come from the call itself.
+                request = getattr(self.call, "constructed", None)
             from . import system_one_shadow
             system_one_shadow.submit(name, kind, source, request, str(self.config.source_root))
         except Exception:
@@ -497,17 +536,12 @@ class ToolingService:
         except ToolingError as exc:
             return self._refused(observation, exc.code, name, self._safe_error(exc), input_value=args)
         with self.lock:
-            if self.active_calls >= MAX_ACTIVE_CALLS:
-                return self._refused(observation, "admission-busy", name,
-                                     "Adapter concurrency limit is full; retry after an active call completes")
-            if not self._make_room():
-                # Only evidence that a run refers to is left, or calls that are still running hold
-                # the space: neither is given up.
-                return self._refused(observation, "inventory-full", name,
-                    "Owned evidence inventory is full of evidence that runs refer to or that active calls "
-                    "reserve; read the evidence you still need, then restart this local server")
+            refusal = self._admit()
+            if refusal is not None:
+                return self._refused(observation, refusal[0], name, refusal[1])
             self.reserved_bytes += MAX_ARTIFACT_BYTES
             self.active_calls += 1
+        self.call.admitted = True
         try:
             _bounded_input(args)
             if cancelled.is_set():
@@ -539,21 +573,49 @@ class ToolingService:
             with self.lock:
                 self.reserved_bytes -= MAX_ARTIFACT_BYTES
                 self.active_calls -= 1
+                self.call.admitted = False
+                thread = threading.get_ident()
+                for artifact_id in [key for key, owner in self.held.items() if owner == thread]:
+                    del self.held[artifact_id]
 
     def inventory(self) -> tuple[int, int, int, int]:
-        """`(count, bytes, kept count, kept bytes)` of the stored evidence; kept is what is never evicted."""
+        """`(count, bytes, kept count, kept bytes)` of the stored evidence.
+
+        Kept is what no later call makes room from: the evidence that stays (`_stays`) and the
+        newest artifact. The artifact of a call that is still running is not counted as kept: it
+        can be given up once that call has ended and a newer result exists.
+        """
         with self.lock:
             sizes = [len(item.data) for item in self.artifacts.values()]
-            kept = [len(item.data) for item in self.artifacts.values() if not self._evictable(item)]
+            kept = [len(item.data) for item in self.artifacts.values()
+                    if self._stays(item) or item.artifact_id == self.newest]
         return len(sizes), sum(sizes), len(kept), sum(kept)
 
-    def _evictable(self, artifact: _Artifact) -> bool:
-        """Read-only evidence that no prepared, granted or executed run refers to.
+    def _stays(self, artifact: _Artifact) -> bool:
+        """Evidence that is never given up.
 
-        The evidence of `prepare`, `status`, `verify`, `execute` and `recover` belongs to a run and
-        is never evicted. Neither is any artifact filed under the identifier of a registered plan.
+        That of `prepare`, `execute` and `recover`, which belongs to a run; the newest `status`
+        and the newest `verify` of each run; and any read-only evidence filed under the identifier
+        of a registered plan.
         """
-        return artifact.operation in _READ_ONLY_EVIDENCE and artifact.run_id not in self.plans
+        if artifact.operation in _RUN_INSPECTION:
+            return self.latest.get((artifact.run_id, artifact.operation)) == artifact.artifact_id
+        return artifact.operation not in _READ_ONLY_EVIDENCE or artifact.run_id in self.plans
+
+    def _evictable(self, artifact: _Artifact) -> bool:
+        """Evidence a later call may make room from: none that stays, not the result that was just
+        answered (the newest artifact), and not the artifact of a call that is still running."""
+        return not (self._stays(artifact) or artifact.artifact_id == self.newest
+                    or artifact.artifact_id in self.held)
+
+    def _store(self, artifact: _Artifact) -> None:
+        with self.lock:
+            self.artifacts[artifact.artifact_id] = artifact
+            self.newest = artifact.artifact_id
+            if getattr(self.call, "admitted", False):  # stored by a call that has not returned yet
+                self.held[artifact.artifact_id] = threading.get_ident()
+            if artifact.operation in _RUN_INSPECTION:
+                self.latest[(artifact.run_id, artifact.operation)] = artifact.artifact_id
 
     def oldest_evictable(self) -> int | None:
         """The order of the oldest artifact `evict_oldest` would remove; None when there is none."""
@@ -572,15 +634,27 @@ class ToolingService:
                     return True
         return False
 
-    def _make_room(self) -> bool:
-        """Evict read-only evidence, oldest first, until one more call fits; False when it cannot."""
+    def _admit(self) -> tuple[str, str] | None:
+        """Make room for one more call; None when it fits, else the code and text of its refusal.
+
+        Evidence is given up, oldest first, only for what is stored: until this call would fit with
+        no other call running. Space that the running calls reserve is not made by evicting; then the
+        answer is `admission-busy`, and the same call fits when one of them has returned.
+        """
+        def stored() -> int:
+            return sum(len(item.data) for item in self.artifacts.values())
         with self.lock:
+            if self.active_calls >= MAX_ACTIVE_CALLS:
+                return "admission-busy", _CALLS_FULL
             while (len(self.artifacts) >= MAX_INVENTORY_ARTIFACTS
-                   or sum(len(item.data) for item in self.artifacts.values())
-                   + self.reserved_bytes + MAX_ARTIFACT_BYTES > MAX_INVENTORY_BYTES):
+                   or stored() + MAX_ARTIFACT_BYTES > MAX_INVENTORY_BYTES):
                 if not self.evict_oldest():
-                    return False
-        return True
+                    # What is left stays, or belongs to a call that is still running.
+                    return ("admission-busy", _SPACE_RESERVED) if self.held else ("inventory-full", _INVENTORY_FULL)
+            if (len(self.artifacts) + self.active_calls >= MAX_INVENTORY_ARTIFACTS
+                    or stored() + self.reserved_bytes + MAX_ARTIFACT_BYTES > MAX_INVENTORY_BYTES):
+                return "admission-busy", _SPACE_RESERVED
+        return None
 
     def _skill_text(self, text: str) -> str:
         """Guidance text with the analyze skill under the name this surface gives it."""
@@ -630,6 +704,7 @@ class ToolingService:
             built = units.construct(request, units.workspace_scope(self.config.source_root))
             _validate_operation_bounds(request)
             _validate_operation_bounds(built["constructedRequest"])
+            self.call.constructed = built["constructedRequest"]
             if _units_disjoint(built["constructedRequest"]["operations"]):
                 # SPEC-079 REQ-001/OD-A: units records partial coverage, so disjoint work can only come
                 # back unknown. Refuse and hand back the constructed AIM envelope instead of a misleading ok.
@@ -691,6 +766,7 @@ class ToolingService:
                   plan_override: dict[str, Any] | None = None, units: bool = False) -> dict[str, Any]:
         run_id = uuid.uuid4().hex
         result_value = value
+        whole_reference = None  # set for a units result, which is held under the delivered limit
         evidence_refs: list[dict[str, Any]] = []
         plan = (value if isinstance(value, dict) and isinstance(value.get("runtimeManifest"), dict)
                 else plan_override)
@@ -719,20 +795,18 @@ class ToolingService:
                 artifact_id = "ev-" + uuid.uuid4().hex
                 artifact = _Artifact(artifact_id, run_id, raw, "application/json",
                                      _digest_bytes(raw), len(raw), operation, next(_artifact_order))
-                with self.lock:
-                    self.artifacts[artifact_id] = artifact
+                self._store(artifact)
                 evidence_refs.append({"artifactId": artifact_id,
                                       "uri": self._base_uri(run_id, artifact_id),
                                       "sha256": artifact.expected_digest, "sizeBytes": artifact.expected_size})
-                if len(raw) > INLINE_RESULT_BYTES:
+                if units and isinstance(value, dict) and "constructedRequest" in value:
+                    # The report is what the caller reads. The constructed request stays whole in the
+                    # artifact and the result always carries a reference to it in its place.
+                    whole_reference = self._artifact_reference(artifact)
+                    result_value = {**value, "constructedRequest": whole_reference}
+                elif len(raw) > INLINE_RESULT_BYTES:
                     result_value = self._artifact_reference(artifact)
-                    if units and isinstance(value, dict) and "constructedRequest" in value:
-                        # The report is what the caller reads. The constructed request stays whole
-                        # in the artifact, and the result is inline when the rest fits.
-                        smaller = {**value, "constructedRequest": result_value}
-                        if len(_json_bytes(smaller)) <= INLINE_RESULT_BYTES:
-                            result_value = smaller
-        return {
+        envelope = {
             "schemaVersion": SCHEMA_VERSION,
             "operation": operation,
             "status": status,
@@ -752,6 +826,9 @@ class ToolingService:
                                                                     "input": input_value})) if input_value is not None else None,
                            "executionAuthorization": False if operation in {"analyze-work", "analyze"} else None},
         }
+        if whole_reference is not None and _delivered_bytes(envelope) > INLINE_RESULT_BYTES - REPLY_MARGIN_BYTES:
+            envelope["result"] = whole_reference  # the report does not fit either: the whole result is a reference
+        return envelope
 
     @staticmethod
     def _base_uri(run_id: str, artifact_id: str) -> str:
@@ -1090,11 +1167,13 @@ def create_server(config: ToolingConfig) -> Any:
         return types.GetPromptResult(description=description,
             messages=[types.PromptMessage(role="user", content=types.TextContent(text=text))])
 
-    return Server("agent-braid-tooling", version=__version__,
-                  instructions="Bounded local analysis and explicitly configured private runtime.",
-                  on_list_tools=list_tools, on_call_tool=call_tool,
-                  on_list_resources=list_resources, on_read_resource=read_resource,
-                  on_list_prompts=list_prompts, on_get_prompt=get_prompt)
+    server = Server("agent-braid-tooling", version=__version__,
+                    instructions="Bounded local analysis and explicitly configured private runtime.",
+                    on_list_tools=list_tools, on_call_tool=call_tool,
+                    on_list_resources=list_resources, on_read_resource=read_resource,
+                    on_list_prompts=list_prompts, on_get_prompt=get_prompt)
+    answer_refused_frames(server, types)
+    return server
 
 
 async def _read_resource_bounded(service: ToolingService, uri: str) -> tuple[str, str]:
@@ -1133,15 +1212,43 @@ async def serve_stdio(config: ToolingConfig, stdin: Any = None, stdout: Any = No
         await server.run(reader, writer, server.create_initialization_options())
 
 
-# A frame this server does not pass on is answered through the SDK: the frame is replaced by a
-# request with the same id and a method under this prefix, which no server has, so the SDK replies
-# to that id with "Method not found" and the method name, which ends with the cause.
-REFUSED_FRAME_METHOD = "agent-braid/refused-frame/"
+# A frame this server does not pass on is answered through the SDK, which is the only writer of
+# the output: the frame is replaced by a request with the same id for this method, whose handler
+# (`answer_refused_frames`) answers "Invalid Request" with the cause.
+REFUSED_FRAME_METHOD = "agent-braid/refused-frame"
+INVALID_REQUEST = -32600  # JSON-RPC 2.0
+_FRAME_REFUSALS = {
+    "frame-too-deep": "its JSON is nested deeper than this server accepts",
+    "frame-duplicate-member": "one of its JSON objects repeats a member name",
+    "frame-non-finite-number": "one of its numbers is not finite",
+    "frame-too-large": "it is larger than the 1 MiB frame limit",
+    "frame-malformed": "it is not a valid JSON-RPC request",
+}
 _ID = rb'(-?(?:0|[1-9][0-9]{0,14})|"[^"\\\x00-\x1f]{0,128}")'
 # The id of a frame too large to parse, where clients write it: first, after `jsonrpc`, or last.
 _ID_FIRST = re.compile(rb'^\s*\{\s*(?:"jsonrpc"\s*:\s*"2\.0"\s*,\s*)?"id"\s*:\s*' + _ID + rb'\s*,')
 _ID_LAST = re.compile(rb',\s*"id"\s*:\s*' + _ID + rb'\s*\}\s*$')
+# A response too large to parse: `result` or `error` is its first member after `jsonrpc` and `id`.
+_RESPONSE_HEAD = re.compile(rb'^\s*\{\s*(?:"(?:jsonrpc|id)"\s*:\s*(?:"[^"\\]*"|-?[0-9]+)\s*,\s*){0,2}'
+                            rb'"(?:result|error)"\s*:')
 _TAIL_BYTES = 512
+
+
+def answer_refused_frames(server: Any, types: Any) -> None:
+    """Give `server` the handler that answers the requests `_refused_frame` writes.
+
+    The reply is the error "Invalid Request" for the id of the refused frame, with the cause in
+    `data` and in the message. Before the handshake the SDK answers "Invalid request parameters".
+    """
+    class RefusedFrame(types.RequestParams):
+        cause: str = ""
+
+    async def refused(_ctx: Any, params: Any) -> Any:
+        cause = params.cause if params.cause in _FRAME_REFUSALS else "frame-malformed"
+        return types.ErrorData(code=INVALID_REQUEST, data=cause,
+                               message=f"Invalid Request: the frame was not served because {_FRAME_REFUSALS[cause]}")
+
+    server.add_request_handler(REFUSED_FRAME_METHOD, RefusedFrame, refused)
 
 
 def _reply_id(value: Any) -> int | str | None:
@@ -1171,7 +1278,12 @@ def _frame_id(raw: bytes) -> int | str | None:
 
 
 def _oversize_id(head: bytes, tail: bytes) -> int | str | None:
-    """The id of a frame over the size limit, read from its first or its last bytes only."""
+    """The id of a request frame over the size limit, read from its first or its last bytes only.
+
+    None for a frame that starts as a response does: a response gets no reply.
+    """
+    if _RESPONSE_HEAD.search(head):
+        return None
     match = _ID_FIRST.search(head) or _ID_LAST.search(tail)
     if match is None:
         return None
@@ -1185,7 +1297,8 @@ def _refused_frame(identifier: int | str | None, cause: str) -> str:
     """The line the SDK gets in place of a refused frame: a reply for `identifier`, or a parse error."""
     if identifier is None:
         return "{\n"
-    return json.dumps({"jsonrpc": "2.0", "id": identifier, "method": REFUSED_FRAME_METHOD + cause}) + "\n"
+    return json.dumps({"jsonrpc": "2.0", "id": identifier, "method": REFUSED_FRAME_METHOD,
+                       "params": {"cause": cause}}) + "\n"
 
 
 class _BoundedInput:
