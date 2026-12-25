@@ -47,9 +47,12 @@ happens.
 
 Paths are compared as text, in every kind. A file inside a named directory
 overlaps that directory, so name the files each unit touches and not a folder
-above them. Write each path one way: two spellings that differ in letter case,
-in quotation marks around the name, or by a `*`, `?`, `[`, `%`, `#` or `..`
-are reported `unknown`, because the text does not say whether they are one file.
+above them. Write each path one way and plainly. A path with a `*`, `[` or `%`,
+and two paths that differ only in letter case or in quotation marks around the
+name, are reported `unknown`, because the text does not say whether they are one
+file. So is a `..` segment under `aim`. `units` refuses `..`, and it refuses two
+paths that differ only in letter case. In `units` and in a `repo://` resource a
+path is compared only up to its first `#` or `?`, so keep both out of names.
 
 ### `aim`
 

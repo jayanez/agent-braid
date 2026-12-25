@@ -118,6 +118,13 @@ Owner decisions (2026-11-22, `speckit-clarify`):
     response equals the pre-change response (golden comparison).
   - SC-003: Given a malformed `units` request, when called, then the existing
     validation refusal is returned first (refusal order unchanged).
+  - Narrowed 2026-12-25 (model agent under the owner's delegation of 2026-12-24;
+    [note](evidence/served-tool-note-20261225.md)): "disjoint" is decided by the analyzer's
+    path rule, so a path inside another is answered `ok` with `conflicting` and a pair the
+    rule leaves undecided `ok` with `unknown`; and the refusal needs at least two units free
+    of the effect kinds `call`, `transform`, `emit`, `delete` and `deploy`, because `aim`
+    answers `unknown` for every pair with one of them. An `ok` result carries
+    `constructedRequest` as a reference to its evidence. v4 measured the rule as first written.
 - **REQ-002 — Redirect content is actionable and bounded.** The redirect message
   (the cap applies to the message, not the attached envelope) states in at most
   400 characters why `units` cannot answer independence, and includes the constructed AIM envelope (coverage partial) so that a
