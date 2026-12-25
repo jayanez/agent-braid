@@ -48,8 +48,8 @@ MAX_INVENTORY_ARTIFACTS = 128
 MAX_EXPIRED_IDS = 4096  # evicted artifact ids remembered, so that a late read says why it fails
 # A frame over MAX_FRAME_BYTES is read up to its newline and dropped, within this many bytes.
 MAX_DRAIN_BYTES = 16 * MAX_FRAME_BYTES
-# Git commands of one analysis: a commit source costs about four per changed file, and the wall
-# clock, below CALL_TIMEOUT_SECONDS, is the limit that matters.
+# Git commands of one analysis: a source costs a bounded number and one more for each file too large for a batch
+# (see git_adapter). The wall clock, below CALL_TIMEOUT_SECONDS, is the limit that matters.
 GIT_MAX_COMMANDS = 100_000
 GIT_WALL_SECONDS = 300.0
 GIT_MAX_OUTPUT_BYTES = 256 * 1024 * 1024
