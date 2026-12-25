@@ -4,10 +4,12 @@
 For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 
 - **Short answer.** It runs on the user's machine. There is no Agent Braid server, account or automatic upload. It
-  stores file names and local paths, not file contents. One command lists its data, asks once and deletes it. The host
-  (Claude Code, Codex or OpenCode) sends the plugin's answers to its model provider.
-- **Main gaps.** The release is not signed. There is no SBOM for the whole product. Nobody independent has audited it.
-- **How to read it.** This is not a security audit. A model agent prepared it (Claude Opus 5.6); no person has reviewed it.
+  stores file names, commit IDs and local paths; the stored reports have no file contents. One command lists its data, asks
+  once and deletes it, with [some exceptions](#5-how-to-delete-everything). The host (Claude Code, Codex or OpenCode) sends the
+  plugin's answers to its model provider.
+- **Main gaps.** The release is not signed. There is no SBOM for the whole product. Three packages have no licence texts for
+  the Rust libraries inside them ([section 7](#7-third-party-components)). Nobody independent has audited it.
+- **How to read it.** This is not a security audit. It was prepared by a model agent; no person has reviewed it.
   **Observed** means: run on 2026-12-25 on macOS arm64, in an empty home directory, without a host session, on a local build of a
   pre-release commit, and pending a run on the published build. The rest was read in the source. Linux was not observed.
 
@@ -20,27 +22,36 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 | Processes | one local MCP server per host session, over standard input and output. It starts `git` |
 | Hooks | none in this plugin |
 | Privileges | those of the user, with no background service |
-| Size | observed: 412 MiB for the plugin, with a Python runtime for each platform; 455 MiB for the release tree |
+| Size | observed: 411 MiB for the plugin, with a Python runtime for each platform; 454 MiB for the release tree. The published build leaves out parts of the runtimes ([section 7](#7-third-party-components)), so it will be smaller |
 
 - **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. Git can
   update the date of an object file in `.git`.
-- **The `git` commands of an analysis** ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration, except
-  for the place of the ignore file. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
+- **The `git` commands of an analysis** ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
+  command is the exception: it reads the place of the ignore file from the user's configuration, and follows
+  `GIT_CONFIG_GLOBAL`. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
   or `process` filter, uncommitted work is refused.
 - **Other `git` commands.** Registration, the checks of registered repositories and `doctor` run `git rev-parse`, `git worktree list`
   and `git --version`. They ignore `GIT_*` variables, but use the Git configuration of the user and of the repository.
+- **It also reads logs of the host.** The packaged skill `telemetry-audit` reads the MCP logs that Claude Code writes about this
+  plugin, for every project of the user: `mcp-logs-plugin-agent-braid-agent-braid/*.jsonl` under
+  `~/Library/Caches/claude-cli-nodejs` or `~/.cache/claude-cli-nodejs`. It keeps only the kind of event, the day, a salted hash of
+  the session and a fixed class. It writes nothing. Its counts go to the model, and so to its provider. The setup skill tells the
+  model to run it before each wave of delegated work ([details](TELEMETRY.md#audit-host-logs-against-the-store)).
+- **Other reads, only on request.** `plugin legacy` reads the receipts of an old Python installation in the host's directory. The
+  activity viewer gets events of Claude Code sessions if the user adds its hooks to the host's settings; they stay in memory.
 - **`execute` and `recover`** are off after registration, and need a grant file that the operator writes.
 
 ## 2. What is stored, and where
 
 Nothing is stored before the user registers a repository or starts an optional function. `DATA` is
 `~/Library/Application Support/AgentBraid` on macOS, and `~/.local/share/agent-braid` on Linux (or `agent-braid` in
-`$XDG_DATA_HOME`). `AGENT_BRAID_HOME` or the `--home` option moves only `DATA`.
+`$XDG_DATA_HOME`, if that is an absolute path). `AGENT_BRAID_HOME` or the `--home` option moves only `DATA`. A relative path in
+`AGENT_BRAID_HOME` is refused, because it would be inside the repository that is open.
 
 | Data | Place | When |
 |---|---|---|
 | Registry, with a backup copy: full paths of the repositories and worktrees, options | `DATA/registry.json` | after registration |
-| Analysis reports: names of work items and paths of changed files inside the repository. Execution runs, if enabled | `DATA/results/<workspace id>/` | each successful `analyze-work` |
+| Analysis reports: names of work items, paths of changed files inside the repository, commit IDs and digests. Execution runs, if enabled | `DATA/results/<workspace id>/` | each successful `analyze-work` |
 | [Local telemetry](TELEMETRY.md): daily counters, no paths and no content | `~/.local/share/agent-braid/telemetry/` | only with opt-in |
 | [System One shadow](SYSTEM_ONE_SHADOW.md): features, counters and salted pseudonyms, no paths | `~/.local/share/agent-braid/system-one/` | only with opt-in |
 | Activity viewer: access tokens | `~/.local/share/agent-braid-view/`, or `$XDG_RUNTIME_DIR/agent-braid-view/` if set | only if it is started |
@@ -48,7 +59,8 @@ Nothing is stored before the user registers a repository or starts an optional f
 
 - **No contents in reports.** Observed: after an analysis of commits with marked text, neither the text nor the commit
   message was in any stored file. File names can still be sensitive.
-- **During an analysis,** merged content is in the system temporary directory, and is then deleted.
+- **During an analysis of commits,** merged file content is in the system temporary directory. It is deleted at the end, but an
+  analysis that is killed leaves it there, and [the deletion does not reach it](#5-how-to-delete-everything).
 - **Protection.** Observed: only the user can read the files (mode `600`). They are not encrypted.
 - **Retention.** Reports are pruned after 30 days, or above 64 MiB or 1,500 copies, but only when a new report is written.
   Telemetry and System One keep 30 dates, also pruned only when used.
@@ -63,7 +75,8 @@ Nothing is stored before the user registers a repository or starts an optional f
 | Installation and updates | an ordinary download by the host or by `install.sh` | GitHub |
 | Laboratory commands | `agent-braid lightning run` starts host sessions with the user's account and sends them prompts | the host's model provider. Only with opt-in |
 
-The viewer listens only on the loopback address. Telemetry is exported only by hand, to a file.
+The viewer listens only on the loopback address. Telemetry is exported only by hand, to a file. The laboratory command
+`agent-braid trace export` sends spans by hand to a program on the same machine; other addresses are refused.
 
 ## 4. Known defects of alpha.9
 
@@ -99,7 +112,7 @@ Removing the plugin does **not** delete the data. Close every session and run th
 
 Observed: the dry run and a "no" delete nothing. A "yes" deleted the registry, the reports, the telemetry and the viewer's
 token. It cannot be undone. A file that Agent Braid did not write blocks the whole deletion, and the command names it
-([details](NATIVE_PLUGINS.md#delete-all-local-data)).
+([details](NATIVE_PLUGINS.md#delete-all-local-data)). "Everything" has the limits of the next table.
 
 **What it does not reach:**
 
@@ -131,8 +144,8 @@ License, version 3 only (`AGPL-3.0-only`). The documentation is under `CC-BY-SA-
 
 ## 7. Third-party components
 
-Each platform has the CPython 3.12.15 runtime of `python-build-standalone` (release 20261013), with OpenSSL 3.5.9 and other
-libraries inside, and these 28 Python packages, checked against `requirements-native-plugin.txt` and the `provenance.json` of the
+Each platform has the CPython 3.12.15 runtime of `python-build-standalone` (release 20261013), with other libraries inside,
+and these 28 Python packages, checked against `requirements-native-plugin.txt` and the `provenance.json` of the
 build:
 
 | Licence stated by the package | Packages |
@@ -144,13 +157,28 @@ build:
 | Apache-2.0 or BSD-3-Clause | cryptography 50.0.2 |
 | PSF-2.0 | typing_extensions 4.16.0 |
 
-The licences of the runtime itself:
+The libraries inside the runtimes and inside the packages with native code:
 
-| Part of the runtime | Licence |
+| Library | Licence |
 |---|---|
-| CPython | PSF-2.0. The text is in the package, at `runtime/<platform>/lib/python3.12/LICENSE.txt` |
-| OpenSSL | Apache-2.0. That file does not name it |
-| The other libraries inside | not listed for this note |
+| CPython 3.12.15 | PSF-2.0 |
+| OpenSSL 3.5.9, and OpenSSL 4.0.3 inside cryptography | Apache-2.0 |
+| SQLite 3.53.1 | public domain |
+| Expat 2.9.0, libffi 3.8.0; on Linux also a libffi inside cffi, whose version the package does not state | MIT |
+| bzip2 1.0.8 | bzip2-1.0.6 |
+| liblzma 5.8.4 | 0BSD |
+| mpdecimal 4.0.0 | BSD-2-Clause |
+| libuuid 1.0.3; on Linux also libedit 20240808-3.1 | BSD-3-Clause |
+| On Linux also zlib 1.3.2 | Zlib |
+| On Linux also ncurses 6.5 | X11 |
+
+- **Where.** The package has this list and the texts in `LICENSES/runtime/`. The list comes from the build data of the same
+  upstream release. The build stops when a library that is linked in has no text. **Pending a run on the published build.**
+- **Not in the package.** Tcl/Tk with `tkinter`, IDLE and `turtle`, the Berkeley DB interface and `ensurepip`: nothing uses them.
+- **Gap: Rust libraries.** cryptography, pydantic_core and rpds-py contain compiled Rust libraries. Each package names them with
+  their licences, in its SBOM, but the package has **no licence texts** for them.
+- **Gap: small pieces.** The list does not have what a compiler adds to its output, such as the Rust standard library, nor code
+  that CPython keeps in its own source and that its licence text does not name, such as HACL* and BLAKE2.
 
 The project also contains Three.js r186 (MIT) for the viewer, Acorn 8.19.2 (MIT, only in the source archive), and code or text
 derived from Harness2 (Apache-2.0), Agent Lightning (MIT), Spec Kit (MIT) and a set of Python skills (MIT). See
@@ -187,10 +215,13 @@ Claude Code gives a hook its whole input. The companion uses only this, in regis
   most while it is used.
 - **Temporary directories.** A stopped check of the companion can leave `agent-braid-hook-check-*` in the system temporary directory,
   maybe with repository content. `delete-data` lists them. It deletes those that are older than 10 minutes and outside a registered
-  repository.
+  repository. It keeps all of them when the registry cannot be read.
 - **Limits.** The hooks block nothing. Silence is not evidence of no conflict.
-- **Off:** `plugin notices --mode off` stops everything, `--mode audit` what the model gets, `--inbox off` the inbox. An agent
-  with shell access can change this. Disabling the main plugin stops nothing.
+- **Private directory.** If another user owns the data directory or `notify/`, or the group or others have any right there, the
+  companion does nothing and records nothing.
+- **Off:** `plugin notices --mode off` stops the notices, the record and the inbox events; the host still starts the hook, which
+  ends at once. `--mode audit` stops only what the model gets, and `--inbox off` only the inbox. An agent with shell
+  access can change this. Disabling the main plugin stops nothing.
 - **Remove:** `claude plugin uninstall agent-braid-notify@agent-braid --scope user`. `delete-data` deletes the record and keeps
   the settings; run `plugin notices --reset` before it to delete them too.
 

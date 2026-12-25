@@ -4,11 +4,11 @@
 **Draft: not published yet.** A research alpha for a small, voluntary team pilot with Claude Code on macOS arm64 and Linux x86_64
 ([pilot kit](../pilot/README.md)). `<tag>` and `<commit>` are the release tag and its source commit: **pending the published build**.
 
-## Why to update from alpha.9
+## Why update from alpha.9
 
 Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is corrected here ([details](DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9)):
 
-- It could answer `independent-candidate` for work that conflicts.
+- It could answer `independent-candidate` for work that conflicts. The cases of our test corpus are corrected, and it covers nothing else.
 - With `GIT_DIR` set, an analysis could read a repository that is not registered.
 - On uncommitted work, `git` ran commands that its configuration names, such as `clean` filters.
 - When the base branch had moved, it refused without a reason.
@@ -24,6 +24,10 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
 - **Changed behaviour.** A plan (`units`) whose tasks share no file is refused, because a plan cannot show independence
   (#1626, #2079).
 - **Installer.** It checks the platform and the versions, and changes nothing if they do not fit (#2050).
+- **Data directory.** A relative path in `AGENT_BRAID_HOME` is refused, and a relative or empty `XDG_DATA_HOME` is ignored, so that
+  the opened repository cannot supply the registry.
+- **Licence texts.** The package lists the libraries inside the Python runtimes, with their texts, and leaves out Tcl/Tk and other parts
+  that nothing uses. Some texts [are still missing](DATA_AND_LICENSE_NOTE.md#7-third-party-components).
 
 ## Install, update, go back, delete
 
@@ -51,7 +55,7 @@ The default installation, without `--ref`, still gives alpha.9.
 - Give the base branch itself: with an older commit, later changes of the base are not seen.
 - Claude often does not call the plugin unless you name it ([53 calls in 300 test requests](../../specs/091-invocation-gate/spec.md)).
 - Two findings, pr-1049 and pr-1363, are open in laboratory code that the plugin's server does not use.
-- The release is not signed and has no complete SBOM.
+- The release is not signed, has no complete SBOM, and lacks the licence texts of the Rust libraries inside three packages.
 
 ## Experimental, and off by default
 
@@ -73,8 +77,8 @@ Local usage counts are off too.
 A second, **experimental** plugin, `agent-braid-notify`, for Claude Code 2.1.358 or later. Only the installer option
 `--with-notices` adds it, and the main plugin does not need it. No session has run it.
 
-- **Notices.** The model gets a notice when `git merge <branch>` or `git rebase <branch>` would conflict. It blocks nothing, and
-  silence does not mean that there is no conflict.
+- **Notices.** The model gets a notice when `git merge <branch>` or `git rebase <branch>` would conflict. Not every form of
+  these commands is checked. It blocks nothing, and silence does not mean that there is no conflict.
 - **Inbox.** The activity viewer lists the sessions that wait for a person. It only informs: you answer in the session.
 
 Turn it off with `plugin notices --mode off`. [What it reads, records and sends](DATA_AND_LICENSE_NOTE.md#9-optional-the-companion-with-notices-and-the-inbox).
