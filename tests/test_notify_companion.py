@@ -148,16 +148,21 @@ class WrapperCase(unittest.TestCase):
             time.sleep(0.05)
 
     def program(self, name, body):
-        path = self.bin / name
-        path.write_text(f'#!/bin/sh\necho {name} >>"$TEST_PROGRAMS"\n{body}\n')
-        path.chmod(0o755)
+        self.executable(self.bin / name, f'#!/bin/sh\necho {name} >>"$TEST_PROGRAMS"\n{body}\n')
+
+    @staticmethod
+    def executable(path, text):
+        """In a new file: Linux refuses to write in one that a process of the case before still runs ("Text file busy")."""
+        new = path.with_name(f'{path.name}.new')
+        new.write_text(text)
+        new.chmod(0o755)
+        new.replace(path)
 
     def main_plugin(self, version, body, market=None):
         """A `launch` that notes its version, its arguments and its input, and then does `body`."""
         path = (market or self.market) / 'agent-braid' / version / 'launch'
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f'#!/bin/sh\nprintf "%s\\n" "{version} $*" >>"$TEST_STARTED"\n{body}\n')
-        path.chmod(0o755)
+        self.executable(path, f'#!/bin/sh\nprintf "%s\\n" "{version} $*" >>"$TEST_STARTED"\n{body}\n')
         return path
 
     def body(self, body):
