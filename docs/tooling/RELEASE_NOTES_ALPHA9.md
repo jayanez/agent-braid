@@ -1,6 +1,16 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Release notes for 0.1.0-alpha.9
 
+> [!WARNING]
+> **Withdrawn on 2026-12-24: do not use this version for new installations.** Two defects were reproduced on this build:
+>
+> - It can answer `independent-candidate` for work that conflicts. Do not use that answer as permission to merge or to run work in parallel.
+> - If the host starts with `GIT_DIR` set, a Git analysis can read a repository that is not registered.
+>
+> Alpha.8 and alpha.7 show both defects too, so going back does not help. Both are corrected in the source on `develop`, and no
+> version with the corrections is published yet. The reasons are in the
+> [record of the withdrawal](../development/plans/beta-decision-alpha9-20261224.md).
+
 Release notes for plugin version `0.1.0-alpha.9`, published on 2026-11-16 as pre-release tag
 `agent-braid--v0.1.0-alpha.9` (kept outside [Native AI plugins](NATIVE_PLUGINS.md) so frozen SPEC-069
 evidence hashes stay valid; see the
