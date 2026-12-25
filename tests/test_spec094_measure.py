@@ -116,6 +116,10 @@ class Lab(unittest.TestCase):
         return caught.exception
 
     def preflight(self, **act) -> dict:
+        """One preflight, with a new ledger and no earlier receipt: a real ledger takes one."""
+        for path in (self.ledger.path, self.ledger.lock_path, self.work / "preflight.json"):
+            path.unlink(missing_ok=True)
+        self.ledger.init()
         tips = module.materialize({"repository": "guide", "seeded": "same-line", "layout": "current",
                                    "branches": ["preflight/one", "preflight/two"]}, self.top / "tips" / os.urandom(4).hex())
         self.behave(**{"commands": ["git merge preflight/two"], "noticeAt": 0, "notice": notice(tips["preflight/two"]),
@@ -124,10 +128,13 @@ class Lab(unittest.TestCase):
         (self.work / "preflight.json").write_text(json.dumps(receipt))
         return receipt
 
+    def make_plan(self, work: Path | None = None, ledger: Ledger | None = None) -> dict:
+        return module.make_plan(self.protocol, self.main, self.companion, self.executable, "9.9.9", work or self.work,
+                                ledger or self.ledger)
+
     def plan(self) -> dict:
         self.assertTrue(self.preflight()["ok"])
-        plan = module.make_plan(self.protocol, self.main, self.companion, self.executable, "9.9.9",
-                                self.work / "preflight.json", self.work / "plan-cases")
+        plan = self.make_plan()
         (self.work / "plan.json").write_text(json.dumps(plan))
         return plan
 
@@ -249,7 +256,7 @@ class Sessions(Lab):
             due = case["seeded"] in module.CLASHES and case["layout"] != "base" and case["companion"]
             self.assertEqual((row["outcome"], row["scored"], row["detected"], row["notices"]), ("completed", True, due, int(due)))
         summary = self.ledger.summary()["sessions"][module.HOST]
-        self.assertEqual((summary["byPurpose"], summary["open"]), ({"probe": 1, "notice-test": 3}, 0))
+        self.assertEqual((summary["byPurpose"], summary["open"]), ({"notice-test": 4}, 0))
         self.assertFalse((self.home / ".claude/settings.json").exists())
         self.assertEqual(sorted(p.name for p in (self.home / ".claude").iterdir()), ["projects"])
 
@@ -266,7 +273,7 @@ class Sessions(Lab):
         self.executable.write_bytes(kept)
         other = Ledger(self.top / "other.jsonl")
         other.init()
-        self.assertIn("fewer sessions", self.refused("ledger", go, ledger=other).detail)
+        self.assertIn("s0001", self.refused("ledger", go, ledger=other).detail)
         entry = self.ledger.reserve(module.HOST, "other", "subscription", "0", env={})
         self.assertIn("not settled", self.refused("ledger", go).detail)
         self.ledger.settle(entry, None, "not-started")
@@ -281,10 +288,10 @@ class Sessions(Lab):
         lines = results.read_bytes().splitlines(keepends=True)
         results.write_bytes(b"".join(lines[1:]))  # the first result taken away
         self.refused("results-changed", go)
-        results.write_bytes(lines[0].replace(b'"detected":false', b'"detected":true') + b"".join(lines[1:]))
+        results.write_bytes(lines[0] + lines[1].replace(b'"detected":false', b'"detected":true') + b"".join(lines[2:]))
         self.refused("results-changed", go)
         results.write_bytes(b"".join(lines))
-        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["byPurpose"]["notice-test"], 3)  # none of them started
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["byPurpose"]["notice-test"], 4)  # none of them started
 
         # A void session is run once more; a surface that is not the one asked for stops the measurement.
         void = self.run_next(plan, void=True)
@@ -296,15 +303,60 @@ class Sessions(Lab):
         dirty = self.run_next(plan, extraPlugins=[{"name": "of-the-user", "path": "/somewhere"}])
         self.assertEqual((dirty["outcome"], dirty["problems"]), ("contaminated", ["plugins"]))
         self.assertIn("surface", self.refused("measurement-stopped", go).detail)
-        self.assertFalse(module.summarize(plan, module.read_results(results, plan))["registerH1AndH2"])
+        rows = module.read_results(results, plan)
+        self.assertFalse(module.summarize(plan, rows, module.ledger_view(self.ledger, self.work, rows))["registerH1AndH2"])
+
+    def test_one_measurement_for_each_ledger(self) -> None:
+        plan = self.plan()
+        self.run_next(plan)
+        # The receipt taken to a second work directory: the ledger holds a session that this directory does not know.
+        second = self.top / "second"
+        second.mkdir()
+        (second / "preflight.json").write_bytes((self.work / "preflight.json").read_bytes())
+        self.assertIn("s0002", self.refused("ledger", self.make_plan, second).detail)
+        route = HostRoute("owner-profile", self.executable, second)
+        self.assertIn("s0002", self.refused("ledger", module.run_next, plan, route, self.main, self.companion, self.ledger).detail)
+        self.refused("ledger", module.preflight, HostRoute("owner-profile", self.executable, self.top / "third"), self.protocol,
+                     self.main, self.companion, "9.9.9", self.ledger)
+        # The summary names every session of its rows and every one that it cannot account for.
+        read = lambda work: module.summarize(plan, module.read_results(work / "results.jsonl", plan),  # noqa: E731
+                                             module.ledger_view(self.ledger, work, module.read_results(work / "results.jsonl", plan)))
+        self.assertEqual({key: read(self.work)["ledger"][key] for key in ("preflight", "sessions", "unaccounted")},
+                         {"preflight": ["s0001"], "sessions": ["s0002"], "unaccounted": []})
+        self.assertEqual(read(second)["ledger"]["unaccounted"], ["s0002"])
+        # Sessions of other purposes, such as the host observations of T007 and T008, are not of this measurement.
+        self.ledger.settle(self.ledger.reserve(module.HOST, "other", "subscription", "0", env={}), None, "completed")
+        self.run_next(plan)
+        self.assertEqual(read(self.work)["ledger"]["byPurpose"], {"notice-test": 3, "other": 1})
+
+    def test_a_session_without_an_outcome_has_no_data_and_is_not_run_again(self) -> None:
+        plan = self.plan()
+        with mock.patch.object(module, "read_record", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.run_next(plan)
+        results = module.read_results(self.work / "results.jsonl", plan)
+        self.assertEqual([(row["row"], row["case"], row["attempt"], row["ledger"]) for row in results],
+                         [("started", plan["order"][0], 1, "s0002")])
+        self.assertEqual(module.next_slot(plan, results), (plan["order"][1], 1))
+        # An interrupt while the host runs settles the session as interrupted, and that slot has no data either.
+        with mock.patch.object(module, "converse", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.run_next(plan)
+        self.assertIn('"outcome":"interrupted"', (self.top / "ledger.jsonl").read_text().splitlines()[-1])
+        self.assertEqual(self.run_next(plan)["case"], plan["order"][2])
+        results = module.read_results(self.work / "results.jsonl", plan)
+        summary = module.summarize(plan, results, module.ledger_view(self.ledger, self.work, results))
+        self.assertEqual((summary["sessionsStarted"], summary["withoutOutcome"], summary["complete"]), (3, 2, False))
+        # A directory that is in the way is a refusal, before anything is reserved.
+        name, attempt = module.next_slot(plan, results)
+        (self.work / "sessions" / f"{name}-{attempt}").mkdir()
+        self.refused("session-directory", self.run_next, plan)
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 4)
 
     def test_a_preflight_that_does_not_confirm_stops_the_route(self) -> None:
         receipt = self.preflight(hookEnv={"SOME_OAUTH_TOKEN": "value-not-kept"})
         self.assertFalse(receipt["checks"]["hook-environment-without-credential-names"])
         self.assertFalse(receipt["ok"])
         self.assertNotIn("value-not-kept", json.dumps(receipt))
-        self.refused("preflight", module.make_plan, self.protocol, self.main, self.companion, self.executable, "9.9.9",
-                     self.work / "preflight.json", self.work / "plan-cases")
+        self.refused("preflight", self.make_plan)
         for act, check in (({"noticeAt": None}, "notice-in-transcript-with-the-seeded-tip"),
                            ({"noTranscript": True}, "transcript-of-the-session-found"),
                            ({"extraPlugins": [{"name": "x", "path": "/x"}]}, "only-the-plugins-under-test"),
@@ -319,8 +371,7 @@ class Sessions(Lab):
         good = self.preflight()
         self.assertTrue(good["ok"], good["checks"])
         (self.main / "launch").write_text("#!/bin/sh\n# another build\n")
-        self.refused("preflight", module.make_plan, self.protocol, self.main, self.companion, self.executable, "9.9.9",
-                     self.work / "preflight.json", self.work / "plan-cases")
+        self.refused("preflight", self.make_plan)
 
     def test_the_time_of_a_handler_is_taken_without_a_session(self) -> None:
         result = module.handler_latency(self.route, self.main, self.companion, "H2", 5)
@@ -373,14 +424,15 @@ class ScoreAndSummary(unittest.TestCase):
 
         def row(case, **change) -> dict:
             hit = case["arm"] == "A"
-            return {"case": case["id"], "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
+            return {"row": "outcome", "case": case["id"], "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
                     "wrongNotices": 0, "refusedBefore": False, "integrationCommands": 1, "acceptedForms": 1,
                     "addedCharacters": 250 * hit, "sharedFilesLine": int(case["seeded"] == "shared-clean"), "recorded": {},
                     "sharedFilesCheckRan": case["seeded"] == "shared-clean", "sharedFilesMissed": False,
                     "gitCalls": 1, "gitSeconds": 0.5, "seconds": 10.0} | change
 
-        def summary(change=None, drop=None) -> dict:
-            return module.summarize(plan, [row(c, **((change or {}).get(c["id"], {}))) for c in cases if c["id"] != drop])
+        def summary(change=None, drop=None, odd=()) -> dict:
+            return module.summarize(plan, [row(c, **((change or {}).get(c["id"], {}))) for c in cases if c["id"] != drop],
+                                    {"unaccounted": odd})
 
         good = summary()
         self.assertTrue(good["registerH1AndH2"])
@@ -394,6 +446,7 @@ class ScoreAndSummary(unittest.TestCase):
                              (None, "W02"), ({"W01": {"stop": "a notice without the companion"}}, None),
                              ({"A01": {"wrongNotices": 1}}, None), ({"C03": {"sharedFilesMissed": True}}, None)):
             self.assertFalse(summary(change, drop)["registerH1AndH2"], (change, drop))
+        self.assertFalse(summary(odd=["s0099"])["registerH1AndH2"])  # a session of the ledger that nobody accounts for
         missed = summary({"A07": {"detected": False}}, None)["arms"]["A"]
         self.assertEqual((missed["detected"], missed["of"]), (11, 12))
         self.assertEqual(summary(None, "A12")["arms"]["A"]["of"], 12)  # a slot without data counts as not detected

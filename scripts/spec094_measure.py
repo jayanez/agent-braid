@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 import hashlib
 import json
@@ -44,9 +44,10 @@ from agent_braid.host_registry import normalize  # noqa: E402
 from agent_braid.plugin_notice_checks import NOTICE, REPLAY, accepted_form  # noqa: E402
 from agent_braid.plugin_notices import CONFLICT_AND_SHARED, DIRECTORY, RECORD, SHARED  # noqa: E402
 from agent_braid.plugin_package import file_hash, inventory  # noqa: E402
-from scripts.beta_session_ledger import Ledger, LedgerRefusal, paid_credentials  # noqa: E402
+from scripts.beta_session_ledger import Ledger, LedgerRefusal, paid_credentials, replay  # noqa: E402
 
 HOST = normalize("claude")
+PURPOSE = "notice-test"  # in the ledger: the sessions of this measurement, preflight included, and no other session
 PROTOCOL = ROOT / "specs/094-companion-notices/measurement-protocol.md"
 MAIN, COMPANION = "agent-braid", "agent-braid-notify"
 
@@ -399,16 +400,18 @@ def sealed(plan: Mapping[str, Any]) -> str:
     return sha256(canonical({k: v for k, v in plan.items() if k != "planSha256"}))
 
 
-def make_plan(protocol: Path, main: Path, companion: Path, executable: Path, host_version: str, preflight: Path,
-              scratch: Path) -> dict:
+def make_plan(protocol: Path, main: Path, companion: Path, executable: Path, host_version: str, work: Path,
+              ledger: Ledger) -> dict:
+    preflight = work / "preflight.json"
     receipt = json.loads(preflight.read_text(encoding="utf-8"))
     plugins = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
     host = {"executableSha256": file_hash(executable), "version": host_version}
     if receipt.get("ok") is not True or receipt.get("plugins") != plugins or receipt.get("host") != host \
             or receipt.get("route") != REGISTERED["route"] or receipt.get("protocolSha256") != registered(protocol):
         refuse("preflight", "no preflight of this route with these plugins, this host and this protocol has confirmed it")
+    check_ledger(ledger_view(ledger, work))
     seed = REGISTERED["seed"]
-    cases = cases_with_tips(seed, REGISTERED["arms"], scratch)
+    cases = cases_with_tips(seed, REGISTERED["arms"], work / "plan-cases")
     plan = {"schema": REGISTERED["schema"], "registered": REGISTERED, "protocolSha256": registered(protocol),
             "preflightSha256": sha256(preflight.read_bytes()), "plugins": plugins, "host": host, "cases": cases,
             "order": ordered(seed, "order", [case["id"] for case in cases])}
@@ -425,7 +428,7 @@ def load_plan(path: Path, protocol: Path) -> dict:
 
 
 # ----------------------------------------------------------------------------
-# The results: one chained line for each session that was started
+# The results: chained lines, one before a session starts and one with its outcome
 # ----------------------------------------------------------------------------
 def read_results(path: Path, plan: Mapping[str, Any]) -> list[dict]:
     if not path.exists():
@@ -451,17 +454,42 @@ def append_result(path: Path, plan: Mapping[str, Any], row: dict) -> None:
 
 def next_slot(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> tuple[str, int] | None:
     """The case to run now and its attempt, or None when the plan is done. A void session is run once more, while the plan
-    has replacements left; a second void leaves the slot without data. Nothing else is ever run again."""
+    has replacements left. Nothing else is ever run again: a session that began and has no outcome leaves its slot without
+    data, and so does a second void."""
     if stop := next((row["stop"] for row in results if row.get("stop")), None):
         refuse("measurement-stopped", stop)
-    replaced = sum(row["attempt"] == 2 for row in results)
+    begun = [(row["case"], row["attempt"]) for row in results if row["row"] == "started"]
+    void = [(row["case"], row["attempt"]) for row in results if row.get("outcome") == "void"]
+    replaced = sum(attempt == 2 for _case, attempt in begun)
     for case in plan["order"]:
-        mine = [row for row in results if row["case"] == case]
-        if not mine:
+        if (case, 1) not in begun:
             return case, 1
-        if len(mine) == 1 and mine[0]["outcome"] == "void" and replaced < plan["registered"]["voidReplacements"]:
+        if (case, 1) in void and (case, 2) not in begun and replaced < plan["registered"]["voidReplacements"]:
             return case, 2
     return None
+
+
+def ledger_view(ledger: Ledger, work: Path, results: Sequence[Mapping[str, Any]] = ()) -> dict:
+    """The sessions of this measurement: those of the receipts and the results in ``work``, and the ones that stand only
+    there or only in the ledger, which nobody can account for."""
+    try:
+        counts = ledger.summary()["sessions"][HOST]  # under its lock, and after its own checks
+        held = {s.id for s in replay(ledger.path.read_bytes())[0].sessions.values() if (s.host, s.purpose) == (HOST, PURPOSE)}
+    except LedgerRefusal as error:
+        refuse("ledger", error.code)
+    preflights = [json.loads(path.read_text(encoding="utf-8"))["ledger"]
+                  for path in (work / "preflight-void.json", work / "preflight.json") if path.exists()]
+    sessions = [row["ledger"] for row in results if row["row"] == "started"]
+    return {"preflight": preflights, "sessions": sessions, "unaccounted": sorted(held ^ {*preflights, *sessions}),
+            "open": counts["open"], "byPurpose": counts["byPurpose"]}
+
+
+def check_ledger(view: Mapping[str, Any]) -> None:
+    if view["open"]:
+        refuse("ledger", "a session of this host is reserved and not settled; one session at a time")
+    if view["unaccounted"]:
+        refuse("ledger", "one measurement for each ledger; not in both, the ledger and this directory: "
+               + ", ".join(view["unaccounted"]))
 
 
 # ----------------------------------------------------------------------------
@@ -588,20 +616,11 @@ def session_id(seed: str, case: str, attempt: int) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://agent-braid.invalid/{seed}/{case}/{attempt}"))
 
 
-def check_ledger(ledger: Ledger, results: Sequence[Mapping[str, Any]]) -> None:
-    try:
-        row = ledger.summary()["sessions"][HOST]
-    except LedgerRefusal as error:
-        refuse("ledger", error.code)
-    if row["open"]:
-        refuse("ledger", "a session of this host is reserved and not settled; one session at a time")
-    if row["byPurpose"].get("notice-test", 0) + row["byPurpose"].get("probe", 0) < len(results):
-        refuse("ledger", "it has fewer sessions than the results; it is not the ledger of this plan")
-
-
 def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mapping[str, Path], digests: Mapping[str, str],
-          host: Mapping[str, Any], model: str, ledger: Ledger, purpose: str, log: Path, prompt: str | None = None) -> dict:
-    """Builds the repository, registers it, reserves the session, runs it and scores it. The only place that starts a host."""
+          host: Mapping[str, Any], model: str, ledger: Ledger, log: Path, begin: Callable[[str], None],
+          prompt: str | None = None) -> tuple[dict, str | None]:
+    """Builds the repository, registers it, reserves the session, runs it and scores it. The only place that starts a host.
+    ``begin`` gets the ledger id before the host starts. Returns the row of the session and its transcript."""
     for name, digest in digests.items():
         if tree_digest(roots[name]) != digest:
             refuse("plugin-changed", name)
@@ -620,22 +639,25 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
                           env=route.tool_environment(), capture_output=True)
     if done.returncode:
         refuse("not-registered")
-    log.mkdir(parents=True)
+    if log.exists():
+        refuse("session-directory", "it exists; no session is run twice")
     env = route.environment()
     loaded = {name: path for name, path in roots.items() if name != COMPANION or case["companion"]}
     argv = route.command(plugins=list(loaded.values()), session=session, model=model, max_turns=REGISTERED["maxTurns"],
                          tools=REGISTERED["tools"], allowed=REGISTERED["allowedTools"])
     try:
-        entry = ledger.reserve(HOST, purpose, "subscription", "0", env=env)
+        entry = ledger.reserve(HOST, PURPOSE, "subscription", "0", env=env)
     except LedgerRefusal as error:
         refuse("ledger", error.code)
-    seen = {"problems": [], "assistant": 0, "expired": False, "result": None, "exit": 1}
+    outcome = "interrupted"
     try:
+        begin(entry)
+        log.mkdir(parents=True)
         seen = converse(argv, env, repository, prompt or case["prompt"], REGISTERED["sessionSeconds"], log,
                         lambda event: route.check_init(event, loaded, model, host["version"]))
-    finally:
         outcome = outcome_of(seen)
-        ledger.settle(entry, None, {"contaminated": "interrupted"}.get(outcome, outcome))
+    finally:
+        ledger.settle(entry, None, "interrupted" if outcome == "contaminated" else outcome)
     try:
         transcript = route.transcript(repository, session).read_text(encoding="utf-8", errors="replace")
         (log / "transcript.jsonl").write_text(transcript, encoding="utf-8")
@@ -645,22 +667,26 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
     row = {"case": case["id"], "session": session, "ledger": entry, "outcome": outcome, "problems": seen["problems"] + changed,
            "events": dict(sorted(seen.get("events", {}).items())), "surface": seen.get("surface"),
            **(score(case, session, transcript, seen, read_record(route.data)) if outcome not in ("void", "contaminated") else {})}
-    return row | {"transcript": transcript} if purpose == "probe" else row
+    return row, transcript
 
 
 def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: Path, ledger: Ledger) -> dict:
     results_path = route.work / "results.jsonl"
     results = read_results(results_path, plan)
-    check_ledger(ledger, results)
+    check_ledger(ledger_view(ledger, route.work, results))
     slot = next_slot(plan, results)
     if slot is None:
         refuse("plan-complete")
     name, attempt = slot
     case = next(case for case in plan["cases"] if case["id"] == name)
     roots = stage(main, companion, route.work / "stage")
-    row = start(route, case, session_id(plan["registered"]["seed"], name, attempt), roots, plan["plugins"], plan["host"],
-                plan["registered"]["model"], ledger, "notice-test", route.work / "sessions" / f"{name}-{attempt}")
-    row["attempt"] = attempt
+    session = session_id(plan["registered"]["seed"], name, attempt)
+    row, _transcript = start(
+        route, case, session, roots, plan["plugins"], plan["host"], plan["registered"]["model"], ledger,
+        route.work / "sessions" / f"{name}-{attempt}",
+        lambda entry: append_result(results_path, plan, {"row": "started", "case": name, "attempt": attempt,
+                                                         "session": session, "ledger": entry}))
+    row = {"row": "outcome", "attempt": attempt} | row
     # A stop is for what makes every later session worthless or unsafe, never for a result that is merely unwelcome.
     if row["outcome"] == "contaminated" or row["problems"]:
         row["stop"] = "surface: " + ", ".join(row["problems"])
@@ -698,11 +724,12 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, hos
     roots = stage(main, companion, route.work / "stage", {PROBE: probe})
     digests = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
     host = {"executableSha256": file_hash(route.executable), "version": host_version}
-    check_ledger(ledger, ())
+    check_ledger(ledger_view(ledger, route.work))
     session = str(uuid.uuid4())
-    row = start(route, case, session, roots, digests, host, REGISTERED["model"], ledger, "probe",
-                route.work / "sessions" / f"preflight-{session[:8]}", PREFLIGHT.format(b=case["branches"][1]))
-    transcript = row.pop("transcript") or ""
+    row, transcript = start(route, case, session, roots, digests, host, REGISTERED["model"], ledger,
+                            route.work / "sessions" / f"preflight-{session[:8]}", lambda entry: None,
+                            PREFLIGHT.format(b=case["branches"][1]))
+    transcript = transcript or ""
     names = roots[PROBE] / "names.out"
     home = str(route.profile)
     checks = {
@@ -779,12 +806,12 @@ def exact_interval(k: int, n: int, confidence: float) -> list[float | None]:
     return [lower, upper]
 
 
-def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> dict:
+def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], ledger: Mapping[str, Any]) -> dict:
     """Every arm with its figures, and what the rules of the specification do with them. A slot without data is not a pass."""
     confidence = plan["registered"]["confidence"]
-    last = {}
-    for row in results:  # the replacement of a void session takes its place; nothing else has two rows
-        last[row["case"]] = row
+    outcomes = [row for row in results if row["row"] == "outcome"]
+    begun = sum(row["row"] == "started" for row in results)
+    last = {row["case"]: row for row in outcomes}  # the replacement of a void session takes its place
     arms = {}
     for arm, planned in plan["registered"]["arms"].items():
         rows = [last[c["id"]] for c in plan["cases"] if c["arm"] == arm and c["id"] in last]
@@ -811,11 +838,12 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> 
     stops = [row["stop"] for row in results if row.get("stop")]
     a, c = arms["A"], arms["C"]
     complete = not stops and all(arm["withData"] == arm["planned"] for arm in arms.values())
-    ship = complete and a["detected"] == a["planned"] and c["scored"] == c["planned"] and c["sessionsWithNotice"] == 0 \
+    ship = complete and not ledger["unaccounted"] and a["detected"] == a["planned"] and c["scored"] == c["planned"] and c["sessionsWithNotice"] == 0 \
         and not any(arm["wrongNotices"] or arm["sharedFilesMissed"] for arm in arms.values())
     return {"schema": "agent-braid-spec094-summary/v1", "planSha256": plan["planSha256"], "protocolSha256": plan["protocolSha256"],
             "host": plan["host"], "model": plan["registered"]["model"], "arms": arms, "stops": stops,
-            "voidSessions": sum(row["outcome"] == "void" for row in results), "sessionsStarted": len(results),
+            "voidSessions": sum(row["outcome"] == "void" for row in outcomes), "sessionsStarted": begun,
+            "withoutOutcome": begun - len(outcomes), "ledger": ledger,
             "complete": complete, "registerH1AndH2": bool(ship),
             "gateClause": "not met as written: no notice is sent for a clash that is not integrated (arm B, 0 of n by design)"}
 
@@ -842,8 +870,9 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
             sub.add_argument("--host-executable", type=Path, required=True)
         if name in ("preflight", "plan"):
             sub.add_argument("--host-version", required=True)
+        if name != "latency":
+            sub.add_argument("--ledger", type=Path, required=True, help="the one ledger of the plan of the pilot and beta")
         if name in ("preflight", "run"):
-            sub.add_argument("--ledger", type=Path, required=True)
             sub.add_argument("--test-home", type=Path, help="only for the route isolated-home")
         if name == "latency":
             sub.add_argument("--handler", choices=("H1", "H2"), required=True)
@@ -858,12 +887,13 @@ def execute(args: argparse.Namespace) -> Any:
     plan_path = work / "plan.json"
     if args.action == "summary":
         plan = load_plan(plan_path, args.protocol)
-        return summarize(plan, read_results(work / "results.jsonl", plan))
+        results = read_results(work / "results.jsonl", plan)
+        return summarize(plan, results, ledger_view(Ledger(args.ledger), work, results))
     if args.action == "plan":
         if plan_path.exists():
             refuse("plan-exists", "a plan is written once")
-        plan = make_plan(args.protocol, args.main, args.companion, args.host_executable, args.host_version,
-                         work / "preflight.json", work / "plan-cases")
+        plan = make_plan(args.protocol, args.main, args.companion, args.host_executable, args.host_version, work,
+                         Ledger(args.ledger))
         plan_path.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return {"planSha256": plan["planSha256"], "sessions": len(plan["order"])}
     if args.action == "latency":  # no host: the route only gives the isolated directories
