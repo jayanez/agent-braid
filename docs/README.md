@@ -37,6 +37,7 @@ other pages link to it instead of repeating it.
 | [strategy/](strategy/) | Open-tooling strategy, ecosystem, market, community, harness benchmark | Strategy positions |
 | [development/](development/) | Spec workflow, validation profiles, GitHub tracking, founder decisions, delivery records | Contributor process and tracking data |
 | [tooling/](tooling/README.md) | Plugin, MCP, install, telemetry, harness, Lightning, viewer, evaluation records | Behaviour of the tooling surface |
+| [pilot/](pilot/README.md) | Kit of the team pilot: guide, administrator guide, protocol, invitation draft, owner tasks | Nothing yet; a draft until the owner accepts it |
 | [system-one/](system-one/README.md) | System One program records and addenda | System One planning and audit records |
 | [forecast/](forecast/OPERATIONS.md) | Forecast operations | Forecast commands and limits |
 | [experiments/](experiments/PROTOCOL.md) | Experiment protocol and proposals | Experiment procedure |

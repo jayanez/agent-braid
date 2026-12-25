@@ -1056,6 +1056,32 @@ files contain the runner's own home path. The
 [plugin build workflow](../../.github/workflows/plugin-build.yml) builds twice on macOS arm64
 and Linux x86_64, compares the digests and uploads the build. It publishes nothing.
 
+The candidate for a publication is one artifact: `agent-braid-plugin-ubuntu-24.04`, uploaded by
+the run of that workflow on the release commit and kept there for 14 days. It carries both
+runtimes, and its `treeSha256` is in the summary of the run. Every platform is qualified on those
+bytes, and the publication must use them: compare the digest again when you publish. A build made
+with another interpreter build, for example on macOS, has another digest.
+
+`scripts/qualify_beta_candidate.py` checks one exact build, given by its path and `treeSha256`,
+in isolated profiles, and writes one JSON record: installation, registration, analyses, parallel
+and long calls, update from the published version, rollback and data deletion. The data is compared
+after each change of version and again after that version was used. A check that did not run is
+`not-run` with its reason and is never counted as passed. Its `--help` lists the parameters, and
+the first lines of the file give the exit statuses and the limits. The checks that start a model
+session are off unless a flag asks for them.
+
+The manual [qualification workflow](../../.github/workflows/plugin-qualification.yml) runs the
+checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run and the
+digest of the candidate: other bytes fail. Without them each platform builds the commit for
+itself, and the record says that this build is not the candidate. For a local run with a host,
+take the same artifact, and give its digest and the number of its run:
+
+```sh
+gh run download RUN_ID --repo jayanez/agent-braid --name agent-braid-plugin-ubuntu-24.04
+tar -xzf agent-braid-plugin.tar.gz
+python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID ...
+```
+
 Use the resulting absolute catalog path with the commands above, omitting `--ref`
 for local directories. Installed diagnostics verify file inventory and executable
 modes; that detects drift, not publisher authenticity. Verify the release/ref and

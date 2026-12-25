@@ -1,0 +1,181 @@
+name: Qualify a plugin build without a host
+
+# By hand only: it runs scripts/qualify_beta_candidate.py without a host on macOS and Linux. The checks that need a host or a
+# model session stay "not-run" in the record; this job never counts them as passed.
+#
+# The candidate is one artifact: the Linux upload of the run of plugin-build.yml on the release commit. Give the number of that
+# run and the treeSha256 that it printed, and both platforms get those bytes; other bytes fail. Without a run, each platform
+# builds this commit for itself. That is for work in progress, and the record says that it is not the candidate.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the build, such as 0.1.0-alpha.10"
+        required: true
+        type: string
+      run_id:
+        description: "Candidate: number of the run of plugin-build.yml that made it. Empty: build this commit, not a candidate"
+        required: false
+        type: string
+      sha256:
+        description: "Candidate: the treeSha256 of its ubuntu-24.04 build. Needed with a run"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  BASELINE_VERSION: 0.1.0-alpha.9
+  # The digest of the files of the tag agent-braid--v0.1.0-alpha.9, commit fb6db542f547db28df41ea34e7bbe997ed09c81a.
+  BASELINE_SHA256: 4977be595055f5202d2b5919034f9d31530a0253e71603439c7e47d47bf4cf48
+  VERSION: ${{ inputs.version }}
+  RUN_ID: ${{ inputs.run_id }}
+  CANDIDATE_SHA256: ${{ inputs.sha256 }}
+
+jobs:
+  # It runs nothing from the artifact and nothing from the repository. Two checked values leave it: the commit, which must be in
+  # develop, and the number of the interpreter that the build records, because the second build needs the same one.
+  candidate:
+    name: Check the run that made the candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.run.outputs.commit }}
+      python: ${{ steps.run.outputs.python }}
+    steps:
+      # A pull request run is refused: it builds a merge commit, and a fork can change its workflow.
+      - name: Check the run and read its interpreter
+        id: run
+        if: ${{ inputs.run_id != '' || inputs.sha256 != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq 'select((.path | split("@")[0]) == ".github/workflows/plugin-build.yml" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .head_sha')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          place="$(gh api "repos/$GITHUB_REPOSITORY/compare/develop...$commit" --jq .status)"
+          [[ "$place" == behind || "$place" == identical ]] || exit 1
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name agent-braid-plugin-ubuntu-24.04 --dir "$RUNNER_TEMP/artifact"
+          tar -xzOf "$RUNNER_TEMP/artifact/agent-braid-plugin.tar.gz" build/plugins/agent-braid/provenance.json > "$RUNNER_TEMP/provenance.json"
+          jq -e --arg commit "$commit" '.sourceCommit == $commit' "$RUNNER_TEMP/provenance.json"
+          python="$(jq -er '.runtimes["linux-x86_64"].bytecode.compiler | split(" ")[0]' "$RUNNER_TEMP/provenance.json")"
+          [[ "$python" =~ ^3\.12\.[0-9]+$ ]] || exit 1
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "python=$python" >> "$GITHUB_OUTPUT"
+
+  qualify:
+    name: Package without a host on ${{ matrix.os }}
+    needs: candidate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: macos-15
+            platform: macos-arm64
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ needs.candidate.outputs.python || '3.12' }}
+
+      - name: Install the hash-locked build tools
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/plugin/venv"
+          "$RUNNER_TEMP/plugin/venv/bin/python" -m pip install --no-cache-dir --require-hashes -r requirements-build.txt
+
+      # As in plugin-build.yml: each build has a HOME, a checkout and a cache of its own. The candidate is only compared with a
+      # second build on Linux: a build made on macOS has another digest, because it records another interpreter.
+      - name: Build
+        shell: bash
+        env:
+          CANDIDATE_COMMIT: ${{ needs.candidate.outputs.commit }}
+        run: |
+          work="$RUNNER_TEMP/plugin"
+          build() {
+            mkdir -p "$work/$1/home"
+            HOME="$work/$1/home" "$work/venv/bin/python" "$2/scripts/build_native_plugin.py" \
+              --output "$work/$1/build" --cache "$work/$1/cache"
+          }
+          if [ -n "$RUN_ID" ]; then
+            git fetch -q --depth 1 origin "$CANDIDATE_COMMIT:refs/heads/to-qualify"
+          else
+            git branch to-qualify
+            build first "$GITHUB_WORKSPACE" | tee "$work/build.txt"
+          fi
+          if [ -z "$RUN_ID" ] || [ "$RUNNER_OS" = Linux ]; then
+            git clone -q --no-local --branch to-qualify "$GITHUB_WORKSPACE" "$work/second/checkout"
+            build second "$work/second/checkout"
+          fi
+
+      - name: Get the published baseline by its tag
+        shell: bash
+        run: |
+          git fetch -q --depth 1 origin "refs/tags/agent-braid--v$BASELINE_VERSION"
+          mkdir "$RUNNER_TEMP/plugin/baseline"
+          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/plugin/baseline"
+
+      # Last, so that nothing is installed or built after the artifact is on this machine. The next step compares its digest
+      # before it runs anything of it.
+      - name: Take the candidate from its run
+        if: ${{ inputs.run_id != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work="$RUNNER_TEMP/plugin"
+          mkdir -p "$work/first"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name agent-braid-plugin-ubuntu-24.04 --dir "$work/artifact"
+          tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build
+
+      - name: Qualify the build
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/plugin"
+          record="$work/qualification.json"
+          if [ -n "$RUN_ID" ]; then
+            digest="$CANDIDATE_SHA256"
+            options=(--candidate-run "$RUN_ID")
+          else
+            digest="$(sed -n 's/^  "treeSha256": "\([0-9a-f]\{64\}\)",$/\1/p' "$work/build.txt")"
+            options=()
+          fi
+          test -n "$digest"
+          second=false
+          if [ -d "$work/second/build" ]; then
+            second=true
+            options+=(--second-build "$work/second/build")
+          fi
+          status=0
+          "$work/venv/bin/python" scripts/qualify_beta_candidate.py --version "$VERSION" --platform ${{ matrix.platform }} --host none \
+            --build "$work/first/build" --build-sha256 "$digest" "${options[@]}" \
+            --baseline "$work/baseline" --baseline-version "$BASELINE_VERSION" --baseline-sha256 "$BASELINE_SHA256" \
+            --work "$work/qualification" --output "$record" || status=$?
+          test -s "$record"
+          jq -r '"qualification of \(.parameters.buildSha256) on \(.parameters.platform), candidate: \(.parameters.buildOrigin.candidate): \(.status), \(.counts)",
+                 (.checks[] | select(.result != "pass") | "- \(.id): \(.result), \(.reason)")' "$record" | tee -a "$GITHUB_STEP_SUMMARY"
+          # 3 is "nothing failed, something was not run". That is right only for the checks that need a host, and for the
+          # comparison with a second build where there is none.
+          test "$status" = 3
+          jq -e --argjson second "$second" '.failed == [] and all(.checks[]; .result == "pass" or (.result == "not-run" and (.needs != "build" or (.id == "build-identical" and ($second | not)))))' "$record"
+
+      - name: Upload the record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-braid-qualification-${{ matrix.platform }}
+          path: ${{ runner.temp }}/plugin/qualification.json
+          if-no-files-found: error
+          retention-days: 90
