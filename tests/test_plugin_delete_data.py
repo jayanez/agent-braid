@@ -192,7 +192,9 @@ class DeleteDataTests(Base):
         code, output, err = self.delete('--yes')
         self.assertEqual((code, output['status'], output['remaining']), (0, 'deleted', []), err)
         self.assertEqual(sorted(tree(self.home)), ['.DS_Store', 'notify', 'notify/.DS_Store', 'notify/mode'])
-        self.assertFalse(self.shared.exists() or self.viewer.exists())
+        self.assertFalse(self.viewer.exists())
+        if self.shared != self.home:  # they are one directory on Linux, and it keeps the companion's settings
+            self.assertFalse(self.shared.exists())
         self.assertEqual(self.delete('--yes')[1]['status'], 'nothing-to-delete')
         for path, make in ((self.home / '.DS_Store', lambda path: path.symlink_to(self.repo)),
                            (self.home / 'notify' / '.DS_Store', Path.mkdir)):  # only a regular file is Finder's
