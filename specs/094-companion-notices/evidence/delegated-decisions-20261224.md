@@ -364,6 +364,21 @@ All of them were taken before any session of T012 and before its protocol was ha
     changed, and the value is used nowhere.
   - Undo: before the first session, do not run T012, and alpha.10 ships the companion with H3 to H6 only. After a
     session its effects cannot be undone; the protocol lists what the host leaves in the profile.
+- **B8, the third review of the protocol of T012.** Decided by the tech lead agent (Claude Opus 5.6) under the
+  owner's delegation. Evidence: the third independent review of the [protocol](../measurement-protocol.md) and its
+  script by Claude Fable 5.2, before any hash and any session. It reproduced the 12 findings of the second review as
+  closed and had 4 of its own, one important and three minor. All 4 are accepted, with their optional parts.
+  - *Refusal or stop.* Before a session, a host program that the system cannot start, and a pinned path that leads to
+    the installed file itself, are refusals and leave no stop. Why: a wrong path or a lost permission says nothing
+    about the host of the plan, and a stop cannot be taken back in a cycle that has no second one. No session can
+    start in that state, and the hashes and versions are compared again before the next one. Another place or another
+    version of the installed host is still a stop, and after a session every difference is one.
+  - *The preflight.* Its prompt asks for one command in each turn, and spaces and tabs at the ends of a command are
+    ignored. No point of the preflight is dropped, and the prompts of the arms do not change.
+  - *Where reviews are recorded.* In `tasks.md` under T012 and in these entries. The protocol does not count them,
+    because its text cannot change after the hash.
+  - Undo: before the hash, take the two refusals back to a stop in `HostRoute.host()`, and the sentence out of the
+    prompt. After the hash nothing changes in this cycle.
 
 ## What the review did not check
 
