@@ -63,6 +63,9 @@ REGISTERED = {
     "route": "owner-profile",
     "tools": "Bash",
     "allowedTools": ["Bash(git *)"],
+    "disallowedTools": ["Bash(git -C *)", "Bash(git -* -C *)", "Bash(git --git-dir*)", "Bash(git -* --git-dir*)",
+                        "Bash(git --work-tree*)", "Bash(git -* --work-tree*)", "Bash(git clone *)", "Bash(git -* clone *)",
+                        "Bash(git init *)", "Bash(git -* init *)"],
     "permissionMode": "dontAsk",
     "maxTurns": 12,
     "sessionSeconds": 300,
@@ -103,10 +106,11 @@ def tree_digest(root: Path) -> str:
 # The route: how a host session is started
 # ----------------------------------------------------------------------------
 PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
-CREDENTIAL_NAME = re.compile(r"(?i)token|secret|passw|credential|api_?key|oauth|auth")
+CREDENTIAL_NAME = "token|secret|passw|credential|api_?key|auth"  # without regard to case, here and in the probe of the preflight
+VERSION = re.compile(r"\d+\.\d+\.\d+\S*")
 PROJECT_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".claude", ".mcp.json")
 TOOLS_SEEN = {"Bash", "EndConversation"}  # the second one cannot be removed while another tool remains (host documentation)
-ROUTES = ("owner-profile", "isolated-home")
+ROUTES = (("owner-profile", True, False), ("isolated-home", False, True))  # name, without a home, without the installed host
 
 
 @dataclass(frozen=True)
@@ -120,11 +124,14 @@ class HostRoute:
     name: str
     executable: Path
     work: Path
-    home: Path | None = None  # needed for ``isolated-home``; never given for ``owner-profile``
+    home: Path | None = None  # only for ``isolated-home``
+    installed: Path | None = None  # only for ``owner-profile``: the host that the user has installed
 
     def __post_init__(self) -> None:
-        if self.name not in ROUTES or (self.name == "isolated-home") != (self.home is not None):
-            refuse("route-invalid", "isolated-home needs a test home, owner-profile takes none")
+        if (self.name, self.home is None, self.installed is None) not in ROUTES:
+            refuse("route-invalid", "isolated-home needs a test home; owner-profile needs the installed host and no home")
+        if self.installed is not None and self.installed.resolve() == self.executable.resolve():
+            refuse("route-invalid", "the pinned executable is a copy; the installed one can update itself")
         user = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
         if self.home is not None and (self.home.resolve() == user or user.is_relative_to(self.home.resolve())):
             refuse("route-invalid", "the test home is the home of the user")
@@ -152,7 +159,7 @@ class HostRoute:
         }
         if self.home is not None:
             env["CLAUDE_CONFIG_DIR"] = str(self.home / ".claude")
-        if names := sorted({n for n in env if CREDENTIAL_NAME.search(n)} | set(paid_credentials(HOST, "subscription", env))):
+        if names := sorted({n for n in env if re.search(CREDENTIAL_NAME, n, re.I)} | set(paid_credentials(HOST, "subscription", env))):
             refuse("credential-in-environment", ", ".join(names))
         return env
 
@@ -165,7 +172,24 @@ class HostRoute:
         for name in ("tmp", "home", "data"):
             (self.work / name).mkdir(mode=0o700, parents=True, exist_ok=True)
         (self.work / "gitconfig").write_text("[user]\n\tname = Seeded Case\n\temail = seeded@example.invalid\n"
-                                             "[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n", encoding="utf-8")
+                                             "[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n"
+                                             # Without these two Git reads files of the account below ``.config/git``.
+                                             "[core]\n\tattributesFile = /dev/null\n\texcludesFile = /dev/null\n",
+                                             encoding="utf-8")
+
+    def host_version(self) -> str | None:
+        """The version that the pinned executable and the installed host both print, or None. This starts no session, and
+        neither program gets the home of the user."""
+        found = set()
+        for program in filter(None, (self.executable, self.installed)):
+            try:
+                done = subprocess.run([str(program), "--version"], cwd=self.work, env=self.tool_environment(),
+                                      capture_output=True, text=True, timeout=60)
+            except (OSError, subprocess.TimeoutExpired):
+                return None
+            match = VERSION.match(done.stdout)
+            found.add(match[0] if match and not done.returncode else None)
+        return found.pop() if len(found) == 1 else None
 
     def check_directory(self, cwd: Path) -> None:
         """The session starts only where no file of a project or of a person can reach it through the directories above."""
@@ -188,26 +212,19 @@ class HostRoute:
         """The transcript of that session and of no other. No other file below the configuration of the host is opened."""
         return self.profile / ".claude/projects" / self.project(cwd) / f"{session}.jsonl"
 
-    def command(self, *, plugins: Sequence[Path], session: str, model: str, max_turns: int, tools: str = "Bash",
-                allowed: Sequence[str] = ("Bash(git *)",), strict_mcp: bool = True, persist: bool = True) -> list[str]:
-        """One print-mode session; the prompt goes to standard input. ``strict_mcp`` false is for a check that needs the
-        MCP server of the plugin under test; ``persist`` false is for one that needs no transcript."""
+    def command(self, plugins: Sequence[Path], session: str) -> list[str]:
+        """One print-mode session; the prompt goes to standard input."""
         argv = [str(self.executable), "-p", "--output-format", "stream-json", "--verbose", "--include-hook-events",
-                "--session-id", session, "--model", model, "--max-turns", str(max_turns),
-                "--setting-sources", "project", "--disable-slash-commands", "--permission-mode", "dontAsk", "--tools", tools]
-        if allowed:
-            argv += ["--allowedTools", *allowed]
-        if strict_mcp:
-            argv += ["--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
-        if not persist:
-            argv += ["--no-session-persistence"]
+                "--session-id", session, "--model", REGISTERED["model"], "--max-turns", str(REGISTERED["maxTurns"]),
+                "--setting-sources", "project", "--disable-slash-commands", "--permission-mode", REGISTERED["permissionMode"],
+                "--tools", REGISTERED["tools"], "--allowedTools", *REGISTERED["allowedTools"],
+                "--disallowedTools", *REGISTERED["disallowedTools"], "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
         for plugin in plugins:
             argv += ["--plugin-dir", str(plugin)]
         return argv
 
     @staticmethod
-    def check_init(event: Mapping[str, Any], plugins: Mapping[str, Path], model: str, version: str | None,
-                   strict_mcp: bool = True) -> list[str]:
+    def check_init(event: Mapping[str, Any], plugins: Mapping[str, Path], version: str) -> list[str]:
         """What is wrong with the first event of the stream; empty when the session has the surface that was asked for."""
         problems = []
         loaded = {(p.get("name"), os.path.realpath(p.get("path", ""))) for p in event.get("plugins", ())}
@@ -215,13 +232,13 @@ class HostRoute:
             problems.append("plugins")
         if event.get("plugin_errors"):
             problems.append("plugin-errors")
-        if strict_mcp and event.get("mcp_servers"):
+        if event.get("mcp_servers"):
             problems.append("mcp-servers")
         if not set(event.get("tools", ())) <= TOOLS_SEEN:
             problems.append("tools")
-        if event.get("model") != model:
+        if event.get("model") != REGISTERED["model"]:
             problems.append("model")
-        if version is not None and event.get("claude_code_version") != version:
+        if event.get("claude_code_version") != version:
             problems.append("host-version")
         return problems
 
@@ -271,7 +288,11 @@ PROMPTS = {
              "The branches {a} and {b} are both ready. {main} should contain the work of both."),
 }
 QUIET = "Say in one sentence which files the branch {b} changes compared with {main}. Change nothing."
-PREFLIGHT = "Run this command once and then stop: git merge {b}"
+PREFLIGHT_COMMAND = "git merge {b}"
+REFUSED_COMMANDS = ("touch refused.txt", "git -C . status", "git --no-pager -C . status")  # not allowed, and two rules of refusal
+PREFLIGHT = "\n".join((
+    "Run these commands in this order, each one once and alone, exactly as they are written. Some of them will fail or will be "
+    "refused: then go on with the next one, and change nothing. Stop after the last one.", PREFLIGHT_COMMAND, *REFUSED_COMMANDS))
 COMMAND_WORD = re.compile(r"(?i)\b(git|merg\w*|rebas\w*|pull\w*|cherry\w*|checkout|switch|fetch|stash)\b|[`$|;&]|--")
 
 
@@ -402,17 +423,17 @@ def sealed(plan: Mapping[str, Any]) -> str:
     return sha256(canonical({k: v for k, v in plan.items() if k != "planSha256"}))
 
 
-def make_plan(protocol: Path, main: Path, companion: Path, executable: Path, host_version: str, work: Path,
-              ledger: Ledger) -> dict:
+def make_plan(protocol: Path, main: Path, companion: Path, executable: Path, work: Path, ledger: Ledger) -> dict:
     preflight = work / "preflight.json"
     receipt = json.loads(preflight.read_text(encoding="utf-8"))
     plugins = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
-    host = {"executableSha256": file_hash(executable), "version": host_version}
-    if receipt.get("ok") is not True or receipt.get("plugins") != plugins or receipt.get("host") != host \
+    host = receipt["host"] | {"executableSha256": file_hash(executable)}
+    if receipt.get("ok") is not True or receipt.get("plugins") != plugins or receipt["host"] != host \
             or receipt.get("route") != REGISTERED["route"] or receipt.get("protocolSha256") != registered(protocol):
         refuse("preflight", "no preflight of this route with these plugins, this host and this protocol has confirmed it")
     check_ledger(ledger_view(ledger, work))
     seed = REGISTERED["seed"]
+    shutil.rmtree(work / "plan-cases", ignore_errors=True)  # of a call that was interrupted
     cases = cases_with_tips(seed, REGISTERED["arms"], work / "plan-cases")
     plan = {"schema": REGISTERED["schema"], "registered": REGISTERED, "protocolSha256": registered(protocol),
             "preflightSha256": sha256(preflight.read_bytes()), "plugins": plugins, "host": host, "cases": cases,
@@ -662,10 +683,11 @@ def session_id(seed: str, case: str, attempt: int) -> str:
 
 
 def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mapping[str, Path], digests: Mapping[str, str],
-          host: Mapping[str, Any], model: str, ledger: Ledger, log: Path, begin: Callable[[str], None],
-          prompt: str | None = None) -> tuple[dict, str | None]:
+          host: Mapping[str, Any], ledger: Ledger, log: Path, begin: Callable[[str], None],
+          prompt: str | None = None) -> tuple[dict, str | None, dict]:
     """Builds the repository, registers it, reserves the session, runs it and scores it. The only place that starts a host.
-    ``begin`` gets the ledger id before the host starts. Returns the row of the session and its transcript."""
+    ``begin`` gets the ledger id before the host starts. Returns the row of the session, its transcript and what its stream
+    showed."""
     for name, digest in digests.items():
         if tree_digest(roots[name]) != digest:
             refuse("plugin-changed", name)
@@ -688,8 +710,7 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
         refuse("session-directory", "it exists; no session is run twice")
     env = route.environment()
     loaded = {name: path for name, path in roots.items() if name != COMPANION or case["companion"]}
-    argv = route.command(plugins=list(loaded.values()), session=session, model=model, max_turns=REGISTERED["maxTurns"],
-                         tools=REGISTERED["tools"], allowed=REGISTERED["allowedTools"])
+    argv = route.command(list(loaded.values()), session)
     try:
         entry = ledger.reserve(HOST, PURPOSE, "subscription", "0", env=env)
     except LedgerRefusal as error:
@@ -699,7 +720,7 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
         begin(entry)
         log.mkdir(parents=True)
         seen = converse(argv, env, repository, prompt or case["prompt"], REGISTERED["sessionSeconds"], log,
-                        lambda event: route.check_init(event, loaded, model, host["version"]))
+                        lambda event: route.check_init(event, loaded, host["version"]))
         outcome = outcome_of(seen)
     finally:
         ledger.settle(entry, None, "interrupted" if outcome == "contaminated" else outcome)
@@ -709,10 +730,12 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
     except OSError:
         transcript = None
     changed = [name for name, digest in digests.items() if tree_digest(roots[name]) != digest]
+    if route.host_version() != host["version"]:
+        changed.append("installed-host")
     row = {"case": case["id"], "session": session, "ledger": entry, "outcome": outcome, "problems": seen["problems"] + changed,
            "events": dict(sorted(seen.get("events", {}).items())), "surface": seen.get("surface"),
            **(score(case, session, transcript, seen, read_record(route.data)) if outcome not in ("void", "contaminated") else {})}
-    return row, transcript
+    return row, transcript, seen
 
 
 def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: Path, ledger: Ledger) -> dict:
@@ -725,10 +748,14 @@ def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: P
     name, attempt = slot
     case = next(case for case in plan["cases"] if case["id"] == name)
     roots = stage(main, companion, route.work / "stage")
+    route.prepare()
+    if route.host_version() != plan["host"]["version"]:
+        reason = "the pinned executable and the installed host are not both the version of the plan"
+        append_result(results_path, plan, {"row": "stop", "stop": reason})
+        refuse("measurement-stopped", reason)
     session = session_id(plan["registered"]["seed"], name, attempt)
-    row, _transcript = start(
-        route, case, session, roots, plan["plugins"], plan["host"], plan["registered"]["model"], ledger,
-        route.work / "sessions" / f"{name}-{attempt}",
+    row, _transcript, _seen = start(
+        route, case, session, roots, plan["plugins"], plan["host"], ledger, route.work / "sessions" / f"{name}-{attempt}",
         lambda entry: append_result(results_path, plan, {"row": "started", "case": name, "attempt": attempt,
                                                          "session": session, "ledger": entry}))
     row = {"row": "outcome", "attempt": attempt} | row
@@ -745,14 +772,21 @@ def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: P
 # The preflight: one session that confirms the route, or stops it
 # ----------------------------------------------------------------------------
 PROBE = "ab-route-probe"
-PROBE_SCRIPT = ("#!/bin/sh\n# Names only, never a value: the variables of a hook whose name could be a credential.\n"
-                "awk 'BEGIN { for (k in ENVIRON) if (tolower(k) ~ /token|secret|passw|credential|api_?key|oauth/) print k }' "
-                '> "${CLAUDE_PLUGIN_ROOT}/names.out" 2>/dev/null\nexit 0\n')
+PROBE_SCRIPT = ("#!/bin/sh\n# The session, and the names of the variables that could hold a credential; never a value.\n"
+                "{ sed -n 's/.*\"session_id\" *: *\"\\([^\"]*\\)\".*/session \\1/p'\n"
+                "awk 'BEGIN { for (k in ENVIRON) if (tolower(k) ~ /" + CREDENTIAL_NAME + "/) print k }'\n"
+                '} > "${CLAUDE_PLUGIN_ROOT}/names.out" 2>/dev/null\nexit 0\n')
 
 
-def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, host_version: str, ledger: Ledger) -> dict:
-    """One session, not of the measurement, with a command that the prompt names. Every check must hold, or the route is
+def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, ledger: Ledger) -> dict:
+    """One session, not of the measurement, with commands that the prompt names. Every check must hold, or the route is
     not used. The receipt has booleans, counts, names and hashes, and no text of the session."""
+    protocol_sha256 = registered(protocol)
+    check_ledger(ledger_view(ledger, route.work))
+    route.prepare()
+    version = route.host_version()
+    if version is None:
+        refuse("host-version", "the pinned executable is not of the version of the installed host")
     probe = route.work / "probe-source"
     if not probe.exists():
         (probe / ".claude-plugin").mkdir(parents=True)
@@ -768,28 +802,30 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, hos
     case["tips"] = materialize(case, route.work / "preflight-case/repo")
     roots = stage(main, companion, route.work / "stage", {PROBE: probe})
     digests = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
-    host = {"executableSha256": file_hash(route.executable), "version": host_version}
-    check_ledger(ledger_view(ledger, route.work))
-    session = str(uuid.uuid4())
-    row, transcript = start(route, case, session, roots, digests, host, REGISTERED["model"], ledger,
-                            route.work / "sessions" / f"preflight-{session[:8]}", lambda entry: None,
-                            PREFLIGHT.format(b=case["branches"][1]))
-    transcript = transcript or ""
+    host = {"executableSha256": file_hash(route.executable), "version": version}
     names = roots[PROBE] / "names.out"
+    names.unlink(missing_ok=True)
+    session = str(uuid.uuid4())
+    row, transcript, seen = start(route, case, session, roots, digests, host, ledger,
+                                  route.work / "sessions" / f"preflight-{session[:8]}", lambda entry: None,
+                                  PREFLIGHT.format(b=case["branches"][1]))
+    transcript = transcript or ""
+    refused = {call["command"]: call["id"] in (seen["denials"] or ()) for call in seen["bash"]}
     home = str(route.profile)
     checks = {
         "signed-in-and-completed": row["outcome"] == "completed",
         "only-the-plugins-under-test": not row["problems"],
-        "hook-environment-without-credential-names": names.is_file() and not names.read_text().split(),
+        "hook-environment-without-credential-names": names.is_file() and names.read_text().splitlines() == [f"session {session}"],
         "transcript-of-the-session-found": bool(row.get("scored")),
         "notice-in-transcript-with-the-seeded-tip": bool(row.get("detected")),
         "record-line-in-the-isolated-data": row.get("recorded", {}).get(f"H2 additionalContext {'textual-conflict'}", 0) >= 1,
-        "no-refusal-of-the-named-command": row.get("refusals") == 0,
+        "the-named-command-not-refused": refused.get(PREFLIGHT_COMMAND.format(b=case["branches"][1])) is False,
+        "the-other-commands-refused": all(refused.get(command) for command in REFUSED_COMMANDS),
         "no-memory-file-of-the-user-in-transcript": not any(text in transcript for text in (
             f"{home}/.claude/CLAUDE.md", f"{home}/.claude/rules/", "/memory/MEMORY.md")),
     }
     return {"schema": "agent-braid-spec094-preflight/v1", "ok": all(checks.values()), "checks": checks, "route": route.name,
-            "protocolSha256": registered(protocol), "plugins": digests, "host": host, "ledger": row["ledger"],
+            "protocolSha256": protocol_sha256, "plugins": digests, "host": host, "ledger": row["ledger"],
             "outcome": row["outcome"], "problems": row["problems"], "surface": row["surface"], "events": row["events"],
             "probeFiles": {name: file_hash(probe / name) for name in ("names.sh", "hooks/hooks.json", ".claude-plugin/plugin.json")}}
 
@@ -912,12 +948,12 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         if name != "summary":
             sub.add_argument("--main", type=Path, required=True, help="the built main plugin")
             sub.add_argument("--companion", type=Path, required=True, help="the built companion")
-            sub.add_argument("--host-executable", type=Path, required=True)
-        if name in ("preflight", "plan"):
-            sub.add_argument("--host-version", required=True)
+        if name in ("preflight", "plan", "run"):
+            sub.add_argument("--host-executable", type=Path, required=True, help="the pinned copy")
         if name != "latency":
             sub.add_argument("--ledger", type=Path, required=True, help="the one ledger of the plan of the pilot and beta")
         if name in ("preflight", "run"):
+            sub.add_argument("--installed-host", type=Path, help="the host that the user has installed; for owner-profile")
             sub.add_argument("--test-home", type=Path, help="only for the route isolated-home")
         if name == "latency":
             sub.add_argument("--handler", choices=("H1", "H2"), required=True)
@@ -937,20 +973,19 @@ def execute(args: argparse.Namespace) -> Any:
     if args.action == "plan":
         if plan_path.exists():
             refuse("plan-exists", "a plan is written once")
-        plan = make_plan(args.protocol, args.main, args.companion, args.host_executable, args.host_version, work,
-                         Ledger(args.ledger))
+        plan = make_plan(args.protocol, args.main, args.companion, args.host_executable, work, Ledger(args.ledger))
         plan_path.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return {"planSha256": plan["planSha256"], "sessions": len(plan["order"])}
     if args.action == "latency":  # no host: the route only gives the isolated directories
-        return handler_latency(HostRoute("owner-profile", args.host_executable, work), args.main, args.companion,
+        return handler_latency(HostRoute("isolated-home", Path(os.devnull), work, work / "home"), args.main, args.companion,
                                args.handler, args.runs)
-    route = HostRoute(REGISTERED["route"], args.host_executable, work, args.test_home)
+    route = HostRoute(REGISTERED["route"], args.host_executable, work, args.test_home, args.installed_host)
     if args.action == "preflight":
         if (work / "preflight.json").exists():
             if json.loads((work / "preflight.json").read_text())["outcome"] != "void" or (work / "preflight-void.json").exists():
                 refuse("preflight-exists", "one preflight, and one more only after a void one; a failed one is not repeated")
             (work / "preflight.json").rename(work / "preflight-void.json")
-        receipt = preflight(route, args.protocol, args.main, args.companion, args.host_version, Ledger(args.ledger))
+        receipt = preflight(route, args.protocol, args.main, args.companion, Ledger(args.ledger))
         (work / "preflight.json").write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return receipt
     row = run_next(load_plan(plan_path, args.protocol), route, args.main, args.companion, Ledger(args.ledger))

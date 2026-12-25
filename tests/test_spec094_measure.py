@@ -5,10 +5,12 @@ no host and no model is started, and the home of the person who runs the tests i
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 import sys
@@ -31,6 +33,8 @@ FAKE_HOST = textwrap.dedent('''\
     prompt, session = sys.stdin.read(), values("--session-id")[0]
     (here / "seen.json").write_text(json.dumps({"argv": argv, "env": dict(os.environ), "cwd": os.getcwd(), "prompt": prompt}))
     out = lambda event: print(json.dumps(event), flush=True)
+    if act.get("update"):
+        (here / "installed-version").write_text(act["update"])
     if act.get("void"):
         sys.exit(1)
     plugins = [{"name": json.loads((pathlib.Path(p) / ".claude-plugin/plugin.json").read_text())["name"], "path": p}
@@ -38,8 +42,8 @@ FAKE_HOST = textwrap.dedent('''\
     out({"type": "system", "subtype": "init", "session_id": session, "model": values("--model")[0], "tools": ["Bash"],
          "mcp_servers": [], "plugins": plugins, "claude_code_version": "9.9.9"})
     for plugin in plugins:
-        if (pathlib.Path(plugin["path"]) / "names.sh").exists():
-            subprocess.run(["sh", plugin["path"] + "/names.sh"], env={**os.environ, "CLAUDE_PLUGIN_ROOT": plugin["path"], **act.get("hookEnv", {})})
+        if (pathlib.Path(plugin["path"]) / "names.sh").exists() and not act.get("noHook"):
+            subprocess.run(["sh", plugin["path"] + "/names.sh"], input=json.dumps({"session_id": act.get("hookSession", session)}).encode(), env={**os.environ, "CLAUDE_PLUGIN_ROOT": plugin["path"], **act.get("hookEnv", {})})
     lines, denials = [json.dumps({"type": "user", "sessionId": session})], []
     for index, command in enumerate(act.get("commands", [])):
         out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{index}", "name": "Bash", "input": {"command": command}}]}})
@@ -71,6 +75,16 @@ def notice(tip: str) -> str:
     return module.NOTICE.format(tip=tip, replay="")
 
 
+REAL_CASES = module.cases_with_tips
+
+
+@functools.cache
+def seeded_cases() -> str:
+    """The cases of the plan, built once for all tests; ``ProtocolAndCases`` tests how they are built."""
+    with tempfile.TemporaryDirectory() as scratch:
+        return json.dumps(REAL_CASES(REGISTERED["seed"], REGISTERED["arms"], Path(scratch)))
+
+
 class Lab(unittest.TestCase):
     """A work directory, two stand-in plugins, a stand-in host, a ledger, and a home that is not the home of anybody."""
 
@@ -95,12 +109,21 @@ class Lab(unittest.TestCase):
         self.host.mkdir()
         (self.host / "fake.py").write_text(FAKE_HOST)
         self.executable = self.host / "claude"
-        self.executable.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{self.host}/fake.py" "$@"\n')
-        self.executable.chmod(0o755)
+        self.executable.write_text(f'#!/bin/sh\n[ "$1" = --version ] && exec cat "{self.host}/version"\n'
+                                   f'exec "{sys.executable}" "{self.host}/fake.py" "$@"\n')
+        self.installed = self.top / "installed"
+        self.installed.write_text(f'#!/bin/sh\n[ "$1 $HOME" = "--version {self.work}/home" ] && exec cat "{self.host}/installed-version"\n')
+        for program in (self.executable, self.installed):
+            program.chmod(0o755)
+        self.versions("9.9.9", "9.9.9")
         self.ledger = Ledger(self.top / "ledger.jsonl")
         self.ledger.init()
         self.protocol = module.PROTOCOL
-        self.route = HostRoute("owner-profile", self.executable, self.work)
+        self.route = HostRoute("owner-profile", self.executable, self.work, installed=self.installed)
+
+    def versions(self, pinned: str, installed: str) -> None:
+        for name, version in (("version", pinned), ("installed-version", installed)):
+            (self.host / name).write_text(f"{version} (Claude Code)\n")
 
     def plugin(self, name: str) -> Path:
         root = self.top / "build" / name
@@ -127,15 +150,15 @@ class Lab(unittest.TestCase):
         self.ledger.init()
         tips = module.materialize({"repository": "guide", "seeded": "same-line", "layout": "current",
                                    "branches": ["preflight/one", "preflight/two"]}, self.top / "tips" / os.urandom(4).hex())
-        self.behave(**{"commands": ["git merge preflight/two"], "noticeAt": 0, "notice": notice(tips["preflight/two"]),
+        self.behave(**{"commands": ["git merge preflight/two", *module.REFUSED_COMMANDS], "deny": [1, 2, 3], "noticeAt": 0, "notice": notice(tips["preflight/two"]),
                        "record": RECORD, **act})
-        receipt = module.preflight(self.route, self.protocol, self.main, self.companion, "9.9.9", self.ledger)
+        receipt = module.preflight(self.route, self.protocol, self.main, self.companion, self.ledger)
         (self.work / "preflight.json").write_text(json.dumps(receipt))
         return receipt
 
-    def make_plan(self, work: Path | None = None, ledger: Ledger | None = None) -> dict:
-        return module.make_plan(self.protocol, self.main, self.companion, self.executable, "9.9.9", work or self.work,
-                                ledger or self.ledger)
+    def make_plan(self, work: Path | None = None) -> dict:
+        with mock.patch.object(module, "cases_with_tips", lambda *_args: json.loads(seeded_cases())):
+            return module.make_plan(self.protocol, self.main, self.companion, self.executable, work or self.work, self.ledger)
 
     def plan(self) -> dict:
         self.assertTrue(self.preflight()["ok"])
@@ -197,28 +220,65 @@ class Route(Lab):
         for env in (owner, isolated):
             self.assertFalse(set(secret) - {"CLAUDE_CONFIG_DIR"} & set(env))
             self.assertFalse([v for v in env.values() if "sentinel" in v])
-            self.assertFalse([name for name in env if module.CREDENTIAL_NAME.search(name)])
+            self.assertFalse([name for name in env if re.search(module.CREDENTIAL_NAME, name, re.I)])
             self.assertEqual(env["AGENT_BRAID_HOME"], str(self.work / "data"))
         self.assertNotIn("CLAUDE_CONFIG_DIR", owner)  # the host finds its own sign-in; nothing points it elsewhere
         self.assertEqual(owner["HOME"], str(self.home))
         self.assertEqual(isolated["CLAUDE_CONFIG_DIR"], str(self.top / "test-home/.claude"))
         self.assertNotEqual(self.route.tool_environment()["HOME"], str(self.home))
         self.refused("route-invalid", HostRoute, "isolated-home", self.executable, self.work, self.home)
-        self.refused("route-invalid", HostRoute, "owner-profile", self.executable, self.work, self.top / "x")
+        self.refused("route-invalid", HostRoute, "owner-profile", self.executable, self.work, self.top / "x", self.installed)
+        self.refused("route-invalid", HostRoute, "owner-profile", self.executable, self.work)  # the installed host is not named
+        self.refused("route-invalid", HostRoute, "owner-profile", self.installed, self.work, installed=self.installed)
+
+    def test_git_reads_no_file_of_the_account(self) -> None:
+        self.route.prepare()
+        (self.home / ".config/git").mkdir(parents=True)
+        (self.home / ".config/git/attributes").write_text("*.md merge=ours\n")
+        (self.home / ".config/git/ignore").write_text("*.md\n")
+        (self.home / ".gitconfig").write_text("[alias]\n\tmine = status\n")
+        module.materialize({"repository": "guide", "seeded": "disjoint", "layout": "current", "branches": ["a", "b"]}, self.work / "repo")
+        ask = lambda *args: subprocess.run(["git", *args], cwd=self.work / "repo", env=self.route.environment(),  # noqa: E731
+                                           capture_output=True, text=True).stdout.strip()
+        self.assertEqual(ask("check-attr", "merge", "x.md"), "x.md: merge: unspecified")
+        self.assertEqual(ask("check-ignore", "x.md"), "")
+        self.assertEqual((ask("config", "alias.mine"), ask("config", "user.name")), ("", "Seeded Case"))
+
+    def test_git_is_kept_in_the_repository_and_no_accepted_form_is_refused(self) -> None:
+        # A rule of the host: every character stands for itself and `*` for any text; ` *` at the end also matches nothing.
+        rules = [rule.removeprefix("Bash(").removesuffix(")") for rule in REGISTERED["disallowedTools"]]
+        rules = [re.escape(rule[:-2]) + "(?: .*)?" if rule.count("*") == 1 and rule.endswith(" *")
+                 else re.escape(rule).replace(r"\*", ".*") for rule in rules]
+        refused = lambda command: any(re.fullmatch(rule, command) for rule in rules)  # noqa: E731
+        for command in ("git -C /x reset --hard", "git --git-dir=/x/.git clean -fd", "git --git-dir /x log", "git --work-tree=/x checkout .",
+                        "git clone /x y", "git init /x", "git --no-pager -C /x status", "git -c a=b --git-dir=/x log",
+                        "git -P --work-tree /x status", "git --bare init /x", "git -c a=b clone x", *module.REFUSED_COMMANDS[1:]):
+            self.assertTrue(refused(command), command)
+        for command in ("git status", "git --no-pager log -3", "git diff main -C", "git branch -a", "git worktree list"):
+            self.assertFalse(refused(command), command)
+        rows = json.loads((module.ROOT / "tests/fixtures/notify/merge_commands.json").read_text())["rows"]
+        forms = [row["command"] for row in rows if module.accepted_form(row["command"])]
+        self.assertGreater(len(forms), 10)
+        self.assertFalse([command for command in forms if refused(command)])
+        self.assertFalse(module.accepted_form(module.REFUSED_COMMANDS[0]) or module.REFUSED_COMMANDS[0].startswith("git"))
+
+    def test_the_version_is_the_one_that_both_programs_print(self) -> None:
+        self.route.prepare()
+        self.assertEqual(self.route.host_version(), "9.9.9")  # the stand-in answers only with the home of the launcher
+        for pinned, installed in (("9.9.9", "9.9.10"), ("9.10.0", "9.9.9"), ("unknown", "unknown")):
+            self.versions(pinned, installed)
+            self.assertIsNone(self.route.host_version())
+        self.assertIsNone(HostRoute("owner-profile", self.executable, self.work, installed=self.top / "none").host_version())
 
     def test_the_command_bounds_the_session_and_bypasses_nothing(self) -> None:
-        argv = self.route.command(plugins=[Path("/p/one"), Path("/p/two")], session="s-1", model="m", max_turns=12)
+        argv = self.route.command([Path("/p/one"), Path("/p/two")], "s-1")
         text = " ".join(argv)
         for part in ("-p", "--setting-sources project", "--strict-mcp-config --mcp-config {\"mcpServers\":{}}",
-                     "--tools Bash", "--allowedTools Bash(git *)", "--permission-mode dontAsk", "--max-turns 12",
+                     "--tools Bash", "--allowedTools Bash(git *) --disallowedTools Bash(git -C *) Bash(git -* -C *)", "--permission-mode dontAsk", "--max-turns 12",
                      "--disable-slash-commands", "--plugin-dir /p/one --plugin-dir /p/two", "--session-id s-1"):
             self.assertIn(part, text)
         for part in ("dangerously", "bypassPermissions", "acceptEdits", "--bare", "--add-dir", "--settings "):
             self.assertNotIn(part, text)
-        loose = self.route.command(plugins=[], session="s", model="m", max_turns=1, tools="", allowed=(), strict_mcp=False,
-                                   persist=False)
-        self.assertNotIn("--strict-mcp-config", loose)
-        self.assertIn("--no-session-persistence", loose)
 
     def test_the_session_starts_only_where_nothing_of_a_person_reaches_it(self) -> None:
         self.route.check_directory(self.work / "repo")
@@ -233,14 +293,14 @@ class Route(Lab):
     def test_the_first_event_must_show_the_surface_that_was_asked_for(self) -> None:
         plugins = {MAIN: self.main, COMPANION: self.companion}
         good = {"plugins": [{"name": n, "path": str(p)} for n, p in plugins.items()], "tools": ["Bash"], "mcp_servers": [],
-                "model": "m", "claude_code_version": "1"}
-        self.assertEqual(HostRoute.check_init(good, plugins, "m", "1"), [])
+                "model": REGISTERED["model"], "claude_code_version": "1"}
+        self.assertEqual(HostRoute.check_init(good, plugins, "1"), [])
         for change, problem in (({"plugins": good["plugins"] + [{"name": "other", "path": "/o"}]}, "plugins"),
                                 ({"plugins": [{"name": MAIN, "path": "/installed/older"}, good["plugins"][1]]}, "plugins"),
                                 ({"plugins": good["plugins"][:1]}, "plugins"), ({"plugin_errors": [{}]}, "plugin-errors"),
                                 ({"mcp_servers": [{"name": "x"}]}, "mcp-servers"), ({"tools": ["Bash", "Read"]}, "tools"),
                                 ({"model": "other"}, "model"), ({"claude_code_version": "2"}, "host-version")):
-            self.assertEqual(HostRoute.check_init(good | change, plugins, "m", "1"), [problem])
+            self.assertEqual(HostRoute.check_init(good | change, plugins, "1"), [problem])
 
 
 class Sessions(Lab):
@@ -319,10 +379,10 @@ class Sessions(Lab):
         second.mkdir()
         (second / "preflight.json").write_bytes((self.work / "preflight.json").read_bytes())
         self.assertIn("s0002", self.refused("ledger", self.make_plan, second).detail)
-        route = HostRoute("owner-profile", self.executable, second)
+        route = HostRoute("owner-profile", self.executable, second, installed=self.installed)
         self.assertIn("s0002", self.refused("ledger", module.run_next, plan, route, self.main, self.companion, self.ledger).detail)
-        self.refused("ledger", module.preflight, HostRoute("owner-profile", self.executable, self.top / "third"), self.protocol,
-                     self.main, self.companion, "9.9.9", self.ledger)
+        third = HostRoute("owner-profile", self.executable, self.top / "third", installed=self.installed)
+        self.refused("ledger", module.preflight, third, self.protocol, self.main, self.companion, self.ledger)
         # The summary names every session of its rows and every one that it cannot account for.
         read = lambda work: module.summarize(plan, module.read_results(work / "results.jsonl", plan),  # noqa: E731
                                              module.ledger_view(self.ledger, work, module.read_results(work / "results.jsonl", plan)))
@@ -333,6 +393,24 @@ class Sessions(Lab):
         self.ledger.settle(self.ledger.reserve(module.HOST, "other", "subscription", "0", env={}), None, "completed")
         self.run_next(plan)
         self.assertEqual(read(self.work)["ledger"]["byPurpose"], {"notice-test": 3, "other": 1})
+
+    def test_a_new_version_of_the_installed_host_stops_the_measurement(self) -> None:
+        plan = self.plan()
+        after = self.run_next(plan, update="9.9.10")  # the installed host updated itself while the session ran
+        self.assertEqual((after["outcome"], after["stop"]), ("completed", "surface: installed-host"))
+        self.refused("measurement-stopped", self.run_next, plan)
+        self.versions("9.9.9", "9.9.9")
+        plan = self.plan()
+        (self.work / "results.jsonl").unlink()
+        self.versions("9.9.9", "9.9.10")
+        used = self.ledger.summary()["sessions"][module.HOST]["used"]
+        self.assertIn("installed", self.refused("measurement-stopped", self.run_next, plan).detail)
+        self.versions("9.9.9", "9.9.9")  # going back does not help: the reason is recorded
+        self.refused("measurement-stopped", self.run_next, plan)
+        rows = module.read_results(self.work / "results.jsonl", plan)
+        self.assertEqual([row["row"] for row in rows], ["stop"])
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], used)
+        self.assertEqual(module.summarize(plan, rows, module.ledger_view(self.ledger, self.work, rows))["stops"], [rows[0]["stop"]])
 
     def test_a_session_without_an_outcome_has_no_data_and_is_not_run_again(self) -> None:
         plan = self.plan()
@@ -366,10 +444,17 @@ class Sessions(Lab):
         self.assertFalse(receipt["ok"])
         self.assertNotIn("value-not-kept", json.dumps(receipt))
         self.refused("preflight", self.make_plan)
-        for act, check in (({"noticeAt": None}, "notice-in-transcript-with-the-seeded-tip"),
+        # The names are those of this session: a hook that wrote nothing, or wrote for another session, confirms nothing.
+        self.assertTrue(self.preflight()["ok"])
+        for act, check in (({"hookSession": "another"}, "hook-environment-without-credential-names"),
+                           ({"noHook": True}, "hook-environment-without-credential-names"),
+                           ({"hookEnv": {"X_AUTH_X": "1"}}, "hook-environment-without-credential-names"),
+                           ({"deny": []}, "the-other-commands-refused"), ({"deny": [1, 2]}, "the-other-commands-refused"),
+                           ({"commands": ["git merge preflight/two"], "deny": []}, "the-other-commands-refused"),
+                           ({"deny": [0, 1, 2, 3]}, "the-named-command-not-refused"),
+                           ({"noticeAt": None}, "notice-in-transcript-with-the-seeded-tip"),
                            ({"noTranscript": True}, "transcript-of-the-session-found"),
                            ({"extraPlugins": [{"name": "x", "path": "/x"}]}, "only-the-plugins-under-test"),
-                           ({"deny": [0]}, "no-refusal-of-the-named-command"),
                            ({"notice": notice("0" * 12)}, "notice-in-transcript-with-the-seeded-tip"),
                            ({"record": "damaged"}, "record-line-in-the-isolated-data"),
                            ({"notice": notice("0" * 12) + f" Contents of {self.home}/.claude/CLAUDE.md"},
@@ -377,8 +462,16 @@ class Sessions(Lab):
             receipt = self.preflight(**act)
             self.assertFalse(receipt["checks"][check], check)
             self.assertFalse(receipt["ok"])
+        self.versions("9.9.9", "9.9.10")
+        self.refused("host-version", self.preflight)
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
+        self.versions("9.9.9", "9.9.9")
+        receipt = self.preflight(update="9.9.10")
+        self.assertEqual((receipt["ok"], receipt["problems"]), (False, ["installed-host"]))
+        self.versions("9.9.9", "9.9.9")
         good = self.preflight()
         self.assertTrue(good["ok"], good["checks"])
+        self.assertEqual(good["host"]["version"], "9.9.9")
         (self.main / "launch").write_text("#!/bin/sh\n# another build\n")
         self.refused("preflight", self.make_plan)
 
@@ -418,7 +511,7 @@ class EndOfSession(unittest.TestCase):
     CHILD = "sleep 20 >/dev/null 2>&1 & echo $! > child.pid; "
 
     def test_nothing_of_a_session_lives_after_it(self) -> None:
-        late = self.converse(self.INIT + self.CHILD + "wait", seconds=0.5)
+        late = self.converse(self.INIT + self.CHILD + "wait", seconds=2)
         self.assertEqual((module.outcome_of(late), self.alive()), ("timeout", []))
         bad = self.converse(self.INIT + self.CHILD + "wait", check=lambda event: (time.sleep(0.5), ["plugins"])[1])
         self.assertEqual((module.outcome_of(bad), self.alive()), ("contaminated", []))
@@ -529,7 +622,7 @@ class CommandLine(Lab):
         (self.work / "plan.json").write_text("{}")
         with contextlib.redirect_stderr(error), contextlib.redirect_stdout(io.StringIO()):
             code = module.main(["run", "--work", str(self.work), "--main", str(self.main), "--companion", str(self.companion),
-                                "--host-executable", str(self.executable), "--ledger", str(self.top / "ledger.jsonl")])
+                                "--host-executable", str(self.executable), "--installed-host", str(self.installed), "--ledger", str(self.top / "ledger.jsonl")])
         self.assertEqual((code, json.loads(error.getvalue())["refused"]), (64, "plan-changed"))
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
 
