@@ -40,7 +40,7 @@ add-tax / write-guide: independent-candidate
 |---|---|
 | `conflicting` | Both touch one path, and at least one writes. Do one after the other, or look at both |
 | `unknown` | There is not enough information. Treat it as a possible conflict |
-| `independent-candidate` | No shared path found. Not a proof: other files can still break each other. Do test |
+| `independent-candidate` | No shared path was found. Not a proof: different files can still break each other. Review and test |
 
 **If `main` has moved** since a branch started, the tool refuses. Rebase the branch first and ask again. With the merge base as the
 base it does answer, but it does not see what `main` changed since then: its `independent-candidate` says nothing about `main`.
