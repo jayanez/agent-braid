@@ -18,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.request
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -192,7 +193,8 @@ def materialize_runtime_links(runtime):
     """Native managers may omit symlinks; ship contained regular alias files."""
     runtime = Path(runtime).resolve(strict=True)
     aliases = []
-    for path in runtime.rglob('*'):
+    # Sorted: the list is written to provenance.json, and a file system returns names in any order.
+    for path in sorted(runtime.rglob('*')):
         if not path.is_symlink():
             continue
         target = path.resolve(strict=True)
@@ -315,6 +317,14 @@ def write_source_archive(path, root, relatives, epoch):
 def tree_digest(root):
     """One SHA-256 for a whole build: every path, its content hash and its executable bit."""
     return hashlib.sha256(json.dumps(inventory(root), sort_keys=True).encode()).hexdigest()
+
+
+def wheel_digest(wheel):
+    """One SHA-256 for what a wheel holds. The file itself also has the modes of the checkout, which follow its umask."""
+    with zipfile.ZipFile(wheel) as archive:
+        rows = sorted([item.filename, hashlib.sha256(archive.read(item)).hexdigest(), bool(item.external_attr >> 16 & 0o111)]
+                      for item in archive.infolist())
+    return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
 
 
 def verify_engineering_marker(plugin):
@@ -467,7 +477,7 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         (plugin / 'assets').mkdir()
         shutil.copyfile(ROOT / 'integrations/agent-braid/plugin/icon.svg', plugin / 'assets/icon.svg')
         _json(plugin / 'provenance.json', {'schema': 'agent-braid-plugin-provenance/v1', 'version': VERSION,
-            'sourceCommit': candidate, 'sourceDirty': dirty, 'wheelSha256': file_hash(wheel),
+            'sourceCommit': candidate, 'sourceDirty': dirty, 'wheelContentSha256': wheel_digest(wheel),
             'dependencyLockSha256': file_hash(ROOT / 'requirements-native-plugin.txt'),
             'buildToolsLockSha256': file_hash(BUILD_TOOLS_LOCK), 'runtimes': runtime_provenance,
             'dependencies': package_licenses, 'canonicalSkills': bundle.inventory(),

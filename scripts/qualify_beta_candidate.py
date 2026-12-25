@@ -31,7 +31,8 @@ Host sessions. The checks with ``needs: session`` start a model session. They ru
 one is reserved in the ledger of the plan (``beta_session_ledger.py``) before it starts. They need ``--session-home``, a test
 home where a person signed in to the host before; its files are not read here, and the home of the user is refused.
 
-Fixed before the first run. A long call is one that takes at least 10 s alone. Eight of them do not all fit in the 30 s that a
+Fixed before the first run. A long call is one that takes at least 10 s alone. The analysis itself is fast, so its connection
+gets a ``git`` that waits before it runs the real one: the length of the call is the same on every machine. Eight of them do not all fit in the 30 s that a
 call waits for its turn, so ``parallel-8-long`` asks for what the server promises: each call is answered within 60 s, the
 default limit of the MCP TypeScript SDK, with a result or with the refusal ``admission-busy``; at least one has its result, and
 each refused call gives its result when it is sent again. The record has the seconds of each answer. It shows the documented
@@ -51,7 +52,6 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import platform
@@ -276,7 +276,10 @@ def place_host(executable: Path, tools: Path) -> None:
     command.write_text(f'#!/bin/sh\nexec /usr/bin/sandbox-exec -f {shlex.quote(str(profile))} {shlex.quote(str(executable))} "$@"\n',
                        encoding="utf-8")
     command.chmod(0o755)
-    probe = subprocess.run(["/usr/bin/sandbox-exec", "-f", str(profile), "/usr/bin/true"], capture_output=True, text=True, timeout=60)
+    try:
+        probe = subprocess.run(["/usr/bin/sandbox-exec", "-f", str(profile), "/usr/bin/true"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise Refused(f"the Keychain shield cannot be tried here: {type(exc).__name__}") from exc
     if probe.returncode:
         raise Refused(f"the Keychain shield cannot be applied here, for example inside another sandbox: {probe.stderr.strip()[-200:]}")
 
@@ -401,7 +404,7 @@ def same_state(before: dict, after: dict) -> dict:
 
 
 def kept_state(before: dict, after: dict, analyses: int) -> dict:
-    """The data after a version was used: all of ``before``, and besides it one whole directory of results for each analysis."""
+    """The data after a version was used: all of ``before``, and besides it one whole directory of results in each workspace used."""
     grown = 0
     for name, (mode, content, *counts) in before.items():
         need(name in after, f"{name} is gone; {difference(before, after)}")
@@ -415,7 +418,8 @@ def kept_state(before: dict, after: dict, analyses: int) -> dict:
     first = [name for name in new if str(Path(name).parent) not in new]  # the top of each new tree, a new data root included
     foreign = sorted(name for name in first if after[name][1] != "directory" or not RESULT.fullmatch(name))
     need(not foreign, f"new paths that are not results: {', '.join(foreign[:5])}")
-    need(len(first) == analyses, f"{len(first)} new results after {analyses} analyses")
+    places = {str(Path(name).parent) for name in first}  # the workspaces; each one had one analysis
+    need(len(first) == len(places) == analyses, f"{len(first)} new results in {len(places)} workspaces after {analyses} analyses")
     return {"keptPaths": len(before), "grownFiles": grown, "newResults": len(first)}
 
 
@@ -568,13 +572,25 @@ class Connection:
 
 
 @contextmanager
-def connected(profile: Profile, package: Path):
-    connection = Connection(package, profile.env, profile.home, profile.root / "server.log")
+def connected(profile: Profile, package: Path, first_on_path: Path | None = None):
+    env = {**profile.env, "PATH": f"{first_on_path}:{profile.env['PATH']}"} if first_on_path else profile.env
+    connection = Connection(package, env, profile.home, profile.root / "server.log")
     try:
         connection.start()
         yield connection
     finally:
         connection.close()
+
+
+def slow_git(work: Path, pause: float) -> Path:
+    """A directory for the front of PATH with a ``git`` that waits and then is the real one."""
+    folder = work / f"slow-git-{pause}"
+    if not folder.exists():
+        folder.mkdir()
+        command = folder / "git"
+        command.write_text(f'#!/bin/sh\nsleep {pause}\nexec {shlex.quote(shutil.which("git"))} "$@"\n', encoding="utf-8")
+        command.chmod(0o755)
+    return folder
 
 
 def aim(left: str, right: str) -> dict:
@@ -628,7 +644,7 @@ class Qualification:
         self.tools = self.work / "tools"
         self.source = self.work / "source"
         self.market: Market | None = None
-        self.long: dict | None = None  # the request of a long call and its number of files
+        self.long: dict | None = None  # the request of a long call and the pause of its Git commands
         self.stopped = ""  # why the script itself stopped before some checks
         self.record.hidden = sorted({(str(path), label) for path, label in (
             (self.work, "<work>"), (args.build, "<build>"), (args.second_build, "<second build>"), (args.baseline, "<baseline>"),
@@ -673,7 +689,10 @@ class Qualification:
         if self.args.second_build is None:
             raise CheckNotRun("no second build was given (--second-build)")
         found = tree_digest(self.args.second_build)
-        need(found == self.args.build_sha256, f"the second build has the digest {found}")
+        if found != self.args.build_sha256:
+            first, second = inventory(self.args.build), inventory(self.args.second_build)
+            names = sorted(name for name in first.keys() | second.keys() if first.get(name) != second.get(name))
+            raise CheckFailed(f"the second build has the digest {found}; {len(names)} files differ: {', '.join(names[:20])}")
         return {"treeSha256": found}
 
     def prepare(self) -> None:
@@ -846,35 +865,22 @@ class Qualification:
         return {"calls": 8, "ok": 8, "slowestSeconds": round(max(seconds for seconds, _ in answers), 1)}
 
     def long_call(self, profile: Profile, package: Path, workspace: str, repo: Path) -> dict:
-        """Two branches with more and more changed files, until one analysis takes long enough on this machine."""
-        files, tried = 100, []
+        """An analysis whose Git commands wait before they run, with a longer pause until it takes long enough."""
+        request, pause, tried = work(workspace, "git", git_request(repo, "left", "apart")), 0.3, []
         for _ in range(5):
-            names = self.wide_branches(profile, repo, files)
-            request = work(workspace, "git", git_request(repo, *names))
-            with connected(profile, package) as client:
+            with connected(profile, package, slow_git(self.work, pause)) as client:
                 seconds, value = client.answer(client.ask("analyze-work", request), 360)
-            tried.append({"changedFiles": 2 * files, "seconds": round(seconds, 1)})
+            tried.append({"pauseSeconds": pause, "seconds": round(seconds, 1)})
             found = class_of(value["structuredContent"])
             need(found == "independent-candidate", f"the class is {found}")
             if seconds >= LONG_SECONDS:
-                self.long = {"request": request, "files": files}
+                self.long = {"request": request, "pause": pause}
                 return {"tried": tried}
-            files = math.ceil(files * max(1.2, 1.3 * LONG_SECONDS / seconds))
-        raise CheckNotRun(f"no analysis took {LONG_SECONDS} s on this machine: {tried}")
-
-    @staticmethod
-    def wide_branches(profile: Profile, repo: Path, files: int) -> list[str]:
-        base, names, stream = profile.git(repo, "rev-parse", "main"), [], []
-        for side in ("left", "right"):
-            names.append(f"wide-{files}-{side}")
-            stream.append(f"commit refs/heads/{names[-1]}\ncommitter Qualification <qualification@example.invalid> 0 +0000\n"
-                          f"data 4\nwide\nfrom {base}\n")
-            stream += [f"M 100644 inline {side}/{index}.txt\ndata 2\nx\n\n" for index in range(files)]
-        profile.command("git", "-C", repo, "fast-import", "--quiet", answer="".join(stream))
-        return names
+            pause = round(pause * max(1.2, 1.3 * LONG_SECONDS / seconds), 2)
+        raise CheckNotRun(f"no analysis took {LONG_SECONDS} s: {tried}")
 
     def parallel_long(self, profile: Profile, package: Path, workspace: str) -> dict:
-        with connected(profile, package) as client:
+        with connected(profile, package, slow_git(self.work, self.long["pause"])) as client:
             asked = [client.ask("analyze-work", self.long["request"]) for _ in range(8)]
             answers = [client.answer(item, 360) for item in asked]
             answers = [(seconds, value["structuredContent"]) for seconds, value in answers]
@@ -1122,7 +1128,8 @@ class Sessions:
         repo = profile.repository("app")
         workspace = profile.plugin(package, "register", "--yes", cwd=repo)["workspaceId"]
         conflict = work(workspace, "git", git_request(repo, "left", "right"))
-        wide = work(workspace, "git", git_request(repo, *self.owner.wide_branches(profile, repo, self.owner.long["files"])))
+        apart = work(workspace, "git", git_request(repo, "left", "apart"))
+        slow_path = f"{slow_git(self.owner.work, self.owner.long['pause'])}:{profile.env['PATH']}"
 
         def ask(arguments: dict, times: str) -> str:
             return (f"Call the tool analyze-work of the plugin agent-braid {times} with exactly these arguments. "
@@ -1141,7 +1148,7 @@ class Sessions:
             return expect(self.session(profile, package, [text]), 8, {"conflicting"})
 
         def slow() -> dict:
-            calls = self.session(profile, package, [ask(wide, "once")])
+            calls = self.session(profile, package, [ask(apart, "once")], path=slow_path)
             result = expect(calls, 1, {"independent-candidate"})
             if calls[-1]["seconds"] < LONG_SECONDS:
                 raise CheckNotRun(f"the call took only {calls[-1]['seconds']:.1f} s in the session")
@@ -1160,9 +1167,11 @@ class Sessions:
         return {**profile.env, "HOME": str(self.args.session_home), "CLAUDE_CONFIG_DIR": str(self.args.session_home / ".claude"),
                 "GIT_CONFIG_GLOBAL": str(profile.home / ".gitconfig")}
 
-    def session(self, profile: Profile, package: Path, turns: list[str], between: Callable[[], Any] | None = None) -> list[dict]:
+    def session(self, profile: Profile, package: Path, turns: list[str], between: Callable[[], Any] | None = None,
+                path: str | None = None) -> list[dict]:
         """One session with its turns; returns the tool calls with their envelopes. It is counted before it starts."""
         env = self.host_environment(profile)
+        env["PATH"] = path or env["PATH"]
         try:
             ledger = Ledger(self.args.ledger)
             identifier = ledger.reserve(self.args.host, "qualification", "subscription", "0", env=env)

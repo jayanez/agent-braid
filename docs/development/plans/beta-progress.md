@@ -5,7 +5,7 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-25, with the pull request of the pilot kit.
+**Last update:** 2026-12-25, with the follow-up of the qualification script (#2083).
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -46,8 +46,8 @@ it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-al
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
-| Subagents | 109 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
-| Pull requests of the plan merged | 14 (#2046 to #2053, #2073 to #2076, #2079, #2080) | none |
+| Subagents | 122 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
+| Pull requests of the plan merged | 17 (#2046 to #2053, #2073 to #2076, #2079 to #2082, #2084) | none |
 | Pilot conditions met | 3 (T1, T2 and T6) | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
@@ -73,17 +73,17 @@ condition closer, the scope is reduced.
 | T3, server: parallel calls and start | done (#2073). Eight parallel calls all answer only while the queue empties within 30 s | the checks on real hosts, listed under T7 |
 | T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
 | T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
-| T6, service layer and tool texts | done (#2079), reviewed twice | a pull request of its own for the time of large Git analyses (one process per changed file: about 10 s with 100 files for each branch) and for a full inventory, which runs one call at a time; then how a real host shows a refused frame and a result that is a reference, with T7 |
-| T7, qualification script | done (#2080), reviewed twice and the workflow once more. Trial on macOS arm64 with a work build: 26 pass, 0 fail, 4 not run | the first run of its workflow on GitHub, on both platforms; a shield for the four checks that start a session; a recovery that needs the grant of an operator is not covered; five minor points of the last check: accept only runs of the `develop` branch, start only from `develop`, one new result for each workspace, a probe that hangs, and tests for five conditions |
-| T8, notices, pieces 1 to 3 | in this pull request: the companion plugin, its two checks and a suite of injected faults over the whole path, reviewed twice. No host session has run it, and no release has it | the seeded measurement; without n of n in its first arm, the pilot ships the inbox events only |
+| T6, service layer and tool texts | done (#2079 and #2082), reviewed twice; a bounded number of Git commands for each source (100 files for each branch: 13.7 s before, 0.8 s now) and calls side by side with a full inventory | how a real host shows a refused frame and a result that is a reference, with T7 |
+| T7, qualification script | done (#2080), with a follow-up in #2083, reviewed twice. The first run on GitHub failed: the Linux build was not the same twice, and macOS has no runner with that Python. Both are corrected. A run of the branch, before the last review, gave 19 pass, 0 fail and 11 not run on each platform. That review found that the build also depended on the umask of the checkout; corrected, and two real wheels made under umask 022 and 002 now have one digest | a run from `develop`, on both platforms; a shield for the four checks that start a session; a recovery that needs the grant of an operator is not covered |
+| T8, notices, pieces 1 to 3 | done (#2084): the companion plugin, its two checks and a suite of injected faults over the whole path, reviewed twice. No host session has run it, and no release has it | the seeded measurement; without n of n in its first arm, the pilot ships the inbox events only |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
 | T10, setup in one step, guides, deletion | setup in one step, deletion and platform message done (#2075) | the run on a built package and on Linux, with the pilot gate |
-| T11, inbox | panel done (#2076); in this pull request, the sender | an inbox event from a real session |
-| Pilot kit 1: one-page guide | in this pull request, reviewed three times | the values and the rendering of the published build |
-| Pilot kit 2: administrator guide | in this pull request, reviewed three times | managed settings tried in a disposable runner |
-| Pilot kit 3: data and licence note | written for alpha.10, with the deletion command; release notes drafted; no person has reviewed it | the values of the published build; the gate needs it |
-| Pilot kit 4: protocol with stop criteria | in this pull request, reviewed three times | the values of the published build |
-| Pilot kit 5: invitation, draft | in this pull request, reviewed three times | only the owner sends it |
+| T11, inbox | panel done (#2076); the sender done (#2084) | an inbox event from a real session |
+| Pilot kit 1: one-page guide | done (#2081), reviewed three times | the values and the rendering of the published build |
+| Pilot kit 2: administrator guide | done (#2081), reviewed three times | managed settings tried in a disposable runner |
+| Pilot kit 3: data and licence note | written for alpha.9 | update it for the pilot build, with the deletion command; the gate needs it |
+| Pilot kit 4: protocol with stop criteria | done (#2081), reviewed three times | the values of the published build |
+| Pilot kit 5: invitation, draft | done (#2081), reviewed three times | only the owner sends it |
 | Decision 2, SPEC-065 withdrawal | **not in effect** | a dated record, just before the pr-1049 and pr-1363 fixes |
 
 ## Pilot conditions
