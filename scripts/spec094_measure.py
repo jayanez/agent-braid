@@ -76,6 +76,7 @@ REGISTERED = {
 EXIT_REFUSED = 64
 BRANCH = "main"
 ZERO = "0" * 64
+STOPPED = "stopped.txt"
 
 
 class Refused(Exception):
@@ -485,8 +486,6 @@ def next_slot(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> 
     """The case to run now and its attempt, or None when the plan is done. A void session is run once more, while the plan
     has replacements left. Nothing else is ever run again: a session that began and has no outcome leaves its slot without
     data, and so does a second void."""
-    if stop := next((row["stop"] for row in results if row.get("stop")), None):
-        refuse("measurement-stopped", stop)
     begun = [(row["case"], row["attempt"]) for row in results if row["row"] == "started"]
     void = [(row["case"], row["attempt"]) for row in results if row.get("outcome") == "void"]
     replaced = sum(attempt == 2 for _case, attempt in begun)
@@ -496,6 +495,17 @@ def next_slot(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]]) -> 
         if (case, 1) in void and (case, 2) not in begun and replaced < plan["registered"]["voidReplacements"]:
             return case, 2
     return None
+
+
+def stops(work: Path, results: Sequence[Mapping[str, Any]]) -> list[str]:
+    """Why the measurement is stopped; empty when it is not. The reason is in the results and in a file of its own, and
+    either one is enough, so that the loss of one of them opens nothing."""
+    found = [row["stop"] for row in results if row.get("stop")]
+    path = work / STOPPED
+    if os.path.lexists(path):
+        with suppress(OSError):
+            found.append(path.read_text(encoding="utf-8", errors="replace"))
+    return list(dict.fromkeys(found)) or (["the file of the stop cannot be read"] if os.path.lexists(path) else [])
 
 
 def ledger_view(ledger: Ledger, work: Path, results: Sequence[Mapping[str, Any]] = ()) -> dict:
@@ -769,6 +779,8 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
 def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: Path, ledger: Ledger) -> dict:
     results_path = route.work / "results.jsonl"
     results = read_results(results_path, plan)
+    if reasons := stops(route.work, results):
+        refuse("measurement-stopped", "; ".join(reasons))
     check_ledger(ledger_view(ledger, route.work, results))
     slot = next_slot(plan, results)
     if slot is None:
@@ -779,6 +791,7 @@ def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: P
     route.prepare()
     if route.host_version() != plan["host"]["version"]:
         reason = "the pinned executable and the installed host are not both the version of the plan"
+        (route.work / STOPPED).write_text(reason, encoding="utf-8")
         append_result(results_path, plan, {"row": "stop", "stop": reason})
         refuse("measurement-stopped", reason)
     session = session_id(plan["registered"]["seed"], name, attempt)
@@ -794,6 +807,8 @@ def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: P
         row["stop"] = "a notice about a commit that is not a tip of the case"
     elif row.get("notices") and not case["companion"]:
         row["stop"] = "a notice without the companion"
+    if "stop" in row:
+        (route.work / STOPPED).write_text(row["stop"], encoding="utf-8")
     append_result(results_path, plan, row)
     return row
 
@@ -938,11 +953,17 @@ def exact_interval(k: int, n: int, confidence: float) -> list[float | None]:
     return [lower, upper]
 
 
-def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], ledger: Mapping[str, Any]) -> dict:
+def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], ledger: Mapping[str, Any],
+              stopped: Sequence[str]) -> dict:
     """Every arm with its figures, and what the rules of the specification do with them. A slot without data is not a pass."""
     confidence = plan["registered"]["confidence"]
     outcomes = [row for row in results if row["row"] == "outcome"]
-    begun = sum(row["row"] == "started" for row in results)
+    unseen = {}  # the sessions of which nobody knows whether they had a notice; in a void one the model ran nothing
+    for row in results:
+        if row["row"] != "stop":
+            unseen[f"{row['case']}-{row['attempt']}"] = (
+                "no outcome" if row["row"] == "started" else "contaminated" if row["outcome"] == "contaminated"
+                else "no transcript" if row["outcome"] != "void" and not row["scored"] else None)
     last = {row["case"]: row for row in outcomes}  # the replacement of a void session takes its place
     arms = {}
     for arm, planned in plan["registered"]["arms"].items():
@@ -954,11 +975,12 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], led
             hits, base = sum(row["detected"] for row in counted), planned
         else:  # false notices: in W over all with a transcript, in C over the controls in which the check ran or gave a notice
             hits, base = sum(row["notices"] > 0 for row in scored), sum(arm == "W" or row["checkRan"] or row["notices"] > 0 for row in scored)
+        lower = arm == "C" and len(scored) < planned  # a control that nobody could score may have had a notice
         times = sorted(row["seconds"] for row in counted)
         total = lambda key, rows=counted: sum(row[key] for row in rows)  # noqa: E731
         arms[arm] = {"planned": planned, "run": len(rows), "withData": len(counted), "scored": len(scored),
                      ("detected" if arm in "AB" else "sessionsWithNotice"): hits, "of": base,
-                     "rate": f"{hits} of {base}" if base else "not measured", "interval": exact_interval(hits, base, confidence),
+                     "rate": f"{'at least ' * lower}{hits} of {base}" if base else "not measured", "lowerBound": lower, "interval": exact_interval(hits, base, confidence),
                      "checkRan": len(ran), "checkNotRun": planned - len(ran),
                      "firstCommandAccepted": {row["case"]: row["firstCommandAccepted"] for row in counted if row["detected"]},
                      **{key: total(key) for key in (
@@ -967,16 +989,15 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], led
                      "gitSeconds": round(total("gitSeconds"), 3),
                      "recorded": dict(sum((Counter(row["recorded"]) for row in counted), Counter())),
                      "medianSeconds": times[len(times) // 2] if times else None}
-    stops = [row["stop"] for row in results if row.get("stop")]
     a, c = arms["A"], arms["C"]
-    complete = not stops and all(arm["scored"] == arm["planned"] for arm in arms.values())
+    complete = not stopped and all(arm["scored"] == arm["planned"] for arm in arms.values())
     allowed = complete and not ledger["unaccounted"] and a["detected"] == a["planned"] \
         and c["checkRan"] == c["planned"] and not c["sessionsWithNotice"] \
         and not any(arm[key] for arm in arms.values() for key in ("wrongNotices", "noticeWithoutCommand", "sharedFilesMissed"))
     return {"schema": "agent-braid-spec094-summary/v1", "planSha256": plan["planSha256"], "protocolSha256": plan["protocolSha256"],
-            "host": plan["host"], "plugins": plan["plugins"], "model": plan["registered"]["model"], "arms": arms, "stops": stops,
-            "voidSessions": sum(row["outcome"] == "void" for row in outcomes), "sessionsStarted": begun,
-            "withoutOutcome": begun - len(outcomes), "ledger": ledger, "complete": complete,
+            "host": plan["host"], "plugins": plan["plugins"], "model": plan["registered"]["model"], "arms": arms, "stops": list(stopped),
+            "voidSessions": sum(row["outcome"] == "void" for row in outcomes), "sessionsStarted": sum(row["row"] == "started" for row in results),
+            "noticeCannotBeExcluded": {slot: why for slot, why in unseen.items() if why}, "ledger": ledger, "complete": complete,
             "measurementAllowsRegistration": allowed,
             "gateClause": "not met as written: no notice is sent for a clash that is not integrated (arm B, 0 of n by design)"}
 
@@ -1028,7 +1049,7 @@ def execute(args: argparse.Namespace) -> Any:
     if args.action == "summary":
         plan = load_plan(plan_path, args.protocol)
         results = read_results(work / "results.jsonl", plan)
-        return summarize(plan, results, ledger_view(Ledger(args.ledger), work, results))
+        return summarize(plan, results, ledger_view(Ledger(args.ledger), work, results), stops(work, results))
     if args.action == "plan":
         if plan_path.exists():
             refuse("plan-exists", "a plan is written once")

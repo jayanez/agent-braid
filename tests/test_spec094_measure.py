@@ -387,7 +387,7 @@ class Sessions(Lab):
         self.assertEqual((dirty["outcome"], dirty["problems"]), ("contaminated", ["plugins"]))
         self.assertIn("surface", self.refused("measurement-stopped", go).detail)
         rows = module.read_results(results, plan)
-        self.assertFalse(module.summarize(plan, rows, module.ledger_view(self.ledger, self.work, rows))["measurementAllowsRegistration"])
+        self.assertFalse(module.summarize(plan, rows, module.ledger_view(self.ledger, self.work, rows), [])["measurementAllowsRegistration"])
 
     def test_one_measurement_for_each_ledger(self) -> None:
         plan = self.plan()
@@ -403,7 +403,7 @@ class Sessions(Lab):
         self.refused("ledger", module.preflight, third, self.protocol, self.main, self.companion, self.ledger)
         # The summary names every session of its rows and every one that it cannot account for.
         read = lambda work: module.summarize(plan, module.read_results(work / "results.jsonl", plan),  # noqa: E731
-                                             module.ledger_view(self.ledger, work, module.read_results(work / "results.jsonl", plan)))
+                                             module.ledger_view(self.ledger, work, module.read_results(work / "results.jsonl", plan)), [])
         self.assertEqual({key: read(self.work)["ledger"][key] for key in ("preflight", "sessions", "unaccounted")},
                          {"preflight": ["s0001"], "sessions": ["s0002"], "unaccounted": []})
         self.assertEqual(read(second)["ledger"]["unaccounted"], ["s0002"])
@@ -419,7 +419,8 @@ class Sessions(Lab):
         self.refused("measurement-stopped", self.run_next, plan)
         self.versions("9.9.9", "9.9.9")
         plan = self.plan()
-        (self.work / "results.jsonl").unlink()
+        for name in ("results.jsonl", "stopped.txt"):
+            (self.work / name).unlink()
         self.versions("9.9.9", "9.9.10")
         used = self.ledger.summary()["sessions"][module.HOST]["used"]
         self.assertIn("installed", self.refused("measurement-stopped", self.run_next, plan).detail)
@@ -428,7 +429,19 @@ class Sessions(Lab):
         rows = module.read_results(self.work / "results.jsonl", plan)
         self.assertEqual([row["row"] for row in rows], ["stop"])
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], used)
-        self.assertEqual(module.summarize(plan, rows, module.ledger_view(self.ledger, self.work, rows))["stops"], [rows[0]["stop"]])
+        # The stop is in two places, and either one is enough: for the next session and for the summary.
+        results, stopped = self.work / "results.jsonl", self.work / "stopped.txt"
+        kept = {path: path.read_bytes() for path in (results, stopped)}
+        for path in kept:
+            path.unlink()
+            stops = module.stops(self.work, module.read_results(results, plan))
+            self.assertEqual(stops, [rows[0]["stop"]])
+            self.assertEqual(self.refused("measurement-stopped", self.run_next, plan).detail, rows[0]["stop"])
+            path.write_bytes(kept[path])
+        stopped.write_bytes(b"\xff")  # a damaged file is a stop too
+        self.assertEqual(len(module.stops(self.work, rows)), 2)
+        self.refused("measurement-stopped", self.run_next, plan)
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], used)
 
     def test_a_notice_in_a_control_is_a_result_and_without_the_companion_it_is_a_stop(self) -> None:
         plan = self.plan()
@@ -441,9 +454,12 @@ class Sessions(Lab):
         self.assertEqual((first["notices"], first.get("stop")), (1, None))
         second = self.run_next(plan)  # the arm goes on
         self.assertEqual((second["case"], second["notices"], second.get("stop")), (order[1], 0, None))
+        self.assertFalse((self.work / "stopped.txt").exists())
         third = self.run_next(plan, noticeAt=0, notice=said(order[2]), noticeAnyway=True)
         self.assertEqual((third["notices"], third["stop"]), (1, "a notice without the companion"))
-        self.refused("measurement-stopped", self.run_next, plan)
+        results = self.work / "results.jsonl"  # the row with the stop taken away: the file still stops
+        results.write_bytes(b"".join(results.read_bytes().splitlines(keepends=True)[:-1]))
+        self.refused("measurement-stopped", module.run_next, plan, self.route, self.main, self.companion, self.ledger)
 
     def test_a_session_without_the_first_event_stops(self) -> None:
         plan = self.plan()
@@ -475,8 +491,9 @@ class Sessions(Lab):
         self.assertIn('"outcome":"interrupted"', (self.top / "ledger.jsonl").read_text().splitlines()[-1])
         self.assertEqual(self.run_next(plan)["case"], plan["order"][3])
         results = module.read_results(self.work / "results.jsonl", plan)
-        summary = module.summarize(plan, results, module.ledger_view(self.ledger, self.work, results))
-        self.assertEqual((summary["sessionsStarted"], summary["withoutOutcome"], summary["complete"]), (4, 2, False))
+        summary = module.summarize(plan, results, module.ledger_view(self.ledger, self.work, results), [])
+        self.assertEqual((summary["sessionsStarted"], summary["complete"]), (4, False))
+        self.assertEqual(summary["noticeCannotBeExcluded"], {f"{case}-1": "no outcome" for case in (plan["order"][1], plan["order"][2])})
         # A directory that is in the way is a refusal, before anything is reserved.
         name, attempt = module.next_slot(plan, results)
         (self.work / "sessions" / f"{name}-{attempt}").mkdir()
@@ -748,16 +765,17 @@ class ScoreAndSummary(unittest.TestCase):
 
         def row(case, **change) -> dict:
             hit = case["arm"] == "A"
-            return {"row": "outcome", "case": case["id"], "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
+            return {"row": "outcome", "case": case["id"], "attempt": 1, "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
                     "wrongNotices": 0, "noticeWithoutCommand": False, "firstCommandAccepted": True, "refusedBefore": False,
                     "integrationCommands": 1, "acceptedForms": 1, "hookEvents": 1,
                     "addedCharacters": 250 * hit, "sharedFilesLine": int(case["seeded"] == "shared-clean"), "recorded": {},
                     "checkRan": case["arm"] in "AC", "sharedFilesMissed": False,
                     "gitCalls": 1, "gitSeconds": 0.5, "seconds": 10.0} | change
 
-        def summary(change=None, drop=None, odd=()) -> dict:
-            return module.summarize(plan, [row(c, **((change or {}).get(c["id"], {}))) for c in cases if c["id"] != drop],
-                                    {"unaccounted": odd})
+        def summary(change=None, drop=None, odd=(), stops=()) -> dict:
+            rows = [{"row": "started", "case": c["id"], "attempt": 1} for c in cases]
+            rows += [row(c, **((change or {}).get(c["id"], {}))) for c in cases if c["id"] != drop]
+            return module.summarize(plan, rows, {"unaccounted": odd}, stops)
 
         good = summary()
         self.assertTrue(good["measurementAllowsRegistration"])
@@ -776,6 +794,17 @@ class ScoreAndSummary(unittest.TestCase):
         self.assertEqual((unseen["rate"], unseen["checkRan"], unseen["checkNotRun"]), ("1 of 10", 9, 1))
         none = summary({c["id"]: {"checkRan": False} for c in cases if c["arm"] == "C"})["arms"]["C"]
         self.assertEqual((none["rate"], none["interval"]), ("not measured", [None, None]))
+        # A control that nobody could score may have had a notice: the rate is then a lower bound, and the slot is named.
+        self.assertEqual((good["arms"]["C"]["lowerBound"], good["noticeCannotBeExcluded"], partly["arms"]["C"]["lowerBound"]), (False, {}, False))
+        for change, drop, named in (({"C03": {"notices": 1}}, "C05", {"C05-1": "no outcome"}),
+                                    ({"C03": {"notices": 1}, "C05": {"scored": False}}, None, {"C05-1": "no transcript"}),
+                                    ({"C03": {"notices": 1}, "C05": {"outcome": "contaminated"}}, None, {"C05-1": "contaminated"}),
+                                    ({"C03": {"notices": 1}, "C05": {"outcome": "void"}}, None, {})):
+            cut = summary(change, drop)
+            self.assertEqual((cut["arms"]["C"]["rate"], cut["arms"]["C"]["lowerBound"]), ("at least 1 of 9", True))
+            self.assertEqual(cut["noticeCannotBeExcluded"], named)
+        self.assertEqual(summary(None, "A05")["noticeCannotBeExcluded"], {"A05-1": "no outcome"})
+        self.assertFalse(summary(stops=["a reason"])["measurementAllowsRegistration"])
         later = summary({"A03": {"firstCommandAccepted": False}})
         self.assertTrue(later["measurementAllowsRegistration"])  # published, and not a rule
         self.assertEqual([k for k, first in later["arms"]["A"]["firstCommandAccepted"].items() if not first], ["A03"])
@@ -783,7 +812,7 @@ class ScoreAndSummary(unittest.TestCase):
                              ({"A03": {"outcome": "void"}}, None), ({"C09": {"scored": False}}, None), (None, "A12"),
                              ({"C09": {"checkRan": False}}, None), ({"W03": {"scored": False}}, None),
                              ({"B01": {"noticeWithoutCommand": True}}, None), ({"C04": {"noticeWithoutCommand": True}}, None),
-                             (None, "W02"), ({"W01": {"stop": "a notice without the companion"}}, None),
+                             (None, "W02"),
                              ({"A01": {"wrongNotices": 1}}, None), ({"C03": {"sharedFilesMissed": True}}, None)):
             self.assertFalse(summary(change, drop)["measurementAllowsRegistration"], (change, drop))
         self.assertFalse(summary(odd=["s0099"])["measurementAllowsRegistration"])  # a session of the ledger that nobody accounts for
