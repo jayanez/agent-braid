@@ -7,7 +7,7 @@
         --host-executable /path/to/claude --work NEW_DIR --output NEW_FILE.json --candidate-run RUN_ID
 
 The candidate is one artifact: ``agent-braid-plugin-ubuntu-24.04-VARIANT`` of the run of ``plugin-build.yml`` on the release
-commit, where VARIANT says which notices companion it has: ``none``, ``inbox`` or ``full`` (``--candidate-variant``). It
+commit, where VARIANT says which notices companion it has: ``none``, ``inbox`` or ``full``, which this script reads from the build. It
 has the runtimes of both platforms, and macOS and Linux are qualified on those bytes, given by the number of the run and the
 digest; another digest fails ``build-digest`` and nothing else runs on it. Without ``--candidate-run`` the build is work in
 progress, and the record says that it is not the candidate. The number of the run is what the caller says; the digest is checked.
@@ -94,7 +94,7 @@ if str(ROOT) not in sys.path:
 
 from agent_braid import host_registry  # noqa: E402
 from agent_braid.plugin_package import file_hash, inventory  # noqa: E402
-from scripts import spec094_measure as measure  # noqa: E402
+from scripts import check_notices_release as notices, spec094_measure as measure  # noqa: E402
 from scripts.beta_session_ledger import Ledger, LedgerRefusal  # noqa: E402
 
 SCHEMA = "agent-braid-beta-qualification/v1"
@@ -106,7 +106,6 @@ BRANCH = "plugin-dist"
 PLUGIN = "agent-braid@agent-braid"
 CANDIDATE_WORKFLOW = "plugin-build.yml"
 CANDIDATE_ARTIFACT = "agent-braid-plugin-ubuntu-24.04"  # and "-" with the variant
-VARIANTS = ("none", "inbox", "full")  # as scripts/check_notices_release.py names them; that script checks the build for its name
 TOOLS = ["analyze", "analyze-work", "plugin-status", "prepare", "workspaces"]
 COUNTERS = "metrics.sqlite3"  # local telemetry: the only file that using a version may change
 RESULT = re.compile(r".*/results/[0-9a-f]{32}/[^/]+")  # one analysis or run of one workspace
@@ -268,7 +267,8 @@ def check_build(build: Path, digest: str, version: str, platform_name: str, *, c
         need(not (plugin / "ENGINEERING-ONLY.json").exists(), "it is an engineering-only build")
         need(not (plugin / "skills/harness").exists(), "it has the harness skill, which no default build carries")
         need(not (plugin / "hooks").exists(), "it has hooks, which the main plugin never installs")
-    return {"treeSha256": found, "version": version, "sourceCommit": provenance["sourceCommit"],
+    companion = build / "plugins" / notices.COMPANION
+    return {"treeSha256": found, "variant": notices.variant_of(companion) if companion.exists() else "none", "version": version, "sourceCommit": provenance["sourceCommit"],
             "packageInventorySha256": file_hash(plugin / "package-inventory.json"),
             "files": len(read_json(plugin / "package-inventory.json")["files"]),
             "bytes": sum(path.stat().st_size for path in build.rglob("*") if path.is_file())}
@@ -1445,7 +1445,6 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--build-sha256", type=digest_argument, required=True, help="its treeSha256")
     parser.add_argument("--candidate-run", type=run_argument, help=f"the build is the artifact {CANDIDATE_ARTIFACT}-VARIANT of this run of "
                         f"{CANDIDATE_WORKFLOW}; without it the record says that the build is not the candidate")
-    parser.add_argument("--candidate-variant", choices=VARIANTS, default="none", help="the notices companion of that artifact")
     parser.add_argument("--second-build", type=Path, help="another build of the same source commit")
     parser.add_argument("--baseline", type=Path, required=True, help="the files of the published version to update from")
     parser.add_argument("--baseline-sha256", type=digest_argument, required=True)
@@ -1559,12 +1558,12 @@ def environment(args: argparse.Namespace) -> dict:
     return {**found, **problems}
 
 
-def build_origin(run: int | None, same_digest: bool, variant: str) -> dict:
+def build_origin(run: int | None, same_digest: bool, variant: str | None) -> dict:
     if run is None:
         return {"candidate": False, "from": "a build made here, for work in progress"}
     return {"candidate": same_digest, "from": "the artifact of a workflow run, as the caller says" if same_digest
             else "refused: other bytes than the digest given for this run", "workflow": CANDIDATE_WORKFLOW,
-            "artifact": f"{CANDIDATE_ARTIFACT}-{variant}", "runId": run}
+            "artifact": f"{CANDIDATE_ARTIFACT}-{variant}" if variant else None, "runId": run}
 
 
 def qualify(args: argparse.Namespace) -> dict:
@@ -1573,11 +1572,13 @@ def qualify(args: argparse.Namespace) -> dict:
     try:
         qualification = Qualification(args)
         outcome = qualification.run()
-        origin = build_origin(args.candidate_run, qualification.record.passed("build-digest"), args.candidate_variant)
+        record = qualification.record
+        variant = (record.results["build-digest"].get("detail") or {}).get("variant")
+        origin = build_origin(args.candidate_run, record.passed("build-digest"), variant)
         document = {
             "schema": SCHEMA, **{key: outcome[key] for key in ("status", "exitCode", "counts", "failed", "notRun")},
             "parameters": {"version": args.version, "platform": args.platform, "host": args.host,
-                           "buildSha256": args.build_sha256, "buildOrigin": origin,
+                           "buildSha256": args.build_sha256, "variant": variant, "buildOrigin": origin,
                            "baselineVersion": args.baseline_version, "baselineSha256": args.baseline_sha256, "secondBuild": args.second_build is not None,
                            "hostSessions": args.run_host_sessions, "hostSessionsReserved": qualification.reserved,
                            "preflightSha256": file_hash(args.preflight) if args.preflight else None},

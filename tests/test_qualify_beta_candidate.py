@@ -876,14 +876,15 @@ class WorkflowTests(unittest.TestCase):
         build = (ROOT / ".github/workflows" / module.CANDIDATE_WORKFLOW).read_text(encoding="utf-8")
         prefix, _, system = module.CANDIDATE_ARTIFACT.partition("plugin-")
         self.assertIn(f"name: {prefix}plugin-${{{{ matrix.os }}}}-${{{{ matrix.variant }}}}\n", build)
-        self.assertIn(f"variant: [{', '.join(module.VARIANTS)}]\n", build)
-        self.assertIn(f"options: [{', '.join(module.VARIANTS)}]\n", self.TEXT)
+        self.assertIn(f"variant: [{', '.join(module.notices.VARIANTS)}]\n", build)
+        self.assertIn(f"options: [{', '.join(module.notices.VARIANTS)}]\n", self.TEXT)
         self.assertRegex(build, rf"os: \[.*\b{system}\]")
         self.assertEqual(self.TEXT.count(f'--name "{module.CANDIDATE_ARTIFACT}-$VARIANT" '), self.TEXT.count("gh run download"))
-        self.assertIn('--candidate-variant "$VARIANT"', self.TEXT)
+        self.assertIn("'.parameters.variant == $variant' \"$record\"\n", self.TEXT)  # what the build has, not what the caller says
         choice = 'case "$VARIANT" in' + build.split('case "$VARIANT" in', 1)[1].split("esac", 1)[0]
         self.assertIn(choice, self.TEXT)  # the second build on Linux has the options of the candidate
         self.assertEqual(module.build_origin(7, True, "inbox")["artifact"], f"{module.CANDIDATE_ARTIFACT}-inbox")
+        self.assertIsNone(module.build_origin(7, False, None)["artifact"])
         self.assertIn(f".github/workflows/{module.CANDIDATE_WORKFLOW}", self.TEXT)
         self.assertIn('--candidate-run "$RUN_ID"', self.TEXT)
         lines = [line for line in self.TEXT.splitlines() if line.strip().startswith("[[")]

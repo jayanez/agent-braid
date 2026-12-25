@@ -46,7 +46,7 @@ it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-al
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
-| Subagents | 144 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
+| Subagents | 146 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
 | Pull requests of the plan merged | 20 (#2046 to #2053, #2073 to #2076, #2079 to #2086) | none |
 | Pilot conditions met | 3 (T1, T2 and T6) | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
@@ -144,6 +144,7 @@ One line for each reversible decision: what, why, how to undo it.
 | 2026-12-25 | The build workflow makes the three variants of the notices companion (`none`, `inbox`, `full`) from one commit | The measured build and the one that is released if the measurement fails must both exist before there is data | Remove `variant` from the two workflows |
 | 2026-12-25 | Tcl/Tk, tkinter, IDLE and `ensurepip` are left out of the packaged Python runtimes | The product does not use them, and they brought more licences and about 30 MB | Remove them from the omitted parts in `build_native_plugin.py` |
 | 2026-12-25 | A test or build started by an agent gets an environment without the credentials of the machine | A failing test printed its environment into a local transcript; nothing of it was published, and the owner was told | None needed |
+| 2026-12-25 | The permission system denied one combined shell command of an agent that was creating a test file and running it. The agent then made the same file with the ordinary file tool, which was allowed. The content was a test and nothing else | A denied action must be recorded, not worked around, and this one was on the edge of that | None: the test was reviewed with the rest |
 | 2026-12-25 | A check of the gate that was not run never counts as a pass; exit 0 needs every check | A partial run could be read as a pass | None needed |
 
 Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent

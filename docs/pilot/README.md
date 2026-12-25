@@ -61,6 +61,6 @@ In the first two cases, check every text on the build and then remove the word "
 | [Administrator guide](ADMIN_GUIDE.md): the conditional item in "Processes", the last item of "Not covered by the deletion", the sentence on the companion at `allowManagedHooksOnly`, and the one on `--include-notices` in "Verify a build" | keep | keep, but write "inbox events" for "notices", except in the two options | delete |
 | [Invitation](INVITATION_DRAFT.md): the item in brackets on the companion | keep | delete, or describe the inbox | delete |
 | [Data and licence note](../tooling/DATA_AND_LICENSE_NOTE.md), section 9 | keep | delete the two "Notice" rows, the item on temporary directories, the sentence on silence and the `--mode audit` text. Correct the title | delete the section |
-| [Release notes](../tooling/RELEASE_NOTES_ALPHA10.md), last section | keep | delete the "Notices" item. Correct the title | delete the section, with its link to section 9 |
+| [Release notes](../tooling/RELEASE_NOTES_ALPHA10.md), last section | keep | delete the "Notices" item. Correct the title. Add a line that begins "No notice is sent because", with the reason | delete the section, with its link to section 9 |
 
 If the title of section 9 changes, change the link to it in the release notes too. If this section goes, remove the links to it.

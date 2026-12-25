@@ -13,6 +13,7 @@ from unittest import mock
 
 from scripts import build_native_plugin
 from scripts import check_notices_release as module
+from scripts import qualify_beta_candidate as qualify
 from scripts import spec094_measure as measure
 from scripts.beta_session_ledger import Ledger
 from scripts.build_native_plugin import assemble
@@ -141,6 +142,20 @@ class ReleaseCheckTests(unittest.TestCase):
                     code, printed, _ = self.check(package, required, **options)
                     self.assertEqual((code, printed['status'], printed['variant'], printed['treeSha256']), (0, 'passed', found, digest))
                     self.assertTrue(printed['notChecked'])
+
+    def test_the_qualification_reads_the_variant_from_the_build(self):
+        def checked(package, digest):
+            version = qualify.read_json(package / MAIN / 'provenance.json')['version']
+            with mock.patch.object(qualify, 'need'), mock.patch.object(qualify, 'file_hash'):  # a fixture has no runtime
+                return qualify.check_build(package, digest, version, 'macos-arm64', candidate=True)['variant']
+
+        for found, (package, digest) in self.builds.items():
+            with self.subTest(found):
+                self.assertEqual(checked(package, digest), found)
+        package = self.copy('full')
+        edit(package / HOOKS, lambda value: value['hooks'].popitem())
+        with self.assertRaises(module.Refused):
+            checked(package, '')
 
     def test_the_variant_must_be_named(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:

@@ -1100,8 +1100,7 @@ take the same artifact, and give its digest and the number of its run:
 ```sh
 gh run download RUN_ID --repo jayanez/agent-braid --name agent-braid-plugin-ubuntu-24.04-VARIANT
 tar -xzf agent-braid-plugin.tar.gz
-python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID \
-  --candidate-variant VARIANT ...
+python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID ...
 ```
 
 `scripts/check_notices_release.py` is the release check of the notices companion (SPEC-094 T015). Run it on the same bytes, before
