@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.parse
 import urllib.request
 import zipfile
 
@@ -260,14 +261,17 @@ def check_sbom(path, package, libraries, listed):
     parts = [*filter(None, [sbom.get('metadata', {}).get('component')]), *sbom.get('components', [])]
     for part in parts:
         parts += part.get('components', [])  # the loop goes on with them
-        name, version, purl = part.get('name'), part.get('version'), part.get('purl', '')
-        known = purl.partition('?')[0] in libraries
-        if purl == f'pkg:cargo/{name}@{version}':
+        purl, _, origin = part.get('purl', '').partition('?')
+        kind, _, crate = purl.partition('pkg:cargo/')
+        name, _, version = urllib.parse.unquote(crate).rpartition('@')
+        if kind or not crate:
+            known = purl in libraries
+        elif origin:
+            known = origin.startswith('download_url=file:') and (name, version, package) in own
+        else:
             known = any((name, version, x['content']) in crates for x in part.get('hashes', []) if x['alg'] == 'SHA-256')
-        elif purl.startswith(f'pkg:cargo/{name}@{version}?download_url=file:'):
-            known = (name, version, package) in own
         if not known:
-            raise ValueError(f'The licence list does not know {name} {version} in {path.name} of {package}')
+            raise ValueError(f"The licence list does not know {part.get('name')} {part.get('version')} in {path.name} of {package}")
 
 
 def runtime_libraries(runtime, platform, archive_sha256, licenses):

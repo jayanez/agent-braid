@@ -310,6 +310,9 @@ class RuntimeLicenseTests(unittest.TestCase):
         """The SBOMs of a wheel, with every crate of the list, its own crates and what `more` adds."""
         own = [{'name': x['name'], 'version': x['version'], 'purl': f"pkg:cargo/{x['name']}@{x['version']}?download_url=file://."}
                for x in self.crates['ownCrates'] if x['partOf'] == name]
+        if own:  # as in a real SBOM, the library that the crate builds is a part of it with a name of its own
+            own[0]['components'] = [{'name': own[0]['name'].replace('-', '_'), 'version': own[0]['version'],
+                                     'purl': own[0]['purl'] + '#src/lib.rs'}]
         rust = {'metadata': {'component': own[0] if own else {}},
                 'components': [*own[1:], *map(self.crate, self.crates['crates']), *more]}
         library = {'metadata': {}, 'components': [{'name': 'openssl', 'version': '4.0.3', 'purl':
@@ -552,12 +555,12 @@ class RuntimeLicenseTests(unittest.TestCase):
         shutil.copytree(self.source, source)
         (source / 'LICENSE.zlib.txt').rename(self.root / 'zlib')
         for command in (['init', '-q'], ['add', '-A']):
-            subprocess.run(['git', *command], cwd=source, check=True)
+            subprocess.run(['git', '-c', 'core.autocrlf=false', *command], cwd=source, check=True)
         (self.root / 'zlib').rename(source / 'LICENSE.zlib.txt')  # there, but Git does not track it, so it does not ship
         with self.assertRaisesRegex(ValueError, 'no licence text'):
             build('refused', source)
         self.assertFalse((self.root / 'refused').exists())
-        subprocess.run(['git', 'add', '-A'], cwd=source, check=True)
+        subprocess.run(['git', '-c', 'core.autocrlf=false', 'add', '-A'], cwd=source, check=True)
         (source / 'notes.txt').write_text('a file of the person who builds')
         self.assertEqual(self.files(build('tracked', source) / 'LICENSES/runtime'), self.files(self.source))
 
