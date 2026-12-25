@@ -33,27 +33,32 @@ Only repositories that you register can be analysed. Any answer but `y` or `yes`
 ```text
 add-discount / add-tax: conflicting
   - At least one overlapping resource path has a write-like effect.
+  - Git reports a textual merge conflict between the two sources.
   constraints: serialize-or-isolate
 add-discount / write-guide: independent-candidate
   - Complete path-aware footprints are disjoint.
+  - Git reports a clean textual merge; that does not show the operations are independent.
   constraints: requires-execution-contract-before-parallelism
   completeness: declared by the producer, not observed
 add-tax / write-guide: independent-candidate
   - Complete path-aware footprints are disjoint.
+  - Git reports a clean textual merge; that does not show the operations are independent.
   constraints: requires-execution-contract-before-parallelism
   completeness: declared by the producer, not observed
 ```
 
-`conflicting` is about paths. Git may still merge the two branches without a conflict. `independent-candidate` is not permission to merge: an API
+`conflicting` is about paths, and the line about the textual merge is what Git would do with the two branches. Two branches that change different
+lines of one file merge cleanly and are still `conflicting`. `independent-candidate` is not permission to merge: an API
 and its caller can break each other from different files.
 
 **2. While agents work in worktrees.** *"Use Agent Braid: does my work in ../shop-tax touch what write-guide changes?"* Here the worktree has
-an uncommitted edit of the same guide.
+an uncommitted edit of the same guide. The check of the merge needs commits, so it was not available.
 
 <!-- example: worktree -->
 ```text
 shop-tax / write-guide: conflicting
   - At least one overlapping resource path has a write-like effect.
+  - The textual merge check was not available.
   constraints: serialize-or-isolate
 ```
 
@@ -78,25 +83,24 @@ discounts / release-notes: ordered
 
 ## When `main` has moved
 
-Suppose that `main` changes `docs/guide.md` after the three branches started. With `main` as the base, the tool refuses:
+Suppose that `main` changes `docs/guide.md` after the three branches started. The first request then gives this answer for one of its pairs:
 
 <!-- example: moved -->
 ```text
-base revision is not an ancestor of the commit source at /operations/0/source/revision; expected a source that descends from baseRevision, or moved-base analysis
+add-discount / write-guide: unknown
+  - The base changed paths that a source changes; rebase first.
+  - Git reports a textual merge conflict between a source and the base tip.
+  - Git reports a clean textual merge; that does not show the operations are independent.
+  - Complete path-aware footprints are disjoint.
+  constraints: serialize-unless-stronger-evidence
 ```
 
-**Rebase the branches first, then ask again.** In the example, the rebase of `write-guide` stops at a conflict in `docs/guide.md`. That is the
-problem you want to see. If your team does not rebase shared branches, merge `main` into the branch: the tool accepts that too.
+Each branch is compared from the point where it left `main`. Here the two branches do not touch each other, but `main` and `write-guide` both
+changed `docs/guide.md`, so the pair is `unknown`. **Rebase the branch, or merge `main` into it, and ask again.** In the example, the rebase of
+`write-guide` stops at a conflict in `docs/guide.md`. That is the problem you want to see.
 
-You can also ask with the merge base as the base. That answer compares the pieces of work **only with each other**. In the example it is:
-
-<!-- example: mergebase -->
-```text
-add-discount / write-guide: independent-candidate
-```
-
-It says nothing about `docs/guide.md`, which `main` and `write-guide` both changed. Do not use it to decide about a merge into `main`. The
-"moved-base analysis" of the message is not offered by the plugin's tool in the commit that was run.
+Always give the branch itself, such as `main`, as the base. If you give an older commit, the tool does not see what `main` changed after it, and
+the same pair comes back as `independent-candidate`.
 
 ## Notices
 

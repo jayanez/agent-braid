@@ -184,10 +184,9 @@ alpha.9; its lists of defects and of deletion steps are not the ones of this bui
 
 - `independent-candidate` compares paths, not meaning. It is not permission to merge or to run work in parallel.
 - `conflicting` means the same path, not a sure merge conflict. Expect some of these answers to merge cleanly.
-- If the base branch has moved, the tool refuses, and the user must rebase first. With the merge base as the base it answers, but it compares the pieces of
-  work only with each other: it can say `independent-candidate` for work whose files the base branch changed since then ([example](EXAMPLES.md#when-main-has-moved)).
-- A plan (`units`) never answers "independent". A plan that names a directory in one task and a file inside it in another is refused, not
-  reported as a conflict.
+- If the base branch has moved and changed a file that a branch also changes, the answer is `unknown`. If the user gives an older commit as the base, the
+  tool does not see what the branch changed after it, and it can say `independent-candidate` ([example](EXAMPLES.md#when-main-has-moved)).
+- A plan (`units`) never answers "independent". A plan whose tasks share no file is refused, with the reason.
 - Two security findings, pr-1049 and pr-1363, are open in laboratory code that is in the package. The plugin's server does not use that
   code.
 - Not observed for this kit: a real installation from the tag, a session of Claude Code, Linux, WSL, any managed setting, and how long the first

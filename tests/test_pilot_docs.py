@@ -283,7 +283,7 @@ class PilotExamples(unittest.TestCase):
 
     def test_the_kit_has_these_examples(self):
         self.assertEqual(set(self.examples), {("pairs", "branches"), *(("example", name) for name in (
-            "register", "branches", "worktree", "plan", "moved", "mergebase", "counts"))})
+            "register", "branches", "worktree", "plan", "moved", "counts"))})
 
     def test_three_first_uses(self):
         for name, envelope in self.three_uses().items():
@@ -293,14 +293,11 @@ class PilotExamples(unittest.TestCase):
         self.assertEqual(self.examples["pairs", "branches"].splitlines(), short)
 
     def test_a_base_that_moved(self):
-        """If the tool accepts a moved base one day, this fails: then correct the texts that the kit overview lists."""
         self.move_main()
-        refused = self.compare("add-discount", "add-tax", "write-guide")
-        self.assertEqual(refused["status"], "refused")
-        self.assertIn(self.examples["example", "moved"], refused["summary"])
-        # Both main and write-guide changed docs/guide.md, and this answer does not see it.
+        self.assertIn(self.examples["example", "moved"], self.pairs(self.compare("add-discount", "add-tax", "write-guide")))
+        # Both main and write-guide changed docs/guide.md, and with the older commit as the base this answer does not see it.
         blind = self.pairs(self.compare("add-discount", "write-guide", base=self.start))
-        self.assertEqual(blind.splitlines()[0], self.examples["example", "mergebase"])
+        self.assertEqual(blind.splitlines()[0], "add-discount / write-guide: independent-candidate")
         with self.assertRaises(subprocess.CalledProcessError):
             self.git("rebase", "main", "write-guide")
         self.assertIn("docs/guide.md", self.git("diff", "--name-only", "--diff-filter=U"))
@@ -311,9 +308,10 @@ class PilotExamples(unittest.TestCase):
         self.branch("late", "docs/late.md")
         self.pairs(self.compare("add-discount", "late"))
 
-    def test_a_plan_with_a_directory_and_a_file_inside_it_is_refused(self):
-        """Known limits of the administrator guide; correct that line when this changes."""
-        self.assertEqual(self.plan(("a", "src", []), ("b", "src/cart.py", []))["status"], "refused")
+    def test_plans(self):
+        """Known limits of the administrator guide."""
+        self.assertIn("a / b: conflicting", self.pairs(self.plan(("a", "src", []), ("b", "src/cart.py", []))))
+        self.assertEqual(self.plan(("a", "src/a.py", []), ("b", "src/b.py", []))["status"], "refused")
 
     def test_refusals_by_design_are_counted_with_the_errors(self):
         self.three_uses()

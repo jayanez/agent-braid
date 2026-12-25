@@ -59,12 +59,12 @@ pending a run on the published build:
 
 <!-- example: counts -->
 ```text
-2026-12-25 mcp analyze-work ok calls all 6
-2026-12-25 mcp analyze-work ok classification conflicting 4
+2026-12-25 mcp analyze-work ok calls all 8
+2026-12-25 mcp analyze-work ok classification conflicting 6
 2026-12-25 mcp analyze-work ok classification independent-candidate 6
-2026-12-25 mcp analyze-work refused calls all 3
-2026-12-25 mcp analyze-work refused refusal-reason arguments-invalid 1
-2026-12-25 mcp analyze-work refused refusal-reason other 2
+2026-12-25 mcp analyze-work ok classification unknown 3
+2026-12-25 mcp analyze-work refused calls all 1
+2026-12-25 mcp analyze-work refused refusal-reason other 1
 ```
 
 They have no names, paths or content. They do have dates, and in a group of five the owner can know who sent a file, so they are
@@ -101,9 +101,8 @@ Optional: did you get a first answer within 30 minutes of starting the installat
 since then, or two different files that broke each other. The example in the table is only an example. The owner confirms or rejects each report and
 writes down the reason.
 
-**Refusals by design count.** The tool also refuses on purpose: when `main` has moved, and when the tasks of a plan share no file. The usage counts put these
-under `arguments-invalid` and `other`, together with real errors, so they cannot be taken out. In the example above, 3 of 9 calls (33 %) were
-refused, and all three were of this kind. So read the 30 % with that in mind: when it is passed, the pilot stops, and the owner asks people what they
+**Refusals by design count.** The tool also refuses on purpose when the tasks of a plan share no file. The usage counts put this under
+`other`, together with real errors, so it cannot be taken out. In the example above, 1 of 9 calls (11 %) was refused, and it was of this kind. So read the 30 % with that in mind: when it is passed, the pilot stops, and the owner asks people what they
 were trying to do.
 
 The use per week and the refusals come from what people choose to tell or send. If too few do, the result is "not known", not "passed".
