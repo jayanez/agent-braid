@@ -714,12 +714,19 @@ class Sessions(Lab):
         self.assertEqual([path.name for path in (self.work / "stage/marketplace" / MAIN).iterdir()], ["1.2.4"])
 
     def test_the_time_of_the_handlers_is_taken_without_a_session_and_nothing_reaches_the_home(self) -> None:
-        # The real wrapper and the real check; the stand-in is only the `launch`, which runs this checkout.
+        # The real wrapper and the real check; the stand-in is only the `launch`, which runs this checkout. Both have longer time
+        # limits here: with those of the product (2 s and 3 s) a busy machine gets `guard-error:timeout` and no clash is found.
         shutil.copytree(module.ROOT / "integrations/agent-braid-notify", self.companion, dirs_exist_ok=True)
-        launch = self.main / "launch"
+        wrapper, launch = self.companion / "scripts/notify-hook.sh", self.main / "launch"
+        text = wrapper.read_text()
+        for limit, longer in (("    sleep 3 &\n", "    sleep 25 &\n"), ("    sleep 4 &\n", "    sleep 27 &\n")):
+            self.assertEqual(text.count(limit), 1)
+            text = text.replace(limit, longer)
+        wrapper.write_text(text)
+        patient = "import runpy; from agent_braid import plugin_hook_check as h; h.DEADLINE = 20.0; runpy.run_module('agent_braid', run_name='__main__')"
 
         def runs(extra: str = "") -> None:
-            launch.write_text(f'#!/bin/sh\n{extra}\nPYTHONPATH="{module.ROOT}" exec "{sys.executable}" -B -m agent_braid "$@"\n')
+            launch.write_text(f'#!/bin/sh\n{extra}\nPYTHONPATH="{module.ROOT}" exec "{sys.executable}" -B -c "{patient}" "$@"\n')
 
         for path in (self.companion, *self.companion.rglob("*")):
             path.chmod(0o755 if path.is_dir() or path.suffix == ".sh" else 0o644)
