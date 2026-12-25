@@ -28,7 +28,8 @@ its own boundary review where it widens a route, an origin or a credential (see
 
 - Bind to `127.0.0.1` or `::1` only, on an OS-assigned port unless the user passes
   `--port`. No `0.0.0.0`, no remote listener, no outbound connection. Access
-  logging is disabled.
+  logging is disabled. Two viewer modules use the network: the server (`view_serve.py`) and the
+  [inbox sender](#inbox-sender) (`view_forward.py`), a client that connects to `127.0.0.1` only.
 - Credentials (each at least 128 bits from `secrets`, valid for one server
   session, with separate rights):
   - **Open code.** Printed once at start as `http://127.0.0.1:<port>/open?code=<c>`.
@@ -65,6 +66,7 @@ its own boundary review where it widens a route, an origin or a credential (see
     file at every call and pass the token to the loopback request only inside the
     hook process: never in the settings, in argv, in the environment or in output,
     and never through a proxy. The hook command always exits 0 and prints nothing.
+    The inbox sender reads the file in the same way for each envelope (below).
 - Allowed `Host` values are exactly `127.0.0.1:<port>`, `[::1]:<port>` and
   `localhost:<port>`. A request whose `Origin`, when present, is not the same
   loopback origin, or whose `Sec-Fetch-Site` is `cross-site`, is refused. OTLP and
@@ -86,6 +88,29 @@ its own boundary review where it widens a route, an origin or a credential (see
   connections and a 10-second socket timeout. The timeout also bounds the whole request: reading
   the request line, headers and body stops at one 10-second deadline, so a client that sends one
   byte at a time does not keep a connection slot.
+
+### Inbox sender
+
+`view_forward.forward(envelope, deadline)` posts one envelope to `/hook/pending` (inbox amendment, T090). It is
+called inside a hook process, so it never raises, prints or writes anything, and it never waits past the deadline of
+its caller. It opens at most one connection, to `127.0.0.1`, and sends at most one request: no second try, no queue,
+no name lookup, no proxy and no redirect. The response is used for the code only.
+
+| Situation | Code | What leaves the process |
+|---|---|---|
+| No runtime directory, one that is not private to the user, or no usable `view-owner-<port>` file | `no-viewer` | nothing |
+| More than one `view-owner-<port>` file | `several-viewers` | nothing |
+| `view-ingest-token` missing or not a safe owner-only file | `no-token` | nothing |
+| Not the closed envelope, a body over 16 KiB, or a `text` field, even an empty one | `invalid` | nothing |
+| Nothing listens on the port | `unreachable` | nothing |
+| The other side answers anything but `204`, or breaks the connection | `refused` | the envelope and the ingest token |
+| The deadline passes | `timeout` | nothing, or the envelope and the ingest token |
+| The other side answers `204` | `sent` | the envelope and the ingest token |
+| Any other error | `internal` | as far as it got |
+
+`sent` does not prove that a viewer received the envelope. See
+[what the minimization does not cover](#data-minimization) for a process that took the port of a viewer that was
+killed.
 
 ### Refusal statuses
 
@@ -212,6 +237,12 @@ payload to the loopback port before the viewer drops fields. Whatever process
 listens on that port receives it; if the viewer is not running and another process
 holds the port, hosts send their telemetry to that process. Users configure
 exporters only while the viewer runs, and `view env` says so.
+
+The inbox sender narrows this and does not close it. It sends nothing without an owner file, but a viewer that ends
+without cleaning up leaves that file. The process that then listens on the port receives each envelope, with host
+identifiers that are not yet salted, and the ingest token. The
+[inbox amendment](../amendment-inbox-20261224.md#the-stale-owner-file-input-for-t095) lists what that is worth to it.
+T095 decides the case.
 
 ### Deviations from the never-collect list
 
