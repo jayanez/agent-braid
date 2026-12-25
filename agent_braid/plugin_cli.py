@@ -5,13 +5,29 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import platform
 import shlex
 import sys
 
 from . import __version__, host_registry
+from . import plugin_data
 from . import plugin_registry as registry
 
 _PLUGIN = 'agent-braid@agent-braid'
+_FALLBACK = 'https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md'
+# The setup skill and NATIVE_PLUGINS.md have these two sentences too; a test keeps the three equal.
+_RECONNECT_MEANING = ('The session is older than the registry: either the registry could not be used when the session connected '
+                      'and is repaired now (`status` of plugin-status), or the workspace or a consent changed after that (code '
+                      'of a refused call).')
+_RECONNECT_REMEDY = 'Reconnect the Agent Braid MCP server in that session (in Claude Code, `/mcp`) or start a new one.'
+_STATUS_HELP = {
+    'registry-unusable': 'The registry file cannot be used, so no workspace is served. plugin-status names it in '
+                         'registryProblem and doctor gives the repair command in problems. Results are not affected.',
+    'reconnect-required': f'{_RECONNECT_MEANING} {_RECONNECT_REMEDY} Doctor reads the registry now and cannot see open '
+                          'sessions; plugin-status in each session can.'}
+
+
+_OPENCODE_REMOVE = "opencode plugin remove '<the exact source in its configuration>'"
 
 
 def _host_commands(host):
@@ -20,20 +36,135 @@ def _host_commands(host):
     if identifier == 'claude-code':
         return {'connection': 'claude mcp list',
                 'update': f'claude plugin marketplace update agent-braid && claude plugin update {_PLUGIN} --scope user',
-                'reinstall': f'claude plugin uninstall {_PLUGIN} --scope user && claude plugin install {_PLUGIN} --scope user'}
+                'reinstall': f'claude plugin uninstall {_PLUGIN} --scope user && claude plugin install {_PLUGIN} --scope user',
+                'remove': f'claude plugin uninstall {_PLUGIN} --scope user && claude plugin marketplace remove agent-braid'}
     if identifier == 'codex':
         return {'connection': 'codex mcp list',
-                'reinstall': f'codex plugin remove {_PLUGIN} && codex plugin add {_PLUGIN}'}
+                'reinstall': f'codex plugin remove {_PLUGIN} && codex plugin add {_PLUGIN}',
+                'remove': f'codex plugin remove {_PLUGIN}'}
     return {}
+
+
+def _unsupported_platform() -> str | None:
+    """The name of a platform the native plugin does not run on, or None. `install.sh` applies the same rule."""
+    system, machine = platform.system(), platform.machine()
+    if (system, machine) == ('Darwin', 'arm64'):
+        return None
+    name = f"{'macOS' if system == 'Darwin' else system} {machine}"
+    if (system, machine) != ('Linux', 'x86_64'):
+        return name
+    library, version = platform.libc_ver()
+    if library != 'glibc':
+        return f'{name} without glibc'
+    return None if tuple(int(part) for part in version.split('.')[:2]) >= (2, 28) else f'{name} with glibc {version}'
+
+
+def _confirm(question: str) -> bool:
+    """One question on standard error, so standard output stays JSON. No answer is a no."""
+    print(f'{question} [y/N] ', end='', file=sys.stderr, flush=True)
+    try:
+        return input().strip().lower() in {'y', 'yes'}
+    except (EOFError, KeyboardInterrupt):
+        print(file=sys.stderr)
+        return False
+
+
+def _shown(path: str) -> str:
+    """A path for the terminal: a name with control characters is escaped."""
+    return path if path.isprintable() else ascii(path)
+
+
+def _register(args, home) -> tuple[dict, int]:
+    """One step for one repository: show exactly what is registered, ask once, apply that same preview."""
+    unsupported = _unsupported_platform()
+    if unsupported:
+        raise registry.RegistryError(
+            f'Unsupported platform: {unsupported}. Nothing was registered. The native plugin runs on macOS on Apple silicon '
+            '(arm64) and on Linux x86_64 with glibc 2.28 or later. On other platforms use the Python fallback install: '
+            + _FALLBACK)
+    plan = registry.plan_registration(home, args.repository or Path.cwd())
+    lines = [f"Repository: {plan['sourceRoot']}{' (already registered)' if plan['registered'] else ''}"]
+    if plan['kept']:
+        lines.append(f"Worktrees already registered: {plan['kept']}")
+    lines += [f"Worktrees to add: {len(plan['added'])}", *(f'  {path}' for path in plan['added'])]
+    if plan['skipped']:
+        lines += ['Left out:', *(f"  {_shown(entry['path'])}: {entry['reason']}" for entry in plan['skipped'])]
+    lines += [f'Registry: {home / registry.REGISTRY_NAME}',
+              'Analysis only: this gives no execution authority and changes no consent and no other repository.']
+    print('\n'.join(lines), file=sys.stderr)
+    if plan['complete']:
+        status = 'already-registered'
+    elif args.dry_run:
+        status = 'preview'
+    elif args.yes or _confirm('Register this?'):
+        registry.apply(home, plan['preview'], plan['preview']['previewDigest'])
+        status = 'registered'
+    else:
+        status = 'cancelled'
+    output = {'schema': 'agent-braid-plugin-register/v0.1', 'status': status, 'registryHome': str(home),
+              **{key: plan[key] for key in ('sourceRoot', 'workspaceId', 'added', 'skipped')},
+              'reconnectRequired': status == 'registered' and plan['preview']['reconnectRequired'],
+              'executionAuthorization': False}
+    if output['reconnectRequired']:
+        output['next'] = f'An open session does not see this registration yet. {_RECONNECT_REMEDY}'
+    return output, int(status == 'cancelled')
+
+
+def _delete_data(args, home) -> tuple[dict, int]:
+    """Show everything that Agent Braid keeps, what stays and what blocks it; ask once, delete exactly that."""
+    plan = plugin_data.plan(home, args.include)
+    areas, blockers = plan['areas'], plan['blockers']
+    count = sum(area['files'] for area in areas)
+    lines = ['Agent Braid data to delete:' if areas else 'There is no Agent Braid data to delete.']
+    for area in areas:
+        lines += [f"  {area['name']} ({area['files']} files, {area['bytes']} bytes): {area['holds']}",
+                  *(f'    {path}' for path in area['paths'])]
+    if plan['kept']:
+        lines += ['Found and not deleted:', *(f"  {_shown(entry['path'])}: {entry['reason']}" for entry in plan['kept'])]
+    lines += ['Never deleted here: your repositories; the plugin itself; caches, logs and transcripts of the host; files that '
+              'you exported; receipts of an old Python installation.']
+    if blockers:
+        lines += [f'What blocks the deletion ({len(blockers)}). Look at each one, move or remove it yourself, then run this again:',
+                  *(f"  {_shown(entry['path'])}: {entry['reason']}" for entry in blockers)]
+    print('\n'.join(lines), file=sys.stderr)
+    remaining = []
+    if blockers:
+        status = 'blocked'
+        if not args.dry_run:
+            print('plugin refused: Nothing was deleted', file=sys.stderr)
+    elif not areas:
+        status = 'nothing-to-delete'
+    elif args.dry_run:
+        status = 'preview'
+    elif args.yes or _confirm(f'Close every session that uses Agent Braid first. Delete these {count} files? '
+                              'It cannot be undone.'):
+        remaining = plugin_data.delete(plan)
+        status = 'incomplete' if remaining else 'deleted'
+    else:
+        status = 'cancelled'
+    output = {'schema': 'agent-braid-plugin-delete-data/v0.1', 'status': status, 'registryHome': str(home), 'areas': areas,
+              'kept': plan['kept'], 'blockers': blockers, 'remaining': remaining,
+              'removePlugin': {name: _host_commands(name).get('remove', _OPENCODE_REMOVE)
+                               for name in host_registry.hosts_with('plugin-assets')}}
+    return output, 2 if blockers and not args.dry_run else int(status in {'cancelled', 'incomplete'})
 
 
 def add_parser(subparsers):
     parser = subparsers.add_parser('plugin', help='native user-scoped plugin onboarding and MCP')
     commands = parser.add_subparsers(dest='plugin_command', required=True)
-    for name in ('setup', 'discover', 'doctor', 'workspaces', 'serve', 'legacy'):
+    for name in ('register', 'setup', 'discover', 'doctor', 'workspaces', 'serve', 'legacy', 'delete-data'):
         command = commands.add_parser(name)
         command.add_argument('--home', type=Path, help='explicit private Agent Braid state root')
         command.add_argument('--plugin-root', type=Path, default=os.environ.get('AGENT_BRAID_PLUGIN_ROOT'), help='installed plugin root, supplied by its launcher')
+        if name == 'register':
+            command.add_argument('--repository', type=Path, help='any directory of the repository; default: the current one')
+        if name in {'register', 'delete-data'}:
+            mode = command.add_mutually_exclusive_group()
+            mode.add_argument('--dry-run', action='store_true', help='show it; ask nothing and change nothing')
+            mode.add_argument('--yes', action='store_true', help='do it without the question')
+        if name == 'delete-data':
+            command.add_argument('--include', action='append', default=[], choices=plugin_data.LABORATORY,
+                                 help='also delete this laboratory store, which is kept otherwise')
         if name in {'setup', 'workspaces'}:
             command.add_argument('--source-root', type=Path, action='append', default=[])
             command.add_argument('--remove', action='append', default=[])
@@ -129,8 +260,8 @@ def _doctor(args, home):
                     plugin('workspaces', '--remove', row['workspaceId']))
     if output['status'] == 'setup-required':
         problem('no-usable-workspace' if rows or output['unsafeWorkspaces'] else 'setup-required',
-                'No registered repository can be used; from a repository, preview its registration, then apply its digest',
-                register)
+                'No registered repository can be used; from a repository, preview its registration, then apply its digest. '
+                'plugin register does it in one step, worktrees included, with one question', register)
 
     output['notChecked'] = ['host-connection']
     if root:
@@ -148,7 +279,7 @@ def _doctor(args, home):
         output['opencode'] = plugin_opencode.diagnose(args.project, root)
     if commands:
         output['host'] = {'name': args.host, 'connectionCommand': commands['connection']}
-    output['problems'] = problems
+    output.update(problems=problems, statusHelp=_STATUS_HELP)
     severities = {item['severity'] for item in problems}
     output['verdict'] = next((level for level in ('failed', 'action-required') if level in severities), 'ok')
     return output
@@ -173,6 +304,10 @@ def run(args):
                     raise registry.RegistryError('Migration apply requires the exact preview digest')
                 output = plugin_legacy.migrate(args.host, args.receipt, destination=args.destination,
                     digest=args.preview_digest, do_apply=args.apply, source_checkout=args.source_checkout_assets)
+        elif args.plugin_command == 'register':
+            output, code = _register(args, home)
+        elif args.plugin_command == 'delete-data':
+            output, code = _delete_data(args, home)
         elif args.plugin_command == 'discover':
             output = registry.discover(home, args.search_root, current=args.current,
                                       max_entries=args.max_entries, max_depth=args.max_depth)

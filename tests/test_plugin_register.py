@@ -1,0 +1,327 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""`plugin register`: one repository and its worktrees in one step, with one question and no new authority."""
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
+
+from agent_braid import plugin_cli, plugin_registry as registry
+from agent_braid.cli import main
+from agent_braid.plugin_mcp import PluginRouter
+from tests import test_plugin_registry_recovery as recovery
+
+ROW_KEYS = {'workspaceId', 'sourceRoot', 'resultRoot', 'runtimeEnabled', 'grantStore', 'worktreeRoots'}
+
+
+def git(*argv):
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+    subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'protocol.file.allow=always',
+                    *map(str, argv)], check=True, capture_output=True, env=env)
+
+
+def tree(root):
+    return {str(p.relative_to(root)): p.read_bytes() if p.is_file() else None for p in Path(root).rglob('*')}
+
+
+class Base(unittest.TestCase):
+    """A user whose home is a temporary directory: the home is then what decides, not the temporary directory."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.base = Path(temporary.name).resolve()
+        self.user = self.base / 'user'
+        self.user.mkdir()
+        environment = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_BRAID', 'XDG_'))}
+        for patch in (mock.patch.dict(os.environ, dict(environment, HOME=str(self.user)), clear=True),
+                      mock.patch.object(plugin_cli, '_unsupported_platform', return_value=None)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.home = registry.home_path()
+        self.repo = self.repository(self.user / 'projects' / 'one repo')
+
+    def repository(self, path):
+        path.mkdir(parents=True)
+        git('init', '-q', path)
+        git('-C', path, 'commit', '-q', '--allow-empty', '-m', 'first')
+        return path
+
+    def worktree(self, name, repo=None):
+        path = (repo or self.repo).parent / name
+        git('-C', repo or self.repo, 'worktree', 'add', '-q', '--detach', path)
+        return path
+
+    def run_cli(self, *argv, answer=''):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err), mock.patch('sys.stdin', io.StringIO(answer)):
+            code = main(['plugin', *map(str, argv)])
+        return code, json.loads(out.getvalue()) if out.getvalue() else None, err.getvalue()
+
+
+class RegisterTests(Base):
+    alpha9 = recovery.RegistryRecoveryTests.alpha9
+
+    def register(self, *argv, answer='', repository=None):
+        return self.run_cli('register', '--repository', repository or self.repo, *argv, answer=answer)
+
+    def rows(self):
+        return {row['sourceRoot']: row for row in registry.load()['workspaces']}
+
+    def refused(self, *reasons, repository):
+        code, output, err = self.register('--yes', repository=repository)
+        self.assertEqual((code, output), (2, None), err)
+        for reason in reasons:
+            self.assertIn(reason, err)
+        self.assertFalse(self.home.exists())
+        return err
+
+    def test_registers_the_repository_and_its_worktrees_after_one_question(self):
+        worktrees = sorted(map(str, (self.worktree('wt a'), self.worktree('wt-b'), self.worktree('one repo/.agents/wt-c'))))
+        code, output, err = self.register(answer='y\n')
+        self.assertEqual((code, output['status']), (0, 'registered'), err)
+        self.assertEqual(err.count('[y/N]'), 1)
+        for path in (self.repo, self.home, *worktrees):
+            self.assertIn(str(path), err)
+        row = self.rows()[str(self.repo)]
+        self.assertEqual((sorted(row['worktreeRoots']), row['runtimeEnabled'], row['grantStore']), (worktrees, False, None))
+        self.assertEqual((sorted(output['added']), output['workspaceId']), (worktrees, row['workspaceId']))
+        self.assertTrue(output['reconnectRequired'])
+        status = PluginRouter(self.home).status()
+        self.assertEqual((status['status'], status['unavailableWorkspaces'], status['executionAuthorization']),
+                         ('configured', [], False))
+
+    def test_the_answer_decides_and_nothing_is_written_before_it(self):
+        self.worktree('wt')
+        for answer in ('', 'n\n', '\n', 'maybe\n'):
+            with self.subTest(answer=answer):
+                code, output, _ = self.register(answer=answer)
+                self.assertEqual((code, output['status']), (1, 'cancelled'))
+                self.assertFalse(self.home.exists())
+        code, output, err = self.register('--dry-run', answer='y\n')
+        self.assertEqual((code, output['status']), (0, 'preview'))
+        self.assertNotIn('[y/N]', err)
+        self.assertFalse(self.home.exists())
+        code, output, err = self.register('--yes')
+        self.assertEqual((code, output['status']), (0, 'registered'))
+        self.assertNotIn('[y/N]', err)
+        self.assertIn(str(self.repo), err)  # what is registered is shown without the question too
+
+    def test_repeating_it_writes_nothing_and_asks_nothing(self):
+        self.worktree('wt')
+        self.register('--yes')
+        before = tree(self.home)
+        code, output, err = self.register(answer='')
+        self.assertEqual((code, output['status'], output['added'], output['reconnectRequired']),
+                         (0, 'already-registered', [], False))
+        self.assertNotIn('[y/N]', err)
+        self.assertEqual(tree(self.home), before)
+
+    def test_from_a_worktree_it_registers_the_main_checkout_and_adds_only_what_is_new(self):
+        first = self.worktree('first')
+        self.register('--yes', repository=first)
+        self.assertEqual(list(self.rows()), [str(self.repo)])
+        shutil.rmtree(first)  # a deleted worktree stays declared, as with setup
+        second = self.worktree('second')
+        code, output, _ = self.register('--yes', repository=second / '.')
+        self.assertEqual((code, output['added']), (0, [str(second)]))
+        self.assertEqual(json.loads((self.home / 'registry.json').read_text())['workspaces'][0]['worktreeRoots'],
+                         [str(first), str(second)])
+
+    def test_default_is_the_current_directory(self):
+        inside = self.repo / 'src'
+        inside.mkdir()
+        previous = os.getcwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(inside)
+        self.assertEqual(self.run_cli('register', '--yes')[0], 0)
+        self.assertEqual(list(self.rows()), [str(self.repo)])
+
+    def test_authority_consents_and_other_rows_stay_as_they_are(self):
+        other = self.repository(self.user / 'projects' / 'other')
+        grants = self.base / 'grants'
+        grants.mkdir()
+        for step in (dict(sources=[other], runtime=True, grant_store=grants),
+                     dict(sources=[], telemetry='local', system_one='shadow')):
+            preview = registry.plan_setup(None, **step)
+            registry.apply(None, preview, preview['previewDigest'])
+        before = json.loads((self.home / 'registry.json').read_text())
+        self.worktree('wt')
+        self.assertEqual(self.register('--yes')[0], 0)
+        after = json.loads((self.home / 'registry.json').read_text())
+        added = [row for row in after['workspaces'] if row not in before['workspaces']]
+        self.assertEqual([(row['sourceRoot'], row['runtimeEnabled'], row['grantStore']) for row in added],
+                         [(str(self.repo), False, None)])
+        self.assertEqual(dict(after, workspaces=None), dict(before, workspaces=None))
+        self.assertEqual([row for row in after['workspaces'] if row in before['workspaces']], before['workspaces'])
+        # A repository with execution enabled gains no worktree here.
+        extra = self.worktree('extra', other)
+        content = tree(self.home)
+        code, output, _ = self.register('--yes', repository=other)
+        self.assertEqual((code, output['status'], [entry['path'] for entry in output['skipped']]),
+                         (0, 'already-registered', [str(extra)]))
+        self.assertIn('execution', output['skipped'][0]['reason'])
+        self.assertEqual(tree(self.home), content)
+
+    def test_alpha9_reads_the_result_and_no_key_is_new(self):
+        alpha9 = self.alpha9()
+        self.worktree('wt')
+        self.register('--yes')
+        value = json.loads((self.home / 'registry.json').read_text())
+        self.assertEqual((set(value), value['schema']), ({'schema', 'telemetry', 'workspaces'}, 'agent-braid-plugin-registry/v0.2'))
+        self.assertEqual([set(row) for row in value['workspaces']], [ROW_KEYS])
+        self.assertEqual(alpha9.load(self.home), registry.load())
+        self.assertEqual(len(alpha9.load(self.home)['workspaces'][0]['worktreeRoots']), 1)
+
+    def test_surprising_places_are_refused_with_a_reason(self):
+        self.refused('Not inside a Git repository', repository=self.user / 'projects')
+        self.refused('Not inside a Git repository', repository=self.user / 'missing')
+        inner = self.repository(self.repo / 'vendor' / 'inner')
+        self.refused('inside another Git repository', str(self.repo), repository=inner)
+        git('-C', self.repo, 'submodule', '--quiet', 'add', inner, 'sub')
+        self.refused('inside another Git repository', repository=self.repo / 'sub')
+        git('init', '-q', self.user)
+        self.refused('home directory', 'setup --source-root', repository=self.user)
+        self.assertEqual(self.register('--dry-run')[0], 0)  # a home under Git does not make its projects nested
+        above = self.user.parent
+        git('init', '-q', above)
+        self.refused('home directory', repository=above)
+
+    def test_root_temporary_directories_and_plugin_state_have_their_reasons(self):
+        reason = registry.surprising_root
+        self.assertIn('root of the file system', reason(Path('/'), self.home))
+        self.assertIn('Agent Braid', reason(self.home / 'results', self.home))
+        self.assertIsNone(reason(self.repo, self.home))
+        self.assertIn('cannot be shown', reason(self.repo.parent / 'a\x1b[2Jb', self.home))
+        with mock.patch.dict(os.environ, HOME='/home/someone'):
+            for path in ('/tmp/x', '/var/tmp/x', '/dev/shm/x', '/run/user/1000/x', self.repo):
+                self.assertIn('temporary', reason(Path(path).resolve(), self.home), path)
+            self.assertIsNone(reason(Path('/run/media/someone/disk/repo'), self.home))  # a removable disk on Linux
+            with mock.patch.dict(os.environ, TMPDIR='/srv/scratch'):
+                self.assertIn('temporary', reason(Path('/srv/scratch/x'), self.home))
+
+    def test_a_git_that_does_not_answer_is_not_a_missing_repository(self):
+        (self.repo.parent / 'apart').mkdir()
+        worktree = self.worktree('apart/wt')
+        run = subprocess.run
+        slow, command = str(self.repo), 'rev-parse'
+
+        def timeout(argv, **options):
+            if command in argv and slow in argv:
+                raise subprocess.TimeoutExpired(argv, options['timeout'])
+            return run(argv, **options)
+
+        with mock.patch('agent_braid.plugin_registry.subprocess.run', timeout):
+            err = self.refused('Git did not answer', str(self.repo), repository=self.repo)
+            self.assertNotIn('Not inside', err)
+            command = 'worktree'
+            self.refused('Git did not answer', repository=self.repo)
+            slow, command = str(self.repo.parent), 'rev-parse'  # whether it lies inside another one is then unknown
+            self.refused('Git did not answer', repository=self.repo)
+            slow = str(self.repo)  # from a worktree: the worktree must not take the place of the main checkout
+            self.refused('Git did not answer', repository=worktree)
+            for slow in (str(worktree), str(worktree.parent)):
+                code, output, _ = self.register('--yes')
+                self.assertEqual((code, output['added'], [entry['path'] for entry in output['skipped']]),
+                                 (0, [], [str(worktree)]))
+                self.assertIn('Git did not answer', output['skipped'][0]['reason'])
+            slow = str(self.repo)  # already registered: discovery reports it and goes on
+            code, output, _ = self.run_cli('discover')
+            self.assertEqual((code, output['candidates'], output['unavailable']),
+                             (0, [], [{'directory': slow, 'status': 'unavailable'}]))
+
+    def test_a_temporary_worktree_is_left_out_and_shown(self):
+        good = self.worktree('good')
+        with mock.patch.dict(os.environ, TMPDIR=str(self.user / 'scratch')):
+            (self.user / 'scratch').mkdir()
+            bad = self.worktree('../scratch/bad')
+            bad = bad.resolve()
+            gone = self.worktree('gone')
+            shutil.rmtree(gone)
+            code, output, err = self.register('--yes')
+        self.assertEqual((code, output['added']), (0, [str(good)]), err)
+        self.assertEqual({entry['path']: entry['reason'].split()[0] for entry in output['skipped']},
+                         {str(bad): 'it', str(gone): 'it'})
+        self.assertIn(str(bad), err)
+        self.assertNotIn(str(bad), (self.home / 'registry.json').read_text())
+
+    def test_the_worktree_limit_keeps_the_current_one(self):
+        paths = [self.worktree(f'w{index}') for index in range(4)]
+        with mock.patch.object(registry, 'MAX_WORKSPACES', 2):
+            code, output, _ = self.register('--yes', repository=paths[-1])
+        self.assertEqual((code, output['added']), (0, [str(paths[3]), str(paths[0])]))
+        self.assertEqual([entry['path'] for entry in output['skipped']], [str(paths[1]), str(paths[2])])
+        self.assertIn('at most 2', output['skipped'][0]['reason'])
+
+    def test_worktrees_of_a_bare_repository_share_one_workspace(self):
+        bare = self.user / 'projects' / 'bare.git'
+        git('clone', '-q', '--bare', self.repo, bare)
+        one, two = self.worktree('one', bare), self.worktree('two', bare)
+        self.assertEqual(self.register('--yes', repository=one)[0], 0)
+        before = tree(self.home)
+        code, output, _ = self.register('--yes', repository=two)
+        self.assertEqual((code, output['status'], output['sourceRoot']), (0, 'already-registered', str(one)))
+        self.assertEqual(tree(self.home), before)
+
+    def test_inherited_git_variables_do_not_choose_the_repository(self):
+        other = self.repository(self.user / 'projects' / 'other')
+        with mock.patch.dict(os.environ, GIT_DIR=str(other / '.git'), GIT_WORK_TREE=str(other)):
+            self.assertEqual(self.register('--yes')[0], 0)
+        self.assertEqual(list(self.rows()), [str(self.repo)])
+
+    def test_registries_that_need_setup_first_are_left_alone(self):
+        self.register('--yes')
+        path = self.home / 'registry.json'
+        value = json.loads(path.read_text())
+        self.worktree('wt')
+        for change, reason in ((dict(schema='agent-braid-plugin-registry/v0.1'), 'migrated'),
+                               (dict(workspaces=[dict(value['workspaces'][0], added=1)]), 'unsafe workspace'),
+                               (dict(schema='other'), 'Unknown registry schema')):
+            with self.subTest(reason):
+                changed = dict(value, **change)
+                if 'v0.1' in changed['schema']:
+                    del changed['telemetry']
+                path.write_text(json.dumps(changed))
+                before = tree(self.home)
+                code, output, err = self.register('--yes')
+                self.assertEqual((code, output), (2, None))
+                self.assertIn(reason, err)
+                self.assertEqual(tree(self.home), before)
+
+    def test_a_registry_that_could_not_be_read_back_is_not_written(self):
+        self.worktree('wt')
+        with mock.patch.object(registry, 'MAX_BYTES', 300):
+            code, _, err = self.register('--yes')
+        self.assertEqual(code, 2)
+        self.assertIn('limit', err)
+        self.assertFalse(self.home.exists())
+
+
+class PlatformTests(Base):
+    def test_an_unsupported_platform_is_named_before_anything_is_written(self):
+        cases = (('Darwin', 'x86_64', ('', ''), 'macOS x86_64'), ('Linux', 'aarch64', ('glibc', '2.39'), 'Linux aarch64'),
+                 ('Linux', 'x86_64', ('', ''), 'without glibc'), ('Linux', 'x86_64', ('glibc', '2.17'), 'glibc 2.17'),
+                 ('Windows', 'AMD64', ('', ''), 'Windows AMD64'))
+        mock.patch.stopall()
+        with mock.patch.dict(os.environ, HOME=str(self.user)):
+            for system, machine, libc, text in cases:
+                with self.subTest(text), mock.patch('platform.system', return_value=system), \
+                        mock.patch('platform.machine', return_value=machine), mock.patch('platform.libc_ver', return_value=libc):
+                    code, output, err = self.run_cli('register', '--repository', self.repo, '--home', self.home, '--yes')
+                    self.assertEqual((code, output), (2, None))
+                    for part in ('Unsupported platform', text, 'Nothing was registered', 'INSTALL.md'):
+                        self.assertIn(part, err)
+                    self.assertFalse(self.home.exists())
+            for system, machine, libc in (('Darwin', 'arm64', ('', '')), ('Linux', 'x86_64', ('glibc', '2.28'))):
+                with mock.patch('platform.system', return_value=system), mock.patch('platform.machine', return_value=machine), \
+                        mock.patch('platform.libc_ver', return_value=libc):
+                    self.assertIsNone(plugin_cli._unsupported_platform())
+
+
+if __name__ == '__main__':
+    unittest.main()

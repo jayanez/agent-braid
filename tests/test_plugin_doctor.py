@@ -8,6 +8,7 @@ import subprocess
 import sys
 import unittest
 
+from agent_braid import plugin_cli
 from agent_braid.plugin_package import inventory
 from agent_braid.plugin_registry import apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
@@ -73,6 +74,24 @@ class PluginDoctorTests(unittest.TestCase):
         preview = json.loads(self.shell(report['problems'][0]['next'], cwd=self.repo))
         self.assertEqual([row['sourceRoot'] for row in preview['registry']['workspaces']], [str(self.repo)])
         self.assertFalse(self.home.exists())
+        self.assertIn('plugin register', report['problems'][0]['summary'])
+
+    def test_the_two_statuses_that_stop_every_call_are_explained(self):
+        help_text = self.doctor()['statusHelp']
+        self.assertEqual(set(help_text), {'registry-unusable', 'reconnect-required'})
+        self.assertIn('Reconnect', help_text['reconnect-required'])
+        self.home.mkdir(mode=0o700)
+        (self.home / 'registry.json').write_text('{')
+        (self.home / 'registry.json').chmod(0o600)
+        report = self.doctor(code=1)
+        self.assertEqual((report['status'], report['statusHelp']), ('registry-unusable', help_text))
+        skill = (ROOT / 'integrations/agent-braid/plugin/setup/SKILL.md').read_text()
+        guide = (ROOT / 'docs/tooling/NATIVE_PLUGINS.md').read_text()
+        for status in help_text:
+            self.assertIn(f'`{status}`', skill)
+        for text in (skill, guide, help_text['reconnect-required']):  # one meaning and one remedy in the three places
+            self.assertIn(plugin_cli._RECONNECT_MEANING, text)
+            self.assertIn(plugin_cli._RECONNECT_REMEDY, text)
 
     def test_missing_or_broken_git_fails_and_setup_names_it(self):
         self.install()
