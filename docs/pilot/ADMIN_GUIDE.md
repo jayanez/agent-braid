@@ -152,7 +152,7 @@ rows after "no file" are the examples above; the others are settings that you ma
 | no file | yes | yes | yes | yes | yes | yes | yes | yes |
 | allow | yes | no | no | yes | yes | yes | yes | yes |
 | install | yes | no | yes | yes | yes | yes | yes | no |
-| block | yes | yes | yes | no | no | no | no | no |
+| block | yes | yes | yes | no | no | no | no | yes |
 | server | yes | yes | yes | yes | yes | yes | yes | yes |
 | `{"strictKnownMarketplaces": [{"source": "github", "repo": "your-org/plugins"}]}` | no | no | no | no | no | no | no | yes |
 | `{"strictKnownMarketplaces": [{"source": "git", "url": "https://github.com/jayanez/agent-braid.git", "ref": "<another tag>"}]}` | no | yes | no | no | no | no | no | yes |
@@ -172,7 +172,7 @@ The messages, with the setting behind each one:
 - `Marketplace 'agent-braid' is blocked by enterprise policy`: `blockedMarketplaces`, for a plugin that was installed before.
 - `Plugin "agent-braid" is blocked by your organization's policy and cannot be installed`: `enabledPlugins` with `false`.
 - `Cannot add marketplace "agent-braid": its source doesn't match its extraKnownMarketplaces entry`: `extraKnownMarketplaces` with another tag.
-- `This plugin is managed by your organization. Contact your admin to disable it.`: `enabledPlugins`.
+- `This plugin is managed by your organization. Contact your admin to disable it.`: `enabledPlugins` with `true`.
 
 More about these settings:
 

@@ -214,8 +214,9 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError("Claude Code did not report a wrong value, so it does not read the managed file")
         for example in examples:
             deploy(example["file"], example["content"])
-            example["invalid"], trial.ran = trial.invalid(), []
-            example["observed"], example["commands"] = trial.observe(), trial.ran
+            example["commands"] = trial.ran = []
+            example["invalid"] = trial.invalid()
+            example["observed"] = trial.observe()
             print(example["name"], json.dumps(example["observed"]), flush=True)
     finally:
         deploy("", None)
