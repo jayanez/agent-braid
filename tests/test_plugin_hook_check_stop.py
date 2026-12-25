@@ -142,6 +142,25 @@ class ReportTests(Base):
         self.seen(root, CONFLICT)
         self.assertEqual(self.report(root), (1, {self.pair('a', 'b')}, None, 0, 1))
 
+    def test_changed_files_without_one_merge_base_are_unknown(self):
+        """`c` and HEAD merged each other's work, so the files that `c` changed are not known."""
+        root = self.agents('cross', ('a', ONE), ('b', TWO))
+        path = self.agent(root, 'c', OWN, 'main~1')
+        git('-C', root, 'branch', 'first', 'c')
+        git('-C', path, 'merge', '-q', '-m', 'x', 'main')
+        git('-C', root, 'merge', '-q', '-m', 'y', 'first')
+        self.assertEqual(self.report(root), (1, {self.pair('a', 'b')}, None, 0, 2))
+
+    def test_branches_that_share_no_history_with_head_are_unknown(self):
+        root = self.agents('apart')
+        git('-C', root, 'switch', '-q', '--orphan', 'apart')
+        self.commit(root, {'both': text()})
+        git('-C', root, 'switch', '-q', 'main')
+        self.agent(root, 'a', ONE, 'apart')
+        self.agent(root, 'b', FAR, 'apart')
+        self.seen(root, None)
+        self.assertIsNone(self.check(root))
+
     def test_a_conflict_and_a_shared_file_in_one_run(self):
         root = self.agents('ix', ('a', ONE), ('b', TWO), ('c', {'mine': text([(0, 'c')])}), ('d', {'mine': text([(25, 'd')])}))
         self.seen(root, BOTH)
@@ -158,6 +177,7 @@ class ReportTests(Base):
         self.seen(root, None)
         path = self.agent(root, 'b', TWO)
         self.seen(root, CONFLICT)
+        self.assertEqual(self.report(root), (1, {self.pair('a', 'b')}, None, 0, 0))
         git('-C', path, 'switch', '-q', '--detach')
         self.seen(root, None)
         git('-C', path, 'switch', '-q', 'b')
@@ -246,15 +266,24 @@ class TimeTests(Base):
         return [int(pid) for pid in found.split()]
 
     def timed(self, root):
-        began = time.monotonic()
-        self.assertEqual(self.hook('H1', 'none', self.input('H1', root)), '{}')
-        self.assertLess(time.monotonic() - began, 3.5)  # 2 s for the check, 0.5 s to stop, and a busy machine
+        """The limits count from the start of the handler, so the time to start a process is measured apart."""
+        seconds = []
+        for fields in ({'agent_id': 'x'}, {}):  # the end of a subagent is answered before any check
+            began = time.monotonic()
+            self.assertEqual(self.hook('H1', 'none', self.input('H1', root, **fields)), '{}')
+            seconds.append(time.monotonic() - began)
+        self.assertLess(seconds[1] - seconds[0], 3.5)  # 2 s for the check, 0.5 s to stop, 1 s for a busy machine
         self.assertEqual((self.sleepers(), list(self.temporary.iterdir())), ([], []))
         return self.lines()
 
     def test_a_conflict_is_recorded_when_the_files_take_too_long(self):
         root = self.agents('t', ('a', ONE), ('b', TWO), ('c', OWN))
         self.slow('--name-status')
+        self.assertEqual(self.timed(root), [f'H1 warn {CONFLICT}'])
+
+    def test_a_conflict_is_recorded_when_a_later_merge_takes_too_long(self):
+        root = self.agents('t', ('c', OWN), ('a', ONE), ('b', TWO))
+        self.slow(f"merge-tree*{self.tips['c']}")
         self.assertEqual(self.timed(root), [f'H1 warn {CONFLICT}'])
 
     def test_files_that_were_not_compared_are_a_timeout_and_not_a_clean_answer(self):

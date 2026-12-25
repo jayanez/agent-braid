@@ -138,11 +138,8 @@ class CommandTests(Base):
         self.assertEqual((self.merge('git merge zq-cross'), self.lines()), ('{}', []))
 
     def test_a_repository_without_a_commit(self):
-        empty = self.user / 'empty'
-        git('init', '-q', empty)
-        self.register(empty)
-        value = self.input(cwd=empty, tool_input={'command': 'git merge side'})
-        self.assertEqual((self.hook(stand_in='none', value=value), self.lines()), ('{}', []))
+        (self.zq / '.git' / 'HEAD').write_text('ref: refs/heads/zq-none\n')
+        self.assertEqual((self.merge('git merge zq-side'), self.lines()), ('{}', []))
 
 
 class BoundaryTests(Base):
