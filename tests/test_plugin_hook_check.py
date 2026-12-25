@@ -382,6 +382,7 @@ class WorkspaceTests(Base):
                 # The command of the model would obey it, so H2 has nothing to say about the registered root.
                 self.assertEqual((self.hook(**{name: other / '.git'}), self.git_log.read_text(), self.lines()), ('{}', '', []))
                 self.hook('H1', **{name: other / '.git'})
+                self.assertEqual(self.lines(), ['H1 warn no-opinion would-warn textual-conflict'])
                 log = self.git_log.read_text()
                 self.assertTrue(log)
                 self.assertNotIn(str(other), log)

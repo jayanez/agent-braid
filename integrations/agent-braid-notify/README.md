@@ -45,8 +45,8 @@ The plugin never allows, denies, changes or stops a tool call. Whether the notic
 - When the marketplace was added from a local directory. The installer does not add the plugin in that case.
 - Right after an update, while two versions of the main plugin are in the cache of the host.
 - When the group or others can write to the main plugin in the cache of the host. The host creates that cache with your
-  `umask`, and `002`, which is common on Linux, leaves it writable by the group. The installer with `--with-notices`
-  therefore runs the commands of Claude Code without write permission for the group and others. **An update that Claude
+  `umask`, and `002`, which is common on Linux, leaves it writable by the group. The installer therefore runs
+  the commands of Claude Code without write permission for the group and others. **An update that Claude
   Code makes itself uses your own `umask`, so with `002` it can silence this plugin again.** See
   [If it stays silent](#if-it-stays-silent).
 - When `AGENT_BRAID_HOME` or `XDG_DATA_HOME` makes the data directory a relative path. It would be inside the repository
@@ -57,8 +57,8 @@ The plugin never allows, denies, changes or stops a tool call. Whether the notic
 
 `plugin notices --status` counts the failures. The code `guard-error:runtime-not-found` says that this plugin did not find
 the main one. The causes are in the list above: the main plugin is missing, two versions of it are in the cache, or the
-group or others can write to it, which is the usual cause after an update with `umask 002`. Run the installer again with
-`--with-notices`: it names the cause, and for the last one it prints the command that corrects it, of this form:
+group or others can write to it, which is the usual cause after an update with `umask 002`. Run the installer again: it
+names the cause, and for the last one it prints the command that corrects it, of this form:
 
 ```sh
 chmod -R go-w '<configuration directory of Claude Code>/plugins/cache/agent-braid/agent-braid'
