@@ -163,6 +163,36 @@ def deploy(name: str, content: dict | None) -> None:
                        stdout=subprocess.DEVNULL)
 
 
+def probe(trial: Trial, examples: list[dict]) -> dict[str, list[dict]]:
+    """Commands whose results decide what else the guide can say. Recorded, not compared."""
+    commit, git = "fb6db542f547db28df41ea34e7bbe997ed09c81a", {"source": "git", "url": URL}
+    install = next(example["content"] for example in examples if example["name"] == "install")
+    name = ("plugin", "install", PLUGIN, "--scope", "user")
+    probes = {
+        "declared": (install, False, (("plugin", "marketplace", "list", "--json"), ("plugin", "list", "--json"), name,
+                                      ("plugin", "marketplace", "list", "--json"), ("plugin", "disable", PLUGIN, "--scope", "user"),
+                                      ("plugin", "list", "--json"), ("mcp", "list"))),
+        "not declared": (None, False, (name,)),
+        "enabled only": ({"enabledPlugins": {PLUGIN: True}}, False, (name,)),
+        "another tag allowed": ({"strictKnownMarketplaces": [{**git, "ref": OTHER_TAG}]}, True,
+                                (("plugin", "list", "--json"), ("mcp", "list"), ("plugin", "marketplace", "update", "agent-braid"))),
+        "commit": ({"strictKnownMarketplaces": [{**git, "ref": commit}]}, False,
+                   (("plugin", "marketplace", "add", f"{URL}#{commit}"), ("plugin", "marketplace", "list", "--json"))),
+        "wrong value": ({"allowManagedHooksOnly": "perhaps"}, False, (("doctor",),)),
+        "wrong list": ({"strictKnownMarketplaces": "perhaps"}, False, (("doctor",),)),
+        "right value": ({"allowManagedHooksOnly": True}, True, (("doctor",), ("plugin", "details", "agent-braid"))),
+    }
+    result = {}
+    for title, (content, saved, commands) in probes.items():
+        trial.ran = []
+        deploy("managed-settings.json", content)
+        trial.fresh(saved)
+        for command in commands:
+            trial.run(*command)
+        result[title] = trial.ran
+    return result
+
+
 def compare(examples: list[dict], messages: list[str]) -> list[str]:
     """Every difference between the guide and what was seen."""
     found, seen = [], set()
@@ -198,13 +228,14 @@ def main(argv: list[str] | None = None) -> int:
             deploy(example["file"], example["content"])
             example["observed"], example["commands"] = trial.observe(), trial.ran
             print(example["name"], json.dumps(example["observed"]), flush=True)
+        probes = probe(trial, examples)
     finally:
         deploy("", None)
         shutil.rmtree(trial.work, ignore_errors=True)
     differences = compare(examples, messages)
     record = {"guideSha256": hashlib.sha256(text.encode()).hexdigest(), "commit": os.environ.get("GITHUB_SHA"),
               "claudeCode": version, "system": platform.platform(), "package": TAG, "status": "differs" if differences else "agrees",
-              "differences": differences, "notObserved": NOT_OBSERVED, "examples": examples}
+              "differences": differences, "notObserved": NOT_OBSERVED, "probes": probes, "examples": examples}
     args.output.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print("\n".join(["The guide agrees with the trial."] if not differences else ["The guide differs from the trial:", *differences]))
     return bool(differences)
