@@ -1086,6 +1086,23 @@ tar -xzf agent-braid-plugin.tar.gz
 python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID ...
 ```
 
+`scripts/check_notices_release.py` is the release check of the notices companion (SPEC-094 T015). Run it on the same bytes, before
+you publish, and name the variant that the release is meant to have:
+
+| Variant | The build has | Also needed |
+|---|---|---|
+| `none` | no companion | no pilot text names `--with-notices` |
+| `inbox` | a companion that registers only the inbox events | release notes with the sentence "No notice is sent because ..." and the reason |
+| `full` | a companion that also checks for conflicts | the plan and the summary of the [seeded measurement](../../specs/094-companion-notices/measurement-protocol.md) of exactly these two plugins |
+
+```sh
+python3 scripts/check_notices_release.py agent-braid-plugin.tar.gz --variant none
+```
+
+It ends with 64 and the reason when the build has another variant, a hook outside the closed table, a `braid-gate` command, or a
+companion that does not say that it is experimental. It prints the `treeSha256`, which must be the one that was qualified. It does
+not replace the reviews and host observations that SPEC-094 asks for.
+
 Use the resulting absolute catalog path with the commands above, omitting `--ref`
 for local directories. Installed diagnostics verify file inventory and executable
 modes; that detects drift, not publisher authenticity. Verify the release/ref and
