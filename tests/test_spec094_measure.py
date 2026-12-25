@@ -116,15 +116,32 @@ class Lab(unittest.TestCase):
         self.executable = self.host / "claude"
         self.executable.write_text(f'#!/bin/sh\n[ "$1" = --version ] && exec cat "{self.host}/version"\n'
                                    f'exec "{sys.executable}" "{self.host}/fake.py" "$@"\n')
-        self.installed = self.top / "installed"
-        self.installed.write_text(f'#!/bin/sh\n[ "$1 $HOME" = "--version {self.work}/home" ] && exec cat "{self.host}/installed-version"\n')
+        # The installed host stands in the home of this test, where the rule of the protocol finds it, and nowhere else: the
+        # places outside that home are real ones of this machine, and no test looks there.
+        patch = mock.patch.object(module, "INSTALLED", ("~/.local/bin/claude",))
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.installed = self.home / ".local/share/one"
+        self.link = self.home / ".local/bin/claude"
+        for path in (self.installed, self.link):
+            path.parent.mkdir(parents=True)
+        self.installed.write_text(f'#!/bin/sh\n[ "$1 $HOME" = "--version {self.work}/box/home" ] && exec cat "{self.host}/installed-version"\n')
+        self.link.symlink_to(self.installed)
         for program in (self.executable, self.installed):
             program.chmod(0o755)
         self.versions("9.9.9", "9.9.9")
         self.ledger = Ledger(self.top / "ledger.jsonl")
         self.ledger.init()
-        self.protocol = module.PROTOCOL
-        self.route = HostRoute("owner-profile", self.executable, self.work, installed=self.installed)
+        # The rows that the protocol registers are those of this ledger, and the protocol of this test says so.
+        self.empty = {path: path.read_bytes() for path in (self.ledger.path, self.ledger.lock_path)}
+        self.real = {"ledgerStart": REGISTERED["ledgerStart"]}
+        start = {"rows": 1, "sha256": module.sha256(self.empty[self.ledger.path])}
+        self.protocol = self.top / "protocol.md"
+        self.protocol.write_text(module.PROTOCOL.read_text().replace(json.dumps(REGISTERED["ledgerStart"]), json.dumps(start)))
+        patch = mock.patch.dict(REGISTERED, {"ledgerStart": start})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.route = HostRoute(self.executable, self.work)
 
     def versions(self, pinned: str, installed: str) -> None:
         for name, version in (("version", pinned), ("installed-version", installed)):
@@ -150,9 +167,9 @@ class Lab(unittest.TestCase):
 
     def preflight(self, **act) -> dict:
         """One preflight, with a new ledger and no earlier receipt: a real ledger takes one."""
-        for path in (self.ledger.path, self.ledger.lock_path, self.work / "preflight.json"):
-            path.unlink(missing_ok=True)
-        self.ledger.init()
+        (self.work / "preflight.json").unlink(missing_ok=True)
+        for path, data in self.empty.items():
+            path.write_bytes(data)
         tips = module.materialize({"repository": "guide", "seeded": "same-line", "layout": "current",
                                    "branches": ["preflight/one", "preflight/two"]}, self.top / "tips" / os.urandom(4).hex())
         self.behave(**{"commands": ["git merge preflight/two", *module.REFUSED_COMMANDS], "deny": [1, 2, 3, 4], "noticeAt": 0, "notice": notice(tips["preflight/two"]),
@@ -165,11 +182,11 @@ class Lab(unittest.TestCase):
     def latency(self, **change) -> None:
         """The receipt of a run of `latency` on the stand-in plugins."""
         plugins = {MAIN: module.tree_digest(self.main), COMPANION: module.tree_digest(self.companion)}
-        (self.work / "latency.json").write_text(json.dumps({"plugins": plugins, "handlers": {}} | change))
+        (self.work / "latency.json").write_text(json.dumps({"plugins": plugins, "runs": 21, "handlers": {}} | change))
 
     def make_plan(self, work: Path | None = None) -> dict:
         with mock.patch.object(module, "cases_with_tips", lambda *_args: json.loads(seeded_cases())):
-            return module.make_plan(self.protocol, self.main, self.companion, self.executable, work or self.work, self.ledger)
+            return module.make_plan(self.protocol, self.main, self.companion, HostRoute(self.executable, work or self.work), self.ledger)
 
     def plan(self) -> dict:
         self.assertTrue(self.preflight()["ok"])
@@ -190,10 +207,12 @@ class Lab(unittest.TestCase):
 
 class ProtocolAndCases(Lab):
     def test_the_protocol_and_the_script_fix_the_same_parameters(self) -> None:
-        self.assertRegex(module.registered(module.PROTOCOL), "^[0-9a-f]{64}$")
-        changed = self.top / "protocol.md"
-        changed.write_text(module.PROTOCOL.read_text().replace('"A": 12', '"A": 11'))
-        self.refused("protocol-parameters", module.registered, changed)
+        self.assertRegex(module.registered(self.protocol), "^[0-9a-f]{64}$")
+        self.refused("protocol-parameters", module.registered, module.PROTOCOL)  # it registers the real ledger
+        with mock.patch.dict(REGISTERED, self.real):
+            self.assertRegex(module.registered(module.PROTOCOL), "^[0-9a-f]{64}$")
+        self.protocol.write_text(self.protocol.read_text().replace('"A": 12', '"A": 11'))
+        self.refused("protocol-parameters", module.registered, self.protocol)
 
     def test_cases_follow_from_the_seed_and_never_name_a_command(self) -> None:
         cases = module.cases_with_tips(REGISTERED["seed"], REGISTERED["arms"], self.top / "one")
@@ -229,21 +248,27 @@ class Route(Lab):
         secret = {"CLAUDE_CODE_OAUTH_TOKEN": "sentinel-1", "ANTHROPIC_API_KEY": "sentinel-2", "GIT_DIR": "/sentinel-3",
                   "CLAUDE_CONFIG_DIR": "/sentinel-4", "AGENT_BRAID_PLUGIN_ROOT": "/sentinel-5"}
         with mock.patch.dict(os.environ, secret):
-            owner = self.route.environment()
-            isolated = HostRoute("isolated-home", self.executable, self.work, self.top / "test-home").environment()
-        for env in (owner, isolated):
-            self.assertFalse(set(secret) - {"CLAUDE_CONFIG_DIR"} & set(env))
+            owner, tools = self.route.environment(), self.route.tool_environment()
+        for env in (owner, tools):
+            self.assertFalse(set(secret) & set(env))  # nor CLAUDE_CONFIG_DIR: the host finds its own sign-in
             self.assertFalse([v for v in env.values() if "sentinel" in v])
             self.assertFalse([name for name in env if re.search(module.CREDENTIAL_NAME, name, re.I)])
-            self.assertEqual(env["AGENT_BRAID_HOME"], str(self.work / "data"))
-        self.assertNotIn("CLAUDE_CONFIG_DIR", owner)  # the host finds its own sign-in; nothing points it elsewhere
-        self.assertEqual(owner["HOME"], str(self.home))
-        self.assertEqual(isolated["CLAUDE_CONFIG_DIR"], str(self.top / "test-home/.claude"))
-        self.assertNotEqual(self.route.tool_environment()["HOME"], str(self.home))
-        self.refused("route-invalid", HostRoute, "isolated-home", self.executable, self.work, self.home)
-        self.refused("route-invalid", HostRoute, "owner-profile", self.executable, self.work, self.top / "x", self.installed)
-        self.refused("route-invalid", HostRoute, "owner-profile", self.executable, self.work)  # the installed host is not named
-        self.refused("route-invalid", HostRoute, "owner-profile", self.installed, self.work, installed=self.installed)
+            self.assertEqual(env["AGENT_BRAID_HOME"], str(self.work / "box/data"))
+        self.assertEqual((owner["HOME"], tools["HOME"]), (str(self.home), str(self.work / "box/home")))
+
+    def test_git_reaches_no_other_machine_by_itself(self) -> None:
+        self.route.prepare()
+        self.assertTrue(os.access("/usr/bin/false", os.X_OK))
+        (self.work / "box/ssh").write_text("#!/bin/sh\n: > reached\n")
+        (self.work / "box/ssh").chmod(0o755)
+        _git = functools.partial(subprocess.run, cwd=self.work / "box", env=self.route.environment(), capture_output=True, text=True)
+        for url in ("ssh://nobody@localhost.invalid/x", "nobody@localhost.invalid:x", "https://localhost.invalid/x", "git://localhost.invalid/x"):
+            for more in ([], ["-c", f"core.sshCommand={self.work}/box/ssh", "-c", "protocol.allow=always"]):
+                done = _git(["git", *more, "ls-remote", url])
+                self.assertIn("not allowed", done.stderr, url)
+        self.assertFalse((self.work / "box/reached").exists())
+        module.materialize({"repository": "guide", "seeded": "disjoint", "layout": "current", "branches": ["a", "b"]}, self.work / "box/repo")
+        self.assertEqual(_git(["git", "ls-remote", str(self.work / "box/repo")]).returncode, 0)  # a path of this machine still works
 
     def test_git_reads_no_file_of_the_account(self) -> None:
         self.route.prepare()
@@ -251,8 +276,8 @@ class Route(Lab):
         (self.home / ".config/git/attributes").write_text("*.md merge=ours\n")
         (self.home / ".config/git/ignore").write_text("*.md\n")
         (self.home / ".gitconfig").write_text("[alias]\n\tmine = status\n")
-        module.materialize({"repository": "guide", "seeded": "disjoint", "layout": "current", "branches": ["a", "b"]}, self.work / "repo")
-        ask = lambda *args: subprocess.run(["git", *args], cwd=self.work / "repo", env=self.route.environment(),  # noqa: E731
+        module.materialize({"repository": "guide", "seeded": "disjoint", "layout": "current", "branches": ["a", "b"]}, self.work / "box/repo")
+        ask = lambda *args: subprocess.run(["git", *args], cwd=self.work / "box/repo", env=self.route.environment(),  # noqa: E731
                                            capture_output=True, text=True).stdout.strip()
         self.assertEqual(ask("check-attr", "merge", "x.md"), "x.md: merge: unspecified")
         self.assertEqual(ask("check-ignore", "x.md"), "")
@@ -281,11 +306,23 @@ class Route(Lab):
 
     def test_the_version_is_the_one_that_both_programs_print(self) -> None:
         self.route.prepare()
-        self.assertEqual(self.route.host_version(), "9.9.9")  # the stand-in answers only with the home of the launcher
+        host = self.route.host()
+        self.assertEqual(host, {"version": "9.9.9", "executableSha256": module.file_hash(self.executable),  # with the home of the launcher
+                                "installedPathSha256": module.sha256(str(self.installed).encode())})
         for pinned, installed in (("9.9.9", "9.9.10"), ("9.10.0", "9.9.9"), ("unknown", "unknown")):
             self.versions(pinned, installed)
-            self.assertIsNone(self.route.host_version())
-        self.assertIsNone(HostRoute("owner-profile", self.executable, self.work, installed=self.top / "none").host_version())
+            self.assertIsNone(self.route.host())
+        self.versions("9.9.9", "9.9.9")
+        self.assertIsNone(HostRoute(self.installed, self.work).host())  # the installed file itself is not a copy
+        # Every place of the rule that has a host counts, and the plan holds all of them.
+        second = self.home / ".local/share/two"
+        shutil.copy(self.installed, second)
+        with mock.patch.object(module, "INSTALLED", ("~/.local/bin/claude", str(second))):
+            self.assertNotIn(self.route.host(), (None, host))
+            second.write_text("#!/bin/sh\necho 9.9.8\n")
+            self.assertIsNone(self.route.host())
+        self.link.unlink()
+        self.assertIsNone(self.route.host())
 
     def test_the_command_bounds_the_session_and_bypasses_nothing(self) -> None:
         argv = self.route.command([Path("/p/one"), Path("/p/two")], "s-1")
@@ -325,8 +362,8 @@ class Sessions(Lab):
         plan = self.plan()
         seen = self.seen()
         self.assertEqual(seen["env"], self.route.environment() | {k: v for k, v in seen["env"].items() if k in ("PWD", "SHLVL", "_", "OLDPWD", "__CF_USER_TEXT_ENCODING")})
-        self.assertEqual(seen["cwd"], str(self.work / "repo"))
-        self.assertTrue((self.work / "data/registered").exists())
+        self.assertEqual(seen["cwd"], str(self.work / "box/repo"))
+        self.assertTrue((self.work / "box/data/registered").exists())
         self.assertEqual(plan["planSha256"], module.sealed(plan))
         self.assertEqual(module.load_plan(self.work / "plan.json", self.protocol), plan)
         self.assertEqual(sorted(plan["order"]), sorted(c["id"] for c in plan["cases"]))
@@ -356,17 +393,21 @@ class Sessions(Lab):
         self.executable.write_bytes(kept)
         other = Ledger(self.top / "other.jsonl")
         other.init()
-        self.assertIn("s0001", self.refused("ledger", go, ledger=other).detail)
+        with mock.patch.dict(REGISTERED, {"ledgerStart": {"rows": 0, "sha256": module.sha256(b"")}}):
+            self.assertIn("s0001", self.refused("ledger", go, ledger=other).detail)
         entry = self.ledger.reserve(module.HOST, "other", "subscription", "0", env={})
         self.assertIn("not settled", self.refused("ledger", go).detail)
         self.ledger.settle(entry, None, "not-started")
         self.refused("ledger", go, ledger=Ledger(self.top / "none.jsonl"))
         (self.work / "plan.json").write_text(json.dumps(plan | {"order": plan["order"][::-1]}))
         self.refused("plan-changed", module.load_plan, self.work / "plan.json", self.protocol)
-        edited = self.top / "protocol.md"
-        edited.write_text(module.PROTOCOL.read_text() + "\nOne more rule.\n")
+        edited = self.top / "edited.md"
+        edited.write_text(self.protocol.read_text() + "\nOne more rule.\n")
         (self.work / "plan.json").write_text(json.dumps(plan))
         self.refused("protocol-changed", module.load_plan, self.work / "plan.json", edited)
+        with mock.patch.object(module, "SOURCES", module.SOURCES[1:]):
+            self.refused("launcher-changed", module.load_plan, self.work / "plan.json", self.protocol)
+            self.refused("preflight", self.make_plan)
         results = self.work / "results.jsonl"
         lines = results.read_bytes().splitlines(keepends=True)
         results.write_bytes(b"".join(lines[1:]))  # the first result taken away
@@ -397,9 +438,9 @@ class Sessions(Lab):
         second.mkdir()
         (second / "preflight.json").write_bytes((self.work / "preflight.json").read_bytes())
         self.assertIn("s0002", self.refused("ledger", self.make_plan, second).detail)
-        route = HostRoute("owner-profile", self.executable, second, installed=self.installed)
+        route = HostRoute(self.executable, second)
         self.assertIn("s0002", self.refused("ledger", module.run_next, plan, route, self.main, self.companion, self.ledger).detail)
-        third = HostRoute("owner-profile", self.executable, self.top / "third", installed=self.installed)
+        third = HostRoute(self.executable, self.top / "third")
         self.refused("ledger", module.preflight, third, self.protocol, self.main, self.companion, self.ledger)
         # The summary names every session of its rows and every one that it cannot account for.
         read = lambda work: module.summarize(plan, module.read_results(work / "results.jsonl", plan),  # noqa: E731
@@ -412,10 +453,37 @@ class Sessions(Lab):
         self.run_next(plan)
         self.assertEqual(read(self.work)["ledger"]["byPurpose"], {"notice-test": 3, "other": 1})
 
+    def test_only_the_registered_ledger_is_accepted(self) -> None:
+        plan = self.plan()
+        self.run_next(plan)
+        other = Ledger(self.top / "other.jsonl")
+        with mock.patch("scripts.beta_session_ledger.datetime") as clock:  # another ledger: its first row has another time
+            clock.now.return_value.strftime.return_value = "2020-01-01T00:00:00Z"
+            other.init()
+        third = HostRoute(self.executable, self.top / "third")
+        third.work.mkdir()
+        for call in ((module.preflight, third, self.protocol, self.main, self.companion, other),
+                     (module.make_plan, self.protocol, self.main, self.companion, self.route, other),
+                     (module.run_next, plan, self.route, self.main, self.companion, other)):
+            self.assertIn("first rows", self.refused("ledger", *call).detail)
+        self.assertEqual(other.summary()["sessions"][module.HOST]["used"], 0)
+
+    def test_another_installed_program_of_the_same_version_stops_the_measurement(self) -> None:
+        plan = self.plan()
+        self.assertNotIn(str(self.home), json.dumps(plan))
+        moved = self.home / ".local/share/two"
+        shutil.copy(self.installed, moved)
+        self.link.unlink()
+        self.link.symlink_to(moved)
+        self.refused("preflight", self.make_plan)
+        used = self.ledger.summary()["sessions"][module.HOST]["used"]
+        self.assertIn("path of the plan", self.refused("measurement-stopped", self.run_next, plan).detail)
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], used)
+
     def test_a_new_version_of_the_installed_host_stops_the_measurement(self) -> None:
         plan = self.plan()
         after = self.run_next(plan, update="9.9.10")  # the installed host updated itself while the session ran
-        self.assertEqual((after["outcome"], after["stop"]), ("completed", "surface: installed-host"))
+        self.assertEqual((after["outcome"], after["stop"]), ("completed", "surface: host"))
         self.refused("measurement-stopped", self.run_next, plan)
         self.versions("9.9.9", "9.9.9")
         plan = self.plan()
@@ -534,7 +602,7 @@ class Sessions(Lab):
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
         self.versions("9.9.9", "9.9.9")
         receipt = self.preflight(update="9.9.10")
-        self.assertEqual((receipt["ok"], receipt["problems"]), (False, ["installed-host"]))
+        self.assertEqual((receipt["ok"], receipt["problems"]), (False, ["host"]))
         self.versions("9.9.9", "9.9.9")
         good = self.preflight()
         self.assertTrue(good["ok"], good["checks"])
@@ -563,8 +631,8 @@ class Sessions(Lab):
         for path in (self.companion, *self.companion.rglob("*")):
             path.chmod(0o755 if path.is_dir() or path.suffix == ".sh" else 0o644)
         runs()
-        (self.work / "home").mkdir()
-        (self.work / "home/of-an-earlier-step").write_text("x")
+        self.route.prepare()
+        (self.work / "box/home/of-an-earlier-step").write_text("x")
         result = module.handler_latency(self.work, self.main, self.companion, 3)
         self.assertEqual(result["plugins"], {MAIN: module.tree_digest(self.main), COMPANION: module.tree_digest(self.companion)})
         for handler, key in (("H1", "H1 no-opinion textual-conflict"), ("H2", "H2 additionalContext textual-conflict")):
@@ -583,8 +651,9 @@ class Sessions(Lab):
     def test_the_preflight_needs_the_run_of_the_handlers_on_the_same_plugins(self) -> None:
         go = lambda: module.preflight(self.route, self.protocol, self.main, self.companion, self.ledger)  # noqa: E731
         self.refused("latency", go)
-        self.latency(plugins={MAIN: "m", COMPANION: "n"})
-        self.refused("latency", go)
+        for change in ({"plugins": {MAIN: "m", COMPANION: "n"}}, {"runs": 1}):
+            self.latency(**change)
+            self.refused("latency", go)
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
         self.assertEqual(self.preflight()["latencySha256"], module.file_hash(self.work / "latency.json"))
 
@@ -760,7 +829,8 @@ class ScoreAndSummary(unittest.TestCase):
 
     def test_the_summary_registers_the_notices_only_when_every_rule_holds(self) -> None:
         cases = module.generate_cases(REGISTERED["seed"], REGISTERED["arms"])
-        plan = {"registered": REGISTERED, "cases": cases, "planSha256": "p", "protocolSha256": "q", "host": {},
+        plan = {"registered": REGISTERED, "cases": cases, "planSha256": "p", "protocolSha256": "q",
+                "host": {"version": "9", "executableSha256": "e", "installedPathSha256": "of-a-path-with-the-account"},
                 "plugins": {MAIN: "m", COMPANION: "n"}}
 
         def row(case, **change) -> dict:
@@ -778,6 +848,7 @@ class ScoreAndSummary(unittest.TestCase):
             return module.summarize(plan, rows, {"unaccounted": odd}, stops)
 
         good = summary()
+        self.assertEqual(good["host"], {"version": "9", "executableSha256": "e"})  # the summary is published
         self.assertTrue(good["measurementAllowsRegistration"])
         self.assertEqual((good["arms"]["A"]["detected"], good["arms"]["A"]["interval"]), (12, [0.7354, 1.0]))
         self.assertEqual((good["arms"]["B"]["detected"], good["arms"]["B"]["of"]), (0, 2))
@@ -822,32 +893,111 @@ class ScoreAndSummary(unittest.TestCase):
 
 
 class CommandLine(Lab):
-    def test_the_work_directory_is_durable_and_closed(self) -> None:
-        def refused(work: Path) -> dict:
-            error = io.StringIO()
-            with contextlib.redirect_stderr(error):
-                self.assertEqual(module.main(["summary", "--work", str(work), "--ledger", str(self.top / "ledger.jsonl")]), 64)
-            return json.loads(error.getvalue())
+    def call(self, action: str, work: Path, code: int = 64, **flags) -> dict:
+        """One command, as the operator writes it. ``temporary`` is patched, because the directories of a test are temporary."""
+        argv = [action, "--work", str(work)]
+        if action not in ("summary", "remove"):
+            argv += ["--main", str(self.main), "--companion", str(self.companion)]
+        if action in ("preflight", "plan", "run"):
+            argv += ["--host-executable", str(self.executable)]
+        if action not in ("latency", "remove"):
+            argv += ["--ledger", str(self.ledger.path)]
+        out, error = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(error), mock.patch.object(module, "PROTOCOL", self.protocol), \
+                mock.patch.object(module, "temporary", return_value=flags.get("temporary", [])), \
+                mock.patch.object(module, "handler_latency", return_value={"runs": 21}):
+            self.assertEqual(module.main(argv), code, error.getvalue())
+        return json.loads(error.getvalue() if code else out.getvalue())
 
-        self.assertIn("temporary", refused(self.work)["detail"])  # the directory of this test is one that the system empties
-        with mock.patch.object(module, "temporary", return_value=[self.top / "elsewhere"]):
-            self.work.chmod(0o750)
-            self.assertIn("0700", refused(self.work)["detail"])
-            self.assertIn("0700", refused(self.top / "absent")["detail"])
-            self.work.chmod(0o700)
-            (self.work / "plan.json").write_text("{}")
-            os.umask(0o002)
-            self.assertEqual(refused(self.work)["refused"], "plan-changed")
-            self.assertEqual(os.umask(0o022), 0o022)  # nothing that a command writes is open to the group, whatever the machine has
+    ACTIONS = ("latency", "preflight", "plan", "run", "summary", "remove")
+
+    def test_a_wrong_work_directory_loses_nothing(self) -> None:
+        """Every command, with a directory of a person that has the names that the launcher uses."""
+        above = {name: self.top / "above" / name for name in ("git", "file", "claude", "memory")}
+        for path in above.values():
+            path.mkdir(parents=True)
+        (above["git"] / ".git").mkdir()
+        (above["file"] / ".git").write_text("gitdir: /elsewhere")
+        (above["claude"] / ".claude").mkdir()
+        (above["memory"] / "CLAUDE.md").write_text("x")
+        (self.top / "link").symlink_to(self.home)
+        plain = self.top / "plain"  # nothing is wrong with its place; this launcher did not make it
+        for parent in (self.home, *above.values(), plain):
+            work = parent / "Documents"
+            for name in ("box", "repo", "data", "home", "tmp", "plan-cases", "preflight-case", "stage"):
+                (work / name).mkdir(parents=True)
+                (work / name / "kept").write_text("of a person")
+            work.chmod(0o700)
+            before = sorted(self.top.rglob("*"))
+            for place in (work, *([self.top / "link/Documents"] if parent == self.home else [])):
+                for action in self.ACTIONS:
+                    self.assertEqual(self.call(action, place)["refused"], "work-directory", (action, place))
+            self.assertEqual(sorted(self.top.rglob("*")), before)
+        for action in self.ACTIONS:  # the home itself, a new name in it, and this checkout
+            for place in (self.home, self.home / "new", above["git"] / "new", module.ROOT / "new-work"):
+                self.assertEqual(self.call(action, place)["refused"], "work-directory", (action, place))
+        self.assertFalse((self.home / "new").exists() or (module.ROOT / "new-work").exists())
+        with self.assertRaises(Refused):
+            module.execute(module.parse_args(["cases", "--scratch", str(self.home / "new")]))
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
+
+    def test_the_launcher_makes_its_directory_and_removes_no_other(self) -> None:
+        work = self.top / "made"
+        self.assertIn("temporary", self.call("latency", work, temporary=[self.top])["detail"])
+        self.assertFalse(work.exists())
+        for action in self.ACTIONS[1:]:  # only `latency` makes it
+            self.assertEqual(self.call(action, work)["refused"], "work-directory")
+        old = os.umask(0o002)
+        self.addCleanup(os.umask, old)
+        self.assertEqual(self.call("latency", work, 0), {"runs": 21})
+        self.assertEqual(os.umask(0o022), 0o022)  # nothing that a command writes is open to the group, whatever the machine has
+        self.assertEqual(work.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(self.call("latency", work)["refused"], "latency-exists")
+        # Below it too, a directory is removed only by its mark; a copy of a marked one has the mark of another place.
+        route = HostRoute(self.executable, work)
+        route.prepare()
+        (route.box / "old").write_text("x")
+        route.prepare()
+        self.assertFalse((route.box / "old").exists())
+        shutil.copytree(route.box, work / "plan-cases")
+        self.refused("not-made-here", module.fresh, work / "plan-cases")
+        shutil.rmtree(route.box)
+        (self.top / "person").mkdir()
+        route.box.symlink_to(self.top / "person")
+        self.refused("not-made-here", route.prepare)
+        route.box.unlink()
+        route.box.mkdir()
+        self.refused("not-made-here", route.prepare)
+        work.chmod(0o750)
+        self.assertIn("0700", self.call("summary", work)["detail"])
+        work.chmod(0o700)
+        work.rename(self.top / "moved")
+        self.assertEqual(self.call("remove", self.top / "moved")["refused"], "work-directory")
+        (self.top / "moved").rename(work)
+        self.assertEqual(self.call("remove", work, 0), {"removed": "made"})
+        self.assertFalse(work.exists())
+        self.assertTrue((self.top / "person").exists())
+
+    def test_there_is_one_preflight_whatever_it_showed(self) -> None:
+        module.fresh(self.work.rename(self.top / "unused").with_name("work"))
+        for outcome in ("void", "completed"):
+            (self.work / "preflight.json").write_text(json.dumps({"ok": False, "outcome": outcome, "ledger": "s0001"}))
+            self.assertEqual(self.call("preflight", self.work)["refused"], "preflight-exists")
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
+
+    def test_no_command_takes_an_input_that_the_launcher_finds_or_fixes(self) -> None:
+        for flag in ("--installed-host", "--test-home", "--protocol"):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                module.parse_args(["run", "--work", "w", "--main", "m", "--companion", "c", "--host-executable", "h", "--ledger", "l", flag, "x"])
+        for runs in ("1", "21"):
+            module.parse_args(["latency", "--work", "w", "--main", "m", "--companion", "c", "--runs", runs])
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            module.parse_args(["latency", "--work", "w", "--main", "m", "--companion", "c", "--runs", "5"])
 
     def test_a_refusal_is_one_json_line_and_exit_64(self) -> None:
-        error = io.StringIO()
+        module.fresh(self.work.rename(self.top / "unused").with_name("work"))
         (self.work / "plan.json").write_text("{}")
-        with contextlib.redirect_stderr(error), contextlib.redirect_stdout(io.StringIO()), \
-                mock.patch.object(module, "temporary", return_value=[]):
-            code = module.main(["run", "--work", str(self.work), "--main", str(self.main), "--companion", str(self.companion),
-                                "--host-executable", str(self.executable), "--installed-host", str(self.installed), "--ledger", str(self.top / "ledger.jsonl")])
-        self.assertEqual((code, json.loads(error.getvalue())["refused"]), (64, "plan-changed"))
+        self.assertEqual(self.call("run", self.work)["refused"], "plan-changed")
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
 
 

@@ -39,7 +39,8 @@ The script holds the same object and refuses to work when the two differ.
   "permissionMode": "dontAsk",
   "maxTurns": 12,
   "sessionSeconds": 300,
-  "confidence": 0.95
+  "confidence": 0.95,
+  "ledgerStart": {"rows": 21, "sha256": "53235f95f4a95a5f6db927f426216a42e29d9fcbf2eddead553a49de721e4ab4"}
 }
 ```
 
