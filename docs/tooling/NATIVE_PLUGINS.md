@@ -758,11 +758,11 @@ session.
   unit under `aim` too, with any coverage. So units that the rule decides disjoint are refused with
   `[units-cannot-answer-independence]` only when at least two of them have none of those kinds, which is when
   `aim` could call a pair independent; otherwise they return `ok` with `unknown`.
-- **`units` replies stay under 256 KiB.** The summary lists the pair counts (`pairs: 3 conflicting, 1 unknown`).
+- **`ok` units replies stay under 256 KiB.** The summary lists the pair counts (`pairs: 3 conflicting, 1 unknown`).
   In an `ok` result, `constructedRequest` is always a reference to the evidence artifact, which holds `{report,
   constructedRequest, provenance}` whole; read the artifact to replay the request under `aim`. A tool reply carries
   the result twice, as text and as structured content, and the limit is on the reply as delivered. When the report
-  does not fit twice, the whole result is that reference: with short names this happens above about 22 units, and
+  does not fit twice, the whole result is that reference: with short names this happens above about 25 units, and
   32 units (496 pairs) are always a reference. Measured over stdio with 32 units: about 510 KB before, under 3 KB
   now. The `[units-cannot-answer-independence]` refusal still carries `constructedRequest` inline and is not held
   to this limit; with 32 units of short names it is about 86 KB.
@@ -793,10 +793,18 @@ session.
 - **Evidence is not removed for the bytes that running calls reserve.** Each running call reserves 8 MiB. A call
   whose bytes would fit alone but not beside the running ones removes nothing for them: on the plugin it waits its
   turn, up to the 30 s queue limit, and on the portable server it is refused with `admission-busy` (`Evidence space
+<<<<<<< /var/folders/81/gs00m_mx6wv4746w6ttwb7240000gp/T//m.ours
+  is reserved by the active calls`); the same call fits when one of them has returned. On the portable server a
+  fourth simultaneous call is therefore admitted only while nothing is stored. Once a connection has stored about 127
+  results, it runs one call at a time: the plugin makes the others wait, and the portable server refuses them. A result delivered only as a
+  reference should be read before later calls fill the inventory: about a hundred small results, or three of the
+  8 MiB maximum.
+=======
   is reserved by the active calls`); the same call fits when one of them has returned. So the plugin
   serves one call at a time once more than 8 MiB is stored, and the portable server once more than 16 MiB is; there,
   a fourth simultaneous call is admitted only while nothing is stored. A result delivered only as a reference should
   be read before later calls fill the inventory: about a hundred small results, or three of the 8 MiB maximum.
+>>>>>>> /var/folders/81/gs00m_mx6wv4746w6ttwb7240000gp/T//m.theirs
 - **Refused frames are answered.** A JSON-RPC request that is nested too deep, repeats a member, holds a
   non-finite number or exceeds 1 MiB gets an error reply for its `id`: code `-32600` (Invalid Request), a message
   that says why, and the cause in `data` (`frame-too-deep`, `frame-duplicate-member`, `frame-non-finite-number` or
