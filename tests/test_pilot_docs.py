@@ -180,7 +180,8 @@ class PilotCommands(unittest.TestCase):
         self.assertLessEqual(found, known)
 
     def test_managed_settings_name_this_marketplace(self):
-        allow, install, block = (json.loads(body) for _, _, body in blocks("json"))
+        named = {re.search(r"<!-- managed: (\w+) -->\n$", before).group(1): json.loads(body) for _, before, body in blocks("json")}
+        allow, install, block = (named[name] for name in ("allow", "install", "block"))
         source = allow["strictKnownMarketplaces"][0]
         self.assertEqual((source["source"], list(source)), ("git", ["source", "url", "ref"]))
         self.assertIn(f"plugin_marketplace={source['url']}\n", INSTALLER)
@@ -189,6 +190,14 @@ class PilotCommands(unittest.TestCase):
         self.assertEqual(install["extraKnownMarketplaces"], {"agent-braid": {"source": source, "autoUpdate": False}})
         self.assertEqual([install["enabledPlugins"], block["enabledPlugins"]],
                          [{plugin_cli._PLUGIN: True}, {plugin_cli._PLUGIN: False}])
+        # The command that the builder writes for Claude Code, at the place where Claude Code installs the plugin.
+        builder = read(ROOT / "scripts/build_native_plugin.py")
+        self.assertIn("args = ['plugin', 'serve', '--plugin-root']\n", builder)
+        self.assertIn("'command': '${CLAUDE_PLUGIN_ROOT}/launch',", builder)
+        self.assertIn("'args': args + ['${CLAUDE_PLUGIN_ROOT}']", builder)
+        root = "${HOME}/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10"
+        self.assertEqual(named["server"], {"allowedMcpServers": [
+            {"serverCommand": [f"{root}/launch", "plugin", "serve", "--plugin-root", root]}]})
 
     def test_what_needs_the_published_build_says_so(self):
         """While the kit has the placeholder <tag>: every step on the tag, on Claude Code or on its cache, and every observed value."""

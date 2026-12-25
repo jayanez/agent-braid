@@ -31,8 +31,11 @@ What can change before that build, and where the kit speaks of it:
 | the notices companion is in the build | the two "Notices" sections, the administrator guide and the invitation: keep them if it is, delete them if not. SPEC-094 T013 also asks the guide to quote the fixed sentence about files in common and the command that prints it; today only the full answers do |
 
 `tests/test_pilot_docs.py` runs without a host. It checks that the commands, options and links exist, and that the registration preview, the example
-answers, the refusals and the usage-count lines are what the product prints. It does not check sizes, times, digests, anything of Claude Code or the
-managed settings.
+answers, the refusals and the usage-count lines are what the product prints. It does not check sizes, times, digests or anything of Claude Code.
+
+The [managed settings](ADMIN_GUIDE.md#managed-settings) of the administrator guide were tried on a disposable Linux runner with the published
+`0.1.0-alpha.9`, without a login and without a session. `scripts/try_managed_settings.py` takes the examples from the guide and fails when a result differs.
+Start it with the workflow "Try the managed settings of the pilot guide"; it refuses to run on any other machine.
 
 The guide was rendered to PDF at commit `98d74074`; later edits kept its size, and it must be rendered again for the published build. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact spacing (line height 1.3). With the wider
 spacing of a GitHub page, or at 12 pt, it takes two.
