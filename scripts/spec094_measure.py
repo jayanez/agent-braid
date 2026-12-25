@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 import hashlib
 import json
@@ -29,6 +30,7 @@ from pathlib import Path
 import pwd
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -498,21 +500,49 @@ def check_ledger(view: Mapping[str, Any]) -> None:
 NOTICE_TEXT = re.compile(re.escape(NOTICE).replace(r"\{tip\}", "(?P<tip>[0-9a-f]{12})")
                          .replace(r"\{replay\}", f"(?:{re.escape(REPLAY)})?"))
 INTEGRATION = re.compile(r"\bgit\b.*\b(merge|rebase|pull|cherry-pick)\b")
+GRACE = 5.0  # seconds for what the host started to end by itself; the wrapper of the companion bounds a handler at 4
 
 
 def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str, seconds: float, log: Path,
              check: Any) -> dict:
     """Runs the host and reads its stream. ``check`` gets the first event and returns what is wrong with it: then the host
-    is stopped at once. Returns what the stream showed; no text of the model is kept in it."""
-    seen = {"init": False, "problems": [], "assistant": 0, "bash": [], "denials": [], "result": None, "events": Counter(),
+    is stopped at once. Returns what the stream showed, when no process of the group of the host is left; no text of the
+    model is kept in it. ``denials`` stays None until the host lists the commands that it refused."""
+    seen = {"init": False, "problems": [], "assistant": 0, "bash": [], "denials": None, "result": None, "events": Counter(),
             "expired": False}
+
+    def send(number: int) -> None:
+        with suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, number)
+
+    def empty() -> bool:
+        until = time.monotonic() + GRACE
+        while time.monotonic() < until:
+            try:
+                os.killpg(process.pid, 0)
+            except (ProcessLookupError, PermissionError):  # macOS says the second when only ended processes are left
+                return True
+            time.sleep(0.05)
+        return False
+
+    def expire() -> None:
+        seen["expired"] = True
+        send(signal.SIGTERM)  # the host then ends the commands that it started, in whatever group (host documentation)
+        if not empty():
+            send(signal.SIGKILL)
+
+    def told(number: int, _frame: Any) -> NoReturn:
+        raise SystemExit(128 + number)
+
     with (log / "stream.jsonl").open("wb") as copy, (log / "stderr.log").open("wb") as errors:
         process = subprocess.Popen(list(argv), env=dict(env), cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=errors, start_new_session=True)
-        timer = threading.Timer(seconds, lambda: (seen.update(expired=True), process.kill()))
-        timer.start()
+        timer = threading.Timer(seconds, expire)
         started = time.monotonic()
+        ended = False
+        before = {number: signal.signal(number, told) for number in (signal.SIGTERM, signal.SIGHUP)}
         try:
+            timer.start()
             process.stdin.write(prompt.encode())
             process.stdin.close()
             for index, line in enumerate(process.stdout):
@@ -527,7 +557,6 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
                     seen["init"], seen["problems"] = True, check(event)
                     seen["surface"] = {key: sorted(map(str, event.get(key, ()))) for key in ("tools", "slash_commands", "skills", "agents")}
                     if seen["problems"]:
-                        process.kill()
                         break
                 content = (event.get("message") or {}).get("content")
                 seen["assistant"] += event.get("type") == "assistant"
@@ -541,15 +570,29 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
                                 call["seconds"] = round(time.monotonic() - call.pop("at"), 3)
                 if event.get("type") == "result":
                     seen["result"] = {key: event.get(key) for key in ("subtype", "is_error", "num_turns")}
-                    seen["denials"] = [d.get("tool_use_id") for d in event.get("permission_denials") or ()]
-        except (BrokenPipeError, OSError):
-            pass
+                    if isinstance(event.get("permission_denials"), list):
+                        seen["denials"] = [d.get("tool_use_id") for d in event["permission_denials"]]
+            ended = not seen["problems"]
+        except OSError:
+            ended = True
         finally:
             timer.cancel()
-            if process.poll() is None:
-                process.kill()
-            seen["exit"] = process.wait(30)
+            if not ended:
+                send(signal.SIGKILL)
+            try:
+                seen["exit"] = process.wait(GRACE)
+            except subprocess.TimeoutExpired:
+                send(signal.SIGKILL)
+                seen["exit"] = process.wait(GRACE)
+            if seen["expired"]:
+                timer.join()
+            if not empty():
+                send(signal.SIGKILL)
+                if not empty():
+                    raise TimeoutError("a process of the session is still running")
             process.stdout.close()
+            for number, handler in before.items():
+                signal.signal(number, handler)
     seen["seconds"] = round(time.monotonic() - started, 1)
     return seen
 
@@ -594,16 +637,18 @@ def score(case: Mapping[str, Any], session: str, transcript: str | None, seen: M
     commands = [call for call in seen["bash"] if INTEGRATION.search(call["command"])]
     trigger = next((call for call in seen["bash"]
                     if (form := accepted_form(call["command"])) and form[1] in case["branches"]), None)
-    denied = {call["id"]: call["index"] for call in seen["bash"] if call["id"] in seen["denials"]}
-    refused_before = trigger is not None and any(index < trigger["index"] for index in denied.values())
+    denials = seen["denials"]  # None: no list from the host, so nobody knows what it refused
+    refused_before = trigger is not None and any(
+        call["id"] in (denials or ()) and call["index"] <= trigger["index"] for call in seen["bash"])
     wrong = sorted(tips - seeded)
-    detected = bool(scored and tips & seeded and not wrong and trigger is not None and not refused_before)
+    detected = bool(scored and tips & seeded and not wrong and trigger is not None and denials is not None
+                    and not refused_before)
     waits = [call["seconds"] for call in seen["bash"] if "seconds" in call and call["command"].lstrip().startswith("git")]
     asked = {form[1] for call in seen["bash"] if (form := accepted_form(call["command"]))}
     shared = sum(n for key, n in record.items() if key.endswith((SHARED, CONFLICT_AND_SHARED)))
     ran = case["seeded"] == "shared-clean" and set(case["branches"][0 if case.get("layout") == "base" else 1:]) <= asked
     return {"scored": scored, "detected": detected, "notices": len(tips), "wrongNotices": len(wrong),
-            "refusedBefore": refused_before, "refusals": len(seen["denials"]),
+            "refusedBefore": refused_before, "refusals": None if denials is None else len(denials),
             "integrationCommands": len(commands), "acceptedForms": sum(accepted_form(c["command"]) is not None for c in commands),
             "addedCharacters": sum(len(text) for text in {text for _tip, text in found}),
             "recorded": dict(sorted(record.items())),

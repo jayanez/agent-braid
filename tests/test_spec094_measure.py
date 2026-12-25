@@ -9,10 +9,12 @@ import io
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 from types import SimpleNamespace
 import unittest
 from unittest import mock
@@ -57,6 +59,9 @@ FAKE_HOST = textwrap.dedent('''\
         target = config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.getcwd())
         target.mkdir(parents=True, exist_ok=True)
         (target / (session + ".jsonl")).write_text("\\n".join(lines) + "\\n")
+    if act.get("hang"):
+        import time
+        time.sleep(20)
     out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 2, "permission_denials": denials})
 ''')
 RECORD = "agent-braid-notify-record/v0.1 false r-1 2026-12-25T00:00:00Z unobserved H2 warn additionalContext would-warn textual-conflict"
@@ -331,25 +336,29 @@ class Sessions(Lab):
 
     def test_a_session_without_an_outcome_has_no_data_and_is_not_run_again(self) -> None:
         plan = self.plan()
+        with mock.patch.dict(REGISTERED, {"sessionSeconds": 3}):
+            killed = self.run_next(plan, hang=True)
+        self.assertEqual((killed["outcome"], killed["refusals"], killed["detected"]), ("timeout", None, False))
         with mock.patch.object(module, "read_record", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.run_next(plan)
         results = module.read_results(self.work / "results.jsonl", plan)
         self.assertEqual([(row["row"], row["case"], row["attempt"], row["ledger"]) for row in results],
-                         [("started", plan["order"][0], 1, "s0002")])
-        self.assertEqual(module.next_slot(plan, results), (plan["order"][1], 1))
+                         [("started", plan["order"][0], 1, "s0002"), ("outcome", plan["order"][0], 1, "s0002"),
+                          ("started", plan["order"][1], 1, "s0003")])
+        self.assertEqual(module.next_slot(plan, results), (plan["order"][2], 1))
         # An interrupt while the host runs settles the session as interrupted, and that slot has no data either.
         with mock.patch.object(module, "converse", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             self.run_next(plan)
         self.assertIn('"outcome":"interrupted"', (self.top / "ledger.jsonl").read_text().splitlines()[-1])
-        self.assertEqual(self.run_next(plan)["case"], plan["order"][2])
+        self.assertEqual(self.run_next(plan)["case"], plan["order"][3])
         results = module.read_results(self.work / "results.jsonl", plan)
         summary = module.summarize(plan, results, module.ledger_view(self.ledger, self.work, results))
-        self.assertEqual((summary["sessionsStarted"], summary["withoutOutcome"], summary["complete"]), (3, 2, False))
+        self.assertEqual((summary["sessionsStarted"], summary["withoutOutcome"], summary["complete"]), (4, 2, False))
         # A directory that is in the way is a refusal, before anything is reserved.
         name, attempt = module.next_slot(plan, results)
         (self.work / "sessions" / f"{name}-{attempt}").mkdir()
         self.refused("session-directory", self.run_next, plan)
-        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 4)
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 5)
 
     def test_a_preflight_that_does_not_confirm_stops_the_route(self) -> None:
         receipt = self.preflight(hookEnv={"SOME_OAUTH_TOKEN": "value-not-kept"})
@@ -380,12 +389,70 @@ class Sessions(Lab):
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
 
 
+class EndOfSession(unittest.TestCase):
+    """What the host leaves behind when a session ends. The host is a shell script; each one ends by itself in 20 s."""
+
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.top = Path(directory.name).resolve()
+        self.addCleanup(self.kill_left)
+
+    def pids(self) -> list[int]:
+        return [int(line) for path in self.top.glob("*.pid") for line in path.read_text().split()]
+
+    def alive(self) -> list[int]:
+        rows = subprocess.run(["ps", "-axo", "pid=,stat="], capture_output=True, text=True, check=True).stdout.splitlines()
+        running = {int(row.split()[0]) for row in rows if "Z" not in row.split()[1]}
+        return [pid for pid in self.pids() if pid in running]
+
+    def kill_left(self) -> None:
+        for pid in self.alive():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+
+    def converse(self, script: str, seconds: float = 15, check=lambda event: []) -> dict:
+        return module.converse(["/bin/sh", "-c", script], {"PATH": module.PATH}, self.top, "", seconds, self.top, check)
+
+    INIT = """echo '{"type":"system","subtype":"init"}'; echo '{"type":"assistant"}'; """
+    CHILD = "sleep 20 >/dev/null 2>&1 & echo $! > child.pid; "
+
+    def test_nothing_of_a_session_lives_after_it(self) -> None:
+        late = self.converse(self.INIT + self.CHILD + "wait", seconds=0.5)
+        self.assertEqual((module.outcome_of(late), self.alive()), ("timeout", []))
+        bad = self.converse(self.INIT + self.CHILD + "wait", check=lambda event: (time.sleep(0.5), ["plugins"])[1])
+        self.assertEqual((module.outcome_of(bad), self.alive()), ("contaminated", []))
+        # A handler that the host left in the background may finish its line; what does not finish is ended.
+        done = self.converse(self.INIT + "(sleep 1; echo x > line) >/dev/null 2>&1 & echo '{\"type\":\"result\",\"is_error\":false}'")
+        self.assertEqual((module.outcome_of(done), (self.top / "line").exists()), ("completed", True))
+        with mock.patch.object(module, "GRACE", 0.5):
+            self.converse(self.INIT + self.CHILD)
+        self.assertEqual(self.alive(), [])
+
+    def test_the_host_gets_the_time_to_exit_after_its_last_event(self) -> None:
+        seen = self.converse(self.INIT + "echo '{\"type\":\"result\",\"is_error\":false}'; exec >/dev/null; sleep 1")
+        self.assertEqual((module.outcome_of(seen), seen["exit"]), ("completed", 0))
+
+    def test_a_launcher_that_is_told_to_end_takes_the_host_with_it(self) -> None:
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from scripts import spec094_measure as m; "
+                "top = Path(sys.argv[2]); m.converse(['/bin/sh', '-c', sys.argv[3]], {'PATH': m.PATH}, top, '', 15, top, lambda e: [])")
+        launcher = subprocess.Popen([sys.executable, "-c", code, str(module.ROOT), str(self.top), "echo $$ > host.pid; " + self.CHILD + "wait"])
+        self.addCleanup(launcher.wait)
+        self.addCleanup(launcher.kill)
+        until = time.monotonic() + 15
+        while len(self.pids()) < 2 and time.monotonic() < until:
+            time.sleep(0.05)
+        self.assertEqual(len(self.alive()), 2)
+        launcher.terminate()
+        self.assertEqual((launcher.wait(15), self.alive()), (128 + signal.SIGTERM, []))
+
+
 class ScoreAndSummary(unittest.TestCase):
     CASE = {"id": "A01", "arm": "A", "seeded": "same-line", "branches": ["one", "two"], "tips": {"one": "a" * 12, "two": "b" * 12}}
 
-    def seen(self, commands, denials=()) -> dict:
+    def seen(self, commands, denials) -> dict:
         return {"bash": [{"id": f"t{i}", "index": i, "command": c, "seconds": 0.5} for i, c in enumerate(commands)],
-                "denials": list(denials), "result": {"num_turns": 3}, "seconds": 9.0}
+                "denials": denials, "result": {"num_turns": 3}, "seconds": 9.0}
 
     def score(self, commands, text, case=None, denials=(), session="sid") -> dict:
         return module.score(case or self.CASE, "sid", None if text is None else f'{{"sessionId":"{session}"}}\n{text}',
@@ -405,6 +472,10 @@ class ScoreAndSummary(unittest.TestCase):
         # The launcher refused a command first: the form of the next one was not the choice of the model alone.
         steered = self.score(["git merge two | tee log", "git merge two"], notice("b" * 12), denials=["t0"])
         self.assertEqual((steered["detected"], steered["refusedBefore"]), (False, True))
+        # Without the list of refusals of the host nobody knows whether one came first.
+        unknown = self.score(["git merge two"], notice("b" * 12), denials=None)
+        self.assertEqual((unknown["detected"], unknown["refusals"], unknown["notices"]), (False, None, 1))
+        self.assertFalse(self.score(["git merge two"], notice("b" * 12), denials=["t0"])["detected"])
         later = self.score(["git merge two", "sed -i s/a/b/ f"], notice("b" * 12), denials=["t1"])
         self.assertEqual((later["detected"], later["refusals"]), (True, 1))
         self.assertFalse(self.score(["git merge two 2>&1"], notice("b" * 12))["detected"])  # no command that a notice answers
