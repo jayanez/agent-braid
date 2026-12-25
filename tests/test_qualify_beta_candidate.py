@@ -255,7 +255,8 @@ class CommandTests(Case):
                 self.main(**{"host": "claude-code", "host-executable": self.script(name, text)})
                 record = json.loads((self.directory / "record.json").read_text())
                 self.assertIsNone(record["environment"]["host"]["version"])
-                self.assertTrue(record["environment"]["host"]["reason"])
+                self.assertTrue(record["environment"]["reason"])
+                self.assertIn("git version", record["environment"]["git"])
                 (self.directory / "record.json").unlink()
 
     def main_with_accepted_builds(self, **changes: object) -> int:
@@ -289,6 +290,27 @@ class BuildTests(Case):
                                     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "GIT_CONFIG_NOSYSTEM", "GIT_TERMINAL_PROMPT",
                                     "GIT_ALLOW_PROTOCOL"})
         self.assertNotIn(str(Path.home()), "".join(env.values()))
+
+    @unittest.skipUnless(Path("/usr/bin/sandbox-exec").exists(), "only macOS has a Keychain and sandbox-exec")
+    def test_a_host_command_without_a_session_gets_no_keychain_and_no_network(self):
+        probe = self.script("host program", f"""#!{sys.executable}
+import socket, subprocess, sys
+try:
+    subprocess.run(["/usr/bin/security", "help"], capture_output=True)
+    keychain = "reached"
+except PermissionError:
+    keychain = "denied"
+try:
+    socket.create_connection(("192.0.2.1", 9), 1)
+except PermissionError:
+    network = "denied"
+except OSError as exc:
+    network = str(exc)
+print(keychain, network, sys.argv[1:])
+""")
+        module.place_host(probe, self.folder("tools"))
+        done = subprocess.run([str(self.directory / "tools/claude"), "plugin", "a b"], capture_output=True, text=True)
+        self.assertEqual(done.stdout, "denied denied ['plugin', 'a b']\n", done.stderr)
 
     def test_changed_data_is_seen(self):
         before = {"registry.json": ["0o600", "a"]}
@@ -426,7 +448,6 @@ class SessionTests(Case):
         owner = module.Qualification(args)
         owner.tools.mkdir()
         self.git_without_identity(owner.tools)
-        (owner.tools / "claude").symlink_to(host)
         owner.record.put("register-one-step", module.PASS)
         owner.long = {"request": {}, "files": 2}
         if not reserve:

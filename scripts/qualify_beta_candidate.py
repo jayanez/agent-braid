@@ -18,6 +18,8 @@ the source archive inside the build, and the MCP calls are JSON-RPC lines over t
 Isolation. Every command gets an environment made here: a new HOME, configuration and temporary directory below ``--work``,
 no variable of the caller, no system Git configuration, and Git limited to local files. The marketplace address of the
 installer is answered by a local repository with the two builds. Nothing is read from or written to the profile of the user.
+Claude Code asks for the Keychain also in a new HOME and for a command that needs no session, so on macOS every such command runs
+under ``sandbox-exec`` without the Keychain and without the network. The sessions below run without that shield.
 
 Results. Every check of ``CHECKS`` is in the record as ``pass``, ``fail`` or ``not-run``; the last two have a reason. A
 check whose prerequisite did not pass is ``not-run``. Exit status: 0 when every check passed, 1 when one failed, 3 when none
@@ -54,6 +56,7 @@ from pathlib import Path
 import platform
 import queue
 import re
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -86,6 +89,14 @@ RESULT = re.compile(r".*/results/[0-9a-f]{32}/[^/]+")  # one analysis or run of 
 LONG_SECONDS = 10
 CLIENT_LIMIT_SECONDS = 60
 PASS, FAIL, NOT_RUN = "pass", "fail", "not-run"
+SHIELD = """(version 1)
+(allow default)
+(deny process-exec (literal "/usr/bin/security"))
+(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd.xpc"))
+(deny file-read* file-write* (regex #"/Library/Keychains/"))
+(deny network-outbound (remote ip "*:*"))
+(allow network-outbound (remote ip "localhost:*"))
+"""
 NO_RECOVERY = ("No recovery of a real run was tried after the deletion of the version directory, nor an execution: both need the "
                "grant of an operator, and this script issues none.")
 EXIT = {"passed": 0, "failed": 1, "incomplete": 3}
@@ -251,6 +262,19 @@ def base_environment(home: Path, temporary: Path, tools: Path) -> dict[str, str]
             "CLAUDE_CONFIG_DIR": str(home / ".claude"), "DISABLE_AUTOUPDATER": "1",
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file"}
+
+
+def place_host(executable: Path, tools: Path) -> None:
+    """The host command that every check without a session uses."""
+    command = tools / "claude"
+    if sys.platform != "darwin":
+        command.symlink_to(executable)
+        return
+    profile = tools / "host.sb"
+    profile.write_text(SHIELD, encoding="utf-8")
+    command.write_text(f'#!/bin/sh\nexec /usr/bin/sandbox-exec -f {shlex.quote(str(profile))} {shlex.quote(str(executable))} "$@"\n',
+                       encoding="utf-8")
+    command.chmod(0o755)
 
 
 class Market:
@@ -614,7 +638,7 @@ class Qualification:
         self.tools.mkdir()
         (self.tools / "git").symlink_to(shutil.which("git"))
         if self.hosted:
-            (self.tools / "claude").symlink_to(args.host_executable)
+            place_host(args.host_executable, self.tools)
         record.run("build-digest", lambda: check_build(args.build, args.build_sha256, args.version, args.platform, candidate=True))
         record.run("build-identical", self.build_identical, after=("build-digest",))
         record.run("baseline-digest", lambda: check_build(args.baseline, args.baseline_sha256, args.baseline_version,
@@ -1147,7 +1171,7 @@ class Sessions:
         return calls
 
     def converse(self, profile: Profile, env: dict[str, str], package: Path, turns: list[str], between) -> tuple[list[dict], str]:
-        argv = [str(self.owner.tools / "claude"), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
+        argv = [str(self.args.host_executable), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
                 "--verbose", "--plugin-dir", str(package), "--tools", "", "--permission-mode", "dontAsk",
                 "--allowedTools", f"{self.PREFIX}analyze-work,{self.PREFIX}plugin-status", "--no-session-persistence",
                 *(["--model", self.args.session_model] if self.args.session_model else [])]
@@ -1295,20 +1319,24 @@ def validate(args: argparse.Namespace) -> None:
 
 
 def environment(args: argparse.Namespace) -> dict:
-    found = {"system": platform.system(), "release": platform.release(), "machine": platform.machine(),
-             "python": platform.python_version(),
-             "git": subprocess.run(["git", "--version"], capture_output=True, text=True).stdout.strip(), "host": None}
-    if args.host_executable:
-        found["host"] = {"id": args.host, "version": None, "sha256": file_hash(args.host_executable)}
-        home = args.work / "version-home"
-        home.mkdir()
-        try:  # the checks are done: their record is written in any case
-            done = subprocess.run([str(args.host_executable), "--version"], capture_output=True, text=True, timeout=60, check=True,
-                                  env=base_environment(home, home, home))
-            found["host"]["version"] = done.stdout.strip()
+    """What ran. The checks are done, so an error here is written down and stops nothing."""
+    home, tools, problems = args.work / "version-home", args.work / "tools", {}
+    home.mkdir()
+
+    def version(name: str) -> str | None:
+        try:
+            return subprocess.run([str(tools / name), "--version"], env=base_environment(home, home, tools), capture_output=True,
+                                  text=True, timeout=60, check=True).stdout.strip()
         except (OSError, subprocess.SubprocessError) as exc:
-            found["host"]["reason"] = f"the host did not give its version: {type(exc).__name__}"
-    return found
+            problems["reason"] = f"no version: {type(exc).__name__}"
+            return None
+
+    found = {"system": platform.system(), "release": platform.release(), "machine": platform.machine(),
+             "python": platform.python_version(), "git": version("git"), "host": None}
+    if args.host_executable:
+        found["host"] = {"id": args.host, "version": version("claude"), "sha256": file_hash(args.host_executable),
+                         "shield": "sandbox-exec: no Keychain, no network" if sys.platform == "darwin" else "a new HOME only"}
+    return {**found, **problems}
 
 
 def build_origin(run: int | None, same_digest: bool) -> dict:
