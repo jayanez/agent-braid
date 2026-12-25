@@ -214,6 +214,42 @@ class UnitsResultSizeTests(ServiceTestCase):
         self.assertGreater(reply, INLINE_RESULT_BYTES * 3 // 4)
         self.assertLess(max(sizes), 32)
 
+    def test_at_the_limit_the_reply_is_still_under_it(self):
+        """Two units that share one long path: each character more adds a few bytes to the reply."""
+        def reply(length):
+            envelope = self.pair(("write", "d/" + "p" * length), ("write", "d/" + "p" * length))
+            self.assertEqual(envelope["status"], "ok", envelope["summary"])
+            return "report" in envelope["result"], len(delivered(envelope, "i" * 128))
+
+        low, high = 1_000, 60_000
+        self.assertEqual((reply(low)[0], reply(high)[0]), (True, False))
+        while high - low > 1:  # the longest path whose report is still inline
+            middle = (low + high) // 2
+            low, high = (middle, high) if reply(middle)[0] else (low, middle)
+        sizes = [reply(length) for length in range(low - 150, low + 3)]
+        self.assertEqual([inline for inline, _ in sizes], [True] * 151 + [False] * 2)
+        largest = max(size for inline, size in sizes if inline)
+        self.assertLess(largest, INLINE_RESULT_BYTES)
+        self.assertGreater(largest, INLINE_RESULT_BYTES - 2 * tooling_mcp.REPLY_MARGIN_BYTES)  # and not far under it
+        self.assertLess(max(size for inline, size in sizes if not inline), 8 * 1024)
+
+    def test_the_shadow_recorder_still_gets_the_constructed_request(self):
+        """The result carries a reference in its place, so the request reaches the recorder from the call."""
+        from agent_braid import system_one_shadow
+        service = ToolingService(ToolingConfig(self.source, self.results, system_one="shadow"))
+        with mock.patch.object(system_one_shadow, "submit") as submit:
+            envelope = self.pair(("write", "src"), ("write", "src/a.py"), service)
+            refused = self.pair(("write", "a.py"), ("write", "b.py"), service)
+            self.call("aim", SAMPLE, service)
+        self.assertEqual((envelope["status"], refused["status"]), ("ok", "refused"))
+        (units_call, aim_call) = submit.call_args_list  # the refusal records nothing
+        name, kind, source, request, _root = units_call.args
+        self.assertEqual((name, kind), ("analyze-work", "units"))
+        self.assertEqual(source, envelope["result"]["report"])
+        self.assertEqual(request, self.whole(envelope, service)["constructedRequest"])
+        self.assertEqual((aim_call.args[1], aim_call.args[3]), ("aim", SAMPLE))
+        self.assertEqual(vars(service.call).get("constructed"), None)
+
     def test_the_summary_and_the_result_of_the_other_kinds_are_unchanged(self):
         envelope = self.call("aim", SAMPLE)
         self.assertEqual(envelope["summary"], "analyze-work completed with a valid core result")
@@ -411,6 +447,8 @@ class EvictionTests(ServiceTestCase):
                 self.seed(f"ev-verify-a-{index}", "verify", run_id="run-a")
                 self.seed(f"ev-status-b-{index}", "status", run_id="run-b")
                 self.assertEqual(self.call("aim", SAMPLE)["status"], "ok", index)
+            for _ in range(12):  # later results push out everything that may go
+                self.assertEqual(self.call("aim", SAMPLE)["status"], "ok")
         held = set(self.service.artifacts)
         self.assertLessEqual({"ev-prepared", "ev-status-a-29", "ev-verify-a-29", "ev-status-b-29"}, held)
         self.assertLessEqual(len(held), 6)
