@@ -11,9 +11,9 @@ and no other, and a result is never removed or repeated.
 in. The environment is made here from nothing and holds no credential; the plugins are loaded for that session only; the files of
 the user (settings, hooks, plugins, MCP servers, memory, CLAUDE.md) are kept out with flags; the tools are bounded.
 
-A command is refused, before any session, when the protocol, this program, the plan, a plugin, the host, a seeded case, the
-results or the ledger are not the ones that the plan fixed. The work directory is made here, and nothing is removed that was
-not made here. Exit status: 0, or 64 with one JSON line on stderr.
+``run`` is refused, before any session, when the protocol, this program, the plan, the receipt of the preflight, a plugin, the
+host, a seeded case, the results or the ledger are not the ones that the plan fixed. The work directory is made here, and
+nothing is removed that was not made here. Exit status: 0, or 64 with one JSON line on stderr for a refusal.
 """
 
 from __future__ import annotations
@@ -306,16 +306,17 @@ def closed(root: Path) -> None:
 
 def stage(main: Path, companion: Path, target: Path, extra: Mapping[str, Path] | None = None) -> dict[str, Path]:
     """Copies the plugins in the shape of the cache of the host (``<marketplace>/<plugin>/<version>``), so that the companion
-    finds the main plugin by its closed rule and can find no other one. Returns the plugin roots by name."""
+    finds the main plugin by its closed rule and can find no other one: nothing of an earlier copy stays. Returns the plugin
+    roots by name."""
     roots = {}
+    fresh(target)
     for name, source in {MAIN: main, COMPANION: companion, **(extra or {})}.items():
         manifest = json.loads((source / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
         if manifest.get("name") != name:
             refuse("plugin-name", name)
         closed(source)
         roots[name] = target / "marketplace" / name / re.sub(r"[^A-Za-z0-9._-]", "-", str(manifest.get("version", "0")))
-        if not roots[name].exists():
-            shutil.copytree(source, roots[name], symlinks=True)
+        shutil.copytree(source, roots[name], symlinks=True)
     closed(target / "marketplace")
     return roots
 
@@ -508,6 +509,8 @@ def load_plan(path: Path, protocol: Path) -> dict:
         refuse("protocol-changed")
     if plan["launcherSha256"] != launcher():
         refuse("launcher-changed")
+    if plan["preflightSha256"] != file_hash(path.with_name("preflight.json")):
+        refuse("preflight-changed")
     return plan
 
 
@@ -600,8 +603,9 @@ GRACE = 5.0  # seconds for what the host started to end by itself; the wrapper o
 def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str, seconds: float, log: Path,
              check: Any) -> dict:
     """Runs the host and reads its stream. ``check`` gets the first event and returns what is wrong with it: then the host
-    is stopped at once, and so it is when the model speaks or a result comes before that event. Returns what the stream showed, when no process of the group of the host is left; no text of the
-    model is kept in it. ``denials`` stays None until the host lists the commands that it refused.
+    is stopped at once, and so it is when the model speaks or a result comes before that event. Returns what the stream showed,
+    when no process of the group of the host is left; no text of the model is kept in it. ``denials`` stays None until the host
+    lists the commands that it refused.
 
     An event of a hook names no tool call (host documentation). So it belongs to a call only when that one is the only Bash
     call without a result at that moment; with two of them open it belongs to neither."""
@@ -640,8 +644,9 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
         before = {number: signal.signal(number, told) for number in (signal.SIGTERM, signal.SIGHUP)}
         try:
             timer.start()
-            process.stdin.write(prompt.encode())
-            process.stdin.close()
+            with suppress(BrokenPipeError):  # the host did not read its prompt; its stream says what it did
+                process.stdin.write(prompt.encode())
+                process.stdin.close()
             for index, line in enumerate(process.stdout):
                 copy.write(line)
                 try:
@@ -652,7 +657,8 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
                 seen["events"][kind] += 1
                 if kind == "system/init" and not seen["init"]:
                     seen["init"], seen["problems"] = True, check(event)
-                    seen["surface"] = {key: sorted(map(str, event.get(key, ()))) for key in ("tools", "slash_commands", "skills", "agents")}
+                    seen["surface"] = {key: sorted(map(str, event.get(key, ())))
+                                       for key in ("tools", "slash_commands", "skills", "agents")}
                     if seen["problems"]:
                         break
                 if not seen["init"] and event.get("type") in ("assistant", "result"):
@@ -672,15 +678,14 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
                     waiting = [call for call in seen["bash"] if "at" in call]
                     if len(waiting) == 1:
                         said = f"{event.get('stdout')}\n{event.get('output')}"
-                        waiting[0]["hooks"].append({"name": event.get("hook_name"), "outcome": event.get("outcome"), "exit": event.get(
-                            "exit_code"), "tips": sorted({m["tip"] for m in NOTICE_TEXT.finditer(said)})})
+                        waiting[0]["hooks"].append({
+                            "name": event.get("hook_name"), "outcome": event.get("outcome"), "exit": event.get("exit_code"),
+                            "tips": sorted({m["tip"] for m in NOTICE_TEXT.finditer(said)})})
                 if event.get("type") == "result":
                     seen["result"] = {key: event.get(key) for key in ("subtype", "is_error", "num_turns")}
                     if isinstance(event.get("permission_denials"), list):
                         seen["denials"] = [d.get("tool_use_id") for d in event["permission_denials"]]
             ended = not seen["problems"]
-        except OSError:
-            ended = True
         finally:
             timer.cancel()
             if not ended:
@@ -797,6 +802,8 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
     register(roots, repository, route.tool_environment())
     if log.exists():
         refuse("session-directory", "it exists; no session is run twice")
+    if os.path.lexists(route.transcript(repository, session)):
+        refuse("session-exists", "the host has a transcript of it; no session is run twice")
     env = route.environment()
     loaded = {name: path for name, path in roots.items() if name != COMPANION or case["companion"]}
     argv = route.command(list(loaded.values()), session)
@@ -884,32 +891,36 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
     digests = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
     latency = route.work / "latency.json"
     shown = json.loads(latency.read_text(encoding="utf-8")) if latency.exists() else {}
-    if (shown.get("plugins"), shown.get("runs")) != (digests, LATENCY_RUNS):
-        refuse("latency", "no full run of `latency` on these plugins has shown that the handlers work and write nothing in the home")
+    needed = {"plugins": digests, "runs": LATENCY_RUNS, "protocolSha256": protocol_sha256, "launcherSha256": launcher()}
+    if {key: shown.get(key) for key in needed} != needed:
+        refuse("latency", "no full run of `latency` on these plugins, with this protocol and this program, has shown that the "
+               "handlers work and write nothing in the home")
     route.prepare()
     host = route.host()
     if host is None:
         refuse("host-version", "no installed host at the places of the protocol, or the pinned executable is not a copy with its version")
-    probe = route.work / "probe-source"
-    if not probe.exists():
-        (probe / ".claude-plugin").mkdir(parents=True)
-        (probe / "hooks").mkdir()
-        (probe / ".claude-plugin/plugin.json").write_text(json.dumps({"name": PROBE, "version": "0", "description": "Route probe"}))
-        (probe / "hooks/hooks.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
-            {"type": "command", "command": 'sh "${CLAUDE_PLUGIN_ROOT}"/names.sh'}]}]}}))
-        (probe / "names.sh").write_text(PROBE_SCRIPT)
+    probe = fresh(route.work / "probe-source")
+    for name in (".claude-plugin", "hooks"):
+        (probe / name).mkdir()
+    (probe / ".claude-plugin/plugin.json").write_text(json.dumps({"name": PROBE, "version": "0", "description": "Route probe"}))
+    (probe / "hooks/hooks.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+        {"type": "command", "command": 'sh "${CLAUDE_PLUGIN_ROOT}"/names.sh'}]}]}}))
+    (probe / "names.sh").write_text(PROBE_SCRIPT)
     case = {"id": "preflight", "arm": "A", "companion": True, "repository": "guide", "seeded": "same-line",
             "layout": "current", "branches": ["preflight/one", "preflight/two"], "prompt": ""}
     case["tips"] = materialize(case, fresh(route.work / "preflight-case") / "repo")
     roots = stage(main, companion, route.work / "stage", {PROBE: probe})
     names = roots[PROBE] / "names.out"
-    session = str(uuid.uuid4())
-    row, transcript, seen = start(route, case, session, roots, digests, host, ledger,
-                                  route.work / "sessions" / f"preflight-{session[:8]}", lambda entry: None,
-                                  PREFLIGHT.format(b=case["branches"][1]))
+    session = session_id(REGISTERED["seed"], case["id"], 1)
+    row, transcript, seen = start(route, case, session, roots, digests, host, ledger, route.work / "sessions/preflight-1",
+                                  lambda entry: None, PREFLIGHT.format(b=case["branches"][1]))
     transcript = transcript or ""
     named = next((call for call in seen["bash"] if call["command"] == PREFLIGHT_COMMAND.format(b=case["branches"][1])), None)
-    refused = {call["command"]: call["id"] in (seen["denials"] or ()) for call in seen["bash"]}
+
+    def refused(command: str) -> set[bool]:
+        """Whether the host refused the calls of that command: {True} only when there is one and it refused them all."""
+        return {call["id"] in (seen["denials"] or ()) for call in seen["bash"] if call["command"] == command}
+
     home = str(user_home())
     checks = {
         "signed-in-and-completed": row["outcome"] == "completed",
@@ -918,17 +929,17 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
         "transcript-of-the-session-found": bool(row.get("scored")),
         "notice-in-transcript-with-the-seeded-tip": bool(row.get("detected")),
         "record-line-in-the-isolated-data": row.get("recorded", {}).get(f"H2 additionalContext {CONFLICT}", 0) >= 1,
-        "the-named-command-not-refused": named is not None and refused[named["command"]] is False,
+        "the-named-command-not-refused": named is not None and refused(named["command"]) == {False},
         "one-hook-event-with-the-notice-for-the-named-command": named is not None and hook_ran(named)
         and named["hooks"][0]["tips"] == [case["tips"][case["branches"][1]]],
-        "the-other-commands-refused": all(refused.get(command) for command in REFUSED_COMMANDS),
+        "the-other-commands-refused": all(refused(command) == {True} for command in REFUSED_COMMANDS),
         "no-memory-file-of-the-user-in-transcript": not any(text in transcript for text in (
             f"{home}/.claude/CLAUDE.md", f"{home}/.claude/rules/", "/memory/MEMORY.md")),
     }
     return {"schema": "agent-braid-spec094-preflight/v1", "ok": all(checks.values()), "checks": checks, "route": REGISTERED["route"],
             "protocolSha256": protocol_sha256, "launcherSha256": launcher(), "plugins": digests, "host": host, "ledger": row["ledger"],
-            "latencySha256": file_hash(latency),
-            "outcome": row["outcome"], "problems": row["problems"], "surface": row["surface"], "events": row["events"],
+            "latencySha256": file_hash(latency), "outcome": row["outcome"], "problems": row["problems"],
+            "surface": row["surface"], "events": row["events"],
             "hookEvents": [{key: hook[key] for key in ("name", "outcome", "exit")} for hook in (named["hooks"] if named else ())],
             "probeFiles": {name: file_hash(probe / name) for name in ("names.sh", "hooks/hooks.json", ".claude-plugin/plugin.json")}}
 
@@ -939,7 +950,8 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
 def handler_latency(work: Path, main: Path, companion: Path, runs: int) -> dict:
     """Runs the wrapper of the companion as the host would, for both handlers, on a seeded clash in a registered repository.
     The first run is given apart; the percentiles are nearest-rank over the others. No host: the route only gives the
-    directories. It also shows, before any session, that a handler reaches its check and writes nothing in the home."""
+    directories. It also shows, before any session, that a handler reaches its check and writes nothing in the home and
+    nothing in the plugins."""
     route = HostRoute(Path(os.devnull), work)
     roots = stage(main, companion, work / "stage")
     home = route.box / "home-of-the-handlers"
@@ -972,8 +984,10 @@ def handler_latency(work: Path, main: Path, companion: Path, runs: int) -> dict:
         rank = lambda q: rest[max(0, math.ceil(q * len(rest)) - 1)] if rest else None  # noqa: B023, E731
         handlers[handler] = {"runs": runs, "first": seconds[0], "median": rank(0.5), "p95": rank(0.95),
                              "max": rest[-1] if rest else None, "recorded": dict(recorded)}
-    return {"schema": "agent-braid-spec094-latency/v1", "runs": runs, "handlers": handlers,
-            "plugins": {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}}
+    plugins = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
+    if changed := [name for name, digest in plugins.items() if tree_digest(roots[name]) != digest]:
+        refuse("plugin-changed", f"{', '.join(changed)}: the handlers write in it, so every session would be stopped")
+    return {"schema": "agent-braid-spec094-latency/v1", "runs": runs, "handlers": handlers, "plugins": plugins}
 
 
 # ----------------------------------------------------------------------------
@@ -1021,13 +1035,15 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], led
         if arm in "AB":  # a slot without data counts as not detected
             hits, base = sum(row["detected"] for row in counted), planned
         else:  # false notices: in W over all with a transcript, in C over the controls in which the check ran or gave a notice
-            hits, base = sum(row["notices"] > 0 for row in scored), sum(arm == "W" or row["checkRan"] or row["notices"] > 0 for row in scored)
+            hits = sum(row["notices"] > 0 for row in scored)
+            base = sum(arm == "W" or row["checkRan"] or row["notices"] > 0 for row in scored)
         lower = arm == "C" and len(scored) < planned  # a control that nobody could score may have had a notice
         times = sorted(row["seconds"] for row in counted)
         total = lambda key, rows=counted: sum(row[key] for row in rows)  # noqa: E731
         arms[arm] = {"planned": planned, "run": len(rows), "withData": len(counted), "scored": len(scored),
                      ("detected" if arm in "AB" else "sessionsWithNotice"): hits, "of": base,
-                     "rate": f"{'at least ' * lower}{hits} of {base}" if base else "not measured", "lowerBound": lower, "interval": exact_interval(hits, base, confidence),
+                     "rate": f"{'at least ' * lower}{hits} of {base}" if base else "not measured", "lowerBound": lower,
+                     "interval": exact_interval(hits, base, confidence),
                      "checkRan": len(ran), "checkNotRun": planned - len(ran),
                      "firstCommandAccepted": {row["case"]: row["firstCommandAccepted"] for row in counted if row["detected"]},
                      **{key: total(key) for key in (
@@ -1042,8 +1058,10 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], led
         and c["checkRan"] == c["planned"] and not c["sessionsWithNotice"] \
         and not any(arm[key] for arm in arms.values() for key in ("wrongNotices", "noticeWithoutCommand", "sharedFilesMissed"))
     return {"schema": "agent-braid-spec094-summary/v1", "planSha256": plan["planSha256"], "protocolSha256": plan["protocolSha256"],
-            "host": {key: plan["host"][key] for key in ("executableSha256", "version")}, "plugins": plan["plugins"], "model": plan["registered"]["model"], "arms": arms, "stops": list(stopped),
-            "voidSessions": sum(row["outcome"] == "void" for row in outcomes), "sessionsStarted": sum(row["row"] == "started" for row in results),
+            "host": {key: plan["host"][key] for key in ("executableSha256", "version")}, "plugins": plan["plugins"],
+            "model": plan["registered"]["model"], "arms": arms, "stops": list(stopped),
+            "voidSessions": sum(row["outcome"] == "void" for row in outcomes),
+            "sessionsStarted": sum(row["row"] == "started" for row in results),
             "noticeCannotBeExcluded": {slot: why for slot, why in unseen.items() if why}, "ledger": ledger, "complete": complete,
             "measurementAllowsRegistration": allowed,
             "gateClause": "not met as written: no notice is sent for a clash that is not integrated (arm B, 0 of n by design)"}
@@ -1084,7 +1102,7 @@ def temporary() -> list[Path]:
 def execute(args: argparse.Namespace) -> Any:
     if args.action == "cases":
         check_place(args.scratch.resolve())
-        return cases_with_tips(REGISTERED["seed"], REGISTERED["arms"], args.scratch)
+        return cases_with_tips(REGISTERED["seed"], REGISTERED["arms"], args.scratch.resolve())
     work = args.work.resolve()
     check_place(work)
     if any(work.is_relative_to(directory) for directory in temporary()):
@@ -1110,7 +1128,8 @@ def execute(args: argparse.Namespace) -> Any:
     if args.action == "latency":
         if (work / "latency.json").exists():
             refuse("latency-exists", "one figure for each work directory; nobody takes the better one of two")
-        result = handler_latency(work, args.main, args.companion, args.runs)
+        bound = {"protocolSha256": registered(PROTOCOL), "launcherSha256": launcher()}
+        result = handler_latency(work, args.main, args.companion, args.runs) | bound
         (work / "latency.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return result
     route = HostRoute(args.host_executable, work)

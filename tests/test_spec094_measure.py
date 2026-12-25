@@ -166,8 +166,10 @@ class Lab(unittest.TestCase):
         return caught.exception
 
     def preflight(self, **act) -> dict:
-        """One preflight, with a new ledger and no earlier receipt: a real ledger takes one."""
+        """One preflight, as if none had run before: no receipt, a new ledger and no transcript."""
         (self.work / "preflight.json").unlink(missing_ok=True)
+        for path in (self.home / ".claude", self.work / "sessions"):
+            shutil.rmtree(path, ignore_errors=True)
         for path, data in self.empty.items():
             path.write_bytes(data)
         tips = module.materialize({"repository": "guide", "seeded": "same-line", "layout": "current",
@@ -182,7 +184,8 @@ class Lab(unittest.TestCase):
     def latency(self, **change) -> None:
         """The receipt of a run of `latency` on the stand-in plugins."""
         plugins = {MAIN: module.tree_digest(self.main), COMPANION: module.tree_digest(self.companion)}
-        (self.work / "latency.json").write_text(json.dumps({"plugins": plugins, "runs": 21, "handlers": {}} | change))
+        bound = {"protocolSha256": module.registered(self.protocol), "launcherSha256": module.launcher()}
+        (self.work / "latency.json").write_text(json.dumps({"plugins": plugins, "runs": 21, "handlers": {}, **bound} | change))
 
     def make_plan(self, work: Path | None = None) -> dict:
         with mock.patch.object(module, "cases_with_tips", lambda *_args: json.loads(seeded_cases())):
@@ -382,11 +385,16 @@ class Sessions(Lab):
 
         # Every later session is refused when something is not what the plan fixed.
         go = lambda **kw: module.run_next(kw.get("plan", plan), self.route, self.main, self.companion, kw.get("ledger", self.ledger))
-        staged = self.work / "stage/marketplace" / MAIN / "1.2.3/launch"
-        kept = staged.read_bytes()
-        staged.write_bytes(kept + b"# changed\n")
+        launch = self.main / "launch"
+        kept = launch.read_bytes()
+        launch.write_bytes(kept + b"# changed\n")
         self.refused("plugin-changed", go)
-        staged.write_bytes(kept)
+        launch.write_bytes(kept)
+        manifest = self.main / ".claude-plugin/plugin.json"
+        kept = manifest.read_bytes()
+        manifest.write_text(json.dumps({"name": MAIN, "version": "1.2.4"}))
+        self.refused("plugin-changed", go)
+        manifest.write_bytes(kept)
         kept = self.executable.read_bytes()
         self.executable.write_bytes(kept + b"# updated\n")
         self.refused("host-changed", go)
@@ -405,6 +413,11 @@ class Sessions(Lab):
         edited.write_text(self.protocol.read_text() + "\nOne more rule.\n")
         (self.work / "plan.json").write_text(json.dumps(plan))
         self.refused("protocol-changed", module.load_plan, self.work / "plan.json", edited)
+        receipt = self.work / "preflight.json"
+        kept = receipt.read_bytes()
+        receipt.write_bytes(kept + b" ")
+        self.refused("preflight-changed", module.load_plan, self.work / "plan.json", self.protocol)
+        receipt.write_bytes(kept)
         with mock.patch.object(module, "SOURCES", module.SOURCES[1:]):
             self.refused("launcher-changed", module.load_plan, self.work / "plan.json", self.protocol)
             self.refused("preflight", self.make_plan)
@@ -535,6 +548,27 @@ class Sessions(Lab):
         self.assertEqual((blind["outcome"], blind["stop"]), ("contaminated", "surface: no-first-event"))
         self.refused("measurement-stopped", self.run_next, plan)
 
+    def test_a_plugin_that_changes_during_a_session_stops(self) -> None:
+        plan = self.plan()
+        row = self.run_next(plan, commands=["echo '# more' >> ../../stage/marketplace/agent-braid/1.2.3/launch"])
+        self.assertEqual((row["outcome"], row["stop"]), ("completed", f"surface: {MAIN}"))
+        self.refused("measurement-stopped", self.run_next, plan)
+
+    def test_no_session_is_run_twice_even_when_its_results_are_gone(self) -> None:
+        plan = self.plan()
+        self.assertEqual(self.seen()["argv"][self.seen()["argv"].index("--session-id") + 1],
+                         module.session_id(REGISTERED["seed"], "preflight", 1))
+        self.run_next(plan)
+        # Everything of the launcher is put back to the time before the session; the transcript of the host is still there.
+        (self.work / "results.jsonl").unlink()
+        shutil.rmtree(self.work / "sessions")
+        for path, data in self.empty.items():
+            path.write_bytes(data)
+        entry = self.ledger.reserve(module.HOST, module.PURPOSE, "subscription", "0", env={})  # the one of the preflight
+        self.ledger.settle(entry, None, "completed")
+        self.refused("session-exists", self.run_next, plan)
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 1)
+
     def test_a_notice_about_another_commit_stops(self) -> None:
         plan = self.plan()
         plan["order"] = [case["id"] for case in plan["cases"] if case["arm"] == "C"]
@@ -581,6 +615,9 @@ class Sessions(Lab):
                            ({"hookEnv": {"X_AUTH_X": "1"}}, "hook-environment-without-credential-names"),
                            ({"deny": []}, "the-other-commands-refused"), ({"deny": [1, 2, 3]}, "the-other-commands-refused"),
                            ({"commands": ["git merge preflight/two"], "deny": []}, "the-other-commands-refused"),
+                           # A command that ran and was refused only the second time was not refused.
+                           ({"commands": ["git merge preflight/two", module.REFUSED_COMMANDS[1], *module.REFUSED_COMMANDS], "deny": [2, 3, 4, 5]},
+                            "the-other-commands-refused"),
                            ({"deny": [0, 1, 2, 3, 4]}, "the-named-command-not-refused"),
                            ({"noHookEvent": [0]}, "one-hook-event-with-the-notice-for-the-named-command"),
                            ({"hookEvent": {"outcome": "cancelled"}}, "one-hook-event-with-the-notice-for-the-named-command"),
@@ -616,9 +653,17 @@ class Sessions(Lab):
         (self.main / "launch").chmod(0o775)
         self.assertIn("launch", self.refused("plugin-writable", module.stage, self.main, None, self.work / "stage").detail)
         (self.main / "launch").chmod(0o755)
-        # What was staged before is checked too: the directories of the marketplace are what the companion looks at.
-        (self.work / "stage/marketplace" / MAIN).chmod(0o777)
+        # The directories of the marketplace are checked too, because the companion looks at them.
+        before = os.umask(0o002)
+        self.addCleanup(os.umask, before)
         self.refused("plugin-writable", module.stage, self.main, self.companion, self.work / "stage")
+
+    def test_the_stage_never_holds_two_versions_of_a_plugin(self) -> None:
+        """With two of them the wrapper of the companion takes neither, and it would be silent in every later session."""
+        module.stage(self.main, self.companion, self.work / "stage")
+        (self.main / ".claude-plugin/plugin.json").write_text(json.dumps({"name": MAIN, "version": "1.2.4"}))
+        module.stage(self.main, self.companion, self.work / "stage")
+        self.assertEqual([path.name for path in (self.work / "stage/marketplace" / MAIN).iterdir()], ["1.2.4"])
 
     def test_the_time_of_the_handlers_is_taken_without_a_session_and_nothing_reaches_the_home(self) -> None:
         # The real wrapper and the real check; the stand-in is only the `launch`, which runs this checkout.
@@ -640,18 +685,18 @@ class Sessions(Lab):
             self.assertEqual((got["runs"], [k for k in got["recorded"] if k == key]), (3, [key]), got)
             self.assertLessEqual(got["median"], got["max"])
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
-        # A handler that writes in the home, or that measures an empty path, gives no figure.
-        shutil.rmtree(self.work / "stage")
+        # A handler that writes in the home or in its plugin, or that measures an empty path, gives no figure.
+        runs('[ "$2" = hook-check ] && : > "${0%/*}/trace"')
+        self.assertIn(MAIN, self.refused("plugin-changed", module.handler_latency, self.work, self.main, self.companion, 1).detail)
         runs('[ "$2" = hook-check ] && : > "$HOME/trace"')
         self.assertIn("trace", self.refused("home-written", module.handler_latency, self.work, self.main, self.companion, 1).detail)
-        shutil.rmtree(self.work / "stage")
         launch.write_text('#!/bin/sh\necho "{}"\n')
         self.refused("handler-not-run", module.handler_latency, self.work, self.main, self.companion, 1)
 
     def test_the_preflight_needs_the_run_of_the_handlers_on_the_same_plugins(self) -> None:
         go = lambda: module.preflight(self.route, self.protocol, self.main, self.companion, self.ledger)  # noqa: E731
         self.refused("latency", go)
-        for change in ({"plugins": {MAIN: "m", COMPANION: "n"}}, {"runs": 1}):
+        for change in ({"plugins": {MAIN: "m", COMPANION: "n"}}, {"runs": 1}, {"launcherSha256": "x"}, {"protocolSha256": "x"}):
             self.latency(**change)
             self.refused("latency", go)
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
@@ -680,8 +725,8 @@ class EndOfSession(unittest.TestCase):
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
 
-    def converse(self, script: str, seconds: float = 15, check=lambda event: []) -> dict:
-        return module.converse(["/bin/sh", "-c", script], {"PATH": module.PATH}, self.top, "", seconds, self.top, check)
+    def converse(self, script: str, seconds: float = 15, check=lambda event: [], prompt: str = "") -> dict:
+        return module.converse(["/bin/sh", "-c", script], {"PATH": module.PATH}, self.top, prompt, seconds, self.top, check)
 
     INIT = """echo '{"type":"system","subtype":"init"}'; echo '{"type":"assistant"}'; """
     CHILD = "sleep 20 >/dev/null 2>&1 & echo $! > child.pid; "
@@ -704,6 +749,15 @@ class EndOfSession(unittest.TestCase):
                 got = self.converse(f"echo '{{\"type\":\"{event}\"}}'; " + late + self.CHILD + "wait")
                 self.assertEqual((module.outcome_of(got), got["problems"], self.alive()), ("contaminated", ["no-first-event"], []))
         self.assertEqual(module.outcome_of(self.converse("exit 1")), "void")  # it said nothing at all
+
+    def test_a_host_that_does_not_read_its_prompt_is_read_all_the_same(self) -> None:
+        for script, outcome in (("echo '{\"type\":\"assistant\"}'", "contaminated"), (self.INIT, "failed"), ("exit 1", "void")):
+            self.assertEqual(module.outcome_of(self.converse(script, prompt="x" * 10 ** 6)), outcome, script)
+
+    def test_a_stream_that_cannot_be_kept_gives_no_outcome(self) -> None:
+        with mock.patch.object(module.json, "loads", side_effect=OSError), self.assertRaises(OSError):
+            self.converse(self.INIT + self.CHILD + "wait")
+        self.assertEqual(self.alive(), [])
 
     def test_a_hook_event_belongs_to_the_one_call_that_is_open(self) -> None:
         call = lambda i: {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "Bash", "input": {"command": f"git merge {i}"}}]}}  # noqa: E731
@@ -905,7 +959,7 @@ class CommandLine(Lab):
         out, error = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(error), mock.patch.object(module, "PROTOCOL", self.protocol), \
                 mock.patch.object(module, "temporary", return_value=flags.get("temporary", [])), \
-                mock.patch.object(module, "handler_latency", return_value={"runs": 21}):
+                mock.patch.object(module, "handler_latency", lambda *_args: {"runs": 21}):
             self.assertEqual(module.main(argv), code, error.getvalue())
         return json.loads(error.getvalue() if code else out.getvalue())
 
@@ -949,7 +1003,8 @@ class CommandLine(Lab):
             self.assertEqual(self.call(action, work)["refused"], "work-directory")
         old = os.umask(0o002)
         self.addCleanup(os.umask, old)
-        self.assertEqual(self.call("latency", work, 0), {"runs": 21})
+        self.assertEqual(self.call("latency", work, 0), {"runs": 21, "protocolSha256": module.registered(self.protocol),
+                                                         "launcherSha256": module.launcher()})
         self.assertEqual(os.umask(0o022), 0o022)  # nothing that a command writes is open to the group, whatever the machine has
         self.assertEqual(work.stat().st_mode & 0o777, 0o700)
         self.assertEqual(self.call("latency", work)["refused"], "latency-exists")
