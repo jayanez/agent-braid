@@ -29,6 +29,7 @@ VERSION = '0.1.0-alpha.10'
 BUILD_TOOLS_LOCK = ROOT / 'requirements-build.txt'
 DISTRIBUTION_ATTRIBUTES = '* -text -filter -ident\n'
 WORKFLOWS_SOURCE = ROOT / 'integrations/agent-braid/plugin/workflows'
+NOTICES_SOURCE = ROOT / 'integrations/agent-braid-notify'
 OPENCODE_SOURCE = ROOT / 'integrations/agent-braid/plugin/opencode/index.js'
 ENGINEERING_MARKER = 'ENGINEERING-ONLY.json'
 ENGINEERING_MARKER_VALUE = {
@@ -38,17 +39,19 @@ ENGINEERING_MARKER_VALUE = {
 
 
 def copy_tracked_workflows(source, destination):
-    """Copy only Git-tracked regular files; ignored, untracked and symlinked content never ships."""
+    """Copy only Git-tracked regular files; ignored, untracked and symlinked content never ships.
+
+    The companion of the notices is copied with it too."""
     source = Path(source)
     listing = subprocess.check_output(['git', 'ls-files', '--cached', '-z', '--', '.'], cwd=source)
     names = sorted({os.fsdecode(raw) for raw in listing.split(b'\0') if raw})
     if not names:
-        raise ValueError('The workflow source directory has no tracked files')
+        raise ValueError('The source directory has no tracked files')
     root = source.resolve(strict=True)
     for name in names:
         path = source / name
         if path.is_symlink() or not path.is_file() or not path.resolve(strict=True).is_relative_to(root):
-            raise ValueError(f'Workflow source {name} is not a tracked regular file')
+            raise ValueError(f'Source {name} is not a tracked regular file')
     for name in names:
         target = Path(destination) / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -57,6 +60,11 @@ def copy_tracked_workflows(source, destination):
 
 
 PLUGIN_NAME = 'agent-braid'
+# The companion of SPEC-094: a plugin of its own for Claude Code, only with --include-notices.
+NOTICES_NAME = 'agent-braid-notify'
+# Its closed layout, and whether the file is executable.
+NOTICES_FILES = {'.claude-plugin/plugin.json': False, 'README.md': False, 'hooks/hooks.json': False,
+                 'scripts/notify-hook.sh': True}
 
 
 def opencode_package_json():
@@ -99,12 +107,13 @@ def package_skill(content):
     return head + separator + rest
 
 
-def check_package_names(staging, *, opencode=False, harness=False):
+def check_package_names(staging, *, opencode=False, harness=False, notices=False):
     """Fail unless every SPEC-054 packaged name matches the naming policy.
 
     ``staging`` is the marketplace root holding ``plugins/agent-braid``. A ``package.json`` is
     checked whenever present (SPEC-068) and required with ``opencode=True``. The harness skill must
-    be there with ``harness=True`` and must not be there without it. Every packaged
+    be there with ``harness=True`` and must not be there without it, and the same holds for the
+    notices companion, its marketplace entry and ``notices=True`` (SPEC-094). Every packaged
     skill's frontmatter must pass ``parse_skill_frontmatter`` (SPEC-080 OD-2)."""
     staging = Path(staging)
     plugin = staging / 'plugins' / PLUGIN_NAME
@@ -121,7 +130,17 @@ def check_package_names(staging, *, opencode=False, harness=False):
     for path in (staging / '.agents/plugins/marketplace.json', staging / '.claude-plugin/marketplace.json'):
         market = load(path)
         require(market.get('name') == PLUGIN_NAME, f'{path.name} marketplace name')
-        require([x.get('name') for x in market.get('plugins', [])] == [PLUGIN_NAME], f'{path.name} entry name')
+        names = [PLUGIN_NAME, NOTICES_NAME] if notices and path.parent.name == '.claude-plugin' else [PLUGIN_NAME]
+        require([x.get('name') for x in market.get('plugins', [])] == names, f'{path.name} entry name')
+    companion = staging / 'plugins' / NOTICES_NAME
+    require(companion.exists() == notices, 'companion directory')
+    if notices:
+        require({name: entry.get('executable') for name, entry in inventory(companion).items()} == NOTICES_FILES,
+                'companion layout')
+        manifest = load(companion / '.claude-plugin/plugin.json')
+        require((manifest.get('name'), manifest.get('version')) == (NOTICES_NAME, VERSION), 'companion name or version')
+        require('experimental' in manifest.get('description', '').lower(), 'companion description')
+        require('dependencies' not in manifest, 'companion declares dependencies')
     for filename in ('mcp.json', '.mcp.json'):
         require(list(load(plugin / filename).get('mcpServers', {})) == [PLUGIN_NAME], f'{filename} server key')
     manifest = plugin / 'package.json'
@@ -318,7 +337,7 @@ def verify_engineering_marker(plugin):
 
 
 def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workflows=False, include_opencode=True,
-             include_harness=False):
+             include_harness=False, include_notices=False):
     output = Path(output).resolve()
     if output.exists() or output.is_relative_to(ROOT):
         raise ValueError('Build into a new directory outside the source checkout')
@@ -443,6 +462,14 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
                 'policy': {'installation': 'AVAILABLE', 'authentication': 'ON_USE'}, 'category': 'Developer Tools'}]})
         _json(staging / '.claude-plugin/marketplace.json', {'name': 'agent-braid', 'owner': common['author'],
             'plugins': [{'name': 'agent-braid', 'source': './plugins/agent-braid', 'description': common['description'], 'version': VERSION}]})
+        if include_notices:
+            companion = staging / 'plugins' / NOTICES_NAME
+            copy_tracked_workflows(NOTICES_SOURCE, companion)
+            manifest = json.loads((companion / '.claude-plugin/plugin.json').read_text())
+            market = json.loads((staging / '.claude-plugin/marketplace.json').read_text())
+            market['plugins'].append({'name': NOTICES_NAME, 'source': f'./plugins/{NOTICES_NAME}',
+                                      'description': manifest['description'], 'version': manifest['version']})
+            _json(staging / '.claude-plugin/marketplace.json', market)
         shutil.copytree(ROOT / 'LICENSES', plugin / 'LICENSES')
         for filename in ('LICENSE', 'NOTICE', 'TRADEMARKS.md'):
             shutil.copyfile(ROOT / filename, plugin / filename)
@@ -472,7 +499,7 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         paths = subprocess.check_output(['git', 'ls-files', '--cached', '-z'], cwd=ROOT).split(b'\0')
         write_source_archive(sources / f'agent-braid-{VERSION}-source.tar.gz', ROOT,
                              [os.fsdecode(raw) for raw in paths if raw], epoch)
-        check_package_names(staging, opencode=include_opencode, harness=include_harness)
+        check_package_names(staging, opencode=include_opencode, harness=include_harness, notices=include_notices)
         provenance_path = plugin / 'provenance.json'
         provenance = json.loads(provenance_path.read_text())
         source_archive = sources / f'agent-braid-{VERSION}-source.tar.gz'
@@ -483,6 +510,10 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
                                                 'files': inventory(plugin)})
         verify_package(plugin)
         verify_engineering_marker(plugin)
+        if include_notices:
+            _json(companion / 'package-inventory.json', {'schema': 'agent-braid-plugin-package/v1', 'version': VERSION,
+                                                         'files': inventory(companion)})
+            verify_package(companion)
         shutil.rmtree(wheels)
         for path in staging.glob('extract-*'):
             shutil.rmtree(path)
@@ -497,6 +528,7 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
     return {'status': 'built', 'marketplace': str(output), 'plugin': str(output / 'plugins/agent-braid'),
             'version': VERSION, 'sourceCommit': candidate, 'platforms': selected, 'sourceDirty': dirty,
             'treeSha256': tree_digest(output),
+            **({'companion': str(output / 'plugins' / NOTICES_NAME)} if include_notices else {}),
             'lightningPromotionWarnings': promotion_warnings}
 
 
@@ -510,10 +542,13 @@ def main():
                         help='explicit opt-in: add the Claude-only workflow directory; the artifact is engineering-only')
     parser.add_argument('--include-harness', action='store_true',
                         help='explicit opt-in: add the experimental harness skill, which no default build carries')
+    parser.add_argument('--include-notices', action='store_true',
+                        help='explicit opt-in: add the experimental notices companion as a second plugin (Claude Code only)')
     args = parser.parse_args()
     print(json.dumps(assemble(args.output, args.cache, platforms=args.platform, allow_dirty=args.allow_dirty,
                               include_workflows=args.include_workflows,
-                              include_harness=args.include_harness), indent=2))
+                              include_harness=args.include_harness,
+                              include_notices=args.include_notices), indent=2))
 
 
 if __name__ == '__main__':

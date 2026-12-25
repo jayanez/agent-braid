@@ -28,7 +28,8 @@ its own boundary review where it widens a route, an origin or a credential (see
 
 - Bind to `127.0.0.1` or `::1` only, on an OS-assigned port unless the user passes
   `--port`. No `0.0.0.0`, no remote listener, no outbound connection. Access
-  logging is disabled.
+  logging is disabled. Two viewer modules use the network: the server (`view_serve.py`) and the
+  [inbox sender](#inbox-sender) (`view_forward.py`), a client that connects to `127.0.0.1` only.
 - Credentials (each at least 128 bits from `secrets`, valid for one server
   session, with separate rights):
   - **Open code.** Printed once at start as `http://127.0.0.1:<port>/open?code=<c>`.
@@ -46,16 +47,23 @@ its own boundary review where it widens a route, an origin or a credential (see
     cookie values are valid at once; the oldest is dropped beyond that. The read cookie
     never mints a code, and the page has no control that does.
   - **Owner token** (amendment 2026-11-05, VIS.1d T067). New at every start and written
-    to `<runtime dir>/view-owner-<port>`, created exclusively with mode 0600. A file left
-    by a viewer that did not stop cleanly is replaced only when it is a regular file
-    owned by the user. The file is removed when the viewer stops. It is sent only by
-    `agent-braid view open` as `Authorization: Bearer <token>` on the loopback port. It
+    to `<runtime dir>/view-owner-<port>`, created exclusively with mode 0600. The viewer
+    holds an exclusive lock on the file for as long as it has the port, and removes the
+    file when it stops, also on `SIGTERM` and `SIGHUP`. A file whose lock is free is stale:
+    nobody uses it, and the next start removes it when it is a safe file of the user that
+    says that its viewer locks it (its second line). A file without that line, from an
+    older version, is not used and not removed, except by the viewer that has bound its
+    port ([owner file](../amendment-inbox-20261224.md#the-owner-file-and-its-lock), 2026-12-25).
+    The token is sent only by
+    `agent-braid view open` as `Authorization: Bearer <token>` on the loopback port, after
+    the connection is open and the lock was seen held again. It
     grants only the open-code route: it cannot read and cannot ingest. It is never
     printed, never put in a URL and never written into host configuration.
   - **Ingest token.** Kept in a file with owner-only permissions in a per-user
     runtime directory. At start an existing file is reused when it is a regular file
     (no symbolic link, one link) owned by the user, mode 0600, holding one well-formed
-    token; otherwise, or with `serve --rotate-token`, a new token is written to a file
+    token; otherwise, with `serve --rotate-token`, or when an earlier viewer ended
+    without cleaning up, a new token is written to a file
     created exclusively and moved into place. The file is kept when the viewer stops,
     so hosts that read it once keep working across restarts (amendment 2026-11-04 in
     the spec). The start text says whether it was reused or is new. It is sent by host exporters as `Authorization: Bearer <token>`. It grants ingest
@@ -65,6 +73,7 @@ its own boundary review where it widens a route, an origin or a credential (see
     file at every call and pass the token to the loopback request only inside the
     hook process: never in the settings, in argv, in the environment or in output,
     and never through a proxy. The hook command always exits 0 and prints nothing.
+    The inbox sender reads the file in the same way for each envelope (below).
 - Allowed `Host` values are exactly `127.0.0.1:<port>`, `[::1]:<port>` and
   `localhost:<port>`. A request whose `Origin`, when present, is not the same
   loopback origin, or whose `Sec-Fetch-Site` is `cross-site`, is refused. OTLP and
@@ -86,6 +95,29 @@ its own boundary review where it widens a route, an origin or a credential (see
   connections and a 10-second socket timeout. The timeout also bounds the whole request: reading
   the request line, headers and body stops at one 10-second deadline, so a client that sends one
   byte at a time does not keep a connection slot.
+
+### Inbox sender
+
+`view_forward.forward(envelope, deadline)` posts one envelope to `/hook/pending` (inbox amendment, T090). It is
+called inside a hook process, so it never raises, prints or writes anything, and it never waits past the deadline of
+its caller. It opens at most one connection, to `127.0.0.1`, and sends at most one request: no second try, no queue,
+no name lookup, no proxy and no redirect. The response is used for the code only.
+
+| Situation | Code | What leaves the process |
+|---|---|---|
+| No runtime directory, one that is not private to the user, or no safe `view-owner-<port>` file that a running viewer holds locked | `no-viewer` | nothing |
+| More than one such file | `several-viewers` | nothing |
+| The lock is no longer held once the connection is open | `no-viewer` | a connection without a byte |
+| `view-ingest-token` missing or not a safe owner-only file | `no-token` | nothing |
+| Not the closed envelope, a body over 16 KiB, or a `text` field, even an empty one | `invalid` | nothing |
+| Nothing listens on the port | `unreachable` | nothing |
+| The other side answers anything but `204`, or breaks the connection | `refused` | the envelope and the ingest token |
+| The deadline passes | `timeout` | nothing, or the envelope and the ingest token |
+| The other side answers `204` | `sent` | the envelope and the ingest token |
+| Any other error | `internal` | as far as it got |
+
+A viewer has its port for as long as it holds the lock, so a connection between two looks at a held lock reached that
+viewer. See [what the minimization does not cover](#data-minimization) for the cases in which this does not hold.
 
 ### Refusal statuses
 
@@ -212,6 +244,13 @@ payload to the loopback port before the viewer drops fields. Whatever process
 listens on that port receives it; if the viewer is not running and another process
 holds the port, hosts send their telemetry to that process. Users configure
 exporters only while the viewer runs, and `view env` says so.
+
+The inbox sender narrows this and does not close it completely. It sends nothing unless a running viewer holds its
+owner file locked, before and after the connection opens. What is left is a process that takes the port in the instant in
+which the kernel closes a killed viewer, and a container that shares the runtime directory and not the network. Such a
+process would receive an envelope, with host identifiers that are not yet salted, and the ingest token. The
+[inbox amendment](../amendment-inbox-20261224.md#the-stale-owner-file-input-for-t095) lists what that is worth to it.
+T095 decides the case.
 
 ### Deviations from the never-collect list
 

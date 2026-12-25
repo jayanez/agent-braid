@@ -415,6 +415,22 @@ def inspect_registry(home: Path | None = None) -> dict:
     return _read(home_path(home))[1]
 
 
+def registered_roots(home: Path) -> tuple[set[str], set[str]]:
+    """The roots that can be used now, and every root that the file names: also a missing or a quarantined one."""
+    raw, found = _read(home)
+    usable = {root for row in found['value']['workspaces'] for root in (row['sourceRoot'], *row['worktreeRoots'])}
+    named = set()
+    for index, row in enumerate(json.loads(raw)['workspaces'] if raw is not None else ()):
+        try:
+            roots = row['sourceRoot'], *row['worktreeRoots']
+        except (KeyError, TypeError):
+            roots = None,
+        if not all(isinstance(root, str) for root in roots):
+            raise RegistryError(f'Workspace row {index} does not say where it is', code='registry-shape')
+        named.update(roots)
+    return usable, named
+
+
 def load(home: Path | None = None) -> dict:
     """The effective registry; a quarantined (unsafe) row is an error here. Stale worktree roots are not."""
     return _strict(_read(home_path(home))[1])

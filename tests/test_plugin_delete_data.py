@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import shutil
 import unittest
 from unittest import mock
 
@@ -16,6 +17,9 @@ from tests.test_plugin_register import Base, tree
 class DeleteDataTests(Base):
     def setUp(self):
         super().setUp()
+        temporary = self.base / 'tmp'
+        temporary.mkdir()
+        os.environ['TMPDIR'] = str(temporary)  # what a stopped check left there counts too; Base restores the environment
         self.shared = self.user / '.local/share/agent-braid'
         self.viewer = self.user / '.local/share/agent-braid-view'
 
@@ -77,9 +81,16 @@ class DeleteDataTests(Base):
         for path in (self.home, self.shared, self.viewer):
             self.assertFalse(os.path.lexists(path), path)
         self.assertEqual((tree(self.repo), outside.is_dir()), (repository, True))
-        self.assertIn('claude plugin uninstall agent-braid@agent-braid', output['removePlugin']['claude-code'])
+        main = 'claude plugin uninstall agent-braid@agent-braid'
+        self.assertTrue(output['removePlugin']['claude-code'].startswith(
+            f'claude plugin uninstall agent-braid-notify@agent-braid --scope user; {main}'))
         code, output, err = self.delete(answer='')
         self.assertEqual((code, output['status']), (0, 'nothing-to-delete'))
+        self.assertTrue(output['removePlugin']['claude-code'].startswith(main))  # no trace of the companion
+        (self.home / 'notify').mkdir(parents=True)
+        (self.home / 'notify' / 'mode').write_text('off')  # kept, and a trace
+        self.assertIn('agent-braid-notify', self.delete(answer='')[1]['removePlugin']['claude-code'])
+        shutil.rmtree(self.home)
         self.assertNotIn('[y/N]', err)
         self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes')[0], 0)  # it can be used again
 

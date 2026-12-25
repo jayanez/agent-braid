@@ -13,7 +13,7 @@
     23,
     25
   ],
-  "assumptions": "The plugin cache layout, the delivery of PreToolUse additionalContext and background hooks behave on later host versions as the probe observed them on Claude Code 2.1.358 on macOS arm64. The overlap fix and the textualMerge field of the analysis tracks are merged before hook-check is built.",
+  "assumptions": "The plugin cache layout, the delivery of PreToolUse additionalContext and background hooks behave on later host versions as the probe observed them on Claude Code 2.1.358 on macOS arm64. The overlap fix and the textualMerge field of the analysis tracks are merged before the checks of T007 and T008 call the analyzer; the frame of hook-check (T004) does not call it.",
   "authority_snapshot": {
     "commit": null,
     "hashes": {
@@ -76,8 +76,8 @@
       "docs/adr/0047-harness-otel-genai-output-and-export.md": "3ba1466dd599397f6d6e57069cf5ad0f22b8c90af99497b8d1ed94b01d965715",
       "docs/adr/0048-vendored-acorn-cell-parser.md": "d38d0cf8e89f0d24ab531d2529b0d30f972bd79467d67f23b9278c0484a9e517",
       "docs/adr/0049-harness-read-surface-additive-forms.md": "c03fb3ecb58ab20833140c168a6c984cd33b64b79a163ac61349e740bca3f1f8",
-      "docs/adr/0050-companion-notices.md": "a4671db4a6f7ce7411dc36959e5fcae78c66266fc7e56fc807f00d0f48a77122",
-      "docs/adr/0051-inbox-observer.md": "1883f545b28003fae8c02402b020562441535f23b0da616d3ef6c138daa8086c",
+      "docs/adr/0050-companion-notices.md": "276a0eaaedd4bf06faea6ce469a330479259dbf6ea0484490b0e566847f746eb",
+      "docs/adr/0051-inbox-observer.md": "fb5cf981679f67934b68fb6636dff89ad06c0378a5c9b10a5eac67c0cbf28875",
       "docs/adr/README.md": "f9286d545feeba08502730b604c647ca749d1baf03e8caec4c4c0cdffabd5cf6",
       "docs/architecture/AGENT_INTERACTION_METADATA.md": "0118d7f16c390fc4c1ff027b503a4eaba8a747edf3f6d7b088559f8870e27780",
       "docs/architecture/ASSURANCE_LEVELS.md": "3e86d0060ef566ba8d1e1690606fc06e8fee172f187a1b9779b13d27f0f915d9",

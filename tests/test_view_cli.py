@@ -9,6 +9,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import socket
 import stat
 import subprocess
@@ -22,7 +23,7 @@ from unittest import mock
 
 from agent_braid import cli, plugin_registry, view_cli
 from agent_braid.view_hooks import OBSERVATIONAL_EVENTS
-from tests.view_http_helpers import http_request, read_cookie
+from tests.view_http_helpers import http_request, not_ignored, read_cookie
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/view"
@@ -310,21 +311,45 @@ class ServeTests(ServeCase):
         thread.join(10)
         self.assertIn("Ingest token: new", result["stdout"])
 
-    def test_sigterm_stops_the_server_cleanly_and_restores_the_handler(self):
-        import signal
+    def test_sigterm_and_sighup_stop_the_server_cleanly_and_restore_the_handlers(self):
         args = parse("view", "serve", "--runtime-dir", str(self.runtime))
-        before = signal.getsignal(signal.SIGTERM)
-        seen = {}
+        both = (signal.SIGTERM, signal.SIGHUP)
+        not_ignored(self, *both)
+        before = [signal.getsignal(signum) for signum in both]
+        for signum in both:
+            with self.subTest(signal=signum.name):
+                seen = {}
 
-        def on_ready(server):
-            seen["token_path"] = server.token_path
-            os.kill(os.getpid(), signal.SIGTERM)
+                def on_ready(server):
+                    seen.update(token_path=server.token_path, owner_path=server.owner_path)
+                    os.kill(os.getpid(), signum)
 
-        with contextlib.redirect_stdout(io.StringIO()):
-            code = view_cli.run(args, on_ready=on_ready)
-        self.assertEqual(code, 0)
-        self.assertTrue(seen["token_path"].exists())  # kept for the next start (amendment 2026-11-04)
-        self.assertEqual(signal.getsignal(signal.SIGTERM), before)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    code = view_cli.run(args, on_ready=on_ready)
+                self.assertEqual(code, 0)
+                self.assertTrue(seen["token_path"].exists())  # kept for the next start (amendment 2026-11-04)
+                self.assertFalse(seen["owner_path"].exists())
+                self.assertEqual([signal.getsignal(signum) for signum in both], before)
+
+    def test_a_signal_during_the_start_ends_it_quietly(self):
+        from agent_braid import view_serve
+        not_ignored(self, signal.SIGHUP)
+        before = signal.getsignal(signal.SIGHUP)
+        with mock.patch.object(view_serve, "_ended_viewers", side_effect=lambda *_: os.kill(os.getpid(), signal.SIGHUP)), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            code = view_cli.run(parse("view", "serve", "--runtime-dir", str(self.runtime)))
+        self.assertEqual((code, out.getvalue(), list(self.runtime.iterdir())), (0, "", []))
+        self.assertEqual(signal.getsignal(signal.SIGHUP), before)
+
+    def test_a_watcher_that_fails_to_stop_does_not_keep_the_owner_file(self):
+        from agent_braid.view_tail import ArtifactTail
+        watched = self.base / "artifacts"
+        watched.mkdir()
+        args = parse("view", "serve", "--runtime-dir", str(self.runtime), "--watch", str(watched))
+        with mock.patch.object(ArtifactTail, "stop", side_effect=RuntimeError("stop")), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(RuntimeError):
+            view_cli.run(args, on_ready=lambda server: os.kill(os.getpid(), signal.SIGTERM))
+        self.assertEqual([path.name for path in self.runtime.iterdir()], ["view-ingest-token"])
 
 
 class OpenLinkTests(ServeCase):
@@ -346,7 +371,7 @@ class OpenLinkTests(ServeCase):
         second = {"Cookie": read_cookie(server.port, url)}
         self.assertEqual(self.request(server, "GET", "/snapshot", first)[0], 200)
         self.assertEqual(self.request(server, "GET", "/snapshot", second)[0], 200)
-        self.assertNotIn(server.owner_path.read_text(), out)  # the owner token is never printed
+        self.assertNotIn(server._owner_token, out)  # the owner token is never printed
         self.assertIn("agent-braid view open", result.get("stdout", "") or "agent-braid view open")
 
     def test_the_port_can_be_named_and_a_wrong_one_is_refused(self):

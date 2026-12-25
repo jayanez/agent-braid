@@ -11,9 +11,11 @@ import sys
 
 from . import __version__, host_registry
 from . import plugin_data
+from . import plugin_notices
 from . import plugin_registry as registry
 
 _PLUGIN = 'agent-braid@agent-braid'
+_COMPANION = 'agent-braid-notify@agent-braid'
 _FALLBACK = 'https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md'
 # The setup skill and NATIVE_PLUGINS.md have these two sentences too; a test keeps the three equal.
 _RECONNECT_MEANING = ('The session is older than the registry: either the registry could not be used when the session connected '
@@ -142,17 +144,26 @@ def _delete_data(args, home) -> tuple[dict, int]:
         status = 'incomplete' if remaining else 'deleted'
     else:
         status = 'cancelled'
+    remove = {name: _host_commands(name).get('remove', _OPENCODE_REMOVE) for name in host_registry.hosts_with('plugin-assets')}
+    if any(entry['name'] == 'notices' for entry in areas) or any(Path(entry['path']).parent.name == 'notify' for entry in plan['kept']):
+        # The companion is a plugin of its own: it would go on, and write its record again. Not `&&`: it can be gone already.
+        remove['claude-code'] = f"claude plugin uninstall {_COMPANION} --scope user; {remove['claude-code']}"
     output = {'schema': 'agent-braid-plugin-delete-data/v0.1', 'status': status, 'registryHome': str(home), 'areas': areas,
               'kept': plan['kept'], 'blockers': blockers, 'remaining': remaining,
-              'removePlugin': {name: _host_commands(name).get('remove', _OPENCODE_REMOVE)
-                               for name in host_registry.hosts_with('plugin-assets')}}
+              'removePlugin': remove}
     return output, 2 if blockers and not args.dry_run else int(status in {'cancelled', 'incomplete'})
+
+
+def _hook_error(message):
+    from .plugin_hook_check import refuse
+    refuse(message)
 
 
 def add_parser(subparsers):
     parser = subparsers.add_parser('plugin', help='native user-scoped plugin onboarding and MCP')
     commands = parser.add_subparsers(dest='plugin_command', required=True)
-    for name in ('register', 'setup', 'discover', 'doctor', 'workspaces', 'serve', 'legacy', 'delete-data'):
+    for name in ('register', 'setup', 'discover', 'doctor', 'workspaces', 'serve', 'legacy', 'delete-data', 'hook-check',
+                 'notices'):
         command = commands.add_parser(name)
         command.add_argument('--home', type=Path, help='explicit private Agent Braid state root')
         command.add_argument('--plugin-root', type=Path, default=os.environ.get('AGENT_BRAID_PLUGIN_ROOT'), help='installed plugin root, supplied by its launcher')
@@ -165,6 +176,16 @@ def add_parser(subparsers):
         if name == 'delete-data':
             command.add_argument('--include', action='append', default=[], choices=plugin_data.LABORATORY,
                                  help='also delete this laboratory store, which is kept otherwise')
+        if name == 'hook-check':
+            command.error = _hook_error
+            command.add_argument('--handler', required=True, choices=('H1', 'H2', 'H3', 'H4', 'H5', 'H6'),
+                                 help='registration of the notices companion that runs this; the hook input is on standard input')
+        if name == 'notices':
+            command.add_argument('--status', action='store_true', help='show the settings and the record as counts; the default')
+            command.add_argument('--mode', choices=plugin_notices.MODES, help='what the companion does; off turns it off')
+            command.add_argument('--inbox', choices=plugin_notices.SWITCH, help='let the companion report waiting sessions to the local viewer')
+            command.add_argument('--inbox-text', choices=plugin_notices.SWITCH, help='allow the text of a question in the viewer; this version never sends it')
+            command.add_argument('--reset', action='store_true', help='remove the mode and both switches, as after a new install')
         if name in {'setup', 'workspaces'}:
             command.add_argument('--source-root', type=Path, action='append', default=[])
             command.add_argument('--remove', action='append', default=[])
@@ -286,6 +307,9 @@ def _doctor(args, home):
 
 
 def run(args):
+    if args.plugin_command == 'hook-check':  # before anything that can fail: a hook never gets an error
+        from .plugin_hook_check import main as hook_check
+        return hook_check(args.handler, args.home)
     code = 0
     try:
         home = registry.home_path(args.home)
@@ -308,6 +332,8 @@ def run(args):
             output, code = _register(args, home)
         elif args.plugin_command == 'delete-data':
             output, code = _delete_data(args, home)
+        elif args.plugin_command == 'notices':
+            output = plugin_notices.run(args, home)
         elif args.plugin_command == 'discover':
             output = registry.discover(home, args.search_root, current=args.current,
                                       max_entries=args.max_entries, max_depth=args.max_depth)
