@@ -1077,8 +1077,15 @@ in isolated profiles, and writes one JSON record: installation, registration, an
 and long calls, update from the published version, rollback and data deletion. The data is compared
 after each change of version and again after that version was used. A check that did not run is
 `not-run` with its reason and is never counted as passed. Its `--help` lists the parameters, and
-the first lines of the file give the exit statuses and the limits. The checks that start a model
-session are off unless a flag asks for them.
+the first lines of the file give the exit statuses and the limits.
+
+Four of its checks start a model session of Claude Code, and they are off unless you add
+`--run-host-sessions`. One complete run spends exactly 4 sessions of the subscription; the plan has
+12, for three runs. They use the route of the seeded measurement, so they also need `--ledger` (the
+session ledger of the plan), `--preflight` (the receipt that confirmed the route) and a copy of the
+installed host. Add `--list` to see what a command would run: it starts and writes nothing. Do not
+run the script inside another sandbox; on macOS it refuses. Without a signed-in host, for example on
+a Linux runner, the four checks are `not-run`.
 
 The manual [qualification workflow](../../.github/workflows/plugin-qualification.yml) runs the
 checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run and the
@@ -1091,6 +1098,23 @@ gh run download RUN_ID --repo jayanez/agent-braid --name agent-braid-plugin-ubun
 tar -xzf agent-braid-plugin.tar.gz
 python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID ...
 ```
+
+`scripts/check_notices_release.py` is the release check of the notices companion (SPEC-094 T015). Run it on the same bytes, before
+you publish, and name the variant that the release is meant to have:
+
+| Variant | The build has | Also needed |
+|---|---|---|
+| `none` | no companion | no pilot text names `--with-notices` |
+| `inbox` | a companion that registers only the inbox events | release notes with the sentence "No notice is sent because ..." and the reason |
+| `full` | a companion that also checks for conflicts | the plan and the summary of the [seeded measurement](../../specs/094-companion-notices/measurement-protocol.md) of exactly these two plugins |
+
+```sh
+python3 scripts/check_notices_release.py agent-braid-plugin.tar.gz --variant none
+```
+
+It ends with 64 and the reason when the build has another variant, a hook outside the closed table, a `braid-gate` command, or a
+companion that does not say that it is experimental. It prints the `treeSha256`, which must be the one that was qualified. It does
+not replace the reviews and host observations that SPEC-094 asks for.
 
 Use the resulting absolute catalog path with the commands above, omitting `--ref`
 for local directories. Installed diagnostics verify file inventory and executable
