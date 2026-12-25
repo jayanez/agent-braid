@@ -278,7 +278,7 @@ Trigger conditions, all required:
 - The `background_tasks` field is present and empty. A non-empty list means work in flight, whatever the task types are: the host documentation lists more types than subagent, workflow, teammate and shell (monitor, cloud session and MCP task among them), can fall back to raw names, and can omit the field when its task registry cannot be reached. An absent field is therefore also treated as work in flight. Work in flight is never reported as finished; the report waits for a later `Stop`. In the probe the `Stop` of the main session listed a background subagent that was still running (O10.3).
 - At least two candidate branches exist. A candidate is a branch checked out in another worktree of the same registered workspace that has at least one commit not reachable from the `HEAD` of the session's worktree. At most 8 candidates are analysed, the most recently updated first; pairs that involve the rest are counted as unknown.
 
-The report runs the `kind: git` analysis over the candidates and reads `textualMerge` for every pair (clean, conflict or unavailable). Then:
+The report lists the files that each side of a pair changed since the merge base of that pair, and reads `textualMerge` (clean, conflict or unavailable) for every pair that shares a file (amended on 2026-12-25; the first text named the `kind: git` analysis, see the dated note below). Then:
 
 - At least one pair with `textualMerge: conflict` and no pair that changes the same files and merges cleanly: one record line with `would-warn` and the reason `textual-conflict`. Template N1 is built in memory, checked against its expression and discarded.
 - At least one conflict and, in the same run, at least one pair that changes the same files and merges cleanly: one record line with `would-warn` and the reason `textual-conflict-and-shared-files`. Template N1 is built and discarded in the same way.
@@ -289,9 +289,24 @@ The report runs the `kind: git` analysis over the candidates and reads `textualM
 **Dated note, 2026-12-25: how the check of H1 reads these rules.** Decided by a model agent (Claude Opus 5.6) under the owner's delegation of 2026-12-24.
 
 - *Candidates.* "Another worktree of the same registered workspace" is any worktree that `git` lists for the registered repository, registered or not. Only refs and objects of the registered repository are read, and nothing in the directory of that worktree. Two branches with the same tip commit are one candidate. To undo: compare the listed worktrees with the registered worktree roots.
-- *Order.* The merges come first, one by one, through the module that the analysis itself uses for `textualMerge`. The `kind: git` analysis then supplies the changed files of the branches that are in a clean pair. One analysis of eight branches needs more than 200 processes and does not end within 2 s, so the branches are analysed two by two, at the same time.
-- *Time.* The check stops its own work 0.4 s before the deadline and records what it knows. A conflict is recorded even when the comparison of files did not end; those pairs are unknown in N1. When there is no conflict and no shared file, and a limit stopped the work, the line is the failure (`timeout` or `over-bound`) and not silence. So a pair that shares files and merges cleanly can be missing from the count of `--status`, and a failure line stands in its place.
-- *Measured limit.* On 2026-12-25, on a heavily loaded macOS arm64 machine with synthetic repositories, conflicts among eight branches were recorded in every run, also with 500 changed files per branch. The comparison of files did not end in any run with four or eight branches in clean pairs, not even with three changed files each, and with two branches it ended in 24 of 30 runs. The count of shared files is therefore a lower bound that is often zero. Asking for the names of the changed files with object ids only, as H2 does, was much faster in a prototype; it would replace the `kind: git` analysis that this piece names, so it is proposed and not done.
+- *Amendment, 2026-12-25: the changed files come from object ids and not from the `kind: git` analysis.* Decided by the tech lead agent under the same delegation, after an independent review of the first version of this check. That version merged every pair first and then ran the `kind: git` analysis over the clean ones. The analysis starts about four processes for each changed file, so it did not end within 2 s with four or eight branches in clean pairs, and with large branches a conflict was recorded only when it was among the first pairs merged. Now the check asks `git merge-base --all` for each pair and `git diff-tree --name-only` for each side, with object ids as the only values, and starts `git merge-tree` only for the pairs that share a file. To undo: call `analyze_git_with_provenance` for the candidates again; the merges need no change.
+- *One rule for H1 and H2.* The files of a pair are those that each side changed since the merge base **of the pair**, whatever `HEAD` is. A pair in which one commit contains the other is skipped: a branch built on another one shares its files by construction. A path on one side that is a directory on the other side counts as a shared file.
+- *Unknown.* A pair is unknown, and never clean, when it could not be examined for any reason: the time or another limit ended first, the two commits have no merge base or several, `git` failed, or the merge was not available. In a shallow clone, and in a repository with a replace ref or a grafts file, `git` can show commits without parents that they have, or with others. There every pair is unknown, so H1 records no line at all and H2 sends no notice.
+- *Time.* The check stops its own work 0.4 s before the 2 s deadline and records what it knows. When there is no conflict and no shared file, and a limit stopped the work, the line is the failure (`timeout` or `over-bound`) and not silence. The bound of a run of H1 or H2 is the deadline (2 s), plus the grace time (0.5 s) in which `git` stops, plus the start of the interpreter; it is not 2 s. When the grace time ends, removing the temporary directory comes on top, and that has no limit of its own.
+- *Measured, 2026-12-25.* Synthetic repositories, the real command, 20 runs per row, macOS arm64, load average 9 to 18 on 12 cores, not the reference machine of SC-019. Seconds for the whole process:
+
+  | Eight branches, unless the row says otherwise | Median | 95th percentile | Maximum | Recorded |
+  |---|---|---|---|---|
+  | 500 files each, only the last pair conflicts | 0.47 | 0.49 | 0.50 | the conflict, 20 of 20 |
+  | 500 files each, no file in common | 0.46 | 0.50 | 0.50 | no line, 20 of 20 |
+  | 500 files each and one file in common, clean | 0.62 | 0.65 | 0.65 | the shared file, 20 of 20 |
+  | the same 3 files, clean | 0.64 | 0.75 | 0.77 | the shared files, 20 of 20 |
+  | the same 20 files, clean | 0.98 | 1.07 | 1.08 | the shared files, 20 of 20 |
+  | two branches, the same 500 files, clean | 0.62 | 0.71 | 0.74 | the shared files, 20 of 20 |
+  | the same 500 files, clean | 2.34 | 2.78 | 2.79 | `timeout`, 20 of 20 |
+
+- *Limits that stay.* In the last row each of the 28 merges writes hundreds of files, and removing them passes the deadline. A conflict in such a set can therefore end as a `timeout` line too. `git merge-tree` can also report a conflict for a pair without a shared file: one side renames a directory and the other adds a file to the old one. H1 does not merge that pair and records nothing for it; H2 always merges its one pair and does report it.
+- *What "nothing is written" means.* No object, ref, index or file of the working tree is added or changed. When a merged tree or blob already exists as a loose object of the repository, `git` can update the modification time of that object file.
 
 **The line about shared files.** The pilot gate says that pairs which share files and merge cleanly are summarized in one line which says that this does not prove independence. The same sentence of the gate forbids a `warn` notice without a textual conflict, so while piece 2 only records, that line cannot be a notice. It is operator output: `--status` always prints the fixed line "Pairs that changed the same files and merged cleanly were seen in {n} check(s). A clean merge does not show that the work is independent.", where n counts the record lines with the code `shared-files-clean-merge` or `textual-conflict-and-shared-files`, from H1 and from H2. The README and the one-page guide quote the sentence and name the command. The third code exists so that such a pair still reaches the line when a conflict occurs in the same run (item 12 of the record).
 
@@ -299,28 +314,63 @@ Why it is not sent: the host documentation says `additionalContext` on `Stop` ma
 
 ### Piece 3: the notice at integration
 
-H2 fires for `Bash` commands that the host matches against `Bash(git *)`. The host documentation says the `if` rule is tested for each subcommand of a compound command, so H2 also fires for `cd d && git merge b`. The probe saw that: the rule fired for every `git` form it tried, the compound one included, and not for `ls` or `gh pr merge 1` (O1.2, O1.3, O1.5). `hook-check` reads `tool_input.command` in memory and accepts exactly two forms. After leading and trailing blanks are removed, the whole command must be three words separated by single blanks:
+H2 fires for `Bash` commands that the host matches against `Bash(git *)`. The host documentation says the `if` rule is tested for each subcommand of a compound command, so H2 also fires for `cd d && git merge b`. The probe saw that: the rule fired for every `git` form it tried, the compound one included, and not for `ls` or `gh pr merge 1` (O1.2, O1.3, O1.5). `hook-check` reads `tool_input.command` in memory and accepts exactly two forms, each with the closed list of options of the [amendment below](#amendment-2026-12-25-closed-options-in-the-two-forms-finding-f7). Without options, after leading and trailing blanks are removed, the whole command must be three words separated by single blanks:
 
 - `git merge <operand>`
 - `git rebase <operand>`
 
-where `<operand>` is made only of ASCII letters, digits and `. _ / -` and does not start with `-`. Every other command returns `{}`. In particular: a global option before the subcommand (`-C <path>`, `-c <name>=<value>`, `--git-dir`, `--work-tree`), because the merge would then happen in another repository or worktree and a notice about the `HEAD` of the hook `cwd` would be about the wrong `HEAD`; an environment assignment before `git`; a compound command (`&&`, `;`, `|`, a subshell, a substitution), for the same reason; any option of the subcommand, `--abort` and `--continue` included; a second operand; and `git cherry-pick`, because comparing two branch tips is not what a cherry-pick does and can report a conflict where the pick is clean.
+where `<operand>` is made only of ASCII letters, digits and `. _ / -` and does not start with `-`. Every other command returns `{}`. In particular: a global option before the subcommand (`-C <path>`, `-c <name>=<value>`, `--git-dir`, `--work-tree`), because the merge would then happen in another repository or worktree and a notice about the `HEAD` of the hook `cwd` would be about the wrong `HEAD`; an environment assignment before `git`; a compound command (`&&`, `;`, `|`, a subshell, a substitution), for the same reason; any option of the subcommand that is not in that list, `--abort` and `--continue` included; a second operand; and `git cherry-pick`, because comparing two branch tips is not what a cherry-pick does and can report a conflict where the pick is clean.
 
 The operand is never passed to a subprocess. `hook-check` lists all refs of the workspace once with `git for-each-ref`, called with a fixed format and no pattern, and with a bound on the output; over the bound it returns `{}` and records `over-bound`. It uses the operand only if all of these hold, compared byte for byte with the names `git` printed:
 
 - a ref named `refs/heads/<operand>` is in the list;
 - no ref named `refs/<operand>` and no ref named `refs/tags/<operand>` is in the list;
-- the operand is not `HEAD` and does not end in `_HEAD`.
+- the operand is not `HEAD` and does not end in `_HEAD`;
+- no ref of that name exists outside `refs/` (added on 2026-12-25; see the dated note below).
 
 The reason for the second and third lines is that Git resolves a short name as `refs/<name>`, as a tag and as one of its own pseudo-refs before it resolves it as a branch (I-6). `hook-check` then works with the **object id** that `git` printed next to `refs/heads/<operand>`. A commit id, a remote ref, an expression such as `HEAD~2`, a name that a tag shares, `heads/<branch>` or an unmatched string returns `{}`.
 
-With a matched branch, `hook-check` computes `textualMerge` between the object id of `HEAD` in the registered root that step 4 resolved and the object id of that branch. A conflict produces template N2. A clean result in which the branch changed at least one file that `HEAD` also changed since their merge base prints `{}` and writes one line `no-opinion none shared-files-clean-merge`, in `audit` and in `warn`, using the same `kind: git` analysis as H1. Any other clean result, and an unavailable one, returns `{}` without a line.
+With a matched branch, `hook-check` computes `textualMerge` between the object id of `HEAD` in the registered root that step 4 resolved and the object id of that branch. A conflict produces template N2. A clean result in which the branch changed at least one file that `HEAD` also changed since their merge base prints `{}` and writes one line `no-opinion none shared-files-clean-merge`, in `audit` and in `warn`, by the same rule as H1. Any other clean result, and an unavailable one, returns `{}` without a line.
 
-**Dated note, 2026-12-25: shared files in H2, and two more names that are refused.** Decided by a model agent (Claude Opus 5.6) under the owner's delegation of 2026-12-24.
+**Dated note, 2026-12-25: shared files in H2, and three more names that are refused.** Decided by a model agent (Claude Opus 5.6) under the owner's delegation of 2026-12-24; the last point after an independent review.
 
-- SC-011 lets only literals and object ids reach a subprocess. The `kind: git` analysis passes the name of every changed file to `git`, twice for each of two readings, so it cannot meet that scenario, and the model's command would wait for it: a clean merge of a branch with some tens of files would take the whole budget and end as a `timeout` line. So H2 asks the same question with object ids only: `git merge-base --all`, and `git diff --name-only` from the one merge base to each side. With several merge bases the answer is not known and there is no line. "Using the same `kind: git` analysis as H1" is not applied to H2 for this reason. To undo: call the analysis for the two commits with their merge base as the base, and widen SC-011 to the names of changed files.
+- SC-011 lets only literals and object ids reach a subprocess. The `kind: git` analysis passes the name of every changed file to `git`, so it cannot meet that scenario, and the model's command would wait for it. H2 therefore asked the question with object ids only, and since the amendment of [Piece 2](#piece-2-the-stop-report) H1 does the same, with the same rule. When the answer is not known, there is no line.
 - Besides literals and object ids, the arguments hold the registered root (`git -C`) and paths inside the temporary directory of the run.
-- An operand of 40 or 64 hexadecimal characters returns `{}`, because Git reads it as a commit id before it looks for a branch of that name. The names that take precedence over a branch are compared without regard to case, because on a disk that ignores case Git finds a tag `Side` for the word `side`. Both rules only add silence.
+- An operand of 40 or 64 hexadecimal characters returns `{}`, because Git reads it as a commit id before it looks for a branch of that name. The names that take precedence over a branch are compared without regard to case, because on a disk that ignores case Git finds a tag `Side` for the word `side`.
+- Git reads a name first as a ref outside `refs/`, which is a file directly in the Git directory, such as `.git/side`, and `git for-each-ref` does not list those. So a branch whose name also exists in the Git directory of the worktree or in the common one returns `{}`, in silence. The test is `lstat` on the name that `git` printed and that the operand equals. In a repository that keeps its refs in a reftable such a name is not a file, so H2 returns `{}` for every command there. To undo that limit: a way to list those names that does not pass the operand to `git`.
+
+These rules only add silence.
+
+#### Amendment, 2026-12-25: closed options in the two forms (finding F7)
+
+Decided by the tech lead agent (model: Claude Opus 5.6) under the owner's delegation of 2026-12-24, before any protocol of T012 was hashed and before any session. An independent review of this amendment is pending and comes before the hash.
+
+**What changes.** The two forms accept options from a closed list, before or after the single operand, with single blanks between the words:
+
+- `git merge`: `--no-ff`, `--ff`, `--no-edit`, `--edit`, `--no-commit`, `--commit`, `--stat`, `-n`, `--no-stat`, `-q`, `--quiet`, `-v`, `--verbose`, `--signoff`, and once `-m "<text>"`, `--message "<text>"` or `--message="<text>"`, with double or single quotes.
+- `git rebase`: `--no-ff`, `--force-rebase`, `-f`, `--stat`, `-n`, `--no-stat`, `-q`, `--quiet`, `-v`, `--verbose`, `--signoff`. Not `-m`: for `rebase` it means `--merge`, and the text after it would be the operand.
+
+The text of a message is not empty and has no `$`, backquote, backslash, exclamation mark, quote of either kind, control character or line separator. So the shell passes it as it is, and it cannot end early. It is read in memory, is never stored and reaches no subprocess.
+
+**Why these.** The guarantee is that a notice is never about another commit or another `HEAD` than the ones of the command. An option is in the list only when the Git documentation (`git-merge`, `git-rebase`, Git 2.54) gives it another effect than on the commit that is merged, on what it is merged into, or on the merged content:
+
+| Options | What the documentation says that they set |
+|---|---|
+| `--ff`, `--no-ff` (`merge`) | whether a merge commit is made when the branch already contains `HEAD`; such a pair cannot conflict |
+| `--commit`, `--no-commit` | whether the result is committed at once |
+| `--edit`, `--no-edit`, `-m`, `--message`, `--signoff` | the message of the commit |
+| `--stat`, `-n`, `--no-stat`, `-q`, `--quiet`, `-v`, `--verbose` | what is printed |
+| `--no-ff`, `--force-rebase`, `-f` (`rebase`) | that unchanged commits are replayed too, onto the same commit |
+
+`--message` is not in the documentation of `git-merge`, which names only `-m`; Git accepts it, and the test below runs it.
+
+**What stays silent.** Everything else, as before. Options that choose the content or the base: `-s`, `-X`, `--squash`, `--onto`, `--allow-unrelated-histories`, `--fork-point`. Options that nobody has shown to be harmless, `--autostash`, `--no-verify` and `--ff-only` among them. Abbreviated and joined options (`-nq`), a second operand or message, a quoted operand, two blanks, and any second command, redirection, variable, glob or `-C`, because after those `HEAD` can be another.
+
+**Evidence.** `tests/fixtures/notify/merge_commands.json` has the accepted and the refused rows. For each accepted row a test runs the same command with a shell and the real Git in a copy of the repository, and compares: a notice exactly where Git stops with unmerged files, about the commit in `MERGE_HEAD` or `onto`, with `HEAD` where the check read it. These are synthetic repositories; settings such as `branch.<name>.mergeOptions`, `merge.ff=only` or a merge driver can still make the real command differ from `git merge-tree`, as before this amendment.
+
+**Coverage that is still missing.** `git checkout main && git merge x`, `cd <path> && git merge x`, `git -C <path> merge x`, `git merge x 2>&1`, `git merge x | tail`, `git merge x; git status`, `git merge "x"`, a message with quotes inside such as `-m "Merge branch 'x'"`, `git merge origin/x` and `git pull` get no notice. Of 42 command forms written by an agent, 41 of which conflict in a seeded repository, 8 now give a notice; before, 2 did. None gave a notice without a conflict. The list is not a frequency of real use. A model often adds a second command or a redirection, so arm A of T012 can still miss n of n, and rule 5 of the [seeded measurement](#the-seeded-measurement-t012) stays as it is.
+
+**To undo.** Empty the two lists `_OPTIONS` in `agent_braid/plugin_notice_checks.py` and drop `_MESSAGE`, remove the rows with options from the fixture, and restore the row of SC-011. No stored data depends on it.
 
 For `rebase` the check compares the two tips. A rebase replays commits one by one, which can differ from that, and template N2 says so for `rebase`. The notice states only what was compared.
 
@@ -413,7 +463,7 @@ The pilot gate says «los avisos detectan los choques sembrados». [T001's recor
 
 On the shared-files cases of arm C, T012 also checks that no notice is sent and that the count n of the `--status` line rises (item 12).
 
-One point is open and must be closed before the protocol is hashed (finding F7 of the record). With two exact command forms, arm A will probably not reach n of n when the model chooses the command. Either a reviewed amendment widens the accepted forms and keeps the guarantee that a notice is never about another `HEAD`, or alpha.10 is planned with H3 to H6 only. This specification does not make that choice.
+Finding F7 of the record asked for a choice before the protocol is hashed: with two exact command forms, arm A will probably not reach n of n when the model chooses the command. Decided on 2026-12-25 by the tech lead agent, before any protocol was hashed and before any session: the accepted forms are widened by a closed list of options that change neither which commit is merged nor into what ([amendment of Piece 3](#amendment-2026-12-25-closed-options-in-the-two-forms-finding-f7)). The guarantee stays that a notice is never about another `HEAD`. The rules above do not change, and commands outside the list still count as missed in arm A. If arm A is not n of n, alpha.10 ships with H3 to H6 only, as rule 5 says. The independent review of the amendment is pending and must be done before the hash.
 
 To undo rules 4 to 7: the clause can be met in full only when piece 2 sends, either by the owner's answer to OQ-6 or by a later dated amendment for a stateless background `Stop` notice (probe observation O4.4), with its own review and host observation.
 
@@ -487,6 +537,8 @@ H1 MUST return `{}` without analysis when `stop_hook_active` is true, and the ho
 
 For H2, `hook-check` MUST act only on the two forms `git merge <operand>` and `git rebase <operand>` of [Piece 3](#piece-3-the-notice-at-integration); MUST use the operand only when `git for-each-ref` printed a ref named `refs/heads/<operand>`, printed no ref named `refs/<operand>` or `refs/tags/<operand>`, and the operand is not `HEAD` and does not end in `_HEAD`; MUST pass to a subprocess only the object id that `git` printed, never the operand or the name; and MUST record, without a notice, a clean merge of a branch that changed a file which `HEAD` also changed.
 
+**Amendment, 2026-12-25.** "The two forms" are those of Piece 3 as [amended](#amendment-2026-12-25-closed-options-in-the-two-forms-finding-f7): with options of the closed list. The operand MUST also be refused, without a line, when a ref of that name exists outside `refs/`.
+
 **SC-011:** Given a workspace where the branch `zq-side` conflicts with `HEAD`, the branch `zq-clean` changes other files than `HEAD` and the branch `zq-shared` changes a file that `HEAD` also changed since their merge base and merges cleanly, when H2 runs in `warn` with each command of this table, then the result is the one listed:
 
 | Command | Result |
@@ -506,14 +558,19 @@ For H2, `hook-check` MUST act only on the two forms `git merge <operand>` and `g
 | `git --git-dir=.git merge zq-side`, `git --work-tree=. merge zq-side` | `{}` |
 | `GIT_DIR=.git git merge zq-side` | `{}` |
 | `cd d && git merge zq-side`, `git merge zq-side; ls`, `git merge zq-side \| cat` | `{}` |
-| `git merge --no-ff zq-side`, `git merge --abort`, `git rebase --continue` | `{}` |
+| `git merge --no-ff zq-side`, `git merge zq-side --no-edit`, `git merge --no-ff -m "one text" zq-side` (amended on 2026-12-25) | notice N2 without the replay sentence |
+| `git rebase --no-ff zq-side` (amended on 2026-12-25) | notice N2 with the replay sentence |
+| `git merge --squash zq-side`, `git merge -s ours zq-side`, `git merge -X ours zq-side`, `git merge --allow-unrelated-histories zq-side`, `git rebase --onto zq-clean zq-side` | `{}` |
+| `git merge -m "$(ls)" zq-side`, `git merge -m text zq-side`, `git rebase -m "one text" zq-side`, `git merge --no-ff zq-side && git push`, `git checkout main && git merge zq-side` | `{}` |
+| `git merge zq-side` in a workspace where `.git/zq-side` exists | `{}` |
+| `git merge --abort`, `git rebase --continue` | `{}` |
 | `git merge zq-side zq-clean` | `{}` |
 | `git merge $(cat f)`, `git merge "zq-side"` | `{}` |
 | `git merge HEAD~1`, `git merge <commit id>`, `git merge origin/zq-side`, `git merge zq-none` | `{}` |
 | `git cherry-pick zq-side` | `{}` |
 | `git push`, `git status` | `{}` |
 
-And a process trace of all rows shows that every argument of every subprocess is either a literal of the program or an object id of 40 or 64 hexadecimal characters that `git` printed, that `git for-each-ref` is called with no pattern, and that the strings `zq-side`, `zq-clean` and `zq-shared`, which cannot occur in a hexadecimal id, appear in no argument and no environment value. No row other than `git merge zq-shared` writes a `shared-files-clean-merge` line.
+And a process trace of all rows shows that every argument of every subprocess is either a literal of the program or an object id of 40 or 64 hexadecimal characters that `git` printed, that `git for-each-ref` is called with no pattern, and that the strings `zq-side`, `zq-clean` and `zq-shared`, which cannot occur in a hexadecimal id, appear in no argument and no environment value. No row that does not merge or rebase `zq-shared` writes a `shared-files-clean-merge` line. For every accepted command, a real `git merge` or `git rebase` of the same words in a copy of the workspace conflicts exactly when there is a notice (added on 2026-12-25).
 
 ### REQ-012 — Closed templates without repository text
 
@@ -653,7 +710,7 @@ Shared terms follow the root `TERMINOLOGY.md`.
 - Risk: managed settings with `allowManagedHooksOnly` stop every hook of this plugin unless the administrator force-enables it. The pilot must be useful without the companion (REQ-005).
 - Risk: the host changes hook behaviour between versions; versions 2.1.353 and 2.1.354 changed failure handling within one week (REQ-020). The installer refuses below 2.1.358, later versions are published as not observed, and the minimum changes only by repeating the probe on the new version.
 - Risk: the scratch repository used by `textualMerge` ignores the repository's merge drivers and attributes, so a result can differ from the user's real merge (REQ-009). The notice names `git merge-tree` as its source.
-- Risk: only two exact command forms are accepted, so most ways of writing a merge get no notice (REQ-011). A miss is silence. A notice is never about another repository, worktree or `HEAD` than the one of the hook `cwd`, because every form that could change them returns `{}`. Under rule 2 of [The seeded measurement](#the-seeded-measurement-t012) this makes it likely that the integration notice does not reach n of n, and then it is not shipped in alpha.10.
+- Risk: only two command forms with a closed list of options are accepted, so most ways of writing a merge get no notice (REQ-011). A miss is silence. A notice is never about another repository, worktree or `HEAD` than the one of the hook `cwd`, because every form that could change them returns `{}`. Under rule 2 of [The seeded measurement](#the-seeded-measurement-t012) this makes it likely that the integration notice does not reach n of n, and then it is not shipped in alpha.10.
 - Risk: for `git rebase` the notice reports a comparison of tips, which is not what a rebase does step by step (REQ-011). The notice says what was compared and carries the replay sentence.
 - Risk: H2 starts a process for every `git` command the model runs (REQ-019). Mode `off` costs one shell start and no interpreter.
 - Risk: sessions whose `cwd` is outside a registered workspace, or in a worktree that is not registered, send nothing to the inbox (REQ-015, I-5). The panel says so.

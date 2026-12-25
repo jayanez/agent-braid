@@ -5,9 +5,11 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
+import time
 import unittest
 
-from agent_braid import plugin_notices as notices
+from agent_braid import plugin_notice_checks as checks, plugin_notices as notices
 from tests.test_plugin_hook_check import Base as HookBase
 from tests.test_plugin_register import git, tree
 
@@ -20,9 +22,9 @@ SENT = 'H2 warn additionalContext would-warn textual-conflict'
 SHARED = 'H2 %s no-opinion none shared-files-clean-merge'
 # Every other argument is an object id, the registered root or a path in the temporary directory.
 LITERALS = {'git', '-C', 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}', 'for-each-ref',
-            '--format=%(objectname) %(refname)', 'version', '--git-common-dir', 'init', '--bare', '--template=', '-q',
-            'merge-tree', '--write-tree', '--no-messages', 'merge-base', '--all', 'diff', '--no-ext-diff', '--no-textconv',
-            '--no-renames', '--name-only', '-z', '--'}
+            '--format=%(objectname) %(refname)', '--path-format=absolute', '--git-dir', '--is-shallow-repository', 'version',
+            '--git-common-dir', 'init', '--bare', '--template=', '-q', 'merge-tree', '--write-tree', '--no-messages',
+            'merge-base', '--all', 'diff-tree', '-r', '--ignore-submodules=none', '--name-only', '-z', '--'}
 LINES = [f'line {number}' for number in range(30)]
 
 
@@ -45,6 +47,9 @@ class Base(HookBase):
         for branch, name, line in (('zq-side', 'both', 0), ('zq-shared', 'mine', 25), ('zq-clean', 'other', 0)):
             git('-C', self.zq, 'switch', '-q', '-c', branch, 'zq-behind')
             self.commit({name: text([(line, branch.removeprefix('zq-'))])}, branch)
+        git('-C', self.zq, 'switch', '-q', '-c', 'zq-moved', 'zq-behind')
+        git('-C', self.zq, 'mv', 'mine', 'moved')
+        git('-C', self.zq, 'commit', '-q', '-m', 'moved')
         git('-C', self.zq, 'switch', '-q', 'main')
         self.commit({'both': text([(0, 'main')]), 'mine': text([(0, 'main')])}, 'main')
         git('-C', self.zq, 'switch', '-q', '-c', 'zq-ahead')
@@ -73,14 +78,65 @@ class Base(HookBase):
 class CommandTests(Base):
     def other_names(self):
         """Branches in conflict whose name Git gives to something else first, and a remote branch."""
-        for branch in ('zq-tagged', 'zq-cased', 'zq-ref', 'zq_head', 'head', '0123456789abcdef0123456789abcdef01234567'):
+        for branch in ('zq-tagged', 'zq-cased', 'zq-ref', 'zq_head', 'head', '0123456789abcdef0123456789abcdef01234567',
+                       'zq-root', 'zq/root', 'ZQ-ROOT-2'):
             git('-C', self.zq, 'branch', branch, 'zq-side')
         for tag in ('zq-tagged', 'ZQ-Cased'):
             git('-C', self.zq, 'tag', tag, 'zq-clean')
-        for ref in ('refs/zq-ref', 'refs/remotes/origin/zq-side'):
+        for ref in ('refs/zq-ref', 'refs/remotes/origin/zq-side', 'zq-root', 'zq/root', 'ZQ-ROOT-2'):
             path = self.zq / '.git' / ref
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(self.id('zq-clean') + '\n')
+
+    def test_the_closed_list_of_forms(self):
+        """Every row that Git would be asked about has a result, except the names that Git gives to something else."""
+        for row in VECTORS:
+            with self.subTest(command=row['command']):
+                read = checks.accepted_form(row['command'].replace('{tip}', self.tip))
+                if 'result' in row:
+                    self.assertRegex(read[1], '^(?:zq-[a-z]+|main)$')
+                elif read:
+                    self.assertIn(read[1].removeprefix('heads/').removeprefix('refs/heads/'), (
+                        'HEAD', 'FETCH_HEAD', 'ORIG_HEAD', 'MERGE_HEAD', 'head', 'zq_head', 'zq-side', 'zq-tagged', 'zq-cased',
+                        'zq-ref', self.tip, '0123456789abcdef0123456789abcdef01234567', 'origin/zq-side', 'zq-none', 'ZQ-SIDE',
+                        'zq-root', 'zq/root', 'ZQ-ROOT-2'))
+                    self.assertNotEqual(read[1], 'zq-side')
+
+    def test_the_notice_agrees_with_what_git_then_does(self):
+        """Each accepted command, run by a shell and by Git in a copy: the commit, the HEAD and the conflict are the same."""
+        main, git_path = self.id('main'), shutil.which('git')
+        env = {'PATH': os.environ['PATH'], 'HOME': str(self.base / 'nobody'), 'GIT_CONFIG_GLOBAL': os.devnull,
+               'GIT_CONFIG_NOSYSTEM': '1', 'GIT_EDITOR': 'true', 'LC_ALL': 'C',
+               **{f'GIT_{who}_{what}': value for who in ('AUTHOR', 'COMMITTER')
+                  for what, value in (('NAME', 't'), ('EMAIL', 't@example.invalid'))}}
+        copy = self.base / 'copy'
+
+        def ask(*args):
+            done = subprocess.run([git_path, '-C', copy, *args], capture_output=True, text=True, env=env)
+            return done.stdout.strip()
+
+        for row in VECTORS:
+            if 'result' not in row:
+                continue
+            with self.subTest(command=row['command']):
+                shutil.copytree(self.zq, copy)
+                self.addCleanup(shutil.rmtree, copy, ignore_errors=True)
+                verb, branch = checks.accepted_form(row['command'])
+                done = subprocess.run(['sh', '-c', row['command']], cwd=copy, capture_output=True, text=True, env=env)
+                conflict = row['result'].startswith('notice')
+                self.assertEqual(bool(ask('ls-files', '--unmerged')), conflict, done)
+                self.assertEqual(done.returncode != 0, conflict, done)
+                state = copy / '.git' / 'rebase-merge'
+                if conflict and verb == 'rebase':
+                    self.assertEqual(((state / 'onto').read_text().strip(), (state / 'orig-head').read_text().strip()),
+                                     (self.id(branch), main))
+                elif conflict or (copy / '.git' / 'MERGE_HEAD').exists():
+                    self.assertEqual((ask('rev-parse', 'MERGE_HEAD'), ask('rev-parse', 'HEAD')), (self.id(branch), main))
+                else:
+                    self.assertFalse(state.exists())
+                    self.assertEqual(ask('merge-base', 'HEAD', branch), self.id(branch))
+                    self.assertEqual(ask('symbolic-ref', 'HEAD'), 'refs/heads/main')
+                shutil.rmtree(copy)
 
     def test_every_command_form(self):
         self.other_names()
@@ -88,12 +144,13 @@ class CommandTests(Base):
         for mode in ('warn', 'audit'):
             notices.store(self.home, 'mode', mode)
             for row in VECTORS:
-                if mode == 'audit' and 'result' not in row:
-                    continue
+                command = row['command'].replace('{tip}', self.tip)
+                if checks.accepted_form(command) is None or mode == 'audit' and 'result' not in row:
+                    continue  # refused before anything is asked: `test_a_command_that_is_not_accepted_starts_nothing`
                 with self.subTest(command=row['command'], mode=mode):
-                    output = self.merge(row['command'].replace('{tip}', self.tip))
+                    output = self.merge(command)
                     result = row.get('result', '')
-                    line = {'': [], 'shared': [SHARED % mode]}.get(result)
+                    line = {'': [], 'clean': [], 'shared': [SHARED % mode]}.get(result)
                     if line is None:
                         line = [SENT if mode == 'warn' else 'H2 audit no-opinion would-warn textual-conflict']
                     notice = NOTICE % (self.tip[:12], REPLAY if result == 'notice-replay' else '')
@@ -107,10 +164,56 @@ class CommandTests(Base):
                     self.assertFalse(self.leak.exists())
                     notices.store(self.home, 'mode', mode)
 
-    def test_a_command_that_is_not_a_merge_starts_nothing(self):
-        for command in ('git status', 'git merge --no-ff zq-side', 'git merge HEAD'):
-            self.assertEqual(self.merge(command), '{}')
-            self.assertEqual((self.trace('subprocess.Popen'), self.lines()), ([], []))
+    def test_a_command_that_is_not_accepted_starts_nothing(self):
+        for command in ('git status', 'git merge HEAD', 'git merge --squash zq-side', 'git merge -m "$(ls)" zq-side',
+                        'git rebase -m "one text" zq-side', 'git checkout zq-clean && git merge zq-side',
+                        'git merge --no-ff zq-side zq-clean', 'git merge --no-ff zq-side\ngit merge zq-clean', '', '\ud800'):
+            with self.subTest(command):
+                self.assertEqual(self.merge(command), '{}')
+                self.assertEqual((self.trace('subprocess.Popen'), self.lines()), ([], []))
+
+    def test_a_long_command_is_read_in_a_short_time(self):
+        began = time.monotonic()
+        for command in ('git merge ' + '--no-ff ' * 100_000, 'git merge -m "' + 'a -m ' * 200_000 + '" zq-side "',
+                        'git merge ' + 'a/' * 500_000 + '!', 'git merge' + ' -m "a"' * 100_000 + ' zq-side'):
+            self.assertIsNone(checks.accepted_form(command))
+        self.assertLess(time.monotonic() - began, 10)  # a third of a second, or minutes if the reader goes back
+
+    def test_names_that_only_a_reftable_can_show(self):
+        """There a ref outside `refs/` is not a file, and `git for-each-ref` does not list it."""
+        try:
+            git('-C', self.zq, 'refs', 'migrate', '--ref-format=reftable')
+        except subprocess.CalledProcessError:
+            self.skipTest('this Git has no reftable')
+        self.assertEqual((self.merge('git merge zq-side'), self.lines()), ('{}', []))
+
+    def test_a_history_that_git_shows_changed_is_not_compared(self):
+        info = self.zq / '.git' / 'info'
+        info.mkdir(exist_ok=True)
+        replaced = self.zq / '.git' / 'refs' / 'replace' / self.tip
+        replaced.parent.mkdir()
+        for path, content in ((info / 'grafts', f'{self.tip}\n'), (replaced, self.id('zq-clean') + '\n'),
+                              (self.zq / '.git' / 'shallow', self.id('zq-behind') + '\n')):
+            with self.subTest(path.name):
+                path.write_text(content)
+                for branch in ('zq-side', 'zq-shared'):
+                    self.assertEqual((self.merge(f'git merge {branch}'), self.lines()), ('{}', []))
+                    self.assertNotIn('merge-tree', self.git_log.read_text())
+                path.unlink()
+        self.assertEqual(self.merge('git merge zq-side'), NOTICE % (self.tip[:12], ''))
+
+    def test_settings_do_not_hide_a_shared_file(self):
+        """A submodule that both sides moved, in a repository that is told to ignore submodules."""
+        first, second = self.id('zq-side'), self.id('zq-clean')
+        link = lambda commit: git('-C', self.zq, 'update-index', '--add', '--cacheinfo', f'160000,{commit},sub')
+        (self.zq / '.gitmodules').write_text('[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n')
+        git('-C', self.zq, 'add', '.gitmodules')
+        for branch, start, commit in (('zq-link', 'zq-behind', first), ('zq-link-a', 'zq-link', second), ('zq-link-b', 'zq-link', second)):
+            git('-C', self.zq, 'switch', '-q', '-c', branch, start)
+            link(commit)
+            git('-C', self.zq, 'commit', '-q', '-m', branch)
+        git('-C', self.zq, 'config', 'diff.ignoreSubmodules', 'all')
+        self.assertEqual((self.merge('git merge zq-link-a'), self.lines()), ('{}', [SHARED % 'warn']))
 
     def test_a_list_of_refs_over_the_bound(self):
         packed = self.zq / '.git' / 'packed-refs'

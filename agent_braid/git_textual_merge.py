@@ -5,9 +5,11 @@
 repository whose only link to the analyzed repository is an
 ``objects/info/alternates`` entry. Git reads the commits through that entry
 and writes the merged trees and blobs to the temporary repository, which is
-deleted on exit. The analyzed repository gets no object, ref, index or
-working-tree change, and its configuration is not read, so no merge driver,
-filter or hook defined there runs.
+deleted on exit. The analyzed repository gets no new or changed object, ref,
+index or working-tree file, and its configuration is not read, so no merge
+driver, filter or hook defined there runs. Its files are not untouched in every
+respect: when a merged tree or blob already exists there as a loose object, Git
+updates the modification time of that object file, with the same content.
 
 Use
 ---
@@ -28,6 +30,7 @@ Rules
 - A cancellation (``GitExecutionCancelled``) propagates to the caller.
 - The check has its own time budget (``wall_seconds`` for all merges of one
   instance), so a slow merge cannot use up the budget of the caller.
+- Several threads may merge different pairs with one instance at the same time.
 
 Limit
 -----

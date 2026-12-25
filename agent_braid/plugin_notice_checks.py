@@ -5,24 +5,28 @@ A check answers with a reason code and the text of a closed template, or None fo
 built, checked and thrown away: in this delivery the report is recorded and not sent. What could not be compared is
 unknown and never counts as clean, and no answer says that two pieces of work do not affect each other.
 
-Merges come first and one by one, so a conflict is known even when the comparison of changed files does not fit in the
-time that is left. `git` gets commit ids that `git` printed, never a name or a word of the command. The analysis of H1
-also passes the names of changed files to `git`, as `git_adapter` does for every caller.
+Both ask the same question about a pair of commits: which files did each side change since the merge base of the pair.
+H1 asks it first and merges only the pairs that share a file. `git` gets commit ids that `git` printed, never a name or a
+word of the command.
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from itertools import combinations
 from math import comb
+import os
+from pathlib import Path
 import re
 import threading
-import time
 
 from . import plugin_notices as notices
-from .git_process import GitCommandBudget, GitInfrastructureFailure
+from .git_process import GitCommandBudget, GitCommandFailure, GitInfrastructureFailure
 from .plugin_hook_check import MAX_GIT_COMMANDS, Failure, Workspace, failure_code
 
 MAX_CANDIDATES = 8
 MAX_NAMED_PAIRS = 4
+MERGES_AT_ONCE = 4  # each one writes files; with more, none of several large ones ends within the time
 MAX_TEXT = 600
 
 REPORT = ('Agent Braid notice (experimental, advisory). git merge-tree reports a textual conflict for {c} pair(s) of agent '
@@ -36,8 +40,18 @@ _TIP = '[0-9a-f]{12}'
 _FIELDS = {'c': r'\d+', 's': r'\d+', 'u': r'\d+', 'tip': _TIP, 'more': r'(?: and \d+ more)?',
            'pairs': f'{_TIP}/{_TIP}(?:, {_TIP}/{_TIP}){{0,{MAX_NAMED_PAIRS - 1}}}', 'replay': f'(?:{re.escape(REPLAY)})?'}
 
-# The two accepted forms, whole. An option, a second operand, a quote or another command would need Git's own reading.
-_COMMAND = re.compile(r'git (merge|rebase) ([A-Za-z0-9._/][A-Za-z0-9._/-]*)')
+# The accepted commands, whole: `git merge` or `git rebase`, one operand, and options of this closed list before or after
+# it. By the Git documentation none of them changes which commit is merged, into what, or the merged content: they set how
+# the result is committed, its message and what is printed. `-m` belongs to `merge` only: for `rebase` it is `--merge`, and
+# the text after it would be the operand. A quoted text has no character that a shell expands or that could end it.
+_OPTIONS = {
+    'merge': '--no-ff|--ff|--no-edit|--edit|--no-commit|--commit|--stat|-n|--no-stat|-q|--quiet|-v|--verbose|--signoff',
+    'rebase': '--no-ff|--force-rebase|-f|--stat|-n|--no-stat|-q|--quiet|-v|--verbose|--signoff'}
+_TEXT = r'[^$`\\!"\'\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]+'
+_MESSAGE = re.compile(rf'(?:-m |--message[ =])(?:"{_TEXT}"|\'{_TEXT}\')')
+_OPTIONS['merge'] += f'|{_MESSAGE.pattern}'
+_COMMANDS = [re.compile(rf'git ({verb})(?: (?:{options}))* ([A-Za-z0-9._/][A-Za-z0-9._/-]*)(?: (?:{options}))*')
+             for verb, options in _OPTIONS.items()]
 _COMMIT_ID = re.compile(r'[0-9a-fA-F]{40}|[0-9a-fA-F]{64}')
 
 # Why a merge was not made, when the reason is a failure of this run. Any other reason only means "unknown".
@@ -66,43 +80,105 @@ class _Limit(threading.Event):
         return self.workspace.budget.cancel_event.is_set() or self.workspace.left() <= 0
 
 
-def _changed_files(workspace: Workspace, head: str, tips: list[str]) -> tuple[dict[str, set[str]], str | None]:
-    """Tip -> the files that it changed since its merge base with HEAD, from the `kind: git` analysis.
+def _directories(workspace: Workspace) -> tuple[Path, Path] | None:
+    """The Git directory of the workspace and the common one.
 
-    A tip that is missing from the answer is unknown; the second value is the failure that caused it, if one did.
-    One analysis of eight branches takes longer than the whole budget, so they run two by two at the same time.
+    None for a shallow clone or a grafts file: `git` then shows a commit without parents that it has, or with others.
     """
-    from concurrent.futures import ThreadPoolExecutor
+    lines = workspace.git('rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir',
+                          '--is-shallow-repository').split(b'\n')
+    if len(lines) != 4 or lines[2] != b'false':
+        return None
+    own, common = (Path(os.fsdecode(line)) for line in lines[:2])
+    return None if os.path.lexists(common / 'info' / 'grafts') else (own, common)
 
-    from .analysis import InvalidAnalysis
-    from .git_adapter import REQUEST_VERSION, analyze_git_with_provenance
 
-    budget = GitCommandBudget(temp_root=workspace.budget.temp_root, max_commands=MAX_GIT_COMMANDS,
-                              cancel_event=_Limit(workspace))
+def _merge_base(workspace: Workspace, left: str, right: str) -> str | None:
+    """The one merge base of two commits. None with several, with none and when `git` fails: then the pair is unknown."""
+    try:
+        bases = workspace.git('merge-base', '--all', left, right).decode('ascii').split()
+    except GitCommandFailure:
+        return None
+    return bases[0] if len(bases) == 1 else None
 
-    def analyse(group: list[str]) -> dict[str, set[str]]:
-        request = {'gitAnalysisRequestVersion': REQUEST_VERSION, 'repository': str(workspace.root), 'baseRevision': head,
-                   'operations': [{'instanceId': tip, 'attemptId': tip, 'source': {'kind': 'commit', 'revision': tip},
-                                   'dependencies': [], 'uncertainPaths': []} for tip in group]}
+
+def _changed(workspace: Workspace, base: str, side: str) -> tuple[set[bytes], set[bytes]] | None:
+    """The files that `side` changed since `base`, and every directory above one of them. None when `git` fails.
+
+    `diff-tree` compares object ids: it reads no file and ignores the settings of `git diff`, except the one that hides
+    submodules.
+    """
+    try:
+        names = workspace.git('diff-tree', '-r', '--ignore-submodules=none', '--name-only', '-z', base, side, '--')
+    except GitCommandFailure:
+        return None
+    files = set(names.split(b'\0')) - {b''}
+    above, level = set(), files
+    while level:
+        level = {name.rpartition(b'/')[0] for name in level} - {b''} - above
+        above |= level
+    return files, above
+
+
+def _meet(mine: tuple[set[bytes], set[bytes]], theirs: tuple[set[bytes], set[bytes]]) -> bool:
+    """Whether both changed one file, or one has a file where the other has a directory."""
+    return not (mine[0].isdisjoint(theirs[0]) and mine[0].isdisjoint(theirs[1]) and mine[1].isdisjoint(theirs[0]))
+
+
+def _share_a_file(workspace: Workspace, left: str, right: str) -> bool:
+    """Whether H2 records a clean merge. When it is not known, or one side contains the other, there is nothing to record."""
+    base = _merge_base(workspace, left, right)
+    if base in (None, left, right):
+        return False
+    sides = [_changed(workspace, base, side) for side in (left, right)]
+    return None not in sides and _meet(*sides)
+
+
+def _compare(workspace: Workspace, pairs: list[tuple[str, str]]) -> tuple[dict[tuple[str, str], str], str | None]:
+    """Pair -> `conflict`, `clean` (it shares a file and merges) or `apart` (no file in common, or one contains the other).
+
+    A pair that is missing from the answer is unknown, whatever the cause. The second value is the failure of this run
+    that made one unknown, if there was one. Every step runs in the pool, which has one thread more than one slow branch
+    can hold: one for its files and one for each pair that waits for them.
+    Merges have a smaller limit, so a branch whose merges are slow can still hold those of the others.
+    """
+    timed = replace(workspace, budget=GitCommandBudget(temp_root=workspace.budget.temp_root, max_commands=MAX_GIT_COMMANDS,
+                                                       cancel_event=_Limit(workspace)))
+    lost, found, turn = [], {}, threading.Semaphore(MERGES_AT_ONCE)
+
+    def attempt(step, *args):
         try:
-            # With an environment of its own the analysis does not ask for the user's Git configuration.
-            _, seen = analyze_git_with_provenance(request, env=workspace.env, budget=budget, allow_moved_base=True)
-        except InvalidAnalysis:
-            return {}
-        return {row['instanceId']: {change['path'] for change in row['changes']}
-                for row in seen['operations'] if 'mergeBase' in row}
+            return step(*args)
+        except GitInfrastructureFailure as exc:
+            lost.append(failure_code(exc))
+            return None
 
-    groups = [tips[index:index + 2] for index in range(0, len(tips), 2)]
-    if len(groups[-1]) == 1:
-        groups[-1].append(tips[0])  # an analysis needs two
-    changed, failure = {}, None
-    with ThreadPoolExecutor(len(groups)) as pool:
-        for future in [pool.submit(analyse, group) for group in groups]:
-            try:
-                changed.update(future.result())
-            except GitInfrastructureFailure as exc:
-                failure = failure_code(exc)
-    return changed, failure
+    def judge(pair, base, sides):
+        if base in pair:
+            return 'apart'
+        changed = [side.result() for side in sides]
+        if None in changed:
+            return None
+        if not _meet(*changed):
+            return 'apart'
+        with turn:
+            merge = merger.merge(*pair)
+        if merge.get('reason') in _LOST:
+            lost.append(_LOST[merge['reason']])
+        return merge['status'] if merge['status'] in ('conflict', 'clean') else None
+
+    with ThreadPoolExecutor(MAX_CANDIDATES + 1) as pool:
+        bases = dict(zip(pairs, pool.map(lambda pair: attempt(_merge_base, timed, *pair), pairs)))
+        # All of these are in the queue before the first pair that waits for one, so no pair can wait for ever.
+        files = {(base, side): pool.submit(attempt, _changed, timed, base, side) for pair, base in bases.items()
+                 if base is not None and base not in pair for side in pair}
+        with workspace.textual_merge() as merger:
+            asked = {pair: pool.submit(attempt, judge, pair, base, [files.get((base, side)) for side in pair])
+                     for pair, base in bases.items() if base is not None}
+            for pair, answer in asked.items():
+                if answer.result() is not None:
+                    found[pair] = answer.result()
+    return found, next(iter(lost), None)
 
 
 def stop_report(workspace: Workspace) -> tuple[str, str | None] | None:
@@ -118,24 +194,17 @@ def stop_report(workspace: Workspace) -> tuple[str, str | None] | None:
     listed = workspace.git('for-each-ref', '--sort=-committerdate', f'--no-merged={head}',
                            '--format=%(if)%(worktreepath)%(then)%(objectname)%(end)', 'refs/heads/')
     tips = list(dict.fromkeys(listed.decode('ascii').split()))
-    if len(tips) < 2:
+    if len(tips) < 2 or _directories(workspace) is None or workspace.git('for-each-ref', '--count=1', 'refs/replace/'):
         return None
-    with workspace.textual_merge() as merger:
-        merges = {pair: merger.merge(*pair) for pair in combinations(tips[:MAX_CANDIDATES], 2)}
-    conflicts = [pair for pair, merge in merges.items() if merge['status'] == 'conflict']
-    clean = [pair for pair, merge in merges.items() if merge['status'] == 'clean']
-    lost = next((_LOST[merge['reason']] for merge in merges.values() if merge.get('reason') in _LOST), None)
-    changed = {}
-    if clean:
-        changed, failure = _changed_files(workspace, head, sorted({tip for pair in clean for tip in pair}))
-        lost = lost or failure
-    compared = [changed[left] & changed[right] for left, right in clean if left in changed and right in changed]
-    shared = sum(map(bool, compared))
+    pairs = list(combinations(tips[:MAX_CANDIDATES], 2))
+    found, lost = _compare(workspace, pairs)
+    conflicts = [pair for pair in pairs if found.get(pair) == 'conflict']
+    shared = list(found.values()).count('clean')
     if conflicts:
         named = ', '.join(f'{left[:12]}/{right[:12]}' for left, right in conflicts[:MAX_NAMED_PAIRS])
         rest = len(conflicts) - MAX_NAMED_PAIRS
         text = _fill(REPORT, c=len(conflicts), pairs=named, more=f' and {rest} more' if rest > 0 else '', s=shared,
-                     u=comb(len(tips), 2) - len(conflicts) - len(compared))
+                     u=comb(len(tips), 2) - len(found))
         return (notices.CONFLICT_AND_SHARED if shared else notices.CONFLICT), text
     if shared:
         return notices.SHARED, None
@@ -144,10 +213,17 @@ def stop_report(workspace: Workspace) -> tuple[str, str | None] | None:
     return None
 
 
+def accepted_form(command: str) -> tuple[str, str] | None:
+    """`merge` or `rebase` and the operand, when the whole command is one of the accepted forms."""
+    match = next(filter(None, (form.fullmatch(command.strip(' \t')) for form in _COMMANDS)), None)
+    return match.groups() if match and len(_MESSAGE.findall(command)) < 2 else None
+
+
 def _branch_tip(workspace: Workspace, operand: str) -> str | None:
     """The commit of the local branch `operand`, or None when Git could read that word as something else.
 
-    Git tries `HEAD` and its like, `refs/<name>` and a tag before a branch. A disk can ignore the case of those names.
+    Git tries a ref of that name outside `refs/`, `refs/<name>` and a tag before a branch. A disk can ignore the case of
+    those names. With a replace ref in the repository Git shows other commits than the ones compared here.
     """
     if operand.upper() == 'HEAD' or operand.upper().endswith('_HEAD') or _COMMIT_ID.fullmatch(operand):
         return None
@@ -156,33 +232,23 @@ def _branch_tip(workspace: Workspace, operand: str) -> str | None:
     tip = None
     for line in workspace.git('for-each-ref', '--format=%(objectname) %(refname)').split(b'\n'):
         commit, _, name = line.partition(b' ')
-        if name.lower() in before:
+        if name.lower() in before or name.startswith(b'refs/replace/'):
             return None
         if name == branch:
             tip = commit.decode('ascii')
+    directories = _directories(workspace) if tip else None
+    # A ref outside `refs/` is a file here, or an entry of a reftable, which `for-each-ref` does not list.
+    if directories is None or any(os.path.lexists(place / name) for place in directories for name in (operand, 'reftable')):
+        return None
     return tip
 
 
-def _share_a_file(workspace: Workspace, left: str, right: str) -> bool:
-    """Whether both sides changed one file since their merge base. With several merge bases it is not known.
-
-    This is what the `kind: git` analysis compares, asked with commit ids only and without reading the files: the model's
-    command waits for this handler, and the analysis starts four processes for each changed file.
-    """
-    bases = workspace.git('merge-base', '--all', left, right).decode('ascii').split()
-    if len(bases) != 1 or bases[0] in (left, right):
-        return False
-    mine, theirs = (set(workspace.git('diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--name-only', '-z',
-                                      bases[0], side, '--').split(b'\0')) - {b''} for side in (left, right))
-    return not mine.isdisjoint(theirs)
-
-
 def integration_notice(workspace: Workspace) -> tuple[str, str | None] | None:
-    """H2: compare HEAD with the local branch that `git merge <branch>` or `git rebase <branch>` names."""
-    match = _COMMAND.fullmatch(workspace.fields['command'].strip(' \t'))
-    if match is None:
+    """H2: compare HEAD with the local branch that an accepted `git merge` or `git rebase` names."""
+    form = accepted_form(workspace.fields['command'])
+    if form is None:
         return None
-    command, operand = match.groups()
+    command, operand = form
     tip = _branch_tip(workspace, operand)
     head = workspace.head() if tip else None
     if head is None or head == tip:
