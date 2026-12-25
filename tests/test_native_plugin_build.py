@@ -395,12 +395,15 @@ class RuntimeLicenseTests(unittest.TestCase):
     def test_a_crate_that_the_list_does_not_know_stops_the_build(self):
         known = self.crates['crates'][0]
         own = {'name': 'local', 'version': '1', 'purl': 'pkg:cargo/local@1?download_url=file://.'}
+        mine = next(x for x in self.crates['ownCrates'] if x['partOf'] == 'rpds-py')
+        elsewhere = {'name': mine['name'], 'version': mine['version'],
+                     'purl': f"pkg:cargo/{mine['name']}@{mine['version']}?download_url=https://example.invalid/x"}
         foreign = {'name': 'pydantic-core', 'version': '2.50.1', 'purl': 'pkg:cargo/pydantic-core@2.50.1?download_url=file://.'}
         for platform in self.archives:
             for label, part in (('new', self.crate({**known, 'name': 'new'})), ('version', self.crate({**known, 'version': '99'})),
                                 ('archive', self.crate({**known, 'sha256': '0' * 64})), ('no digest', self.crate(known, hashes=[])),
                                 ('git', self.crate(known, purl=self.crate(known)['purl'] + '?vcs_url=git%2Bhttps://example.invalid')),
-                                ('own', own), ('own crate of another wheel', foreign),
+                                ('own', own), ('own crate of another wheel', foreign), ('own crate from elsewhere', elsewhere),
                                 ('no purl', {'name': 'bare', 'version': '1'}),
                                 ('library', {'name': 'zstd', 'version': '1', 'purl': 'pkg:generic/zstd@1'}),
                                 ('inside another', self.crate(known, components=[own]))):
