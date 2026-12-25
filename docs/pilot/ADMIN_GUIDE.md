@@ -22,7 +22,8 @@ Four marks say how far each statement was checked:
   fetch missing objects, and it refuses uncommitted work when the repository itself configures a `clean` or `process` filter.
 - There is no daemon, no login item and no hook in the main plugin.
 - **Conditional, only if the pilot build has it:** an experimental companion with notices, a **separate** plugin with its own hooks, which the installer adds
-  only with `--with-notices`. At the commit that was run it was not built ([details](EXAMPLES.md#notices)).
+  only with `--with-notices`. At the commit that was run it was not built ([details](EXAMPLES.md#notices),
+  [what to keep or delete in the kit](README.md#the-companion-in-the-build)).
 - The package also contains laboratory commands that are off. Execution of work is off after registration and needs a grant that
   an operator writes. The pilot does not use them.
 

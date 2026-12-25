@@ -17,7 +17,7 @@ No agent does any of this, contacts anybody or marks it as done. None of it is r
   - [ ] run again **every** observed value and example answer, not only the marked steps, and correct what changed
         ([what can change](README.md#what-was-run));
   - [ ] if the build has the companion with notices: keep the conditional texts, say that it is experimental, check them on the build and remove the word
-        "conditional". If it has not: delete them;
+        "conditional". If it has not, or if it has only the inbox events: [what to delete](README.md#the-companion-in-the-build);
   - [ ] remove the marks.
 - [ ] Choose a support channel, and decide who answers when you are away.
 - [ ] Accept or change the [protocol](PROTOCOL.md): the dates, the stop criteria and the 30 days for deleting what people send. Note that refusals by design count

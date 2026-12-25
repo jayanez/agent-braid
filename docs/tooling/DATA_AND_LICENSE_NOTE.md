@@ -24,8 +24,11 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 
 - **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. Git can
   update the date of an object file in `.git`.
-- **Its `git` commands** ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration, except for the
-  place of the ignore file. They fetch nothing.
+- **The `git` commands of an analysis** ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration, except
+  for the place of the ignore file. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
+  or `process` filter, uncommitted work is refused.
+- **Other `git` commands.** Registration, the checks of registered repositories and `doctor` run `git rev-parse`, `git worktree list`
+  and `git --version`. They ignore `GIT_*` variables, but use the Git configuration of the user and of the repository.
 - **`execute` and `recover`** are off after registration, and need a grant file that the operator writes.
 
 ## 2. What is stored, and where
@@ -141,6 +144,14 @@ build:
 | Apache-2.0 or BSD-3-Clause | cryptography 50.0.2 |
 | PSF-2.0 | typing_extensions 4.16.0 |
 
+The licences of the runtime itself:
+
+| Part of the runtime | Licence |
+|---|---|
+| CPython | PSF-2.0. The text is in the package, at `runtime/<platform>/lib/python3.12/LICENSE.txt` |
+| OpenSSL | Apache-2.0. That file does not name it |
+| The other libraries inside | not listed for this note |
+
 The project also contains Three.js r186 (MIT) for the viewer, Acorn 8.19.2 (MIT, only in the source archive), and code or text
 derived from Harness2 (Apache-2.0), Agent Lightning (MIT), Spec Kit (MIT) and a set of Python skills (MIT). See
 [THIRD_PARTY](../development/THIRD_PARTY.md). No vulnerability scan was made for this note.
@@ -157,6 +168,7 @@ derived from Harness2 (Apache-2.0), Agent Lightning (MIT), Spec Kit (MIT) and a 
 
 ## 9. Optional: the companion with notices, and the inbox
 
+**Conditional, only if the pilot build has it** ([what to keep or delete](../pilot/README.md#the-companion-in-the-build)).
 `agent-braid-notify` is a second, **experimental** plugin for Claude Code 2.1.358 or later. Only the installer option
 `--with-notices` adds it. Observed: its hooks were run by hand with made-up input. **Not observed in any session.**
 
@@ -170,8 +182,12 @@ Claude Code gives a hook its whole input. The companion uses only this, in regis
 
 - **The inbox** is a panel of the viewer with the sessions that wait for a person. It is in memory only and cannot answer or
   approve. Observed: the text of a question reached neither the viewer nor any file.
-- **On disk:** `notify/`, next to the registry, has the settings and `notices.log`: time, hook, mode and a fixed code, with no
-  path, branch, command or session, for 14 days at most while it is used.
+- **On disk:** `notify/`, next to the registry, has the settings and `notices.log`: time, hook, mode, a fixed code and a line identifier
+  (the time, with a random value or the process ID of the hook). It has no path, branch, command or session, and keeps 14 days at
+  most while it is used.
+- **Temporary directories.** A stopped check of the companion can leave `agent-braid-hook-check-*` in the system temporary directory,
+  maybe with repository content. `delete-data` lists them. It deletes those that are older than 10 minutes and outside a registered
+  repository.
 - **Limits.** The hooks block nothing. Silence is not evidence of no conflict.
 - **Off:** `plugin notices --mode off` stops everything, `--mode audit` what the model gets, `--inbox off` the inbox. An agent
   with shell access can change this. Disabling the main plugin stops nothing.

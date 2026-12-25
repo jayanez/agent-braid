@@ -63,11 +63,13 @@ Local usage counts are off too.
 - **Run so far:** on local builds of pre-release commits, on macOS arm64, without a host session. Alpha.9 and alpha.10 each read
   the registry of the other, and an analysis by one kept the reports of the other.
 - **Not run yet:** the installation from the tag, a Claude Code session, Linux, WSL, and the time to a first answer. Codex and
-  OpenCode were not run with this version.
+  OpenCode were not run with this version. Managed settings were tried only with alpha.9, on a Linux runner and without a session
+  ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
 - `independent_validation`: `pending`. No external person has reproduced or audited this release.
 
 ## Optional: the companion with notices and the inbox
 
+**Conditional, only if the pilot build has it** ([what to keep or delete](../pilot/README.md#the-companion-in-the-build)).
 A second, **experimental** plugin, `agent-braid-notify`, for Claude Code 2.1.358 or later. Only the installer option
 `--with-notices` adds it, and the main plugin does not need it. No session has run it.
 
