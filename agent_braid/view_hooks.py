@@ -48,7 +48,8 @@ from agent_braid.view_store import LoomStore
 
 OBSERVATIONAL_EVENTS = ("SessionStart", "SessionEnd", "SubagentStart", "SubagentStop", "PostToolUse")
 # The only payload names whose values are read, pinned from the T030 receipt. `tool_use_id` is allowlisted
-# (its name is not inventoried as dropped) but no Loom field carries it, so it is not stored.
+# (its name is not inventoried as dropped) but no Loom field carries it: it is not stored, only salted and handed to
+# `HookIngest.observer`, where the inbox compares it with the call of an open question.
 ALLOWED_FIELDS = ("hook_event_name", "session_id", "agent_id", "agent_type", "tool_name", "tool_use_id",
                   "duration_ms")
 # `duration_ms` is read only on this event (T062); on any other event its name is inventoried as dropped.
@@ -69,9 +70,9 @@ def _encodable(value: str) -> bool:
     return True
 
 
-def _text(value: Any) -> str | None:
+def _text(value: Any, limit: int = TEXT_MAX_LENGTH) -> str | None:
     """A kept free-text value, or None when absent, not a string, too long, unencodable or carrying control characters."""
-    if isinstance(value, str) and 0 < len(value) <= TEXT_MAX_LENGTH and _TEXT.fullmatch(value) and _encodable(value):
+    if isinstance(value, str) and 0 < len(value) <= limit and _TEXT.fullmatch(value) and _encodable(value):
         return value
     return None
 
@@ -109,6 +110,9 @@ class HookIngest:
         if max_strands < 1:
             raise ValueError("max_strands is at least 1")
         self.store = store
+        # Told of every accepted event that names a session: (event, salted session, salted tool-use id or None).
+        # The inbox listens here (`view_inbox.Inbox.observe`); what it does never changes a Loom event.
+        self.observer: Callable[[str, str, str | None], None] | None = None
         self._max_strands = max_strands
         self._clock = clock
         self._origin = clock()
@@ -140,8 +144,11 @@ class HookIngest:
             if session is None or (agent is None and event in ("SubagentStart", "SubagentStop")):
                 self._gap(event, "shape-unpinned")
                 return
-            session_strand = self._hash("session", session)
-            agent_strand = self._hash("agent", agent) if agent is not None else None
+            session_strand = self.digest("session", session)
+            agent_strand = self.digest("agent", agent) if agent is not None else None
+            if self.observer is not None:
+                tool_use = _identifier(payload.get("tool_use_id"))
+                self.observer(event, session_strand, None if tool_use is None else self.digest("tool-use", tool_use))
             if event == "SessionEnd":
                 self._end_session(session_strand)
                 return
@@ -160,10 +167,11 @@ class HookIngest:
             elif event == "PostToolUse":
                 self._update(target, _text(payload.get("tool_name")), self._duration(payload))
 
-    # -- internals (callers hold the lock) ---------------------------------------------------
-
-    def _hash(self, kind: str, value: str) -> str:
+    def digest(self, kind: str, value: str) -> str:
+        """The salted form of a host identifier. The inbox uses it too, so both routes name a session alike."""
         return hmac.new(self._salt, f"{kind}\0{value}".encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+    # -- internals (callers hold the lock) ---------------------------------------------------
 
     def _remember_names(self, payload: dict[str, Any], event: str) -> None:
         def kept(key: str) -> bool:

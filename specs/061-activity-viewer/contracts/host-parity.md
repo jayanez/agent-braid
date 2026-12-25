@@ -51,7 +51,10 @@ Rules that hold for every host:
    stored effect, and every observational route answers with an empty body, so the viewer takes
    no part in a host decision and never blocks the host. A stop-style signal is therefore not a
    source of `turn.idle` unless a host offers one that is observational; that is decided per host
-   at its probe and privacy review.
+   at its probe and privacy review. The pending-attention inbox
+   ([amendment of 2026-12-24](../amendment-inbox-20261224.md)) does not change this rule: it takes a
+   reduced envelope on its own route, adds no loom event, lane or state, and says that Codex and
+   OpenCode are "not reported by this host".
 5. **Same input, same page.** Two hosts that deliver the same logical facts (two sessions, one
    subagent, one stated tool call) yield the same lanes, branches, beads and labels, except for
    the host name inside the default labels (SC-029, tested at T083). The host is carried in the

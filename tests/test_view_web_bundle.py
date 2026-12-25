@@ -31,8 +31,9 @@ from tests.view_http_helpers import http_request
 
 WEB = Path(__file__).resolve().parents[1] / "integrations/agent-braid-view/web"
 VENDOR = WEB / "vendor"
-FIRST_PARTY = ("index.html", "loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js", "style.css")
-SCRIPTS = ("loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js")
+FIRST_PARTY = ("index.html", "loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js",
+               "inbox.js", "style.css")
+SCRIPTS = ("loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js", "inbox.js")
 MODULES = tuple(name for name in SCRIPTS if name != "braid-scene.js")  # what loom.js imports (the scene is a dynamic import)
 SERVED_PATHS = ("/", *(f"/web/{name}" for name in FIRST_PARTY))
 EXAMPLE = Path(__file__).resolve().parents[1] / "specs/061-activity-viewer/contracts/loom-event.example.jsonl"
@@ -843,6 +844,7 @@ register("./scene-hooks.mjs", import.meta.url);
 globalThis.location = { hash: "#v=" + (initialView || "map3d"), pathname: "/", search: "" }; // these tests drive the 3D scene stub
 globalThis.fetch = async (url) => {
   if (url === "/snapshot") return { ok: true, status: 200, json: async () => ({ model, droppedAttributeNames: [] }) };
+  if (url === "/pending") return { ok: false, status: 404 }; // a server without the inbox: the page asks once
   return new Promise(() => {}); // /events never answers: the model does not change
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));

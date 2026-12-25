@@ -294,10 +294,11 @@ human review is pending. [ADR 0051](../../docs/adr/0051-inbox-observer.md) (stat
 ADR 0032 for it, and the hooks that send the events belong to the companion plugin of
 [SPEC-094](../094-companion-notices/spec.md).
 
-This section is a pointer only. It changes no requirement, scenario or task of this file. Nothing of
-the inbox is implemented or observed on a host. The edits that the amendment requires here (the sentence
-in REQ-005, the security and privacy section, the contracts and `assurance.json`) are made by its task
-T093. Earlier approvals and historical snapshots of this specification do not cover the amendment.
+This section is a pointer only. It changes no requirement, scenario or task of this file. The viewer side
+(the two routes, the inbox and its panel) is implemented and tested with synthetic envelopes; the sender is
+not implemented and nothing of the inbox was observed on a host. The edits that the amendment requires here
+(the sentence in REQ-005, the security and privacy section, the contracts and `assurance.json`) are made by
+its task T093, which says what is still missing. Earlier approvals and historical snapshots of this specification do not cover the amendment.
 
 ## Requirements and acceptance scenarios
 
@@ -427,7 +428,9 @@ The server accepts OTLP HTTP/JSON logs and metrics (Claude Code
 hook payloads for observational events only (`SessionStart`, `SessionEnd`,
 `SubagentStart`, `SubagentStop`, `PostToolUse`). Decision events such as
 `PreToolUse`, `PermissionRequest`, `UserPromptSubmit` and `Stop` are refused, and
-the viewer never takes part in a host decision. Codex `notify` and command hooks
+the viewer never takes part in a host decision. The pending-attention inbox
+(amendment of 2026-12-24) receives reduced envelopes on its own route under REQ-037
+to REQ-046; this requirement still governs `/hook/claude`. Codex `notify` and command hooks
 need a local shim and belong to VIS.3. Only the attributes of the canonical
 allowlist in the
 [UI, security and privacy contract](contracts/ui-security-privacy.md#data-minimization)
@@ -961,6 +964,7 @@ The deviations from the SPEC-057 never-collect list are in the
 - Free text rejects control characters and bidirectional overrides; `evidenceRef` paths are relative (REQ-001).
 - Two credentials with separate rights; no credential remains in a URL, an access log or printed host configuration (REQ-004, REQ-012).
 - The viewer takes no part in a host decision: decision hook events are refused and hook responses have an empty body (REQ-004, REQ-005).
+- The pending-attention inbox receives reduced envelopes on its own route, notifies only and grants, denies or answers nothing. Question text is off by default; when the user turns it on it stays in process memory and in `GET /pending` responses, where every client with the read cookie can read it ([inbox amendment](amendment-inbox-20261224.md), REQ-037 to REQ-046).
 - Effort data stays in memory unless `--record-effort` is passed; export omits it by default and replaces absolute-path-like values (REQ-007, REQ-008).
 - Tool duration is memory only, omitted from default export (REQ-022).
 - Files are created exclusively with owner-only permissions and without following symbolic links (REQ-007, REQ-008).
