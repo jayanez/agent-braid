@@ -73,7 +73,7 @@ condition closer, the scope is reduced.
 | T3, server: parallel calls and start | done (#2073). Eight parallel calls all answer only while the queue empties within 30 s | the checks on real hosts, listed under T7 |
 | T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
 | T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
-| T6, service layer and tool texts | done (#2079), reviewed twice | a pull request of its own for the time of large Git analyses (one process per changed file: about 10 s with 100 files for each branch) and for a full inventory, which runs one call at a time; then how a real host shows a refused frame and a result that is a reference, with T7 |
+| T6, service layer and tool texts | done (#2079), reviewed twice; in this pull request, a bounded number of Git commands for each source (100 files for each branch: 13.7 s before, 0.8 s now) and calls side by side with a full inventory | how a real host shows a refused frame and a result that is a reference, with T7 |
 | T7, qualification script | in this pull request, reviewed twice. Trial on macOS arm64 with a work build: 26 pass, 0 fail, 4 not run | the first run of its workflow on GitHub, on both platforms; a shield for the four checks that start a session; a recovery that needs the grant of an operator is not covered |
 | T8, notices, pieces 1 to 3 | the frame of `hook-check` and the mode files are written and reviewed once; no notice can be sent yet | corrections, then the companion package and the two checks |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
