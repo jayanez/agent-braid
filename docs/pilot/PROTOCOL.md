@@ -23,7 +23,7 @@ tool saves time or that `independent-candidate` is always right. It does not cou
 
 - You can say no, or stop on any day, without giving a reason. Taking part or not has no effect on your work or on how it is
   evaluated.
-- To stop, turn the plugin off or remove it, and delete its data ([steps](GUIDE.md#turn-it-off-delete-the-data-remove-it)).
+- To stop, turn the plugin off or remove it, and delete its data ([steps](GUIDE.md#turn-it-off-or-leave)).
 - You can take part and send no counts. You can skip any question.
 
 ## What is never collected
@@ -52,12 +52,19 @@ mkdir -m 700 ~/braid-export
 "$AB" telemetry export ~/braid-export/counts.json                     # a file for you to read, and to send or not
 ```
 
-The counts are totals for each day: calls, answers, refusals and rough duration. These are real lines of a report:
+The export writes a file only if something was counted since the last one. If not, it answers `"status": "empty"` and there is no file.
 
+The counts are totals for each day: calls, answers, refusals and rough duration. These are real lines of a report, from a pre-release commit and
+pending a run on the published build:
+
+<!-- example: counts -->
 ```text
-2026-12-24 mcp analyze-work ok calls all 1
-2026-12-24 mcp analyze-work ok classification independent-candidate 1
-2026-12-24 mcp analyze-work refused refusal-reason arguments-invalid 1
+2026-12-25 mcp analyze-work ok calls all 6
+2026-12-25 mcp analyze-work ok classification conflicting 4
+2026-12-25 mcp analyze-work ok classification independent-candidate 6
+2026-12-25 mcp analyze-work refused calls all 3
+2026-12-25 mcp analyze-work refused refusal-reason arguments-invalid 1
+2026-12-25 mcp analyze-work refused refusal-reason other 2
 ```
 
 They have no names, paths or content. They do have dates, and in a group of five the owner can know who sent a file, so they are
@@ -83,17 +90,23 @@ Optional: did you get a first answer within 30 minutes of starting the installat
 | Criterion | What happens |
 |---|---|
 | Somebody reports a wrong `independent-candidate` | the owner pauses the pilot, tells everybody the same day and tries to reproduce it |
-| It is confirmed: two pieces of work touch the same path, or one path contains the other, and the answer was `independent-candidate` | the pilot ends and the build is withdrawn |
+| A false `independent-candidate` is confirmed. For example: two branches changed the same file, and the answer for them was `independent-candidate` | the pilot ends and the build is withdrawn |
 | A critical or high security problem in the build, or an update that loses data | the pilot ends and the build is withdrawn |
 | Fewer than three in five participants get an answer within 30 minutes | stop, and fix the installation first |
 | From the second week, the median participant uses it once a week or less | stop: it is not useful enough as it is |
 | More than 30 % of the calls are refused | stop, and fix the refusals first |
 | The company or a participant asks for it | stop for that person, or for everybody |
 
-Two pieces of work that break each other through **different** files are a known limit and not a wrong answer by this rule. They
-are still worth reporting.
+**What to report as wrong.** Every case in which `independent-candidate` turned out to be false, whatever the cause: the same file, a file that `main` had changed
+since then, or two different files that broke each other. The example in the table is only an example. The owner confirms or rejects each report and
+writes down the reason.
 
-The last two numbers come from what people choose to tell or send. If too few do, the result is "not known", not "passed".
+**Refusals by design count.** The tool also refuses on purpose: when `main` has moved, and when the tasks of a plan share no file. The usage counts put these
+under `arguments-invalid` and `other`, together with real errors, so they cannot be taken out. In the example above, 3 of 9 calls (33 %) were
+refused, and all three were of this kind. So read the 30 % with that in mind: when it is passed, the pilot stops, and the owner asks people what they
+were trying to do.
+
+The use per week and the refusals come from what people choose to tell or send. If too few do, the result is "not known", not "passed".
 
 ## After the pilot
 

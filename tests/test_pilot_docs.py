@@ -1,185 +1,347 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The pilot kit names only commands that exist, and its example answers are what the product prints.
 
-Documentation check only: it starts no host, installs nothing and is no evidence that a pilot took place.
+Documentation check only: it starts no host, installs nothing and is no evidence that a pilot took place. When the product
+changes one of these answers, correct the kit in the same change.
 """
 import contextlib
+import functools
 import io
 import json
 import os
 import re
 import shlex
 import subprocess
-import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_braid import cli, plugin_cli, units
+from agent_braid import cli, plugin_cli
+from agent_braid.analysis import render_text
+from agent_braid.tooling_mcp import ToolingConfig, ToolingService
 
 ROOT = Path(__file__).resolve().parents[1]
-KIT = sorted((ROOT / "docs" / "pilot").glob("*.md"))
-GUIDE = ROOT / "docs" / "pilot" / "GUIDE.md"
+PILOT = ROOT / "docs" / "pilot"
+KIT = sorted(PILOT.glob("*.md"))
+INSTALLER = (ROOT / "install.sh").read_text(encoding="utf-8")
 PENDING = "pending the published build"
+PENDING_RUN = "pending a run on the published build"
+TAG = r"<tag>|agent-braid--v\d+\.\d+\.\d+-[a-z]+\.\d+"
+COMMIT = r"<commit>|[0-9a-f]{40}"
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 BLOCK = re.compile(r"^```(sh|json)\n(.*?)^```$", re.S | re.M)
-EXAMPLE = re.compile(r"<!-- example: (\w+) -->\n```text\n(.*?)```\n", re.S)
+EXAMPLE = re.compile(r"<!-- (example|pairs): (\w+) -->\n```text\n(.*?)\n```\n", re.S)
+INLINE = re.compile(r"`([^`\n]+)`")
+COMPANION = re.compile(r"--with-notices|plugin notices")
+# An option that a sentence names without its command: the command that it belongs to.
+OPTION_OF = {"--telemetry": ["plugin", "setup"], "--include": ["plugin", "delete-data"], "--dry-run": ["plugin", "delete-data"]}
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+def flat(text):
+    return " ".join(text.replace("*", "").split())
 
 
 def blocks(language):
     """(file name, text before the block, body) of every block of one language in the kit."""
     for path in KIT:
-        text = path.read_text(encoding="utf-8")
+        text = read(path)
         for found in BLOCK.finditer(text):
             if found.group(1) == language:
                 yield path.name, text[:found.start()], found.group(2)
 
 
 def commands():
-    """Every command line of the kit without its comment, as (file name, words)."""
+    """Every command line of the kit, as (file name, words without the comment, whole line)."""
     for name, _, body in blocks("sh"):
         for line in body.splitlines():
             for part in line.split(" && "):
                 if words := shlex.split(part, comments=True):
-                    yield name, words
+                    yield name, words, line
+
+
+def product_commands():
+    """Every Agent Braid command of the kit, in a block or in a sentence, as (file name, arguments)."""
+    for name, words, _ in commands():
+        if words[0] == "$AB":
+            yield name, words[1:]
+    for path in KIT:
+        for code in INLINE.findall(BLOCK.sub("", read(path))):
+            words = shlex.split(code) if code.startswith(('"$AB" ', "plugin ", "telemetry ", "--")) else []
+            if words and words[0] in OPTION_OF:
+                yield path.name, OPTION_OF[words[0]] + words
+            elif words and words[0] in ("$AB", "plugin", "telemetry"):
+                yield path.name, words[words[0] == "$AB":]
+
+
+def refusal(argv):
+    """Why the real command line does not accept these arguments, or None. Nothing is run."""
+    errors = io.StringIO()
+    with mock.patch("agent_braid.plugin_cli.run", return_value=0) as plugin, \
+            mock.patch("agent_braid.tooling_telemetry_cli.run", return_value=0) as telemetry, \
+            contextlib.redirect_stderr(errors):
+        try:
+            cli.main(argv)
+        except SystemExit:
+            return errors.getvalue()
+    return None if plugin.call_count + telemetry.call_count == 1 else "it ran something else"
+
+
+@functools.cache
+def usage():
+    return subprocess.run(["sh", str(ROOT / "install.sh"), "--help"], capture_output=True, text=True, timeout=60).stdout
+
+
+@functools.cache
+def companion_is_built():
+    return refusal(["plugin", "notices", "--status"]) is None and "--with-notices" in usage()
 
 
 def anchors(path):
-    headings = re.findall(r"^#+ (.+)$", path.read_text(encoding="utf-8"), re.M)
+    headings = re.findall(r"^#+ (.+)$", read(path), re.M)
     return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}
 
 
 class PilotCommands(unittest.TestCase):
     def test_agent_braid_commands_parse(self):
         seen = set()
-        for name, words in commands():
-            if words[0] != "$AB":
+        built = companion_is_built()
+        for name, argv in product_commands():
+            if COMPANION.search(" ".join(argv)) and not built:
                 continue
-            with self.subTest(file=name, command=" ".join(words)):
-                errors = io.StringIO()
-                with mock.patch("agent_braid.plugin_cli.run", return_value=0) as plugin, \
-                        mock.patch("agent_braid.tooling_telemetry_cli.run", return_value=0) as telemetry, \
-                        contextlib.redirect_stderr(errors):
-                    try:
-                        cli.main(words[1:])
-                    except SystemExit:
-                        self.fail(errors.getvalue())
-                self.assertEqual(plugin.call_count + telemetry.call_count, 1)
-            seen.add(tuple(words[1:3]))
-        self.assertEqual(seen, {("plugin", "register"), ("plugin", "delete-data"), ("plugin", "doctor"), ("plugin", "workspaces"),
-                                ("plugin", "setup"), ("telemetry", "report"), ("telemetry", "export")})
+            with self.subTest(file=name, command=" ".join(argv)):
+                self.assertIsNone(refusal(argv))
+            seen.add(tuple(argv[:2]))
+        self.assertLessEqual({("plugin", "register"), ("plugin", "delete-data"), ("plugin", "doctor"), ("plugin", "workspaces"),
+                              ("plugin", "setup"), ("telemetry", "report"), ("telemetry", "export")}, seen)
 
-    def test_installer_and_scripts_exist(self):
-        usage = subprocess.run(["sh", str(ROOT / "install.sh"), "--help"], capture_output=True, text=True, timeout=60).stdout
+    def test_the_companion_is_conditional_until_it_is_built(self):
         found = 0
-        for name, words in commands():
+        for path in KIT:
+            for section in re.split(r"^#+ ", read(path), flags=re.M):
+                if COMPANION.search(section) and not companion_is_built():
+                    found += 1
+                    self.assertIn("conditional", section.lower(), f"{path.name}: {section.splitlines()[0]}")
+        self.assertTrue(found or companion_is_built())
+
+    def test_installer(self):
+        repository = re.search(r"^plugin_marketplace=https://github\.com/(\S+)\.git$", INSTALLER, re.M).group(1)
+        text = usage()
+        hosts = re.search(r"\[--host ([\w|]+)\]", text).group(1).split("|")
+        address = rf"https://raw\.githubusercontent\.com/{re.escape(repository)}/(?:{COMMIT})/install\.sh"
+        saved, runs = [], 0
+        for name, words, line in commands():
             if words[0] == "curl":
-                self.assertTrue((ROOT / words[2].split("/develop/")[1]).is_file(), words)
-            if words[:2] == ["sh", "agent-braid-install.sh"]:
-                found += 1
-                for option in (word for word in words if word.startswith("--")):
-                    self.assertIn(f"[{option}", usage, name)
+                self.assertEqual((words[1], words[3]), ("-fsSL", "-o"), name)
+                self.assertRegex(words[2], rf"^{address}$")
+                saved.append(words[4])
+            if words[0] == "sh":
+                runs += 1
+                with self.subTest(file=name, line=line):
+                    self.assertIn(words[1], saved + ["~/braid.sh"])
+                    self.assertIn(words[words.index("--host") + 1], hosts)
+                    self.assertRegex(words[words.index("--ref") + 1], rf"^(?:{TAG})$")
+                    for option in re.findall(r"--[a-z][a-z-]*", line):
+                        if option != "--with-notices" or companion_is_built():
+                            self.assertIn(f"[{option}", text)
+        self.assertEqual((saved, runs), (["~/braid.sh"], 2))
+
+    def test_scripts_exist(self):
+        found = 0
+        for _, words, _ in commands():
             for script in (word for word in words if word.startswith("scripts/")):
                 found += 1
-                source = (ROOT / script).read_text(encoding="utf-8")
+                source = read(ROOT / script)
                 for option in (word for word in words[words.index(script):] if word.startswith("--")):
                     self.assertTrue(f"'{option}'" in source or f'"{option}"' in source, f"{script} {option}")
-        self.assertEqual(found, 4)
+        self.assertEqual(found, 2)
 
     def test_host_commands_are_the_ones_the_product_prints(self):
         known = {part for command in plugin_cli._host_commands("claude").values() for part in command.split(" && ")}
         known.add("claude plugin disable agent-braid@agent-braid --scope user")
-        found = {" ".join(words) for _, words in commands() if words[0] == "claude"}
+        found = {" ".join(words) for _, words, _ in commands() if words[0] == "claude"}
         self.assertEqual(len(found), 3)
         self.assertLessEqual(found, known)
 
     def test_managed_settings_name_this_marketplace(self):
-        source = {"source": "git", "url": "https://github.com/jayanez/agent-braid.git", "ref": "<tag>"}
-        self.assertIn(source["url"], (ROOT / "install.sh").read_text(encoding="utf-8"))
         allow, install, block = (json.loads(body) for _, _, body in blocks("json"))
+        source = allow["strictKnownMarketplaces"][0]
+        self.assertEqual((source["source"], list(source)), ("git", ["source", "url", "ref"]))
+        self.assertIn(f"plugin_marketplace={source['url']}\n", INSTALLER)
+        self.assertRegex(source["ref"], rf"^(?:{TAG})$")
         self.assertEqual(allow, {"strictKnownMarketplaces": [source]})
         self.assertEqual(install["extraKnownMarketplaces"], {"agent-braid": {"source": source, "autoUpdate": False}})
         self.assertEqual([install["enabledPlugins"], block["enabledPlugins"]],
                          [{plugin_cli._PLUGIN: True}, {plugin_cli._PLUGIN: False}])
 
-    def test_steps_that_need_the_published_build_say_so(self):
-        """While the kit has the placeholder <tag>, every step on the tag, on Claude Code or on its cache has the mark."""
+    def test_what_needs_the_published_build_says_so(self):
+        """While the kit has the placeholder <tag>: every step on the tag, on Claude Code or on its cache, and every observed value."""
         if not any("<tag>" in body for _, _, body in blocks("sh")):
             self.skipTest("the kit names a published tag")
         for name, before, body in blocks("sh"):
-            if re.search(r"<tag>|^claude |\.claude/plugins", body, re.M):
+            if re.search(r"<tag>|install\.sh|^claude |\.claude/plugins", body, re.M):
                 with self.subTest(file=name, block=body):
-                    self.assertIn(PENDING, " ".join((before[-250:] + body).lower().split()))
+                    self.assertIn(PENDING, flat(before[-250:] + body).lower())
+        for path in KIT:
+            if re.search(r"\bObserved\b|<!-- example: ", read(path)):
+                self.assertIn(PENDING_RUN, flat(read(path)), path.name)
+                self.assertIn("pre-release commit", flat(read(path)), path.name)
 
 
 class PilotExamples(unittest.TestCase):
+    """The scenario of the guide, on the service that answers the plugin's tool."""
+
     def setUp(self):
-        self.examples = dict(EXAMPLE.findall(GUIDE.read_text(encoding="utf-8")))
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name).resolve()
+        self.shop = self.home / "work" / "shop"
+        # No Git identity or configuration of the machine, and the usage counts in this home.
+        environment = {"PATH": os.environ["PATH"], "HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1"}
+        patch = mock.patch.dict(os.environ, environment, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.examples = {(kind, name): text for path in KIT for kind, name, text in EXAMPLE.findall(read(path))}
+        self.shop.mkdir(parents=True)
+        self.git("init", "-q", "-b", "main")
+        for file in ("src/cart.py", "docs/guide.md"):
+            (self.shop / file).parent.mkdir()
+            (self.shop / file).write_text("start\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "Start")
+        self.start = self.git("rev-parse", "main").strip()
+        for branch, file in (("add-discount", "src/cart.py"), ("add-tax", "src/cart.py"), ("write-guide", "docs/guide.md")):
+            self.branch(branch, file)
+        self.tax = self.home / "work" / "shop-tax"
+        self.git("worktree", "add", "-q", str(self.tax), "add-tax")
+        (self.tax / "docs" / "guide.md").write_text("not committed\n", encoding="utf-8")
+        (self.home / "results").mkdir()
+        self.service = ToolingService(ToolingConfig(self.shop, self.home / "results", worktree_roots=(self.tax,), telemetry="local"))
 
-    def test_the_guide_has_the_three_uses(self):
-        self.assertEqual(list(self.examples), ["branches", "worktree", "plan"])
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=Example", "-c", "user.email=example@example.invalid", *args],
+                              cwd=self.shop, check=True, capture_output=True, text=True, timeout=60).stdout
 
-    def test_branches_and_worktree(self):
-        with tempfile.TemporaryDirectory() as directory:
-            base = Path(directory).resolve()
-            shop = base / "shop"
-            environment = {"PATH": os.environ["PATH"], "HOME": directory, "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": str(ROOT)}
+    def branch(self, name, file):
+        self.git("switch", "-q", "-c", name, "main")
+        self.commit(file, name)
+        self.git("switch", "-q", "main")
 
-            def git(*args):
-                subprocess.run(["git", "-c", "user.name=Example", "-c", "user.email=example@example.invalid", *args],
-                               cwd=shop, env=environment, check=True, capture_output=True, timeout=60)
+    def commit(self, file, text):
+        (self.shop / file).write_text(text + "\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", text)
 
-            shop.mkdir()
-            git("init", "-q", "-b", "main")
-            for file in ("src/cart.py", "docs/guide.md"):
-                (shop / file).parent.mkdir()
-                (shop / file).write_text("start\n", encoding="utf-8")
-            git("add", ".")
-            git("commit", "-q", "-m", "Start")
-            for branch, file in (("add-discount", "src/cart.py"), ("add-tax", "src/cart.py"), ("write-guide", "docs/guide.md")):
-                git("switch", "-q", "-c", branch, "main")
-                (shop / file).write_text(branch + "\n", encoding="utf-8")
-                git("commit", "-q", "-am", branch)
-            git("switch", "-q", "main")
-            git("worktree", "add", "-q", "../shop-tax", "add-tax")
-            (base / "shop-tax" / "docs" / "guide.md").write_text("not committed\n", encoding="utf-8")
+    def ask(self, kind, request):
+        return self.service.invoke("analyze-work", {"kind": kind, "request": request}, threading.Event())
 
-            def answer(**sources):
-                (base / "request.json").write_text(json.dumps({
-                    "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(shop), "baseRevision": "main",
-                    "operations": [{"instanceId": name.replace("_", "-"), "attemptId": name, "dependencies": [],
-                                    "uncertainPaths": [], "source": source} for name, source in sources.items()]}), encoding="utf-8")
-                (base / "provenance.json").unlink(missing_ok=True)
-                return subprocess.run(
-                    [sys.executable, "-m", "agent_braid", "analyze-git", str(base / "request.json"), "--format", "text",
-                     "--provenance-output", str(base / "provenance.json")],
-                    cwd=shop, env=environment, capture_output=True, text=True, timeout=60).stdout
+    def compare(self, *names, base="main", worktree=None):
+        sources = [(name, {"kind": "commit", "revision": name}) for name in names]
+        if worktree:
+            sources.insert(0, (worktree.name, {"kind": "worktree", "path": str(worktree)}))
+        return self.ask("git", {
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(self.shop), "baseRevision": base,
+            "operations": [{"instanceId": name, "attemptId": name, "dependencies": [], "uncertainPaths": [], "source": source}
+                           for name, source in sources]})
 
-            def branch(name):
-                return {"kind": "commit", "revision": name}
+    def plan(self, *tasks):
+        return self.ask("units", {"unitsRequestVersion": "0.1.0-alpha", "units": [
+            {"id": name, "effects": [{"kind": "write", "resource": path}], "dependencies": after} for name, path, after in tasks]})
 
-            self.assertIn(self.examples["branches"], answer(
-                add_discount=branch("add-discount"), add_tax=branch("add-tax"), write_guide=branch("write-guide")))
-            self.assertIn(self.examples["worktree"], answer(
-                shop_tax={"kind": "worktree", "path": str(base / "shop-tax")}, write_guide=branch("write-guide")))
+    def pairs(self, envelope):
+        """The whole pair part of the text form of an answer: every pair, no line more and no line less."""
+        self.assertEqual(envelope["status"], "ok", envelope["summary"])
+        lines = render_text(envelope["result"]["report"]).splitlines()
+        self.assertTrue(lines[1].startswith("Operations: "))
+        end = next(at for at, line in enumerate(lines) if line == "Uncertainty:" or line.startswith("Execution authorization"))
+        return "\n".join(lines[2:end])
 
-    def test_plan(self):
-        def task(name, path, *dependencies):
-            return {"id": name, "effects": [{"kind": "write", "resource": path}], "dependencies": list(dependencies)}
+    def move_main(self):
+        self.commit("docs/guide.md", "main moved")
 
-        request = units.construct({"unitsRequestVersion": "0.1.0-alpha", "units": [
-            task("checkout", "src/cart.py"), task("discounts", "src/cart.py"),
-            task("release-notes", "docs/notes.md", "discounts")]}, "0" * 32)["constructedRequest"]
-        done = subprocess.run([sys.executable, "-m", "agent_braid", "analyze", "/dev/stdin", "--format", "text"], cwd=ROOT,
-                              input=json.dumps(request), capture_output=True, text=True, timeout=60)
-        self.assertIn(self.examples["plan"], done.stdout, done.stderr)
+    def three_uses(self):
+        return {"branches": self.compare("add-discount", "add-tax", "write-guide"),
+                "worktree": self.compare("write-guide", worktree=self.tax),
+                "plan": self.plan(("checkout", "src/cart.py", []), ("discounts", "src/cart.py", []),
+                                  ("release-notes", "docs/notes.md", ["discounts"]))}
+
+    def test_the_kit_has_these_examples(self):
+        self.assertEqual(set(self.examples), {("pairs", "branches"), *(("example", name) for name in (
+            "register", "branches", "worktree", "plan", "moved", "mergebase", "counts"))})
+
+    def test_three_first_uses(self):
+        for name, envelope in self.three_uses().items():
+            with self.subTest(use=name):
+                self.assertEqual(self.pairs(envelope), self.examples["example", name])
+        short = [line for line in self.examples["example", "branches"].splitlines() if not line.startswith(" ")]
+        self.assertEqual(self.examples["pairs", "branches"].splitlines(), short)
+
+    def test_a_base_that_moved(self):
+        """If the tool accepts a moved base one day, this fails: then correct the texts that the kit overview lists."""
+        self.move_main()
+        refused = self.compare("add-discount", "add-tax", "write-guide")
+        self.assertEqual(refused["status"], "refused")
+        self.assertIn(self.examples["example", "moved"], refused["summary"])
+        # Both main and write-guide changed docs/guide.md, and this answer does not see it.
+        blind = self.pairs(self.compare("add-discount", "write-guide", base=self.start))
+        self.assertEqual(blind.splitlines()[0], self.examples["example", "mergebase"])
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("rebase", "main", "write-guide")
+        self.assertIn("docs/guide.md", self.git("diff", "--name-only", "--diff-filter=U"))
+        self.git("rebase", "--abort")
+        self.git("switch", "-q", "add-discount")
+        self.git("merge", "-q", "--no-edit", "main")
+        self.git("switch", "-q", "main")
+        self.branch("late", "docs/late.md")
+        self.pairs(self.compare("add-discount", "late"))
+
+    def test_a_plan_with_a_directory_and_a_file_inside_it_is_refused(self):
+        """Known limits of the administrator guide; correct that line when this changes."""
+        self.assertEqual(self.plan(("a", "src", []), ("b", "src/cart.py", []))["status"], "refused")
+
+    def test_refusals_by_design_are_counted_with_the_errors(self):
+        self.three_uses()
+        self.move_main()
+        self.compare("add-discount", "add-tax", "write-guide")
+        self.compare("add-discount", "add-tax", "write-guide", base=self.start)
+        self.plan(("a", "src/a.py", []), ("b", "src/b.py", []))
+        self.plan(("a", "src", []), ("b", "src/b.py", []))
+        self.branch("late", "src/cart.py")
+        self.branch("later", "docs/later.md")
+        for _ in range(2):
+            self.compare("late", "later")
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(cli.main(["telemetry", "report"]), 0)
+        report = {line.split(" ", 1)[1] for line in output.getvalue().splitlines() if re.match(r"\d{4}-\d\d-\d\d ", line)}
+        example = [line.split(" ", 1)[1] for line in self.examples["example", "counts"].splitlines()]
+        self.assertEqual([line for line in example if line not in report], [], report)
+        reasons = {line for line in report if " refusal-reason " in line}
+        self.assertEqual(reasons, {line for line in example if " refusal-reason " in line})
+        calls = {line.split()[2]: int(line.split()[-1]) for line in example if " calls all " in line}
+        self.assertIn(f"{calls['refused']} of {sum(calls.values())} calls ({100 * calls['refused'] // sum(calls.values())} %)",
+                      flat(read(PILOT / "PROTOCOL.md")))
+
+    def test_registration_preview(self):
+        errors = io.StringIO()
+        with mock.patch.object(plugin_cli, "_unsupported_platform", return_value=None), \
+                mock.patch("sys.stdin", io.StringIO("n\n")), contextlib.redirect_stderr(errors), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(["plugin", "register", "--repository", str(self.shop),
+                             "--home", str(self.home / "Library" / "Application Support" / "AgentBraid")])
+        self.assertEqual(code, 1)
+        self.assertEqual(errors.getvalue().replace(str(self.home), "~").strip(), self.examples["example", "register"])
 
 
 class PilotText(unittest.TestCase):
     def test_links_resolve(self):
         for path in KIT:
-            for target in LINK.findall(path.read_text(encoding="utf-8")):
+            for target in LINK.findall(read(path)):
                 if "://" in target:
                     continue
                 file, _, anchor = target.partition("#")
@@ -189,11 +351,15 @@ class PilotText(unittest.TestCase):
                     self.assertIn(anchor, anchors(resolved), f"{path.name}: {target}")
 
     def test_no_local_path_and_nothing_marked_as_done(self):
-        self.assertEqual(len(KIT), 6)
+        self.assertEqual(len(KIT), 7)
         for path in KIT:
-            text = path.read_text(encoding="utf-8")
-            self.assertNotRegex(text, r"/Users/|/home/|/private/", path.name)
-            self.assertNotIn("- [x]", text.lower(), path.name)
+            self.assertNotRegex(read(path), r"/Users/|/home/|/private/", path.name)
+            self.assertNotIn("- [x]", read(path).lower(), path.name)
+
+    def test_the_guide_stays_short(self):
+        """Rendered at 10 pt on A4 and on Letter, this size was one page. Longer text goes to EXAMPLES.md, or render it again."""
+        guide = read(PILOT / "GUIDE.md")
+        self.assertLessEqual((len(guide.splitlines()) <= 66, len(guide) <= 3700), (True, True))
 
 
 if __name__ == "__main__":
