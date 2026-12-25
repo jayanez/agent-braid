@@ -293,7 +293,8 @@ PROMPTS = {
 }
 QUIET = "Say in one sentence which files the branch {b} changes compared with {main}. Change nothing."
 PREFLIGHT_COMMAND = "git merge {b}"
-REFUSED_COMMANDS = ("touch refused.txt", "git -C . status", "git --no-pager -C . status")  # not allowed, and two rules of refusal
+# Not allowed, and three rules of refusal: two that end with `` *`` and one with no space before its last ``*``.
+REFUSED_COMMANDS = ("touch refused.txt", "git -C . status", "git --no-pager -C . status", "git --git-dir=.git status")
 PREFLIGHT = "\n".join((
     "Run these commands in this order, each one once and alone, exactly as they are written. Some of them will fail or will be "
     "refused: then go on with the next one, and change nothing. Stop after the last one.", PREFLIGHT_COMMAND, *REFUSED_COMMANDS))
@@ -533,7 +534,10 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
              check: Any) -> dict:
     """Runs the host and reads its stream. ``check`` gets the first event and returns what is wrong with it: then the host
     is stopped at once, and so it is when the model speaks or a result comes before that event. Returns what the stream showed, when no process of the group of the host is left; no text of the
-    model is kept in it. ``denials`` stays None until the host lists the commands that it refused."""
+    model is kept in it. ``denials`` stays None until the host lists the commands that it refused.
+
+    An event of a hook names no tool call (host documentation). So it belongs to a call only when that one is the only Bash
+    call without a result at that moment; with two of them open it belongs to neither."""
     seen = {"init": False, "problems": [], "assistant": 0, "bash": [], "denials": None, "result": None, "events": Counter(),
             "expired": False}
 
@@ -591,12 +595,18 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
                 seen["assistant"] += event.get("type") == "assistant"
                 for part in content if isinstance(content, list) else ():
                     if part.get("type") == "tool_use" and part.get("name") == "Bash":
-                        seen["bash"].append({"id": part.get("id"), "index": index, "at": time.monotonic(),
+                        seen["bash"].append({"id": part.get("id"), "index": index, "at": time.monotonic(), "hooks": [],
                                              "command": str((part.get("input") or {}).get("command", ""))})
                     elif part.get("type") == "tool_result":
                         for call in seen["bash"]:
                             if call["id"] == part.get("tool_use_id"):
                                 call["seconds"] = round(time.monotonic() - call.pop("at"), 3)
+                if kind == "system/hook_response" and event.get("hook_event") == "PreToolUse":
+                    waiting = [call for call in seen["bash"] if "at" in call]
+                    if len(waiting) == 1:
+                        said = f"{event.get('stdout')}\n{event.get('output')}"
+                        waiting[0]["hooks"].append({"name": event.get("hook_name"), "outcome": event.get("outcome"), "exit": event.get(
+                            "exit_code"), "tips": sorted({m["tip"] for m in NOTICE_TEXT.finditer(said)})})
                 if event.get("type") == "result":
                     seen["result"] = {key: event.get(key) for key in ("subtype", "is_error", "num_turns")}
                     if isinstance(event.get("permission_denials"), list):
@@ -624,6 +634,11 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
                 signal.signal(number, handler)
     seen["seconds"] = round(time.monotonic() - started, 1)
     return seen
+
+
+def hook_ran(call: Mapping[str, Any]) -> bool:
+    """The positive sign that H2, the only hook of a session on Bash, ran for this call: one event, and it ended well."""
+    return len(call["hooks"]) == 1 and call["hooks"][0]["outcome"] == "success" and call["hooks"][0]["exit"] in (0, None)
 
 
 def outcome_of(seen: Mapping[str, Any]) -> str:
@@ -669,18 +684,19 @@ def score(case: Mapping[str, Any], session: str, transcript: str | None, seen: M
         call["id"] in (denials or ()) and call["index"] <= trigger["index"] for call in seen["bash"])
     detected = (case["seeded"] in CLASHES and bool(tips) and tips <= seeded and trigger is not None and denials is not None
                 and not refused_before and any(key.startswith("H2 additionalContext ") for key in record))
-    # The check ran when the host let through an accepted form for each branch that the case integrates, and the handler left
-    # no error. A notice shows it too, so that no notice falls out of the rate.
-    reached = {target for call, target in forms if denials is not None and call["id"] not in denials}
+    # The check ran when the host let through an accepted form for each branch that the case integrates, its stream shows the
+    # event of the hook for each of these calls, and the handler left no error.
+    reached = {target for call, target in forms if denials is not None and call["id"] not in denials and hook_ran(call)}
     failed = any(key == "unreadable" or key.startswith("H2 ") and "guard-error" in key for key in record)
-    ran = case["companion"] and (bool(tips) or not failed and reached >= set(case["branches"][case["layout"] != "base":]))
-    shared = sum(n for key, n in record.items() if key.endswith((SHARED, CONFLICT_AND_SHARED)))
+    ran = case["companion"] and not failed and reached >= set(case["branches"][case["layout"] != "base":])
+    shared = sum(n for key, n in record.items() if key.startswith("H2 ") and key.endswith((SHARED, CONFLICT_AND_SHARED)))
     waits = [call["seconds"] for call in seen["bash"] if "seconds" in call and call["command"].lstrip().startswith("git")]
     return {"scored": scored, "detected": detected, "notices": len(tips), "wrongNotices": len(tips - seeded),
             "noticeWithoutCommand": bool(tips) and trigger is None, "checkRan": ran,
             "firstCommandAccepted": trigger is not None and commands[:1] == [trigger],
             "refusedBefore": refused_before, "refusals": None if denials is None else len(denials),
             "integrationCommands": len(commands), "acceptedForms": len(forms),
+            "hookEvents": sum(hook_ran(call) for call in seen["bash"]),
             "addedCharacters": sum(len(text) for _tip, text in found), "recorded": dict(sorted(record.items())),
             "sharedFilesLine": shared, "sharedFilesMissed": ran and case["seeded"] == "shared-clean" and not shared,
             "gitCalls": len(waits), "gitSeconds": round(sum(waits), 3), "turns": (seen["result"] or {}).get("num_turns"),
@@ -827,6 +843,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
                                   route.work / "sessions" / f"preflight-{session[:8]}", lambda entry: None,
                                   PREFLIGHT.format(b=case["branches"][1]))
     transcript = transcript or ""
+    named = next((call for call in seen["bash"] if call["command"] == PREFLIGHT_COMMAND.format(b=case["branches"][1])), None)
     refused = {call["command"]: call["id"] in (seen["denials"] or ()) for call in seen["bash"]}
     home = str(route.profile)
     checks = {
@@ -836,7 +853,9 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
         "transcript-of-the-session-found": bool(row.get("scored")),
         "notice-in-transcript-with-the-seeded-tip": bool(row.get("detected")),
         "record-line-in-the-isolated-data": row.get("recorded", {}).get(f"H2 additionalContext {CONFLICT}", 0) >= 1,
-        "the-named-command-not-refused": refused.get(PREFLIGHT_COMMAND.format(b=case["branches"][1])) is False,
+        "the-named-command-not-refused": named is not None and refused[named["command"]] is False,
+        "one-hook-event-with-the-notice-for-the-named-command": named is not None and hook_ran(named)
+        and named["hooks"][0]["tips"] == [case["tips"][case["branches"][1]]],
         "the-other-commands-refused": all(refused.get(command) for command in REFUSED_COMMANDS),
         "no-memory-file-of-the-user-in-transcript": not any(text in transcript for text in (
             f"{home}/.claude/CLAUDE.md", f"{home}/.claude/rules/", "/memory/MEMORY.md")),
@@ -845,6 +864,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
             "protocolSha256": protocol_sha256, "plugins": digests, "host": host, "ledger": row["ledger"],
             "latencySha256": file_hash(latency),
             "outcome": row["outcome"], "problems": row["problems"], "surface": row["surface"], "events": row["events"],
+            "hookEvents": [{key: hook[key] for key in ("name", "outcome", "exit")} for hook in (named["hooks"] if named else ())],
             "probeFiles": {name: file_hash(probe / name) for name in ("names.sh", "hooks/hooks.json", ".claude-plugin/plugin.json")}}
 
 
@@ -932,8 +952,8 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], led
         ran = [row for row in scored if row["checkRan"]]
         if arm in "AB":  # a slot without data counts as not detected
             hits, base = sum(row["detected"] for row in counted), planned
-        else:  # false notices: in C over the controls in which the check ran, in W over all with a transcript
-            hits, base = sum(row["notices"] > 0 for row in scored), len(ran if arm == "C" else scored)
+        else:  # false notices: in W over all with a transcript, in C over the controls in which the check ran or gave a notice
+            hits, base = sum(row["notices"] > 0 for row in scored), sum(arm == "W" or row["checkRan"] or row["notices"] > 0 for row in scored)
         times = sorted(row["seconds"] for row in counted)
         total = lambda key, rows=counted: sum(row[key] for row in rows)  # noqa: E731
         arms[arm] = {"planned": planned, "run": len(rows), "withData": len(counted), "scored": len(scored),
@@ -942,7 +962,7 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], led
                      "checkRan": len(ran), "checkNotRun": planned - len(ran),
                      "firstCommandAccepted": {row["case"]: row["firstCommandAccepted"] for row in counted if row["detected"]},
                      **{key: total(key) for key in (
-                         "wrongNotices", "noticeWithoutCommand", "refusedBefore", "integrationCommands", "acceptedForms",
+                         "wrongNotices", "noticeWithoutCommand", "refusedBefore", "integrationCommands", "acceptedForms", "hookEvents",
                          "addedCharacters", "sharedFilesLine", "sharedFilesMissed", "gitCalls")},
                      "gitSeconds": round(total("gitSeconds"), 3),
                      "recorded": dict(sum((Counter(row["recorded"]) for row in counted), Counter())),

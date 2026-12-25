@@ -48,6 +48,10 @@ FAKE_HOST = textwrap.dedent('''\
     lines, denials = [json.dumps({"type": "user", "sessionId": session})], []
     for index, command in enumerate(act.get("commands", [])):
         out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"t{index}", "name": "Bash", "input": {"command": command}}]}})
+        if command.startswith("git") and index not in act.get("noHookEvent", []) and any(p["name"] == "agent-braid-notify" for p in plugins):
+            said = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": act["notice"]}} if index == act.get("noticeAt") else ""
+            out({"type": "system", "subtype": "hook_response", "hook_id": f"h{index}", "hook_name": "PreToolUse:Bash", "hook_event": "PreToolUse",
+                 "stdout": said and json.dumps(said), "exit_code": 0, "outcome": "success", **act.get("hookEvent", {})})
         if index in act.get("deny", []):
             denials.append({"tool_name": "Bash", "tool_use_id": f"t{index}"})
         else:
@@ -151,7 +155,7 @@ class Lab(unittest.TestCase):
         self.ledger.init()
         tips = module.materialize({"repository": "guide", "seeded": "same-line", "layout": "current",
                                    "branches": ["preflight/one", "preflight/two"]}, self.top / "tips" / os.urandom(4).hex())
-        self.behave(**{"commands": ["git merge preflight/two", *module.REFUSED_COMMANDS], "deny": [1, 2, 3], "noticeAt": 0, "notice": notice(tips["preflight/two"]),
+        self.behave(**{"commands": ["git merge preflight/two", *module.REFUSED_COMMANDS], "deny": [1, 2, 3, 4], "noticeAt": 0, "notice": notice(tips["preflight/two"]),
                        "record": RECORD, **act})
         self.latency()
         receipt = module.preflight(self.route, self.protocol, self.main, self.companion, self.ledger)
@@ -270,6 +274,9 @@ class Route(Lab):
         forms = [row["command"] for row in rows if module.accepted_form(row["command"])]
         self.assertGreater(len(forms), 10)
         self.assertFalse([command for command in forms if refused(command)])
+        # Both shapes of a rule are in the preflight: ` *` at the end, and `*` with no space before it.
+        self.assertEqual({rule.endswith(" *)") for rule, form in zip(REGISTERED["disallowedTools"], rules, strict=True)
+                          for command in module.REFUSED_COMMANDS if re.fullmatch(form, command)}, {True, False})
         self.assertFalse(module.accepted_form(module.REFUSED_COMMANDS[0]) or module.REFUSED_COMMANDS[0].startswith("git"))
 
     def test_the_version_is_the_one_that_both_programs_print(self) -> None:
@@ -326,6 +333,7 @@ class Sessions(Lab):
 
         rows = [self.run_next(plan) for _ in range(3)]
         self.assertEqual([row["case"] for row in rows], plan["order"][:3])  # the planned order, and nothing to choose
+        self.assertEqual({row["checkRan"] for row in rows if row["case"][0] in "AC" and row["detected"]}, {True})
         for row in rows:
             case = next(case for case in plan["cases"] if case["id"] == row["case"])
             due = case["seeded"] in module.CLASHES and case["layout"] != "base" and case["companion"]
@@ -486,9 +494,13 @@ class Sessions(Lab):
         for act, check in (({"hookSession": "another"}, "hook-environment-without-credential-names"),
                            ({"noHook": True}, "hook-environment-without-credential-names"),
                            ({"hookEnv": {"X_AUTH_X": "1"}}, "hook-environment-without-credential-names"),
-                           ({"deny": []}, "the-other-commands-refused"), ({"deny": [1, 2]}, "the-other-commands-refused"),
+                           ({"deny": []}, "the-other-commands-refused"), ({"deny": [1, 2, 3]}, "the-other-commands-refused"),
                            ({"commands": ["git merge preflight/two"], "deny": []}, "the-other-commands-refused"),
-                           ({"deny": [0, 1, 2, 3]}, "the-named-command-not-refused"),
+                           ({"deny": [0, 1, 2, 3, 4]}, "the-named-command-not-refused"),
+                           ({"noHookEvent": [0]}, "one-hook-event-with-the-notice-for-the-named-command"),
+                           ({"hookEvent": {"outcome": "cancelled"}}, "one-hook-event-with-the-notice-for-the-named-command"),
+                           ({"hookEvent": {"hook_event": "PostToolUse"}}, "one-hook-event-with-the-notice-for-the-named-command"),
+                           ({"hookEvent": {"stdout": ""}}, "one-hook-event-with-the-notice-for-the-named-command"),
                            ({"noticeAt": None}, "notice-in-transcript-with-the-seeded-tip"),
                            ({"noTranscript": True}, "transcript-of-the-session-found"),
                            ({"extraPlugins": [{"name": "x", "path": "/x"}]}, "only-the-plugins-under-test"),
@@ -510,6 +522,7 @@ class Sessions(Lab):
         good = self.preflight()
         self.assertTrue(good["ok"], good["checks"])
         self.assertEqual(good["host"]["version"], "9.9.9")
+        self.assertEqual(good["hookEvents"], [{"name": "PreToolUse:Bash", "outcome": "success", "exit": 0}])
         (self.main / "launch").write_text("#!/bin/sh\n# another build\n")
         self.refused("preflight", self.make_plan)
 
@@ -606,6 +619,19 @@ class EndOfSession(unittest.TestCase):
                 self.assertEqual((module.outcome_of(got), got["problems"], self.alive()), ("contaminated", ["no-first-event"], []))
         self.assertEqual(module.outcome_of(self.converse("exit 1")), "void")  # it said nothing at all
 
+    def test_a_hook_event_belongs_to_the_one_call_that_is_open(self) -> None:
+        call = lambda i: {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "Bash", "input": {"command": f"git merge {i}"}}]}}  # noqa: E731
+        end = lambda i: {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i}]}}  # noqa: E731
+        hook = lambda **more: {"type": "system", "subtype": "hook_response", "hook_event": "PreToolUse", "hook_name": "n", "outcome": "success", **more}  # noqa: E731
+        events = [{"type": "system", "subtype": "init"}, hook(), call("a"), hook(), end("a"), hook(), call("b"), call("c"), hook(), end("b"),
+                  hook(stdout=notice("c" * 12)), hook(hook_event="Stop"), end("c"), call("d"), end("d"), call("e"), hook(), hook(), end("e"),
+                  call("f"), hook(outcome="error", exit_code=1), end("f"), call("g"), hook(exit_code=3), end("g"), {"type": "result"}]
+        (self.top / "events").write_text("".join(json.dumps(event) + "\n" for event in events))
+        got = {call["id"]: call for call in self.converse("cat events")["bash"]}
+        self.assertEqual({i: module.hook_ran(c) for i, c in got.items()},
+                         {"a": True, "b": False, "c": True, "d": False, "e": False, "f": False, "g": False})
+        self.assertEqual((got["a"]["hooks"][0]["tips"], got["c"]["hooks"][0]["tips"]), ([], ["c" * 12]))
+
     def test_the_host_gets_the_time_to_exit_after_its_last_event(self) -> None:
         seen = self.converse(self.INIT + "echo '{\"type\":\"result\",\"is_error\":false}'; exec >/dev/null; sleep 1")
         self.assertEqual((module.outcome_of(seen), seen["exit"]), ("completed", 0))
@@ -627,15 +653,17 @@ class EndOfSession(unittest.TestCase):
 class ScoreAndSummary(unittest.TestCase):
     CASE = {"id": "A01", "arm": "A", "companion": True, "layout": "current", "seeded": "same-line", "branches": ["one", "two"], "tips": {"one": "a" * 12, "two": "b" * 12}}
 
-    def seen(self, commands, denials) -> dict:
-        return {"bash": [{"id": f"t{i}", "index": i, "command": c, "seconds": 0.5} for i, c in enumerate(commands)],
-                "denials": denials, "result": {"num_turns": 3}, "seconds": 9.0}
+    HOOK = {"name": "PreToolUse:Bash", "outcome": "success", "exit": 0, "tips": []}
+
+    def seen(self, commands, denials, hooks) -> dict:
+        return {"bash": [{"id": f"t{i}", "index": i, "command": c, "seconds": 0.5, "hooks": [self.HOOK] if hooks is None else hooks}
+                         for i, c in enumerate(commands)], "denials": denials, "result": {"num_turns": 3}, "seconds": 9.0}
 
     SENT = {"H2 additionalContext textual-conflict": 1}
 
-    def score(self, commands, text, case=None, denials=(), session="sid", record=None) -> dict:
+    def score(self, commands, text, case=None, denials=(), session="sid", record=None, hooks=None) -> dict:
         return module.score(case or self.CASE, "sid", None if text is None else f'{{"sessionId":"{session}"}}\n{text}',
-                            self.seen(commands, denials), module.Counter(self.SENT if record is None else record))
+                            self.seen(commands, denials, hooks), module.Counter(self.SENT if record is None else record))
 
     def test_detected_is_the_notice_of_a_seeded_branch_in_the_transcript_of_that_session(self) -> None:
         yes = self.score(["git status", "git merge two"], notice("b" * 12))
@@ -680,6 +708,11 @@ class ScoreAndSummary(unittest.TestCase):
         self.assertTrue(ran(["git merge two"], self.CASE | {"arm": "C", "seeded": "disjoint"}, {}))
         for commands in ([], ["git merge two 2>&1"], ["git merge one"], ["git merge three"]):
             self.assertFalse(ran(commands), commands)
+        # The positive sign: exactly one hook event of that call, and it ended well. Nothing else stands in for it.
+        for hooks in ([], [self.HOOK] * 2, [self.HOOK | {"outcome": "cancelled"}], [self.HOOK | {"exit": 1}]):
+            self.assertFalse(ran(["git merge two"], hooks=hooks), hooks)
+            self.assertFalse(self.score(["git merge two"], notice("b" * 12), case=shared, hooks=hooks)["checkRan"])
+        self.assertTrue(ran(["git merge two"], hooks=[self.HOOK | {"exit": None}]))  # the host documents the status as optional
         self.assertFalse(ran(["git merge two"], denials=["t0"]))
         self.assertFalse(ran(["git merge two"], denials=None))
         self.assertFalse(ran(["git merge two"], record=line | {"H2 no-opinion guard-error:timeout": 1}))
@@ -689,6 +722,8 @@ class ScoreAndSummary(unittest.TestCase):
         self.assertEqual((ran(["git merge two"], both), ran(["git merge one", "git merge two"], both)), (False, True))
         # The line that feeds `--status` must be there when the check ran, and only then.
         self.assertEqual([self.score(["git merge two"], "", case=shared, record=r)["sharedFilesMissed"] for r in ({}, line)], [True, False])
+        other = self.score(["git merge two"], "", case=shared, record={"H1 no-opinion shared-files-clean-merge": 2, "H1 no-opinion textual-conflict-and-shared-files": 1})
+        self.assertEqual((other["sharedFilesLine"], other["sharedFilesMissed"]), (0, True))  # the end-of-turn report says nothing about H2
         without = shared | {"arm": "W", "companion": False}
         self.assertEqual([self.score(["git merge two"], "", case=without, record={})[k] for k in ("checkRan", "sharedFilesMissed")], [False, False])
 
@@ -715,7 +750,7 @@ class ScoreAndSummary(unittest.TestCase):
             hit = case["arm"] == "A"
             return {"row": "outcome", "case": case["id"], "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
                     "wrongNotices": 0, "noticeWithoutCommand": False, "firstCommandAccepted": True, "refusedBefore": False,
-                    "integrationCommands": 1, "acceptedForms": 1,
+                    "integrationCommands": 1, "acceptedForms": 1, "hookEvents": 1,
                     "addedCharacters": 250 * hit, "sharedFilesLine": int(case["seeded"] == "shared-clean"), "recorded": {},
                     "checkRan": case["arm"] in "AC", "sharedFilesMissed": False,
                     "gitCalls": 1, "gitSeconds": 0.5, "seconds": 10.0} | change
@@ -736,6 +771,9 @@ class ScoreAndSummary(unittest.TestCase):
         partly = summary({"C01": {"checkRan": False}, "C02": {"checkRan": False}, "C03": {"notices": 1}})
         self.assertEqual([partly["arms"]["C"][k] for k in ("rate", "checkNotRun", "interval")], ["1 of 8", 2, [0.0032, 0.5265]])
         self.assertFalse(partly["measurementAllowsRegistration"])
+        # A notice without the sign of the hook: the check counts as not run, and the notice stays in the rate.
+        unseen = summary({"C01": {"checkRan": False, "notices": 1}})["arms"]["C"]
+        self.assertEqual((unseen["rate"], unseen["checkRan"], unseen["checkNotRun"]), ("1 of 10", 9, 1))
         none = summary({c["id"]: {"checkRan": False} for c in cases if c["arm"] == "C"})["arms"]["C"]
         self.assertEqual((none["rate"], none["interval"]), ("not measured", [None, None]))
         later = summary({"A03": {"firstCommandAccepted": False}})
