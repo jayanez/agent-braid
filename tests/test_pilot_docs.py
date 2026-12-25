@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_braid import cli, plugin_cli
+from agent_braid import cli, plugin_cli, plugin_mcp
 from agent_braid.analysis import render_text
 from agent_braid.tooling_mcp import ToolingConfig, ToolingService
 
@@ -295,6 +295,7 @@ class PilotExamples(unittest.TestCase):
     def test_a_base_that_moved(self):
         self.move_main()
         self.assertIn(self.examples["example", "moved"], self.pairs(self.compare("add-discount", "add-tax", "write-guide")))
+        self.assertIn("the answer is `unknown`", flat(read(PILOT / "GUIDE.md")))
         # Both main and write-guide changed docs/guide.md, and with the older commit as the base this answer does not see it.
         blind = self.pairs(self.compare("add-discount", "write-guide", base=self.start))
         self.assertEqual(blind.splitlines()[0], "add-discount / write-guide: independent-candidate")
@@ -312,6 +313,7 @@ class PilotExamples(unittest.TestCase):
         """Known limits of the administrator guide."""
         self.assertIn("a / b: conflicting", self.pairs(self.plan(("a", "src", []), ("b", "src/cart.py", []))))
         self.assertEqual(self.plan(("a", "src/a.py", []), ("b", "src/b.py", []))["status"], "refused")
+        self.assertIn("A plan whose tasks share no file is refused", flat(read(PILOT / "ADMIN_GUIDE.md")))
 
     def test_refusals_by_design_are_counted_with_the_errors(self):
         self.three_uses()
@@ -332,6 +334,8 @@ class PilotExamples(unittest.TestCase):
         self.assertEqual([line for line in example if line not in report], [], report)
         reasons = {line for line in report if " refusal-reason " in line}
         self.assertEqual(reasons, {line for line in example if " refusal-reason " in line})
+        bucket, = (line.split(" refusal-reason ")[1].split()[0] for line in reasons)
+        self.assertIn(f"The usage counts put this under `{bucket}`", flat(read(PILOT / "PROTOCOL.md")))
         calls = {line.split()[2]: int(line.split()[-1]) for line in example if " calls all " in line}
         self.assertIn(f"{calls['refused']} of {sum(calls.values())} calls ({100 * calls['refused'] // sum(calls.values())} %)",
                       flat(read(PILOT / "PROTOCOL.md")))
@@ -348,6 +352,13 @@ class PilotExamples(unittest.TestCase):
 
 
 class PilotText(unittest.TestCase):
+    def test_numbers_come_from_the_product(self):
+        guide = flat(read(PILOT / "ADMIN_GUIDE.md"))
+        self.assertIn(f"pruned after {plugin_mcp.REPORT_COPY_DAYS} days, or above {plugin_mcp.REPORT_COPY_MAX_BYTES // 2 ** 20} MiB or "
+                      f"{plugin_mcp.REPORT_COPY_MAX_COUNT:,} copies", guide)
+        cases = json.loads(read(ROOT / "examples/analysis/false-safe-corpus.json"))["cases"]
+        self.assertIn(f"and {len(cases)} from the source", guide)
+
     def test_links_resolve(self):
         for path in KIT:
             for target in LINK.findall(read(path)):

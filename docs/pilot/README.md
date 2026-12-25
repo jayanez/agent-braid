@@ -34,5 +34,5 @@ What can change before that build, and where the kit speaks of it:
 answers, the refusals and the usage-count lines are what the product prints. It does not check sizes, times, digests, anything of Claude Code or the
 managed settings.
 
-The guide was rendered to PDF. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact spacing (line height 1.3). With the wider
+The guide was rendered to PDF at commit `98d74074`; later edits kept its size, and it must be rendered again for the published build. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact spacing (line height 1.3). With the wider
 spacing of a GitHub page, or at 12 pt, it takes two.

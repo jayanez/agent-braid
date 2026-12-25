@@ -2,8 +2,8 @@
 # Try Agent Braid: one page
 
 Agent Braid is a plugin for Claude Code. Give it branches, worktrees or a plan, and it tells you which ones touch the same files, before
-you run or merge them side by side. It compares paths on your machine and uploads nothing. It does not read what the code means, run tests,
-merge or change your files. It is alpha software, and the [pilot](PROTOCOL.md) is voluntary.
+you run or merge them side by side. It compares paths on your machine and uploads nothing; Claude Code sends its answers to your model. It does
+not read what the code means, run tests, merge or change your files. It is alpha software, and the [pilot](PROTOCOL.md) is voluntary.
 
 ## Install and register
 

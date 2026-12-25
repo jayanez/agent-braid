@@ -167,7 +167,7 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10   # path: pendi
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed: 96 synthetic cases, 0 wrong "independent" answers. It covers those cases only. On Linux the directory is
+Observed: 96 synthetic cases on that build, and 105 from the source at `8fdfa405`, with 0 wrong "independent" answers in both. It covers those cases only. On Linux the directory is
 `linux-x86_64`; that was not run for this kit.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
@@ -185,7 +185,7 @@ alpha.9; its lists of defects and of deletion steps are not the ones of this bui
 - `independent-candidate` compares paths, not meaning. It is not permission to merge or to run work in parallel.
 - `conflicting` means the same path, not a sure merge conflict. Expect some of these answers to merge cleanly.
 - If the base branch has moved and changed a file that a branch also changes, the answer is `unknown`. If the user gives an older commit as the base, the
-  tool does not see what the branch changed after it, and it can say `independent-candidate` ([example](EXAMPLES.md#when-main-has-moved)).
+  tool does not see what the base branch changed after that commit, and it can say `independent-candidate` ([example](EXAMPLES.md#when-main-has-moved)).
 - A plan (`units`) never answers "independent". A plan whose tasks share no file is refused, with the reason.
 - Two security findings, pr-1049 and pr-1363, are open in laboratory code that is in the package. The plugin's server does not use that
   code.
