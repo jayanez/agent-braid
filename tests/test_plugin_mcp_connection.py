@@ -330,6 +330,54 @@ class ParallelCallTests(ConnectionTestCase):
         self.assertEqual(dict(service.expired), {})
         self.assertEqual(router._inventory()[0], 5)
 
+    def test_a_full_inventory_serves_two_calls_at_a_time(self):
+        """The second call makes its place from the oldest result of the connection instead of waiting."""
+        other = self.second_repo()
+        self.install([self.repo, other])
+        router, ids = PluginRouter(self.home), self.ids()
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 6):
+            stored = [self.analyze(router, ids[repo])['evidenceRefs'][0]
+                      for repo in (other, self.repo, self.repo, self.repo, other, self.repo)]
+            both, results, counts = threading.Barrier(2), [], []
+            service = router.services[ids[self.repo]]
+            real = service._analyze_work
+
+            def together(*args):
+                both.wait(60)  # breaks when the calls run one after the other
+                counts.append(router._inventory()[0])
+                both.wait(60)
+                return real(*args)
+            with mock.patch.object(service, '_analyze_work', side_effect=together):
+                threads = [threading.Thread(target=lambda: results.append(self.analyze(router, ids[self.repo])))
+                           for _ in range(2)]
+                for thread in threads:
+                    thread.start()
+                for thread in threads:
+                    thread.join(60)
+            self.assertEqual([r['status'] for r in results], ['ok', 'ok'], [r['summary'] for r in results])
+            self.assertEqual(counts, [4, 4])  # a place for each of the two
+            self.assertEqual(router._inventory()[0], 6)
+        for reference in stored[:2]:  # the oldest of the connection, one of each workspace
+            with self.assertRaisesRegex(core.ToolingError, 'expired'):
+                router.read_resource(reference['uri'])
+        for reference in stored[2:]:
+            self.assertEqual(json.loads(router.read_resource(reference['uri'])[1])['sha256'], reference['sha256'])
+
+    def test_beside_a_running_call_only_evidence_that_may_go_makes_the_place(self):
+        self.install()
+        router, identifier = PluginRouter(self.home), self.ids()[self.repo]
+        service = router.services[identifier]
+        with mock.patch.object(core, 'MAX_INVENTORY_ARTIFACTS', 5), \
+                mock.patch.object(plugin_mcp, 'ADMISSION_WAIT_SECONDS', 0.2):
+            for index in range(3):
+                self.store(service, f'ev-run-{index}', 'prepare')
+            self.store(service, 'ev-newest', 'analyze-work')
+            with self.busy_shared(router):
+                refused = self.analyze(router, identifier)
+                self.assertEqual(refused['result'], {'code': 'admission-busy'})
+            self.assertEqual((len(service.artifacts), dict(service.expired)), (4, {}))
+            self.assertEqual(self.analyze(router, identifier)['status'], 'ok')
+
     def test_a_second_call_that_cannot_wait_longer_is_told_busy_and_nothing_is_evicted(self):
         self.install()
         router, identifier = PluginRouter(self.home), self.ids()[self.repo]
