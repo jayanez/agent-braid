@@ -150,10 +150,10 @@ class ForwardCase(unittest.TestCase):
         self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
         return code
 
-    def credentials(self, *ports, token=TOKEN, locked=True, mark=OWNER_FILE_MARK):
+    def credentials(self, *ports, locked=True, mark=OWNER_FILE_MARK):
         """The files a viewer writes at start: the ingest token and one owner file per port, locked while it runs."""
         self.runtime.mkdir(mode=0o700, exist_ok=True)
-        for name, value in ((INGEST_TOKEN_NAME, token),
+        for name, value in ((INGEST_TOKEN_NAME, TOKEN),
                             *((f"{OWNER_TOKEN_PREFIX}{port}", OWNER + mark) for port in ports)):
             path = self.runtime / name
             path.write_text(value)
@@ -734,8 +734,7 @@ class CredentialTests(ForwardCase):
             listing.append((shown.returncode, shown.stdout, environment.read_bytes() if environment.exists() else b""))
 
         listener = Listener(self, on_request=look)
-        secret = "credential-" + "Z" * 32
-        self.credentials(listener.port, token=secret)
+        self.credentials(listener.port)
         process = self.child(3)
         out, err = process.communicate(json.dumps(approval(SENTINEL)), timeout=30)
         self.assertEqual((json.loads(out), err, process.returncode), (["timeout", False, False], "", 0))
@@ -743,11 +742,11 @@ class CredentialTests(ForwardCase):
         self.assertEqual(status, 0)
         self.assertIn(INGEST_TOKEN_NAME, arguments)  # the listing is of the right process
         for shown in (arguments, environment.decode("utf-8", "replace"), out, err):
-            self.assertNotIn(secret, shown)
+            self.assertNotIn(TOKEN, shown)
             self.assertNotIn(SENTINEL, shown)
-        self.assertIn(secret.encode(), listener.requests[0])
+        self.assertIn(TOKEN.encode(), listener.requests[0])
         holding = [path for path in self.base.rglob("*") if stat.S_ISREG(path.lstat().st_mode)
-                   and secret.encode() in path.read_bytes()]
+                   and TOKEN.encode() in path.read_bytes()]
         self.assertEqual(holding, [self.runtime / INGEST_TOKEN_NAME])
 
     def test_the_output_of_the_viewer_never_holds_the_token_or_an_identifier(self):
