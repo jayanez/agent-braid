@@ -27,6 +27,7 @@ page is reference:
 | Where data lives, updating and removal | [Storage, updates and removal](#storage-updates-and-removal) |
 | Maintainer build of a local distribution | [Build a local distribution](#build-a-local-distribution-maintainers) |
 | Alpha.9 release notes | [RELEASE_NOTES_ALPHA9.md](RELEASE_NOTES_ALPHA9.md) |
+| Alpha.10 release notes, a draft (not published) | [RELEASE_NOTES_ALPHA10.md](RELEASE_NOTES_ALPHA10.md) |
 
 ## Published experimental marketplace
 
@@ -969,8 +970,8 @@ exact host version. OpenCode's own cache behavior is described in the OpenCode s
 
 ### Delete all local data
 
-Unreleased: this command is in the source and not in `0.1.0-alpha.9`. For that version, use the manual steps of the
-[data note](DATA_AND_LICENSE_NOTE.md#5-how-to-delete-everything-today). Close every session that uses Agent Braid, and run
+Unreleased: this command is in the source and not in `0.1.0-alpha.9`. For that version, use the manual steps that the
+[data note](DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9) links. Close every session that uses Agent Braid, and run
 it **before** you uninstall the plugin, because the command is part of the plugin:
 
 ```sh

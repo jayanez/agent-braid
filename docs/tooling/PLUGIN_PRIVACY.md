@@ -22,7 +22,7 @@ sharing them.
 
 Workspace configuration and results reside in private user storage, separate
 from installed plugin files and repositories. `AGENT_BRAID_HOME` can select an
-alternative private location. Registration is previewed before application.
+alternative private location, as an absolute path. Registration is previewed before application.
 Unregistering a workspace and uninstalling the plugin retain its results. Users
 can inspect and remove their own retained application data after preserving any
 needed evidence: `plugin delete-data` (unreleased) lists every directory, asks once
@@ -31,6 +31,16 @@ Each successful `analyze-work` call also keeps a local copy of its report in tha
 workspace's private result root, for the read-only activity viewer
 ([SPEC-061](../../specs/061-activity-viewer/spec.md)). Copies are never uploaded and are removed
 after 30 days, or oldest first beyond 64 MiB or 1,500 copies.
+
+The packaged skill `telemetry-audit` (`agent-braid telemetry audit-logs`) reads logs that
+the host wrote, not the plugin: the MCP logs of Claude Code about this plugin, for every
+project of the user (`mcp-logs-plugin-agent-braid-agent-braid/*.jsonl` under
+`~/Library/Caches/claude-cli-nodejs` or `~/.cache/claude-cli-nodejs`). It keeps only the
+kind of event, the day, a salted hash of the session and fixed classes, compares them with
+the local telemetry store and counts the files of the local store of harness spans. It
+writes nothing and uploads nothing itself, but its answer goes to the model of the host,
+and so to its provider. The setup skill tells the model to run it before each wave of
+delegated work ([details](TELEMETRY.md#audit-host-logs-against-the-store)).
 
 Git analysis (`analyze-work` with kind `git`, and `agent-braid analyze-git`) runs
 local Git commands in the selected repository. They get an environment built from
@@ -66,11 +76,15 @@ only for the default environment: a caller that passes its own environment
 (replay and the runtime) gets no user ignore file, and its report does not
 carry that sentence, which says nothing of an environment the caller built.
 
-The optional textual merge check (`analyze-git --textual-merge`, and the base
-check of `--allow-moved-base`) runs Git `merge-tree` in a temporary bare
+The textual merge check runs in every `analyze-work` call with kind `git`; in the
+command `analyze-git` it is optional (`--textual-merge`, and the base check of
+`--allow-moved-base`). It runs Git `merge-tree` in a temporary bare
 repository that only reads the selected repository's objects. It writes no
 object, ref or file to the selected repository and deletes the temporary
-repository afterwards. It applies no `.gitattributes`, merge driver or
+repository, with the merged file content in it, afterwards. An analysis that is killed
+leaves its directories in the system temporary directory, maybe with repository content:
+`agent-braid-merge-*` and `agent-braid-analysis-*`. `plugin delete-data` does not list
+them; delete them by hand. The check applies no `.gitattributes`, merge driver or
 repository merge setting, so its result can differ from a merge in the
 repository; a clean result is not evidence that two changes are independent,
 and an unavailable result (old Git, a time limit, an unexpected exit) is never
@@ -80,9 +94,9 @@ independent candidate; a working tree is such a source, because only commits
 can be merged this way.
 
 Replace refs are ignored when Git reads objects, with or without the option. With
-`--allow-moved-base` their presence still counts: a repository that has any
-replace ref (`refs/replace/`), or a grafts file, has the history of every
-source reported as incomplete, whichever object the ref replaces. No pair of
+`--allow-moved-base`, and always in `analyze-work`, their presence still counts:
+a repository that has any replace ref (`refs/replace/`), or a grafts file, has the
+history of every source reported as incomplete, whichever object the ref replaces. No pair of
 that analysis is then an independent candidate, and no merge base is recorded.
 Without the option a replace ref changes nothing in the result.
 

@@ -1,0 +1,57 @@
+name: Try the managed settings of the pilot guide
+
+# It runs when the guide, the script or this file changes on a pull request, and by hand for any branch.
+# It writes the managed settings of the runner, never of a real machine: scripts/try_managed_settings.py refuses to run
+# anywhere else. No login, no secret and no session of Claude Code. The examples and the expected results come from the guide.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["beta/managed-*"]
+    paths:
+      - "docs/pilot/ADMIN_GUIDE.md"
+      - "scripts/try_managed_settings.py"
+      - ".github/workflows/pilot-managed-settings.yml"
+  pull_request:
+    paths:
+      - "docs/pilot/ADMIN_GUIDE.md"
+      - "scripts/try_managed_settings.py"
+      - ".github/workflows/pilot-managed-settings.yml"
+
+permissions:
+  contents: read
+
+env:
+  CLAUDE_VERSION: 2.1.358
+  # platforms.linux-x64.checksum in the manifest.json of that release.
+  CLAUDE_SHA256: b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5
+
+jobs:
+  try:
+    name: Managed settings of Claude Code on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          persist-credentials: false
+
+      - name: Get Claude Code in its exact version
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/claude" "https://downloads.claude.ai/claude-code-releases/$CLAUDE_VERSION/linux-x64/claude"
+          echo "$CLAUDE_SHA256  $RUNNER_TEMP/claude" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/claude"
+
+      - name: Try every example of the guide
+        shell: bash
+        run: python3 scripts/try_managed_settings.py --claude "$RUNNER_TEMP/claude" --output "$RUNNER_TEMP/managed-settings.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-braid-managed-settings
+          path: ${{ runner.temp }}/managed-settings.json
+          if-no-files-found: error
+          retention-days: 90

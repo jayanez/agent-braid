@@ -1,181 +1,239 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Data and licence note for security and IT reviewers
 
-Written on 2026-12-24 for the published plugin `0.1.0-alpha.9`. It answers five questions: what is stored, what leaves the
-machine, how to delete it, what the licence asks, and what is in the package. It is a research alpha.
+For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 
-- **Short answer.** The plugin runs on the user's machine. It has no Agent Braid server, account or automatic upload. It
-  stores file names and local paths, not file contents. The host (Claude Code, Codex or OpenCode) sends the plugin's answers
-  to its own model provider, like any other tool answer.
-- **Main gaps.** There is no single command that deletes everything. The release is not signed. There is no SBOM for the
-  product as a whole. Alpha.9 has known defects that matter to a security review ([section 4](#4-known-defects-of-alpha9)).
-- **How to read it.** This is not legal advice and not a security audit. A model agent prepared it (Claude Opus 5.6); no
-  person or external party has reviewed it. "Observed" means that the published package was run on 2026-12-24 on macOS
-  arm64, in an empty home directory. The rest comes from reading the alpha.9 source and package.
+- **Short answer.** It runs on the user's machine. There is no Agent Braid server, account or automatic upload. It
+  stores file names, commit IDs and local paths; the stored reports have no file contents. One command lists its data, asks
+  once and deletes it, with [some exceptions](#5-how-to-delete-everything). The host (Claude Code, Codex or OpenCode) sends the
+  plugin's answers to its model provider.
+- **Main gaps.** The release is not signed. There is no SBOM for the whole product. The lists of third-party
+  licences leave out some small pieces ([section 7](#7-third-party-components)). Nobody independent has audited it.
+- **How to read it.** This is not a security audit. It was prepared by a model agent; no person has reviewed it.
+  **Observed** means: run on 2026-12-25 on macOS arm64, in an empty home directory, without a host session, on a local build of a
+  pre-release commit, and pending a run on the published build. The rest was read in the source. Linux was not observed.
 
 ## 1. What runs
 
-| Item | Alpha.9 |
+| Item | Alpha.10 |
 |---|---|
-| Release | tag `agent-braid--v0.1.0-alpha.9`, commit `fb6db542f547db28df41ea34e7bbe997ed09c81a`, the head of the `plugin-dist` branch on 2026-12-24 |
-| Built from | commit `1b9e15c9157efe97f269378991a84a42f20d28de` of the public repository |
-| Platforms | macOS arm64 and Linux x86_64. The launcher stops with an error on any other. The Linux package was built but not run for that release |
-| Processes | one local MCP server per host session, over standard input and output. It starts the `git` program of the machine |
+| Release | tag `<tag>`, built from commit `<commit>`: **pending the published build** |
+| Platforms | macOS arm64 and Linux x86_64 with glibc 2.28 or later. Elsewhere the installer and `plugin register` stop before any change |
+| Processes | one local MCP server per host session, over standard input and output. It starts `git` |
 | Hooks | none in this plugin |
-| Privileges | those of the user who runs the host. No administrator rights and no background service |
-| Size | the plugin directory is about 408 MB, with one Python runtime for each platform. The complete release tree, with the source archive, is about 446 MB |
+| Privileges | those of the user, with no background service |
+| Size | observed: 411 MiB for the plugin, with a Python runtime for each platform; 454 MiB for the release tree. The published build leaves out parts of the runtimes ([section 7](#7-third-party-components)), so it will be smaller |
 
-`analyze-work` reads the repository. In the observed run on two commits it changed no file in the repository, `.git`
-included. The execution functions (`execute` and `recover`) are off after setup, and they also need a grant file that the
-operator writes.
+- **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. Git can
+  update the date of an object file in `.git`.
+- **The `git` commands of an analysis** ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
+  command is the exception: it reads the place of the ignore file from the user's configuration, and follows
+  `GIT_CONFIG_GLOBAL`. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
+  or `process` filter, uncommitted work is refused.
+- **Other `git` commands.** Registration, the checks of registered repositories and `doctor` run `git rev-parse`, `git worktree list`
+  and `git --version`. They ignore `GIT_*` variables, but use the Git configuration of the user and of the repository.
+- **It also reads logs of the host.** The packaged skill `telemetry-audit` reads the MCP logs that Claude Code writes about this
+  plugin, for every project of the user: `mcp-logs-plugin-agent-braid-agent-braid/*.jsonl` under
+  `~/Library/Caches/claude-cli-nodejs` or `~/.cache/claude-cli-nodejs`. It keeps only the kind of event, the day, a salted hash of
+  the session and fixed classes. It compares them with the local telemetry, and counts the files of the laboratory store
+  `otel-spans`. It writes nothing. Its answer goes to the model, and so to its provider. The setup skill tells the model to run it
+  before each wave of delegated work ([details](TELEMETRY.md#audit-host-logs-against-the-store)).
+- **Other reads, only on request.** `plugin legacy` reads the receipts of an old Python installation in the host's directory. The
+  activity viewer gets events of Claude Code sessions if the user adds its hooks to the host's settings; they stay in memory.
+- **`execute` and `recover`** are off after registration, and need a grant file that the operator writes.
 
 ## 2. What is stored, and where
 
-Nothing is stored before the user registers a repository. Default places:
+Nothing is stored before the user registers a repository or starts an optional function. `DATA` is
+`~/Library/Application Support/AgentBraid` on macOS, and `~/.local/share/agent-braid` on Linux (or `agent-braid` in
+`$XDG_DATA_HOME`, if that is an absolute path). `AGENT_BRAID_HOME` or the `--home` option moves only `DATA`. A relative path in
+`AGENT_BRAID_HOME` is refused, because it would be inside the repository that is open: the server then serves no repository, and its
+`plugin-status` says what to correct.
 
-| Data | macOS | Linux | When |
-|---|---|---|---|
-| Registry: full paths of the repositories and worktrees, options | `~/Library/Application Support/AgentBraid/registry.json` | `~/.local/share/agent-braid/registry.json` (`$XDG_DATA_HOME` is used if set) | after setup |
-| Analysis reports: names of work items and paths of changed files inside the repository | `results/<workspace id>/` next to the registry | the same | each successful `analyze-work` |
-| Execution runs | same `results/` directory | the same | only if execution is enabled |
-| Local telemetry: daily counters, no paths and no content | `~/.local/share/agent-braid/telemetry/` | the same | only with opt-in |
-| System One shadow: features, counters and salted pseudonyms, no paths | `~/.local/share/agent-braid/system-one/` | the same | only with opt-in |
-| Activity viewer: access token | `~/.local/share/agent-braid-view/` | `$XDG_RUNTIME_DIR/agent-braid-view/`, or as on macOS | only if the viewer is started |
-| Laboratory functions (Lightning, forecasting) | `lightning/` next to the registry, `~/.local/state/agent-braid/`, `~/.config/agent-braid/` | the same | only if used; off by default |
+| Data | Place | When |
+|---|---|---|
+| Registry, with a backup copy: full paths of the repositories and worktrees, options | `DATA/registry.json` | after registration |
+| Analysis reports: names of work items, paths of changed files inside the repository, commit IDs and digests. Execution runs, if enabled | `DATA/results/<workspace id>/` | each successful `analyze-work` |
+| [Local telemetry](TELEMETRY.md): daily counters, no paths and no content | `~/.local/share/agent-braid/telemetry/` | only with opt-in |
+| [System One shadow](SYSTEM_ONE_SHADOW.md): features, counters and salted pseudonyms, no paths | `~/.local/share/agent-braid/system-one/` | only with opt-in |
+| Activity viewer: access tokens | `~/.local/share/agent-braid-view/`, or `$XDG_RUNTIME_DIR/agent-braid-view/` if set | only if it is started |
+| Laboratory functions | `DATA/lightning/`, `~/.local/share/agent-braid/otel-spans/`, `~/.local/state/agent-braid/`, `~/.config/agent-braid/`, `~/.agent-braid/` | only if used; off by default |
 
-`AGENT_BRAID_HOME` or the `--home` option moves the registry and the reports. They do not move the telemetry, System One or
-viewer directories.
-
-- **No contents in reports.** Observed: after an analysis of two commits with marked text, neither the text nor the commit
+- **No contents in reports.** Observed: after an analysis of commits with marked text, neither the text nor the commit
   message was in any stored file. File names can still be sensitive.
-- **Protection.** Report, telemetry and System One files are readable only by the user. They are not encrypted by Agent Braid.
-- **Retention.** Report copies are pruned after 30 days, or above 64 MiB or 1,500 copies. Pruning happens only when a new
-  report is written, so an unused workspace keeps its reports. The telemetry and System One stores keep 30 dates and are
-  also pruned only when used.
-- **Copies that the host keeps.** Host transcripts, plugin caches and MCP logs can contain the plugin's requests and
-  answers. Agent Braid does not control or delete them.
+- **During an analysis of commits,** merged file content is in the system temporary directory. It is deleted at the end, but an
+  analysis that is killed leaves it there, and [the deletion does not reach it](#5-how-to-delete-everything).
+- **Protection.** Observed: only the user can read the files (mode `600`). They are not encrypted.
+- **Retention.** Reports are pruned after 30 days, or above 64 MiB or 1,500 copies, but only when a new report is written.
+  Telemetry and System One keep 30 dates, also pruned only when used.
+- **The host's copies.** Its transcripts, caches and MCP logs can contain the plugin's requests and answers.
 
 ## 3. What leaves the machine
 
 | Path | What goes out | To whom |
 |---|---|---|
-| Agent Braid itself | nothing. There is no upload code in the MCP server. Observed: setup and analysis work, and analysis also works with all network access denied by the macOS sandbox | nobody |
-| The host's model | the answers of the tools: file names in reports, full local paths in `plugin-status` and `workspaces` (these can contain the user name of the machine), and the skill texts | the model provider that the host is configured with, under that contract |
+| Agent Braid itself | nothing. There is no upload code in the MCP server. Observed: registration, analysis and deletion work with all network access denied | nobody |
+| The host's model | the answers of the tools, with file names and full local paths (these can contain the user name of the machine), and the skill texts | the model provider of the host, under that contract |
 | Installation and updates | an ordinary download by the host or by `install.sh` | GitHub |
-| `git` in a partial clone | `git` can fetch missing objects from the repository's own remote during an analysis. Found by reading, not observed | the remote that is already configured |
-| Laboratory commands | `agent-braid lightning run` starts host sessions with the user's own account and sends them task prompts | the host's model provider. It needs a separate opt-in and an explicit command |
+| Laboratory commands | `agent-braid lightning run` starts host sessions with the user's account and sends them prompts | the host's model provider. Only with opt-in |
 
-The viewer listens only on the loopback address. Telemetry can be exported only by hand, to a file that the user chooses.
-
-The package contains libraries that can use the network (`httpx2`, `starlette`, `uvicorn`). They come with the MCP library,
-and the plugin's server does not open a port.
+The viewer listens only on the loopback address. Telemetry is exported only by hand, to a file. The laboratory command
+`agent-braid trace export` sends spans by hand to a program on the same machine; other addresses are refused.
 
 ## 4. Known defects of alpha.9
 
-All were observed on the published package, except where the text says otherwise.
+`0.1.0-alpha.9` was withdrawn on 2026-12-24. Each case was run on both packages, except the last:
 
-- **It can read another repository.** If the host starts with the `GIT_DIR` environment variable set, a Git analysis reads
-  that repository instead of the registered one, and returns its file names. Until this is fixed, start the host without
-  `GIT_DIR` or other `GIT_*` variables.
-- **It can call conflicting work independent.** One branch added a file and another added a directory with the same name.
-  The answer was `independent-candidate`, and `git` reports a conflict for that merge. Do not use an
-  `independent-candidate` answer as permission to merge or to run work in parallel.
-- **`git` can run commands that its configuration names.** This happens when uncommitted work is analysed, as with a normal
-  `git status`: for example `clean` filters, including user-level ones such as Git LFS that the repository's `.gitattributes`
-  selects, and `core.fsmonitor`. The filter of a repository's own configuration was observed on the package; the other two
-  with plain `git` and the commands that the package uses. Register only repositories that you trust.
-- **A refusal can have no reason.** This happens when the base branch has moved. Found by reading, not observed here.
+| Defect of alpha.9 | In alpha.10 |
+|---|---|
+| If the host starts with `GIT_DIR` set, it reads that repository instead of the registered one | fixed: the variable has no effect |
+| It can call conflicting work `independent-candidate`: a file in one branch, a directory with that name in another | fixed: `conflicting`. The 105 cases of the [corpus](../../examples/analysis/false-safe-corpus.json) give 0 false "independent" answers, and cover nothing else |
+| `git` runs commands that its configuration names when uncommitted work is analysed | fixed. If the repository itself configures a `clean` or `process` filter, uncommitted work is refused, with the reason |
+| A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
+| `git` can fetch missing objects in a partial clone | fixed; read in the source, not observed |
 
-The fixes are planned for the next alpha and are not published. A
-[separate record](../development/plans/beta-decision-alpha9-20261224.md) says how the project's withdrawal rule applies to this
-build. Two more findings, pr-1049 and pr-1363, are in laboratory code that the package includes and the MCP server does
-not use. They stay open ([packet](../development/plans/har-065-requal-packet-20261222.md)).
+**Open in alpha.10:**
 
-## 5. How to delete everything today
+- `independent-candidate` compares paths, not meaning, and does not see symbolic links. It is not permission to merge.
+- pr-1049 and pr-1363 are open in laboratory code that is in the package and that the MCP server does not use
+  ([packet](../development/plans/har-065-requal-packet-20261222.md)).
 
-There is no single command for this in alpha.9. Uninstalling the plugin does **not** delete the data.
+**If you still have alpha.9:** start the host without `GIT_*` variables, register only repositories that you trust, and do not
+rely on `independent-candidate`. To delete its data, use the command of alpha.10 or the manual steps of
+[this note as it was for alpha.9](https://github.com/jayanez/agent-braid/blob/a5e301517e2a9cccdb603ee3f8ed8b7bccb4d6c1/docs/tooling/DATA_AND_LICENSE_NOTE.md#5-how-to-delete-everything-today).
 
-1. Close every host session that uses the plugin. An open server can write the data again.
-2. If a grant file or an exported telemetry file exists, note where it is. The registry shows the grant path.
-3. Uninstall the plugin with the host's own command, on every host ([instructions](NATIVE_PLUGINS.md)).
-4. Look at these directories and delete them. Deletion cannot be undone, and it also removes the reports.
-   - macOS and Linux: `~/.local/share/agent-braid`, `~/.local/share/agent-braid-view`, `~/.local/state/agent-braid`,
-     `~/.config/agent-braid`
-   - macOS only: `~/Library/Application Support/AgentBraid`
-   - If they are set: `$AGENT_BRAID_HOME`, `$XDG_DATA_HOME/agent-braid`, `$XDG_RUNTIME_DIR/agent-braid-view`
-   - After an old Python installation, the `agent-braid-receipts` directory inside each of these: `~/.claude`; `~/.codex`, or
-     `$CODEX_HOME` if it is set; `~/.config/opencode`, or `$XDG_CONFIG_HOME/opencode` if it is set. If it was installed for one
-     project only, look also in `.claude`, `.codex` and `.opencode` inside that project
-5. Delete by hand the grant and export files, backups, and the host's caches, logs and transcripts.
+## 5. How to delete everything
 
-What the existing commands leave behind (observed):
+Removing the plugin does **not** delete the data. Close every session and run this **before** you remove it, with the
+`launch` file of the installed plugin:
 
-| Command | Removes | Leaves |
-|---|---|---|
-| `plugin workspaces --remove ID` (preview, then `--apply`) | the entry in the registry | all its reports |
-| `telemetry purge` | the counters | an empty database file, and exported copies |
-| `system-one purge` | the day files, the salt and the directory | exported copies |
+```sh
+"/installed/plugin/launch" plugin delete-data --dry-run   # only the list
+"/installed/plugin/launch" plugin delete-data             # the list, one question, then the deletion
+```
 
-The commands are run with the `launch` file of the installed plugin. The source after alpha.9 has one command that lists
-everything, asks once and deletes it: `plugin delete-data` ([details](NATIVE_PLUGINS.md#delete-all-local-data)). It is not in
-a published version yet.
+Observed: the dry run and a "no" delete nothing. A "yes" deleted the registry, the reports, the telemetry and the viewer's
+token. It cannot be undone. A file that Agent Braid did not write blocks the whole deletion, and the command names it
+([details](NATIVE_PLUGINS.md#delete-all-local-data)). "Everything" has the limits of the next table.
+
+**What it does not reach:**
+
+| Left in place | What to do |
+|---|---|
+| Laboratory stores: System One, spans, Lightning | add `--include system-one`, `--include otel-spans` or `--include lightning` |
+| Execution grants, forecasting state, `~/.agent-braid`, another Agent Braid home | listed when found; delete them by hand. For another home, run the command again with `--home` |
+| Exported files, backups, receipts of an old Python installation | not listed; delete them by hand |
+| What a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*` and `agent-braid-analysis-*`. Laboratory and execution commands, if you used them, can leave others there | not listed; delete them by hand |
+| The plugin, and the host's caches, logs and transcripts | the answer prints the commands that remove the plugin; the rest is the host's |
 
 ## 6. Licence in plain words
 
-**This is not legal advice.** The licence texts in the package decide. Ask your legal team before you change or pass on
-the software.
-
-The software is under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). The documentation, which includes
-this note, is under `CC-BY-SA-4.0`.
+**This is not legal advice.** The licence texts in the package decide. The software is under the GNU Affero General Public
+License, version 3 only (`AGPL-3.0-only`). The documentation is under `CC-BY-SA-4.0`.
 
 | Situation | What the licence asks |
 |---|---|
-| Use the unmodified plugin | nothing to publish. Running it is allowed without conditions (section 2) |
-| Analyse private code with it | the licence covers the output only if the output itself contains covered work (section 2). A report on your files does not put your code under the AGPL |
+| Use the unmodified plugin | nothing to publish; running it has no conditions (section 2) |
+| Analyse private code with it | the licence covers the output only if the output itself contains covered work (section 2). A report does not put your code under the AGPL |
 | Change it and use it privately | allowed without conditions while you do not pass it on (section 2) and section 13 does not apply |
 | Change it and let users interact with it over a network | offer those users the source of your version, free of charge (section 13) |
 | Give a copy to someone outside | include the licence and notices, and give the matching source; changes stay under the AGPL and are marked (sections 4 to 6) |
 
-- **Ask your lawyers** if contractors or another legal entity will receive copies. The licence turns on whether that
-  is "conveying" a copy.
-- **Source.** The package includes its source archive, in `sources/`. The repository is public.
-- **No warranty and limited liability** (sections 15 and 16). There is no support contract or service level.
-- **Names.** The licence gives no right to use the project's names as a mark ([TRADEMARKS](../../TRADEMARKS.md)).
+- **Ask your lawyers** before you change it, or if contractors or another legal entity will receive copies ("conveying").
+- **Source.** The release includes its source archive, in `sources/`.
+- **No warranty and limited liability** (sections 15 and 16), and no support contract.
+- **Names.** The licence gives no right to the project's names ([TRADEMARKS](../../TRADEMARKS.md)).
 
 ## 7. Third-party components
 
-Each platform has the CPython 3.12.15 runtime of `python-build-standalone` (release 20261013), with OpenSSL 3.5.9 and other
-libraries inside, and these 28 Python packages:
+Each platform has the CPython 3.12.15 runtime of `python-build-standalone` (release 20261013), with other libraries inside,
+and these 28 Python packages, checked against `requirements-native-plugin.txt` and the `provenance.json` of the
+build:
 
 | Licence stated by the package | Packages |
 |---|---|
 | MIT | annotated-types 0.8.0, anyio 4.15.1, attrs 26.1.0, h11 0.16.0, jsonschema 4.26.0, jsonschema-specifications 2025.9.1, mcp 2.3.0, mcp-types 2.3.0, pydantic 2.14.1, pydantic_core 2.50.1, PyJWT 2.15.1, referencing 0.37.0, rpds-py 2026.9.1, truststore 0.10.5, typing-inspection 0.4.4 |
 | MIT-0 | cffi 2.1.1 |
 | BSD-3-Clause | click 8.5.0, httpcore2 2.13.1, httpx2 2.13.1, idna 3.20, pycparser 3.11, sse-starlette 3.5.0, starlette 1.8.0, uvicorn 0.54.0 |
-| Apache-2.0 | opentelemetry-api 1.45.1, python-multipart 0.0.32 |
+| Apache-2.0 | opentelemetry-api 1.45.2, python-multipart 0.0.32 |
 | Apache-2.0 or BSD-3-Clause | cryptography 50.0.2 |
 | PSF-2.0 | typing_extensions 4.16.0 |
 
-The project also contains Three.js r186 (MIT) for the viewer and code or text derived from Harness2 (Apache-2.0), Agent Lightning
-(MIT), Spec Kit (MIT) and a set of Python skills (MIT). See [THIRD_PARTY](../development/THIRD_PARTY.md). The exact list with
-versions and licences is in `provenance.json` in the package. No vulnerability scan of these components was made for this
-note.
+The libraries inside the runtimes and inside the packages with native code:
+
+| Library | Licence |
+|---|---|
+| CPython 3.12.15 | PSF-2.0 |
+| OpenSSL 3.5.9, and OpenSSL 4.0.3 inside cryptography | Apache-2.0 |
+| SQLite 3.53.1 | public domain |
+| Expat 2.9.0, libffi 3.8.0; on Linux also a libffi inside cffi, whose version the package does not state | MIT |
+| bzip2 1.0.8 | bzip2-1.0.6 |
+| liblzma 5.8.4 | 0BSD |
+| mpdecimal 4.0.0 | BSD-2-Clause |
+| libuuid 1.0.3; on Linux also libedit 20240808-3.1 | BSD-3-Clause |
+| On Linux also zlib 1.3.2 | Zlib |
+| On Linux also ncurses 6.5 | X11 |
+
+- **Where.** The package has this list and the texts in `LICENSES/runtime/`. The list comes from the build data of the same
+  upstream release. The build stops when a library that is linked in, or a Rust crate that an SBOM names, has no text there, and when a
+  text is not the one of the list. **Pending a run on the published build.**
+- **Rust libraries.** cryptography, pydantic_core and rpds-py contain compiled Rust libraries (crates), and name them in their SBOMs.
+  `crates.json` lists 139 crates of the public registry, each with the licence that it declares, and `crates/` has the licence files
+  from their archives. The licences are MIT, Apache-2.0, BSD, Zlib, Unicode and Unlicense. `self_cell` also offers GPL-2.0, and
+  `r-efi` LGPL-2.1, only as a choice beside Apache-2.0. The list includes crates that only the build of a package uses.
+- **Not in the package.** Tcl/Tk with `tkinter`, IDLE and `turtle`, the Berkeley DB interface and `ensurepip`: nothing uses them.
+- **Gap: one crate.** The archive of `wit-bindgen-rt` 0.39.0 has no licence file. For it the package has the standard text of a licence
+  that it declares (Apache-2.0 with the LLVM exception), which names no copyright owner.
+- **Gap: small pieces.** The lists do not have notices that stand only inside the source files of a crate, what a compiler adds to its
+  output, such as the Rust standard library, nor code that CPython keeps in its own source and that its licence text does not name,
+  such as HACL* and BLAKE2.
+
+The project also contains Three.js r186 (MIT) for the viewer, Acorn 8.19.2 (MIT, only in the source archive), and code or text
+derived from Harness2 (Apache-2.0), Agent Lightning (MIT), Spec Kit (MIT) and a set of Python skills (MIT). See
+[THIRD_PARTY](../development/THIRD_PARTY.md). No vulnerability scan was made for this note.
 
 ## 8. Integrity and supply chain
 
-- **Not signed.** The tag and the release commit have no signature. The macOS Python binary has only an ad hoc signature,
-  with no developer identity.
-- **No SBOM for the product.** Three components (cryptography, pydantic_core and rpds-py) carry their own.
-  `provenance.json` lists the Python packages, and `package-inventory.json` lists the SHA-256 of every file.
-- **What `plugin doctor` proves.** It compares the files with that inventory. This finds damage or a partial change. It does
-  not prove who made the package, because the inventory comes with it.
-- **Updates.** The default installation follows the `plugin-dist` branch, so an update installs whatever that branch
-  has. To stay on one version, install from the tag `agent-braid--v0.1.0-alpha.9` and check the commit in section 1. The
-  one-line installer downloads its script from the `develop` branch.
-- **No independent validation.** No external person has reproduced or audited this release.
+- **Not signed.** The macOS Python binary has only an ad hoc signature.
+- **No SBOM for the product.** Only cryptography, pydantic_core and rpds-py carry their own. `provenance.json` lists the Python
+  packages, and `package-inventory.json` the SHA-256 of every file.
+- **`plugin doctor`** compares the files with that inventory. It does not prove who made the package: for that,
+  [build it yourself and compare](../pilot/ADMIN_GUIDE.md#verify-a-build).
+- **Fixed version.** Install with `--ref <tag>`. Without it you get the `plugin-dist` branch, which still has alpha.9. Take
+  `install.sh` at `<commit>`, because the tag has no installer.
 
-## 9. More detail
+## 9. Optional: the companion with notices, and the inbox
 
-[Plugin privacy](PLUGIN_PRIVACY.md), [installation and hosts](NATIVE_PLUGINS.md), [telemetry](TELEMETRY.md),
-[System One shadow](SYSTEM_ONE_SHADOW.md), [release notes of alpha.9](RELEASE_NOTES_ALPHA9.md),
-[security policy](../../SECURITY.md).
+**Conditional, only if the pilot build has it** ([what to keep or delete](../pilot/README.md#the-companion-in-the-build)).
+`agent-braid-notify` is a second, **experimental** plugin for Claude Code 2.1.358 or later. Only the installer option
+`--with-notices` adds it. Observed: its hooks were run by hand with made-up input. **Not observed in any session.**
+
+Claude Code gives a hook its whole input. The companion uses only this, in registered repositories only:
+
+| Hook | What it reads | What it records or sends |
+|---|---|---|
+| Notice: `PreToolUse` for `git` | the command; for `git merge <branch>` or `git rebase <branch>`, the two commits | on a conflict, a fixed sentence with 12 characters of a commit ID goes to the model, and so **to its provider**; one line in the record |
+| Notice: `Stop` | the commits of branches in other worktrees | one line in the record; the model gets nothing |
+| Inbox: `Stop`, `PreToolUse` for questions, `PermissionRequest`, `Notification` | session, agent and question IDs, tool name, type of notification, branch name | these go to the activity viewer on the same machine, if the user runs one; the model gets nothing |
+
+- **The inbox** is a panel of the viewer with the sessions that wait for a person. It is in memory only and cannot answer or
+  approve. Observed: the text of a question reached neither the viewer nor any file.
+- **On disk:** `notify/`, next to the registry, has the settings and `notices.log`: time, hook, mode, a fixed code and a line identifier
+  (the time, with a random value or the process ID of the hook). It has no path, branch, command or session, and keeps 14 days at
+  most while it is used.
+- **Temporary directories.** A stopped check of the companion can leave `agent-braid-hook-check-*` in the system temporary directory,
+  maybe with repository content. `delete-data` lists them. It deletes those that are older than 10 minutes and outside a registered
+  repository. It keeps all of them when the registry cannot be read.
+- **Limits.** The hooks block nothing. Silence is not evidence of no conflict.
+- **Private directory.** If another user owns the data directory or `notify/`, or the group or others have any right there, the
+  companion does nothing and records nothing.
+- **Off:** `plugin notices --mode off` stops the notices, the record and the inbox events; the host still starts the hook, which
+  ends at once. `--mode audit` stops only what the model gets, and `--inbox off` only the inbox. An agent with shell
+  access can change this. Disabling the main plugin stops nothing.
+- **Remove:** `claude plugin uninstall agent-braid-notify@agent-braid --scope user`. `delete-data` deletes the record and keeps
+  the settings; run `plugin notices --reset` before it to delete them too.
+
+## 10. More detail
+
+[Privacy](PLUGIN_PRIVACY.md), [installation](NATIVE_PLUGINS.md), [release notes](RELEASE_NOTES_ALPHA10.md),
+[administrator guide](../pilot/ADMIN_GUIDE.md), [security policy](../../SECURITY.md).

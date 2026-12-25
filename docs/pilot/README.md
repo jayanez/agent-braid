@@ -28,11 +28,39 @@ What can change before that build, and where the kit speaks of it:
 
 | Change | Text to check |
 |---|---|
-| the notices companion is in the build | the two "Notices" sections, the administrator guide and the invitation: keep them if it is, delete them if not. SPEC-094 T013 also asks the guide to quote the fixed sentence about files in common and the command that prints it; today only the full answers do |
+| the notices companion is in the build | the two "Notices" sections, the administrator guide, the invitation, the data and licence note and the release notes: see [the companion in the build](#the-companion-in-the-build). SPEC-094 T013 also asks the guide to quote the fixed sentence about files in common and the command that prints it; today only the full answers do |
 
 `tests/test_pilot_docs.py` runs without a host. It checks that the commands, options and links exist, and that the registration preview, the example
-answers, the refusals and the usage-count lines are what the product prints. It does not check sizes, times, digests, anything of Claude Code or the
-managed settings.
+answers, the refusals and the usage-count lines are what the product prints. It does not check sizes, times, digests or anything of Claude Code.
+
+The [managed settings](ADMIN_GUIDE.md#managed-settings) of the administrator guide were tried on a disposable Linux runner with the published
+`0.1.0-alpha.9`, without a login and without a session. `scripts/try_managed_settings.py` takes the examples from the guide and fails when a result differs.
+The workflow "Try the managed settings of the pilot guide" runs it when a pull request changes that guide, the script or the workflow; it can also be
+started by hand. The script refuses to run on any other machine.
 
 The guide was rendered to PDF at commit `98d74074`; later edits kept its size, and it must be rendered again for the published build. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact spacing (line height 1.3). With the wider
 spacing of a GitHub page, or at 12 pt, it takes two.
+
+## The companion in the build
+
+The companion has two parts: the notices, and the events for the inbox. `scripts/build_native_plugin.py` can make three builds. None of them is
+published for `0.1.0-alpha.10`, and which one the pilot gets is not decided:
+
+| Build | Option |
+|---|---|
+| Notices and inbox | `--include-notices` |
+| Only the inbox events | `--include-notices inbox`. The description and the README of that companion say that it sends no notice |
+| No companion | none; this is the default |
+
+In the first two cases, check every text on the build and then remove the word "conditional". The installer option is `--with-notices` for both, and
+`plugin notices --status` does not say which of the two is installed.
+
+| Text | Notices and inbox | Only the inbox events | No companion |
+|---|---|---|---|
+| "Notices" in the [guide](GUIDE.md#notices) and in the [full answers](EXAMPLES.md#notices) | keep | delete | delete |
+| [Administrator guide](ADMIN_GUIDE.md): the conditional item in "Processes", the last item of "Not covered by the deletion", the sentence on the companion at `allowManagedHooksOnly`, and the one on `--include-notices` in "Verify a build" | keep | keep, but write "inbox events" for "notices", except in the two options | delete |
+| [Invitation](INVITATION_DRAFT.md): the item in brackets on the companion | keep | delete, or describe the inbox | delete |
+| [Data and licence note](../tooling/DATA_AND_LICENSE_NOTE.md), section 9 | keep | delete the two "Notice" rows, the item on temporary directories, the sentence on silence and the `--mode audit` text. Correct the title | delete the section |
+| [Release notes](../tooling/RELEASE_NOTES_ALPHA10.md), last section | keep | delete the "Notices" item. Correct the title | delete the section, with its link to section 9 |
+
+If the title of section 9 changes, change the link to it in the release notes too. If this section goes, remove the links to it.

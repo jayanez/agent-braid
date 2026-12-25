@@ -47,7 +47,7 @@ again. Give `main` itself as the base: with an older commit, the tool does not s
 
 ## Notices
 
-**Conditional: only if the pilot build has them; not built yet.** `--with-notices` adds a separate, **experimental** plugin. The model gets
+**Conditional: only if the pilot build has them; no session has run it.** `--with-notices` adds a separate, **experimental** plugin. The model gets
 one experimental notice, sent together with the result of `git merge <branch>` or `git rebase <branch>`. It prevents nothing, and silence
 never means that there is no conflict. [Limits, and how to turn it off](EXAMPLES.md#notices).
 
