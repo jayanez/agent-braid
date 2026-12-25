@@ -177,8 +177,8 @@ Observed: 96 synthetic cases on that build, and 105 from the source at `8fdfa405
 
 These are facts, not legal advice. The software is under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). The
 documentation is under `CC-BY-SA-4.0`. The package has the licence texts and its own source, in `sources/`. The
-[data and licence note](../tooling/DATA_AND_LICENSE_NOTE.md#6-licence-in-plain-words) points to the sections of the licence. That note describes
-alpha.9; its lists of defects and of deletion steps are not the ones of this build. Ask your legal team what applies to you.
+[data and licence note](../tooling/DATA_AND_LICENSE_NOTE.md#6-licence-in-plain-words) points to the sections of the licence. That note also
+lists what is stored, what leaves the machine and the third-party components. Ask your legal team what applies to you.
 
 ## Known limits
 
