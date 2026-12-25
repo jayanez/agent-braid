@@ -189,7 +189,7 @@ esac
     def heard(self):
         """Whether the installed wrapper, started as the host starts it, finds the main plugin."""
         data = self.base / 'data'
-        data.mkdir(exist_ok=True)
+        data.mkdir(mode=0o700, exist_ok=True)
         subprocess.run([str(self.companion / 'scripts/notify-hook.sh'), 'H2'], input=b'{}', check=True, capture_output=True,
                        env={**self.env, 'AGENT_BRAID_HOME': str(data), 'CLAUDE_PLUGIN_ROOT': str(self.companion)})
         log = data / 'notify/notices.log'

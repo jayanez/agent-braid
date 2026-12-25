@@ -549,6 +549,35 @@ class SettingTests(WrapperCase):
             else:
                 self.notify.unlink()
 
+    def test_a_place_that_is_not_private_starts_nothing_and_gets_no_line(self):
+        """Its mode file, or the place of the record, could be the choice of another user. The registry refuses it too."""
+        self.body('exit 1')
+        for prepared in (False, True):
+            if prepared:
+                self.set('mode', 'warn')
+            for path in (self.home, self.notify)[:1 + prepared]:
+                for mode in (0o755, 0o777, 0o710):
+                    path.chmod(mode)
+                    before = sorted(self.home.rglob('*'))
+                    for shell, handler in self.each(('H1', 'H2')):
+                        with self.subTest(path=path.name, mode=oct(mode)):
+                            self.assertEqual(self.wrapper(handler, shell), b'')
+                            self.assertEqual((self.runs(), sorted(self.home.rglob('*'))), ([], before))
+                path.chmod(0o700)
+        self.program('id', 'echo 54321')
+        for shell, handler in self.each(('H1', 'H2')):
+            self.assertEqual((self.wrapper(handler, shell), self.runs(), self.codes()), (b'', [], []))
+
+    def test_a_data_directory_that_is_a_link_starts_nothing(self):
+        self.body('exit 1')
+        link = self.base / 'link'
+        for target in (self.home, self.base / 'none'):
+            link.unlink(missing_ok=True)
+            link.symlink_to(target)
+            for shell, handler in self.each(('H1', 'H2')):
+                self.assertEqual(self.wrapper(handler, shell, AGENT_BRAID_HOME=str(link)), b'')
+                self.assertEqual((self.runs(), list(self.home.iterdir())), ([], []))
+
     def test_the_words_that_run(self):
         for content in ('warn', 'warn\n', 'audit', 'audit\n'):
             self.set('mode', content)
@@ -600,15 +629,15 @@ class SettingTests(WrapperCase):
         self.linux()
         before = sorted(self.base.rglob('*'))
         for extra in ({'AGENT_BRAID_HOME': '.'}, {'AGENT_BRAID_HOME': 'user/state'}, {'AGENT_BRAID_HOME': '~someone/x'},
-                      {'AGENT_BRAID_HOME': '~', 'HOME': '.'}, {'AGENT_BRAID_HOME': None, 'HOME': '.'},
-                      {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': ''}, {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': 'user'}):
+                      {'AGENT_BRAID_HOME': '~', 'HOME': '.'}, {'AGENT_BRAID_HOME': None, 'HOME': '.'}):
             with self.subTest(extra=extra):
                 self.silent(('H1', 'H2'), **extra)
                 self.assertEqual(sorted(self.base.rglob('*')), before)
 
     def test_the_data_directory_of_linux(self):
         self.linux()
-        for extra, home in (({}, self.user / '.local/share/agent-braid'),
+        default = self.user / '.local/share/agent-braid'  # also for a value that the XDG rules call invalid
+        for extra, home in (({}, default), ({'XDG_DATA_HOME': ''}, default), ({'XDG_DATA_HOME': 'user'}, default),
                             ({'XDG_DATA_HOME': str(self.base / 'xdg')}, self.base / 'xdg/agent-braid')):
             with self.subTest(extra=extra):
                 self.wrapper('H2', SHELLS[0], AGENT_BRAID_HOME=None, **extra)
@@ -616,6 +645,7 @@ class SettingTests(WrapperCase):
                 (home / 'notify').mkdir(parents=True)
                 (home / 'notify/mode').write_text('off')
                 self.silent(('H2',), AGENT_BRAID_HOME=None, **extra)
+                shutil.rmtree(home)
 
 
 class LookupTests(WrapperCase):
@@ -664,12 +694,14 @@ class LookupTests(WrapperCase):
         self.expect(None)
 
     def test_another_owner(self):
-        self.program('id', 'echo 54321')
+        self.program('ls', 'case "$2" in *"plugin cache"*) /bin/ls "$@" | awk \'{ $3 = 54321; print }\' ;; *) exec /bin/ls "$@" ;; esac')
         self.expect(None)
 
     def test_a_missing_owner(self):
+        """Without `id` nothing can be shown to be of this user, the place of the record neither."""
         self.program('id', 'exit 1')
-        self.expect(None)
+        for shell, handler in self.each(('H1', 'H2')):
+            self.assertEqual((self.wrapper(handler, shell), self.runs(), self.codes()), (b'', [], []))
 
     def test_writable_by_others(self):
         for path in (self.launch, self.launch.parent, self.launch.parents[1]):

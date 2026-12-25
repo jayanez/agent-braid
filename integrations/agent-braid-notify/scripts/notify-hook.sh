@@ -41,6 +41,17 @@ own() {
     done
 }
 
+# private DIR: it is missing, or a directory of this user without any right for the group or others. The registry asks
+# the same of the data directory. Otherwise another user could choose the mode, or what the record is.
+private() {
+    [ -e "$1" ] || [ -h "$1" ] || return 0
+    [ ! -h "$1" ] || return 1
+    facts "$1"
+    set +f  # the search for `launch` needs a pattern
+    case $bits in d???------*) ;; *) return 1 ;; esac
+    [ "$owner" = "$user" ]
+}
+
 # find_launch: the one usable `launch` of the main plugin in the marketplace directory of this plugin.
 find_launch() {
     launch=
@@ -57,13 +68,11 @@ find_launch() {
     [ -n "$launch" ]
 }
 
-# record CODE: one failure line. The wrapper never reads or rotates the record, and drops its line when it is full.
+# record CODE: one failure line, in a place that `private` has accepted. The wrapper never reads or rotates the record, and drops its line when it is full.
 record() {
     notify=$home/notify log=$home/notify/notices.log
     [ -e "$notify" ] || mkdir "$notify"  # not `-p`: without the data directory no repository is registered
-    [ ! -h "$notify" ] && [ ! -h "$log" ] || return
-    facts "$notify"
-    case $bits in d???------*) ;; *) return ;; esac
+    [ ! -h "$log" ] || return
     if [ -e "$log" ]; then
         facts "$log"
         [ -f "$log" ] && [ "$size" -le 262144 ] || return
@@ -146,8 +155,7 @@ case $AGENT_BRAID_HOME in
         if [ -d /System/Library/CoreServices ]; then
             home="$HOME/Library/Application Support/AgentBraid"
         else
-            data=${XDG_DATA_HOME-"$HOME/.local/share"}
-            home=${data:+"$data/"}agent-braid
+            case $XDG_DATA_HOME in /*) home=$XDG_DATA_HOME/agent-braid ;; *) home=$HOME/.local/share/agent-braid ;; esac
         fi ;;
     '~' | '~/'*)
         [ -n "$HOME" ] || exit 0
@@ -160,6 +168,9 @@ setting mode warn
 mode=$word
 case $mode in audit | warn) ;; *) exit 0 ;; esac
 case $handler in H[3-6]) setting inbox on; [ "$word" = on ] || exit 0 ;; esac
+user=$(id -u)
+# A home that others can write is not the registry's, and nothing is written there, not even that.
+private "$home" && private "$home/notify" || exit 0
 if find_launch; then
     run 3<&0 | judge
 else

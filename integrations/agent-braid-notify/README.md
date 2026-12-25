@@ -49,8 +49,10 @@ The plugin never allows, denies, changes or stops a tool call. Whether the notic
   the commands of Claude Code without write permission for the group and others. **An update that Claude
   Code makes itself uses your own `umask`, so with `002` it can silence this plugin again.** See
   [If it stays silent](#if-it-stays-silent).
-- When `AGENT_BRAID_HOME` or `XDG_DATA_HOME` makes the data directory a relative path. It would be inside the repository
-  of the session, so nothing runs and nothing is recorded.
+- When `AGENT_BRAID_HOME` makes the data directory a relative path. It would be inside the repository of the session, so
+  nothing runs and nothing is recorded.
+- When the data directory, or `notify` in it, belongs to another user or gives the group or others any right. Nothing runs
+  and nothing is recorded; `plugin notices --status` shows the mode `off` and which directory it is. Both need mode 700.
 - When the main plugin is missing. When it is only **disabled**, this plugin still finds it and still runs.
 
 ### If it stays silent
