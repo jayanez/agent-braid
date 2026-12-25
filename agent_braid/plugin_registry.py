@@ -59,6 +59,14 @@ class RegistryNewer(RegistryError):
     """A well-formed registry with a schema, member or mode this version does not know: a newer one may own it."""
 
 
+class NoDataDirectory(RegistryError):
+    """The configuration names no absolute data directory, so there is no place to look for a registry."""
+    code = 'registry-unsafe-path'
+
+    def __init__(self):
+        super().__init__('The data directory is not an absolute path; correct --home, AGENT_BRAID_HOME or HOME')
+
+
 class GitMissing(RegistryError):
     """No working git; this says nothing about the selected directory."""
 
@@ -73,16 +81,22 @@ class GitTimeout(RegistryError):
 def default_home() -> Path:
     if sys.platform == 'darwin':
         return Path.home() / 'Library/Application Support/AgentBraid'
-    return Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share'))) / 'agent-braid'
+    data = Path(os.environ.get('XDG_DATA_HOME', ''))
+    # The XDG rules: a value that is empty or not absolute counts as unset.
+    return (data if data.is_absolute() else Path.home() / '.local/share') / 'agent-braid'
 
 
 def home_path(value: Path | None = None) -> Path:
-    if value is not None:
-        return Path(value).expanduser().absolute()
-    configured = os.environ.get('AGENT_BRAID_HOME')
-    if configured:
-        return Path(configured).expanduser().absolute()
-    return default_home()
+    try:
+        if value is not None:
+            return Path(value).expanduser().absolute()
+        configured = os.environ.get('AGENT_BRAID_HOME')
+        home = Path(configured).expanduser() if configured else default_home()
+    except RuntimeError:  # `~name` of a user that does not exist
+        raise NoDataDirectory from None
+    if not home.is_absolute():  # it would be below the working directory, which a server or a hook gets from its session
+        raise NoDataDirectory
+    return home
 
 
 def _safe(path: Path, *, directory: bool | None = None) -> Path:

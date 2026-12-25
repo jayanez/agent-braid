@@ -23,7 +23,7 @@ Analysis only: this gives no execution authority and changes no consent and no o
 Register this? [y/N]
 ```
 
-Only repositories that you register can be analysed. Any answer but `y` or `yes` changes nothing.
+The tools that Claude gets analyse only the repositories that you register. Any answer but `y` or `yes` changes nothing.
 
 ## Three first uses
 
@@ -114,7 +114,7 @@ it only with one more option. It needs Claude Code 2.1.358 or later.
 ```sh
 sh ~/braid.sh --host claude --ref <tag> --with-notices   # conditional; pending the published build
 "$AB" plugin notices --status                            # conditional: the mode, and what was recorded
-"$AB" plugin notices --mode off                          # conditional: turns the notices off
+"$AB" plugin notices --mode off                          # conditional: turns the notices and the inbox events off
 ```
 
 - **What it does.** The model gets one experimental notice, sent together with the result of `git merge <branch>` or `git rebase <branch>`; the
@@ -122,7 +122,8 @@ sh ~/braid.sh --host claude --ref <tag> --with-notices   # conditional; pending 
 - **What it does not see.** Any other form of the command (an option, `git -C`, a compound command, a remote branch), a `git cherry-pick`, a merge
   through `gh`, a write through `Bash`, and any session outside a registered repository.
 - **Silence is not an answer.** Its hooks fail open, and you or your administrator can disable them. It is also silent when Claude Code reports a
-  directory that is not canonical, when the marketplace is a local path, and right after an update, while two versions are in the cache.
+  directory that is not canonical, when the marketplace is a local path, when other users have rights in the Agent Braid data directory, and right
+  after an update, while two versions are in the cache.
 - **Files in common.** Branches that change the same files and merge cleanly give no notice. `plugin notices --status` prints: "Pairs that changed the
   same files and merged cleanly were seen in {n} check(s). A clean merge does not show that the work is independent."
 - **Cost.** Every `git` command of the model waits for the check. The end-of-turn check runs in the background.

@@ -293,6 +293,17 @@ class OutputTests(Base):
         directory.chmod(0o700)
         self.assertEqual(self.hook(), '{}')
 
+    def test_a_data_directory_that_is_not_private_gets_no_record(self):
+        for mode in (0o755, 0o777):
+            self.home.chmod(mode)
+            before = sorted(self.home.rglob('*'))
+            for handler in ('H1', 'H2'):
+                self.assertEqual(self.hook(handler), '{}')
+            self.assertEqual(sorted(self.home.rglob('*')), before)
+            self.assertNotIn(self.home / 'notify', before)
+        self.home.chmod(0o700)
+        self.assertNotEqual(self.hook(), '{}')
+
     def test_a_handler_that_is_unknown_or_missing_is_silent(self):
         for arguments in (['--handler', 'H7'], ['--handler', ''], ['--handler', '\x1b[2J'], ['--handler'], []):
             with self.subTest(arguments):

@@ -41,6 +41,17 @@ own() {
     done
 }
 
+# private DIR: it is missing, or a directory of this user without any right for the group or others. The registry asks
+# the same of the data directory. Otherwise another user could choose the mode, or what the record is.
+private() {
+    [ -e "$1" ] || [ -h "$1" ] || return 0
+    [ ! -h "$1" ] || return 1
+    facts "$1"
+    set +f  # the search for `launch` needs a pattern
+    case $bits in d???--[-S]--[-T]*) ;; *) return 1 ;; esac  # S and T: a setgid or sticky bit, which gives no right
+    [ "$owner" = "$user" ]
+}
+
 # find_launch: the one usable `launch` of the main plugin in the marketplace directory of this plugin.
 find_launch() {
     launch=
@@ -57,13 +68,12 @@ find_launch() {
     [ -n "$launch" ]
 }
 
-# record CODE: one failure line. The wrapper never reads or rotates the record, and drops its line when it is full.
+# record CODE: one failure line, in a place that `private` has accepted. The wrapper never reads or rotates the record,
+# and drops its line when it is full.
 record() {
     notify=$home/notify log=$home/notify/notices.log
     [ -e "$notify" ] || mkdir "$notify"  # not `-p`: without the data directory no repository is registered
-    [ ! -h "$notify" ] && [ ! -h "$log" ] || return
-    facts "$notify"
-    case $bits in d???------*) ;; *) return ;; esac
+    [ ! -h "$log" ] || return
     if [ -e "$log" ]; then
         facts "$log"
         [ -f "$log" ] && [ "$size" -le 262144 ] || return
@@ -77,15 +87,22 @@ record() {
 # and has its only line end at its end: a shell can write at each line end, and a write of its own can be cut in two.
 # Each comes twice: to the macOS `sh` a line ends at a zero byte, so one that the child left there hides the first.
 
-# watch PID: TERM after 3 s, with a line of our own before it, and KILL after 4 s. TERM ends it with its sleep.
+# watch PID: TERM after 3 s, with a line of our own before it. TERM ends it with its sleep.
 watch() {
     trap '' PIPE  # with the reader gone, the line would end the watchdog before it stops the child
     trap 'kill "$!"; exit' TERM
     sleep 3 &
     wait "$!"
+    trap '' TERM  # a signal could break off the line, which can have to wait for the reader
     printf '%s timeout\n' "$mark" "$mark" >&4
     kill -TERM "$1"
-    sleep 1 &
+}
+
+# stop PID: KILL after 4 s, unless TERM ends it before. It is a process of its own and writes nothing: a child that never
+# stops writing keeps the pipe full, and then `watch` waits with its line for as long as the reader needs.
+stop() {
+    trap 'kill "$!"; exit' TERM
+    sleep 4 &
     wait "$!"
     kill -KILL "$1"
 }
@@ -97,9 +114,12 @@ run() {
     child=$!
     watch "$child" 4>&1 </dev/null >/dev/null 3<&- &
     watchdog=$!
+    stop "$child" </dev/null >/dev/null 3<&- &
     wait "$child"
     status=$?
-    kill "$watchdog"  # and no `wait` for it: a shell that is about to wait for its sleep can handle TERM only after it
+    kill "$watchdog" "$!"  # and no `wait` for them: a shell that is about to wait for its sleep can handle TERM only after it
+    # Except after KILL: then the line of the watchdog can still be waiting, and it has to come before the last line.
+    [ "$status" != 137 ] || wait "$watchdog"
     printf '%s end %s\n' "$mark" "$status" "$mark" "$status"
 }
 
@@ -146,8 +166,7 @@ case $AGENT_BRAID_HOME in
         if [ -d /System/Library/CoreServices ]; then
             home="$HOME/Library/Application Support/AgentBraid"
         else
-            data=${XDG_DATA_HOME-"$HOME/.local/share"}
-            home=${data:+"$data/"}agent-braid
+            case $XDG_DATA_HOME in /*) home=$XDG_DATA_HOME/agent-braid ;; *) home=$HOME/.local/share/agent-braid ;; esac
         fi ;;
     '~' | '~/'*)
         [ -n "$HOME" ] || exit 0
@@ -160,6 +179,9 @@ setting mode warn
 mode=$word
 case $mode in audit | warn) ;; *) exit 0 ;; esac
 case $handler in H[3-6]) setting inbox on; [ "$word" = on ] || exit 0 ;; esac
+user=$(id -u)
+# Not a line about it either: in such a place nothing is written.
+private "$home" && private "$home/notify" || exit 0
 if find_launch; then
     run 3<&0 | judge
 else

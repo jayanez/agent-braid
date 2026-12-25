@@ -390,9 +390,17 @@ class DiskTests(Case):
                 self.assertEqual(self.runs(), [])
 
     def test_missing_programs(self):
-        """Without `sleep` the watchdog ends the runtime at once; without `date` there is no line."""
+        """Without `sleep` both timers end the runtime at once; without `date` there is no line."""
         (self.bin / 'sleep').unlink()
-        self.expect('timeout', PATH=str(self.bin))
+        for self.case in ([shell] for shell in SHELLS):
+            seconds, printed = self.run_all(self.case, PATH=str(self.bin))
+            self.assertEqual({output for _, output in printed}, {b''}, printed)
+            self.assertLess(seconds, 5)
+            codes = self.codes()
+            self.assertEqual(sorted(handler for handler, _ in codes), sorted(HANDLERS))
+            # Nothing puts TERM one second before KILL then: after a KILL that came first, the watchdog may end without its line.
+            self.assertLessEqual({code for _, code in codes}, {'timeout', 'child-failed'})
+            self.assertEqual(self.left(), '')
         (self.bin / 'date').unlink()
         self.expect(None, PATH=str(self.bin))
         (self.bin / 'id').unlink()

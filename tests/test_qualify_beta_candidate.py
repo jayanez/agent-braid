@@ -11,14 +11,18 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
 from scripts import qualify_beta_candidate as module
+from scripts import spec094_measure as measure
 from scripts.beta_session_ledger import Ledger
 from scripts.build_native_plugin import tree_digest
 
@@ -57,30 +61,58 @@ for line in sys.stdin:
             count = 0
 """
 
-# A host in print mode. Each prompt gives the number of tool calls that it asks for; the log has the state of the ledger.
+# A host in print mode. Each prompt gives the number of tool calls that it asks for; the log has the state of the ledger. ACT
+# is what it does wrong: no sign-in, another surface, a wrong order, a process that it leaves behind.
 HOST = """#!{python}
-import json, os, sys
+import json, os, subprocess, sys, time
 from pathlib import Path
+if sys.argv[1:] == ["--version"]:
+    print(Path({versions!r}).read_text())
+    sys.exit()
+def flag(name):
+    return sys.argv[sys.argv.index(name) + 1]
+act, session = json.loads(Path({act!r}).read_text()), len(Path({log!r}).read_text().splitlines()) if Path({log!r}).exists() else 0
 with open({log!r}, "a") as log:
-    log.write(json.dumps({{"argv": sys.argv[1:], "home": os.environ["HOME"], "git": os.environ["GIT_CONFIG_GLOBAL"], "path": os.environ["PATH"], "names": sorted(os.environ),
+    log.write(json.dumps({{"argv": sys.argv[1:], "env": dict(os.environ), "cwd": os.getcwd(),
                           "ledger": Path({ledger!r}).read_text().splitlines()}}) + "\\n")
-package = sys.argv[sys.argv.index("--plugin-dir") + 1]
-number = 0
-for line in sys.stdin:
+def say(**event):
+    print(json.dumps(event), flush=True)
+package, (server, entry), number = flag("--plugin-dir"), *json.loads(flag("--mcp-config"))["mcpServers"].items(), 0
+if "child" in act:
+    child = subprocess.Popen(["sleep", "300"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    Path(act["child"]).write_text(str(child.pid))
+init = {{"type": "system", "subtype": "init", "model": flag("--model"), "claude_code_version": "9.9.9",
+        "plugins": [{{"name": "agent-braid", "path": package}}], "mcp_servers": [{{"name": server, "status": "connected"}}],
+        "tools": [f"mcp__{{server}}__{{tool}}" for tool in ("analyze-work", "plugin-status", "prepare")], **act.get("init", {{}})}}
+for turn, line in enumerate(sys.stdin):
     text = json.loads(line)["message"]["content"]
-    for _ in range({calls} if "eight times" in text else 1):
+    if not act.get("silent"):
+        say(**init)
+        time.sleep(act.get("pause", 0))
+    if act.get("signedOut"):
+        say(type="assistant", error="authentication_failed", message={{"content": [{{"type": "text", "text": "Not logged in"}}]}})
+        say(type="result", is_error=True)
+        sys.exit(1)
+    for _ in range(act.get("calls", 8) if "eight times" in text else 1):
         number += 1
         with open({log!r} + ".gone", "a") as log:
             log.write(str(int(not os.path.exists(package))))
-        name = "mcp__plugin_agent-braid_agent-braid__analyze-work"
         value = {{"status": "ok", "summary": "", "result": {{"report": {{
             "executionAuthorization": False,
             "interactions": [{{"classification": "independent-candidate" if "apart" in text else "conflicting"}}]}}}}}}
-        for kind, part in (("assistant", {{"type": "tool_use", "id": str(number), "name": name, "input": {{}}}}),
+        for kind, part in (("assistant", {{"type": "tool_use", "id": str(number), "name": f"mcp__{{server}}__analyze-work", "input": {{}}}}),
                            ("user", {{"type": "tool_result", "tool_use_id": str(number),
-                                     "content": [{{"type": "text", "text": json.dumps(value)}}]}})):
-            print(json.dumps({{"type": kind, "message": {{"content": [part]}}}}), flush=True)
-    print(json.dumps({{"type": "result", "is_error": {error}}}), flush=True)
+                                     "content": [{{"type": "text", "text": act.get("instead") or json.dumps(value)}}]}})):
+            if kind == "user" and act.get("unanswered"):
+                continue
+            say(type=kind, message={{"content": [part]}})
+    if act.get("limited"):
+        say(type="assistant", error="rate_limit", message={{"content": [{{"type": "text", "text": "Limit reached"}}]}})
+    if act.get("update"):
+        Path({versions!r}).write_text("9.9.10")
+    if act.get("touch"):
+        Path(package, "new").write_text("")
+    say(type="result", is_error=act.get("error", "limited" in act))
 """
 
 # A product small enough to read: a registry, one directory for each analysis and a counter. HARM runs at each start.
@@ -130,11 +162,41 @@ else:
 """
 
 
+def confirmed() -> dict:
+    """What a receipt of a preflight that confirmed the route says, as far as the qualification reads it."""
+    return {"ok": True, "route": measure.REGISTERED["route"], "protocolSha256": measure.registered(measure.PROTOCOL)}
+
+
 class Case(unittest.TestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name).resolve()
+
+    def stand_in_account(self) -> None:
+        """A home that is nobody's, signed in as on Linux. The real home and the real host are never looked at."""
+        self.home = self.folder("account")
+        (self.home / ".claude").mkdir()
+        (self.home / ".claude/.credentials.json").write_text("never read")
+        person = SimpleNamespace(pw_dir=str(self.home), pw_name="tester")
+        for patch in (mock.patch.object(measure.pwd, "getpwuid", return_value=person),
+                      mock.patch.object(measure, "INSTALLED", ("~/.local/bin/claude",))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def stand_in_host(self, **act: object) -> tuple[Path, Path]:
+        """The pinned host and the installed one, and the files that tell the first one what to do."""
+        self.stand_in_account()
+        self.log, versions, does = self.directory / "log", self.directory / "version", self.directory / "act.json"
+        versions.write_text("9.9.9 (Claude Code)")
+        does.write_text(json.dumps(act))
+        host = self.script("claude", HOST.format(python=sys.executable, log=str(self.log), versions=str(versions), act=str(does),
+                                                 ledger=str(self.directory / "ledger.jsonl")))
+        installed = self.home / ".local/bin/claude"
+        installed.parent.mkdir(parents=True)
+        installed.write_text(f'#!/bin/sh\n[ "$1" = --version ] && [ "$HOME" != "{self.home}" ] && exec cat "{versions}"\nexit 9\n')
+        installed.chmod(0o755)
+        return host, installed
 
     def folder(self, name: str) -> Path:
         (self.directory / name).mkdir(parents=True)
@@ -212,11 +274,17 @@ class CommandTests(Case):
         host = self.script("host", "#!/bin/sh\nexit 9\n")
         ledger = self.script("ledger", "")
         sessions = {"host": "claude-code", "host-executable": host, "run-host-sessions": True}
+        receipt = {name: self.script(f"{name}.json", json.dumps({**confirmed(), **change})) for name, change in (
+            ("good", {}), ("failed", {"ok": False}), ("other-route", {"route": "x"}), ("other-protocol", {"protocolSha256": "0" * 64}))}
+        ready = {**sessions, "ledger": ledger, "preflight": receipt["good"]}
+        self.stand_in_account()
         for changes, reason in (
                 ({"platform": other}, "not this machine"), ({"host": "codex"}, "not written yet"),
                 ({"host": "claude-code"}, "needs --host-executable"), ({"run-host-sessions": True}, "no sessions"),
-                (sessions, "needs --ledger"), ({**sessions, "ledger": ledger, "session-home": Path.home()}, "home of the user"),
-                ({**sessions, "ledger": ledger, "session-home": Path.home().parent}, "home of the user"),
+                (sessions, "needs --ledger"), ({**sessions, "ledger": ledger}, "--preflight"),
+                *(({**ready, "preflight": receipt[name]}, "not confirmed") for name in ("failed", "other-route", "other-protocol")),
+                ({**ready, "preflight": ledger}, "missing or damaged"), (ready, "no installed host"),
+                ({**ready, "work": self.home / "work"}, "inside the home of the user"),
                 ({"build": self.directory / "missing"}, "does not exist"), ({"work": self.directory}, "already exists"),
                 ({"output": self.directory / "work/record.json"}, "directory of --output"),
                 ({"second-build": self.directory / "build"}, "the build itself"), ({"version": "0.1.0-alpha.9"}, "are the same")):
@@ -226,6 +294,62 @@ class CommandTests(Case):
                 self.assertIn(reason, errors)
                 self.assertFalse((self.directory / "work").exists() or (self.directory / "record.json").exists())
 
+    def test_the_installed_host_itself_is_refused_for_a_session(self):
+        host, _installed = self.stand_in_host()
+        preflight = self.script("preflight.json", json.dumps(confirmed()))
+        options = {"host": "claude-code", "run-host-sessions": True, "ledger": preflight, "preflight": preflight}
+        code, errors = self.main(**options, **{"host-executable": self.home / ".local/bin/claude"})
+        self.assertEqual((code, "installed host itself" in errors), (64, True), errors)
+        project = self.folder("project")
+        (project / "CLAUDE.md").write_text("x")
+        code, errors = self.main(**options, **{"host-executable": host, "work": project / "work"})
+        self.assertEqual((code, "CLAUDE.md" in errors), (64, True), errors)
+
+    def test_on_linux_without_a_sign_in_the_command_is_accepted_and_only_the_sessions_are_not_run(self):
+        self.stand_in_account()
+        (self.home / ".claude/.credentials.json").unlink()
+        some = self.script("some", "")
+        args = module.parse_args(self.arguments(**{"host": "claude-code", "host-executable": some, "run-host-sessions": True, "ledger": some, "preflight": some}))
+        with mock.patch.object(module.sys, "platform", "linux"):
+            module.validate(args)
+
+    def test_nothing_starts_inside_another_sandbox(self):
+        host, _installed = self.stand_in_host()
+        ledger = Ledger(self.directory / "ledger.jsonl")
+        ledger.init()
+        with mock.patch.object(module, "place_host", side_effect=module.Refused("inside another sandbox")) as placed:
+            code, errors = self.main(**{"host": "claude-code", "run-host-sessions": True, "ledger": ledger.path, "host-executable": host,
+                                        "preflight": self.script("preflight.json", json.dumps(confirmed()))})
+        self.assertEqual((code, placed.call_count, "another sandbox" in errors), (64, 1, True), errors)
+        self.assertEqual(ledger.summary()["sessions"]["claude-code"]["used"], 0)
+        self.assertFalse((self.directory / "record.json").exists() or (self.directory / "log").exists())
+
+    def test_the_list_says_what_would_run_and_starts_and_writes_nothing(self):
+        host, _installed = self.stand_in_host()
+        ledger = Ledger(self.directory / "ledger.jsonl")
+        ledger.init()
+        ready = {"host": "claude-code", "ledger": ledger.path, "host-executable": host, "list": True,
+                 "preflight": self.script("preflight.json", json.dumps(confirmed()))}
+        before = {path: path.read_bytes() for path in self.directory.rglob("*") if path.is_file()}
+        (self.directory / "build").mkdir()
+        (self.directory / "baseline").mkdir()
+        for options, count in (({**ready, "run-host-sessions": True}, 4), (ready, 0), ({"list": True}, 0)):
+            with self.subTest(options=sorted(options)):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), mock.patch.object(module.subprocess, "run", side_effect=AssertionError), \
+                        mock.patch.object(module.subprocess, "Popen", side_effect=AssertionError):
+                    self.assertEqual(module.main(self.arguments(**options)), 0)
+                shown = json.loads(out.getvalue())
+                self.assertEqual((shown["sessionCount"], len(shown["sessions"])), (count, count))
+                self.assertEqual([check["id"] for check in shown["checks"]], list(module.CHECKS))
+                would = {check["id"] for check in shown["checks"] if check["wouldRun"]}
+                self.assertEqual(would >= set(SESSION_CHECKS), bool(count))
+                self.assertEqual("installer-fresh" in would, "host" in options)
+                self.assertTrue(all(check["reason"] for check in shown["checks"] if not check["wouldRun"]))
+                self.assertEqual({(row["purpose"], row["host"]) for row in shown["sessions"]}, {("qualification", "claude-code")} if count else set())
+                self.assertNotIn(str(self.directory), out.getvalue())
+        self.assertEqual({path: path.read_bytes() for path in self.directory.rglob("*") if path.is_file()}, before)
+
     def test_another_build_fails_its_check_and_no_other_check_runs_on_it(self):
         (self.folder("build") / "file").write_text("x")
         code, _errors = self.main()
@@ -233,6 +357,7 @@ class CommandTests(Case):
         self.assertEqual((code, record["exitCode"], record["status"]), (1, 1, "failed"))
         self.assertEqual(record["failed"], ["build-digest", "baseline-digest"])
         self.assertEqual(record["counts"]["pass"], 0)
+        self.assertIsNone(record["parameters"]["variant"])
         self.assertEqual(len(record["checks"]), len(module.CHECKS))
         self.assertTrue(all(check["reason"] for check in record["checks"]))
         self.assertNotIn(str(self.directory), json.dumps(record))
@@ -248,6 +373,8 @@ class CommandTests(Case):
                 record = json.loads((self.directory / "record.json").read_text())
                 origin = record["parameters"]["buildOrigin"]
                 self.assertEqual((origin["candidate"], origin.get("runId")), (candidate, run))
+                self.assertEqual(record["parameters"]["variant"], None if start == self.main else "inbox")
+                self.assertEqual(origin.get("artifact"), f"{module.CANDIDATE_ARTIFACT}-inbox" if candidate else None)
                 self.assertEqual(any("not the candidate" in limit for limit in record["limits"]), not candidate)
                 self.assertTrue(any("recovery of a real run" in limit for limit in record["limits"]))
                 (self.directory / "record.json").unlink()
@@ -266,7 +393,7 @@ class CommandTests(Case):
     def main_with_accepted_builds(self, **changes: object) -> int:
         """The builds pass their checks, and the script stops before the next one."""
         def accept(record, name, _action, after=()):
-            record.put(name, module.PASS)
+            record.put(name, module.PASS, detail={"variant": "inbox"} if name == "build-digest" else None)
             return True
         with mock.patch.object(module.Record, "run", accept), \
                 mock.patch.object(module, "unpack_source", side_effect=OSError(f"no space in {self.directory}/work")):
@@ -509,25 +636,29 @@ class ConnectionTests(Case):
 
 
 class SessionTests(Case):
-    def run_sessions(self, *, sessions: bool = True, calls: int = 8, reserve: bool = True, repository: bool = False,
-                     error: bool = False, long: float = 0) -> dict:
-        self.log, self.ledger = self.directory / "log", self.directory / "ledger.jsonl"
-        Ledger(self.ledger).init()
+    def run_sessions(self, *, sessions: bool = True, reserve: bool = True, repository: bool = False, long: float = 0,
+                     ledger: object = None, **act: object) -> dict:
+        host, _installed = self.stand_in_host(**act)
+        self.ledger = Ledger(self.directory / "ledger.jsonl")
+        self.ledger.init()
+        if ledger:
+            ledger(self.ledger)
         package = self.folder("build/plugins/agent-braid")
-        (package / "launch").write_text('#!/bin/sh\necho \'{"workspaceId": "w"}\'\n')
+        (package / "launch").write_text('#!/bin/sh\n: > "$AGENT_BRAID_HOME/registered"\necho \'{"workspaceId": "w"}\'\n')
         (package / "launch").chmod(0o755)
-        host = self.script("claude", HOST.format(python=sys.executable, log=str(self.log), ledger=str(self.ledger), calls=calls, error=error))
+        (package / ".mcp.json").write_text(json.dumps({"mcpServers": {"agent-braid": {
+            "command": "${CLAUDE_PLUGIN_ROOT}/launch", "args": ["plugin", "serve", "--plugin-root", "${CLAUDE_PLUGIN_ROOT}"]}}}))
         args = module.parse_args(self.arguments(**{
-            "platform": "macos-arm64", "host": "claude-code", "host-executable": host, "ledger": self.ledger,
-            "session-home": self.folder("session-home"), "run-host-sessions": sessions or None}))
+            "platform": "macos-arm64", "host": "claude-code", "host-executable": host, "ledger": self.ledger.path,
+            "run-host-sessions": sessions or None}))
         args.work.mkdir()
-        owner = module.Qualification(args)
+        self.owner = owner = module.Qualification(args)
         owner.tools.mkdir()
         self.git_without_identity(owner.tools)
         owner.record.put("register-one-step", module.PASS)
         owner.long = {"request": {}, "pause": 0.1}
         if not reserve:
-            self.ledger.unlink()
+            self.ledger.path.unlink()
         if repository:
             self.folder(".git")
         with contextlib.redirect_stderr(io.StringIO()), mock.patch.object(module, "LONG_SECONDS", long):
@@ -535,7 +666,20 @@ class SessionTests(Case):
         return {name: owner.record.results[name] for name in SESSION_CHECKS}
 
     def events(self) -> list[dict]:
-        return [json.loads(line) for line in self.ledger.read_text().splitlines()]
+        return [json.loads(line) for line in self.ledger.path.read_text().splitlines()]
+
+    def outcomes(self) -> list[str]:
+        self.assertFalse(self.ledger.summary()["open"])
+        return [event["outcome"] for event in self.events() if event["type"] == "settle"]
+
+    def starts(self) -> list[dict]:
+        return [json.loads(line) for line in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def assert_stopped(self, results: dict, reason: str, outcomes: list[str]) -> None:
+        """Every check that did not pass before the stop is not run, with that reason, and no later session started."""
+        found = [(result["result"], reason in str(result["reason"])) for result in results.values()]
+        self.assertEqual(found[-(5 - len(outcomes) if outcomes else 4):], [("not-run", True)] * (5 - len(outcomes) if outcomes else 4), results)
+        self.assertEqual((self.outcomes(), len(self.starts())), (outcomes, len(outcomes)))
 
     def test_without_the_flag_no_session_starts_and_nothing_is_counted(self):
         results = self.run_sessions(sessions=False)
@@ -543,21 +687,53 @@ class SessionTests(Case):
         self.assertFalse(self.log.exists())
         self.assertNotIn("reserve", [event["type"] for event in self.events()])
 
-    def test_each_session_is_reserved_before_it_starts_and_settled_after_it(self):
-        results = self.run_sessions()
+    def test_without_a_sign_in_on_linux_no_session_starts_and_nothing_is_counted(self):
+        with mock.patch.object(module.sys, "platform", "linux"), mock.patch.object(measure, "user_home", return_value=self.directory / "no"):
+            results = self.run_sessions()
+        self.assert_stopped(results, "no person signed in", [])
+
+    def test_one_run_starts_four_sessions_each_reserved_before_it_and_settled_after_it(self):
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "x", "SOME_TOKEN": "x"}):
+            results = self.run_sessions()
         self.assertEqual({name: result["result"] for name, result in results.items()}, dict.fromkeys(SESSION_CHECKS, "pass"), results)
-        starts = [json.loads(line) for line in self.log.read_text().splitlines()]
-        self.assertEqual(len(starts), 4)
+        starts = self.starts()
+        self.assertEqual((len(starts), len(SESSION_CHECKS), self.owner.reserved), (4, 4, 4))
         for number, start in enumerate(starts, 1):
             kinds = [json.loads(line)["type"] for line in start["ledger"]]
             self.assertEqual((kinds.count("reserve"), kinds.count("settle")), (number, number - 1))
-            self.assertEqual(start["home"], str(self.directory / "session-home"))
-            self.assertEqual(start["git"], str(self.directory / "work/session/home/.gitconfig"))
-            self.assertFalse({name for name in start["names"] if "KEY" in name or "TOKEN" in name})
-            self.assertEqual(start["argv"][start["argv"].index("--tools") + 1], "")
-            self.assertEqual("/slow-git-" in start["path"], number == 3)  # only the session of the long call
+        self.assertEqual({event["purpose"] for event in self.events() if event["type"] == "reserve"}, {"qualification"})
         self.assertEqual((self.directory / "log.gone").read_text(), "0" * 11 + "1")  # deleted only between the last two calls
-        self.assertEqual([event["outcome"] for event in self.events() if event["type"] == "settle"], ["completed"] * 4)
+        self.assertEqual(self.outcomes(), ["completed"] * 4)
+
+    def test_a_session_uses_the_route_of_the_measurement(self):
+        """The host signs itself in from the home of the account; everything else, its server included, never gets that home."""
+        self.run_sessions()
+        box = self.directory / "work/session/box"
+        route = module.SessionRoute(self.directory / "claude", box.parent)
+        plain = measure.HostRoute(route.executable, route.work)
+        for number, start in enumerate(self.starts(), 1):
+            argv, env = start["argv"], start["env"]
+            for name in ("__CF_USER_TEXT_ENCODING", "LC_CTYPE", "PWD", "SHLVL", "_"):  # added by the system or the interpreter
+                env.pop(name, None)
+            self.assertEqual(env, {**plain.environment(), "ENABLE_TOOL_SEARCH": "false"})
+            self.assertEqual((env["HOME"], env["AGENT_BRAID_HOME"]), (str(self.home), str(box / "data")))
+            self.assertTrue(Path(start["cwd"]).is_relative_to(box))
+            flag = lambda name: argv[argv.index(name) + 1]  # noqa: B023, E731
+            self.assertEqual([flag(name) for name in ("--tools", "--setting-sources", "--permission-mode", "--model")],
+                             ["", "project", "dontAsk", measure.REGISTERED["model"]])
+            allowed = argv.index("--allowedTools") + 1
+            self.assertEqual(argv[allowed:allowed + 2], ["mcp__agent-braid__analyze-work", "mcp__agent-braid__plugin-status"])
+            self.assertTrue(argv[allowed + 2].startswith("--"))
+            self.assertTrue({"--strict-mcp-config", "--no-session-persistence", "--disable-slash-commands"} <= set(argv))
+            package = str(self.directory / "work/session/package")
+            (name, server), = json.loads(flag("--mcp-config"))["mcpServers"].items()
+            self.assertEqual((name, server["command"], server["args"][-1], flag("--plugin-dir")),
+                             ("agent-braid", f"{package}/launch", package, package))
+            self.assertEqual((server["env"]["HOME"], server["env"]["AGENT_BRAID_HOME"]), (str(box / "home"), str(box / "data")))
+            self.assertNotIn(str(self.home), json.dumps(server))
+            self.assertEqual("/slow-git-" in server["env"]["PATH"], number == 3)  # only the session of the long call
+        self.assertEqual(sorted(path.relative_to(self.home).as_posix() for path in self.home.rglob("*") if path.is_file()),
+                         [".claude/.credentials.json", ".local/bin/claude"])
 
     def test_a_call_of_a_session_that_is_not_long_shows_nothing(self):
         results = self.run_sessions(long=10)
@@ -568,6 +744,18 @@ class SessionTests(Case):
         results = self.run_sessions(calls=7)
         self.assertEqual(results["session-parallel-8"]["result"], "fail")
 
+    def test_a_call_without_the_envelope_of_the_server_is_the_last_session(self):
+        """The host can answer in the place of the server, for example with a refusal. Nobody can tell that from a server that ended,
+        so the check keeps its result, and the sessions of the other checks are not spent on the same answer."""
+        for act in ({"instead": "Permission to use the tool was denied"}, {"instead": '{"error": "x"}'}, {"unanswered": True},
+                    {"instead": "denied", "error": True}):
+            with self.subTest(act):
+                self.setUp()
+                results = self.run_sessions(**act)
+                self.assertEqual([result["result"] for result in results.values()], ["fail", "not-run", "not-run", "not-run"], results)
+                self.assertEqual({"without an envelope" in result["reason"] for result in list(results.values())[1:]}, {True}, results)
+                self.assertEqual((len(self.outcomes()), len(self.starts())), (1, 1))
+
     def test_no_session_starts_when_the_ledger_refuses_it(self):
         results = self.run_sessions(reserve=False)
         self.assertEqual({result["result"] for result in results.values()}, {"not-run"})
@@ -577,13 +765,102 @@ class SessionTests(Case):
     def test_a_ledger_in_a_wrong_place_is_not_a_failure_of_the_product(self):
         results = self.run_sessions(repository=True)
         self.assertEqual({result["result"] for result in results.values()}, {"not-run"}, results)
-        self.assertIn("ledger-inside-repository", results[SESSION_CHECKS[0]]["reason"])
+        self.assertFalse(self.log.exists())
+
+    def test_it_stops_by_itself_at_the_cap_of_the_ledger_and_at_the_number_that_the_plan_gives_it(self):
+        def used(purpose: str, count: int):
+            def reserve(ledger: Ledger) -> None:
+                for _ in range(count):
+                    ledger.settle(ledger.reserve("claude-code", purpose, "subscription", "0", env={}), None, "completed")
+            return reserve
+        self.assertEqual(module.PLANNED_SESSIONS, 12)
+        # 150 for the host, of which the ledger keeps 85 for the measurement and the publication.
+        for number, (purpose, count, reason) in enumerate((("other", 63, "sessions-earmarked"), ("qualification", 10, "12 sessions"))):
+            with self.subTest(purpose):
+                if number:
+                    self.setUp()
+                results = self.run_sessions(ledger=used(purpose, count))
+                self.assertEqual([result["result"] for result in results.values()], ["pass", "pass", "not-run", "not-run"], results)
+                self.assertEqual({reason in result["reason"] for result in list(results.values())[2:]}, {True}, results)
+                self.assertEqual((len(self.starts()), len(self.outcomes())), (2, count + 2))
+
+    def test_no_session_starts_while_another_one_is_open(self):
+        results = self.run_sessions(ledger=lambda ledger: ledger.reserve("claude-code", "other", "subscription", "0", env={}))
+        self.assertEqual({(result["result"], "not settled" in result["reason"]) for result in results.values()}, {("not-run", True)})
         self.assertFalse(self.log.exists())
 
     def test_a_session_that_ends_with_an_error_is_settled_as_failed(self):
         results = self.run_sessions(error=True)
         self.assertEqual({result["result"] for result in results.values()}, {"fail"})
-        self.assertEqual([event["outcome"] for event in self.events() if event["type"] == "settle"], ["failed"] * 4)
+        self.assertEqual(self.outcomes(), ["failed"] * 4)
+
+    def test_a_host_that_is_not_signed_in_costs_one_session_and_says_nothing_about_the_product(self):
+        self.assert_stopped(self.run_sessions(signedOut=True), "never answered", ["void"])
+
+    def test_a_session_with_another_surface_is_ended_and_no_other_one_starts(self):
+        cases = {"mcp-servers": {"mcp_servers": [{"name": "agent-braid", "status": "connected"}, {"name": "x", "status": "connected"}]},
+                 "mcp-servers ": {"mcp_servers": [{"name": "agent-braid", "status": "failed"}]}, "mcp-servers  ": {"mcp_servers": []},
+                 "tools": {"tools": ["Bash", "mcp__agent-braid__analyze-work", "mcp__agent-braid__plugin-status"]},
+                 "mcp-servers   ": {"mcp_server_errors": [{"name": "x"}]}, "tools ": {"tools": ["mcp__agent-braid__plugin-status"]}, "plugins": {"plugins": []},
+                 "model": {"model": "x"}, "host-version": {"claude_code_version": "1.0.0"}}
+        for name, init in cases.items():
+            with self.subTest(name):
+                self.setUp()
+                self.assert_stopped(self.run_sessions(init=init, pause=20), name.strip(), ["interrupted"])
+                self.assertFalse((self.directory / "log.gone").exists())
+        self.setUp()
+        self.assert_stopped(self.run_sessions(silent=True), "no-first-event", ["interrupted"])
+
+    def test_a_host_that_changes_during_a_session_ends_the_sessions(self):
+        self.assert_stopped(self.run_sessions(update=True), "host", ["completed"])
+
+    def test_a_package_that_changes_during_a_session_fails(self):
+        results = self.run_sessions(touch=True)
+        self.assertEqual({result["result"] for name, result in results.items() if name != "session-version-dir-deleted"}, {"fail"})
+
+    def test_a_pinned_host_of_another_version_starts_no_session(self):
+        def newer(_ledger: Ledger) -> None:
+            (self.home / ".local/bin/claude").write_text("#!/bin/sh\necho 9.9.10\n")
+        self.assert_stopped(self.run_sessions(ledger=newer), "version", [])
+
+    def test_no_process_of_a_session_is_left(self):
+        left = self.directory / "child"
+        with mock.patch.object(measure, "GRACE", 0.2):
+            results = self.run_sessions(child=str(left))
+        self.assertEqual({result["result"] for result in results.values()}, {"pass"}, results)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(left.read_text()), 0)
+
+    def hanging(self) -> dict:
+        text = HOST.replace('    if act.get("update"):', '    time.sleep(60)\n    if act.get("update"):')
+        with mock.patch.dict(globals(), HOST=text), mock.patch.object(measure, "GRACE", 0.2):
+            return self.run_sessions()
+
+    def test_a_session_that_does_not_end_is_a_timeout(self):
+        with mock.patch.object(module.Sessions, "SECONDS", 3):
+            results = self.hanging()
+        self.assertEqual({result["result"] for result in results.values()}, {"fail"}, results)
+        self.assertEqual(self.outcomes(), ["timeout"] * 4)
+
+    def test_a_script_that_is_told_to_end_settles_its_session_and_leaves_no_host(self):
+        def tell() -> None:
+            until = time.monotonic() + 30
+            while not (self.directory / "log.gone").exists() and time.monotonic() < until:
+                time.sleep(0.05)
+            os.kill(os.getpid(), signal.SIGTERM)
+        with mock.patch.object(signal, "signal", wraps=signal.signal), self.assertRaises(SystemExit):
+            before = signal.signal(signal.SIGTERM, signal.SIG_IGN)  # a script that does not listen would end the tests
+            self.addCleanup(signal.signal, signal.SIGTERM, before)
+            threading.Thread(target=tell, daemon=True).start()
+            self.hanging()
+        self.assertEqual(self.outcomes(), ["interrupted"])
+
+    def test_an_error_of_the_service_is_not_a_failure_of_the_product(self):
+        self.assert_stopped(self.run_sessions(limited=True), "rate_limit", ["failed"])
+
+    def test_the_tools_that_read_the_resources_of_the_one_server_are_accepted(self):
+        tools = ["ListMcpResourcesTool", *(f"mcp__agent-braid__{name}" for name in ("analyze-work", "plugin-status"))]
+        self.assertEqual({result["result"] for result in self.run_sessions(init={"tools": tools}).values()}, {"pass"})
 
 
 class WorkflowTests(unittest.TestCase):
@@ -601,9 +878,16 @@ class WorkflowTests(unittest.TestCase):
     def test_the_candidate_is_the_one_artifact_that_the_build_workflow_uploads(self):
         build = (ROOT / ".github/workflows" / module.CANDIDATE_WORKFLOW).read_text(encoding="utf-8")
         prefix, _, system = module.CANDIDATE_ARTIFACT.partition("plugin-")
-        self.assertIn(f"name: {prefix}plugin-${{{{ matrix.os }}}}\n", build)
+        self.assertIn(f"name: {prefix}plugin-${{{{ matrix.os }}}}-${{{{ matrix.variant }}}}\n", build)
+        self.assertIn(f"variant: [{', '.join(module.notices.VARIANTS)}]\n", build)
+        self.assertIn(f"options: [{', '.join(module.notices.VARIANTS)}]\n", self.TEXT)
         self.assertRegex(build, rf"os: \[.*\b{system}\]")
-        self.assertIn(f"--name {module.CANDIDATE_ARTIFACT} ", self.TEXT)
+        self.assertEqual(self.TEXT.count(f'--name "{module.CANDIDATE_ARTIFACT}-$VARIANT" '), self.TEXT.count("gh run download"))
+        self.assertIn("'.parameters.variant == $variant' \"$record\"\n", self.TEXT)  # what the build has, not what the caller says
+        choice = 'case "$VARIANT" in' + build.split('case "$VARIANT" in', 1)[1].split("esac", 1)[0]
+        self.assertIn(choice, self.TEXT)  # the second build on Linux has the options of the candidate
+        self.assertEqual(module.build_origin(7, True, "inbox")["artifact"], f"{module.CANDIDATE_ARTIFACT}-inbox")
+        self.assertIsNone(module.build_origin(7, False, None)["artifact"])
         self.assertIn(f".github/workflows/{module.CANDIDATE_WORKFLOW}", self.TEXT)
         self.assertIn('--candidate-run "$RUN_ID"', self.TEXT)
         lines = [line for line in self.TEXT.splitlines() if line.strip().startswith("[[")]

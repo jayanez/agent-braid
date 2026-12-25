@@ -27,6 +27,7 @@ page is reference:
 | Where data lives, updating and removal | [Storage, updates and removal](#storage-updates-and-removal) |
 | Maintainer build of a local distribution | [Build a local distribution](#build-a-local-distribution-maintainers) |
 | Alpha.9 release notes | [RELEASE_NOTES_ALPHA9.md](RELEASE_NOTES_ALPHA9.md) |
+| Alpha.10 release notes, a draft (not published) | [RELEASE_NOTES_ALPHA10.md](RELEASE_NOTES_ALPHA10.md) |
 
 ## Published experimental marketplace
 
@@ -452,7 +453,7 @@ Two values of `status` mean that every call of the session stops. `doctor` expla
 
 | `status` | Meaning | What to do |
 |---|---|---|
-| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version. No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
+| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version, or the data directory is not an absolute path (`registryHome` is then `null`). No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
 | `reconnect-required` | The session is older than the registry: either the registry could not be used when the session connected and is repaired now (`status` of plugin-status), or the workspace or a consent changed after that (code of a refused call). | Reconnect the Agent Braid MCP server in that session (in Claude Code, `/mcp`) or start a new one. |
 
 As the code of a refused call, `reconnect-required` stops only the calls to that workspace, as in the section above; the
@@ -950,8 +951,8 @@ Sources for the notes:
 Both hosts share Agent Braid's registry and results outside plugin caches:
 
 - macOS: `~/Library/Application Support/AgentBraid`.
-- Linux: `$XDG_DATA_HOME/agent-braid`, or `~/.local/share/agent-braid`.
-- Override: `AGENT_BRAID_HOME`, or an explicit `plugin ... --home PATH`.
+- Linux: `$XDG_DATA_HOME/agent-braid`, or `~/.local/share/agent-braid` when that variable is unset, empty or not absolute.
+- Override: `AGENT_BRAID_HOME`, which must be an absolute path, or an explicit `plugin ... --home PATH`.
   A native host must forward custom environment variables to its MCP process
   for an environment override to take effect there; inspect the returned
   `registryHome` instead of assuming a shell variable survived host filtering.
@@ -969,8 +970,8 @@ exact host version. OpenCode's own cache behavior is described in the OpenCode s
 
 ### Delete all local data
 
-Unreleased: this command is in the source and not in `0.1.0-alpha.9`. For that version, use the manual steps of the
-[data note](DATA_AND_LICENSE_NOTE.md#5-how-to-delete-everything-today). Close every session that uses Agent Braid, and run
+Unreleased: this command is in the source and not in `0.1.0-alpha.9`. For that version, use the manual steps that the
+[data note](DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9) links. Close every session that uses Agent Braid, and run
 it **before** you uninstall the plugin, because the command is part of the plugin:
 
 ```sh
@@ -988,7 +989,8 @@ and what blocks the deletion.
 | Local telemetry and the tokens of the activity viewer | yes |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
 | Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
-| The settings of the companion, in the same directory | no: without them, a companion that you turned off would be on again |
+| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*` and `agent-braid-analysis-*` in the system temporary directory) | no, and not listed: delete them by hand |
+| The settings of the companion, in the directory of its record | no: without them, a companion that you turned off would be on again |
 | Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
 | Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |
 | `.DS_Store` files that macOS Finder left in these directories | with their directory: listed, and deleted or kept as it is |
@@ -1046,9 +1048,15 @@ outputs and executables belong in a dedicated reviewed distribution branch with
 versioned tags, never in development branches. `--allow-dirty` explicitly labels
 an engineering artifact and cannot establish clean release provenance.
 
+The package has a list of the [libraries inside the Python runtimes](../development/THIRD_PARTY.md#libraries-inside-the-python-runtimes-of-the-plugin)
+and of the Rust crates inside the wheels, with their license texts, in `LICENSES/runtime`. The build stops when a library or a
+crate has no text there, or when a text is not the one of the list. It leaves out the parts of the
+runtime that nothing uses: Tcl/Tk with `tkinter`, IDLE and `turtle`, `_dbm` and `ensurepip`.
+
 `--include-notices` adds the experimental [notices companion](#notices-companion-experimental-unreleased) as a second
 plugin, `plugins/agent-braid-notify`, with its own inventory and a second entry in the Claude Code catalog. The bytes of
-`plugins/agent-braid` are the same with and without it.
+`plugins/agent-braid` are the same with and without it. `--include-notices inbox` adds the same companion without the notice
+and the end-of-turn report: H1 and H2 are not in its `hooks/hooks.json`, and its description and README say so.
 
 The command prints `treeSha256`, one digest over every path, content hash and executable
 bit of the build. Two builds of one commit with the same interpreter build must print the
@@ -1058,9 +1066,10 @@ The build refuses an output that contains the builder's home, checkout or
 output path. On a CI runner set `HOME` to a temporary directory, because upstream runtime
 files contain the runner's own home path. The
 [plugin build workflow](../../.github/workflows/plugin-build.yml) builds twice on macOS arm64
-and Linux x86_64, compares the digests and uploads the build. It publishes nothing.
+and Linux x86_64, compares the digests and uploads the build. It does so for each of the three
+variants of the notices companion: `none`, `inbox` and `full`. It publishes nothing.
 
-The candidate for a publication is one artifact: `agent-braid-plugin-ubuntu-24.04`, uploaded by
+The candidate for a publication is one artifact, `agent-braid-plugin-ubuntu-24.04-VARIANT`, uploaded by
 the run of that workflow on the release commit and kept there for 14 days. It carries both
 runtimes, and its `treeSha256` is in the summary of the run. Every platform is qualified on those
 bytes, and the publication must use them: compare the digest again when you publish. A build made
@@ -1071,20 +1080,46 @@ in isolated profiles, and writes one JSON record: installation, registration, an
 and long calls, update from the published version, rollback and data deletion. The data is compared
 after each change of version and again after that version was used. A check that did not run is
 `not-run` with its reason and is never counted as passed. Its `--help` lists the parameters, and
-the first lines of the file give the exit statuses and the limits. The checks that start a model
-session are off unless a flag asks for them.
+the first lines of the file give the exit statuses and the limits.
+
+Four of its checks start a model session of Claude Code, and they are off unless you add
+`--run-host-sessions`. One complete run spends exactly 4 sessions of the subscription; the plan has
+12, for three runs. They use the route of the seeded measurement, so they also need `--ledger` (the
+session ledger of the plan), `--preflight` (the receipt that confirmed the route) and a copy of the
+installed host. When an analysis comes back without the result of the server, no other session
+starts, because the host may have answered in its place. Add `--list` to see what a command would run: it starts and writes nothing. Do not
+run the script inside another sandbox; on macOS it refuses. Without a signed-in host, for example on
+a Linux runner, the four checks are `not-run`.
 
 The manual [qualification workflow](../../.github/workflows/plugin-qualification.yml) runs the
-checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run and the
-digest of the candidate: other bytes fail. Without them each platform builds the commit for
+checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run, the variant
+and the digest of the candidate: other bytes fail. Without them each platform builds the commit for
 itself, and the record says that this build is not the candidate. For a local run with a host,
 take the same artifact, and give its digest and the number of its run:
 
 ```sh
-gh run download RUN_ID --repo jayanez/agent-braid --name agent-braid-plugin-ubuntu-24.04
+gh run download RUN_ID --repo jayanez/agent-braid --name agent-braid-plugin-ubuntu-24.04-VARIANT
 tar -xzf agent-braid-plugin.tar.gz
 python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID ...
 ```
+
+`scripts/check_notices_release.py` is the release check of the notices companion (SPEC-094 T015). Run it on the same bytes, before
+you publish, and name the variant that the release is meant to have:
+
+| Variant | The build has | Also needed |
+|---|---|---|
+| `none` | no companion | no pilot text names `--with-notices` |
+| `inbox` | a companion that registers only the inbox events | release notes in which a line begins with "No notice is sent because" and the reason |
+| `full` | a companion that also checks for conflicts | `--measurement` and `--ledger`: the work directory and the session ledger of the [seeded measurement](../../specs/094-companion-notices/measurement-protocol.md) of exactly these two plugins |
+
+```sh
+python3 scripts/check_notices_release.py agent-braid-plugin.tar.gz --variant none
+```
+
+It ends with 64 and the reason when the build has another variant, a catalog that names another place than these plugins, a hook
+outside the closed table, a `braid-gate` command, or a companion that does not say that it is experimental. For `full` it computes
+the answer of the measurement from the results themselves and takes no printed summary. It prints the `treeSha256`, which must be the one that was qualified. It does
+not replace the reviews and host observations that SPEC-094 asks for.
 
 Use the resulting absolute catalog path with the commands above, omitting `--ref`
 for local directories. Installed diagnostics verify file inventory and executable

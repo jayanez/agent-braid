@@ -6,7 +6,8 @@
         --build DIR --build-sha256 DIGEST --second-build DIR --baseline DIR --baseline-sha256 DIGEST \\
         --host-executable /path/to/claude --work NEW_DIR --output NEW_FILE.json --candidate-run RUN_ID
 
-The candidate is one artifact: ``agent-braid-plugin-ubuntu-24.04`` of the run of ``plugin-build.yml`` on the release commit. It
+The candidate is one artifact: ``agent-braid-plugin-ubuntu-24.04-VARIANT`` of the run of ``plugin-build.yml`` on the release
+commit, where VARIANT says which notices companion it has: ``none``, ``inbox`` or ``full``, which this script reads from the build. It
 has the runtimes of both platforms, and macOS and Linux are qualified on those bytes, given by the number of the run and the
 digest; another digest fails ``build-digest`` and nothing else runs on it. Without ``--candidate-run`` the build is work in
 progress, and the record says that it is not the candidate. The number of the run is what the caller says; the digest is checked.
@@ -17,19 +18,37 @@ the source archive inside the build, and the MCP calls are JSON-RPC lines over t
 
 Isolation. Every command gets an environment made here: a new HOME, configuration and temporary directory below ``--work``,
 no variable of the caller, no system Git configuration, and Git limited to local files. The marketplace address of the
-installer is answered by a local repository with the two builds. Nothing is read from or written to the profile of the user.
+installer is answered by a local repository with the two builds. Nothing is read from or written to the profile of the user, except by
+the host itself in the sessions below.
 Claude Code asks for the Keychain also in a new HOME and for a command that needs no session, so on macOS every such command runs
 under ``sandbox-exec`` without the Keychain and without connections to other machines; the system resolver can still look up a
-name. The script must not run inside another sandbox, where the shield cannot be applied. The sessions below run without it.
+name. The script must not run inside another sandbox, where the shield cannot be applied: it refuses. The sessions below run
+without the shield, because the host needs its sign-in.
 
 Results. Every check of ``CHECKS`` is in the record as ``pass``, ``fail`` or ``not-run``; the last two have a reason. A
 check whose prerequisite did not pass is ``not-run``. Exit status: 0 when every check passed, 1 when one failed, 3 when none
 failed and at least one was not run; 64 when the command was refused, or 2 when an argument has a wrong form, and then there is
 no record. So 0 also needs the host sessions and the second build.
 
-Host sessions. The checks with ``needs: session`` start a model session. They run only with ``--run-host-sessions``, and each
-one is reserved in the ledger of the plan (``beta_session_ledger.py``) before it starts. They need ``--session-home``, a test
-home where a person signed in to the host before; its files are not read here, and the home of the user is refused.
+Host sessions. The checks with ``needs: session`` start a model session. They run only with ``--run-host-sessions``. One complete
+run spends exactly 4 sessions, one for each check, and repeats none; the plan has 12, for three runs. Each one is reserved in the
+ledger of the plan (``beta_session_ledger.py``) before it starts, and none starts at the cap of the ledger, after the twelfth, or
+while another session of the host is open. ``--list`` prints what a command would run and the sessions it would spend; it starts
+and writes nothing.
+
+The sessions use the route of the seeded measurement (``HostRoute`` of ``spec094_measure.py``): the host signs itself in from
+the home of the account, no credential is read or copied, nothing is installed or set there, and no transcript is kept. The host
+itself writes there what it writes at every start, for example one project entry in ``~/.claude.json``; the protocol of the
+measurement has the list (section 4), and this script deletes nothing of it. All other data is below ``--work``, which must be outside that home and outside any project. ``--host-executable`` must be a copy of an official
+release with the version of the installed host, and ``--preflight`` is the receipt of the preflight that confirmed the route. A
+session that shows another plugin, server, tool, model or version than asked for is ended at its first event, and no other one
+starts; the same holds when the model does not answer or the host changes. These checks are then ``not-run``: they say nothing about
+the product. When a call of ``analyze-work`` comes back without the envelope of the server, the check keeps its result and no other
+session starts either: the host may have answered in the place of the server, and it would do so again. One command at a time is the
+duty of the caller: two that start at the same moment can both find the ledger free and the twelfth session unused.
+On Linux the host needs its own sign-in on that machine; without one the four checks are ``not-run``.
+The route takes no MCP server from a plugin, so the session gets the server that the package declares by ``--mcp-config``. That the
+host itself starts the server of the installed plugin is what ``host-connection`` checks.
 
 Fixed before the first run. A long call is one that takes at least 10 s alone. The analysis itself is fast, so its connection
 gets a ``git`` that waits before it runs the real one: the length of the call is the same on every machine. Eight of them do not all fit in the 30 s that a
@@ -48,7 +67,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -59,13 +78,15 @@ import queue
 import re
 import shlex
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
 import tarfile
 import threading
 import time
-from typing import Any
+from typing import Any, NoReturn
+import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -73,6 +94,7 @@ if str(ROOT) not in sys.path:
 
 from agent_braid import host_registry  # noqa: E402
 from agent_braid.plugin_package import file_hash, inventory  # noqa: E402
+from scripts import check_notices_release as notices, spec094_measure as measure  # noqa: E402
 from scripts.beta_session_ledger import Ledger, LedgerRefusal  # noqa: E402
 
 SCHEMA = "agent-braid-beta-qualification/v1"
@@ -83,13 +105,15 @@ MARKETPLACE = "https://github.com/jayanez/agent-braid.git"  # the default of ins
 BRANCH = "plugin-dist"
 PLUGIN = "agent-braid@agent-braid"
 CANDIDATE_WORKFLOW = "plugin-build.yml"
-CANDIDATE_ARTIFACT = "agent-braid-plugin-ubuntu-24.04"
+CANDIDATE_ARTIFACT = "agent-braid-plugin-ubuntu-24.04"  # and "-" with the variant
 TOOLS = ["analyze", "analyze-work", "plugin-status", "prepare", "workspaces"]
 COUNTERS = "metrics.sqlite3"  # local telemetry: the only file that using a version may change
 RESULT = re.compile(r".*/results/[0-9a-f]{32}/[^/]+")  # one analysis or run of one workspace
 LONG_SECONDS = 10
 CLIENT_LIMIT_SECONDS = 60
+PLANNED_SESSIONS = 12  # section 12 of the protocol of the measurement: three runs with 4 sessions
 PASS, FAIL, NOT_RUN = "pass", "fail", "not-run"
+NO_ENVELOPE = {"status": "without a result"}  # of a call that the server did not answer, or whose answer the host cut or replaced
 SHIELD = """(version 1)
 (allow default)
 (deny process-exec (literal "/usr/bin/security"))
@@ -243,7 +267,10 @@ def check_build(build: Path, digest: str, version: str, platform_name: str, *, c
         need(not (plugin / "ENGINEERING-ONLY.json").exists(), "it is an engineering-only build")
         need(not (plugin / "skills/harness").exists(), "it has the harness skill, which no default build carries")
         need(not (plugin / "hooks").exists(), "it has hooks, which the main plugin never installs")
-    return {"treeSha256": found, "version": version, "sourceCommit": provenance["sourceCommit"],
+    companion = build / "plugins" / notices.COMPANION
+    # By the registered hooks only: scripts/check_notices_release.py checks the rest of the companion.
+    variant = notices.variant_of(companion) if candidate and companion.exists() else "none" if candidate else None
+    return {"treeSha256": found, "variant": variant, "version": version, "sourceCommit": provenance["sourceCommit"],
             "packageInventorySha256": file_hash(plugin / "package-inventory.json"),
             "files": len(read_json(plugin / "package-inventory.json")["files"]),
             "bytes": sum(path.stat().st_size for path in build.rglob("*") if path.is_file())}
@@ -645,10 +672,11 @@ class Qualification:
         self.source = self.work / "source"
         self.market: Market | None = None
         self.long: dict | None = None  # the request of a long call and the pause of its Git commands
+        self.reserved = 0  # sessions counted in the ledger by this run
         self.stopped = ""  # why the script itself stopped before some checks
         self.record.hidden = sorted({(str(path), label) for path, label in (
             (self.work, "<work>"), (args.build, "<build>"), (args.second_build, "<second build>"), (args.baseline, "<baseline>"),
-            (args.host_executable, "<host executable>"), (args.session_home, "<session home>"), (args.ledger, "<ledger>"),
+            (args.host_executable, "<host executable>"), (args.preflight, "<preflight>"), (args.ledger, "<ledger>"),
             (ROOT, "<checkout>"), (Path.home(), "<home>")) if path}, key=lambda item: -len(item[0]))
 
     @property
@@ -1090,26 +1118,84 @@ class Qualification:
 # ----------------------------------------------------------------------------
 # The checks with a model session
 # ----------------------------------------------------------------------------
+def signed_in() -> bool:
+    """Linux keeps the sign-in of the host in a file, which is not opened here. macOS keeps it in the Keychain, which nothing here
+    asks: there the first session shows it."""
+    return sys.platform == "darwin" or (measure.user_home() / ".claude/.credentials.json").is_file()
+
+
+class SessionRoute(measure.HostRoute):
+    """The route of the measurement with another surface: no built-in tool, and one MCP server, that of the package under test.
+
+    The server gets the environment of the tools and never the home of the user."""
+
+    SERVER = "agent-braid"
+    PREFIX = f"mcp__{SERVER}__"
+    ALLOWED = (f"{PREFIX}analyze-work", f"{PREFIX}plugin-status")
+    # What the host may add by itself: a tool that it cannot remove, and those that read the resources of the one server.
+    ADDED = {"EndConversation", "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool"}
+
+    def environment(self) -> dict[str, str]:
+        return {**super().environment(), "ENABLE_TOOL_SEARCH": "false"}  # the tools are there without a search
+
+    def session(self, package: Path, server_path: str | None) -> list[str]:
+        """The command of one session. ``server_path`` replaces the PATH of the server only."""
+        text = (package / ".mcp.json").read_text(encoding="utf-8").replace("${CLAUDE_PLUGIN_ROOT}", str(package))
+        env = self.tool_environment()
+        server = {**json.loads(text)["mcpServers"][self.SERVER], "env": {**env, "PATH": server_path or env["PATH"]}}
+        return [str(self.executable), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+                "--session-id", str(uuid.uuid4()), "--no-session-persistence", "--model", measure.REGISTERED["model"],
+                "--max-turns", str(measure.REGISTERED["maxTurns"]), "--setting-sources", "project", "--disable-slash-commands",
+                "--permission-mode", measure.REGISTERED["permissionMode"], "--tools", "", "--allowedTools", *self.ALLOWED,
+                "--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": {self.SERVER: server}}), "--plugin-dir", str(package)]
+
+    def problems(self, event: dict, package: Path, version: str) -> list[str]:
+        """What is wrong with the first event: the checks of the measurement, and this surface in the place of its own."""
+        tools = set(event.get("tools", ()))
+        found = self.check_init({**event, "tools": (), "mcp_servers": ()}, {"agent-braid": package}, version)
+        servers = [(server.get("name"), server.get("status")) for server in event.get("mcp_servers", ())]
+        if servers != [(self.SERVER, "connected")] or event.get("mcp_server_errors"):
+            found.append("mcp-servers")
+        foreign = sorted(tool for tool in tools - self.ADDED if not tool.startswith(self.PREFIX))
+        if foreign or not tools.issuperset(self.ALLOWED):
+            found.append(f"tools {', '.join(foreign) or 'missing'}")
+        return found
+
+
 class Sessions:
     """Four sessions of Claude Code in print mode, each reserved in the ledger first. Off unless asked for.
 
-    The package is loaded for the session only (``--plugin-dir``) and nothing is installed in ``--session-home``. The data of
-    Agent Braid is below ``--work``. The session has no built-in tool and can call two read-only tools of the plugin.
-    """
+    Each one has a new copy of the package, a new repository and new data, all below ``--work``."""
 
-    PREFIX = "mcp__plugin_agent-braid_agent-braid__"
-    TIMEOUT = 900
+    SECONDS = 900
 
     def __init__(self, owner: Qualification) -> None:
         self.owner, self.args, self.record = owner, owner.args, owner.record
+        self.over = ""  # why no other session may start
 
-    def missing(self) -> str | None:
+    def switched_off(self) -> str | None:
         if not self.owner.hosted:
             return "needs a host session, and this run has no host (--host none)"
         if not self.args.run_host_sessions:
             return "needs a host session; declared and not started (--run-host-sessions was not given)"
+        if not signed_in():
+            return "needs a host session, and there is no person signed in to the host on this machine"
+        return None
+
+    def missing(self) -> str | None:
+        if reason := self.switched_off():
+            return reason
         if not self.record.passed("register-one-step") or self.owner.long is None:
             return "prerequisite without a pass: register-one-step, long-call"
+        return None
+
+    def used_up(self, ahead: int = 0) -> str | None:
+        """Why the next session may not start, after ``ahead`` more; the cap itself is refused by the ledger."""
+        counts = Ledger(self.args.ledger).summary()["sessions"][self.args.host]
+        if counts["open"]:
+            return "a session of this host is reserved and not settled; one session at a time"
+        if counts["byPurpose"].get("qualification", 0) + ahead >= PLANNED_SESSIONS:
+            return f"the plan has {PLANNED_SESSIONS} sessions for the qualification, and they are used"
         return None
 
     def run(self) -> None:
@@ -1121,19 +1207,16 @@ class Sessions:
             for name in names:
                 self.record.put(name, NOT_RUN, reason)
             return
-        profile = Profile(self.owner.work / "session", self.owner.tools)
-        profile.env["AGENT_BRAID_HOME"] = str(profile.root / "data")
-        package = profile.root / "package"
-        shutil.copytree(plugin_of(self.args.build), package, symlinks=True)
-        repo = profile.repository("app")
-        workspace = profile.plugin(package, "register", "--yes", cwd=repo)["workspaceId"]
-        conflict = work(workspace, "git", git_request(repo, "left", "right"))
-        apart = work(workspace, "git", git_request(repo, "left", "apart"))
-        slow_path = f"{slow_git(self.owner.work, self.owner.long['pause'])}:{profile.env['PATH']}"
-
-        def ask(arguments: dict, times: str) -> str:
-            return (f"Call the tool analyze-work of the plugin agent-braid {times} with exactly these arguments. "
-                    f"Do not change them and do not call it again. Then answer with the word done.\n{json.dumps(arguments)}")
+        try:
+            self.route = SessionRoute(self.args.host_executable, measure.fresh(self.owner.work / "session"))
+            self.package = self.route.work / "package"
+            self.digest = measure.tree_digest(plugin_of(self.args.build))
+            self.route.prepare()
+            self.host = self.route.host()
+            if self.host is None:
+                self.over = "no installed host, or the pinned copy has another version"
+        except measure.Refused as exc:
+            self.over = f"the route refused: {exc}"
 
         def expect(calls: list[dict], count: int, classes: set[str]) -> dict:
             found = [class_of(call["value"]) for call in calls if call["name"] == "analyze-work"]
@@ -1141,93 +1224,179 @@ class Sessions:
             return {"results": len(found), "seconds": [round(call["seconds"], 1) for call in calls]}
 
         def one() -> dict:
-            return expect(self.session(profile, package, [ask(conflict, "once")]), 1, {"conflicting"})
+            return expect(self.session([("right", "once")]), 1, {"conflicting"})
 
         def eight() -> dict:
-            text = ask(conflict, "eight times, as eight parallel tool calls in one message,")
-            return expect(self.session(profile, package, [text]), 8, {"conflicting"})
+            return expect(self.session([("right", "eight times, as eight parallel tool calls in one message,")]), 8, {"conflicting"})
 
         def slow() -> dict:
-            calls = self.session(profile, package, [ask(apart, "once")], path=slow_path)
+            calls = self.session([("apart", "once")], slow=True)
             result = expect(calls, 1, {"independent-candidate"})
             if calls[-1]["seconds"] < LONG_SECONDS:
                 raise CheckNotRun(f"the call took only {calls[-1]['seconds']:.1f} s in the session")
             return result
 
         def deleted() -> dict:
-            calls = self.session(profile, package, [ask(conflict, "once"), ask(conflict, "once more")],
-                                 between=lambda: shutil.rmtree(package))
-            return expect(calls, 2, {"conflicting"})
+            return expect(self.session([("right", "once"), ("right", "once more")], delete=True), 2, {"conflicting"})
 
-        for name, action in zip(names, (one, eight, slow, deleted), strict=True):  # the deletion is the last one
+        for name, action in zip(names, (one, eight, slow, deleted), strict=True):
             self.record.run(name, action)
 
-    def host_environment(self, profile: Profile) -> dict[str, str]:
-        """Only the host gets the test home, and Git keeps the configuration of the profile, not that of a person."""
-        return {**profile.env, "HOME": str(self.args.session_home), "CLAUDE_CONFIG_DIR": str(self.args.session_home / ".claude"),
-                "GIT_CONFIG_GLOBAL": str(profile.home / ".gitconfig")}
+    def stop(self, reason: str) -> NoReturn:
+        """This check and those after it say nothing about the product, and no other session is spent."""
+        self.over = reason
+        raise CheckNotRun(reason)
 
-    def session(self, profile: Profile, package: Path, turns: list[str], between: Callable[[], Any] | None = None,
-                path: str | None = None) -> list[dict]:
-        """One session with its turns; returns the tool calls with their envelopes. It is counted before it starts."""
-        env = self.host_environment(profile)
-        env["PATH"] = path or env["PATH"]
+    def prepare(self) -> tuple[Path, str]:
+        """A new copy of the package and a new registered repository; returns it with the identifier of its workspace."""
+        fixture = self.route.box / "fixture"
+        repo = fixture / "home/projects/app"
+        self.route.check_directory(repo)
+        self.route.prepare()
+        shutil.rmtree(self.package, ignore_errors=True)
+        shutil.copytree(plugin_of(self.args.build), self.package, symlinks=True)
+        profile = Profile(fixture, self.owner.tools)
+        profile.env = self.route.tool_environment()
+        profile.repository("app")
+        return repo, profile.plugin(self.package, "register", "--yes", cwd=repo)["workspaceId"]
+
+    def session(self, turns: list[tuple[str, str]], slow: bool = False, delete: bool = False) -> list[dict]:
+        """One session; each turn asks for the analysis of ``left`` and another branch. Returns the tool calls with their envelopes.
+
+        ``delete`` removes the package between the turns."""
+        if self.over:
+            raise CheckNotRun(self.over)
         try:
-            ledger = Ledger(self.args.ledger)
-            identifier = ledger.reserve(self.args.host, "qualification", "subscription", "0", env=env)
+            repo, workspace = self.prepare()
+            env = self.route.environment()
+            path = f"{slow_git(self.owner.work, self.owner.long['pause'])}:{measure.PATH}" if slow else None
+            argv = self.route.session(self.package, path)
+            if reason := self.used_up():
+                self.stop(reason)
+            identifier = Ledger(self.args.ledger).reserve(self.args.host, "qualification", "subscription", "0", env=env)
         except LedgerRefusal as exc:
-            raise CheckNotRun(f"the session ledger refused the session: {exc}") from exc
-        outcome = "failed"
+            self.stop(f"the session ledger refused the session: {exc}")
+        except measure.Refused as exc:
+            self.stop(f"the route refused: {exc}")
+        self.owner.reserved += 1
+        texts = [f"Call the tool analyze-work of the server agent-braid {times} with exactly these arguments. Do not change them and "
+                 f"do not call it again. Then answer with the word done.\n{json.dumps(work(workspace, 'git', git_request(repo, 'left', branch)))}"
+                 for branch, times in turns]
+        outcome = "interrupted"
         try:
-            calls, outcome = self.converse(profile, env, package, turns, between)
+            seen = self.converse(argv, env, repo, texts, (lambda: shutil.rmtree(self.package)) if delete else None)
+            outcome = measure.outcome_of(seen)
         finally:
-            ledger.settle(identifier, None, outcome)
+            Ledger(self.args.ledger).settle(identifier, None, "interrupted" if outcome == "contaminated" else outcome)
+        if seen["problems"]:
+            self.stop(f"the session did not have the surface that was asked for: {'; '.join(seen['problems'])}")
+        if seen["service"] or outcome == "void":
+            self.stop(f"the model {'stopped' if seen['assistant'] else 'never answered'}: {seen['service'] or 'no message'}")
+        if not measure.holds(lambda: self.route.host() == self.host):
+            self.stop("the installed or the pinned host changed during a session")
+        if any(call["name"] == "analyze-work" and call.get("value", NO_ENVELOPE)["status"] == NO_ENVELOPE["status"]
+               for call in seen["calls"].values()):
+            self.over = "an earlier session had a call without an envelope of the server: the host may have answered in its place"
         need(outcome == "completed", f"the session ended as {outcome}")
-        return calls
+        need(delete or measure.tree_digest(self.package) == self.digest, "the package changed during the session")
+        return [call for call in seen["calls"].values() if "value" in call]
 
-    def converse(self, profile: Profile, env: dict[str, str], package: Path, turns: list[str], between) -> tuple[list[dict], str]:
-        argv = [str(self.args.host_executable), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
-                "--verbose", "--plugin-dir", str(package), "--tools", "", "--permission-mode", "dontAsk",
-                "--allowedTools", f"{self.PREFIX}analyze-work,{self.PREFIX}plugin-status", "--no-session-persistence",
-                *(["--model", self.args.session_model] if self.args.session_model else [])]
-        calls: dict[str, dict] = {}
-        with (profile.root / "session.log").open("ab") as log:
-            process = subprocess.Popen(argv, env=env, cwd=profile.projects / "app", stdin=subprocess.PIPE,
-                                       stdout=subprocess.PIPE, stderr=log, text=True)
-            expired = threading.Event()
-            timer = threading.Timer(self.TIMEOUT, lambda: (expired.set(), process.kill()))
-            timer.start()
+    def converse(self, argv: list[str], env: dict[str, str], cwd: Path, turns: list[str], between: Callable[[], Any] | None) -> dict:
+        """Runs the host with one or more turns, as ``converse`` of the measurement does with one: it is ended at a wrong first event,
+        and when this returns no process of its group is left. The keys are those that ``outcome_of`` reads, and ``service``, the
+        error that the model service gave, and ``calls``."""
+        seen: dict[str, Any] = {"problems": [], "assistant": 0, "expired": False, "result": None, "exit": None, "service": None, "calls": {}}
+        known, answered = False, []
+
+        def send(number: int) -> None:
+            with suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, number)
+
+        def empty() -> bool:
+            until = time.monotonic() + measure.GRACE
+            while time.monotonic() < until:
+                try:
+                    os.killpg(process.pid, 0)
+                except (ProcessLookupError, PermissionError):  # macOS says the second when only ended processes are left
+                    return True
+                time.sleep(0.05)
+            return False
+
+        def expire() -> None:
+            seen["expired"] = True
+            send(signal.SIGTERM)
+            if not empty():
+                send(signal.SIGKILL)
+
+        def told(number: int, _frame: Any) -> NoReturn:
+            raise SystemExit(128 + number)
+
+        with (self.route.work / "session.log").open("ab") as log:
+            process = subprocess.Popen(argv, env=env, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                                       start_new_session=True)
+            timer = threading.Timer(self.SECONDS, expire)
+            before = {number: signal.signal(number, told) for number in (signal.SIGTERM, signal.SIGHUP)}
+            ended = False
             try:
-                ended = 0
+                timer.start()
                 for index, text in enumerate(turns):
                     if index and between:
                         between()
-                    process.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
-                    process.stdin.flush()
+                    with suppress(BrokenPipeError):  # the host ended; its stream says what it did
+                        process.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}).encode() + b"\n")
+                        process.stdin.flush()
                     for line in process.stdout:
-                        event = json.loads(line)
-                        self.collect(event, calls)
-                        if event.get("type") == "result":
-                            ended += not event.get("is_error")
+                        try:
+                            event = json.loads(line)
+                        except ValueError:
+                            continue
+                        kind = event.get("type")
+                        if not known and (kind in ("assistant", "result") or (kind, event.get("subtype")) == ("system", "init")):
+                            known = True
+                            seen["problems"] = self.route.problems(event, self.package, self.host["version"]) if kind == "system" \
+                                else ["no-first-event"]
+                        if seen["problems"]:
                             break
-                process.stdin.close()
-                code = process.wait(60)
-            except (BrokenPipeError, subprocess.TimeoutExpired):
-                ended, code = -1, 1
+                        if kind == "assistant":
+                            seen["service"] = event.get("error") or seen["service"]
+                            seen["assistant"] += not event.get("error")
+                        self.collect(event, seen["calls"])
+                        if kind == "result":
+                            answered.append(not event.get("is_error"))
+                            break
+                    if len(answered) <= index:
+                        break
+                seen["result"] = {"is_error": answered != [True] * len(turns)}
+                ended = not seen["problems"]
             finally:
                 timer.cancel()
-                if process.poll() is None:
-                    process.kill()
-                process.wait(10)
+                if not ended:
+                    send(signal.SIGKILL)
+                with suppress(BrokenPipeError):
+                    process.stdin.close()
+                try:
+                    seen["exit"] = process.wait(60)
+                except subprocess.TimeoutExpired:
+                    send(signal.SIGKILL)
+                    seen["exit"] = process.wait(60)
+                if seen["expired"]:
+                    timer.join()
+                left = not empty()
+                if left:
+                    send(signal.SIGKILL)
+                    left = not empty()
                 process.stdout.close()
-        done = [call for call in calls.values() if "value" in call]
-        return done, "timeout" if expired.is_set() else "completed" if ended == len(turns) and not code else "failed"
+                for number, handler in before.items():
+                    signal.signal(number, handler)
+        if left:
+            self.stop("a process of the session is still running")
+        return seen
 
     def collect(self, event: dict, calls: dict[str, dict]) -> None:
         content = (event.get("message") or {}).get("content") if event.get("type") in {"assistant", "user"} else None
         for part in content if isinstance(content, list) else ():
-            if part.get("type") == "tool_use" and part["name"].startswith(self.PREFIX):
-                calls[part["id"]] = {"name": part["name"].removeprefix(self.PREFIX), "at": time.monotonic()}
+            if part.get("type") == "tool_use" and part["name"].startswith(SessionRoute.PREFIX):
+                calls[part["id"]] = {"name": part["name"].removeprefix(SessionRoute.PREFIX), "at": time.monotonic()}
             elif part.get("type") == "tool_result" and part.get("tool_use_id") in calls:
                 call, text = calls[part["tool_use_id"]], part.get("content")
                 text = "".join(item.get("text", "") for item in text) if isinstance(text, list) else str(text)
@@ -1236,7 +1405,7 @@ class Sessions:
                 except ValueError:
                     value = None
                 if not isinstance(value, dict) or "status" not in value:  # the host cut it, or answered in its place
-                    value = {"status": "without a result", "summary": text[:200]}
+                    value = {**NO_ENVELOPE, "summary": text[:200]}
                 call.update(value=value, seconds=time.monotonic() - call.pop("at"))
 
 
@@ -1276,7 +1445,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--host-executable", type=Path, help="the host command; needed with a host")
     parser.add_argument("--build", type=Path, required=True, help="the output directory of build_native_plugin.py")
     parser.add_argument("--build-sha256", type=digest_argument, required=True, help="its treeSha256")
-    parser.add_argument("--candidate-run", type=run_argument, help=f"the build is the artifact {CANDIDATE_ARTIFACT} of this run of "
+    parser.add_argument("--candidate-run", type=run_argument, help=f"the build is the artifact {CANDIDATE_ARTIFACT}-VARIANT of this run of "
                         f"{CANDIDATE_WORKFLOW}; without it the record says that the build is not the candidate")
     parser.add_argument("--second-build", type=Path, help="another build of the same source commit")
     parser.add_argument("--baseline", type=Path, required=True, help="the files of the published version to update from")
@@ -1287,9 +1456,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--output", type=Path, required=True, help="the JSON record, a new file outside --work")
     parser.add_argument("--run-host-sessions", action="store_true", help="also run the checks that start model sessions")
     parser.add_argument("--ledger", type=Path, help="the session ledger of the plan; needed with --run-host-sessions")
-    parser.add_argument("--session-home", type=Path, help="a test home signed in to the host with HOME "
-                        "and CLAUDE_CONFIG_DIR=$HOME/.claude; needed with --run-host-sessions")
-    parser.add_argument("--session-model", help="the model of the sessions; default: the one of the host")
+    parser.add_argument("--preflight", type=Path, help="preflight.json of spec094_measure.py, which confirmed the route of the sessions; "
+                        "needed with --run-host-sessions")
+    parser.add_argument("--list", action="store_true", help="print what would run and the sessions it would spend; start and write nothing")
     return parser.parse_args(argv)
 
 
@@ -1300,7 +1469,7 @@ def validate(args: argparse.Namespace) -> None:
         raise Refused(f"--platform {args.platform} is not this machine ({' '.join(system)})")
     if args.version == args.baseline_version:
         raise Refused("the version and the baseline version are the same")
-    for name in ("build", "second_build", "baseline", "host_executable", "ledger", "session_home"):
+    for name in ("build", "second_build", "baseline", "host_executable", "ledger", "preflight"):
         path = getattr(args, name)
         if path is not None:
             if not path.exists():
@@ -1316,11 +1485,8 @@ def validate(args: argparse.Namespace) -> None:
     elif args.host_executable is None:
         raise Refused("a host needs --host-executable")
     if args.run_host_sessions:
-        if args.ledger is None or args.session_home is None:
-            raise Refused("--run-host-sessions needs --ledger and --session-home")
-        user = Path.home().resolve()
-        if args.session_home == user or user.is_relative_to(args.session_home):
-            raise Refused("--session-home is the home of the user; use a test home")
+        if args.ledger is None or args.preflight is None:
+            raise Refused("--run-host-sessions needs --ledger and --preflight")
     args.work, args.output = args.work.absolute(), args.output.absolute()
     for path, label in ((args.work, "--work"), (args.output, "--output")):
         if os.path.lexists(path):
@@ -1331,6 +1497,46 @@ def validate(args: argparse.Namespace) -> None:
         raise Refused("--output is inside --work, which is deleted at the end")
     if shutil.which("git") is None:
         raise Refused("Git was not found")
+    if args.run_host_sessions and signed_in():
+        try:
+            check_route(args)
+        except measure.Refused as exc:
+            raise Refused(str(exc)) from exc
+
+
+def check_route(args: argparse.Namespace) -> None:
+    """What can be known of the sessions before anything is written or started."""
+    receipt = measure.read_object(args.preflight, "preflight", route=str, protocolSha256=str)
+    expected = {"ok": True, "route": measure.REGISTERED["route"], "protocolSha256": measure.registered(measure.PROTOCOL)}
+    if {key: receipt.get(key) for key in expected} != expected:
+        raise Refused("the route is not confirmed: --preflight is not the receipt of a good preflight with the protocol of this checkout")
+    measure.check_place(args.work)
+    installed = measure.HostRoute.installed()
+    if not installed:
+        raise Refused("there is no installed host at the places of the protocol")
+    if args.host_executable in installed:
+        raise Refused("--host-executable is the installed host itself, which can update itself; use a copy")
+
+
+def listing(args: argparse.Namespace) -> dict:
+    """What this command would run if every check passed. It reads the ledger, and it starts and writes nothing."""
+    qualification = Qualification(args)
+    sessions = Sessions(qualification)
+    off, checks, spent = sessions.switched_off(), [], []
+    for name, (needs, _says) in CHECKS.items():
+        reason = None
+        if needs == "host" and not qualification.hosted:
+            reason = "needs a host, and this run has none (--host none)"
+        elif name == "build-identical" and args.second_build is None:
+            reason = "no second build was given (--second-build)"
+        elif needs == "session":
+            reason = off or sessions.used_up(len(spent))
+            if not reason and len(spent) >= Ledger(args.ledger).summary()["sessions"][args.host]["free"]:
+                reason = "the ledger has no free session of this host"
+            if not reason:
+                spent.append({"check": name, "host": args.host, "purpose": "qualification"})
+        checks.append({"id": name, "needs": needs, "wouldRun": reason is None, "reason": reason})
+    return {"sessionCount": len(spent), "sessions": spent, "checks": checks}
 
 
 def environment(args: argparse.Namespace) -> dict:
@@ -1354,12 +1560,12 @@ def environment(args: argparse.Namespace) -> dict:
     return {**found, **problems}
 
 
-def build_origin(run: int | None, same_digest: bool) -> dict:
+def build_origin(run: int | None, same_digest: bool, variant: str | None) -> dict:
     if run is None:
         return {"candidate": False, "from": "a build made here, for work in progress"}
     return {"candidate": same_digest, "from": "the artifact of a workflow run, as the caller says" if same_digest
-            else "refused: other bytes than the digest given for this run", "workflow": CANDIDATE_WORKFLOW,
-            "artifact": CANDIDATE_ARTIFACT, "runId": run}
+            else "refused: build-digest did not pass", "workflow": CANDIDATE_WORKFLOW,
+            "artifact": f"{CANDIDATE_ARTIFACT}-{variant}" if variant else None, "runId": run}
 
 
 def qualify(args: argparse.Namespace) -> dict:
@@ -1368,13 +1574,16 @@ def qualify(args: argparse.Namespace) -> dict:
     try:
         qualification = Qualification(args)
         outcome = qualification.run()
-        origin = build_origin(args.candidate_run, qualification.record.passed("build-digest"))
+        record = qualification.record
+        variant = (record.results["build-digest"].get("detail") or {}).get("variant")
+        origin = build_origin(args.candidate_run, record.passed("build-digest"), variant)
         document = {
             "schema": SCHEMA, **{key: outcome[key] for key in ("status", "exitCode", "counts", "failed", "notRun")},
             "parameters": {"version": args.version, "platform": args.platform, "host": args.host,
-                           "buildSha256": args.build_sha256, "buildOrigin": origin,
+                           "buildSha256": args.build_sha256, "variant": variant, "buildOrigin": origin,
                            "baselineVersion": args.baseline_version, "baselineSha256": args.baseline_sha256, "secondBuild": args.second_build is not None,
-                           "hostSessions": args.run_host_sessions},
+                           "hostSessions": args.run_host_sessions, "hostSessionsReserved": qualification.reserved,
+                           "preflightSha256": file_hash(args.preflight) if args.preflight else None},
             "environment": environment(args), "startedAt": started.isoformat(timespec="seconds"),
             "finishedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "checks": outcome["checks"],
             "executionAuthorization": False,
@@ -1399,8 +1608,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
         validate(args)
+        if args.list:
+            print(json.dumps(listing(args), indent=2))
+            return 0
         document = qualify(args)
-    except Refused as exc:
+    except (Refused, LedgerRefusal) as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return EXIT_REFUSED
     with args.output.open("x", encoding="utf-8") as stream:

@@ -47,12 +47,18 @@ TEMPORARY_AGE = 600
 
 
 def _directory(home: Path) -> Path | None:
-    """`notify` when it is a private directory of this user, None when there is none; anything else is an OSError."""
+    """`notify` when it and the home are private directories of this user, None when one is missing; else an OSError.
+
+    In a home that others can write, they choose what `notify` is, also between a look at it and the use of it.
+    """
     path = home / DIRECTORY
     try:
+        registry._private(home, directory=True)
         info = path.lstat()
     except FileNotFoundError:
         return None
+    except registry.RegistryError as exc:
+        raise PermissionError(f'{home}: {exc}') from None
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
         raise PermissionError(f'{path} must be a directory of this user with mode 700')
     return path
@@ -63,7 +69,9 @@ def setting(home: Path, name: str) -> tuple[str, str, bool]:
     values, default = _SETTINGS[name]
     path = home / DIRECTORY / name
     try:
-        if stat.S_ISLNK(path.parent.lstat().st_mode) or not stat.S_ISREG(path.lstat().st_mode):
+        if _directory(home) is None:
+            return default, 'default', True
+        if not stat.S_ISREG(path.lstat().st_mode):
             return 'off', 'user', False
         descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
         try:
