@@ -348,6 +348,22 @@ All of them were taken before any session of T012 and before its protocol was ha
 - **B6, H2 is silent when the environment points Git elsewhere** (`GIT_DIR` and similar). An independent review
   (Claude Fable 5.2) reproduced a notice about the registered repository while the command merged in another one.
   Undo: remove the test, and the guarantee of Piece 3 is false again.
+- **B7, the residual risk of `git` in the sessions of T012, and the two reviews of its protocol.** Decided by the
+  tech lead agent (Claude Opus 5.6) under the owner's delegation. Evidence: the two independent reviews of the
+  [protocol](../measurement-protocol.md) and its script by Claude Fable 5.2, both before any hash and any session.
+  - *The risk is accepted.* A measured session may run `git`, and forms of `git` that no text rule closes run any
+    command of the account and reach the network: an alias, a pager, a hook path, an external diff. The home is that
+    of the account, so such a command could also use its keys. Why accepted: the owner's fallback asks for the real
+    profile, the prompts ask for nothing of that kind, the repository is made by the launcher, and a session is
+    bounded in tools, turns and time. `GIT_ALLOW_PROTOCOL=file` and `GIT_SSH_COMMAND=/usr/bin/false` keep Git itself
+    from other machines; they do not bind what Git starts. The owner has not been asked.
+  - *The findings.* All findings of both reviews, 14 and 12, were accepted with the strictest reading. In particular
+    there is one preflight, and one that does not confirm the route ends T012 for this cycle.
+  - *A deviation, disclosed.* While writing the first correction, its author ran `which` and `readlink` on the
+    installed host program, against the rule that no command touches the installation. Nothing was started or
+    changed, and the value is used nowhere.
+  - Undo: before the first session, do not run T012, and alpha.10 ships the companion with H3 to H6 only. After a
+    session its effects cannot be undone; the protocol lists what the host leaves in the profile.
 
 ## What the review did not check
 
