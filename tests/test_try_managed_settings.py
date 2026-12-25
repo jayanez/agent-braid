@@ -127,6 +127,9 @@ class Guide(unittest.TestCase):
                 module.read_guide(GUIDE.replace(row, "", 1))
             with self.subTest(twice=row[:60]), self.assertRaises(ValueError):
                 module.read_guide(GUIDE.replace(row, rows[number - 1], 1))
+        # The row without a file is what the others are compared with: another file in its place is an error too.
+        with self.assertRaisesRegex(ValueError, "'no file' among them"):
+            module.read_guide(GUIDE.replace("| no file |", '| `{"cleanupPeriodDays": 30}` |', 1))
 
     def test_a_guide_with_nothing_to_compare_is_an_error(self):
         section = module.after(GUIDE, "\n## Managed settings\n", "\n## ")
