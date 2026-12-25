@@ -68,7 +68,8 @@ find_launch() {
     [ -n "$launch" ]
 }
 
-# record CODE: one failure line, in a place that `private` has accepted. The wrapper never reads or rotates the record, and drops its line when it is full.
+# record CODE: one failure line, in a place that `private` has accepted. The wrapper never reads or rotates the record,
+# and drops its line when it is full.
 record() {
     notify=$home/notify log=$home/notify/notices.log
     [ -e "$notify" ] || mkdir "$notify"  # not `-p`: without the data directory no repository is registered
@@ -169,7 +170,7 @@ mode=$word
 case $mode in audit | warn) ;; *) exit 0 ;; esac
 case $handler in H[3-6]) setting inbox on; [ "$word" = on ] || exit 0 ;; esac
 user=$(id -u)
-# A home that others can write is not the registry's, and nothing is written there, not even that.
+# Not a line about it either: in such a place nothing is written.
 private "$home" && private "$home/notify" || exit 0
 if find_launch; then
     run 3<&0 | judge
