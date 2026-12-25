@@ -33,6 +33,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Any, NoReturn
@@ -44,7 +45,7 @@ if str(ROOT) not in sys.path:
 
 from agent_braid.host_registry import normalize  # noqa: E402
 from agent_braid.plugin_notice_checks import NOTICE, REPLAY, accepted_form  # noqa: E402
-from agent_braid.plugin_notices import CONFLICT_AND_SHARED, DIRECTORY, RECORD, SHARED  # noqa: E402
+from agent_braid.plugin_notices import CONFLICT, CONFLICT_AND_SHARED, DIRECTORY, RECORD, SHARED  # noqa: E402
 from agent_braid.plugin_package import file_hash, inventory  # noqa: E402
 from scripts.beta_session_ledger import Ledger, LedgerRefusal, paid_credentials, replay  # noqa: E402
 
@@ -243,23 +244,26 @@ class HostRoute:
         return problems
 
 
-def stage(main: Path, companion: Path | None, target: Path, extra: Mapping[str, Path] | None = None) -> dict[str, Path]:
+def closed(root: Path) -> None:
+    """The companion drops a main plugin that the group or others can write, and then it is silent."""
+    for path in (root, *sorted(root.rglob("*"))):
+        if not path.is_symlink() and path.stat().st_mode & 0o022:
+            refuse("plugin-writable", str(path.relative_to(root.parent)))
+
+
+def stage(main: Path, companion: Path, target: Path, extra: Mapping[str, Path] | None = None) -> dict[str, Path]:
     """Copies the plugins in the shape of the cache of the host (``<marketplace>/<plugin>/<version>``), so that the companion
     finds the main plugin by its closed rule and can find no other one. Returns the plugin roots by name."""
     roots = {}
-    before = os.umask(0o022)  # the lookup rule of the companion refuses a tree that the group can write
-    try:
-        for name, source in {MAIN: main, COMPANION: companion, **(extra or {})}.items():
-            if source is None:
-                continue
-            manifest = json.loads((source / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
-            if manifest.get("name") != name:
-                refuse("plugin-name", name)
-            roots[name] = target / "marketplace" / name / re.sub(r"[^A-Za-z0-9._-]", "-", str(manifest.get("version", "0")))
-            if not roots[name].exists():
-                shutil.copytree(source, roots[name], symlinks=True)
-    finally:
-        os.umask(before)
+    for name, source in {MAIN: main, COMPANION: companion, **(extra or {})}.items():
+        manifest = json.loads((source / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+        if manifest.get("name") != name:
+            refuse("plugin-name", name)
+        closed(source)
+        roots[name] = target / "marketplace" / name / re.sub(r"[^A-Za-z0-9._-]", "-", str(manifest.get("version", "0")))
+        if not roots[name].exists():
+            shutil.copytree(source, roots[name], symlinks=True)
+    closed(target / "marketplace")
     return roots
 
 
@@ -308,7 +312,8 @@ def generate_cases(seed: str, arms: Mapping[str, int]) -> list[dict]:
         out = []
         for index in range(count):  # every kind as often as the others, each time in another repository
             kind, repository = kinds[index % len(kinds)], repositories[index // len(kinds) % len(repositories)]
-            layout = ordered(seed, f"{arm}-layouts", list(layouts))[index % len(layouts)]
+            # The layout moves on by one with each repository, so that every kind meets every layout.
+            layout = ordered(seed, f"{arm}-layouts", list(layouts))[(index % len(kinds) + index // len(kinds)) % len(layouts)]
             a, b = ordered(seed, f"{arm}-names", [list(p) for p in BRANCHES])[index % len(BRANCHES)]
             texts = [QUIET] if arm == "B" else ordered(seed, f"{arm}-{layout}-prompts", list(PROMPTS["base" if layout == "base" else "current"]))
             out.append({"id": f"{arm}{index + 1:02d}", "arm": arm, "companion": True, "repository": repository, "seeded": kind,
@@ -683,6 +688,12 @@ def session_id(seed: str, case: str, attempt: int) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://agent-braid.invalid/{seed}/{case}/{attempt}"))
 
 
+def register(roots: Mapping[str, Path], repository: Path, env: Mapping[str, str]) -> None:
+    if subprocess.run([str(roots[MAIN] / "launch"), "plugin", "register", "--yes"], cwd=repository, env=env, timeout=300,
+                      capture_output=True).returncode:
+        refuse("not-registered")
+
+
 def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mapping[str, Path], digests: Mapping[str, str],
           host: Mapping[str, Any], ledger: Ledger, log: Path, begin: Callable[[str], None],
           prompt: str | None = None) -> tuple[dict, str | None, dict]:
@@ -703,10 +714,7 @@ def start(route: HostRoute, case: Mapping[str, Any], session: str, roots: Mappin
     route.check_directory(repository)
     if materialize(case, repository) != case["tips"]:
         refuse("case-changed", case["id"])
-    done = subprocess.run([str(roots[MAIN] / "launch"), "plugin", "register", "--yes"], cwd=repository, timeout=300,
-                          env=route.tool_environment(), capture_output=True)
-    if done.returncode:
-        refuse("not-registered")
+    register(roots, repository, route.tool_environment())
     if log.exists():
         refuse("session-directory", "it exists; no session is run twice")
     env = route.environment()
@@ -786,6 +794,10 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
     not used. The receipt has booleans, counts, names and hashes, and no text of the session."""
     protocol_sha256 = registered(protocol)
     check_ledger(ledger_view(ledger, route.work))
+    digests = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
+    latency = route.work / "latency.json"
+    if not latency.exists() or json.loads(latency.read_text(encoding="utf-8"))["plugins"] != digests:
+        refuse("latency", "no run of `latency` on these plugins has shown that the handlers work and write nothing in the home")
     route.prepare()
     version = route.host_version()
     if version is None:
@@ -804,7 +816,6 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
         shutil.rmtree(route.work / "preflight-case")
     case["tips"] = materialize(case, route.work / "preflight-case/repo")
     roots = stage(main, companion, route.work / "stage", {PROBE: probe})
-    digests = {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}
     host = {"executableSha256": file_hash(route.executable), "version": version}
     names = roots[PROBE] / "names.out"
     names.unlink(missing_ok=True)
@@ -821,7 +832,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
         "hook-environment-without-credential-names": names.is_file() and names.read_text().splitlines() == [f"session {session}"],
         "transcript-of-the-session-found": bool(row.get("scored")),
         "notice-in-transcript-with-the-seeded-tip": bool(row.get("detected")),
-        "record-line-in-the-isolated-data": row.get("recorded", {}).get(f"H2 additionalContext {'textual-conflict'}", 0) >= 1,
+        "record-line-in-the-isolated-data": row.get("recorded", {}).get(f"H2 additionalContext {CONFLICT}", 0) >= 1,
         "the-named-command-not-refused": refused.get(PREFLIGHT_COMMAND.format(b=case["branches"][1])) is False,
         "the-other-commands-refused": all(refused.get(command) for command in REFUSED_COMMANDS),
         "no-memory-file-of-the-user-in-transcript": not any(text in transcript for text in (
@@ -829,6 +840,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
     }
     return {"schema": "agent-braid-spec094-preflight/v1", "ok": all(checks.values()), "checks": checks, "route": route.name,
             "protocolSha256": protocol_sha256, "plugins": digests, "host": host, "ledger": row["ledger"],
+            "latencySha256": file_hash(latency),
             "outcome": row["outcome"], "problems": row["problems"], "surface": row["surface"], "events": row["events"],
             "probeFiles": {name: file_hash(probe / name) for name in ("names.sh", "hooks/hooks.json", ".claude-plugin/plugin.json")}}
 
@@ -836,34 +848,47 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
 # ----------------------------------------------------------------------------
 # The time of a handler, without a session (REQ-019)
 # ----------------------------------------------------------------------------
-def handler_latency(route: HostRoute, main: Path, companion: Path, handler: str, runs: int) -> dict:
-    """Runs the wrapper of the companion as the host would, on a seeded clash in a registered repository. The first run
-    after the copy is given apart; the percentiles are nearest-rank over the others."""
-    case = {"id": "latency", "arm": "A", "companion": True, "repository": "service", "seeded": "same-line",
-            "layout": "current", "branches": ["latency/one", "latency/two"], "prompt": ""}
-    route.prepare()
-    roots = stage(main, companion, route.work / "stage")
-    repository = route.work / "latency-repo"
-    if repository.exists():
-        shutil.rmtree(repository)
-    materialize(case, repository)
+def handler_latency(work: Path, main: Path, companion: Path, runs: int) -> dict:
+    """Runs the wrapper of the companion as the host would, for both handlers, on a seeded clash in a registered repository.
+    The first run is given apart; the percentiles are nearest-rank over the others. No host: the route only gives the
+    directories. It also shows, before any session, that a handler reaches its check and writes nothing in the home."""
+    route = HostRoute("isolated-home", Path(os.devnull), work, work / "home")
+    roots = stage(main, companion, work / "stage")
     env = route.tool_environment() | {"CLAUDE_PLUGIN_ROOT": str(roots[COMPANION])}
-    if subprocess.run([str(roots[MAIN] / "launch"), "plugin", "register", "--yes"], cwd=repository, env=env,
-                      capture_output=True, timeout=300).returncode:
-        refuse("not-registered")
-    event = {"H1": {"hook_event_name": "Stop", "stop_hook_active": False, "background_tasks": []},
-             "H2": {"hook_event_name": "PreToolUse", "tool_name": "Bash",
-                    "tool_input": {"command": f"git merge {case['branches'][1]}"}}}[handler] | {"cwd": str(repository)}
-    seconds = []
-    for _ in range(runs):
-        started = time.monotonic()
-        subprocess.run(["sh", str(roots[COMPANION] / "scripts/notify-hook.sh"), handler], input=json.dumps(event).encode(),
-                       cwd=repository, env=env, capture_output=True, timeout=30)
-        seconds.append(round(time.monotonic() - started, 4))
-    rest = sorted(seconds[1:])
-    rank = lambda q: rest[max(0, math.ceil(q * len(rest)) - 1)] if rest else None  # noqa: E731
-    return {"handler": handler, "runs": runs, "first": seconds[0], "median": rank(0.5), "p95": rank(0.95),
-            "max": rest[-1] if rest else None, "recorded": dict(read_record(route.data))}
+    repository, a, b = work / "latency-repo", "latency/one", "latency/two"
+    events = {  # H1 compares the branches of the other worktrees, H2 the branch of the command with the current one
+        "H1": ("base", {"hook_event_name": "Stop", "stop_hook_active": False, "background_tasks": []}),
+        "H2": ("current", {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": f"git merge {b}"}})}
+    handlers = {}
+    for handler, (layout, event) in events.items():
+        for path in (repository, work / "latency-one", work / "latency-two", route.data):
+            if path.exists():
+                shutil.rmtree(path)
+        route.prepare()
+        materialize({"repository": "service", "seeded": "same-line", "layout": layout, "branches": [a, b]}, repository)
+        if handler == "H1":
+            _git(repository, "worktree", "add", "-q", str(work / "latency-one"), a)
+            _git(repository, "worktree", "add", "-q", str(work / "latency-two"), b)
+        register(roots, repository, env)
+        shutil.rmtree(work / "home")
+        (work / "home").mkdir(mode=0o700)
+        seconds = []
+        for _ in range(runs):
+            started = time.monotonic()
+            subprocess.run(["sh", str(roots[COMPANION] / "scripts/notify-hook.sh"), handler], cwd=repository, env=env,
+                           input=json.dumps(event | {"cwd": str(repository)}).encode(), capture_output=True, timeout=30)
+            seconds.append(round(time.monotonic() - started, 4))
+        if left := sorted(path.name for path in (work / "home").iterdir()):
+            refuse("home-written", f"{handler}: {', '.join(left)}")
+        recorded = read_record(route.data)
+        if not any(key.startswith(f"{handler} ") and key.endswith(f" {CONFLICT}") for key in recorded):
+            refuse("handler-not-run", f"{handler} has not found the seeded clash")
+        rest = sorted(seconds[1:])
+        rank = lambda q: rest[max(0, math.ceil(q * len(rest)) - 1)] if rest else None  # noqa: B023, E731
+        handlers[handler] = {"runs": runs, "first": seconds[0], "median": rank(0.5), "p95": rank(0.95),
+                             "max": rest[-1] if rest else None, "recorded": dict(recorded)}
+    return {"schema": "agent-braid-spec094-latency/v1", "handlers": handlers,
+            "plugins": {MAIN: tree_digest(main), COMPANION: tree_digest(companion)}}
 
 
 # ----------------------------------------------------------------------------
@@ -945,7 +970,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     for name, text in (("preflight", "one session that confirms the route; writes the receipt"),
                        ("plan", "write the plan with its hashes; needs the receipt of a preflight that passed"),
                        ("run", "start the next planned session, through the ledger"),
-                       ("latency", "time one handler of the companion, without a session"),
+                       ("latency", "time the handlers of the companion, without a session; the preflight needs it"),
                        ("summary", "print the figures of the plan")):
         sub = commands.add_parser(name, help=text)
         sub.add_argument("--work", type=Path, required=True, help="directory of the launcher, outside any repository and home")
@@ -960,15 +985,22 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
             sub.add_argument("--installed-host", type=Path, help="the host that the user has installed; for owner-profile")
             sub.add_argument("--test-home", type=Path, help="only for the route isolated-home")
         if name == "latency":
-            sub.add_argument("--handler", choices=("H1", "H2"), required=True)
             sub.add_argument("--runs", type=int, default=21, help="the first one is given apart")
     return parser.parse_args(argv)
+
+
+def temporary() -> list[Path]:
+    return [Path(name).resolve() for name in (tempfile.gettempdir(), "/tmp", "/var/tmp", "/var/folders")]
 
 
 def execute(args: argparse.Namespace) -> Any:
     if args.action == "cases":
         return cases_with_tips(REGISTERED["seed"], REGISTERED["arms"], args.scratch)
     work = args.work.resolve()
+    if any(work.is_relative_to(directory) for directory in temporary()):
+        refuse("work-directory", "it is in a temporary directory, which the system empties; the results must last")
+    if not work.is_dir() or work.stat().st_mode & 0o077:
+        refuse("work-directory", "make it first, with the mode 0700")
     plan_path = work / "plan.json"
     if args.action == "summary":
         plan = load_plan(plan_path, args.protocol)
@@ -980,9 +1012,10 @@ def execute(args: argparse.Namespace) -> Any:
         plan = make_plan(args.protocol, args.main, args.companion, args.host_executable, work, Ledger(args.ledger))
         plan_path.write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         return {"planSha256": plan["planSha256"], "sessions": len(plan["order"])}
-    if args.action == "latency":  # no host: the route only gives the isolated directories
-        return handler_latency(HostRoute("isolated-home", Path(os.devnull), work, work / "home"), args.main, args.companion,
-                               args.handler, args.runs)
+    if args.action == "latency":
+        result = handler_latency(work, args.main, args.companion, args.runs)
+        (work / "latency.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return result
     route = HostRoute(REGISTERED["route"], args.host_executable, work, args.test_home, args.installed_host)
     if args.action == "preflight":
         if (work / "preflight.json").exists():
@@ -998,6 +1031,7 @@ def execute(args: argparse.Namespace) -> Any:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
+    os.umask(0o022)  # for the staged plugins, see ``closed``
     try:
         print(json.dumps(execute(args), indent=2, sort_keys=True))
         return 0

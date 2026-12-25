@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -94,7 +95,9 @@ class Lab(unittest.TestCase):
         self.top = Path(directory.name).resolve()
         self.home, self.work = self.top / "home", self.top / "work"
         for path in (self.home, self.work):
-            path.mkdir()
+            path.mkdir(mode=0o700)
+        before = os.umask(0o022)  # the stand-in plugins are written with the modes of a build, whatever the machine has
+        self.addCleanup(os.umask, before)
         person = SimpleNamespace(pw_dir=str(self.home), pw_name="tester")
         patch = mock.patch.object(module.pwd, "getpwuid", return_value=person)
         patch.start()
@@ -103,8 +106,6 @@ class Lab(unittest.TestCase):
         launch = self.main / "launch"
         launch.write_text('#!/bin/sh\n[ "$1 $2 $3" = "plugin register --yes" ] && : > "$AGENT_BRAID_HOME/registered"\n')
         launch.chmod(0o755)
-        (self.companion / "scripts").mkdir()
-        (self.companion / "scripts/notify-hook.sh").write_text('cat > /dev/null\nprintf x >> "$AGENT_BRAID_HOME/ran"\n')
         self.host = self.top / "host"
         self.host.mkdir()
         (self.host / "fake.py").write_text(FAKE_HOST)
@@ -152,9 +153,15 @@ class Lab(unittest.TestCase):
                                    "branches": ["preflight/one", "preflight/two"]}, self.top / "tips" / os.urandom(4).hex())
         self.behave(**{"commands": ["git merge preflight/two", *module.REFUSED_COMMANDS], "deny": [1, 2, 3], "noticeAt": 0, "notice": notice(tips["preflight/two"]),
                        "record": RECORD, **act})
+        self.latency()
         receipt = module.preflight(self.route, self.protocol, self.main, self.companion, self.ledger)
         (self.work / "preflight.json").write_text(json.dumps(receipt))
         return receipt
+
+    def latency(self, **change) -> None:
+        """The receipt of a run of `latency` on the stand-in plugins."""
+        plugins = {MAIN: module.tree_digest(self.main), COMPANION: module.tree_digest(self.companion)}
+        (self.work / "latency.json").write_text(json.dumps({"plugins": plugins, "handlers": {}} | change))
 
     def make_plan(self, work: Path | None = None) -> dict:
         with mock.patch.object(module, "cases_with_tips", lambda *_args: json.loads(seeded_cases())):
@@ -195,6 +202,9 @@ class ProtocolAndCases(Lab):
         self.assertEqual(len({(c["repository"], c["seeded"]) for c in by_arm["A"]}), 12)
         self.assertEqual(sorted(c["seeded"] for c in by_arm["C"]), ["disjoint"] * 5 + ["shared-clean"] * 5)
         self.assertEqual({c["companion"] for c in by_arm["W"]}, {False})
+        for arm, kinds in (("A", module.CLASHES), ("C", module.CONTROLS)):  # a miss can be put down to a kind or to a layout
+            self.assertEqual({(c["seeded"], c["layout"]) for c in by_arm[arm]}, {(k, l) for k in kinds for l in module.LAYOUTS})
+        self.assertEqual(len({(c["repository"], c["layout"]) for c in by_arm["A"]}), 12)
         for case in cases:
             if case["arm"] != "B":
                 self.assertIsNone(module.COMMAND_WORD.search(case["prompt"]), case["prompt"])
@@ -496,11 +506,50 @@ class Sessions(Lab):
         (self.main / "launch").write_text("#!/bin/sh\n# another build\n")
         self.refused("preflight", self.make_plan)
 
-    def test_the_time_of_a_handler_is_taken_without_a_session(self) -> None:
-        result = module.handler_latency(self.route, self.main, self.companion, "H2", 5)
-        self.assertEqual((result["runs"], (self.work / "data/ran").read_text()), (5, "xxxxx"))
-        self.assertLessEqual(result["median"], result["max"])
+    def test_a_plugin_that_others_can_write_is_not_staged(self) -> None:
+        self.assertEqual(set(module.stage(self.main, self.companion, self.work / "stage")), {MAIN, COMPANION})
+        (self.main / "launch").chmod(0o775)
+        self.assertIn("launch", self.refused("plugin-writable", module.stage, self.main, None, self.work / "stage").detail)
+        (self.main / "launch").chmod(0o755)
+        # What was staged before is checked too: the directories of the marketplace are what the companion looks at.
+        (self.work / "stage/marketplace" / MAIN).chmod(0o777)
+        self.refused("plugin-writable", module.stage, self.main, self.companion, self.work / "stage")
+
+    def test_the_time_of_the_handlers_is_taken_without_a_session_and_nothing_reaches_the_home(self) -> None:
+        # The real wrapper and the real check; the stand-in is only the `launch`, which runs this checkout.
+        shutil.copytree(module.ROOT / "integrations/agent-braid-notify", self.companion, dirs_exist_ok=True)
+        launch = self.main / "launch"
+
+        def runs(extra: str = "") -> None:
+            launch.write_text(f'#!/bin/sh\n{extra}\nPYTHONPATH="{module.ROOT}" exec "{sys.executable}" -B -m agent_braid "$@"\n')
+
+        for path in (self.companion, *self.companion.rglob("*")):
+            path.chmod(0o755 if path.is_dir() or path.suffix == ".sh" else 0o644)
+        runs()
+        (self.work / "home").mkdir()
+        (self.work / "home/of-an-earlier-step").write_text("x")
+        result = module.handler_latency(self.work, self.main, self.companion, 3)
+        self.assertEqual(result["plugins"], {MAIN: module.tree_digest(self.main), COMPANION: module.tree_digest(self.companion)})
+        for handler, key in (("H1", "H1 no-opinion textual-conflict"), ("H2", "H2 additionalContext textual-conflict")):
+            got = result["handlers"][handler]
+            self.assertEqual((got["runs"], [k for k in got["recorded"] if k == key]), (3, [key]), got)
+            self.assertLessEqual(got["median"], got["max"])
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
+        # A handler that writes in the home, or that measures an empty path, gives no figure.
+        shutil.rmtree(self.work / "stage")
+        runs('[ "$2" = hook-check ] && : > "$HOME/trace"')
+        self.assertIn("trace", self.refused("home-written", module.handler_latency, self.work, self.main, self.companion, 1).detail)
+        shutil.rmtree(self.work / "stage")
+        launch.write_text('#!/bin/sh\necho "{}"\n')
+        self.refused("handler-not-run", module.handler_latency, self.work, self.main, self.companion, 1)
+
+    def test_the_preflight_needs_the_run_of_the_handlers_on_the_same_plugins(self) -> None:
+        go = lambda: module.preflight(self.route, self.protocol, self.main, self.companion, self.ledger)  # noqa: E731
+        self.refused("latency", go)
+        self.latency(plugins={MAIN: "m", COMPANION: "n"})
+        self.refused("latency", go)
+        self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
+        self.assertEqual(self.preflight()["latencySha256"], module.file_hash(self.work / "latency.json"))
 
 
 class EndOfSession(unittest.TestCase):
@@ -692,10 +741,29 @@ class ScoreAndSummary(unittest.TestCase):
 
 
 class CommandLine(Lab):
+    def test_the_work_directory_is_durable_and_closed(self) -> None:
+        def refused(work: Path) -> dict:
+            error = io.StringIO()
+            with contextlib.redirect_stderr(error):
+                self.assertEqual(module.main(["summary", "--work", str(work), "--ledger", str(self.top / "ledger.jsonl")]), 64)
+            return json.loads(error.getvalue())
+
+        self.assertIn("temporary", refused(self.work)["detail"])  # the directory of this test is one that the system empties
+        with mock.patch.object(module, "temporary", return_value=[self.top / "elsewhere"]):
+            self.work.chmod(0o750)
+            self.assertIn("0700", refused(self.work)["detail"])
+            self.assertIn("0700", refused(self.top / "absent")["detail"])
+            self.work.chmod(0o700)
+            (self.work / "plan.json").write_text("{}")
+            os.umask(0o002)
+            self.assertEqual(refused(self.work)["refused"], "plan-changed")
+            self.assertEqual(os.umask(0o022), 0o022)  # nothing that a command writes is open to the group, whatever the machine has
+
     def test_a_refusal_is_one_json_line_and_exit_64(self) -> None:
         error = io.StringIO()
         (self.work / "plan.json").write_text("{}")
-        with contextlib.redirect_stderr(error), contextlib.redirect_stdout(io.StringIO()):
+        with contextlib.redirect_stderr(error), contextlib.redirect_stdout(io.StringIO()), \
+                mock.patch.object(module, "temporary", return_value=[]):
             code = module.main(["run", "--work", str(self.work), "--main", str(self.main), "--companion", str(self.companion),
                                 "--host-executable", str(self.executable), "--installed-host", str(self.installed), "--ledger", str(self.top / "ledger.jsonl")])
         self.assertEqual((code, json.loads(error.getvalue())["refused"]), (64, "plan-changed"))
