@@ -316,7 +316,7 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(self.check(package, 'full', **self.measured())[0], 0)
         self.refused('measurement', package, 'full')
         for name, value in self.measured().items():
-            self.refused('measurement', package, 'full', **{name: value})
+            self.assertIn('--ledger', self.refused('measurement', package, 'full', **{name: value}))
         self.refused('work-directory', package, 'full', **self.measured(self.directory / 'none'))
         self.refused('ledger', package, 'full', measurement=self.measurement, ledger=self.directory / 'none')
         self.refused('ledger', package, 'full', measurement=self.measurement, ledger=module.ROOT / 'none')
