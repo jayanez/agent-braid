@@ -127,7 +127,7 @@ class DataDirectoryTests(Base):
         self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes')[0], 0)
         planted = self.base / 'hostile' / 'agent-braid'
         planted.parent.mkdir()
-        shutil.copytree(self.home, planted)
+        shutil.move(self.home, planted)  # not a copy: on Linux the user's own registry is where the fallback leads
         path = planted / 'registry.json'
         path.write_text(path.read_text().replace(str(self.home), str(planted)))
         self.addCleanup(os.chdir, os.getcwd())
