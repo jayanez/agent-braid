@@ -57,9 +57,20 @@ class UnitsServiceCase(unittest.TestCase):
         return self.service.invoke("analyze-work", {"kind": kind, "request": value}, threading.Event())
 
     def accepted(self, value) -> dict:
+        """The whole result, `{report, constructedRequest, provenance}`, as the evidence artifact holds it.
+
+        The tool result carries the same report and provenance and, in place of the constructed
+        request, a reference to that artifact.
+        """
         envelope = self.call("units", value)
         self.assertEqual(envelope["status"], "ok", envelope["summary"])
-        return envelope["result"]
+        result, (reference,) = envelope["result"], envelope["evidenceRefs"]
+        whole = json.loads(self.service.artifacts[reference["artifactId"]].data)
+        if "report" in result:  # else the report did not fit either and the result is the reference
+            self.assertEqual({**whole, "constructedRequest": result["constructedRequest"]}, result)
+            result = result["constructedRequest"]
+        self.assertEqual((result["type"], result["sha256"]), ("evidence-artifact-reference", reference["sha256"]))
+        return whole
 
     def refused(self, value) -> str:
         envelope = self.call("units", value)
@@ -334,7 +345,8 @@ class PluginScopeTests(unittest.TestCase):
                                  threading.Event())
         self.assertEqual(envelope["status"], "ok", envelope["summary"])
         self.assertEqual(envelope["result"]["provenance"]["workspaceScope"], identifier)
-        for item in envelope["result"]["constructedRequest"]["operations"]:
+        artifact = router.services[identifier].artifacts[envelope["evidenceRefs"][0]["artifactId"]]
+        for item in json.loads(artifact.data)["constructedRequest"]["operations"]:
             self.assertTrue(item["effects"]["declared"][0]["resource"].startswith(f"repo://{identifier}/"))
         self.assertEqual(units.workspace_scope(router.services[identifier].config.source_root), identifier)
 

@@ -57,6 +57,14 @@ unit, in input order. The response is
 `constructedRequest`, so sending `constructedRequest` with `kind` `aim` returns a
 byte-identical report.
 
+Changed 2026-12-25: the evidence artifact of the call holds these three fields whole. In the
+tool result, `constructedRequest` is a reference to that artifact (`{type:
+"evidence-artifact-reference", artifactId, uri, sha256, sizeBytes, mediaType}`), and when the
+report does not fit twice in 256 KiB the whole result is that reference, so that the reply as
+delivered (text and structured content) stays under 256 KiB. To replay, read the artifact and
+send its `constructedRequest`. The refusal of disjoint units (SPEC-079) still carries
+`constructedRequest` inline.
+
 ### Request fields
 
 | Field | Rule |
