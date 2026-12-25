@@ -275,6 +275,7 @@ class StatusTests(Notices):
         self.assertEqual({row['code']: row['meaning'] for row in self.command()['counts']}, {
             'guard-error:runtime-not-found': "the main plugin was not found; see 'If it stays silent' in the companion README",
             'guard-error:timeout': 'failures; nothing was sent'})
+        self.assertEqual(notices._meaning('H3', 'guard-error:timeout'), 'failures; the inbox may have missed an event')
         readme = Path(notices.__file__).parents[1] / 'integrations/agent-braid-notify/README.md'
         self.assertIn('\n### If it stays silent\n', readme.read_text())
 

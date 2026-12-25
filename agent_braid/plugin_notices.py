@@ -240,7 +240,9 @@ def _meaning(handler: str, code: str) -> str:
     if code == 'guard-error:runtime-not-found':
         return "the main plugin was not found; see 'If it stays silent' in the companion README"
     if code not in _MEANING:
-        return 'failures; nothing was sent'
+        if handler in ('H1', 'H2'):
+            return 'failures; nothing was sent'
+        return 'failures; the inbox may have missed an event'  # a request can leave before its answer fails
     return f"{'end-of-turn' if handler == 'H1' else 'integration'} {_MEANING[code]}"
 
 

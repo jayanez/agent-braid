@@ -5,8 +5,8 @@ operators who run several agents on one repository and want to hear about a text
 It is not part of the `agent-braid` plugin, which never installs it and works without it.
 
 **What this version does.** The hooks run, find the main plugin and call its `hook-check` command. The check for
-`git merge` and `git rebase` and the end-of-turn report exist and were tested on synthetic repositories only, never in a
-session. The events for the inbox do not exist yet: their hooks run and do nothing.
+`git merge` and `git rebase`, the end-of-turn report and the events for the inbox exist and were tested on synthetic
+repositories and a local viewer only, never in a session.
 
 ## Install
 
