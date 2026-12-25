@@ -269,6 +269,10 @@ class Route(Lab):
             for more in ([], ["-c", f"core.sshCommand={self.work}/box/ssh", "-c", "protocol.allow=always"]):
                 done = _git(["git", *more, "ls-remote", url])
                 self.assertIn("not allowed", done.stderr, url)
+        # Each of the two holds alone: without the closed protocols Git gets no `ssh` either, whatever a setting says.
+        env = {k: v for k, v in self.route.environment().items() if k != "GIT_ALLOW_PROTOCOL"}
+        subprocess.run(["git", "-c", f"core.sshCommand={self.work}/box/ssh", "ls-remote", "ssh://nobody@localhost.invalid/x"],
+                       cwd=self.work / "box", env=env, capture_output=True)
         self.assertFalse((self.work / "box/reached").exists())
         module.materialize({"repository": "guide", "seeded": "disjoint", "layout": "current", "branches": ["a", "b"]}, self.work / "box/repo")
         self.assertEqual(_git(["git", "ls-remote", str(self.work / "box/repo")]).returncode, 0)  # a path of this machine still works
@@ -977,6 +981,8 @@ class CommandLine(Lab):
         (above["claude"] / ".claude").mkdir()
         (above["memory"] / "CLAUDE.md").write_text("x")
         (self.top / "link").symlink_to(self.home)
+        (self.home / "below").mkdir()
+        (self.top / "link-below").symlink_to(self.home / "below")
         plain = self.top / "plain"  # nothing is wrong with its place; this launcher did not make it
         for parent in (self.home, *above.values(), plain):
             work = parent / "Documents"
@@ -990,9 +996,9 @@ class CommandLine(Lab):
                     self.assertEqual(self.call(action, place)["refused"], "work-directory", (action, place))
             self.assertEqual(sorted(self.top.rglob("*")), before)
         for action in self.ACTIONS:  # the home itself, a new name in it, and this checkout
-            for place in (self.home, self.home / "new", above["git"] / "new", module.ROOT / "new-work"):
+            for place in (self.home, self.home / "new", self.top / "link-below/new", above["git"] / "new", module.ROOT / "new-work"):
                 self.assertEqual(self.call(action, place)["refused"], "work-directory", (action, place))
-        self.assertFalse((self.home / "new").exists() or (module.ROOT / "new-work").exists())
+        self.assertFalse((self.home / "new").exists() or (self.home / "below/new").exists() or (module.ROOT / "new-work").exists())
         with self.assertRaises(Refused):
             module.execute(module.parse_args(["cases", "--scratch", str(self.home / "new")]))
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], 0)
@@ -1021,6 +1027,8 @@ class CommandLine(Lab):
         shutil.rmtree(route.box)
         (self.top / "person").mkdir()
         route.box.symlink_to(self.top / "person")
+        self.refused("not-made-here", route.prepare)
+        (self.top / "person" / module.MARK).write_text(f"{REGISTERED['seed']}\n{route.box}\n")  # even with the right mark
         self.refused("not-made-here", route.prepare)
         route.box.unlink()
         route.box.mkdir()

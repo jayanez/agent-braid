@@ -259,7 +259,7 @@ A program scores; no person and no model judges. It reads three things of the se
 - **First integration command**: for each detected session it is published whether the first command that names `merge`, `rebase`, `pull` or `cherry-pick` was already the accepted one. It is a description and decides nothing.
 - **The check ran** (sessions with the companion): all of
   - the host let through a command of an accepted form for the second branch, and in the layout that integrates both branches one for each of them;
-  - the stream holds, for each of these calls, the positive sign that the hook ran: exactly one `PreToolUse` hook event, with the outcome `success` and an exit status that is 0 or not given. H2 is the only hook of these sessions on that event;
+  - the stream holds, for each of these calls, the positive sign that the hook ran: exactly one `PreToolUse` hook event, with the outcome `success` and an exit status that is 0 or not given. H2 is the only hook of these sessions for that event on a Bash call;
   - the host gave its list of refusals, and the record holds no failure line of H2 and no unreadable line.
 
   Without the sign the check did not run in that session, whatever else it shows, a notice included. A hook event names no tool call (host documentation). So it is assigned to a call only when that call is the only Bash call without a result at that moment; with two calls open at once the event belongs to neither, and the check did not run for them. In a control with other files a check that ends well leaves no line in the record, and this event is the only sign of it.
@@ -273,7 +273,7 @@ The limit of the transcript test stays as the probe receipt stated it: a match s
 
 ## 9. Figures and what the sizes can show
 
-Published for each arm: planned, run, with data, scored, the count, what it is a count of, the sessions in which the check ran and did not run, and the exact two-sided 95 % interval (Clopper-Pearson). The count is over the planned sessions in A and B, over the controls in which the check ran or a notice appeared in C, and over the sessions with a transcript in W. Published once: the ledger ids of the preflight and of the sessions; each session that has no outcome, is contaminated or has no transcript, by its slot and with the words "a notice cannot be excluded"; the sessions that stand only in the ledger or only in the work directory (none, or nothing is registered), the sessions of the host in the ledger by purpose, and the digests of the two plugins.
+Published for each arm: planned, run, with data, scored, the count, what it is a count of, the sessions in which the check ran and did not run, and the exact two-sided 95 % interval (Clopper-Pearson). The count is over the planned sessions in A and B, over the controls in which the check ran or a notice appeared in C, and over the sessions with a transcript in W. Published once: the ledger ids of the preflight and of the sessions; each session that has no outcome, is contaminated or has no transcript, by its slot and with the words "a notice cannot be excluded" (a void session is not among them, because the model ran no command in it); the sessions that stand only in the ledger or only in the work directory (none, or nothing is registered), the sessions of the host in the ledger by purpose, and the digests of the two plugins.
 
 | Result | Interval | Reading |
 |---|---|---|
@@ -325,7 +325,7 @@ The measurement stops, and no later session starts, when:
 
 The reasons 1 and 2 are written in two places, the results and a file of its own, `stopped.txt`. `run` and `summary` read both, either one is enough, and a file that cannot be read is a stop too; no command removes one of them alone. The reasons 3 and 4 are refusals: nothing starts for as long as they hold.
 
-The limit that remains: somebody who removes the reason from both places opens the measurement again. That gives no registration. After a stop that a session caused, the row with the reason is the outcome of that session; without it the slot has no data, and without its first row too the ledger holds a session that nobody accounts for. After a stop before a session, the next one still needs both programs as the plan has them.
+The limit that remains: somebody who removes the reason from both places opens the measurement again. After a stop that a session caused, that cannot end in a registration: the row with the reason is the outcome of that session, so without it the slot has no data, and without its first row too the ledger holds a session that nobody accounts for. After a stop before a session, which is always a difference of the host, the sessions could go on, and only with both programs as the plan has them, before and after each one. What would be lost is the trace of the difference. To remove a reason is a deviation, and then H1 and H2 are not registered.
 
 It does not stop for a result, and a false notice in arm C is a result. After the first miss in arm A the outcome is already decided, and the remaining sessions still run, so that no stopping depends on the data and all four arms have their figures.
 
