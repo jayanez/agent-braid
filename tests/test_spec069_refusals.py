@@ -116,7 +116,12 @@ class RefusalTests(unittest.TestCase):
         worktree_outside = copy.deepcopy(worktree_missing)
         worktree_outside["operations"][1]["source"]["path"] = str(Path(self.harness.temp.name).resolve())
         self.assertEqual(self.refusal("git", worktree_missing), self.refusal("git", worktree_outside))
-        self.assertEqual(self.strip_paths(first), self.refusal("git", worktree_missing))
+        # The pointer names the field of the request, never whether its path exists: the two
+        # refusals differ in the field and its accepted form only.
+        self.assertIn(" at /repository; expected ", first)
+        self.assertIn(" at /operations/1/source/path; expected ", self.refusal("git", worktree_missing))
+        self.assertEqual(self.strip_paths(first).split(" at /")[0],
+                         self.refusal("git", worktree_missing).split(" at /")[0])
 
     def strip_paths(self, text: str) -> str:
         return text.replace(str(self.harness.repo), "<repo>")

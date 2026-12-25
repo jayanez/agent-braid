@@ -193,8 +193,10 @@ class MpcAcceptance(unittest.TestCase):
         git_input = self.base / "git.json"
         git_input.write_text(json.dumps(request), encoding="utf-8")
         provenance = self.base / "git-provenance.json"
+        # The tool analyzes with both analysis options on, so the CLI gets the same two.
         git_cli = subprocess.run([sys.executable, "-m", "agent_braid.cli", "analyze-git",
-                                  str(git_input), "--provenance-output", str(provenance)],
+                                  str(git_input), "--provenance-output", str(provenance),
+                                  "--allow-moved-base", "--textual-merge"],
                                  cwd=ROOT, capture_output=True, text=True, check=True)
         git_result = service.invoke("analyze-work", {"kind": "git", "request": request}, threading.Event())
         self.assertEqual(git_result["status"], "ok", git_result["summary"])
@@ -262,7 +264,10 @@ class MpcAcceptance(unittest.TestCase):
             self.assertTrue(envelope["summary"].startswith(f"analyze-work refused: {reason} at /"), envelope["summary"])
             self.assertIn("; expected ", envelope["summary"])
         # Git analysis errors can carry git output or paths and stay masked.
+        # A failed observation says so, since its status is unknown; any other one keeps the fixed text.
         git_error = git_adapter.InvalidGitAnalysis("Git observation failed: /private/path")
+        self.assertEqual(self.service._safe_error(git_error), "Git observation failed; no relationship was determined")
+        git_error = git_adapter.InvalidGitAnalysis("unsupported state in /private/path")
         self.assertEqual(self.service._safe_error(git_error), "The bounded operation was refused")
         self.assertEqual(len(self.service._safe_error(analysis.InvalidAnalysis("x" * 5000))), 1024)
 
@@ -364,10 +369,10 @@ class MpcAcceptance(unittest.TestCase):
         counter = iter(started)
         original = self.service._analyze_work
 
-        def hold(args):
+        def hold(args, cancelled=None):
             next(counter).set()
             release.wait(2)
-            return original(args)
+            return original(args, cancelled)
 
         with patch.object(self.service, "_analyze_work", side_effect=hold):
             workers = [threading.Thread(target=self.service.invoke,
@@ -580,7 +585,8 @@ class MpcSdkTransportAcceptance(unittest.IsolatedAsyncioTestCase):
         self._trace("sc003-git-worktree-input.json", input_path.read_bytes())
         provenance = self.base / "git-provenance.json"
         cli = subprocess.run([sys.executable, "-m", "agent_braid.cli", "analyze-git",
-                              str(input_path), "--provenance-output", str(provenance)],
+                              str(input_path), "--provenance-output", str(provenance),
+                              "--allow-moved-base", "--textual-merge"],
                              cwd=ROOT, capture_output=True, text=True, check=True)
         expected_report = json.loads(cli.stdout)
         expected_provenance = json.loads(provenance.read_text(encoding="utf-8"))
