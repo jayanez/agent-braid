@@ -29,7 +29,8 @@ TAG, OTHER_TAG = "agent-braid--v0.1.0-alpha.9", "agent-braid--v0.1.0-alpha.8"
 OTHER_MARKETPLACE = "https://github.com/anthropics/claude-plugins-official.git"
 PLUGIN = "agent-braid@agent-braid"
 # The columns of the table of results, in the words of the guide.
-COLUMNS = ("Add `<tag>`", "Add another tag", "Add another marketplace", "Install", "Server", "Plugin installed before", "Its server")
+COLUMNS = ("Add `<tag>`", "Add another tag", "Add another marketplace", "Install", "Its server",
+           "Before: loads", "Before: its server", "Before: user turns it off")
 WORDS = ("yes", "no")
 NOT_OBSERVED = (
     "the installation of a plugin that managed settings enable: Claude Code does it when a session starts",
@@ -37,7 +38,8 @@ NOT_OBSERVED = (
     "/status, /plugin and the messages inside a session",
     "macOS, server-managed settings and settings delivered by MDM",
 )
-REFUSED = re.compile(r"enterprise policy|organization's policy|allowed marketplace list|managed settings")
+REFUSED = re.compile(r"enterprise policy|organization's policy|allowed marketplace list|or managed settings|managed by your organization")
+WRONG = {"allowManagedHooksOnly": "perhaps"}
 
 
 def refusal(environ=os.environ, system=None, policy: Path = POLICY) -> str | None:
@@ -78,8 +80,9 @@ def read_guide(text: str) -> tuple[list[dict], list[str]]:
 
 
 def for_the_trial(text: str) -> str:
-    """The example with the published release in place of the placeholder and of the version of the pilot."""
-    return re.sub(r"0\.1\.0-alpha\.\d+", TAG.rpartition("--v")[2], text.replace("<tag>", TAG))
+    """The example with published releases in place of the placeholders and of the version of the pilot."""
+    text = re.sub(r"0\.1\.0-alpha\.\d+", TAG.rpartition("--v")[2], text)
+    return text.replace("<tag>", TAG).replace("<another tag>", OTHER_TAG)
 
 
 def quoted(message: str, output: str) -> bool:
@@ -121,6 +124,8 @@ class Trial:
             rows = [row for row in json.loads(output) if row["id"] == PLUGIN]
         except ValueError:
             return f"failed with exit {code}"
+        self.ran[-1]["output"] = json.dumps(rows)  # without the plugins that are part of Claude Code
+        self.ran[-1]["errors"] = [error for row in rows for error in row.get("errors", ())]
         return "yes" if any(row["enabled"] and not row.get("errors") for row in rows) else "no"
 
     def server(self) -> str:
@@ -134,7 +139,6 @@ class Trial:
         """One example, first for a user without the plugin and then for one who installed it before the file was there."""
         source = f"{URL}#{TAG}"
         self.fresh()
-        self.run("doctor")
         found = [self.asked("plugin", "marketplace", "add", source)]
         for other in (f"{URL}#{OTHER_TAG}", OTHER_MARKETPLACE):
             self.fresh()
@@ -144,7 +148,16 @@ class Trial:
         listed = self.plugin()
         found += [install if install == listed else f"install {install}, listed {listed}", self.server()]
         self.fresh(saved=True)
-        return dict(zip(COLUMNS, (*found, self.plugin(), self.server())))
+        found += [self.plugin(), self.server(), self.asked("plugin", "disable", PLUGIN, "--scope", "user")]
+        return dict(zip(COLUMNS, found))
+
+    def invalid(self) -> bool:
+        """Whether Claude Code reports a wrong value in the managed file. It reads the file for this and says where it is."""
+        self.fresh()
+        code, output = self.run("doctor")
+        if code:
+            raise RuntimeError(f"claude doctor failed: {output}")
+        return str(POLICY) in output
 
     def install_before(self) -> None:
         self.fresh()
@@ -163,36 +176,6 @@ def deploy(name: str, content: dict | None) -> None:
                        stdout=subprocess.DEVNULL)
 
 
-def probe(trial: Trial, examples: list[dict]) -> dict[str, list[dict]]:
-    """Commands whose results decide what else the guide can say. Recorded, not compared."""
-    commit, git = "fb6db542f547db28df41ea34e7bbe997ed09c81a", {"source": "git", "url": URL}
-    install = next(example["content"] for example in examples if example["name"] == "install")
-    name = ("plugin", "install", PLUGIN, "--scope", "user")
-    probes = {
-        "declared": (install, False, (("plugin", "marketplace", "list", "--json"), ("plugin", "list", "--json"), name,
-                                      ("plugin", "marketplace", "list", "--json"), ("plugin", "disable", PLUGIN, "--scope", "user"),
-                                      ("plugin", "list", "--json"), ("mcp", "list"))),
-        "not declared": (None, False, (name,)),
-        "enabled only": ({"enabledPlugins": {PLUGIN: True}}, False, (name,)),
-        "another tag allowed": ({"strictKnownMarketplaces": [{**git, "ref": OTHER_TAG}]}, True,
-                                (("plugin", "list", "--json"), ("mcp", "list"), ("plugin", "marketplace", "update", "agent-braid"))),
-        "commit": ({"strictKnownMarketplaces": [{**git, "ref": commit}]}, False,
-                   (("plugin", "marketplace", "add", f"{URL}#{commit}"), ("plugin", "marketplace", "list", "--json"))),
-        "wrong value": ({"allowManagedHooksOnly": "perhaps"}, False, (("doctor",),)),
-        "wrong list": ({"strictKnownMarketplaces": "perhaps"}, False, (("doctor",),)),
-        "right value": ({"allowManagedHooksOnly": True}, True, (("doctor",), ("plugin", "details", "agent-braid"))),
-    }
-    result = {}
-    for title, (content, saved, commands) in probes.items():
-        trial.ran = []
-        deploy("managed-settings.json", content)
-        trial.fresh(saved)
-        for command in commands:
-            trial.run(*command)
-        result[title] = trial.ran
-    return result
-
-
 def compare(examples: list[dict], messages: list[str]) -> list[str]:
     """Every difference between the guide and what was seen."""
     found, seen = [], set()
@@ -200,12 +183,15 @@ def compare(examples: list[dict], messages: list[str]) -> list[str]:
         for column, expected in example["expected"].items():
             if example["observed"][column] != expected:
                 found.append(f"{example['name']}, {column}: the guide says {expected}, seen: {example['observed'][column]}")
+        if example["invalid"]:
+            found.append(f"{example['name']}: Claude Code reports a wrong value in the file")
         for command in example["commands"]:
-            if command["exit"] and REFUSED.search(command["output"]):
-                matches = {message for message in messages if quoted(message, command["output"])}
+            refused = [command["output"]] if command["exit"] and REFUSED.search(command["output"]) else []
+            for text in refused + command.get("errors", []):
+                matches = {message for message in messages if quoted(message, text)}
                 seen |= matches
                 if not matches:
-                    found.append(f"{example['name']}: the guide does not quote this message: {command['output'][:600]}")
+                    found.append(f"{example['name']}: the guide does not quote this message: {text[-400:]}")
     return found + [f"no command printed this message of the guide: {message}" for message in messages if message not in seen]
 
 
@@ -217,25 +203,27 @@ def main(argv: list[str] | None = None) -> int:
     if reason := refusal():
         print(f"refused: {reason}", file=sys.stderr)
         return 2
-    text = GUIDE.read_text(encoding="utf-8")
-    examples, messages = read_guide(text)
+    examples, messages = read_guide(GUIDE.read_text(encoding="utf-8"))
+    compared = hashlib.sha256(json.dumps([examples, messages]).encode()).hexdigest()
     trial = Trial(args.claude.resolve(), Path(os.environ["RUNNER_TEMP"]) / "managed-trial")
     try:
         trial.install_before()
         version = trial.run("--version")[1]
+        deploy("managed-settings.json", WRONG)
+        if not trial.invalid():
+            raise RuntimeError("Claude Code did not report a wrong value, so it does not read the managed file")
         for example in examples:
-            trial.ran = []
             deploy(example["file"], example["content"])
+            example["invalid"], trial.ran = trial.invalid(), []
             example["observed"], example["commands"] = trial.observe(), trial.ran
             print(example["name"], json.dumps(example["observed"]), flush=True)
-        probes = probe(trial, examples)
     finally:
         deploy("", None)
         shutil.rmtree(trial.work, ignore_errors=True)
     differences = compare(examples, messages)
-    record = {"guideSha256": hashlib.sha256(text.encode()).hexdigest(), "commit": os.environ.get("GITHUB_SHA"),
+    record = {"comparedSha256": compared, "commit": os.environ.get("GITHUB_SHA"),
               "claudeCode": version, "system": platform.platform(), "package": TAG, "status": "differs" if differences else "agrees",
-              "differences": differences, "notObserved": NOT_OBSERVED, "probes": probes, "examples": examples}
+              "differences": differences, "notObserved": NOT_OBSERVED, "examples": examples}
     args.output.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print("\n".join(["The guide agrees with the trial."] if not differences else ["The guide differs from the trial:", *differences]))
     return bool(differences)

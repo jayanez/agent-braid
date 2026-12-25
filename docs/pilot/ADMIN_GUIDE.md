@@ -4,10 +4,12 @@
 For IT and security. It covers `0.1.0-alpha.10` with Claude Code on macOS arm64 and Linux x86_64. The product is an alpha of a
 personal open-source project: no support contract, no service level, no independent validation.
 
-Three marks say how far each statement was checked:
+Four marks say how far each statement was checked:
 
 - **Observed:** run on a local build of a **pre-release commit**, on macOS arm64 only ([what was run](README.md#what-was-run)). Every observed value is
   pending a run on the published build and can change.
+- **Tried on a runner:** run with the published `0.1.0-alpha.9` on a disposable Linux machine, without a login and without a session. Only for the
+  [managed settings](#managed-settings).
 - **Documented:** read in the Claude Code documentation on 2026-12-24 and 2026-12-25, not tried.
 - **Pending the published build:** cannot be run until the tag exists.
 
@@ -80,8 +82,11 @@ AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch   # pat
 
 ## Managed settings
 
-All of this section is **documented** and was **not tried** by this project. Test it on one machine first. Files:
-`/Library/Application Support/ClaudeCode/managed-settings.json` on macOS and `/etc/claude-code/managed-settings.json` on Linux.
+**Tried on a runner:** the files and results of this section, on 2026-12-25 with Claude Code 2.1.358 on Ubuntu 24.04 x86_64
+([run](https://github.com/jayanez/agent-braid/actions/runs/51724832147), [script](../../scripts/try_managed_settings.py)). The script takes the examples from this page and
+fails when a result differs. It used the published `0.1.0-alpha.9` for `<tag>` and for the version in the paths. It had no login and started no session, so some
+things [were not seen](#not-seen-without-a-session). What has the word "documented" was only read. Test your own file on one machine first. Files:
+`/Library/Application Support/ClaudeCode/managed-settings.json` on macOS (not tried) and `/etc/claude-code/managed-settings.json` on Linux.
 
 **Allow only this marketplace, at one version.** The address and the tag must match exactly, so a different tag is refused. Add your
 other marketplaces to the list, because the list blocks everything that it does not name.
@@ -95,7 +100,11 @@ other marketplaces to the list, because the list blocks everything that it does 
 }
 ```
 
-**Install it for the users** (optional). Each user still registers their own repositories.
+When you change the tag in this list, the plugin that a user installed from the old tag stops loading, until the user installs the new one.
+
+**Install it for the users** (optional). Each user still registers their own repositories. A user cannot turn the plugin off, which does not fit a voluntary
+pilot. Claude Code installs it when a session starts (documented). Until then `claude plugin install agent-braid@agent-braid` fails, because the marketplace is
+declared and not yet added ([earlier run](https://github.com/jayanez/agent-braid/actions/runs/51724832147)).
 
 <!-- managed: install -->
 ```json
@@ -117,7 +126,8 @@ other marketplaces to the list, because the list blocks everything that it does 
 {"enabledPlugins": {"agent-braid@agent-braid": false}}
 ```
 
-**Allow its server**, if you already have a list of allowed MCP servers. The path has the version in it.
+**Allow its server,** only if you have a list of allowed MCP servers. The command must match exactly and has the version in it, so change it with each version.
+An entry with `serverName` cannot name the server of a plugin: that name has colons, which are not accepted (documented).
 
 <!-- managed: server -->
 ```json
@@ -131,39 +141,59 @@ other marketplaces to the list, because the list blocks everything that it does 
 }
 ```
 
+### What each file does
+
+The first columns are for a user who does not have the plugin. "Before" is for a user who installed it from `<tag>` before the file was there. The first four
+rows after "no file" are the examples above; the others are settings that you may already use.
+
 <!-- managed results -->
-| Managed file | Add `<tag>` | Add another tag | Add another marketplace | Install | Server | Plugin installed before | Its server |
-|---|---|---|---|---|---|---|---|
-| no file | yes | yes | yes | yes | yes | yes | yes |
-| allow | yes | no | no | yes | yes | yes | yes |
-| install | yes | yes | yes | yes | yes | yes | yes |
-| block | yes | yes | yes | no | no | no | no |
-| server | yes | yes | yes | yes | yes | yes | yes |
-| `{"strictKnownMarketplaces": [{"source": "github", "repo": "your-org/plugins"}]}` | no | no | no | no | no | no | no |
-| `{"blockedMarketplaces": [{"source": "git", "url": "https://github.com/jayanez/agent-braid.git"}]}` | no | no | yes | no | no | no | no |
-| `{"allowManagedHooksOnly": true}` | yes | yes | yes | yes | yes | yes | yes |
-| `managed-mcp.json` with `{"mcpServers": {}}` | yes | yes | yes | yes | no | yes | no |
-| `{"allowedMcpServers": [{"serverName": "your-server"}]}` | yes | yes | yes | yes | no | yes | no |
+| Managed file | Add `<tag>` | Add another tag | Add another marketplace | Install | Its server | Before: loads | Before: its server | Before: user turns it off |
+|---|---|---|---|---|---|---|---|---|
+| no file | yes | yes | yes | yes | yes | yes | yes | yes |
+| allow | yes | no | no | yes | yes | yes | yes | yes |
+| install | yes | no | yes | yes | yes | yes | yes | no |
+| block | yes | yes | yes | no | no | no | no | no |
+| server | yes | yes | yes | yes | yes | yes | yes | yes |
+| `{"strictKnownMarketplaces": [{"source": "github", "repo": "your-org/plugins"}]}` | no | no | no | no | no | no | no | yes |
+| `{"strictKnownMarketplaces": [{"source": "git", "url": "https://github.com/jayanez/agent-braid.git", "ref": "<another tag>"}]}` | no | yes | no | no | no | no | no | yes |
+| `{"blockedMarketplaces": [{"source": "git", "url": "https://github.com/jayanez/agent-braid.git"}]}` | no | no | yes | no | no | no | no | yes |
+| `{"allowManagedHooksOnly": true}` | yes | yes | yes | yes | yes | yes | yes | yes |
+| `managed-mcp.json` with `{"mcpServers": {}}` | yes | yes | yes | yes | no | yes | no | yes |
+| `{"allowedMcpServers": [{"serverName": "your-server"}]}` | yes | yes | yes | yes | no | yes | no | yes |
+
+With the last two files the plugin installs and loads without a message, but its server is missing, so Agent Braid gives no answers. The user sees no reason.
+
+The messages, with the setting behind each one:
 
 <!-- managed messages -->
-- `Marketplace "agent-braid" is not in the allowed marketplace list`
+- `Marketplace source '<source>' (github.com) is blocked by enterprise policy. Allowed sources: <list>`: `strictKnownMarketplaces`, when a user adds or installs.
+- `Marketplace source '<source>' is blocked by enterprise policy.`: `blockedMarketplaces`, when a user adds or installs.
+- `Marketplace 'agent-braid' is not in the allowed marketplace list`: `strictKnownMarketplaces`, for a plugin that was installed before.
+- `Marketplace 'agent-braid' is blocked by enterprise policy`: `blockedMarketplaces`, for a plugin that was installed before.
+- `Plugin "agent-braid" is blocked by your organization's policy and cannot be installed`: `enabledPlugins` with `false`.
+- `Cannot add marketplace "agent-braid": its source doesn't match its extraKnownMarketplaces entry`: `extraKnownMarketplaces` with another tag.
+- `This plugin is managed by your organization. Contact your admin to disable it.`: `enabledPlugins`.
 
+More about these settings:
 
-| If you already use | Effect on the pilot |
-|---|---|
-| `strictKnownMarketplaces` without this source | the installation fails with `Marketplace "agent-braid" is not in the allowed marketplace list` |
-| `blockedMarketplaces` with this source | blocked first, whatever the allow list says |
-| `allowManagedHooksOnly` | no effect on the main plugin, which has no hook. The companion with notices, if the build has it, would not run |
-| `managed-mcp.json` | servers of plugins do not load, so Agent Braid gives no answers |
-| `allowedMcpServers` | can stop the plugin's server if no entry matches it |
-
-- **Fixed version.** With `--ref <tag>` or the `ref` above, updates do not move to another tag. A tag can be moved by whoever controls the
-  repository; from Claude Code 2.1.324, `ref` can be a full commit instead. This fixes the plugin, not the installer: that one is fixed by the
+- **`blockedMarketplaces`** is applied first, whatever the allow list says (documented).
+- **`allowManagedHooksOnly`** has no effect on the main plugin: Claude Code lists 0 hooks in it ([earlier run](https://github.com/jayanez/agent-braid/actions/runs/51724832147)). The companion with notices, if the build has it, would not run its hooks,
+  unless your managed settings enable that plugin (documented).
+- **Fixed version.** With `--ref <tag>` or the `ref` above, updates do not move to another tag (documented). A tag can be moved by whoever controls the
+  repository; from Claude Code 2.1.324, `ref` can be a full commit instead: adding it with an allow list
+  that names the same commit worked ([earlier run](https://github.com/jayanez/agent-braid/actions/runs/51724832147)). This fixes the plugin, not the installer: that one is fixed by the
   `<commit>` in its address ([network](#network)).
-- **See what applies:** `/status` and `/plugin` inside Claude Code.
+- **See what applies:** `claude doctor` names a managed file that has a wrong value. `/status` and `/plugin` inside Claude Code show the rest (documented).
 - **Sources:** [plugins for organizations](https://code.claude.com/docs/en/plugins/org),
   [managed settings](https://code.claude.com/docs/en/managed-settings), [settings reference](https://code.claude.com/docs/en/settings-reference),
   [managed MCP](https://code.claude.com/docs/en/managed-mcp).
+
+### Not seen without a session
+
+- The installation that Claude Code does by itself when managed settings enable the plugin.
+- Whether a hook runs or not under `allowManagedHooksOnly`. The package that was tried has no hook.
+- `/status`, `/plugin` and the messages inside a session.
+- macOS, settings from the Claude admin console and settings delivered by device management (MDM).
 
 ## Verify a build
 
@@ -224,6 +254,6 @@ alpha.9; its lists of defects and of deletion steps are not the ones of this bui
 - A plan (`units`) never answers "independent". A plan whose tasks share no file is refused, with the reason.
 - Two security findings, pr-1049 and pr-1363, are open in laboratory code that is in the package. The plugin's server does not use that
   code.
-- Not observed for this kit: a real installation from the tag, a session of Claude Code, Linux, WSL, any managed setting, and how long the first
-  answer takes.
+- Not observed for this kit: a real installation from the tag, a session of Claude Code, the pilot build on Linux, WSL, managed settings inside a session
+  ([what was tried](#managed-settings)), and how long the first answer takes.
 - Report a vulnerability in private: [security policy](../../SECURITY.md).
