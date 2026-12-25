@@ -525,6 +525,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn(f"--name {module.CANDIDATE_ARTIFACT} ", self.TEXT)
         self.assertIn(f".github/workflows/{module.CANDIDATE_WORKFLOW}", self.TEXT)
         self.assertIn('--candidate-run "$RUN_ID"', self.TEXT)
+        line, = (line for line in self.TEXT.splitlines() if line.strip().startswith("[["))
+        self.assertTrue(line.endswith("]] || exit 1"))  # the bash 3.2 of macOS goes on after a [[ ]] that is false
 
     @unittest.skipIf(shutil.which("jq") is None, "jq is not installed")
     def test_the_last_step_accepts_only_checks_that_it_cannot_carry_out_as_not_run(self):

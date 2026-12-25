@@ -61,7 +61,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          # "exit 1" is needed: the bash 3.2 of macOS does not stop at a [[ ]] that is false.
+          [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           work="$RUNNER_TEMP/plugin"
           mkdir -p "$work/first"
           commit="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq 'select((.path | split("@")[0]) == ".github/workflows/plugin-build.yml" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .head_sha')"
