@@ -63,6 +63,23 @@
   <p class="now-line" id="summary" aria-live="polite"></p>
   <div class="kpis" id="kpis" role="group" data-i18n-label="kpi.label" aria-label="Key figures"></div>
 </section>
+<p class="sr" id="inbox-announce" role="status"></p>
+<section class="panel inbox" id="inbox" aria-labelledby="inbox-title" hidden>
+  <div class="ph">
+    <h2 id="inbox-title" data-i18n="inbox.title">Pending attention</h2>
+    <span class="count" id="inbox-count"></span>
+    <div class="ph-tools"><button type="button" class="ghost sm" id="inbox-notify" aria-pressed="false" hidden data-i18n="inbox.notify" data-i18n-title="inbox.notifyHint" title="System notification while this page is open. It says only that an agent waits, the row type and the count.">Notify me</button></div>
+  </div>
+  <p class="panel-note" id="inbox-note" role="status" hidden></p>
+  <p class="inbox-empty" id="inbox-empty" hidden></p>
+  <div class="inbox-body" tabindex="0" role="group" aria-labelledby="inbox-title">
+    <ol class="inbox-rows" id="inbox-rows" role="list"></ol>
+    <div class="inbox-limits">
+      <h3 data-i18n="inbox.limits">What this panel cannot see</h3>
+      <ul id="inbox-say"></ul>
+    </div>
+  </div>
+</section>
 <p class="notice" id="notice" hidden></p>
 <div class="toolbar" role="group" data-i18n-label="toolbar.label" aria-label="View and filters">
   <details class="menu" id="sources" hidden>
@@ -308,6 +325,11 @@
         <h3 data-i18n="help.dropped.title">Dropped attribute names</h3>
         <p class="hint" data-i18n="help.dropped.hint">Names only, never values. The viewer discards these host attributes before processing.</p>
         <ul id="dropped-list" class="plain steps"></ul>
+        </div>
+        <div class="card" id="inbox-help" hidden>
+        <h3 data-i18n="inbox.helpTitle">Pending attention: what it cannot see</h3>
+        <p class="hint" data-i18n="inbox.helpHint">A panel at the top of the page lists the agents that wait for a person. It notifies; you answer in the host session. An empty panel does not mean that no agent waits.</p>
+        <ul id="inbox-help-say" class="plain steps"></ul>
         </div>
         </div>
       </section>
