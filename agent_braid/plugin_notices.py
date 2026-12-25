@@ -237,6 +237,8 @@ _MEANING = {CONFLICT: 'checks at which a conflict existed',
 
 def _meaning(handler: str, code: str) -> str:
     """H1 writes one line at every turn end while a conflict lasts, so its counts are not numbers of conflicts."""
+    if code == 'guard-error:runtime-not-found':
+        return "the main plugin was not found; see 'If it stays silent' in the companion README"
     if code not in _MEANING:
         return 'failures; nothing was sent'
     return f"{'end-of-turn' if handler == 'H1' else 'integration'} {_MEANING[code]}"

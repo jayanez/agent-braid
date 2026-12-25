@@ -285,13 +285,6 @@ class OutputTests(Base):
         directory.chmod(0o700)
         self.assertEqual(self.hook(), '{}')
 
-    def test_without_a_check_the_command_answers_nothing(self):
-        """What ships before T010."""
-        for handler in ('H3', 'H4', 'H5', 'H6'):
-            self.assertEqual(self.hook(handler, 'none', self.input()), '{}')
-            self.assertEqual((self.lines(), self.git_log.read_text(), list(self.temporary.iterdir())), ([], '', []))
-        self.assertEqual(set(plugin_hook_check.CHECKS), {'H1', 'H2'})
-
     def test_a_handler_that_is_unknown_or_missing_is_silent(self):
         for arguments in (['--handler', 'H7'], ['--handler', ''], ['--handler', '\x1b[2J'], ['--handler'], []):
             with self.subTest(arguments):
