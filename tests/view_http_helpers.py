@@ -1,9 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Small HTTP client helpers shared by the activity-viewer tests (SPEC-061 T047)."""
 import http.client
+import signal
 from urllib.parse import urlsplit
 
 JSON = {"Content-Type": "application/json"}
+
+
+def not_ignored(case, *signals):
+    """Give each signal its default action during the test when the caller ignores it (`nohup`, a shell job)."""
+    for signum in signals:
+        if signal.getsignal(signum) == signal.SIG_IGN:
+            case.addCleanup(signal.signal, signum, signal.signal(signum, signal.SIG_DFL))
 
 
 def http_request(port, method, path, headers=None, body=None, host=None):

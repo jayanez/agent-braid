@@ -17,8 +17,9 @@ interleave work: every event carries `executionAuthorization: false`.
   another address. It makes no outbound connection and keeps no access log.
 - **Read-only.** No page, route or key runs, schedules, grants or writes anything. It
   never writes to a repository, a plugin registry, a run directory or host
-  configuration. The one file it writes is its own ingest token, in a private runtime
-  directory; it is kept when the viewer stops and reused at the next start. With `--telemetry local` it also adds
+  configuration. It writes two small files of its own, in a private runtime directory: the
+  ingest token, which is kept when the viewer stops and reused at the next start, and the
+  owner token of [`view open`](#view-open), which is removed when it stops. With `--telemetry local` it also adds
   counts to the local telemetry store (see [Usage telemetry](#usage-telemetry)).
 - **Observational hooks.** It answers Claude Code hooks with an empty body and never
   takes part in a host decision.
@@ -74,11 +75,20 @@ Starts the viewer and prints, once, the loopback address to open
 (`http://127.0.0.1:<port>/open?code=...`), the owner-only ingest token file and any
 watched roots. Open the printed address in a browser; the single-use code is
 exchanged for a read-only session cookie named `braid_view_<port>`, so two viewers on
-loopback keep separate sessions. Stop it with Ctrl-C or SIGTERM. The token
+loopback keep separate sessions. Stop it with Ctrl-C or SIGTERM, or close its terminal
+(SIGHUP; under `nohup` it goes on running). The token
 file is kept and reused at the next start while it is still a safe owner-only file, so
 hosts that read it once keep working after a restart; the start text says
 `Ingest token: reused ...` or `Ingest token: new ...` (only a new token needs a host
 restart).
+
+**After a kill, a crash or a power loss** the viewer cannot clean up. The next start notices it, removes what
+the ended viewer left and writes a new ingest token, because another process may have taken the old port and
+received the old token. The start text then says `Ingest token: new, because an earlier viewer ended without
+cleaning up`. The hooks printed by `view env` read the token at every call and need nothing. Another viewer
+that was already running in the same runtime directory keeps the old token and refuses the new one: restart it,
+as after `--rotate-token`. The runtime directory must be on a local disk that supports file locks; otherwise
+`serve` refuses to start and says so.
 
 | Option | Effect |
 |---|---|
@@ -157,9 +167,14 @@ Prints a new single-use link to the viewer that is already running, so you can o
 in another browser without a restart. Browsers that opened it earlier stay connected,
 and the history in memory is kept. The link is valid for 120 seconds and works once.
 The command reads the viewer's owner token from `<runtime dir>/view-owner-<port>`, a
-file the viewer creates with mode 0600 at start and removes when it stops. The token
+file the viewer creates with mode 0600 at start, holds locked while it runs and removes when it stops. The token
 is never printed. With more than one viewer running, pass its `--port`; `--runtime-dir`
 is as for `serve`. The page itself never creates links.
+
+A file without that lock belongs to a viewer that has ended: the command ignores it and sends nothing to its port.
+A viewer of an older version (0.1.0-alpha.9 and earlier) locks nothing, so this command does not find it even while it
+runs; restart that viewer with this version. Its file is left in place, because nothing proves that the viewer has ended,
+and it does no harm. To remove it, stop every viewer and delete the `view-owner-<port>` files.
 
 ### `view validate FILE`
 

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """SPEC-061 T016, T017: loopback server checks, route table, event stream, snapshot and replay."""
 import contextlib
+import errno
+import fcntl
 import hashlib
 import io
 import json
@@ -15,6 +17,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from agent_braid import view_ingest, view_loom, view_roots, view_serve, view_tail
 from agent_braid.view_serve import IngestRefusal, ServeError, ViewServer
@@ -286,6 +289,138 @@ class TokenFileTests(unittest.TestCase):
         with self.assertRaises(ServeError):
             self.make(shared)
         self.assertEqual(list(shared.iterdir()), [])
+
+
+class OwnerFileTests(unittest.TestCase):
+    """T090: which owner files a starting viewer removes, and that starts do not mix."""
+
+    setUp, make = TokenFileTests.setUp, TokenFileTests.make
+
+    def ended(self, port, content=None, mode=0o600):
+        """An owner file that nobody holds, as a killed viewer leaves it."""
+        self.runtime.mkdir(mode=0o700, exist_ok=True)
+        path = self.runtime / f"{view_serve.OWNER_TOKEN_PREFIX}{port}"
+        path.write_text("o" * 43 + view_serve.OWNER_FILE_MARK if content is None else content)
+        path.chmod(mode)
+        return path
+
+    def names(self):
+        return {path.name for path in self.runtime.iterdir()}
+
+    def test_only_a_file_that_is_proved_stale_is_removed(self):
+        outside = Path(self.tmp.name) / "outside"
+        outside.write_text("o" * 43 + view_serve.OWNER_FILE_MARK)
+        outside.chmod(0o600)
+        stale = self.ended(1)
+        kept = [self.ended(2, "o" * 43), self.ended(3, ""), self.ended(4, mode=0o644), self.ended("05"), self.ended("x"),
+                self.ended(65536)]
+        link = self.runtime / f"{view_serve.OWNER_TOKEN_PREFIX}6"
+        link.symlink_to(outside)
+        hard = self.runtime / f"{view_serve.OWNER_TOKEN_PREFIX}7"
+        os.link(self.ended(8), hard)
+        server = self.make()
+        self.assertFalse(stale.exists())
+        self.assertTrue(server.after_unclean_end)
+        for path in (*kept, link, hard, outside):
+            self.assertTrue(path.exists(), path)
+
+    def test_files_that_are_not_proved_stale_do_not_renew_the_token(self):
+        token = self.make().ingest_token
+        self.ended(2, "o" * 43)
+        server = self.make()
+        self.assertEqual((server.ingest_token, server.token_reused, server.after_unclean_end), (token, True, False))
+
+    def test_a_file_whose_lock_the_system_cannot_check_stays(self):
+        path = self.ended(1)
+        with mock.patch.object(view_serve.OwnerFile, "locked", return_value=None):
+            self.assertFalse(self.make().after_unclean_end)
+        self.assertTrue(path.exists())
+
+    def test_a_running_viewer_keeps_its_file_when_another_one_starts(self):
+        first = self.make()
+        content = first.owner_path.read_text()
+        second = self.make()
+        self.assertEqual(first.owner_path.read_text(), content)
+        self.assertFalse(second.after_unclean_end)
+        second.server_close()
+        self.assertEqual(first.owner_path.read_text(), content)
+
+    def test_a_viewer_that_stops_cleanly_during_a_start_does_not_look_killed(self):
+        first = self.make()
+        locked = view_serve.OwnerFile.locked
+
+        def stops(owner):
+            first.server_close()
+            return locked(owner)
+
+        with mock.patch.object(view_serve.OwnerFile, "locked", stops):
+            second = self.make()
+        self.assertEqual((second.after_unclean_end, second.ingest_token), (False, first.ingest_token))
+
+    def test_the_file_of_another_running_viewer_with_the_same_port_is_not_taken(self):
+        first = self.make()
+        directory = os.open(self.runtime, os.O_RDONLY)
+        self.addCleanup(os.close, directory)
+        with self.assertRaises(ServeError) as caught:
+            view_serve._ended_viewers(directory, first.port)
+        self.assertEqual(caught.exception.reason, "owner-token")
+        self.assertTrue(first.owner_path.exists())
+
+    def test_a_start_that_stops_half_way_leaves_the_reason_to_renew_the_token(self):
+        token = self.make().ingest_token
+        stale = self.ended(1)
+        for failing in ("_ingest_token_file", "_remove_same_file"):
+            with self.subTest(failing=failing), mock.patch.object(view_serve, failing, side_effect=KeyboardInterrupt), \
+                    self.assertRaises(KeyboardInterrupt):
+                self.make()
+            self.assertTrue(stale.exists())
+        self.assertNotEqual(self.make().ingest_token, token)
+
+    def test_a_start_waits_for_another_one_and_then_says_so(self):
+        self.runtime.mkdir(mode=0o700)
+        directory = os.open(self.runtime, os.O_RDONLY)
+        self.addCleanup(os.close, directory)
+        fcntl.flock(directory, fcntl.LOCK_EX)
+        with mock.patch.object(view_serve, "START_WAIT_SECONDS", 0.1), self.assertRaises(ServeError) as caught:
+            self.make()
+        self.assertIn("another viewer is starting", str(caught.exception))
+        self.assertEqual(self.names(), set())
+        releasing = threading.Timer(0.3, fcntl.flock, (directory, fcntl.LOCK_UN))
+        releasing.start()
+        self.make()
+        self.assertTrue(releasing.finished.is_set())
+        releasing.join()
+
+    def test_a_directory_that_cannot_be_locked_is_refused(self):
+        with mock.patch.object(view_serve.fcntl, "flock", side_effect=OSError(errno.EBADF, "bad descriptor")), \
+                self.assertRaises(ServeError) as caught:
+            self.make()
+        self.assertEqual(caught.exception.reason, "runtime-dir")
+        self.assertEqual(self.names(), set())
+
+    def test_the_lock_is_held_before_the_token_is_written_and_until_the_port_is_free(self):
+        order = []
+        real_flock, real_write, real_close = fcntl.flock, os.write, os.close
+        with mock.patch.object(view_serve.fcntl, "flock", side_effect=lambda fd, how: (order.append(("lock", fd)), real_flock(fd, how))[1]), \
+                mock.patch.object(view_serve.os, "write", side_effect=lambda fd, data: (order.append(("write", fd)), real_write(fd, data))[1]):
+            server = self.make()
+        lock = server._owner_lock
+        self.assertLess(order.index(("lock", lock)), len(order) - 1 - order[::-1].index(("write", lock)))
+        self.assertFalse(os.get_inheritable(lock))
+        listening = []
+
+        def close(descriptor):
+            if descriptor == lock:
+                listening.append((server.socket.fileno() != -1, server.owner_path))
+            real_close(descriptor)
+
+        with mock.patch.object(view_serve.os, "close", side_effect=close):
+            server.server_close()
+        self.assertEqual(listening, [(True, None)])
+        self.assertEqual(server.socket.fileno(), -1)
+
+    def test_no_other_process_can_share_the_port(self):
+        self.assertFalse(ViewServer.allow_reuse_port)
 
 
 class CredentialTests(ServerCase):
@@ -1334,7 +1469,7 @@ class OpenOnDemandTests(ServerCase):
     """T067 / SC-028: a running viewer issues a new single-use open link to its owner, with no restart."""
 
     def owner(self):
-        return self.server.owner_path.read_text()
+        return self.server.owner_path.read_text().removesuffix(view_serve.OWNER_FILE_MARK)
 
     def issue(self, token=None):
         headers = {"Authorization": f"Bearer {token or self.owner()}", "Content-Length": "0"}
@@ -1346,6 +1481,7 @@ class OpenOnDemandTests(ServerCase):
         self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertNotEqual(self.owner(), self.token)
         self.assertNotIn(self.owner(), self.server.open_url)
+        self.assertRegex(self.owner(), r"\A[A-Za-z0-9_-]{43}\Z")
         self.stop()
         self.assertFalse(path.exists())
 
