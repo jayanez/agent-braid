@@ -303,7 +303,7 @@ def tree_digest(root):
 def wheel_digest(wheel):
     """One SHA-256 for what a wheel holds. The file itself also has the modes of the checkout, which follow its umask."""
     with zipfile.ZipFile(wheel) as archive:
-        rows = sorted([item.filename, hashlib.sha256(archive.read(item)).hexdigest(), bool(item.external_attr >> 16 & 0o100)]
+        rows = sorted([item.filename, hashlib.sha256(archive.read(item)).hexdigest(), bool(item.external_attr >> 16 & 0o111)]
                       for item in archive.infolist())
     return hashlib.sha256(json.dumps(rows).encode()).hexdigest()
 
