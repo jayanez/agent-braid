@@ -159,7 +159,8 @@ def append(home: Path, handler: str, mode: str, code: str, *, notified: bool = F
     descriptor = os.open(directory / LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
                          | os.O_CLOEXEC, 0o600)
     try:
-        os.write(descriptor, line.encode() + b'\n')
+        if os.write(descriptor, line.encode() + b'\n') != len(line) + 1:
+            raise OSError('The record line was cut')  # a full disk can take a part of it, and a notice needs its line
     finally:
         os.close(descriptor)
 

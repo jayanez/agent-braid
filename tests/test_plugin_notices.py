@@ -110,6 +110,11 @@ class SettingsTests(Notices):
 
 
 class RecordTests(Notices):
+    def test_a_line_that_is_cut_is_a_failure(self):
+        write = os.write
+        with mock.patch.object(os, 'write', lambda descriptor, data: write(descriptor, data[:60])), self.assertRaises(OSError):
+            self.append()
+
     def test_the_line_has_ten_closed_fields(self):
         self.append()
         self.append(notices.CONFLICT_AND_SHARED, 'H2', 'audit')
