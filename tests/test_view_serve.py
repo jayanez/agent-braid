@@ -148,6 +148,11 @@ class BindTests(unittest.TestCase):
             self.skipTest("IPv6 loopback unavailable")
         self.assertEqual(ipv6.server_address[0], "::1")
         self.assertIn(f"[::1]:{ipv6.port}", ipv6.open_url)
+        # Whoever reads an owner file connects to 127.0.0.1, where another process can listen on this port.
+        self.assertIsNone(ipv6.owner_path)
+        self.assertEqual(list(ipv6.token_path.parent.glob("view-owner-*")), [])
+        self.assertTrue(server.owner_path.exists())
+        self.assertFalse(ipv6.owner_token_valid(""))
 
     def test_limits_are_the_contract_values(self):
         self.assertEqual(view_serve.MAX_CONNECTIONS, 32)
@@ -375,6 +380,19 @@ class OwnerFileTests(unittest.TestCase):
                 self.make()
             self.assertTrue(stale.exists())
         self.assertNotEqual(self.make().ingest_token, token)
+
+    def test_a_stop_signal_while_the_owner_file_changes_hands_leaves_no_file_and_no_socket(self):
+        real, servers = view_serve.ViewServer._hold_owner_file, []
+
+        def hold(server, *facts):
+            real(server, *facts)
+            servers.append(server)
+            raise KeyboardInterrupt
+
+        with mock.patch.object(view_serve.ViewServer, "_hold_owner_file", hold), self.assertRaises(KeyboardInterrupt):
+            self.make()
+        self.assertEqual(servers[0].socket.fileno(), -1)
+        self.assertEqual(self.names(), {view_serve.INGEST_TOKEN_NAME})
 
     def test_a_start_waits_for_another_one_and_then_says_so(self):
         self.runtime.mkdir(mode=0o700)

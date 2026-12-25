@@ -67,11 +67,15 @@ def hang(workspace):
     ready(workspace)
     time.sleep(30)
 
+def late(workspace):
+    os.kill(os.getpid(), signal.SIGTERM)  # the signal comes when the result is there
+    return notices.CONFLICT, TEXT.format(tip='0' * 12)
+
 def broken(workspace):
     raise RuntimeError(str(workspace.fields))
 
 TEXT = os.environ.pop('TEST_TEXT')
-checks = {'merge': merge, 'slow_git': slow_git, 'hang': hang, 'broken': broken, 'none': None,
+checks = {'merge': merge, 'slow_git': slow_git, 'hang': hang, 'late': late, 'broken': broken, 'none': None,
           'long': lambda _: (notices.CONFLICT, 'a' * 601), 'quote': lambda _: (notices.CONFLICT, 'a "b"')}
 if checks[stand_in]:
     hook.CHECKS.update(H1=checks[stand_in], H2=checks[stand_in])
@@ -197,6 +201,10 @@ class Base(unittest.TestCase):
 
 
 class OutputTests(Base):
+    def test_a_result_that_comes_with_the_stop_signal_is_a_timeout(self):
+        self.assertEqual(self.hook(stand_in='late'), '{}')
+        self.assertEqual(self.lines(), ['H2 warn no-opinion none guard-error:timeout'])
+
     def test_only_h2_in_warn_prints_the_notice(self):
         tip = subprocess.run(['git', '-C', self.repo, 'rev-parse', 'side'], capture_output=True, text=True).stdout[:12]
         notice = ('{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"'
@@ -285,13 +293,6 @@ class OutputTests(Base):
         directory.chmod(0o700)
         self.assertEqual(self.hook(), '{}')
 
-    def test_without_a_check_the_command_answers_nothing(self):
-        """What ships before T010."""
-        for handler in ('H3', 'H4', 'H5', 'H6'):
-            self.assertEqual(self.hook(handler, 'none', self.input()), '{}')
-            self.assertEqual((self.lines(), self.git_log.read_text(), list(self.temporary.iterdir())), ([], '', []))
-        self.assertEqual(set(plugin_hook_check.CHECKS), {'H1', 'H2'})
-
     def test_a_handler_that_is_unknown_or_missing_is_silent(self):
         for arguments in (['--handler', 'H7'], ['--handler', ''], ['--handler', '\x1b[2J'], ['--handler'], []):
             with self.subTest(arguments):
@@ -378,7 +379,10 @@ class WorkspaceTests(Base):
         git('-C', other, 'switch', '-q', 'side')
         for name in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_INDEX_FILE', 'GIT_WORK_TREE'):
             with self.subTest(name):
-                self.assertIn('additionalContext', self.hook(**{name: other / '.git'}))
+                # The command of the model would obey it, so H2 has nothing to say about the registered root.
+                self.assertEqual((self.hook(**{name: other / '.git'}), self.git_log.read_text(), self.lines()), ('{}', '', []))
+                self.hook('H1', **{name: other / '.git'})
+                self.assertEqual(self.lines(), ['H1 warn no-opinion would-warn textual-conflict'])
                 log = self.git_log.read_text()
                 self.assertTrue(log)
                 self.assertNotIn(str(other), log)

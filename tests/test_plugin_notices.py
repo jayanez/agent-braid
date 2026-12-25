@@ -110,6 +110,11 @@ class SettingsTests(Notices):
 
 
 class RecordTests(Notices):
+    def test_a_line_that_is_cut_is_a_failure(self):
+        write = os.write
+        with mock.patch.object(os, 'write', lambda descriptor, data: write(descriptor, data[:60])), self.assertRaises(OSError):
+            self.append()
+
     def test_the_line_has_ten_closed_fields(self):
         self.append()
         self.append(notices.CONFLICT_AND_SHARED, 'H2', 'audit')
@@ -268,6 +273,16 @@ class StatusTests(Notices):
         with open(self.directory / notices.LOG, 'a') as stream:
             stream.write('something else\n')
         self.assertEqual(self.command()['unrecognizedLines'], 1)
+
+    def test_a_main_plugin_that_was_not_found_says_where_its_causes_are(self):
+        self.append('guard-error:runtime-not-found')
+        self.append('guard-error:timeout')
+        self.assertEqual({row['code']: row['meaning'] for row in self.command()['counts']}, {
+            'guard-error:runtime-not-found': "the main plugin was not found; see 'If it stays silent' in the companion README",
+            'guard-error:timeout': 'failures; nothing was sent'})
+        self.assertEqual(notices._meaning('H3', 'guard-error:timeout'), 'failures; the inbox may have missed an event')
+        readme = Path(notices.__file__).parents[1] / 'integrations/agent-braid-notify/README.md'
+        self.assertIn('\n### If it stays silent\n', readme.read_text())
 
     def test_a_record_that_cannot_be_read_does_not_hide_the_mode(self):
         self.append()

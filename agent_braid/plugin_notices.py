@@ -159,7 +159,8 @@ def append(home: Path, handler: str, mode: str, code: str, *, notified: bool = F
     descriptor = os.open(directory / LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
                          | os.O_CLOEXEC, 0o600)
     try:
-        os.write(descriptor, line.encode() + b'\n')
+        if os.write(descriptor, line.encode() + b'\n') != len(line) + 1:
+            raise OSError('The record line was cut')  # a full disk can take a part of it, and a notice needs its line
     finally:
         os.close(descriptor)
 
@@ -237,8 +238,12 @@ _MEANING = {CONFLICT: 'checks at which a conflict existed',
 
 def _meaning(handler: str, code: str) -> str:
     """H1 writes one line at every turn end while a conflict lasts, so its counts are not numbers of conflicts."""
+    if code == 'guard-error:runtime-not-found':
+        return "the main plugin was not found; see 'If it stays silent' in the companion README"
     if code not in _MEANING:
-        return 'failures; nothing was sent'
+        if handler in ('H1', 'H2'):
+            return 'failures; nothing was sent'
+        return 'failures; the inbox may have missed an event'  # a request can leave before its answer fails
     return f"{'end-of-turn' if handler == 'H1' else 'integration'} {_MEANING[code]}"
 
 

@@ -21,6 +21,9 @@ import unittest
 from unittest import mock
 
 from agent_braid import plugin_notices as notices, plugin_registry as registry
+from agent_braid.view_cli import RUNTIME_DIR_NAME
+from tests.test_plugin_register import git
+from tests.test_view_forward import ForwardCase, Listener
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPANION = ROOT / 'integrations/agent-braid-notify'
@@ -121,10 +124,8 @@ class TreeTests(unittest.TestCase):
 
 class WrapperCase(unittest.TestCase):
     def setUp(self):
-        # A stand-in that is being stopped can still write its line in the log of programs.
-        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(temporary.cleanup)
-        self.base = Path(temporary.name).resolve()
+        self.base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(self.forget)
         self.user = self.base / 'user'
         self.home = self.user / 'state'
         self.home.mkdir(parents=True, mode=0o700)
@@ -138,6 +139,13 @@ class WrapperCase(unittest.TestCase):
         for name in ('ls', 'id', 'date', 'mkdir'):
             self.program(name, f'exec {shutil.which(name)} "$@"')
         self.quick()
+
+    def forget(self):
+        """Remove the directory, again if a stand-in that is being stopped writes its line in the log of programs meanwhile."""
+        until = time.monotonic() + 10
+        while self.base.exists():
+            shutil.rmtree(self.base, ignore_errors=time.monotonic() < until)
+            time.sleep(0.05)
 
     def program(self, name, body):
         path = self.bin / name
@@ -356,6 +364,10 @@ class FailureTests(WrapperCase):
 
     def test_a_child_that_settles_after_term_adds_no_second_line(self):
         self.slow("trap 'echo \"{}\"; exit 0' TERM; sleep 30 & wait", None)
+
+    def test_a_notice_that_comes_after_term_is_not_sent(self):
+        (self.base / 'notice').write_text(notice() + '\n')
+        self.slow(f"trap 'cat {self.base / 'notice'}; exit 0' TERM; sleep 30 & wait", None, handlers=('H2',))
 
     def test_a_child_that_prints_a_line_like_ours_is_still_stopped(self):
         """Such a line is output of the child like any other, whatever number stands in it."""
@@ -710,8 +722,8 @@ class RealRuntimeTests(WrapperCase):
     def test_nothing_to_say(self):
         for shell, handler in self.each():
             self.assertEqual(self.wrapper(handler, shell), b'')
-            # The input of this module is a PreToolUse one, so it is malformed for H1.
-            self.assertEqual(self.codes(), [('H1', 'malformed-input')] if handler == 'H1' else [])
+            # The input of this module is a PreToolUse one, and it names no registered repository.
+            self.assertEqual(self.codes(), [] if handler in ('H2', 'H4') else [(handler, 'malformed-input')])
 
     def test_a_damaged_registry_has_one_line(self):
         (self.home / 'registry.json').write_text('{')
@@ -719,6 +731,71 @@ class RealRuntimeTests(WrapperCase):
         for shell, _ in self.each(('H2',)):
             self.assertEqual(self.wrapper('H2', shell), b'')
             self.assertEqual(self.codes(), [('H2', 'registry-unreadable')])
+
+
+class InboxTests(WrapperCase, ForwardCase):
+    """SC-015: H3 to H6 with the real `hook-check`, in a registered workspace, and the three states of the viewer."""
+
+    FIELDS = {'H3': {'hook_event_name': 'Stop'},
+              'H4': {'hook_event_name': 'PreToolUse', 'tool_name': 'AskUserQuestion', 'tool_use_id': 'c',
+                     'tool_input': {'questions': [{'question': 'zq-sentinel'}]}},
+              'H5': {'hook_event_name': 'PermissionRequest', 'tool_name': 'Bash', 'tool_input': {'command': 'zq-sentinel'}},
+              'H6': {'hook_event_name': 'Notification', 'notification_type': 'idle_prompt', 'message': 'zq-sentinel'}}
+
+    def setUp(self):
+        WrapperCase.setUp(self)
+        (self.base / 'xdg').mkdir(mode=0o700)
+        self.runtime = self.base / 'xdg' / RUNTIME_DIR_NAME
+        (self.bin / 'git').symlink_to(shutil.which('git'))
+        self.repo = self.user / 'repo'
+        git('init', '-q', '-b', 'main', self.repo)
+        preview = registry.plan_setup(self.home, [self.repo])
+        registry.apply(self.home, preview, preview['previewDigest'])
+        # The time limit is the one of the product: 1.5 s of `hook-check`, inside the 3 s of the watchdog.
+        self.program('sleep', 'exec /bin/sleep "$@"')
+        self.body(f'export PYTHONPATH="{ROOT}"; exec "{sys.executable}" -B -m agent_braid "$@"')
+
+    def run_all(self, shell):
+        """The seconds from the start of the four handlers, which run together, until the last one has ended."""
+        begin = time.monotonic()
+        running = [(self.start(handler, shell, XDG_RUNTIME_DIR=str(self.base / 'xdg')), fields)
+                   for handler, fields in self.FIELDS.items()]
+        for process, fields in running:
+            value = json.dumps({'session_id': 's', 'cwd': str(self.repo), **fields}).encode()
+            for step in (lambda: process.stdin.write(value), process.stdin.close):
+                with suppress(BrokenPipeError):  # a wrapper that has nothing to do does not read
+                    step()
+        for process, _ in running:
+            self.assertEqual((process.stdout.read(), process.stderr.read(), process.wait(20)), (b'', b'', 0))
+            process.stdout.close()
+            process.stderr.close()
+        return time.monotonic() - begin
+
+    def test_no_viewer_a_viewer_and_a_stalled_one(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                cost = self.run_all(shell)
+                self.assertEqual(self.codes(), [])
+                listener = Listener(self, b'HTTP/1.0 204 No Content\r\n\r\n')
+                self.credentials(listener.port)
+                self.run_all(shell)
+                self.assertEqual(self.codes(), [])
+                bodies = [json.loads(request.partition(b'\r\n\r\n')[2]) for request in listener.requests]
+                self.assertEqual(sorted(body['handler'] for body in bodies), sorted(self.FIELDS))
+                self.assertEqual({body['branch'] for body in bodies}, {'main'})
+                self.assertNotIn(b'zq-sentinel', b''.join(listener.requests))
+                shutil.rmtree(self.runtime)
+                self.credentials(Listener(self).port)
+                self.assertLess(self.run_all(shell), max(5, 4 + 4 * cost))  # as in `slow`
+                self.assertEqual(sorted(self.codes()), [(handler, 'timeout') for handler in self.FIELDS])
+                shutil.rmtree(self.runtime)
+
+    def test_the_switch_is_the_one_that_the_command_writes(self):
+        listener = Listener(self, b'HTTP/1.0 204 No Content\r\n\r\n')
+        self.credentials(listener.port)
+        notices.store(self.home, notices.INBOX, 'off')
+        self.run_all(SHELLS[0])
+        self.assertEqual((self.runs(), self.codes(), listener.requests), ([], [], []))
 
 
 if __name__ == '__main__':

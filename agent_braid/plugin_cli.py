@@ -15,6 +15,7 @@ from . import plugin_notices
 from . import plugin_registry as registry
 
 _PLUGIN = 'agent-braid@agent-braid'
+_COMPANION = 'agent-braid-notify@agent-braid'
 _FALLBACK = 'https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md'
 # The setup skill and NATIVE_PLUGINS.md have these two sentences too; a test keeps the three equal.
 _RECONNECT_MEANING = ('The session is older than the registry: either the registry could not be used when the session connected '
@@ -143,10 +144,13 @@ def _delete_data(args, home) -> tuple[dict, int]:
         status = 'incomplete' if remaining else 'deleted'
     else:
         status = 'cancelled'
+    remove = {name: _host_commands(name).get('remove', _OPENCODE_REMOVE) for name in host_registry.hosts_with('plugin-assets')}
+    if any(entry['name'] == 'notices' for entry in areas) or any(Path(entry['path']).parent.name == 'notify' for entry in plan['kept']):
+        # The companion is a plugin of its own: it would go on, and write its record again. Not `&&`: it can be gone already.
+        remove['claude-code'] = f"claude plugin uninstall {_COMPANION} --scope user; {remove['claude-code']}"
     output = {'schema': 'agent-braid-plugin-delete-data/v0.1', 'status': status, 'registryHome': str(home), 'areas': areas,
               'kept': plan['kept'], 'blockers': blockers, 'remaining': remaining,
-              'removePlugin': {name: _host_commands(name).get('remove', _OPENCODE_REMOVE)
-                               for name in host_registry.hosts_with('plugin-assets')}}
+              'removePlugin': remove}
     return output, 2 if blockers and not args.dry_run else int(status in {'cancelled', 'incomplete'})
 
 

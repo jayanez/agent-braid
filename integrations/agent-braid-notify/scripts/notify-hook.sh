@@ -69,11 +69,13 @@ record() {
         [ -f "$log" ] && [ "$size" -le 262144 ] || return
     fi
     now=$(date -u '+%Y%m%dT%H%M%SZ %Y-%m-%dT%H:%M:%SZ') || return
-    printf '%s\n' "agent-braid-notify-record/v0.1 false ${now%% *}-$$ ${now#* } unobserved $handler $mode no-opinion none guard-error:$1" >>"$log"
+    # In a shell of its own: after a write that fails, the macOS `sh` keeps the line and prints it where output goes next.
+    (printf '%s\n' "agent-braid-notify-record/v0.1 false ${now%% *}-$$ ${now#* } unobserved $handler $mode no-opinion none guard-error:$1") >>"$log"
 }
 
 # Our own lines go through the pipe of the child's output. Each begins with `mark`, which has the number of this process,
 # and has its only line end at its end: a shell can write at each line end, and a write of its own can be cut in two.
+# Each comes twice: to the macOS `sh` a line ends at a zero byte, so one that the child left there hides the first.
 
 # watch PID: TERM after 3 s, with a line of our own before it, and KILL after 4 s. TERM ends it with its sleep.
 watch() {
@@ -81,7 +83,7 @@ watch() {
     trap 'kill "$!"; exit' TERM
     sleep 3 &
     wait "$!"
-    printf '%s timeout\n' "$mark" >&4
+    printf '%s timeout\n' "$mark" "$mark" >&4
     kill -TERM "$1"
     sleep 1 &
     wait "$!"
@@ -98,7 +100,7 @@ run() {
     wait "$child"
     status=$?
     kill "$watchdog"  # and no `wait` for it: a shell that is about to wait for its sleep can handle TERM only after it
-    printf '%s end %s\n' "$mark" "$status"
+    printf '%s end %s\n' "$mark" "$status" "$mark" "$status"
 }
 
 # judge: read what `run` writes, up to its last line and not to the end: a process that the child left can hold the pipe.

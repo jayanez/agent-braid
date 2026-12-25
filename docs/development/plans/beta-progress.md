@@ -5,7 +5,7 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-25, with the pull request of T6.
+**Last update:** 2026-12-25, with the pull request of the pilot kit.
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -17,6 +17,11 @@ profile from the keychain and put it in the environment of the host process, whi
 places that still exist found no copy. The deleted probe files could not be searched. The route is not used again, and the other
 work went on. Renewing that sign-in is your choice; the tech lead agent sees no need for it. Details: entry A1 of the
 [record](../../../specs/094-companion-notices/evidence/delegated-decisions-20261224.md#entries-of-the-tech-lead-agent).
+
+**Told on 2026-12-25: the keychain and the first trial of T7.** Claude Code asks for the macOS keychain also in a new home directory and
+for commands that need no session. The first trial of the qualification script ran such commands without a shield, so they may have
+asked your keychain; what they got, if anything, is not known. The script now runs them without the keychain and refuses to run where
+that cannot be done. Checks that start a session have no such shield yet, and none is started until they do.
 
 **To know (no answer needed).** Two defects were reproduced on the published alpha.9: it can call conflicting work independent, and
 it can read another repository if the host starts with `GIT_DIR` set. Your withdrawal rule is read as covering alpha.9. Its
@@ -41,9 +46,9 @@ it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-al
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
-| Subagents | 99 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
-| Pull requests of the plan merged | 12 (#2046 to #2053, #2073 to #2076) | none |
-| Pilot conditions met | 2 (T1 and T2) | 14 that hold the pilot |
+| Subagents | 109 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
+| Pull requests of the plan merged | 14 (#2046 to #2053, #2073 to #2076, #2079, #2080) | none |
+| Pilot conditions met | 3 (T1, T2 and T6) | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
 
@@ -55,7 +60,7 @@ condition closer, the scope is reduced.
 | Task | State | Next step |
 |---|---|---|
 | Base: records, milestones, data note | done (#2048); milestones 41 and 42 created | none |
-| Base: alpha.9 marked as withdrawn | done | put the notice in the release notes file of the repository too |
+| Base: alpha.9 marked as withdrawn | done, on its release page and in the release notes of the repository | none |
 | Base: credentials, checked without showing them | partly done | GitHub and Codex report a login. The Claude Code command line did not report one in the shell that was used, and OpenCode was not checked. Repeat in the test profiles before the first host session |
 | Base: work sessions | started | the tracks T1 to T5 and the shared contracts are written in branches of their own |
 | Base: System One prototypes | done | one local commit on the branch `preserve/native-system-one-20261224` of their own repository, not pushed |
@@ -68,17 +73,17 @@ condition closer, the scope is reduced.
 | T3, server: parallel calls and start | done (#2073). Eight parallel calls all answer only while the queue empties within 30 s | the checks on real hosts, listed under T7 |
 | T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
 | T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
-| T6, service layer and tool texts | in this pull request, reviewed twice | its own pull request for the time of large Git analyses (one process per changed file: about 10 s with 100 files for each branch) and for a full inventory, which runs one call at a time; then how a real host shows a refused frame and a result that is a reference, with T7 |
-| T7, qualification script | written and reviewed once; corrections in progress | its pull request. It must check on the built plugin and on real hosts: the time limit of a tool call, eight parallel calls with analyses longer than 10 s, and the deletion of the whole version directory after the tools are listed, on macOS and Linux |
-| T8, notices, pieces 1 to 3 | the frame of `hook-check` and the mode files are written and reviewed once; no notice can be sent yet | corrections, then the companion package and the two checks |
+| T6, service layer and tool texts | done (#2079), reviewed twice | a pull request of its own for the time of large Git analyses (one process per changed file: about 10 s with 100 files for each branch) and for a full inventory, which runs one call at a time; then how a real host shows a refused frame and a result that is a reference, with T7 |
+| T7, qualification script | done (#2080), reviewed twice and the workflow once more. Trial on macOS arm64 with a work build: 26 pass, 0 fail, 4 not run | the first run of its workflow on GitHub, on both platforms; a shield for the four checks that start a session; a recovery that needs the grant of an operator is not covered; five minor points of the last check: accept only runs of the `develop` branch, start only from `develop`, one new result for each workspace, a probe that hangs, and tests for five conditions |
+| T8, notices, pieces 1 to 3 | in this pull request: the companion plugin, its two checks and a suite of injected faults over the whole path, reviewed twice. No host session has run it, and no release has it | the seeded measurement; without n of n in its first arm, the pilot ships the inbox events only |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
 | T10, setup in one step, guides, deletion | setup in one step, deletion and platform message done (#2075) | the run on a built package and on Linux, with the pilot gate |
-| T11, inbox | panel done (#2076) | the sender, SPEC-061 T090 |
-| Pilot kit 1: one-page guide | draft, reviewed twice | its pull request, after T6 |
-| Pilot kit 2: administrator guide | draft, reviewed twice | managed settings tried in a disposable runner |
+| T11, inbox | panel done (#2076); in this pull request, the sender | an inbox event from a real session |
+| Pilot kit 1: one-page guide | in this pull request, reviewed three times | the values and the rendering of the published build |
+| Pilot kit 2: administrator guide | in this pull request, reviewed three times | managed settings tried in a disposable runner |
 | Pilot kit 3: data and licence note | written for alpha.9 | update it for the pilot build, with the deletion command; the gate needs it |
-| Pilot kit 4: protocol with stop criteria | draft, reviewed twice | its pull request |
-| Pilot kit 5: invitation, draft | draft, reviewed twice | only the owner sends it |
+| Pilot kit 4: protocol with stop criteria | in this pull request, reviewed three times | the values of the published build |
+| Pilot kit 5: invitation, draft | in this pull request, reviewed three times | only the owner sends it |
 | Decision 2, SPEC-065 withdrawal | **not in effect** | a dated record, just before the pr-1049 and pr-1363 fixes |
 
 ## Pilot conditions
@@ -91,7 +96,7 @@ Conditions 1 to 14 hold the pilot.
 | 1 | T1 complete | met (#2074): 96 cases, 0 false "safe" answers, also on the packaged plugin; the analyzer before it gives 67 |
 | 2 | T2 complete | met (#2052) |
 | 3 | T3 complete | not met |
-| 4 | T6 complete | not met |
+| 4 | T6 complete | met (#2079) |
 | 5 | T4 and T5: the parts for Claude Code, the build and CI | not met |
 | 6 | T10: setup in one step with worktrees, one-page guide, data note with the deletion command, message on unsupported platforms | not met |
 | 7 | T8, pieces 1 to 3 | not met |
@@ -134,6 +139,8 @@ One line for each reversible decision: what, why, how to undo it.
 | 2026-12-25 | Units are sent to the `aim` kind only if two of them can be compared; REQ-001 of SPEC-079 has a dated narrowing | The redirect gave no more information when every pair is unknown | Remove the `decidable` lines of `_units_disjoint` in `tooling_mcp.py` |
 | 2026-12-25 | Evidence of `status` and `verify` can be given up, except the newest of each run | Repeated status calls could fill the store | Empty `_RUN_INSPECTION` in `tooling_mcp.py` |
 | 2026-12-25 | A pull request is merged only when the checks of the previous merge on `develop` have ended | Two merges in a row made the first run fail with unreachable objects; the second run, with both changes, is green | None needed |
+| 2026-12-25 | The pilot candidate is one artifact, made by `plugin-build.yml` on Linux and checked on both platforms by run number and digest | Two builds with different interpreters have different digests, and only the published bytes may be qualified | Build on each platform, and publish two digests |
+| 2026-12-25 | A check of the gate that was not run never counts as a pass; exit 0 needs every check | A partial run could be read as a pass | None needed |
 
 Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent
 refutation before it is applied.

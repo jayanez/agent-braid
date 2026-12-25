@@ -5,8 +5,8 @@ operators who run several agents on one repository and want to hear about a text
 It is not part of the `agent-braid` plugin, which never installs it and works without it.
 
 **What this version does.** The hooks run, find the main plugin and call its `hook-check` command. The check for
-`git merge` and `git rebase` and the end-of-turn report exist and were tested on synthetic repositories only, never in a
-session. The events for the inbox do not exist yet: their hooks run and do nothing.
+`git merge` and `git rebase`, the end-of-turn report and the events for the inbox exist and were tested on synthetic
+repositories and a local viewer only, never in a session.
 
 ## Install
 
@@ -26,7 +26,9 @@ with exit code 3, and this plugin does not count as installed: it would run and 
 The model receives one experimental notice, sent together with the result of `git merge <branch>` or
 `git rebase <branch>`; the end-of-turn report is recorded and not sent.
 
-- The notice can only follow these two forms, with one local branch and no option. A merge through `gh` is not seen.
+- The notice can only follow these two forms, with one local branch and only the options of a closed list: `--no-ff`, `-m` with one
+  quoted text and others that change neither what is merged nor into what. The list is in Piece 3 of SPEC-094. With a
+  variable such as `GIT_DIR` in the environment of the session, no notice is sent. A merge through `gh` is not seen.
   Writes through `Bash` are not seen.
 - Hooks fail open, and you or managed settings can disable them. So silence is never evidence that there is no conflict.
 - The status command prints this sentence: "Pairs that changed the same files and merged cleanly were seen in {n} check(s).
@@ -43,8 +45,8 @@ The plugin never allows, denies, changes or stops a tool call. Whether the notic
 - When the marketplace was added from a local directory. The installer does not add the plugin in that case.
 - Right after an update, while two versions of the main plugin are in the cache of the host.
 - When the group or others can write to the main plugin in the cache of the host. The host creates that cache with your
-  `umask`, and `002`, which is common on Linux, leaves it writable by the group. The installer with `--with-notices`
-  therefore runs the commands of Claude Code without write permission for the group and others. **An update that Claude
+  `umask`, and `002`, which is common on Linux, leaves it writable by the group. The installer therefore runs
+  the commands of Claude Code without write permission for the group and others. **An update that Claude
   Code makes itself uses your own `umask`, so with `002` it can silence this plugin again.** See
   [If it stays silent](#if-it-stays-silent).
 - When `AGENT_BRAID_HOME` or `XDG_DATA_HOME` makes the data directory a relative path. It would be inside the repository
@@ -55,8 +57,8 @@ The plugin never allows, denies, changes or stops a tool call. Whether the notic
 
 `plugin notices --status` counts the failures. The code `guard-error:runtime-not-found` says that this plugin did not find
 the main one. The causes are in the list above: the main plugin is missing, two versions of it are in the cache, or the
-group or others can write to it, which is the usual cause after an update with `umask 002`. Run the installer again with
-`--with-notices`: it names the cause, and for the last one it prints the command that corrects it, of this form:
+group or others can write to it, which is the usual cause after an update with `umask 002`. Run the installer again: it
+names the cause, and for the last one it prints the command that corrects it, of this form:
 
 ```sh
 chmod -R go-w '<configuration directory of Claude Code>/plugins/cache/agent-braid/agent-braid'
