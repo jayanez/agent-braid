@@ -7,7 +7,7 @@
 > - It can answer `independent-candidate` for work that conflicts. Do not use that answer as permission to merge or to run work in parallel.
 > - If the host starts with `GIT_DIR` set, a Git analysis can read a repository that is not registered.
 >
-> Alpha.8 and alpha.7 show both defects too, so going back does not help. Both are corrected in the source on `develop`, and no
+> Alpha.8 has the same analyzer and Git adapter files, and alpha.7 shows both defects, so going back does not help. Both are corrected in the source on `develop`, and no
 > version with the corrections is published yet. The reasons are in the
 > [record of the withdrawal](../development/plans/beta-decision-alpha9-20261224.md).
 
