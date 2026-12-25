@@ -18,13 +18,16 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_braid import cli, plugin_cli, plugin_mcp
+from agent_braid import cli, plugin_cli, plugin_mcp, telemetry_audit
 from agent_braid.analysis import render_text
 from agent_braid.tooling_mcp import ToolingConfig, ToolingService
 
 ROOT = Path(__file__).resolve().parents[1]
 PILOT = ROOT / "docs" / "pilot"
 KIT = sorted(PILOT.glob("*.md"))
+NOTE = ROOT / "docs/tooling/DATA_AND_LICENSE_NOTE.md"
+PRIVACY = ROOT / "docs/tooling/PLUGIN_PRIVACY.md"
+LICENSES = ROOT / "integrations/agent-braid/plugin/runtime-licenses"
 INSTALLER = (ROOT / "install.sh").read_text(encoding="utf-8")
 PENDING = "pending the published build"
 PENDING_RUN = "pending a run on the published build"
@@ -369,15 +372,46 @@ class PilotText(unittest.TestCase):
         self.assertIn(f"and {len(cases)} from the source", guide)
 
     def test_the_data_note_and_the_administrator_guide_agree(self):
-        note, guide = (flat(read(path)) for path in (ROOT / "docs/tooling/DATA_AND_LICENSE_NOTE.md", PILOT / "ADMIN_GUIDE.md"))
+        note, guide = flat(read(NOTE)), flat(read(PILOT / "ADMIN_GUIDE.md"))
         sizes = [set(re.findall(r"\b(?!64 )\d+ MiB(?= for)", text)) for text in (note, guide)]
         self.assertEqual(len(sizes[0]), 2)
         self.assertEqual(*sizes)
-        # The analysis merges commits in a directory with this name, and a killed one leaves it.
-        self.assertIn('prefix="agent-braid-merge-"', read(ROOT / "agent_braid/git_textual_merge.py"))
-        for text in (note, guide):
-            self.assertIn(flat("`agent-braid-*` directories that a killed analysis left in the system temporary directory"), text)
-            self.assertIn("mcp-logs-plugin-agent-braid-agent-braid", text)
+        # Merged content is outside the reports for a moment, so the promise is about the reports only.
+        self.assertIn("Contents of files are not in the stored reports.", guide)
+        self.assertNotRegex(guide, r"(?i)\bcontents? (of files )?(is|are) (not|never) stored")
+
+    def test_every_text_names_the_leftovers_of_an_analysis_and_what_the_audit_reads(self):
+        for name, module in (("agent-braid-merge-", "git_textual_merge.py"), ("agent-braid-analysis-", "tooling_mcp.py")):
+            self.assertIn(f'prefix="{name}"', read(ROOT / "agent_braid" / module))
+        for path in (NOTE, PRIVACY, PILOT / "ADMIN_GUIDE.md"):
+            with self.subTest(file=path.name):
+                text = " ".join(read(path).split())
+                self.assertIn("`agent-braid-merge-*` and `agent-braid-analysis-*`", text)
+                # The companion has directories with another name, and the command does list those.
+                self.assertNotIn("`agent-braid-*`", text)
+                self.assertIn(f"`{telemetry_audit.LOG_DIR_NAME}/", text)
+                self.assertIn("answer goes to the model", text)
+
+    @unittest.skipUnless((LICENSES / "crates.json").exists(), "this checkout has no list of the Rust crates")
+    def test_the_note_describes_the_licence_lists_of_the_package(self):
+        libraries, crates = (json.loads(read(LICENSES / name)) for name in ("libraries.json", "crates.json"))
+        section = " ".join(read(NOTE).split("\n## 7. ")[1].split("\n## 8. ")[0].split())
+        for library in libraries["libraries"]:
+            if library["version"][0].isdigit():
+                self.assertIn(library["version"], section, library["name"])
+        for package in {crate["partOf"] for crate in crates["ownCrates"]}:
+            self.assertIn(package, section)
+        self.assertIn(f"{len(crates['crates'])} crates", section)
+        without = [f"`{crate['name']}` {crate['version']}" for crate in crates["crates"] if crate.get("noLicenseFile")]
+        self.assertEqual(re.findall(r"(`[\w-]+` [\d.]+) has no licence file", section), without)
+        for crate in crates["crates"]:
+            if "GPL" in crate["license"]:  # only as a choice, and named in the note
+                self.assertRegex(crate["license"], r"^[\w.-]+( OR [\w.-]+)+$")
+                self.assertIn(f"`{crate['name']}`", section)
+        # What the lists leave out, in their own words: correct the note when this changes.
+        self.assertEqual(len(libraries["notListed"]), 3)
+        for words in ("source files of a crate", "Rust standard library", "HACL* and BLAKE2"):
+            self.assertIn(words, section)
 
     def test_links_resolve(self):
         for path in KIT:

@@ -35,8 +35,9 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 - **It also reads logs of the host.** The packaged skill `telemetry-audit` reads the MCP logs that Claude Code writes about this
   plugin, for every project of the user: `mcp-logs-plugin-agent-braid-agent-braid/*.jsonl` under
   `~/Library/Caches/claude-cli-nodejs` or `~/.cache/claude-cli-nodejs`. It keeps only the kind of event, the day, a salted hash of
-  the session and a fixed class. It writes nothing. Its counts go to the model, and so to its provider. The setup skill tells the
-  model to run it before each wave of delegated work ([details](TELEMETRY.md#audit-host-logs-against-the-store)).
+  the session and fixed classes. It compares them with the local telemetry, and counts the files of the laboratory store
+  `otel-spans`. It writes nothing. Its answer goes to the model, and so to its provider. The setup skill tells the model to run it
+  before each wave of delegated work ([details](TELEMETRY.md#audit-host-logs-against-the-store)).
 - **Other reads, only on request.** `plugin legacy` reads the receipts of an old Python installation in the host's directory. The
   activity viewer gets events of Claude Code sessions if the user adds its hooks to the host's settings; they stay in memory.
 - **`execute` and `recover`** are off after registration, and need a grant file that the operator writes.
@@ -46,7 +47,8 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 Nothing is stored before the user registers a repository or starts an optional function. `DATA` is
 `~/Library/Application Support/AgentBraid` on macOS, and `~/.local/share/agent-braid` on Linux (or `agent-braid` in
 `$XDG_DATA_HOME`, if that is an absolute path). `AGENT_BRAID_HOME` or the `--home` option moves only `DATA`. A relative path in
-`AGENT_BRAID_HOME` is refused, because it would be inside the repository that is open.
+`AGENT_BRAID_HOME` is refused, because it would be inside the repository that is open: the server then serves no repository, and its
+`plugin-status` says what to correct.
 
 | Data | Place | When |
 |---|---|---|
@@ -119,9 +121,9 @@ token. It cannot be undone. A file that Agent Braid did not write blocks the who
 | Left in place | What to do |
 |---|---|
 | Laboratory stores: System One, spans, Lightning | add `--include system-one`, `--include otel-spans` or `--include lightning` |
-| Execution grants, forecasting state, `~/.agent-braid`, another Agent Braid home | listed when found; delete them by hand |
+| Execution grants, forecasting state, `~/.agent-braid`, another Agent Braid home | listed when found; delete them by hand. For another home, run the command again with `--home` |
 | Exported files, backups, receipts of an old Python installation | not listed; delete them by hand |
-| `agent-braid-*` directories that a killed analysis left in the system temporary directory, maybe with repository content | not listed; delete them by hand |
+| What a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*` and `agent-braid-analysis-*`. Laboratory and execution commands, if you used them, can leave others there | not listed; delete them by hand |
 | The plugin, and the host's caches, logs and transcripts | the answer prints the commands that remove the plugin; the rest is the host's |
 
 ## 6. Licence in plain words
