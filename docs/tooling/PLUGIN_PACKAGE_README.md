@@ -12,7 +12,7 @@ This is a research-alpha engineering package. See provenance.json and package-in
 
 Support: https://github.com/jayanez/agent-braid/issues
 
-Software and executable materials: AGPL-3.0-only. Documentation and skill instructions: CC-BY-SA-4.0. Bundled Python and third-party packages retain their own included licenses. See LICENSE, LICENSES and provenance.json. LICENSES/runtime/libraries.json lists the libraries inside the Python runtimes, such as OpenSSL and SQLite, each with its license text next to it, and what the list does not cover.
+Software and executable materials: AGPL-3.0-only. Documentation and skill instructions: CC-BY-SA-4.0. Bundled Python and third-party packages retain their own included licenses. See LICENSE, LICENSES and provenance.json. LICENSES/runtime/libraries.json lists the libraries inside the Python runtimes, such as OpenSSL and SQLite, each with its license text next to it, and what the lists do not cover. LICENSES/runtime/crates.json lists the Rust crates inside cryptography, pydantic_core and rpds-py, with their license texts in LICENSES/runtime/crates.
 
 Invoke the product skills in Claude Code as `/agent-braid:analyze`, `/agent-braid:plan`, `/agent-braid:evidence`, `/agent-braid:execute`, `/agent-braid:recover` and `/agent-braid:setup`; in Codex select the plugin skill (expected qualified name `agent-braid:analyze`, not yet observed natively). Plugin skills are unprefixed because the host namespace already carries the plugin name. Skill text refers to tools by their bare MCP names (for example `analyze-work`); Claude Code keeps the hyphens in host tool ids and Codex rewrites them to underscores. Codex does not display MCP prompts and the plugin publishes none.
 
