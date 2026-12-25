@@ -26,7 +26,7 @@ resource. Nothing is left behind by a refusal: the runtime directory is created 
 input was checked and is removed again when the port cannot be bound. The ingest token file is kept
 when the server stops and reused at the next start while it is still a safe owner-only file, so hosts
 that read it once keep working across restarts; `serve --rotate-token` replaces it (SPEC-061 amendment
-2026-11-04). The web bundle is read from the source checkout
+2026-11-04), and so does a start after a viewer that ended without cleaning up. The web bundle is read from the source checkout
 (`integrations/agent-braid-view/web`) when that directory exists, else from the installed package
 (`agent_braid/view_assets/web`, shipped by the build, T043). Only the files named in `BUNDLE_FILES` are
 served (T047); the vendored files come from the `vendor` directory of the resolved bundle. The viewer never writes host configuration. This module
@@ -265,35 +265,35 @@ def run(args: argparse.Namespace, *, on_ready: Callable[[Any], None] | None = No
 def _open_link(args: argparse.Namespace) -> int:
     """Ask a running viewer for a new single-use open code and print the link; write nothing.
 
-    The request goes to the viewer's loopback port with its owner token, read from the owner-only file the
-    viewer wrote at start. Browsers that already opened the viewer stay connected; the history is kept.
+    The request goes to the viewer's loopback port with its owner token, read from the owner-only file that the
+    viewer wrote at start and holds locked while it runs. Browsers that already opened the viewer stay connected;
+    the history is kept.
     """
-    from .view_serve import OWNER_TOKEN_PREFIX, ServeError, read_owner_token, request_open_code
+    from .view_serve import ServeError, _open_runtime_dir, request_open_code, running_viewers
 
-    runtime_dir = _runtime_dir(args)
-    if args.port is not None:
-        candidates = [runtime_dir / f"{OWNER_TOKEN_PREFIX}{args.port}"]
-    else:
-        try:
-            candidates = sorted(path for path in runtime_dir.iterdir()
-                                if path.name.startswith(OWNER_TOKEN_PREFIX) and path.name[len(OWNER_TOKEN_PREFIX):].isdigit())
-        except OSError:
-            candidates = []
-        if len(candidates) > 1:
-            ports = ", ".join(path.name[len(OWNER_TOKEN_PREFIX):] for path in candidates)
-            raise CliError(f"view open: owner token files for ports {ports}; pass --port for the running viewer "
-                           "(a file left by a viewer that did not stop cleanly is replaced at its next start)")
-    if not candidates:
-        raise CliError("view open: no running viewer found; start one with `agent-braid view serve`")
-    path = candidates[0]
-    port = int(path.name[len(OWNER_TOKEN_PREFIX):])
-    token = read_owner_token(path)
-    if token is None:
-        raise CliError(f"view open: no usable owner token for port {port}; is the viewer running?")
+    unused = ("owner files of viewers that have ended are not used, and a viewer of an older version must be restarted "
+              "before this command can find it")
     try:
-        url, ttl = request_open_code(port, token)
+        directory = _open_runtime_dir(_runtime_dir(args))
     except ServeError as exc:
-        raise CliError(f"view open: the viewer on port {port}: {exc.detail}") from exc
+        raise CliError(f"view open: no running viewer found ({exc.detail}); start one with `agent-braid view serve`") from exc
+    try:
+        with running_viewers(directory) as running:
+            if args.port is not None:
+                running = [viewer for viewer in running if viewer.port == args.port]
+                if not running:
+                    raise CliError(f"view open: no usable owner token for port {args.port}; is the viewer running? ({unused})")
+            if not running:
+                raise CliError(f"view open: no running viewer found; start one with `agent-braid view serve` ({unused})")
+            if len(running) > 1:
+                ports = ", ".join(str(viewer.port) for viewer in running)
+                raise CliError(f"view open: viewers are running on ports {ports}; pass --port for one of them")
+            try:
+                url, ttl = request_open_code(running[0])
+            except ServeError as exc:
+                raise CliError(f"view open: the viewer on port {running[0].port}: {exc.detail}") from exc
+    finally:
+        os.close(directory)
     print(f"Open in another browser (single use, valid {ttl} s): {url}")
     return 0
 
@@ -321,6 +321,8 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) -> 
 
     usage = record_view if args.telemetry == "local" else None
     created = _ensure_private_directory(runtime_dir)
+    server = None
+    previous = _stop_on_signals()
     try:
         server = ViewServer(store, runtime_dir, port=args.port, bundle=bundle,
                             ingest_handlers={HOOK_PATH: hooks.handle, INBOX_HOOK_PATH: inbox.handle},
@@ -331,14 +333,6 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) -> 
                             # T060: live unless a recorded stream was loaded (a replay is never live)
                             live_clock=hooks.now_ms if args.replay is None else None,
                             usage=usage, usage_events=VIEW_UI_EVENTS)
-    except ServeError as exc:
-        _remove_created(created)
-        raise CliError(f"view serve: {exc}") from exc
-    except OSError as exc:
-        _remove_created(created)
-        raise CliError(f"view serve: cannot bind port {args.port}: {exc.strerror}") from exc
-    previous = _stop_on_sigterm()
-    try:
         print("\n".join(_banner(server, tail, discovered, notes)), flush=True)
         if usage is not None:
             print("Usage telemetry: local counts only; see `agent-braid telemetry report`.", flush=True)
@@ -347,18 +341,28 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) -> 
         server.count("view-start")
         if tail is not None:
             tail.start()
-        try:
-            if on_ready is not None:
-                on_ready(server)
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
+        if on_ready is not None:
+            on_ready(server)
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    except ServeError as exc:
+        _remove_created(created)
+        raise CliError(f"view serve: {exc}") from exc
+    except OSError as exc:
+        if server is not None:
+            raise
+        _remove_created(created)
+        raise CliError(f"view serve: cannot bind port {args.port}: {exc.strerror}") from exc
     finally:
-        if previous is not None:
-            signal.signal(signal.SIGTERM, previous)
-        if tail is not None:
-            tail.stop()
-        server.server_close()
+        try:
+            if tail is not None:
+                tail.stop()
+        finally:
+            if server is not None:
+                server.server_close()
+            for signum, handler in previous.items():
+                signal.signal(signum, handler)
     return 0
 
 
@@ -405,12 +409,13 @@ def _banner(server: Any, tail: Any, discovered: list[Path], notes: list[str]) ->
     """The start text: the one-time URL, the token file and, when watching, the label to path mapping."""
     from .view_roots import root_label
 
+    unclean = ", because an earlier viewer ended without cleaning up" if server.after_unclean_end else ""
     lines = ["Agent Braid activity viewer (read-only), surface web, loopback only.",
              f"Open once in a browser: {server.open_url}",
              "For another browser later, run: agent-braid view open",
              f"Ingest token file (owner-only): {server.token_path}",
              "Ingest token: reused from the previous start; running hosts keep working." if server.token_reused
-             else "Ingest token: new; restart Claude Code (or any host that read the old token) to pick it up."]
+             else f"Ingest token: new{unclean}; restart Claude Code (or any host that read the old token) to pick it up."]
     if tail is not None:
         source = "discovered from the plugin registry" if discovered else "given with --watch"
         lines.append(f"Watching result roots {source} (read-only); the page shows only these labels:")
@@ -419,15 +424,28 @@ def _banner(server: Any, tail: Any, discovered: list[Path], notes: list[str]) ->
     return lines
 
 
-def _stop_on_sigterm() -> Any:
-    """Make SIGTERM end `serve` like Ctrl-C; return the previous handler (None off the main thread)."""
-    def stop(signum: int, frame: Any) -> None:
-        raise KeyboardInterrupt
+def _stop_on_signals() -> dict[int, Any]:
+    """Make SIGTERM, and the SIGHUP of a closed terminal, end `serve` like Ctrl-C; return the previous handlers.
 
+    Only the first one counts: a closed terminal often sends more, and they must not interrupt the cleanup. A SIGHUP that
+    was ignored at the start (`nohup`) stays ignored.
+    """
+    stopping = False
+
+    def stop(signum: int, frame: Any) -> None:
+        nonlocal stopping
+        if not stopping:
+            stopping = True
+            raise KeyboardInterrupt
+
+    previous: dict[int, Any] = {}
     try:
-        return signal.signal(signal.SIGTERM, stop)
+        previous[signal.SIGTERM] = signal.signal(signal.SIGTERM, stop)
+        if signal.getsignal(signal.SIGHUP) != signal.SIG_IGN:
+            previous[signal.SIGHUP] = signal.signal(signal.SIGHUP, stop)
     except ValueError:  # not the main thread (tests): the caller stops the server itself
-        return None
+        pass
+    return previous
 
 
 # -- validate ------------------------------------------------------------------------------------

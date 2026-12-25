@@ -31,6 +31,8 @@ A subscriber that fell behind is closed and resumes with its last id.
 from __future__ import annotations
 
 import base64
+import contextlib
+import fcntl
 import hashlib
 import hmac
 import json
@@ -43,9 +45,10 @@ import socketserver
 import stat
 import threading
 import time
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, Callable, Iterable, Iterator, Mapping
 from urllib.parse import parse_qs
 
 from agent_braid.view_loom import MAX_EVENTS, MAX_LINE_BYTES, MAX_SEQ, canonical_bytes, parse_stream
@@ -65,6 +68,8 @@ INBOX_BODY_LIMIT = 16 * 1024
 MAX_JSON_DEPTH = 64
 INGEST_TOKEN_NAME = "view-ingest-token"
 OWNER_TOKEN_PREFIX = "view-owner-"  # "<prefix><port>": the owner credential of one running viewer (T067)
+OWNER_FILE_MARK = "\nlocked\n"  # after the token: the viewer that wrote this file keeps it locked while it runs
+START_WAIT_SECONDS = 5.0  # how long a starting viewer waits for another one that is starting
 OPEN_CODE_PATH = "/v1/open-code"
 OPEN_CODE_TTL_SECONDS = 120.0  # an open code issued on demand is single-use and short-lived
 MAX_PENDING_OPEN_CODES = 4
@@ -235,6 +240,51 @@ def _reusable_token(directory: int) -> str | None:
     return text if _TOKEN_SHAPE.fullmatch(text) else None
 
 
+def _open_runtime_dir(runtime_dir: Path, *, create: bool = False) -> int:
+    """A descriptor of the runtime directory: absolute, not a link, of this user and private (0700)."""
+    if not runtime_dir.is_absolute():
+        raise ServeError("runtime-dir", "the runtime directory is an absolute path")
+    try:
+        if create:
+            try:
+                os.mkdir(runtime_dir, 0o700)
+            except FileExistsError:
+                pass
+        directory = os.open(runtime_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        raise ServeError("runtime-dir", f"cannot open the runtime directory: {exc.strerror}") from exc
+    info = os.fstat(directory)
+    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+        os.close(directory)
+        raise ServeError("runtime-dir", "the runtime directory is owned by the user and private (0700)")
+    return directory
+
+
+@contextmanager
+def _one_start_at_a_time(runtime_dir: Path) -> Iterator[int]:
+    """The runtime directory, locked: no other viewer looks for ended viewers or writes its files meanwhile."""
+    directory = _open_runtime_dir(runtime_dir, create=True)
+    try:
+        deadline = time.monotonic() + START_WAIT_SECONDS
+        while True:
+            try:
+                fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise ServeError("runtime-dir", "another viewer is starting and does not finish") from None
+                time.sleep(0.02)
+            except OSError as exc:
+                raise ServeError("runtime-dir", "cannot lock the runtime directory, which must be on a local disk: "
+                                                f"{exc.strerror}") from exc
+        try:
+            yield directory
+        except OSError as exc:
+            raise ServeError("owner-token", f"cannot check the owner files: {exc.strerror}") from exc
+    finally:
+        os.close(directory)  # this also releases the lock
+
+
 def _ingest_token_file(runtime_dir: Path, *, rotate: bool = False) -> tuple[Path, str, bool]:
     """`(path, token, reused)` for `<runtime_dir>/view-ingest-token`.
 
@@ -242,22 +292,10 @@ def _ingest_token_file(runtime_dir: Path, *, rotate: bool = False) -> tuple[Path
     reused, so a host that read the token once at shell start keeps working after a viewer restart.
     Otherwise, or with `rotate`, a new token replaces the file, created exclusively with mode 0600.
     """
-    if not runtime_dir.is_absolute():
-        raise ServeError("runtime-dir", "the runtime directory is an absolute path")
-    try:
-        try:
-            os.mkdir(runtime_dir, 0o700)
-        except FileExistsError:
-            pass
-        directory = os.open(runtime_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    except OSError as exc:
-        raise ServeError("runtime-dir", f"cannot open the runtime directory: {exc.strerror}") from exc
+    directory = _open_runtime_dir(runtime_dir, create=True)
     token = secrets.token_urlsafe(32)
     temporary = f".{INGEST_TOKEN_NAME}.{os.getpid()}.{secrets.token_hex(4)}"
     try:
-        info = os.fstat(directory)
-        if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
-            raise ServeError("runtime-dir", "the runtime directory is owned by the user and private (0700)")
         existing = None if rotate else _reusable_token(directory)
         if existing is not None:
             return runtime_dir / INGEST_TOKEN_NAME, existing, True
@@ -280,88 +318,204 @@ def _ingest_token_file(runtime_dir: Path, *, rotate: bool = False) -> tuple[Path
     return runtime_dir / INGEST_TOKEN_NAME, token, False
 
 
-def _owner_token_file(runtime_dir: Path, port: int) -> tuple[Path, str]:
-    """Write a fresh owner token to `<runtime_dir>/view-owner-<port>` (mode 0600, created exclusively).
+# -- the owner file (T067, T090) -------------------------------------------------------------------
+#
+# A running viewer holds an exclusive `flock` on its owner file, from before the token is in it until just before it
+# gives up its port. The kernel releases the lock however the process ends, so a file with a free lock is stale. The
+# descriptor is not inheritable (PEP 446), so no program that the viewer starts keeps the lock.
+#
+# Readers ask with a shared lock, so that two readers never take each other for a viewer. They look at the content first,
+# so they never touch the lock of a file that its viewer has created and not yet locked.
+#
+# A viewer of an older version locks nothing and writes no OWNER_FILE_MARK. Its file proves neither that it runs nor that
+# it has ended: nobody uses it, and nobody removes it except the viewer that has bound its port.
+
+_OWNER_NAME = re.compile(re.escape(OWNER_TOKEN_PREFIX) + r"([1-9][0-9]{0,4})")
+_OWNER_FILE = re.compile(f"({_TOKEN_SHAPE.pattern}){OWNER_FILE_MARK}")
+
+
+class OwnerFile:
+    """A safe owner file with the mark, kept open so that every question is about the same file."""
+
+    def __init__(self, descriptor: int, port: int, token: str) -> None:
+        self._descriptor = descriptor
+        self.port = port
+        self.token = token
+
+    def locked(self) -> bool | None:
+        """True while its viewer runs, False once it has ended, None when the system cannot say."""
+        try:
+            fcntl.flock(self._descriptor, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        except OSError:
+            return None
+        fcntl.flock(self._descriptor, fcntl.LOCK_UN)
+        return False
+
+    def status(self) -> os.stat_result:
+        return os.fstat(self._descriptor)
+
+    def close(self) -> None:
+        os.close(self._descriptor)
+
+
+def _open_owner_file(directory: int, name: str) -> OwnerFile | None:
+    """The owner file `name` when it is safe to use: regular, not a link, this user's, mode 0600, with the mark."""
+    match = _OWNER_NAME.fullmatch(name)
+    if match is None or int(match[1]) > 65535:
+        return None
+    try:
+        descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    except OSError:
+        return None
+    content = None
+    try:
+        info = os.fstat(descriptor)
+        if (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                and stat.S_IMODE(info.st_mode) == 0o600 and info.st_nlink == 1):
+            content = _OWNER_FILE.fullmatch(os.read(descriptor, 64).decode("ascii", "replace"))
+    except OSError:
+        pass
+    if content is None:
+        os.close(descriptor)
+        return None
+    return OwnerFile(descriptor, int(match[1]), content[1])
+
+
+@contextmanager
+def running_viewers(directory: int) -> Iterator[list[OwnerFile]]:
+    """The owner files in the runtime directory whose viewer runs now, open until the block ends.
+
+    To send something to a viewer: connect to its port, ask `locked()` again, and send only if it is still True. The
+    viewer has the port for as long as it has the lock, so the connection then reached that viewer and no other process.
+    """
+    running: list[OwnerFile] = []
+    try:
+        for name in sorted(os.listdir(directory)):
+            owner = _open_owner_file(directory, name)
+            if owner is None:
+                continue
+            if owner.locked() is True:
+                running.append(owner)
+            else:
+                owner.close()
+        yield running
+    finally:
+        for owner in running:
+            owner.close()
+
+
+def _ended_viewers(directory: int, port: int) -> list[tuple[str, tuple[int, int]]]:
+    """`(name, identity)` of the owner files whose viewer has certainly ended without removing them.
+
+    The proof is a free lock on a file with the mark or, for the file of `port`, that this process has bound that port.
+    Any other file stays: it can be the one of a running viewer of an older version.
+    """
+    ended = []
+    for name in sorted(os.listdir(directory)):
+        owner = _open_owner_file(directory, name)
+        try:
+            locked = None if owner is None else owner.locked()
+            if name == f"{OWNER_TOKEN_PREFIX}{port}":
+                info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+                    raise ServeError("owner-token", "the owner token path is not a regular file of this user")
+                if locked is True:
+                    raise ServeError("owner-token", "another running viewer holds the owner file of this port")
+            elif owner is None or locked is not False or not (info := owner.status()).st_nlink:
+                continue  # a viewer that stops cleanly removes its file first and then releases the lock
+            ended.append((name, (info.st_dev, info.st_ino)))
+        finally:
+            if owner is not None:
+                owner.close()
+    return ended
+
+
+def _owner_token_file(runtime_dir: Path, port: int,
+                      held: Callable[[Path, tuple[int, int], int], None] | None = None) -> tuple[Path, str, tuple[int, int], int]:
+    """Write a fresh owner token to `<runtime_dir>/view-owner-<port>`: `(path, token, identity, lock)`.
 
     The owner token lets `agent-braid view open` ask this running viewer for a new open code (T067). It is new at
-    every start, is never printed or put in a URL, and the file is removed when the viewer stops. A file left by a
-    viewer that did not stop cleanly is replaced only when it is a regular file owned by this user.
+    every start, is never printed or put in a URL, and the file is removed when the viewer stops. The file is created
+    exclusively with mode 0600 and locked before the token is in it; `lock` is the descriptor that holds the lock.
+    `held` gets the path, the identity and the lock before the token is in the file; from then on its caller removes the
+    file, so that a stop signal at any moment leaves no viewer without its port.
     """
     name = f"{OWNER_TOKEN_PREFIX}{port}"
     token = secrets.token_urlsafe(32)
+    directory = _open_runtime_dir(runtime_dir)
     try:
-        directory = os.open(runtime_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    except OSError as exc:
-        raise ServeError("runtime-dir", f"cannot open the runtime directory: {exc.strerror}") from exc
-    try:
-        folder = os.fstat(directory)
-        if folder.st_uid != os.getuid() or stat.S_IMODE(folder.st_mode) & 0o077:
-            raise ServeError("runtime-dir", "the runtime directory is owned by the user and private (0700)")
-        try:
-            info = os.stat(name, dir_fd=directory, follow_symlinks=False)
-        except FileNotFoundError:
-            info = None
-        if info is not None:
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
-                raise ServeError("owner-token", "the owner token path is not a regular file of this user")
-            os.unlink(name, dir_fd=directory)
         descriptor = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+        descriptor_is_ours = True
         try:
             os.fchmod(descriptor, 0o600)
-            os.write(descriptor, token.encode("ascii"))
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _need_exclusion(directory, name)
             written = os.fstat(descriptor)
-        finally:
-            os.close(descriptor)
+            identity = (written.st_dev, written.st_ino)
+            if held is not None:
+                held(runtime_dir / name, identity, descriptor)
+                descriptor_is_ours = False
+            os.write(descriptor, (token + OWNER_FILE_MARK).encode("ascii"))
+        except BaseException:
+            if descriptor_is_ours:
+                os.unlink(name, dir_fd=directory)
+                os.close(descriptor)
+            raise
     except OSError as exc:
         raise ServeError("owner-token", f"cannot write the owner token: {exc.strerror}") from exc
     finally:
         os.close(directory)
-    return runtime_dir / name, token, (written.st_dev, written.st_ino)
+    return runtime_dir / name, token, identity, descriptor
+
+
+def _need_exclusion(directory: int, name: str) -> None:
+    """Refuse a file system whose locks exclude nobody: there every running viewer looks like one that has ended."""
+    other = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+    try:
+        fcntl.flock(other, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
+    finally:
+        os.close(other)
+    raise ServeError("runtime-dir", "locks have no effect in the runtime directory, which must be on a local disk")
+
+
+def _remove_same_file(directory: int, name: str, identity: tuple[int, int]) -> None:
+    """Remove the owner file `name` only while it is still the file with this device and inode."""
+    try:
+        info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+        if (info.st_dev, info.st_ino) == identity and stat.S_ISREG(info.st_mode):
+            os.unlink(name, dir_fd=directory)
+    except OSError:
+        pass
 
 
 def _remove_owner_token_file(path: Path, identity: tuple[int, int]) -> None:
-    """Remove the owner token file this viewer wrote, and only that file (same device and inode), via the directory."""
+    """Remove the owner token file this viewer wrote, and only that file, via the directory."""
     try:
         directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError:
         return
     try:
-        info = os.stat(path.name, dir_fd=directory, follow_symlinks=False)
-        if (info.st_dev, info.st_ino) == identity and stat.S_ISREG(info.st_mode):
-            os.unlink(path.name, dir_fd=directory)
-    except OSError:
-        pass
+        _remove_same_file(directory, path.name, identity)
     finally:
         os.close(directory)
 
 
-def read_owner_token(path: Path) -> str | None:
-    """The token in an owner token file when it is safe to use: regular, not a link, this user's, mode 0600."""
-    try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except OSError:
-        return None
-    try:
-        info = os.fstat(descriptor)
-        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
-                or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1 or info.st_size != 43):
-            return None
-        text = os.read(descriptor, 64).decode("ascii", "replace")
-    except OSError:
-        return None
-    finally:
-        os.close(descriptor)
-    return text if _TOKEN_SHAPE.fullmatch(text) else None
-
-
-def request_open_code(port: int, token: str, timeout: float = 5.0) -> tuple[str, int]:
-    """`agent-braid view open`: ask the viewer on loopback `port` for a new open code; `(url, ttl seconds)`."""
+def request_open_code(viewer: OwnerFile, timeout: float = 5.0) -> tuple[str, int]:
+    """`agent-braid view open`: ask a running viewer for a new open code; `(url, ttl seconds)`."""
     import http.client
 
+    port = viewer.port
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
+        connection.connect()
+        if viewer.locked() is not True:  # see running_viewers: the token is for the viewer that holds the lock
+            raise ServeError("open-code", "ended meanwhile")
         connection.request("POST", OPEN_CODE_PATH, body=b"",
-                           headers={"Authorization": f"Bearer {token}", "Host": f"127.0.0.1:{port}", "Content-Length": "0"})
+                           headers={"Authorization": f"Bearer {viewer.token}", "Host": f"127.0.0.1:{port}", "Content-Length": "0"})
         response = connection.getresponse()
         body = response.read(4096)
     except OSError as exc:
@@ -484,6 +638,7 @@ class ViewServer(ThreadingHTTPServer):
     """Loopback-only HTTP server for the activity viewer. Call `serve_forever` to run it."""
 
     daemon_threads = True
+    allow_reuse_port = False  # while this viewer has its port, no other process can share it
 
     def __init__(self, store: LoomStore, runtime_dir: str | os.PathLike[str], *,
                  host: str = "127.0.0.1", port: int = 0,
@@ -529,6 +684,7 @@ class ViewServer(ThreadingHTTPServer):
         # T067: codes issued on demand by the owner, each with its expiry on the monotonic clock
         self._issued_codes: dict[str, float] = {}
         self._read_tokens: list[str] = []
+        self.owner_path: Path | None = None
         self.address_family = socket.AF_INET6 if host == "::1" else socket.AF_INET
         super().__init__((host, port), _Handler)
         self.port = self.server_address[1]
@@ -536,14 +692,26 @@ class ViewServer(ThreadingHTTPServer):
         self.cookie_name = f"{COOKIE_PREFIX}_{self.port}"
         self._hosts = frozenset({f"127.0.0.1:{self.port}", f"[::1]:{self.port}", f"localhost:{self.port}"})
         self.url_host = f"[::1]:{self.port}" if host == "::1" else f"127.0.0.1:{self.port}"
-        self.owner_path: Path | None = None
         try:
-            self.token_path, self._ingest_token, self.token_reused = _ingest_token_file(
-                Path(runtime_dir), rotate=rotate_token)
-            self.owner_path, self._owner_token, self._owner_identity = _owner_token_file(Path(runtime_dir), self.port)
-        except ServeError:
+            with _one_start_at_a_time(Path(runtime_dir)) as directory:
+                ended = _ended_viewers(directory, self.port)
+                self.after_unclean_end = bool(ended)
+                # Another process may have received the ingest token on the port of a viewer that ended without cleaning
+                # up. The new token comes before the removal: a start that stops half way leaves the reason in place.
+                self.token_path, self._ingest_token, self.token_reused = _ingest_token_file(
+                    Path(runtime_dir), rotate=rotate_token or self.after_unclean_end)
+                for name, identity in ended:
+                    _remove_same_file(directory, name, identity)
+                # The owner file says "127.0.0.1 on this port is a viewer", which is false for one on ::1.
+                if self.address_family == socket.AF_INET:
+                    self._owner_token = _owner_token_file(Path(runtime_dir), self.port, self._hold_owner_file)[1]
+        except BaseException:  # a stop signal included
             self.server_close()
             raise
+
+    def _hold_owner_file(self, path: Path, identity: tuple[int, int], lock: int) -> None:
+        self._owner_identity, self._owner_lock = identity, lock
+        self.owner_path = path  # last: `server_close` looks at it
 
     @staticmethod
     def _policy(import_map_sha256: str | None) -> str:
@@ -714,10 +882,12 @@ class ViewServer(ThreadingHTTPServer):
 
     def server_close(self) -> None:
         self._closing.set()
-        if getattr(self, "owner_path", None) is not None:
+        if self.owner_path is not None:
             _remove_owner_token_file(self.owner_path, self._owner_identity)  # only our own file, never a swapped one
             self.owner_path = None
-        super().server_close()
+            with contextlib.suppress(OSError):  # a stop signal at the end of `_hold_owner_file` finds it closed
+                os.close(self._owner_lock)
+        super().server_close()  # last: whoever sees the lock held relies on the port being ours
 
 
 class _DeadlineReader:
@@ -1030,5 +1200,6 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(204)
 
 
-__all__ = ["BodyError", "IngestRefusal", "OPEN_CODE_PATH", "OWNER_TOKEN_PREFIX", "ROUTES", "ServeError", "ViewServer",
-           "USAGE_PATH", "load_replay", "parse_json_body", "read_owner_token", "read_replay_file", "replay_events", "request_open_code"]
+__all__ = ["BodyError", "IngestRefusal", "OPEN_CODE_PATH", "OWNER_TOKEN_PREFIX", "OwnerFile", "ROUTES", "ServeError",
+           "USAGE_PATH", "ViewServer", "load_replay", "parse_json_body", "read_replay_file", "replay_events", "request_open_code",
+           "running_viewers"]

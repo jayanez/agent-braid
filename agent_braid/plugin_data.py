@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import stat
 
+from . import plugin_notices
 from . import plugin_registry as registry
 
 LABORATORY = ('system-one', 'otel-spans', 'lightning')  # kept unless named: records of a trial, not of normal use
@@ -44,7 +45,9 @@ _VIEWER = (_names('viewer', r'view-ingest-token|view-owner-\d+|\.view-ingest-tok
 _HOLDS = {'registry': 'repositories, consents and execution settings, with their backup copy, and the owner decisions on '
                       'System One (system-one-promotion.json)',
           'results': 'analysis reports and execution runs of every repository',
-          'notices': 'the record of the companion', 'telemetry': 'local usage counters',
+          'notices': 'the record of the companion',
+          'notices-temporary': 'repository content that a stopped check of the companion left',
+          'telemetry': 'local usage counters',
           'system-one': 'System One shadow episodes', 'otel-spans': 'laboratory spans',
           'lightning': 'the Braid Lightning laboratory', 'viewer': 'access tokens of the activity viewer',
           'finder': 'files that macOS Finder left in directories that go'}
@@ -87,6 +90,21 @@ class _Scan:
             self._root(shared, _SHARED, others=_HOME)  # on Linux another home can be there
         for viewer in dict.fromkeys(_viewers()):
             self._root(viewer, _VIEWER)
+        try:
+            roots = registry.registered_roots(home)[1]
+        except (registry.RegistryError, OSError):
+            roots = None
+        for path, old in plugin_notices.leftovers():
+            if not old:
+                self._keep(path, 'a check of the companion can still be using it; run this again in 10 minutes')
+            elif roots is None:
+                self._keep(path, 'a stopped check of the companion can have left it, but the registry cannot be read, so it can '
+                                 'be in a registered repository; look at it and remove it yourself')
+            elif plugin_notices.touches(path, roots):
+                self._keep(path, 'a stopped check of the companion can have left it, but it is in, or around, a registered '
+                                 'repository; look at it and remove it yourself')
+            else:
+                self._tree(path, self._area('notices-temporary', path))
         for path, reason in _elsewhere(home):
             self._keep(path, reason)
         for path in self.finder:

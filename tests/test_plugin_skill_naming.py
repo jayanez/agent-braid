@@ -125,6 +125,19 @@ class SkillNamingTests(unittest.TestCase):
                     check_package_names(self.root)
                 path.write_text(original)
 
+    def test_the_companion_is_the_only_second_name_and_only_when_it_is_asked_for(self):
+        market = self.root / '.claude-plugin/marketplace.json'
+        for second in ('agent-braid-notify', 'agent-braid-other'):
+            write(market, {'name': NAME, 'plugins': [{'name': NAME}, {'name': second}]})
+            with self.assertRaisesRegex(ValueError, 'entry name'):
+                check_package_names(self.root)
+        with self.assertRaisesRegex(ValueError, 'entry name'):
+            check_package_names(self.root, notices=True)
+        write(market, {'name': NAME, 'plugins': [{'name': NAME}]})
+        with self.assertRaisesRegex(ValueError, 'entry name'):
+            check_package_names(self.root, notices=True)
+        check_package_names(self.root)
+
     def test_renamed_directory_fails(self):
         (self.plugin / 'skills/plan').rename(self.plugin / 'skills/planning')
         with self.assertRaisesRegex(ValueError, 'skill directories'):

@@ -3,7 +3,7 @@
 
 The viewer is a read-only companion. These tests check, over the real modules, that no viewer module
 reaches the ownership commands, that no viewer path sets `executionAuthorization` true, that the server
-binds loopback only, that no viewer code lives in the plugin tree, that the plugin's report copies stay
+binds loopback only and the inbox sender connects to loopback only, that no viewer code lives in the plugin tree, that the plugin's report copies stay
 private and local, and that the packaged bundle matches its manifest. The regression run of the
 governance, plugin package and validation profile suites is the command of procedure_013 and is not
 repeated here.
@@ -20,7 +20,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from agent_braid import plugin_mcp, view_cli, view_loom
+from agent_braid import plugin_mcp, view_cli, view_forward, view_loom
 from agent_braid.view_serve import LOOPBACK_HOSTS, ServeError, ViewServer
 from agent_braid.view_store import LoomStore
 from agent_braid.view_tail import ArtifactTail
@@ -37,6 +37,7 @@ OWNERSHIP_COMMANDS = ("expand-ownership", "check-ownership", "audit-isolation", 
 NETWORK_MODULES = {"socket", "socketserver", "http", "urllib", "ssl", "ftplib", "smtplib", "requests", "asyncio"}
 PLUGIN_ALLOWED = {"urllib", "asyncio"}  # plugin_mcp splits URLs and speaks MCP over stdio; it opens no connection
 SERVER_MODULE = "view_serve.py"
+SENDER_MODULE = "view_forward.py"  # the one client, for the inbox (ADR 0051, point 2)
 
 
 def imported_modules(source):
@@ -140,14 +141,39 @@ class ExecutionAuthorizationTests(unittest.TestCase):
 
 
 class LoopbackTests(unittest.TestCase):
-    def test_only_the_server_module_imports_network_code(self):
+    def test_only_the_server_and_the_inbox_sender_import_network_code(self):
+        self.assertLessEqual({SERVER_MODULE, SENDER_MODULE}, {path.name for path in VIEW_MODULES})
         for path in VIEW_MODULES:
             with self.subTest(path.name):
                 names = imported_modules(path.read_text(encoding="utf-8")) & NETWORK_MODULES
                 if path.name == SERVER_MODULE:
                     self.assertTrue(names)
-                else:
-                    self.assertEqual(names, set())
+                else:  # the sender has no HTTP client: nothing in it could follow a redirect or a proxy
+                    self.assertEqual(names, {"socket"} if path.name == SENDER_MODULE else set())
+
+    def test_the_inbox_sender_connects_once_and_to_loopback_only(self):
+        self.assertEqual(view_forward.ADDRESS, "127.0.0.1")
+        source = (PACKAGE / SENDER_MODULE).read_text(encoding="utf-8")
+        calls = [node for node in ast.walk(ast.parse(source))
+                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
+        self.assertEqual([ast.unparse(node.args[0]) for node in calls if node.func.attr == "connect"], ["(ADDRESS, port)"])
+        self.assertFalse({node.func.attr for node in calls} & {
+            "bind", "listen", "accept", "sendto", "connect_ex", "create_connection", "print", "write", "getenv"})
+        for forbidden in ("environ", "sys.", "logging", "print("):
+            self.assertNotIn(forbidden, source)
+
+    def test_no_viewer_module_makes_a_copy_of_its_process(self):
+        """A plain fork would share the lock of the owner file; a program that is started does not (PEP 446)."""
+        for path in VIEW_MODULES:
+            with self.subTest(path.name):
+                source = path.read_text(encoding="utf-8")
+                self.assertFalse({"multiprocessing", "concurrent", "pty"} & imported_modules(source))
+                self.assertNotRegex(source, r"\bfork|set_inheritable|pass_fds")
+
+    def test_only_the_hook_command_may_call_the_inbox_sender(self):
+        importers = {path.name for path in PACKAGE.glob("*.py")
+                     if re.search(r"\bview_forward\b", path.read_text(encoding="utf-8")) and path.name != SENDER_MODULE}
+        self.assertLessEqual(importers, {"plugin_hook_check.py"})  # its wiring is SPEC-094 T010
 
     def test_the_server_refuses_every_non_loopback_host_and_binds_127_0_0_1(self):
         self.assertEqual(LOOPBACK_HOSTS, ("127.0.0.1", "::1"))

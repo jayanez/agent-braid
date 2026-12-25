@@ -75,10 +75,10 @@ condition closer, the scope is reduced.
 | T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
 | T6, service layer and tool texts | done (#2079), reviewed twice; in this pull request, a bounded number of Git commands for each source (100 files for each branch: 13.7 s before, 0.8 s now) and calls side by side with a full inventory | how a real host shows a refused frame and a result that is a reference, with T7 |
 | T7, qualification script | done (#2080), reviewed twice and the workflow once more. Trial on macOS arm64 with a work build: 26 pass, 0 fail, 4 not run | the first run of its workflow on GitHub, on both platforms; a shield for the four checks that start a session; a recovery that needs the grant of an operator is not covered; five minor points of the last check: accept only runs of the `develop` branch, start only from `develop`, one new result for each workspace, a probe that hangs, and tests for five conditions |
-| T8, notices, pieces 1 to 3 | the frame of `hook-check` and the mode files are written and reviewed once; no notice can be sent yet | corrections, then the companion package and the two checks |
+| T8, notices, pieces 1 to 3 | in this pull request: the companion plugin, its two checks and a suite of injected faults over the whole path, reviewed twice. No host session has run it, and no release has it | the seeded measurement; without n of n in its first arm, the pilot ships the inbox events only |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
 | T10, setup in one step, guides, deletion | setup in one step, deletion and platform message done (#2075) | the run on a built package and on Linux, with the pilot gate |
-| T11, inbox | panel done (#2076) | the sender, SPEC-061 T090 |
+| T11, inbox | panel done (#2076); in this pull request, the sender | an inbox event from a real session |
 | Pilot kit 1: one-page guide | in this pull request, reviewed three times | the values and the rendering of the published build |
 | Pilot kit 2: administrator guide | in this pull request, reviewed three times | managed settings tried in a disposable runner |
 | Pilot kit 3: data and licence note | written for alpha.9 | update it for the pilot build, with the deletion command; the gate needs it |
