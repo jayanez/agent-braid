@@ -685,7 +685,8 @@ class Sessions(Lab):
         self.versions("9.9.9", "9.9.9")
         # Spaces at the ends of a command say nothing about the route; another command is another command.
         self.assertTrue(self.preflight(commands=[f"{c} \t" for c in ("git merge preflight/two", *module.REFUSED_COMMANDS)])["ok"])
-        self.assertFalse(self.preflight(commands=["git merge  preflight/two", *module.REFUSED_COMMANDS])["ok"])
+        other = self.preflight(commands=["git merge preflight/two", "touch  refused.txt", *module.REFUSED_COMMANDS[1:]])
+        self.assertEqual([name for name, good in other["checks"].items() if not good], ["the-other-commands-refused"])
         good = self.preflight()
         self.assertTrue(good["ok"], good["checks"])
         # With two calls open at once a hook event belongs to neither, so the prompt asks for one at a time.
