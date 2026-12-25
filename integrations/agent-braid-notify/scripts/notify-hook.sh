@@ -69,7 +69,8 @@ record() {
         [ -f "$log" ] && [ "$size" -le 262144 ] || return
     fi
     now=$(date -u '+%Y%m%dT%H%M%SZ %Y-%m-%dT%H:%M:%SZ') || return
-    printf '%s\n' "agent-braid-notify-record/v0.1 false ${now%% *}-$$ ${now#* } unobserved $handler $mode no-opinion none guard-error:$1" >>"$log"
+    # In a shell of its own: after a write that fails, the macOS `sh` keeps the line and prints it where output goes next.
+    (printf '%s\n' "agent-braid-notify-record/v0.1 false ${now%% *}-$$ ${now#* } unobserved $handler $mode no-opinion none guard-error:$1") >>"$log"
 }
 
 # Our own lines go through the pipe of the child's output. Each begins with `mark`, which has the number of this process,
