@@ -43,7 +43,10 @@ measurement has the list (section 4), and this script deletes nothing of it. All
 release with the version of the installed host, and ``--preflight`` is the receipt of the preflight that confirmed the route. A
 session that shows another plugin, server, tool, model or version than asked for is ended at its first event, and no other one
 starts; the same holds when the model does not answer or the host changes. These checks are then ``not-run``: they say nothing about
-the product. On Linux the host needs its own sign-in on that machine; without one the four checks are ``not-run``.
+the product. When a call of ``analyze-work`` comes back without the envelope of the server, the check keeps its result and no other
+session starts either: the host may have answered in the place of the server, and it would do so again. One command at a time is the
+duty of the caller: two that start at the same moment can both find the ledger free and the twelfth session unused.
+On Linux the host needs its own sign-in on that machine; without one the four checks are ``not-run``.
 The route takes no MCP server from a plugin, so the session gets the server that the package declares by ``--mcp-config``. That the
 host itself starts the server of the installed plugin is what ``host-connection`` checks.
 
@@ -111,6 +114,7 @@ LONG_SECONDS = 10
 CLIENT_LIMIT_SECONDS = 60
 PLANNED_SESSIONS = 12  # section 12 of the protocol of the measurement: three runs with 4 sessions
 PASS, FAIL, NOT_RUN = "pass", "fail", "not-run"
+NO_ENVELOPE = {"status": "without a result"}  # of a call that the server did not answer, or whose answer the host cut or replaced
 SHIELD = """(version 1)
 (allow default)
 (deny process-exec (literal "/usr/bin/security"))
@@ -1288,6 +1292,9 @@ class Sessions:
             self.stop(f"the model {'stopped' if seen['assistant'] else 'never answered'}: {seen['service'] or 'no message'}")
         if not measure.holds(lambda: self.route.host() == self.host):
             self.stop("the installed or the pinned host changed during a session")
+        if any(call["name"] == "analyze-work" and call.get("value", NO_ENVELOPE)["status"] == NO_ENVELOPE["status"]
+               for call in seen["calls"].values()):
+            self.over = "an earlier session had a call without an envelope of the server: the host may have answered in its place"
         need(outcome == "completed", f"the session ended as {outcome}")
         need(delete or measure.tree_digest(self.package) == self.digest, "the package changed during the session")
         return [call for call in seen["calls"].values() if "value" in call]
@@ -1396,7 +1403,7 @@ class Sessions:
                 except ValueError:
                     value = None
                 if not isinstance(value, dict) or "status" not in value:  # the host cut it, or answered in its place
-                    value = {"status": "without a result", "summary": text[:200]}
+                    value = {**NO_ENVELOPE, "summary": text[:200]}
                 call.update(value=value, seconds=time.monotonic() - call.pop("at"))
 
 

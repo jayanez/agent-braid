@@ -179,7 +179,8 @@ The libraries inside the runtimes and inside the packages with native code:
   text is not the one of the list. **Pending a run on the published build.**
 - **Rust libraries.** cryptography, pydantic_core and rpds-py contain compiled Rust libraries (crates), and name them in their SBOMs.
   `crates.json` lists 139 crates of the public registry, each with the licence that it declares, and `crates/` has the licence files
-  from their archives. The licences are MIT, Apache-2.0, BSD, Zlib, Unicode and Unlicense. `self_cell` also offers GPL-2.0, and
+  from their archives. A file with the same bytes is there once, and `crates.json` says which files belong to each crate. The licences
+  are MIT, Apache-2.0 (three crates only with the LLVM exception), BSD, Zlib, Unicode and Unlicense. `self_cell` also offers GPL-2.0, and
   `r-efi` LGPL-2.1, only as a choice beside Apache-2.0. The list includes crates that only the build of a package uses.
 - **Not in the package.** Tcl/Tk with `tkinter`, IDLE and `turtle`, the Berkeley DB interface and `ensurepip`: nothing uses them.
 - **Gap: one crate.** The archive of `wit-bindgen-rt` 0.39.0 has no licence file. For it the package has the standard text of a licence

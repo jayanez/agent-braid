@@ -190,6 +190,44 @@ class WrapperCase(unittest.TestCase):
         self.assertEqual((process.returncode, error), (0, b''))
         return output
 
+    def group(self, shell, **extra):
+        """A run of H2 in a process group of its own, so that what it leaves can be seen and ended."""
+        with mock.patch.object(subprocess, 'Popen', functools.partial(subprocess.Popen, start_new_session=True)):
+            process = self.start('H2', shell, **extra)
+
+        def end():
+            with suppress(ProcessLookupError, PermissionError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.communicate()
+
+        self.addCleanup(end)
+        process.stdin.close()
+        process.stdin = None
+        return process
+
+    def until(self, seconds, found, message):
+        end = time.monotonic() + seconds
+        while not found():
+            self.assertLess(time.monotonic(), end, message)
+            time.sleep(0.05)
+
+    @staticmethod
+    def gone(number, kill=os.kill):
+        try:
+            kill(number, 0)
+        except ProcessLookupError:
+            return True
+        except PermissionError:  # macOS says this of a group in which every process has ended and waits for its parent
+            pass
+        return False
+
+    def alone(self, shell, **extra):
+        """A run of H2 of which no process is left. A timer of the wrapper can start its `sleep` when the wrapper has ended, and
+        the stand-in then writes in the log of programs of the next run."""
+        process = self.group(shell, **extra)
+        self.assertEqual((*process.communicate(timeout=20), process.returncode), (b'', b'', 0))
+        self.until(30, lambda: self.gone(process.pid, os.killpg), 'a process is left')
+
     @property
     def notify(self):
         return self.home / 'notify'
@@ -398,37 +436,6 @@ class FailureTests(WrapperCase):
             with self.subTest(body):
                 self.slow(body, 'timeout', ('H1', 'H2'), limit=25)  # a child that is not stopped sleeps 30 s
 
-    def group(self, shell):
-        """A run of H2 in a process group of its own, so that what it leaves can be seen and ended."""
-        with mock.patch.object(subprocess, 'Popen', functools.partial(subprocess.Popen, start_new_session=True)):
-            process = self.start('H2', shell)
-
-        def end():
-            with suppress(ProcessLookupError, PermissionError):
-                os.killpg(process.pid, signal.SIGKILL)
-            process.communicate()
-
-        self.addCleanup(end)
-        process.stdin.close()
-        process.stdin = None
-        return process
-
-    def until(self, seconds, found, message):
-        end = time.monotonic() + seconds
-        while not found():
-            self.assertLess(time.monotonic(), end, message)
-            time.sleep(0.05)
-
-    @staticmethod
-    def gone(number, kill=os.kill):
-        try:
-            kill(number, 0)
-        except ProcessLookupError:
-            return True
-        except PermissionError:  # macOS says this of a group in which every process has ended and waits for its parent
-            pass
-        return False
-
     def test_a_child_is_killed_although_nobody_reads_the_pipe(self):
         """The line of the watchdog then waits in a full pipe, and the child must not wait with it. The reader is stopped, so this
         does not depend on how busy the machine is."""
@@ -468,14 +475,15 @@ exec yes''')
             self.assertEqual(self.codes(), [('H2', 'child-failed')])
 
     def test_the_watchdog_ends_with_the_child(self):
-        self.program('sleep', 'echo $$ >>"$TEST_PROGRAMS"; exec /bin/sleep "$@"')
+        self.program('sleep', 'echo $$ >>"$TEST_PROGRAMS"; exec /bin/sleep 15')
         for shell, _ in self.each(('H2',)):
             self.programs.unlink(missing_ok=True)
-            self.body("/bin/sleep 0.5; echo '{}'")  # long enough for the watchdog to be asleep
+            # It ends when both timers are asleep, however long a busy machine needs for that.
+            self.body("""until [ "$(grep -c '^[0-9]' "$TEST_PROGRAMS")" -ge 2 ]; do /bin/sleep 0.1; done; echo '{}'""")
             self.assertEqual(self.wrapper('H2', shell), b'')
             numbers = [int(line) for line in self.programs.read_text().splitlines() if line.isdigit()]
             self.assertEqual(len(numbers), 2)  # one for each signal, and no more
-            self.until(2, lambda: all(map(self.gone, numbers)), 'a watchdog is still asleep')
+            self.until(10, lambda: all(map(self.gone, numbers)), 'a watchdog is still asleep')
 
     def test_the_wrapper_does_not_wait_for_a_watchdog_that_misses_its_signal(self):
         """A shell can miss TERM for as long as its `sleep` lasts. Here the caller ignores TERM, and no shell can undo that."""
@@ -701,7 +709,7 @@ class SettingTests(WrapperCase):
                                                 env={**env, 'PYTHONPATH': str(ROOT)}).rstrip('\n'))
             with self.subTest(extra=extra):
                 self.assertTrue(home.is_relative_to(self.base))
-                self.wrapper('H2', SHELLS[0], HOME=str(user), **extra)
+                self.alone(SHELLS[0], HOME=str(user), **extra)
                 self.assertEqual(len(self.runs()), 1)
                 (home / 'notify').mkdir(parents=True)
                 (home / 'notify/mode').write_text('off')
@@ -733,7 +741,7 @@ class SettingTests(WrapperCase):
         for extra, home in (({}, default), ({'XDG_DATA_HOME': ''}, default), ({'XDG_DATA_HOME': 'user'}, default),
                             ({'XDG_DATA_HOME': str(self.base / 'xdg')}, self.base / 'xdg/agent-braid')):
             with self.subTest(extra=extra):
-                self.wrapper('H2', SHELLS[0], AGENT_BRAID_HOME=None, **extra)
+                self.alone(SHELLS[0], AGENT_BRAID_HOME=None, **extra)
                 self.assertEqual(len(self.runs()), 1)
                 (home / 'notify').mkdir(parents=True)
                 (home / 'notify/mode').write_text('off')

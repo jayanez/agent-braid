@@ -7,18 +7,22 @@ from pathlib import Path
 import shutil
 import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
 from scripts import build_native_plugin
 from scripts import check_notices_release as module
 from scripts import spec094_measure as measure
+from scripts.beta_session_ledger import Ledger
 from scripts.build_native_plugin import assemble
 from tests.test_native_plugin_build import _fake_extract, _fake_run
 from tests.test_notify_companion import TABLE
+from tests.test_spec094_measure import outcome_row
 
 MAIN, COMPANION = 'plugins/agent-braid', 'plugins/agent-braid-notify'
 HOOKS, MANIFEST, CATALOG = f'{COMPANION}/hooks/hooks.json', f'{COMPANION}/.claude-plugin/plugin.json', '.claude-plugin/marketplace.json'
+TEXTS = ('GUIDE.md', 'EXAMPLES.md', 'ADMIN_GUIDE.md')  # not taken from the script, which could lose one
 REASON = 'No notice is sent because the measurement of the notices did not run.'
 
 
@@ -28,27 +32,59 @@ def edit(path, change):
     path.write_text(json.dumps(value))
 
 
-def only_inbox(value):
-    for event, groups in value['hooks'].items():
-        value['hooks'][event] = [group for group in groups if group['hooks'][0]['command'][-2:] not in ('H1', 'H2')]
-
-
 class ReleaseCheckTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         scratch = tempfile.TemporaryDirectory()
         cls.addClassCleanup(scratch.cleanup)
         cls.base, cls.builds = Path(scratch.name).resolve(), {}
-        for name, options in (('none', {}), ('full', {'include_notices': True})):
+        for name, options in (('none', {}), ('inbox', {'include_notices': 'inbox'}), ('full', {'include_notices': True})):
             with mock.patch.object(build_native_plugin.subprocess, 'run', _fake_run), \
                     mock.patch.object(build_native_plugin, '_download'), \
                     mock.patch.object(build_native_plugin, 'extract_runtime', _fake_extract), \
                     mock.patch.object(build_native_plugin, 'prepare_bytecode', return_value={'mode': 'fixture'}):
                 built = assemble(cls.base / name / 'build', cls.base / 'cache', platforms=['macos-arm64'], allow_dirty=True, **options)
             cls.builds[name] = (Path(built['marketplace']), built['treeSha256'])
-        inbox = Path(shutil.copytree(cls.builds['full'][0], cls.base / 'inbox/build', symlinks=True))
-        edit(inbox / HOOKS, only_inbox)
-        cls.builds['inbox'] = (inbox, build_native_plugin.tree_digest(inbox))
+        # The measurement has its ledger in the place of the real one, and its own home and protocol, as in the tests of the launcher.
+        cls.ledger = Ledger(cls.base / 'ledger.jsonl')
+        cls.ledger.init()
+        first = {'rows': 1, 'sha256': measure.sha256(cls.ledger.path.read_bytes())}
+        protocol = cls.base / 'protocol.md'
+        protocol.write_text(measure.PROTOCOL.read_text().replace(json.dumps(measure.REGISTERED['ledgerStart']), json.dumps(first)))
+        (cls.base / 'home').mkdir()
+        for patch in (mock.patch.dict(measure.REGISTERED, {'ledgerStart': first}), mock.patch.object(measure, 'PROTOCOL', protocol),
+                      mock.patch.object(measure, 'user_home', return_value=cls.base / 'home'),
+                      mock.patch.object(measure, 'temporary', return_value=[])):  # the directories of a test are temporary
+            patch.start()
+            cls.addClassCleanup(patch.stop)
+        cls.sessions = [cls.session() for _ in range(1 + sum(measure.REGISTERED['arms'].values()))]
+        cls.measurement = cls.measure('measurement')
+
+    @classmethod
+    def session(cls):
+        entry = cls.ledger.reserve(measure.HOST, measure.PURPOSE, 'subscription', '0', env={})
+        cls.ledger.settle(entry, None, 'completed')
+        return entry
+
+    @classmethod
+    def measure(cls, name, change=None, **plan):
+        """An invented measurement of the plugins of the full build, in the files and by the functions of the launcher. Every session
+        shows what allows the registration, except where `change` has another outcome for a case."""
+        work = measure.fresh(cls.base / name)
+        cases = measure.generate_cases(measure.REGISTERED['seed'], measure.REGISTERED['arms'])
+        (work / 'preflight.json').write_text(json.dumps({'ledger': cls.sessions[0]}))
+        value = {'registered': measure.REGISTERED, 'protocolSha256': measure.registered(measure.PROTOCOL),
+                 'launcherSha256': measure.launcher(), 'preflightSha256': measure.file_hash(work / 'preflight.json'),
+                 'host': {'executableSha256': 'e', 'version': '9'}, 'cases': cases, 'order': [case['id'] for case in cases],
+                 'plugins': {path.name: measure.tree_digest(path) for path in (cls.builds['full'][0] / 'plugins').iterdir()}, **plan}
+        value['planSha256'] = measure.sealed(value)
+        (work / 'plan.json').write_text(json.dumps(value))
+        with mock.patch.object(measure.os, 'fsync'):
+            for case, entry in zip(cases, cls.sessions[1:], strict=True):
+                for row in ({'row': 'started', 'case': case['id'], 'attempt': 1, 'ledger': entry},
+                            outcome_row(case, **(change or {}).get(case['id'], {}))):
+                    measure.append_result(work / 'results.jsonl', value, row)
+        return work
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -56,7 +92,7 @@ class ReleaseCheckTests(unittest.TestCase):
         self.directory = Path(directory.name).resolve()
         self.docs = self.directory / 'pilot'
         self.docs.mkdir()
-        for name in module.PILOT_TEXTS:
+        for name in TEXTS:
             (self.docs / name).write_text('A text.\n')
         self.notes = self.directory / 'notes.md'
         self.notes.write_text('# Notes\n\n' + REASON.replace('because ', 'because\n') + '\n')
@@ -82,22 +118,21 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertTrue(reason['detail'])
         return reason['detail']
 
-    def measured(self, package, summary=None, plan=None):
-        """The two files of an invented measurement of the plugins of this package, which allows the registration."""
-        plugins = {name: measure.tree_digest(package / 'plugins' / name) for name in (measure.MAIN, measure.COMPANION)}
-        value = {'registered': measure.REGISTERED, 'protocolSha256': measure.registered(measure.PROTOCOL), 'plugins': plugins, **(plan or {})}
-        value['planSha256'] = measure.sealed(value)
-        result = {'schema': 'agent-braid-spec094-summary/v1', 'planSha256': value['planSha256'], 'plugins': value['plugins'],
-                  'protocolSha256': value['protocolSha256'], 'measurementAllowsRegistration': True, **(summary or {})}
-        paths = {'plan': self.directory / 'plan.json', 'summary': self.directory / 'summary.json'}
-        paths['plan'].write_text(json.dumps(value))
-        paths['summary'].write_text(json.dumps(result))
-        return paths
+    def measured(self, work=None):
+        return {'measurement': work or self.measurement, 'ledger': self.ledger.path}
+
+    def remeasured(self, change):
+        """The measurement again, at its own path in this test, after a change of its files."""
+        shutil.rmtree(self.directory / 'work', ignore_errors=True)
+        work = Path(shutil.copytree(self.measurement, self.directory / 'work'))
+        (work / measure.MARK).write_bytes(measure._mark(work))
+        change(work)
+        return self.measured(work)
 
     # -- the variant ---------------------------------------------------------------
     def test_each_variant_passes_under_its_own_name_and_under_no_other(self):
         for found, (package, digest) in self.builds.items():
-            options = {'release_notes': self.notes, **(self.measured(package) if found == 'full' else {})}
+            options = {'release_notes': self.notes, **(self.measured() if found == 'full' else {})}
             for required in ('none', 'inbox', 'full'):
                 with self.subTest(found=found, required=required):
                     if found != required:
@@ -211,7 +246,7 @@ class ReleaseCheckTests(unittest.TestCase):
                     self.assertIn(name, self.refused('experimental-label', package, variant, release_notes=self.notes))
 
     def test_a_pilot_text_names_the_option_only_when_the_catalog_has_the_companion(self):
-        for name in module.PILOT_TEXTS:
+        for name in TEXTS:
             with self.subTest(name):
                 text = (self.docs / name).read_text()
                 (self.docs / name).write_text('Run install.sh --with-notices.')
@@ -231,42 +266,121 @@ class ReleaseCheckTests(unittest.TestCase):
         edit(package / CATALOG, lambda v: v['plugins'].append({'name': 'agent-braid-notify'}))
         self.refused('catalog', package, 'none')
 
+    def test_the_catalog_sends_the_host_to_the_directories_that_are_checked(self):
+        """The host installs what the catalog names, so a check of `plugins/` says nothing about another place."""
+        def entry(name, source):
+            def apply(value):
+                next(x for x in value['plugins'] if x['name'] == Path(name).name)['source'] = source
+            return apply
+        cases = (('inbox', entry(COMPANION, './evil')), ('inbox', entry(COMPANION, f'./{MAIN}')), ('inbox', entry(COMPANION, f'{COMPANION}/')),
+                 ('none', entry(MAIN, {'source': 'github', 'repo': 'other/thing'})), ('none', lambda v: v['plugins'][0].pop('source')),
+                 ('none', lambda v: v.update(metadata={'pluginRoot': './other'})), ('none', lambda v: v.pop('owner')))
+        for number, (variant, change) in enumerate(cases):
+            with self.subTest(number=number):
+                package = self.copy(variant)
+                edit(package / CATALOG, change)
+                self.refused('catalog', package, variant, release_notes=self.notes)
+
+    def test_nothing_stands_beside_the_plugins_of_the_catalog(self):
+        for name, make in (('directory', lambda path: (path / 'hooks').mkdir(parents=True)), ('file', lambda path: path.write_text('')),
+                           ('link', lambda path: path.symlink_to('agent-braid'))):
+            with self.subTest(name):
+                package = self.copy('none')
+                make(package / 'plugins/other')
+                self.assertIn('other', self.refused('catalog', package, 'none'))
+        package = self.copy('inbox')
+        (package / COMPANION).rename(package / 'elsewhere')
+        (package / COMPANION).symlink_to('../elsewhere')
+        self.refused('catalog', package, 'inbox', release_notes=self.notes)
+
+    def test_a_symbolic_link_counts_as_a_file(self):
+        for name, code in (('hooks', 'main-plugin-hooks'), ('commands', 'piece-5'), ('workflows', 'piece-5'), ('skills/braid-gate', 'piece-5')):
+            with self.subTest(name):
+                package = self.copy('none')
+                (package / MAIN / name).symlink_to(package / MAIN / 'assets')
+                self.refused(code, package, 'none')
+
     def test_the_inbox_variant_needs_release_notes_that_say_why_no_notice_is_sent(self):
         package = self.builds['inbox'][0]
         self.refused('release-notes', package, 'inbox')
         self.refused('release-notes', package, 'inbox', release_notes=self.directory / 'missing')
-        for text in ('The companion sends no notice.', 'No notice is sent.', 'No notice is sent because', 'No notice is sent because ...'):
+        for text in ('The companion sends no notice.', 'No notice is sent.', 'No notice is sent because', 'No notice is sent because ...',
+                     'It is not true that No notice is sent because of anything.', 'No notice is sent because\n\nAnother paragraph.'):
             with self.subTest(text):
                 self.notes.write_text(text)
                 self.assertIn('No notice is sent because', self.refused('release-notes', package, 'inbox', release_notes=self.notes))
 
     # -- the measurement -------------------------------------------------------------
-    def test_the_full_variant_needs_the_plan_and_a_summary_that_allows_it(self):
+    def test_the_full_variant_needs_the_directory_of_the_measurement_and_its_ledger(self):
         package = self.builds['full'][0]
-        paths = self.measured(package)
+        self.assertEqual(self.check(package, 'full', **self.measured())[0], 0)
         self.refused('measurement', package, 'full')
-        self.refused('measurement', package, 'full', plan=paths['plan'])
-        self.refused('measurement', package, 'full', summary=paths['summary'])
-        for name, summary in {'not allowed': {'measurementAllowsRegistration': False}, 'not said': {'measurementAllowsRegistration': 'yes'},
-                              'of another plan': {'planSha256': '0' * 64}, 'of another protocol': {'protocolSha256': '0' * 64},
-                              'of other plugins': {'plugins': {}}, 'no summary': {'schema': 'x'}}.items():
+        for name, value in self.measured().items():
+            self.assertIn('--ledger', self.refused('measurement', package, 'full', **{name: value}))
+        self.refused('work-directory', package, 'full', **self.measured(self.directory / 'none'))
+        self.refused('ledger', package, 'full', measurement=self.measurement, ledger=self.directory / 'none')
+        self.refused('ledger', package, 'full', measurement=self.measurement, ledger=module.ROOT / 'none')
+
+    def test_the_answer_is_computed_and_no_file_is_believed(self):
+        """A summary that says yes stands beside each of these; what the sessions showed says no, or cannot be trusted."""
+        def yes(work):
+            (work / 'summary.json').write_text(json.dumps({'schema': 'agent-braid-spec094-summary/v1', 'complete': True,
+                                                           'measurementAllowsRegistration': True}))
+
+        def rows(change):
+            def apply(work):
+                lines = (work / 'results.jsonl').read_text().splitlines()
+                (work / 'results.jsonl').write_text('\n'.join(change(lines)) + '\n')
+            return apply
+
+        cases = {
+            'one line edited': ('results-changed', rows(lambda x: [x[0], x[1].replace('"attempt":1', '"attempt":2'), *x[2:]])),
+            'one line less': ('results-changed', rows(lambda x: [*x[:4], *x[5:]])),
+            'the last outcome less': ('measurement', rows(lambda x: x[:-1])),
+            'no results': ('measurement', lambda work: (work / 'results.jsonl').unlink()),
+            'a stop': ('measurement', lambda work: (work / measure.STOPPED).write_text('a reason')),
+            'an edited plan': ('plan-changed', lambda work: edit(work / 'plan.json', lambda v: v['plugins'].update({'agent-braid': '0' * 64}))),
+            'another preflight': ('preflight-changed', lambda work: edit(work / 'preflight.json', lambda v: v.update(ok=True))),
+        }
+        package = self.builds['full'][0]
+        for name, (code, change) in cases.items():
             with self.subTest(name):
-                self.refused('measurement', package, 'full', **self.measured(package, summary))
-        paths = self.measured(package)
-        edit(paths['plan'], lambda v: v['plugins'].update({'agent-braid': '0' * 64}))
-        self.assertIn('seal', self.refused('measurement', package, 'full', **paths))
-        for plan in ({'protocolSha256': '0' * 64}, {'registered': {}}):
-            with self.subTest(plan=plan):
-                self.refused('measurement', package, 'full', **self.measured(package, plan=plan))
+                self.refused(code, package, 'full', **self.remeasured(lambda work: (yes(work), change(work))))  # noqa: B023
+        self.refused('work-directory', package, 'full', **self.measured(shutil.copytree(self.measurement, self.directory / 'copied')))
+
+    def test_a_measurement_whose_sessions_do_not_allow_it_is_refused(self):
+        package = self.builds['full'][0]
+        for number, change in enumerate(({'A07': {'detected': False, 'notices': 0}}, {'C02': {'notices': 1}}, {'W03': {'scored': False}})):
+            with self.subTest(change=change):
+                self.assertIn('allow', self.refused('measurement', package, 'full', **self.measured(self.measure(f'no-{number}', change))))
+        with self.subTest('rows without their figures'):
+            work = self.measure('no-figures', {'A07': {'detected': None}})
+            self.refused('measurement', package, 'full', **self.measured(work))
+        for name, plan, code in (('protocol', {'protocolSha256': '0' * 64}, 'protocol-changed'),
+                                 ('launcher', {'launcherSha256': '0' * 64}, 'launcher-changed'), ('parameters', {'registered': {}}, 'plan-changed')):
+            with self.subTest(name):
+                self.refused(code, package, 'full', **self.measured(self.measure(f'other-{name}', **plan)))
+
+    def test_a_session_of_the_ledger_that_the_measurement_does_not_have_is_refused(self):
+        files = {path: path.read_bytes() for path in (self.ledger.path, self.ledger.lock_path)}
+        self.addCleanup(lambda: [path.write_bytes(data) for path, data in files.items()])
+        self.session()
+        self.refused('measurement', self.builds['full'][0], 'full', **self.measured())
+
+    def test_the_check_changes_nothing_in_the_measurement(self):
+        files = [self.ledger.path, self.ledger.lock_path, *(path for path in self.measurement.rglob('*') if path.is_file())]
+        before = [(path, path.read_bytes(), path.stat().st_mtime_ns) for path in files]
+        self.check(self.builds['full'][0], 'full', **self.measured())
+        self.assertEqual([(path, path.read_bytes(), path.stat().st_mtime_ns) for path in files], before)
+        self.assertEqual(sorted(path for path in self.measurement.rglob('*') if path.is_file()), sorted(files[2:]))
 
     def test_one_byte_in_either_plugin_makes_it_another_build_than_the_measured_one(self):
         for name in (MAIN, COMPANION):
             with self.subTest(name):
                 package = self.copy('full')
-                paths = self.measured(package)
                 with (package / name / 'README.md').open('a') as stream:
                     stream.write('\n')
-                self.assertIn(Path(name).name, self.refused('measured-build', package, 'full', **paths))
+                self.assertIn(Path(name).name, self.refused('measured-build', package, 'full', **self.measured()))
 
 
 if __name__ == '__main__':

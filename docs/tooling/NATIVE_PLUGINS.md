@@ -989,7 +989,8 @@ and what blocks the deletion.
 | Local telemetry and the tokens of the activity viewer | yes |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
 | Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
-| The settings of the companion, in the same directory | no: without them, a companion that you turned off would be on again |
+| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*` and `agent-braid-analysis-*` in the system temporary directory) | no, and not listed: delete them by hand |
+| The settings of the companion, in the directory of its record | no: without them, a companion that you turned off would be on again |
 | Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
 | Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |
 | `.DS_Store` files that macOS Finder left in these directories | with their directory: listed, and deleted or kept as it is |
@@ -1085,7 +1086,8 @@ Four of its checks start a model session of Claude Code, and they are off unless
 `--run-host-sessions`. One complete run spends exactly 4 sessions of the subscription; the plan has
 12, for three runs. They use the route of the seeded measurement, so they also need `--ledger` (the
 session ledger of the plan), `--preflight` (the receipt that confirmed the route) and a copy of the
-installed host. Add `--list` to see what a command would run: it starts and writes nothing. Do not
+installed host. When an analysis comes back without the result of the server, no other session
+starts, because the host may have answered in its place. Add `--list` to see what a command would run: it starts and writes nothing. Do not
 run the script inside another sandbox; on macOS it refuses. Without a signed-in host, for example on
 a Linux runner, the four checks are `not-run`.
 
@@ -1108,15 +1110,16 @@ you publish, and name the variant that the release is meant to have:
 | Variant | The build has | Also needed |
 |---|---|---|
 | `none` | no companion | no pilot text names `--with-notices` |
-| `inbox` | a companion that registers only the inbox events | release notes with the sentence "No notice is sent because ..." and the reason |
-| `full` | a companion that also checks for conflicts | the plan and the summary of the [seeded measurement](../../specs/094-companion-notices/measurement-protocol.md) of exactly these two plugins |
+| `inbox` | a companion that registers only the inbox events | release notes in which a line begins with "No notice is sent because" and the reason |
+| `full` | a companion that also checks for conflicts | `--measurement` and `--ledger`: the work directory and the session ledger of the [seeded measurement](../../specs/094-companion-notices/measurement-protocol.md) of exactly these two plugins |
 
 ```sh
 python3 scripts/check_notices_release.py agent-braid-plugin.tar.gz --variant none
 ```
 
-It ends with 64 and the reason when the build has another variant, a hook outside the closed table, a `braid-gate` command, or a
-companion that does not say that it is experimental. It prints the `treeSha256`, which must be the one that was qualified. It does
+It ends with 64 and the reason when the build has another variant, a catalog that names another place than these plugins, a hook
+outside the closed table, a `braid-gate` command, or a companion that does not say that it is experimental. For `full` it computes
+the answer of the measurement from the results themselves and takes no printed summary. It prints the `treeSha256`, which must be the one that was qualified. It does
 not replace the reviews and host observations that SPEC-094 asks for.
 
 Use the resulting absolute catalog path with the commands above, omitting `--ref`

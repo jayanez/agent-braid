@@ -4,22 +4,29 @@
 
     python3 scripts/check_notices_release.py BUILD --variant none
     python3 scripts/check_notices_release.py BUILD --variant inbox --release-notes NOTES.md
-    python3 scripts/check_notices_release.py BUILD --variant full --plan plan.json --summary summary.json
+    python3 scripts/check_notices_release.py BUILD --variant full --measurement WORK --ledger LEDGER
 
 ``BUILD`` is the output directory of ``build_native_plugin.py``, or the ``agent-braid-plugin.tar.gz`` of its workflow. The variant
 is always named: ``none`` has no companion, ``inbox`` registers only the inbox events (H3 to H6), ``full`` registers the checks for
 conflicts too (H1 and H2). A build with another variant is refused, so nobody publishes one by accident.
 
-Refused are also: a registration outside the closed table; a hook on ``Edit``, ``Write`` or ``NotebookEdit`` (piece 4) or a
+Refused are also: a catalog that sends the host to another place than the directories that are checked here, or anything beside
+them in ``plugins/``; a registration outside the closed table; a hook on ``Edit``, ``Write`` or ``NotebookEdit`` (piece 4) or a
 ``braid-gate`` command (piece 5); a companion that does not say that it is experimental; and a pilot text that names
-``--with-notices`` when the build has no companion. ``inbox`` needs release notes with the words ``No notice is sent because`` and
-the reason. ``full`` needs the plan and the summary of the seeded measurement (T012): the summary must allow the registration, and
-both plugins must be the measured ones, byte for byte.
+``--with-notices`` when the build has no companion. ``inbox`` needs release notes in which a line begins with ``No notice is sent
+because`` and the reason.
+
+``full`` needs the work directory of the seeded measurement (T012), at the place where it was made, and its ledger. The answer is
+computed here with the ``summary`` command of ``spec094_measure.py``, which checks the plan, the chain of the results, the ledger and
+the stops; no printed summary is taken. It must allow the registration, and both plugins must be the measured ones, byte for byte. The
+command refuses when the protocol or its own sources are not those of the plan, so run this in the checkout of the measurement. The
+chain has no key: it shows a changed line, and not a whole measurement that somebody invented together with its ledger.
 
 It starts nothing and changes nothing. It does not repeat the check of the inventories, nor the comparison of two builds: these are in
-``qualify_beta_candidate.py``, and the ``treeSha256`` printed here says that both looked at the same bytes. A summary is believed as
-it is: it has no seal, so take it from the ``summary`` command of ``spec094_measure.py``. Exit status: 0; 64 with one JSON line on
-stderr when it refuses; 2 when an argument has a wrong form.
+``qualify_beta_candidate.py``, and the ``treeSha256`` printed here says that both looked at the same bytes. The main plugin is checked
+by the names of its files only: hooks, commands, workflows and ``braid-gate`` are refused; an agent, a settings file or hooks in the
+text of a skill are not seen. Of the two catalogs only the one of Claude Code is read. Exit status: 0; 64 with one JSON line on stderr
+when it refuses; 2 when an argument has a wrong form.
 """
 
 from __future__ import annotations
@@ -39,16 +46,17 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.beta_session_ledger import LedgerRefusal  # noqa: E402
 from scripts.build_native_plugin import NOTICES_FILES  # noqa: E402
-from scripts.spec094_measure import (COMPANION, EXIT_REFUSED, MAIN, PROTOCOL, REGISTERED, Refused, read_object, refuse,  # noqa: E402
-                                     registered, sealed, tree_digest)
+from scripts.spec094_measure import COMPANION, EXIT_REFUSED, MAIN, Refused, execute, read_object, refuse, tree_digest  # noqa: E402
 
 VARIANTS = ("none", "inbox", "full")
 CATALOG = ".claude-plugin/marketplace.json"
 MANIFEST = ".claude-plugin/plugin.json"
 PILOT_TEXTS = ("GUIDE.md", "EXAMPLES.md", "ADMIN_GUIDE.md")  # the README of the kit describes the builds, so it is not one of them
 OPTION = "--with-notices"
-WHY = re.compile(r"No notice is sent because (?=\w)")
+# At the start of a line, so that no other sentence turns its meaning; the text may be wrapped, within one paragraph.
+WHY = re.compile("^" + r"(?:[ \t]+|[ \t]*\n[ \t]*)".join("No notice is sent because".split() + [r"(?=\w)"]), re.M)
 EDITORS = ("Edit", "Write", "NotebookEdit")
 # What a manifest or a catalog entry may say. Any other key could add a hook, a command or another component.
 KEYS = {"name", "version", "description", "author", "license", "homepage", "repository", "engines", "source"}
@@ -104,11 +112,16 @@ def known_keys(value: Mapping[str, Any], where: str) -> None:
         refuse("manifest-key", f"{where} has {', '.join(extra)}; it may only describe the plugin")
 
 
+def top(name: str) -> str:
+    return name.partition("/")[0]
+
+
 def check_files(plugin: Path) -> set[str]:
-    """No piece 5 in a plugin, by the names of its files. The packaged Python runtime is not looked at. Returns the names."""
-    names = {path.relative_to(plugin).as_posix() for path in plugin.rglob("*") if not path.is_dir()}
+    """No piece 5 in a plugin, by the names of its files; a symbolic link counts as a file, because the search does not go
+    behind it. The packaged Python runtime is not looked at. Returns the names."""
+    names = {path.relative_to(plugin).as_posix() for path in plugin.rglob("*") if path.is_symlink() or not path.is_dir()}
     names = {name for name in names if not name.startswith("runtime/")}
-    if found := sorted(name for name in names if name.startswith(("commands/", "workflows/")) or "braid-gate" in name):
+    if found := sorted(name for name in names if top(name) in ("commands", "workflows") or "braid-gate" in name):
         refuse("piece-5", f"{plugin.name} has {found[0]}: a braid-gate command (piece 5) is not part of a release")
     return names
 
@@ -157,13 +170,19 @@ def check_companion(companion: Path, entry: Mapping[str, Any]) -> str:
 
 def check_package(root: Path) -> str:
     """The variant of a build that keeps every rule which does not depend on the variant."""
-    entries = read_object(root / CATALOG, "package", plugins=list)["plugins"]
+    catalog = read_object(root / CATALOG, "package", plugins=list)
+    if set(catalog) != {"name", "owner", "plugins"}:
+        refuse("catalog", "it has other keys than name, owner and plugins, and such a key can move the plugins")
+    entries = catalog["plugins"]
     for entry in entries:
         known_keys(entry, f"the entry {entry.get('name')} of the catalog")
     main, companion = root / "plugins" / MAIN, root / "plugins" / COMPANION
-    if [entry.get("name") for entry in entries] != [MAIN, *([COMPANION] if companion.exists() else [])]:
-        refuse("catalog", "the entries of the catalog are not the plugins of the build")
-    if any(name.startswith("hooks/") for name in check_files(main)):
+    names = [MAIN, *([COMPANION] if companion.exists() else [])]
+    if [(entry.get("name"), entry.get("source")) for entry in entries] != [(name, f"./plugins/{name}") for name in names]:
+        refuse("catalog", "its entries are not the plugins of the build, each with the source ./plugins/ and its name")
+    if other := sorted(path.name for path in (root / "plugins").iterdir() if path.name not in names or path.is_symlink()):
+        refuse("catalog", f"plugins/ has {', '.join(other)}, which is not a directory that the catalog names")
+    if any(top(name) == "hooks" for name in check_files(main)):
         refuse("main-plugin-hooks", "the main plugin has hooks, and it never installs one")
     known_keys(read_object(main / MANIFEST, "package"), "the manifest of the main plugin")
     return check_companion(companion, entries[1]) if companion.exists() else "none"
@@ -176,23 +195,22 @@ def text_of(path: Path, code: str) -> str:
         refuse(code, f"{path.name} is missing or cannot be read")
 
 
-def check_measurement(root: Path, plan_path: Path | None, summary_path: Path | None) -> None:
+def check_measurement(root: Path, work: Path | None, ledger: Path | None) -> None:
     """H1 and H2 only with a measurement that allows them, of these two plugins (sections 13 and 14 of the protocol)."""
-    if plan_path is None or summary_path is None:
-        refuse("measurement", "full needs --plan and --summary: without a measurement H1 and H2 are not registered")
-    plan = read_object(plan_path, "measurement", plugins=dict)
-    summary = read_object(summary_path, "measurement")
-    if plan.get("planSha256") != sealed(plan):
-        refuse("measurement", "the plan was changed: its seal is another one")
-    if plan.get("registered") != REGISTERED or plan.get("protocolSha256") != registered(PROTOCOL):
-        refuse("measurement", "the plan is of another protocol than the one in this checkout")
-    same = {"schema": "agent-braid-spec094-summary/v1", **{key: plan[key] for key in ("planSha256", "protocolSha256", "plugins")}}
-    if {key: summary.get(key) for key in same} != same:
-        refuse("measurement", "the summary is not the one of this plan")
-    if summary.get("measurementAllowsRegistration") is not True:
-        refuse("measurement", "by the rules of the protocol, the summary does not allow the registration of H1 and H2")
+    if work is None or ledger is None:
+        refuse("measurement", "full needs --measurement and --ledger: without a measurement H1 and H2 are not registered")
+    try:
+        summary = execute(argparse.Namespace(action="summary", work=work, ledger=ledger))
+    except Refused as refused:
+        refuse(refused.code, refused.detail or "the summary command of the launcher refuses these files")
+    except LedgerRefusal as error:
+        refuse("ledger", error.code)
+    except (AttributeError, KeyError, StopIteration, TypeError, ValueError) as error:
+        refuse("measurement", f"its files do not have the shape that the launcher writes: {type(error).__name__}")
+    if summary["measurementAllowsRegistration"] is not True:
+        refuse("measurement", "by the rules of the protocol, these results do not allow the registration of H1 and H2")
     for name in (MAIN, COMPANION):
-        if tree_digest(root / "plugins" / name) != plan["plugins"].get(name):
+        if tree_digest(root / "plugins" / name) != summary["plugins"].get(name):
             refuse("measured-build", f"{name} is not the measured one, so its figures are those of another build")
 
 
@@ -208,10 +226,10 @@ def check(args: argparse.Namespace, root: Path) -> dict:
     read = {path: text_of(path, code) for path, code in texts}
     if found == "none" and (named := [path.name for path, text in read.items() if OPTION in text]):
         refuse("pilot-guide", f"{', '.join(named)} names {OPTION}, and the catalog has no entry {COMPANION}")
-    if found == "inbox" and not WHY.search(" ".join(read.get(args.release_notes, "").split())):
-        refuse("release-notes", "inbox needs --release-notes with the sentence: No notice is sent because <the reason>")
+    if found == "inbox" and not WHY.search(read.get(args.release_notes, "")):
+        refuse("release-notes", "inbox needs --release-notes with a line that begins: No notice is sent because <the reason>")
     if found == "full":
-        check_measurement(root, args.plan, args.summary)
+        check_measurement(root, args.measurement, args.ledger)
     return {"status": "passed", "variant": found, "treeSha256": tree_digest(root), "notChecked": NOT_CHECKED}
 
 
@@ -219,8 +237,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
     parser.add_argument("package", type=Path, metavar="BUILD", help="the directory of the build, or its .tar.gz archive")
     parser.add_argument("--variant", choices=VARIANTS, required=True, help="the variant that the release is meant to have")
-    parser.add_argument("--plan", type=Path, help="plan.json of the seeded measurement; needed for full")
-    parser.add_argument("--summary", type=Path, help="the output of its summary command; needed for full")
+    parser.add_argument("--measurement", type=Path, help="the work directory of the seeded measurement; needed for full")
+    parser.add_argument("--ledger", type=Path, help="the session ledger of that measurement; needed for full")
     parser.add_argument("--release-notes", type=Path, help="the text of the release; needed for inbox")
     parser.add_argument("--pilot-docs", type=Path, default=ROOT / "docs/pilot", help="default: the ones of this checkout")
     args = parser.parse_args(argv)
