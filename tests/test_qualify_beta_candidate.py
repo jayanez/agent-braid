@@ -358,6 +358,7 @@ class KeptDataTests(Case):
             "opens a report to others": "for path in reports[:1]: path.chmod(0o666)",
             "adds to an old report": "for path in reports[:1]: path.with_name('more').touch()",
             "leaves a foreign file": "if rows: (data / 'foreign.txt').touch()",
+            "leaves a foreign directory": "if rows: (data / 'other').mkdir(exist_ok=True)",
             "leaves a loose file among the reports": "for path in reports[:1]: (path.parents[1] / 'loose').touch()",
             "rewrites the registry": "if rows: registry.write_text(json.dumps(rows, indent=1))",
             "starts the counters again": "if rows: (counters / 'metrics.sqlite3').unlink(); count(0)",
