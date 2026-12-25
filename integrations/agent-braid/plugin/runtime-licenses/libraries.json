@@ -3,10 +3,11 @@
   "about": [
     "The third-party libraries that are linked into the Python runtimes and the native wheels of this package.",
     "builtin and shared: each extension module with the libraries that are linked into it, from PYTHON.json of the full archive of the same upstream release (source). Libraries of the operating system are not in the package and not in this list.",
-    "The build fails when one of these libraries, or another native file, has no entry with a licence text here."
+    "The build fails when one of these libraries, or another native file, has no entry with a licence text here, or when a text has another digest than in texts.",
+    "sboms: the files of each wheel in dist-info/sboms. The Rust crates that they name are in crates.json, with their licence files."
   ],
   "notListed": [
-    "The Rust crates inside cryptography, pydantic_core and rpds-py: each wheel names them, with their licences, in its dist-info/sboms directory, but carries no licence text of them.",
+    "Notices that stand only inside the source files of a Rust crate; crates.json has its licence files.",
     "The pieces that a compiler adds to what it builds (compiler-rt, libgcc, the Rust standard library).",
     "Code that CPython keeps in its own source tree and that its licence text does not name, such as HACL* and BLAKE2."
   ],
@@ -36,19 +37,23 @@
       "wheels": {
         "cffi": {
           "version": "2.1.1",
-          "links": []
+          "links": [],
+          "sboms": []
         },
         "cryptography": {
           "version": "50.0.2",
-          "links": ["cryptography:crypto", "cryptography:ssl"]
+          "links": ["cryptography:crypto", "cryptography:ssl"],
+          "sboms": ["cryptography-rust.cyclonedx.json", "sbom.json"]
         },
         "pydantic_core": {
           "version": "2.50.1",
-          "links": []
+          "links": [],
+          "sboms": ["pydantic-core.cyclonedx.json"]
         },
         "rpds-py": {
           "version": "2026.9.1",
-          "links": []
+          "links": [],
+          "sboms": ["rpds-py.cyclonedx.json"]
         }
       }
     },
@@ -89,19 +94,23 @@
       "wheels": {
         "cffi": {
           "version": "2.1.1",
-          "links": ["cffi:ffi"]
+          "links": ["cffi:ffi"],
+          "sboms": []
         },
         "cryptography": {
           "version": "50.0.2",
-          "links": ["cryptography:crypto", "cryptography:ssl"]
+          "links": ["cryptography:crypto", "cryptography:ssl"],
+          "sboms": ["cryptography-rust.cyclonedx.json", "sbom.json"]
         },
         "pydantic_core": {
           "version": "2.50.1",
-          "links": []
+          "links": [],
+          "sboms": ["pydantic-core.cyclonedx.json"]
         },
         "rpds-py": {
           "version": "2026.9.1",
-          "links": []
+          "links": [],
+          "sboms": ["rpds-py.cyclonedx.json"]
         }
       }
     }
@@ -194,6 +203,7 @@
     {
       "name": "OpenSSL in the cryptography wheel",
       "version": "4.0.3",
+      "purl": "pkg:generic/openssl@4.0.3",
       "license": "Apache-2.0",
       "text": "LICENSE.openssl-3.txt",
       "links": ["cryptography:crypto", "cryptography:ssl"]
@@ -205,5 +215,19 @@
       "text": "LICENSE.libffi.txt",
       "links": ["cffi:ffi"]
     }
-  ]
+  ],
+  "texts": {
+    "LICENSE.bzip2.txt": "1f38bbc7caacafd65169276d759c0d88c991b753b643ce35d0e45ea1971dd441",
+    "LICENSE.cpython.txt": "86e61415828a8b5b06ec8d024e6f086ce155a8b85fd0c419c0ba4dc004e74fdd",
+    "LICENSE.expat.txt": "122f2c27000472a201d337b9b31f7eb2b52d091b02857061a8880371612d9534",
+    "LICENSE.libedit.txt": "29cea33c32bbc9785142386377915612a2fa786482c46843383384aded2e09b1",
+    "LICENSE.libffi.txt": "deaf3a42effb551a5b140fa9afefed183a27f1341c6d1bf430d106a5e6931fc0",
+    "LICENSE.liblzma.txt": "9a4062de0a2c388a98cf35a35d348b62fa97c838a71c3c28ee1a2d7d0a565b02",
+    "LICENSE.libuuid.txt": "122ee1f7e258f2c3c0e538a75c037684f420454bf3850ddc74ce750bbf5fe86b",
+    "LICENSE.mpdecimal.txt": "669512af7219f58be03a398766d7c9da11a3b3df9d3f05cb74c5ceca25c8da3b",
+    "LICENSE.ncurses.txt": "87a4c4442337b8968ef956031c406b74f9cb7149b7ba87311bdaba534816201c",
+    "LICENSE.openssl-3.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+    "LICENSE.sqlite.txt": "38bef3d28b24f145ea293bd3b6eb4b20396982abc8303128fb493986ea5bc719",
+    "LICENSE.zlib.txt": "818922b2620f12801a12bf78e399644a30990e66824abd8ca8ec24d451d6f92c"
+  }
 }

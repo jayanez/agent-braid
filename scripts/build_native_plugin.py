@@ -54,7 +54,7 @@ ENGINEERING_MARKER_VALUE = {
 def copy_tracked_workflows(source, destination):
     """Copy only Git-tracked regular files; ignored, untracked and symlinked content never ships.
 
-    The companion of the notices is copied with it too."""
+    The companion of the notices and the licence texts are copied with it too."""
     source = Path(source)
     listing = subprocess.check_output(['git', 'ls-files', '--cached', '-z', '--', '.'], cwd=source)
     names = sorted({os.fsdecode(raw) for raw in listing.split(b'\0') if raw})
@@ -240,12 +240,44 @@ def check_omitted_imports(site):
                     raise ValueError(f'{path.relative_to(site).as_posix()} imports {name}, which the package leaves out')
 
 
-def runtime_libraries(runtime, platform, archive_sha256):
+def check_license_texts(directory, texts):
+    """Stop the build unless each text is there with the bytes that the list gives by digest."""
+    for name, digest in texts.items():
+        if not _has_text(directory, name):
+            raise ValueError(f'{name} has no licence text')
+        if file_hash(Path(directory) / name) != digest:
+            raise ValueError(f'{name} is not the text of the list')
+
+
+def check_sbom(path, package, libraries, listed):
+    """Stop the build when an SBOM of a wheel names a part that neither licence list knows in exactly that version.
+
+    A crate of the registry is known by the digest of its archive, and a crate of the wheel itself by the wheel."""
+    crates = {(x['name'], x['version'], x['sha256']) for x in listed['crates']
+              if x['texts'] and set(x['texts']) <= set(listed['texts'])}
+    own = {(x['name'], x['version'], x['partOf']) for x in listed['ownCrates']}
+    sbom = json.loads(path.read_text(encoding='utf-8'))
+    parts = [*filter(None, [sbom.get('metadata', {}).get('component')]), *sbom.get('components', [])]
+    for part in parts:
+        parts += part.get('components', [])  # the loop goes on with them
+        name, version, purl = part.get('name'), part.get('version'), part.get('purl', '')
+        known = purl.partition('?')[0] in libraries
+        if purl == f'pkg:cargo/{name}@{version}':
+            known = any((name, version, x['content']) in crates for x in part.get('hashes', []) if x['alg'] == 'SHA-256')
+        elif purl.startswith(f'pkg:cargo/{name}@{version}?download_url=file:'):
+            known = (name, version, package) in own
+        if not known:
+            raise ValueError(f'The licence list does not know {name} {version} in {path.name} of {package}')
+
+
+def runtime_libraries(runtime, platform, archive_sha256, licenses):
     """The third-party libraries inside one runtime, each with its licence text; a ValueError when one has none.
 
-    ``libraries.json`` says what upstream linked into each extension module of the archive with this digest. A native file
-    that it does not know, or a package without a licence file, also stops the build."""
-    listed = json.loads((RUNTIME_LICENSES / 'libraries.json').read_text())
+    ``libraries.json`` says what upstream linked into each extension module of the archive with this digest, and
+    ``crates.json`` has the Rust crates that the SBOMs of the wheels name. A native file or a crate that they do not know, a
+    text with another digest, or a package without a licence file also stops the build."""
+    listed, crates = (json.loads((Path(licenses) / x).read_text(encoding='utf-8')) for x in ('libraries.json', 'crates.json'))
+    check_license_texts(licenses, {**listed['texts'], **crates['texts']})
     entry = listed['runtimes'][platform]
     if entry['archiveSha256'] != archive_sha256:
         raise ValueError(f'The licence list is for another runtime archive of {platform}')
@@ -269,16 +301,21 @@ def runtime_libraries(runtime, platform, archive_sha256):
         name, files = package.metadata['Name'], {str(x) for x in package.files or []}
         if not any(PACKAGE_LICENSE.search(x) and _has_text(Path(runtime) / prefix, x) for x in files):
             raise ValueError(f'{name} {package.version} has no licence text')
+        wheel = entry['wheels'].get(name)
+        sboms = sorted(x for x in files if '.dist-info/sboms/' in x)
+        if [Path(x).name for x in sboms] != (wheel['sboms'] if wheel else []):
+            raise ValueError(f'The licence list does not know the SBOMs of {name} {package.version}')
+        for sbom in sboms:
+            check_sbom(Path(runtime) / prefix / sbom, name, {x['purl'] for x in listed['libraries'] if 'purl' in x}, crates)
         if files & packaged:
             packaged -= files
-            wheel = entry['wheels'].get(name)
             if not wheel or wheel['version'] != package.version:
                 raise ValueError(f'The licence list does not know the native files of {name} {package.version}')
             links.update(wheel['links'])
     if packaged:
         raise ValueError(f'No package owns these native files: {", ".join(sorted(packaged))}')
     libraries = [x for x in listed['libraries'] if links & set(x['links'])]
-    unknown = links.difference(*(x['links'] for x in libraries if _has_text(RUNTIME_LICENSES, x['text'])))
+    unknown = links.difference(*(x['links'] for x in libraries if x['text'] in listed['texts']))
     if unknown:
         raise ValueError(f'These libraries of {platform} have no licence text: {", ".join(sorted(unknown))}')
     return [{'name': x['name'], 'version': x['version'], 'license': x['license'], 'text': 'LICENSES/runtime/' + x['text']}
@@ -471,6 +508,9 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
                        # pip splits this variable at spaces, so it gets a URL and not a path.
                        env={**os.environ, 'SOURCE_DATE_EPOCH': str(epoch), 'PIP_CONSTRAINT': BUILD_TOOLS_LOCK.as_uri()})
         wheel = next(wheels.glob('*.whl'))
+        # First, so that the check of each runtime reads the texts that ship.
+        copy_tracked_workflows(ROOT / 'LICENSES', plugin / 'LICENSES')
+        copy_tracked_workflows(RUNTIME_LICENSES, plugin / 'LICENSES/runtime')
         runtime_provenance = {}
         package_licenses = {}
         for platform in selected:
@@ -501,7 +541,7 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
             drop_target_install_artifacts(site)
             aliases = materialize_runtime_links(target)
             check_omitted_imports(site)
-            libraries = runtime_libraries(target, platform, entry['sha256'])
+            libraries = runtime_libraries(target, platform, entry['sha256'], plugin / 'LICENSES/runtime')
             bytecode = prepare_bytecode(target, platform)
             runtime_provenance[platform] = {**entry, 'pythonVersion': lock['pythonVersion'], 'build': lock['build'], 'bytecode': bytecode, 'materializedAliases': aliases,
                                             'libraries': libraries}
@@ -576,8 +616,6 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
             market['plugins'].append({'name': NOTICES_NAME, 'source': f'./plugins/{NOTICES_NAME}',
                                       'description': manifest['description'], 'version': manifest['version']})
             _json(staging / '.claude-plugin/marketplace.json', market)
-        shutil.copytree(ROOT / 'LICENSES', plugin / 'LICENSES')
-        shutil.copytree(RUNTIME_LICENSES, plugin / 'LICENSES/runtime')
         for filename in ('LICENSE', 'NOTICE', 'TRADEMARKS.md'):
             shutil.copyfile(ROOT / filename, plugin / filename)
         shutil.copyfile(ROOT / 'docs/tooling/PLUGIN_PACKAGE_README.md', plugin / 'README.md')

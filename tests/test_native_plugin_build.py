@@ -283,6 +283,7 @@ class RuntimeLicenseTests(unittest.TestCase):
         self.root = Path(self.scratch.name)
         self.source = build_native_plugin.RUNTIME_LICENSES
         self.listed = json.loads((self.source / 'libraries.json').read_text())
+        self.crates = json.loads((self.source / 'crates.json').read_text())
         lock = json.loads((ROOT / 'integrations/agent-braid/plugin/runtime-lock.json').read_text())
         self.archives = {platform: entry['sha256'] for platform, entry in lock['platforms'].items()}
 
@@ -296,16 +297,32 @@ class RuntimeLicenseTests(unittest.TestCase):
             self.write(runtime / name, magic)
         self.write(runtime / 'lib/python3.12/os.py', b'pass')
         for name, wheel in self.listed['runtimes'][platform]['wheels'].items():
-            self.package(runtime, name, wheel['version'], native=magic)
+            self.package(runtime, name, wheel['version'], native=magic, sboms=self.sboms(name))
         self.package(runtime, 'plain', '1')
         return runtime
+
+    @staticmethod
+    def crate(crate, **changed):
+        return {'name': crate['name'], 'version': crate['version'], 'purl': f"pkg:cargo/{crate['name']}@{crate['version']}",
+                'hashes': [{'alg': 'SHA-256', 'content': crate['sha256']}], **changed}
+
+    def sboms(self, name, *more):
+        """The SBOMs of a wheel, with every crate of the list, its own crates and what `more` adds."""
+        own = [{'name': x['name'], 'version': x['version'], 'purl': f"pkg:cargo/{x['name']}@{x['version']}?download_url=file://."}
+               for x in self.crates['ownCrates'] if x['partOf'] == name]
+        rust = {'metadata': {'component': own[0] if own else {}},
+                'components': [*own[1:], *map(self.crate, self.crates['crates']), *more]}
+        library = {'metadata': {}, 'components': [{'name': 'openssl', 'version': '4.0.3', 'purl':
+                   'pkg:generic/openssl@4.0.3?download_url=https://example.invalid/openssl-4.0.3.tar.gz'}]}
+        names = self.listed['runtimes']['linux-x86_64']['wheels'][name]['sboms']
+        return {x: library if x == 'sbom.json' else rust for x in names}
 
     @staticmethod
     def write(path, data):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
 
-    def package(self, runtime, name, version, native=None, license='text'):
+    def package(self, runtime, name, version, native=None, license='text', sboms=()):
         site = runtime / 'lib/python3.12/site-packages'
         info = f'{name}-{version}.dist-info'
         files = {f'{info}/METADATA': f'Name: {name}\nVersion: {version}\n'.encode()}
@@ -313,18 +330,22 @@ class RuntimeLicenseTests(unittest.TestCase):
             files[f'{info}/licenses/LICENSE'] = license.encode()
         if native:
             files[f'{name}/_native.so'] = native
+        for sbom in sboms:
+            files[f'{info}/sboms/{sbom}'] = json.dumps(sboms[sbom]).encode()
         files[f'{info}/RECORD'] = ''.join(f'{x},,\n' for x in files).encode()
         for path, data in files.items():
             self.write(site / path, data)
 
-    def check(self, runtime, platform, listed=None, archive=None):
+    def check(self, runtime, platform, listed=None, archive=None, crates=None, texts=()):
         source = self.source
-        if listed is not None:
+        if listed or crates or texts:
             source = Path(tempfile.mkdtemp(dir=self.root)) / 'licenses'
             shutil.copytree(self.source, source)
-            (source / 'libraries.json').write_text(json.dumps(listed))
-        with mock.patch.object(build_native_plugin, 'RUNTIME_LICENSES', source):
-            return build_native_plugin.runtime_libraries(runtime, platform, archive or self.archives[platform])
+            (source / 'libraries.json').write_text(json.dumps(listed or self.listed))
+            (source / 'crates.json').write_text(json.dumps(crates or self.crates))
+            for name, data in dict(texts).items():
+                (source / name).write_bytes(data) if data is not None else (source / name).unlink()
+        return build_native_plugin.runtime_libraries(runtime, platform, archive or self.archives[platform], source)
 
     def test_each_platform_lists_its_libraries_with_their_texts(self):
         common = {'CPython', 'OpenSSL', 'SQLite', 'Expat', 'libffi', 'bzip2', 'liblzma (XZ Utils)', 'mpdecimal', 'libuuid',
@@ -336,8 +357,80 @@ class RuntimeLicenseTests(unittest.TestCase):
             for library in libraries:
                 self.assertEqual(set(library), {'name', 'version', 'license', 'text'})
                 self.assertRegex(library['text'], r'^LICENSES/runtime/LICENSE\.[a-z0-9-]+\.txt$')
-        self.assertEqual({x.name for x in self.source.iterdir()},
-                         {x['text'] for x in self.listed['libraries']} | {'libraries.json'})
+        texts = {x['text'] for x in self.listed['libraries']}
+        self.assertEqual(set(self.listed['texts']), texts)
+        crates = {text for x in self.crates['crates'] for text in x['texts']}
+        self.assertEqual(set(self.crates['texts']), crates)
+        self.assertEqual(self.files(self.source), texts | crates | {'libraries.json', 'crates.json'})
+
+    @staticmethod
+    def files(directory):
+        return {x.relative_to(directory).as_posix() for x in directory.rglob('*') if x.is_file()}
+
+    def test_the_list_of_the_crates_says_where_each_text_comes_from(self):
+        crates = self.crates['crates']
+        names = [(x['name'], x['version']) for x in crates]
+        self.assertEqual(names, sorted(set(names)))
+        self.assertEqual(len(set(self.crates['texts'].values())), len(self.crates['texts']))  # each text is here once
+        for crate in crates:
+            with self.subTest(crate['name']):
+                self.assertRegex(crate['sha256'], r'^[0-9a-f]{64}$')
+                self.assertTrue(crate['license'])
+                self.assertTrue(crate['texts'])
+        standard = {x['name']: x for x in crates if x.get('noLicenseFile')}
+        self.assertEqual(set(standard), {'wit-bindgen-rt'})
+        self.assertEqual(standard['wit-bindgen-rt']['texts'], ['crates/target-lexicon-0.13.3.LICENSE'])
+
+    def test_a_text_that_is_not_the_one_of_the_list_stops_the_build(self):
+        runtime = self.runtime('linux-x86_64')
+        for name in ('LICENSE.zlib.txt', 'crates/libc-0.2.177.LICENSE-MIT', self.crates['crates'][0]['texts'][0]):
+            text = (self.source / name).read_bytes()
+            for data, message in ((text + b' ', 'is not the text of the list'), (b'', 'has no licence text'), (None, 'has no licence text')):
+                with self.subTest(name=name, message=message), self.assertRaisesRegex(ValueError, f'{name} {message}'):
+                    self.check(runtime, 'linux-x86_64', texts={name: data})
+
+    def test_a_crate_that_the_list_does_not_know_stops_the_build(self):
+        known = self.crates['crates'][0]
+        own = {'name': 'local', 'version': '1', 'purl': 'pkg:cargo/local@1?download_url=file://.'}
+        foreign = {'name': 'pydantic-core', 'version': '2.50.1', 'purl': 'pkg:cargo/pydantic-core@2.50.1?download_url=file://.'}
+        for platform in self.archives:
+            for label, part in (('new', self.crate({**known, 'name': 'new'})), ('version', self.crate({**known, 'version': '99'})),
+                                ('archive', self.crate({**known, 'sha256': '0' * 64})), ('no digest', self.crate(known, hashes=[])),
+                                ('git', self.crate(known, purl=self.crate(known)['purl'] + '?vcs_url=git%2Bhttps://example.invalid')),
+                                ('own', own), ('own crate of another wheel', foreign),
+                                ('no purl', {'name': 'bare', 'version': '1'}),
+                                ('library', {'name': 'zstd', 'version': '1', 'purl': 'pkg:generic/zstd@1'}),
+                                ('inside another', self.crate(known, components=[own]))):
+                runtime = self.runtime(platform)
+                self.package(runtime, 'rpds-py', self.listed['runtimes'][platform]['wheels']['rpds-py']['version'],
+                             native=self.ELF, sboms=self.sboms('rpds-py', part))
+                with self.subTest(platform=platform, label=label), \
+                        self.assertRaisesRegex(ValueError, 'does not know .* rpds-py'):
+                    self.check(runtime, platform)
+
+    def test_each_crate_of_the_list_is_needed(self):
+        runtime = self.runtime('macos-arm64')
+        for kind in ('crates', 'ownCrates'):
+            for index, crate in enumerate(self.crates[kind]):
+                crates = json.loads(json.dumps(self.crates))
+                del crates[kind][index]
+                with self.subTest(crate['name']), self.assertRaisesRegex(ValueError, f"does not know {crate['name']} "):
+                    self.check(runtime, 'macos-arm64', crates=crates)
+        for texts in ([], ['crates/unknown']):
+            crates = json.loads(json.dumps(self.crates))
+            crates['crates'][3]['texts'] = texts
+            with self.subTest(texts=texts), self.assertRaisesRegex(ValueError, crates['crates'][3]['name']):
+                self.check(runtime, 'macos-arm64', crates=crates)
+
+    def test_a_wheel_with_other_sboms_stops_the_build(self):
+        for name in ('cffi', 'cryptography', 'plain'):
+            runtime = self.runtime('linux-x86_64')
+            sboms = {'other.json': {'components': []}} if name != 'cryptography' else \
+                {'sbom.json': self.sboms('cryptography')['sbom.json']}
+            wheel = self.listed['runtimes']['linux-x86_64']['wheels'].get(name)
+            self.package(runtime, name, wheel['version'] if wheel else '1', native=self.ELF if wheel else None, sboms=sboms)
+            with self.subTest(name), self.assertRaisesRegex(ValueError, f'SBOMs of {name}'):
+                self.check(runtime, 'linux-x86_64')
 
     def test_a_library_without_an_entry_or_a_text_stops_the_build(self):
         for platform in self.archives:
@@ -348,7 +441,7 @@ class RuntimeLicenseTests(unittest.TestCase):
                 del listed['libraries'][index]
                 with self.subTest(platform=platform, without=library['name']):
                     if present:
-                        with self.assertRaisesRegex(ValueError, 'no licence text'):
+                        with self.assertRaisesRegex(ValueError, 'no licence text|does not know openssl'):
                             self.check(runtime, platform, listed)
                     else:
                         self.check(runtime, platform, listed)
@@ -444,8 +537,10 @@ class RuntimeLicenseTests(unittest.TestCase):
                 return Path(assemble(self.root / name, self.root / 'cache', allow_dirty=True)['plugin'])
 
         plugin = build('out', self.source)
-        for path in self.source.iterdir():
-            self.assertEqual((plugin / 'LICENSES/runtime' / path.name).read_bytes(), path.read_bytes())
+        packaged = plugin / 'LICENSES/runtime'
+        self.assertEqual(self.files(packaged), self.files(self.source))
+        for name in self.files(self.source):
+            self.assertEqual((packaged / name).read_bytes(), (self.source / name).read_bytes())
         provenance = json.loads((plugin / 'provenance.json').read_text())
         for platform in self.archives:
             libraries = provenance['runtimes'][platform]['libraries']
@@ -455,10 +550,16 @@ class RuntimeLicenseTests(unittest.TestCase):
                 self.assertTrue((plugin / library['text']).is_file())
         source = self.root / 'licenses'
         shutil.copytree(self.source, source)
-        (source / 'LICENSE.zlib.txt').unlink()
+        (source / 'LICENSE.zlib.txt').rename(self.root / 'zlib')
+        for command in (['init', '-q'], ['add', '-A']):
+            subprocess.run(['git', *command], cwd=source, check=True)
+        (self.root / 'zlib').rename(source / 'LICENSE.zlib.txt')  # there, but Git does not track it, so it does not ship
         with self.assertRaisesRegex(ValueError, 'no licence text'):
             build('refused', source)
         self.assertFalse((self.root / 'refused').exists())
+        subprocess.run(['git', 'add', '-A'], cwd=source, check=True)
+        (source / 'notes.txt').write_text('a file of the person who builds')
+        self.assertEqual(self.files(build('tracked', source) / 'LICENSES/runtime'), self.files(self.source))
 
 
 class ReproducibleBuildTests(unittest.TestCase):
