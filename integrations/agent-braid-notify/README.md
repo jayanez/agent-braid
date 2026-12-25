@@ -4,10 +4,9 @@ A second, optional plugin for Claude Code. Its state is `advisory`: it informs a
 operators who run several agents on one repository and want to hear about a textual conflict without asking for it.
 It is not part of the `agent-braid` plugin, which never installs it and works without it.
 
-**What this version does: no check exists yet.** The hooks run, find the main plugin and call its `hook-check` command,
-and that command has nothing to say in every mode. The check for `git merge` and `git rebase`, the end-of-turn report
-and the events for the inbox come later. The rest of this page says what they are designed to do, so that you can decide
-before you install.
+**What this version does.** The hooks run, find the main plugin and call its `hook-check` command. The check for
+`git merge` and `git rebase` and the end-of-turn report exist and were tested on synthetic repositories only, never in a
+session. The events for the inbox do not exist yet: their hooks run and do nothing.
 
 ## Install
 
@@ -18,6 +17,9 @@ adds both, and this plugin only with its option:
 ```sh
 sh install.sh --host claude --with-notices
 ```
+
+At the end the installer looks whether this plugin can find the main one. If it cannot, the installer says why and ends
+with exit code 3, and this plugin does not count as installed: it would run and say nothing.
 
 ## What the model receives
 
@@ -40,9 +42,27 @@ The plugin never allows, denies, changes or stops a tool call. Whether the notic
   canonical one for a session that was started through a link.
 - When the marketplace was added from a local directory. The installer does not add the plugin in that case.
 - Right after an update, while two versions of the main plugin are in the cache of the host.
-- When the group or others can write to the main plugin in the cache of the host. This is so for a user whose `umask` is
-  `002`, which is common on Linux: every run then records `runtime-not-found`.
+- When the group or others can write to the main plugin in the cache of the host. The host creates that cache with your
+  `umask`, and `002`, which is common on Linux, leaves it writable by the group. The installer with `--with-notices`
+  therefore runs the commands of Claude Code without write permission for the group and others. **An update that Claude
+  Code makes itself uses your own `umask`, so with `002` it can silence this plugin again.** See
+  [If it stays silent](#if-it-stays-silent).
+- When `AGENT_BRAID_HOME` or `XDG_DATA_HOME` makes the data directory a relative path. It would be inside the repository
+  of the session, so nothing runs and nothing is recorded.
 - When the main plugin is missing. When it is only **disabled**, this plugin still finds it and still runs.
+
+### If it stays silent
+
+`plugin notices --status` counts the failures. The code `guard-error:runtime-not-found` says that this plugin did not find
+the main one. The causes are in the list above: the main plugin is missing, two versions of it are in the cache, or the
+group or others can write to it, which is the usual cause after an update with `umask 002`. Run the installer again with
+`--with-notices`: it names the cause, and for the last one it prints the command that corrects it, of this form:
+
+```sh
+chmod -R go-w '<configuration directory of Claude Code>/plugins/cache/agent-braid/agent-braid'
+```
+
+Neither this plugin nor the installer changes a permission.
 
 ## What it costs
 

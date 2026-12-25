@@ -180,9 +180,9 @@ output and rerun the same selection; native managers own idempotency.
 ### Notices companion (experimental, unreleased)
 
 `agent-braid-notify` is a second plugin, for Claude Code only. Its hooks are to tell the model about a textual conflict,
-together with the result of `git merge <branch>` or `git rebase <branch>`. No published release has it, and **its checks do
-not exist yet**: the hooks run and say nothing. The `agent-braid` plugin has no hook, never installs the companion and
-works without it. What it does, when it is silent, what it stores and what was observed are in its
+together with the result of `git merge <branch>` or `git rebase <branch>`. **No published release has it**, and its checks
+were tested on synthetic repositories only, never in a session. The `agent-braid` plugin has no hook, never installs the
+companion and works without it. What it does, when it is silent, what it stores and what was observed are in its
 [README](../../integrations/agent-braid-notify/README.md).
 
 ```sh
@@ -196,7 +196,16 @@ with exit code 3 when:
 - Claude Code is older than 2.1.358, the version on which the host behaviour was observed;
 - `--marketplace` is a directory path. Claude Code then loads both plugins in place, and the companion cannot find the
   main plugin;
-- Claude Code does not accept it, for example because the selected release does not have it.
+- Claude Code does not accept it, for example because the selected release does not have it;
+- Claude Code has added it, but it cannot find the main plugin, so it would run and say nothing. The installer tests this
+  with the rule that the companion itself uses, says the reason and does not report the companion as installed.
+
+The usual reason for the last case is a plugin cache that the group can write, which is what Claude Code creates under
+`umask 002`, common on Linux. With `--with-notices` the installer runs the Claude Code commands with `umask go-w` (`022`
+for most users; a stricter one stays), in its own process only. That does not change an older cache: for it the
+installer prints the exact `chmod` command and changes no permission itself. An update that Claude Code makes later uses
+your own `umask` and can silence the companion again. `plugin notices --status` then counts
+`guard-error:runtime-not-found`; run the installer again with `--with-notices` to see the cause.
 
 To turn it off or remove it (removing the `agent-braid` marketplace removes both plugins):
 

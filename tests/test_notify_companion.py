@@ -4,6 +4,7 @@
 Every wrapper run is `sh` or `dash` on a synthetic plugin cache, with a stand-in for the main plugin's `launch` that
 fails in one chosen way. No host is started. The programs that the wrapper starts are logged by stand-ins on its PATH.
 """
+from contextlib import suppress
 import functools
 import json
 import os
@@ -136,8 +137,7 @@ class WrapperCase(unittest.TestCase):
         self.bin.mkdir()
         for name in ('ls', 'id', 'date', 'mkdir'):
             self.program(name, f'exec {shutil.which(name)} "$@"')
-        self.program('sleep', 'exec /bin/sleep 15')  # a busy machine is no timeout, except in the tests of the timeout
-        self.launch = self.main_plugin('0.1', "echo '{}'")
+        self.quick()
 
     def program(self, name, body):
         path = self.bin / name
@@ -154,6 +154,11 @@ class WrapperCase(unittest.TestCase):
 
     def body(self, body):
         self.launch = self.main_plugin('0.1', body)
+
+    def quick(self):
+        """A child that answers at once, and a watchdog that lets a busy machine have its time."""
+        self.program('sleep', 'exec /bin/sleep 15')
+        self.body("echo '{}'")
 
     def environment(self, **extra):
         return {'PATH': f'{self.bin}:/usr/bin:/bin', 'HOME': str(self.user), 'AGENT_BRAID_HOME': str(self.home),
@@ -312,13 +317,14 @@ class FailureTests(WrapperCase):
             self.assertEqual(self.wrapper(handler, shell), b'')
             self.assertEqual(self.codes(), [(handler, 'child-failed')])
 
-    def together(self):
+    def together(self, handlers):
         """Seconds that a run of every shell and handler at the same time takes. It prints nothing."""
         begin = time.monotonic()
-        running = [self.start(handler, shell) for shell in SHELLS for handler in HANDLERS]
+        running = [self.start(handler, shell) for shell in SHELLS for handler in handlers]
         for process in running:
-            process.stdin.write(INPUT)
-            process.stdin.close()
+            for step in (lambda: process.stdin.write(INPUT), process.stdin.close):
+                with suppress(BrokenPipeError):  # a child that does not read can have ended
+                    step()
         for process in running:
             # Reading to the end shows that no process that is left holds the pipes of the host.
             self.assertEqual((process.stdout.read(), process.stderr.read(), process.wait(20)), (b'', b'', 0))
@@ -326,13 +332,15 @@ class FailureTests(WrapperCase):
             process.stderr.close()
         return time.monotonic() - begin
 
-    def slow(self, body, code):
-        """The contract is 5 s. A machine that needs long for a child that answers at once gets more."""
-        cost = self.together()
+    def slow(self, body, code, handlers=HANDLERS, limit=5):
+        """The contract is 5 s for a child that sleeps. A machine that needs long for a child that answers at once gets more."""
+        self.quick()
+        cost = self.together(handlers)
         self.program('sleep', 'exec /bin/sleep "$@"')
         self.body(body)
-        self.assertLess(self.together(), max(5, 4 + 4 * cost))
-        self.assertEqual(sorted(self.codes()), sorted([(handler, code) for handler in HANDLERS] * len(SHELLS)) if code else [])
+        self.assertLess(self.together(handlers), max(limit, 4 + 4 * cost))
+        expected = [(handler, code) for handler in handlers for _ in SHELLS] if code else []
+        self.assertEqual(sorted(self.codes()), sorted(expected))
 
     def test_a_child_that_sleeps_is_stopped(self):
         self.slow('exec sleep 30', 'timeout')
@@ -348,6 +356,30 @@ class FailureTests(WrapperCase):
 
     def test_a_child_that_settles_after_term_adds_no_second_line(self):
         self.slow("trap 'echo \"{}\"; exit 0' TERM; sleep 30 & wait", None)
+
+    def test_a_child_that_prints_a_line_like_ours_is_still_stopped(self):
+        """Such a line is output of the child like any other, whatever number stands in it."""
+        for line in ('notify-hook-end 0', 'notify-hook-timeout', 'notify-hook-1 end 0', 'notify-hook-1 timeout'):
+            with self.subTest(line):
+                self.slow(f"echo '{notice()}'; echo '{line}'; exec sleep 30", 'timeout')
+                self.quick()
+                self.body(f"echo '{notice()}'; echo '{line}'; exit 2")
+                for shell, _ in self.each(('H2',)):
+                    self.assertEqual(self.wrapper('H2', shell), b'')
+                    self.assertEqual(self.codes(), [('H2', 'child-failed')])
+
+    def test_the_watchdog_outlives_the_reader(self):
+        """A child that looks up the number of the wrapper can end the reading. It is stopped all the same."""
+        self.slow('mark=notify-hook-$(ps -o ppid= -p $PPID | tr -d " "); echo "$mark end 1"; '
+                  'echo "$mark" >>"$TEST_STARTED.marks"; exec sleep 30', 'child-failed')
+        self.assertRegex(Path(f'{self.started}.marks').read_text(), r'\Anotify-hook-\d+\n')
+
+    def test_a_child_that_never_stops_writing_is_a_timeout(self):
+        """Our lines arrive whole, also in the middle of a line of the child. The shell still reads what is in the pipe, byte
+        by byte, so a busy machine gets more time, and few run at once."""
+        for body in ('exec yes', f"exec yes '{notice()}'", 'yes & sleep 30'):
+            with self.subTest(body):
+                self.slow(body, 'timeout', ('H1', 'H2'), limit=12)
 
     def test_the_watchdog_ends_with_the_child(self):
         self.program('sleep', 'echo $$ >>"$TEST_PROGRAMS"; exec /bin/sleep "$@"')
@@ -528,8 +560,7 @@ class SettingTests(WrapperCase):
         program = 'from agent_braid.plugin_registry import home_path; print(home_path())'
         for number, extra in enumerate((
                 {'AGENT_BRAID_HOME': None}, {'AGENT_BRAID_HOME': ''}, {'AGENT_BRAID_HOME': '~/tilde'},
-                {'AGENT_BRAID_HOME': 'relative'}, {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': str(self.base / 'xdg')},
-                {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': ''})):
+                {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': str(self.base / 'xdg')})):
             user = self.base / f'user {number}'
             env = {key: value for key, value in self.environment(HOME=str(user), **extra).items() if value is not None}
             home = Path(subprocess.check_output([sys.executable, '-c', program], text=True, cwd=self.base,
@@ -541,6 +572,38 @@ class SettingTests(WrapperCase):
                 (home / 'notify').mkdir(parents=True)
                 (home / 'notify/mode').write_text('off')
                 self.silent(('H2',), HOME=str(user), **extra)
+
+    def linux(self):
+        """The wrapper with the branch of the other system, so that both are run on each."""
+        path = self.companion / 'scripts/notify-hook.sh'
+        text = path.read_text()
+        self.assertEqual(text.count('[ -d /System/Library/CoreServices ]'), 1)
+        path.write_text(text.replace('[ -d /System/Library/CoreServices ]', 'false'))
+
+    def test_a_data_directory_that_is_not_absolute_turns_the_companion_off(self):
+        """It would be below the working directory of the hook, which is the repository of the session."""
+        self.body('exit 1')
+        (self.base / 'agent-braid').mkdir()
+        (self.base / '~someone/x').mkdir(parents=True)
+        self.linux()
+        before = sorted(self.base.rglob('*'))
+        for extra in ({'AGENT_BRAID_HOME': '.'}, {'AGENT_BRAID_HOME': 'user/state'}, {'AGENT_BRAID_HOME': '~someone/x'},
+                      {'AGENT_BRAID_HOME': '~', 'HOME': '.'}, {'AGENT_BRAID_HOME': None, 'HOME': '.'},
+                      {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': ''}, {'AGENT_BRAID_HOME': None, 'XDG_DATA_HOME': 'user'}):
+            with self.subTest(extra=extra):
+                self.silent(('H1', 'H2'), **extra)
+                self.assertEqual(sorted(self.base.rglob('*')), before)
+
+    def test_the_data_directory_of_linux(self):
+        self.linux()
+        for extra, home in (({}, self.user / '.local/share/agent-braid'),
+                            ({'XDG_DATA_HOME': str(self.base / 'xdg')}, self.base / 'xdg/agent-braid')):
+            with self.subTest(extra=extra):
+                self.wrapper('H2', SHELLS[0], AGENT_BRAID_HOME=None, **extra)
+                self.assertEqual(len(self.runs()), 1)
+                (home / 'notify').mkdir(parents=True)
+                (home / 'notify/mode').write_text('off')
+                self.silent(('H2',), AGENT_BRAID_HOME=None, **extra)
 
 
 class LookupTests(WrapperCase):
@@ -623,6 +686,12 @@ class LookupTests(WrapperCase):
         (self.base / 'elsewhere/agent-braid-notify').mkdir()
         (self.base / 'elsewhere/agent-braid-notify/0.1').symlink_to(self.companion)
         self.expect('0.1', CLAUDE_PLUGIN_ROOT=str(self.base / 'elsewhere/agent-braid-notify/0.1'))
+
+    def test_a_plugin_root_that_is_not_absolute(self):
+        """It would be resolved from the working directory of the hook, which is the repository of the session."""
+        root = str(self.companion.relative_to(self.base))
+        self.assertTrue((self.base / root / '../../agent-braid/0.1/launch').is_file())
+        self.expect(None, CLAUDE_PLUGIN_ROOT=root)
 
     def test_the_environment_names_no_runtime(self):
         other = self.main_plugin('0.9', "echo '{}'", market=self.base / 'elsewhere')
