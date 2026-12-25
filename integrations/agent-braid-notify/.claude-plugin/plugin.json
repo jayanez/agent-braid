@@ -1,0 +1,14 @@
+{
+  "name": "agent-braid-notify",
+  "version": "0.1.0-alpha.10",
+  "description": "Experimental, advisory notices for Agent Braid. It needs the agent-braid plugin of the same marketplace and does nothing without it.",
+  "engines": {
+    "claude-code": ">=2.1.358"
+  },
+  "author": {
+    "name": "Juan Antonio Yáñez García"
+  },
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/jayanez/agent-braid",
+  "repository": "https://github.com/jayanez/agent-braid"
+}
