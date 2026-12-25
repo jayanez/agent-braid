@@ -460,6 +460,8 @@ class CommandLine(LedgerCase):
         code = ("import signal, time\ncount = []\nsignal.signal(signal.SIGINT, lambda *_: count.append(1))\nprint('up', flush=True)\n"
                 "end = time.monotonic() + 20\nwhile not count and time.monotonic() < end: time.sleep(0.01)\n"
                 "time.sleep(0.5)\nprint(len(count), flush=True)\n")
+        # A shell starts its background jobs with SIGINT ignored, and the wrapper respects an ignored signal.
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         wrapper = self.start_waiting(code, start_new_session=True)
         os.killpg(wrapper.pid, signal.SIGINT)
         self.assertEqual(wrapper.stdout.read(), "1\n")
