@@ -11,10 +11,12 @@ import asyncio
 import base64
 from dataclasses import dataclass, field
 import hashlib
+import itertools
 import json
 import math
 import re
 import sys
+import tempfile
 import threading
 from pathlib import Path
 from typing import Any
@@ -24,7 +26,9 @@ import uuid
 from . import __version__
 from . import analysis, analyze_work_schema, git_adapter, mcp_runtime
 from . import git_replay, git_runtime, runtime_policy, runtime_scheduler
-from .git_process import GitInfrastructureFailure
+# Imported here and not at the call: an update can delete the directory this server runs from.
+from . import units
+from .git_process import GitCommandBudget, GitInfrastructureFailure
 
 SCHEMA_VERSION = "agent-braid-tooling/v0.1"  # envelope, output schema and provenance stamp (SPEC-060 scope B)
 SURFACE_VERSION = "agent-braid-tooling/v0.2"  # server surface contract: capabilities and prompt names
@@ -33,10 +37,22 @@ MAX_INPUT_DEPTH = 32
 MAX_OPERATIONS = 32
 MAX_IDENTIFIER_BYTES = 256
 INLINE_RESULT_BYTES = 256 * 1024
+# A tool reply carries the envelope twice, as text and as structured content. A units reply is held
+# under INLINE_RESULT_BYTES as delivered; this much is left for the JSON-RPC frame around it and for
+# what the plugin adds to the envelope.
+REPLY_MARGIN_BYTES = 4 * 1024
 MAX_SUMMARY_BYTES = 16 * 1024
 MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
 MAX_INVENTORY_BYTES = 32 * 1024 * 1024
 MAX_INVENTORY_ARTIFACTS = 128
+MAX_EXPIRED_IDS = 4096  # evicted artifact ids remembered, so that a late read says why it fails
+# A frame over MAX_FRAME_BYTES is read up to its newline and dropped, within this many bytes.
+MAX_DRAIN_BYTES = 16 * MAX_FRAME_BYTES
+# Git commands of one analysis: a commit source costs about four per changed file, and the wall
+# clock, below CALL_TIMEOUT_SECONDS, is the limit that matters.
+GIT_MAX_COMMANDS = 100_000
+GIT_WALL_SECONDS = 300.0
+GIT_MAX_OUTPUT_BYTES = 256 * 1024 * 1024
 CHUNK_BYTES = 128 * 1024
 MAX_RESOURCE_RESPONSE_BYTES = 256 * 1024
 MAX_ACTIVE_CALLS = 4
@@ -147,6 +163,17 @@ def _bounded_input(value: Any) -> bytes:
 
 
 _PATH_REFUSAL = "Git repository or worktree path is outside the configured source root or operator allowlist"
+# What each path field accepts. The plugin shows both values in plugin-status.
+_REPOSITORY_FORM = "the configured source root (sourceRoot in plugin-status)"
+_WORKTREE_FORM = "the source root or a registered worktree root (worktreeRoots in plugin-status)"
+
+
+def _path_refusal(pointer: str, expected: str) -> analysis.InvalidAnalysis:
+    """One text for a missing path and for an existing path outside the roots (SPEC-069 REQ-007).
+
+    The pointer names the request field; the answer still does not say whether the path exists.
+    """
+    return analysis.InvalidAnalysis(_PATH_REFUSAL, pointer=pointer, expected=expected)
 
 
 def _permitted_path(value: str, allowed: set[Path]) -> bool:
@@ -206,6 +233,12 @@ def _digest_bytes(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _delivered_bytes(envelope: dict[str, Any]) -> int:
+    """The bytes a tool reply spends on `envelope`: once as structured content and once as a JSON string."""
+    text = _json_bytes(envelope)
+    return len(text) + len(json.dumps(text.decode("utf-8"), ensure_ascii=False).encode("utf-8"))
+
+
 class _UnitsRedirect(ToolingError):
     """SPEC-079 REQ-002: a refusal that carries the constructed AIM envelope (coverage partial) as its result."""
 
@@ -225,20 +258,45 @@ _UNITS_REDIRECT = (
 def _units_disjoint(records: list[dict[str, Any]]) -> bool:
     """True when two or more constructed units are pairwise disjoint (SPEC-079 REQ-001).
 
-    Disjoint means the analyzer would classify no pair as ordered or conflicting: no dependency edge and
-    no resource shared by two units with a write-like effect (`analysis.WRITE_LIKE`) on it. Units coverage
-    is always partial, so every such pair is `unknown`. Any dependent or conflicting pair, or a single
-    unit, keeps the existing units path.
+    Disjoint means that the analyzer's path rule (`analysis.footprint_overlaps`, which applies
+    `footprint_overlap.compare`) decides every pair, and decides it disjoint: no dependency edge, no
+    path of one unit equal to or inside a path of another with a write-like effect
+    (`analysis.WRITE_LIKE`) on either, and no pair of paths the rule leaves undecided. Units
+    coverage is always partial, so every such pair is `unknown`. Any dependent, conflicting or
+    undecided pair, or a single unit, keeps the units path: a conflict is reported as one, and an
+    undecided pair stays `unknown`, as it would under `aim`, where the redirect would send the
+    caller for nothing.
+
+    It would also be for nothing when no pair could be independent under `aim` with complete
+    coverage: the analyzer never calls a pair independent when either side has an effect kind of
+    `analysis.EXTERNAL_OR_TRANSFORMING` (call, transform, emit, delete, deploy). So the units are
+    redirected only when at least two of them have none of those kinds; otherwise they keep the
+    units path and every pair is `unknown`.
+
+    What the rule leaves undecided between two constructed units resources: a path under a
+    directory that the other unit spells in another letter case, `*` or `[`, `%`, a trailing dot or
+    space, and quotation marks around a name. `units.construct` has already refused a `..` segment
+    and two resources that differ only in letter case, and the rule reads a `repo://` resource only
+    up to its first `#` or `?`: `a#1.py` and `a#2.py` are one path here, so they conflict, and
+    `Src/a.py` against `src/b.py` is disjoint.
     """
     if len(records) < 2 or any(record["dependencies"] for record in records):
         return False
-    users: dict[str, set[int]] = {}
-    kinds: dict[str, set[str]] = {}
-    for index, record in enumerate(records):
+    footprints = []
+    for record in records:
+        effects: dict[str, set[str]] = {}
         for effect in record["effects"]["declared"]:
-            users.setdefault(effect["resource"], set()).add(index)
-            kinds.setdefault(effect["resource"], set()).add(effect["kind"])
-    return not any(len(users[resource]) > 1 and kinds[resource] & analysis.WRITE_LIKE for resource in users)
+            effects.setdefault(effect["resource"], set()).add(effect["kind"])
+        footprints.append(effects)
+    decidable = [effects for effects in footprints
+                 if not any(kinds & analysis.EXTERNAL_OR_TRANSFORMING for kinds in effects.values())]
+    if len(decidable) < 2:
+        return False
+    for left, right in itertools.combinations(footprints, 2):
+        _, written, undecided = analysis.footprint_overlaps(left, right)
+        if written or undecided:
+            return False
+    return True
 
 
 def _core_failure_types() -> tuple[type[BaseException], ...]:
@@ -286,7 +344,10 @@ def _validate_call_shape(name: str, args: Any) -> None:
     }
     required, allowed = shapes.get(name, (set(), set()))
     if not required or not required <= set(args) or not set(args) <= allowed:
-        raise ToolingError("Tool arguments do not match the declared input schema", code="arguments-invalid")
+        # Schema-defined names only; the names the caller sent are not echoed.
+        form = "" if not required else "; expected the arguments " + ", ".join(sorted(required)) + (
+            " and optionally " + ", ".join(sorted(allowed - required)) if allowed - required else "")
+        raise ToolingError("Tool arguments do not match the declared input schema" + form, code="arguments-invalid")
     _bounded_input(args)
 
 
@@ -313,9 +374,22 @@ async def _settle_cancelled_worker(worker: asyncio.Task[Any], event: threading.E
             pass
 
 
-def _summary(operation: str, status: str, result: Any = None, error: str | None = None) -> str:
+def _pair_counts(value: Any) -> str | None:
+    """`3 conflicting, 1 ordered, 2 unknown` for a result that holds a report; None otherwise."""
+    try:
+        counts = value["report"]["summary"]["classifications"]
+        return ", ".join(f"{counts[name]} {name}" for name in
+                         ("conflicting", "ordered", "unknown", "independent-candidate") if counts[name])
+    except (KeyError, TypeError):
+        return None
+
+
+def _summary(operation: str, status: str, result: Any = None, error: str | None = None,
+             pairs: str | None = None) -> str:
     if error:
         value = f"{operation} {status}: {error}"
+    elif pairs is not None:
+        value = f"{operation} completed; pairs: {pairs or 'none'}"
     elif isinstance(result, dict):
         domain = result.get("status") or result.get("classification")
         if domain is None and isinstance(result.get("report"), dict):
@@ -337,6 +411,25 @@ class _Artifact:
     media_type: str
     expected_digest: str
     expected_size: int
+    operation: str = ""
+    order: int = 0
+
+
+# Evidence of these operations can be produced again by repeating the call, and no plan, grant or
+# run refers to it, so it is what the inventory gives up when it is full.
+_READ_ONLY_EVIDENCE = frozenset({"analyze-work", "analyze"})
+# Evidence of these operations is an observation of a run, which the same call takes again, and no
+# plan, grant or run refers to an artifact id. The newest of each per run stays; older ones are given
+# up like read-only evidence, so that asking for the status of one run many times cannot fill the
+# inventory. Undo: empty this set, and every status and verify artifact is kept again.
+_RUN_INSPECTION = frozenset({"status", "verify"})
+_EXPIRED = ("Owned evidence expired: it was removed to make room for newer results; "
+            "repeat the call to produce it again")
+_INVENTORY_FULL = ("Owned evidence inventory is full of evidence that runs refer to; "
+                   "read the evidence you still need, then restart this local server")
+_CALLS_FULL = "Adapter concurrency limit is full; retry after an active call completes"
+_SPACE_RESERVED = "Evidence space is reserved by the active calls; retry after an active call completes"
+_artifact_order = itertools.count(1)  # one sequence for every service of the process
 
 
 @dataclass
@@ -348,6 +441,12 @@ class ToolingService:
     runtime: mcp_runtime.RuntimeTools | None = None
     reserved_bytes: int = 0
     active_calls: int = 0
+    expired: dict[str, None] = field(default_factory=dict)  # ids of evicted artifacts, oldest first
+    newest: str | None = None  # id of the artifact stored last: the result that was just answered
+    held: dict[str, int] = field(default_factory=dict)  # artifact id -> thread of the active call that stored it
+    latest: dict[tuple[str, str], str] = field(default_factory=dict)  # (run, status or verify) -> its newest artifact
+    call: threading.local = field(default_factory=threading.local)  # the call that runs on this thread
+    analyze_skill = "agent-braid-analyze"  # the name this surface gives the analyze skill
 
     def __post_init__(self) -> None:
         # RuntimeTools enforces the established path and request boundary. Its
@@ -366,13 +465,16 @@ class ToolingService:
                observation: Any = None) -> dict[str, Any]:
         """Run one call. A caller that owns the measurement (the plugin router) passes its telemetry
         `observation`; the service then only reports the refusal reason into it and never records."""
-        if observation is None:
-            envelope = self._invoke_measured(name, args, cancelled)
-        else:
-            envelope = self._invoke(name, args, cancelled, observation)
-        if self.config.system_one in {"shadow", "advise"}:  # advise also records shadow episodes
-            self._shadow(name, args, envelope)
-        return envelope
+        try:
+            if observation is None:
+                envelope = self._invoke_measured(name, args, cancelled)
+            else:
+                envelope = self._invoke(name, args, cancelled, observation)
+            if self.config.system_one in {"shadow", "advise"}:  # advise also records shadow episodes
+                self._shadow(name, args, envelope)
+            return envelope
+        finally:
+            self.call.__dict__.pop("constructed", None)
 
     def _shadow(self, name: str, args: Any, envelope: dict[str, Any]) -> None:
         """SPEC-066: hand the final report to the off-request worker; never changes the envelope.
@@ -397,9 +499,9 @@ class ToolingService:
             kind = args.get("kind", "aim") if name == "analyze-work" else "aim"
             request = args.get("request")
             if kind == "units":
-                # The episode is derived from the constructed AIM records, not the declaration.
-                result = envelope.get("result")
-                request = result.get("constructedRequest") if type(result) is dict else None
+                # The episode is derived from the constructed AIM records, not the declaration. The
+                # result carries a reference in their place, so they come from the call itself.
+                request = getattr(self.call, "constructed", None)
             from . import system_one_shadow
             system_one_shadow.submit(name, kind, source, request, str(self.config.source_root))
         except Exception:
@@ -434,22 +536,18 @@ class ToolingService:
         except ToolingError as exc:
             return self._refused(observation, exc.code, name, self._safe_error(exc), input_value=args)
         with self.lock:
-            stored_bytes = sum(len(item.data) for item in self.artifacts.values())
-            if self.active_calls >= MAX_ACTIVE_CALLS:
-                return self._refused(observation, "admission-busy", name,
-                                     "Adapter concurrency limit is full; retry after an active call completes")
-            if (len(self.artifacts) >= MAX_INVENTORY_ARTIFACTS
-                    or stored_bytes + self.reserved_bytes + MAX_ARTIFACT_BYTES > MAX_INVENTORY_BYTES):
-                return self._refused(observation, "inventory-full", name,
-                    "Owned evidence inventory is full; inspect or restart this local server before another call")
+            refusal = self._admit()
+            if refusal is not None:
+                return self._refused(observation, refusal[0], name, refusal[1])
             self.reserved_bytes += MAX_ARTIFACT_BYTES
             self.active_calls += 1
+        self.call.admitted = True
         try:
             _bounded_input(args)
             if cancelled.is_set():
                 raise ToolingError("Call cancelled before dispatch")
             if name == "analyze-work":
-                value = self._analyze_work(args)
+                value = self._analyze_work(args, cancelled)
             else:
                 assert self.runtime is not None
                 value = self.runtime.invoke(name, args, cancelled)
@@ -459,7 +557,8 @@ class ToolingService:
             if isinstance(plan, dict) and isinstance(plan.get("runtimeManifest"), dict):
                 self._register_plan(plan)
             return self._envelope(name, "ok", value, input_value=args,
-                                  plan_override=plan if isinstance(plan, dict) else None)
+                                  plan_override=plan if isinstance(plan, dict) else None,
+                                  units=name == "analyze-work" and args.get("kind") == "units")
         except _core_failure_types() as exc:
             if observation is not None:
                 observation.reason = _failure_code(exc)
@@ -474,6 +573,92 @@ class ToolingService:
             with self.lock:
                 self.reserved_bytes -= MAX_ARTIFACT_BYTES
                 self.active_calls -= 1
+                self.call.admitted = False
+                thread = threading.get_ident()
+                for artifact_id in [key for key, owner in self.held.items() if owner == thread]:
+                    del self.held[artifact_id]
+
+    def inventory(self) -> tuple[int, int, int, int]:
+        """`(count, bytes, kept count, kept bytes)` of the stored evidence.
+
+        Kept is what no later call makes room from: the evidence that stays (`_stays`) and the
+        newest artifact. The artifact of a call that is still running is not counted as kept: it
+        can be given up once that call has ended and a newer result exists.
+        """
+        with self.lock:
+            sizes = [len(item.data) for item in self.artifacts.values()]
+            kept = [len(item.data) for item in self.artifacts.values()
+                    if self._stays(item) or item.artifact_id == self.newest]
+        return len(sizes), sum(sizes), len(kept), sum(kept)
+
+    def _stays(self, artifact: _Artifact) -> bool:
+        """Evidence that is never given up.
+
+        That of `prepare`, `execute` and `recover`, which belongs to a run; the newest `status`
+        and the newest `verify` of each run; and any read-only evidence filed under the identifier
+        of a registered plan.
+        """
+        if artifact.operation in _RUN_INSPECTION:
+            return self.latest.get((artifact.run_id, artifact.operation)) == artifact.artifact_id
+        return artifact.operation not in _READ_ONLY_EVIDENCE or artifact.run_id in self.plans
+
+    def _evictable(self, artifact: _Artifact) -> bool:
+        """Evidence a later call may make room from: none that stays, not the result that was just
+        answered (the newest artifact), and not the artifact of a call that is still running."""
+        return not (self._stays(artifact) or artifact.artifact_id == self.newest
+                    or artifact.artifact_id in self.held)
+
+    def _store(self, artifact: _Artifact) -> None:
+        with self.lock:
+            self.artifacts[artifact.artifact_id] = artifact
+            self.newest = artifact.artifact_id
+            if getattr(self.call, "admitted", False):  # stored by a call that has not returned yet
+                self.held[artifact.artifact_id] = threading.get_ident()
+            if artifact.operation in _RUN_INSPECTION:
+                self.latest[(artifact.run_id, artifact.operation)] = artifact.artifact_id
+
+    def oldest_evictable(self) -> int | None:
+        """The order of the oldest artifact `evict_oldest` would remove; None when there is none."""
+        with self.lock:
+            return next((item.order for item in self.artifacts.values() if self._evictable(item)), None)
+
+    def evict_oldest(self) -> bool:
+        """Remove the oldest evictable artifact and remember its id; False when there is none."""
+        with self.lock:
+            for artifact in self.artifacts.values():  # insertion order: oldest first
+                if self._evictable(artifact):
+                    del self.artifacts[artifact.artifact_id]
+                    self.expired[artifact.artifact_id] = None
+                    while len(self.expired) > MAX_EXPIRED_IDS:
+                        del self.expired[next(iter(self.expired))]
+                    return True
+        return False
+
+    def _admit(self) -> tuple[str, str] | None:
+        """Make room for one more call; None when it fits, else the code and text of its refusal.
+
+        Evidence is given up, oldest first, only for what is stored: until this call would fit with
+        no other call running. Space that the running calls reserve is not made by evicting; then the
+        answer is `admission-busy`, and the same call fits when one of them has returned.
+        """
+        def stored() -> int:
+            return sum(len(item.data) for item in self.artifacts.values())
+        with self.lock:
+            if self.active_calls >= MAX_ACTIVE_CALLS:
+                return "admission-busy", _CALLS_FULL
+            while (len(self.artifacts) >= MAX_INVENTORY_ARTIFACTS
+                   or stored() + MAX_ARTIFACT_BYTES > MAX_INVENTORY_BYTES):
+                if not self.evict_oldest():
+                    # What is left stays, or belongs to a call that is still running.
+                    return ("admission-busy", _SPACE_RESERVED) if self.held else ("inventory-full", _INVENTORY_FULL)
+            if (len(self.artifacts) + self.active_calls >= MAX_INVENTORY_ARTIFACTS
+                    or stored() + self.reserved_bytes + MAX_ARTIFACT_BYTES > MAX_INVENTORY_BYTES):
+                return "admission-busy", _SPACE_RESERVED
+        return None
+
+    def _skill_text(self, text: str) -> str:
+        """Guidance text with the analyze skill under the name this surface gives it."""
+        return text.replace("agent-braid-analyze", self.analyze_skill)
 
     def _register_plan(self, plan: dict[str, Any]) -> str | None:
         manifest = plan.get("runtimeManifest")
@@ -496,13 +681,19 @@ class ToolingService:
         if (isinstance(exc, ToolingError) or type(exc) is analysis.InvalidAnalysis
                 or getattr(exc, "pointer", None) is not None):
             return str(exc)[:1024]
+        if isinstance(exc, GitInfrastructureFailure):
+            # `category` is a fixed token of the exception class, never text from Git.
+            return f"Git observation failed ({exc.category}); no relationship was determined"
+        if isinstance(exc, git_adapter.InvalidGitAnalysis) and _status_for_error(exc) == "unknown":
+            # The text of the exception can hold Git output or a path, so it is not passed on.
+            return "Git observation failed; no relationship was determined"
         if isinstance(exc, OSError):
             return "The operation could not complete because an observation was unavailable"
         if isinstance(exc, UnicodeError):
             return "The operation encountered invalid text data"
         return "The bounded operation was refused"
 
-    def _analyze_work(self, args: Any) -> dict[str, Any]:
+    def _analyze_work(self, args: Any, cancelled: threading.Event | None = None) -> dict[str, Any]:
         if not isinstance(args, dict) or set(args) != {"kind", "request"}:
             raise ToolingError("analyze-work requires exactly kind and request", code="arguments-invalid")
         kind, request = args["kind"], args["request"]
@@ -510,14 +701,14 @@ class ToolingService:
             # SPEC-069 REQ-006. units refuses first so its bound refusals name a pointer; the shared
             # adapter bounds then cover the declaration and the constructed records (A7). The scope
             # is derived from the configured source root, as the plugin derives workspaceId (A4).
-            from . import units
             built = units.construct(request, units.workspace_scope(self.config.source_root))
             _validate_operation_bounds(request)
             _validate_operation_bounds(built["constructedRequest"])
+            self.call.constructed = built["constructedRequest"]
             if _units_disjoint(built["constructedRequest"]["operations"]):
                 # SPEC-079 REQ-001/OD-A: units records partial coverage, so disjoint work can only come
                 # back unknown. Refuse and hand back the constructed AIM envelope instead of a misleading ok.
-                raise _UnitsRedirect(_UNITS_REDIRECT, built)
+                raise _UnitsRedirect(self._skill_text(_UNITS_REDIRECT), built)
             report = analysis.analyze(built["constructedRequest"])
             return self._advised({"report": report, **built}, kind, built["constructedRequest"])
         _validate_operation_bounds(request)
@@ -527,7 +718,8 @@ class ToolingService:
                                   "provenance": {"source": "AIM input", "executionAuthorization": False}},
                                  kind, request)
         if kind != "git":
-            raise ToolingError("Unsupported analysis kind", code="arguments-invalid")
+            raise ToolingError("Unsupported analysis kind; expected kind to be one of "
+                               + ", ".join(analyze_work_schema.KINDS), code="arguments-invalid")
         if not isinstance(request, dict):
             raise analysis.InvalidAnalysis("Git analysis request shape is invalid", pointer="", expected="an object")
         analysis.exact_keys(request, {"gitAnalysisRequestVersion", "repository", "baseRevision", "operations"},
@@ -537,12 +729,20 @@ class ToolingService:
         # answer must not reveal whether a host path exists (SPEC-069 REQ-007).
         roots = set(self.config.worktree_roots)
         if not _permitted_path(request["repository"], {self.config.source_root}):
-            raise ToolingError(_PATH_REFUSAL, code="arguments-invalid")
-        for operation in request["operations"]:
+            raise _path_refusal("/repository", _REPOSITORY_FORM)
+        for index, operation in enumerate(request["operations"]):
             source = operation["source"]
             if source.get("kind") == "worktree" and not _permitted_path(source["path"], roots):
-                raise ToolingError(_PATH_REFUSAL, code="arguments-invalid")
-        report, provenance = git_adapter.analyze_git_with_provenance(request)
+                raise _path_refusal(f"/operations/{index}/source/path", _WORKTREE_FORM)
+        # Analysis only, so a base that moved on is accepted and every pair is also merged as text:
+        # the report and the provenance then carry textualMerge, mergeBase and baseTextualMerge.
+        # The budget carries the cancellation of this call to every Git command.
+        with tempfile.TemporaryDirectory(prefix="agent-braid-analysis-") as scratch:
+            budget = GitCommandBudget(temp_root=Path(scratch), wall_seconds=GIT_WALL_SECONDS,
+                                      max_commands=GIT_MAX_COMMANDS, max_output_bytes=GIT_MAX_OUTPUT_BYTES,
+                                      cancel_event=cancelled)
+            report, provenance = git_adapter.analyze_git_with_provenance(
+                request, budget=budget, allow_moved_base=True, textual_merge=True)
         return self._advised({"report": report, "provenance": provenance}, kind, request)
 
     def _advised(self, value: dict[str, Any], kind: str, request: Any) -> dict[str, Any]:
@@ -563,9 +763,10 @@ class ToolingService:
 
     def _envelope(self, operation: str, status: str, value: Any,
                   error: str | None = None, *, input_value: Any = None,
-                  plan_override: dict[str, Any] | None = None) -> dict[str, Any]:
+                  plan_override: dict[str, Any] | None = None, units: bool = False) -> dict[str, Any]:
         run_id = uuid.uuid4().hex
         result_value = value
+        whole_reference = None  # set for a units result, which is held under the delivered limit
         evidence_refs: list[dict[str, Any]] = []
         plan = (value if isinstance(value, dict) and isinstance(value.get("runtimeManifest"), dict)
                 else plan_override)
@@ -593,19 +794,24 @@ class ToolingService:
             else:
                 artifact_id = "ev-" + uuid.uuid4().hex
                 artifact = _Artifact(artifact_id, run_id, raw, "application/json",
-                                     _digest_bytes(raw), len(raw))
-                with self.lock:
-                    self.artifacts[artifact_id] = artifact
+                                     _digest_bytes(raw), len(raw), operation, next(_artifact_order))
+                self._store(artifact)
                 evidence_refs.append({"artifactId": artifact_id,
                                       "uri": self._base_uri(run_id, artifact_id),
                                       "sha256": artifact.expected_digest, "sizeBytes": artifact.expected_size})
-                if len(raw) > INLINE_RESULT_BYTES:
+                if units and isinstance(value, dict) and "constructedRequest" in value:
+                    # The report is what the caller reads. The constructed request stays whole in the
+                    # artifact and the result always carries a reference to it in its place.
+                    whole_reference = self._artifact_reference(artifact)
+                    result_value = {**value, "constructedRequest": whole_reference}
+                elif len(raw) > INLINE_RESULT_BYTES:
                     result_value = self._artifact_reference(artifact)
-        return {
+        envelope = {
             "schemaVersion": SCHEMA_VERSION,
             "operation": operation,
             "status": status,
-            "summary": _summary(operation, status, value, error),
+            "summary": _summary(operation, status, value, error,
+                                _pair_counts(value) if units and status == "ok" else None),
             "result": result_value,
             "evidenceRefs": evidence_refs,
             "limits": ["Bounded local stdio adapter; no new execution authority",
@@ -620,6 +826,9 @@ class ToolingService:
                                                                     "input": input_value})) if input_value is not None else None,
                            "executionAuthorization": False if operation in {"analyze-work", "analyze"} else None},
         }
+        if whole_reference is not None and _delivered_bytes(envelope) > INLINE_RESULT_BYTES - REPLY_MARGIN_BYTES:
+            envelope["result"] = whole_reference  # the report does not fit either: the whole result is a reference
+        return envelope
 
     @staticmethod
     def _base_uri(run_id: str, artifact_id: str) -> str:
@@ -728,6 +937,9 @@ class ToolingService:
     def _owned_artifact(self, run_id: str, artifact_id: str) -> _Artifact:
         with self.lock:
             artifact = self.artifacts.get(artifact_id)
+            expired = artifact is None and artifact_id in self.expired
+        if expired:
+            raise ToolingError(_EXPIRED)
         if (artifact is None or artifact.run_id != run_id
                 or len(artifact.data) != artifact.expected_size
                 or artifact.expected_size > MAX_ARTIFACT_BYTES):
@@ -853,7 +1065,10 @@ def _tool_definitions(service: ToolingService, types: Any, delivery: str | None 
                       "properties": props, "required": required}
         description = f"Bounded Agent Braid {name}; host permissions and annotations do not grant runtime authority."
         if name == "analyze-work":
-            help_text = _ANALYZE_WORK_REQUEST_HELP if delivery == "description-only" else _ANALYZE_WORK_SCHEMA_HELP
+            # The interim definition of the ablation arm keeps its bytes; the served one names the
+            # analyze skill as this surface packages it.
+            help_text = (_ANALYZE_WORK_REQUEST_HELP if delivery == "description-only"
+                         else service._skill_text(_ANALYZE_WORK_SCHEMA_HELP))
             description = f"{description} {help_text}"
         elif name == "analyze":
             description = f"{description} {_ANALYZE_HELP}"
@@ -952,11 +1167,13 @@ def create_server(config: ToolingConfig) -> Any:
         return types.GetPromptResult(description=description,
             messages=[types.PromptMessage(role="user", content=types.TextContent(text=text))])
 
-    return Server("agent-braid-tooling", version=__version__,
-                  instructions="Bounded local analysis and explicitly configured private runtime.",
-                  on_list_tools=list_tools, on_call_tool=call_tool,
-                  on_list_resources=list_resources, on_read_resource=read_resource,
-                  on_list_prompts=list_prompts, on_get_prompt=get_prompt)
+    server = Server("agent-braid-tooling", version=__version__,
+                    instructions="Bounded local analysis and explicitly configured private runtime.",
+                    on_list_tools=list_tools, on_call_tool=call_tool,
+                    on_list_resources=list_resources, on_read_resource=read_resource,
+                    on_list_prompts=list_prompts, on_get_prompt=get_prompt)
+    answer_refused_frames(server, types)
+    return server
 
 
 async def _read_resource_bounded(service: ToolingService, uri: str) -> tuple[str, str]:
@@ -983,6 +1200,11 @@ async def serve_stdio(config: ToolingConfig, stdin: Any = None, stdout: Any = No
         from mcp.server.stdio import stdio_server
     except ImportError as exc:
         raise RuntimeError("Install Agent Braid with the optional 'tooling' extra (mcp==2.3.0) to serve MCP") from exc
+    # Import now what calls import later: an update can delete the directory this server runs from.
+    if config.telemetry == "local":
+        from . import tooling_telemetry  # noqa: F401
+    if config.system_one != "off":
+        from . import system_one_shadow  # noqa: F401
     server = create_server(config)
     default_stdin = getattr(sys.stdin, "buffer", sys.stdin)
     bounded_stdin = _BoundedInput(stdin if stdin is not None else default_stdin)
@@ -990,8 +1212,103 @@ async def serve_stdio(config: ToolingConfig, stdin: Any = None, stdout: Any = No
         await server.run(reader, writer, server.create_initialization_options())
 
 
+# A frame this server does not pass on is answered through the SDK, which is the only writer of
+# the output: the frame is replaced by a request with the same id for this method, whose handler
+# (`answer_refused_frames`) answers "Invalid Request" with the cause.
+REFUSED_FRAME_METHOD = "agent-braid/refused-frame"
+INVALID_REQUEST = -32600  # JSON-RPC 2.0
+_FRAME_REFUSALS = {
+    "frame-too-deep": "its JSON is nested deeper than this server accepts",
+    "frame-duplicate-member": "one of its JSON objects repeats a member name",
+    "frame-non-finite-number": "one of its numbers is not finite",
+    "frame-too-large": "it is larger than the 1 MiB frame limit",
+    "frame-malformed": "it is not a valid JSON-RPC request",
+}
+_ID = rb'(-?(?:0|[1-9][0-9]{0,14})|"[^"\\\x00-\x1f]{0,128}")'
+# The id of a frame too large to parse, where clients write it: first, after `jsonrpc`, or last.
+_ID_FIRST = re.compile(rb'^\s*\{\s*(?:"jsonrpc"\s*:\s*"2\.0"\s*,\s*)?"id"\s*:\s*' + _ID + rb'\s*,')
+_ID_LAST = re.compile(rb',\s*"id"\s*:\s*' + _ID + rb'\s*\}\s*$')
+# A response too large to parse: `result` or `error` is its first member after `jsonrpc` and `id`.
+_RESPONSE_HEAD = re.compile(rb'^\s*\{\s*(?:"(?:jsonrpc|id)"\s*:\s*(?:"[^"\\]*"|-?[0-9]+)\s*,\s*){0,2}'
+                            rb'"(?:result|error)"\s*:')
+_TAIL_BYTES = 512
+
+
+def answer_refused_frames(server: Any, types: Any) -> None:
+    """Give `server` the handler that answers the requests `_refused_frame` writes.
+
+    The reply is the error "Invalid Request" for the id of the refused frame, with the cause in
+    `data` and in the message. Before the handshake the SDK answers "Invalid request parameters".
+    """
+    class RefusedFrame(types.RequestParams):
+        cause: str = ""
+
+    async def refused(_ctx: Any, params: Any) -> Any:
+        cause = params.cause if params.cause in _FRAME_REFUSALS else "frame-malformed"
+        return types.ErrorData(code=INVALID_REQUEST, data=cause,
+                               message=f"Invalid Request: the frame was not served because {_FRAME_REFUSALS[cause]}")
+
+    server.add_request_handler(REFUSED_FRAME_METHOD, RefusedFrame, refused)
+
+
+def _reply_id(value: Any) -> int | str | None:
+    """`value` when it is an id this server can echo: a bounded integer or a short printable string."""
+    if type(value) is int and abs(value) < 2 ** 53:
+        return value
+    if type(value) is str and len(value) <= 128 and value.isprintable():
+        return value
+    return None
+
+
+def _frame_id(raw: bytes) -> int | str | None:
+    """The id of a request frame that is JSON and has one `id` and one `method` at its top level."""
+    class Members(list):
+        pass
+    try:
+        value = json.loads(raw, object_pairs_hook=Members)
+    except (ValueError, UnicodeError, RecursionError):
+        return None
+    if not isinstance(value, Members):
+        return None
+    identifiers = [item for key, item in value if key == "id"]
+    methods = [item for key, item in value if key == "method"]
+    if len(identifiers) != 1 or len(methods) != 1 or not isinstance(methods[0], str):
+        return None  # a response or a notification gets no reply
+    return _reply_id(identifiers[0])
+
+
+def _oversize_id(head: bytes, tail: bytes) -> int | str | None:
+    """The id of a request frame over the size limit, read from its first or its last bytes only.
+
+    None for a frame that starts as a response does: a response gets no reply.
+    """
+    if _RESPONSE_HEAD.search(head):
+        return None
+    match = _ID_FIRST.search(head) or _ID_LAST.search(tail)
+    if match is None:
+        return None
+    try:
+        return _reply_id(json.loads(match.group(1)))
+    except (ValueError, UnicodeError):
+        return None
+
+
+def _refused_frame(identifier: int | str | None, cause: str) -> str:
+    """The line the SDK gets in place of a refused frame: a reply for `identifier`, or a parse error."""
+    if identifier is None:
+        return "{\n"
+    return json.dumps({"jsonrpc": "2.0", "id": identifier, "method": REFUSED_FRAME_METHOD,
+                       "params": {"cause": cause}}) + "\n"
+
+
 class _BoundedInput:
-    """Async text iterator that caps each raw JSON-RPC line before SDK parsing."""
+    """Async text iterator that caps each raw JSON-RPC line before SDK parsing.
+
+    A line this iterator refuses never reaches a handler. When the id of the request can be read,
+    the client gets an error reply for it (`_refused_frame`); otherwise the SDK gets one malformed
+    frame, which it drops. A line over `MAX_FRAME_BYTES` is read up to its newline and dropped, so
+    the next line is served; past `MAX_DRAIN_BYTES` the input is closed.
+    """
 
     def __init__(self, stream: Any):
         self.stream = stream
@@ -1004,17 +1321,22 @@ class _BoundedInput:
         line = await asyncio.to_thread(self._read_line)
         if line is None:
             raise StopAsyncIteration
-        if line == "__MCP_TOOLING_OVERSIZE__":
-            return "{\n"
         try:
             raw = line.encode("utf-8")
+        except UnicodeError:
+            return "{\n"
+        try:
             _scan_depth(raw)
             _validate_wire_json(raw)
-        except ToolingError:
-            # Feed a bounded malformed frame to the SDK, which owns parse-error
-            # and JSON-RPC response semantics. No tool handler sees this line.
-            return "{\n"
+        except ToolingError as exc:
+            # No tool handler sees this line. The SDK owns the JSON-RPC response.
+            return _refused_frame(_frame_id(raw), exc.code)
         return line
+
+    def _read(self, size: int) -> bytes:
+        """The next part of the current line. Text that is not UTF-8 gives bytes that do not decode."""
+        part = self.stream.readline(size)
+        return part.encode("utf-8", "surrogatepass") if isinstance(part, str) else part
 
     def _read_line(self) -> str | None:
         if self.closed:
@@ -1022,31 +1344,36 @@ class _BoundedInput:
         pieces: list[bytes] = []
         total = 0
         while True:
-            size = min(8192, MAX_FRAME_BYTES + 1 - total)
-            part = self.stream.readline(size)
+            part = self._read(min(8192, MAX_FRAME_BYTES + 1 - total))
             if not part:
                 if not pieces:
                     return None
                 break
-            if isinstance(part, str):
-                try:
-                    part = part.encode("utf-8")
-                except UnicodeEncodeError:
-                    return "{\n"
             total += len(part)
-            if total > MAX_FRAME_BYTES:
-                # The frame cannot be resynchronized safely without draining an
-                # unbounded peer stream; close after the SDK receives one bounded
-                # malformed frame. No request handler sees the oversized input.
-                self.closed = True
-                return "__MCP_TOOLING_OVERSIZE__"
             pieces.append(part)
+            if total > MAX_FRAME_BYTES:
+                return self._drain(b"".join(pieces), total)
             if part.endswith(b"\n"):
                 break
         try:
             return b"".join(pieces).decode("utf-8")
         except UnicodeDecodeError:
             return "{\n"
+
+    def _drain(self, head: bytes, total: int) -> str:
+        """Read the rest of an oversize line without keeping it, and answer its request."""
+        tail = head[-_TAIL_BYTES:]
+        while not tail.endswith(b"\n"):
+            if total > MAX_DRAIN_BYTES:
+                # The peer stream is not drained without bound: close after one malformed frame.
+                self.closed = True
+                return "{\n"
+            part = self._read(64 * 1024)
+            if not part:  # the input ended inside the frame
+                return "{\n"
+            total += len(part)
+            tail = (tail + part)[-_TAIL_BYTES:]
+        return _refused_frame(_oversize_id(head[:_TAIL_BYTES], tail), "frame-too-large")
 
 
 def _scan_depth(raw: bytes) -> None:
@@ -1066,7 +1393,7 @@ def _scan_depth(raw: bytes) -> None:
         elif byte in (0x7B, 0x5B):
             depth += 1
             if depth > MAX_INPUT_DEPTH + 8:  # allow the MCP envelope around args
-                raise ToolingError("Input exceeds maximum JSON nesting depth")
+                raise ToolingError("Input exceeds maximum JSON nesting depth", code="frame-too-deep")
         elif byte in (0x7D, 0x5D):
             depth -= 1
 
@@ -1076,17 +1403,22 @@ def _validate_wire_json(raw: bytes) -> None:
         result = {}
         for key, value in items:
             if key in result:
-                raise ToolingError("Duplicate JSON member")
+                raise ToolingError("Duplicate JSON member", code="frame-duplicate-member")
             result[key] = value
         return result
     def constant(_value: str) -> None:
-        raise ToolingError("Non-finite JSON number")
+        raise ToolingError("Non-finite JSON number", code="frame-non-finite-number")
     try:
         value = json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+    except ToolingError:
+        raise
     except (ValueError, UnicodeError, RecursionError) as exc:
-        raise ToolingError("Malformed JSON-RPC frame") from exc
+        raise ToolingError("Malformed JSON-RPC frame", code="frame-malformed") from exc
     # Allow the bounded JSON-RPC envelope around a 32-level tool argument.
-    _check_depth(value, depth=-4)
+    try:
+        _check_depth(value, depth=-4)
+    except ToolingError as exc:
+        raise ToolingError(str(exc), code="frame-too-deep") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
