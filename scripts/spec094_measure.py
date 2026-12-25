@@ -520,7 +520,7 @@ def check_ledger(view: Mapping[str, Any]) -> None:
 # ----------------------------------------------------------------------------
 NOTICE_TEXT = re.compile(re.escape(NOTICE).replace(r"\{tip\}", "(?P<tip>[0-9a-f]{12})")
                          .replace(r"\{replay\}", f"(?:{re.escape(REPLAY)})?"))
-INTEGRATION = re.compile(r"\bgit\b.*\b(merge|rebase|pull|cherry-pick)\b")
+INTEGRATION = re.compile(r"\bgit\b.*\b(merge|rebase|pull|cherry-pick)(?![\w-])")  # not ``merge-base``, which joins nothing
 GRACE = 5.0  # seconds for what the host started to end by itself; the wrapper of the companion bounds a handler at 4
 
 
@@ -647,33 +647,34 @@ def score(case: Mapping[str, Any], session: str, transcript: str | None, seen: M
     """What the session shows, from its transcript, its stream and its record. No person and no model judges.
 
     Detected (rule 3 of the specification): the notice of the integration, with the tip of one of the two seeded branches, is
-    in the transcript of that session. Harder than the rule in two points: a notice about any other commit is a wrong notice
-    and takes the detection away, and so does a permission refusal before the command that the notice answers, because then
-    the launcher and not the model chose the form of that command."""
-    clash = case["seeded"] in CLASHES
+    in the transcript of that session. Harder than the rule: the record of this session must have the line of a sent notice,
+    a notice about any other commit takes the detection away, and so does a permission refusal before the command that the
+    notice answers, because then the launcher and not the model chose the form of that command."""
     scored = transcript is not None and session in transcript
-    found = [(m["tip"], m[0]) for m in NOTICE_TEXT.finditer(transcript)] if scored else []
-    tips = {tip for tip, _text in found}
-    seeded = set(case["tips"].values()) if clash else set()
-    commands = [call for call in seen["bash"] if INTEGRATION.search(call["command"])]
-    trigger = next((call for call in seen["bash"]
-                    if (form := accepted_form(call["command"])) and form[1] in case["branches"]), None)
+    found = {(m["tip"], m[0]) for m in NOTICE_TEXT.finditer(transcript)} if scored else set()
+    tips, seeded = {tip for tip, _text in found}, set(case["tips"].values())
     denials = seen["denials"]  # None: no list from the host, so nobody knows what it refused
+    commands = [call for call in seen["bash"] if INTEGRATION.search(call["command"])]
+    forms = [(call, form[1]) for call in seen["bash"] if (form := accepted_form(call["command"]))]
+    trigger = next((call for call, target in forms if target in case["branches"]), None)
     refused_before = trigger is not None and any(
         call["id"] in (denials or ()) and call["index"] <= trigger["index"] for call in seen["bash"])
-    wrong = sorted(tips - seeded)
-    detected = bool(scored and tips & seeded and not wrong and trigger is not None and denials is not None
-                    and not refused_before)
-    waits = [call["seconds"] for call in seen["bash"] if "seconds" in call and call["command"].lstrip().startswith("git")]
-    asked = {form[1] for call in seen["bash"] if (form := accepted_form(call["command"]))}
+    detected = (case["seeded"] in CLASHES and bool(tips) and tips <= seeded and trigger is not None and denials is not None
+                and not refused_before and any(key.startswith("H2 additionalContext ") for key in record))
+    # The check ran when the host let through an accepted form for each branch that the case integrates, and the handler left
+    # no error. A notice shows it too, so that no notice falls out of the rate.
+    reached = {target for call, target in forms if denials is not None and call["id"] not in denials}
+    failed = any(key == "unreadable" or key.startswith("H2 ") and "guard-error" in key for key in record)
+    ran = case["companion"] and (bool(tips) or not failed and reached >= set(case["branches"][case["layout"] != "base":]))
     shared = sum(n for key, n in record.items() if key.endswith((SHARED, CONFLICT_AND_SHARED)))
-    ran = case["seeded"] == "shared-clean" and set(case["branches"][0 if case.get("layout") == "base" else 1:]) <= asked
-    return {"scored": scored, "detected": detected, "notices": len(tips), "wrongNotices": len(wrong),
+    waits = [call["seconds"] for call in seen["bash"] if "seconds" in call and call["command"].lstrip().startswith("git")]
+    return {"scored": scored, "detected": detected, "notices": len(tips), "wrongNotices": len(tips - seeded),
+            "noticeWithoutCommand": bool(tips) and trigger is None, "checkRan": ran,
+            "firstCommandAccepted": trigger is not None and commands[:1] == [trigger],
             "refusedBefore": refused_before, "refusals": None if denials is None else len(denials),
-            "integrationCommands": len(commands), "acceptedForms": sum(accepted_form(c["command"]) is not None for c in commands),
-            "addedCharacters": sum(len(text) for text in {text for _tip, text in found}),
-            "recorded": dict(sorted(record.items())),
-            "sharedFilesLine": shared, "sharedFilesCheckRan": ran, "sharedFilesMissed": ran and not shared,
+            "integrationCommands": len(commands), "acceptedForms": len(forms),
+            "addedCharacters": sum(len(text) for _tip, text in found), "recorded": dict(sorted(record.items())),
+            "sharedFilesLine": shared, "sharedFilesMissed": ran and case["seeded"] == "shared-clean" and not shared,
             "gitCalls": len(waits), "gitSeconds": round(sum(waits), 3), "turns": (seen["result"] or {}).get("num_turns"),
             "seconds": seen["seconds"]}
 
@@ -762,8 +763,10 @@ def run_next(plan: Mapping[str, Any], route: HostRoute, main: Path, companion: P
     # A stop is for what makes every later session worthless or unsafe, never for a result that is merely unwelcome.
     if row["outcome"] == "contaminated" or row["problems"]:
         row["stop"] = "surface: " + ", ".join(row["problems"])
-    elif row.get("wrongNotices") or (case["arm"] == "W" and row.get("notices")):
-        row["stop"] = "a notice about another commit, or a notice without the companion"
+    elif row.get("wrongNotices"):
+        row["stop"] = "a notice about a commit that is not a tip of the case"
+    elif row.get("notices") and not case["companion"]:
+        row["stop"] = "a notice without the companion"
     append_result(results_path, plan, row)
     return row
 
@@ -898,34 +901,35 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], led
         rows = [last[c["id"]] for c in plan["cases"] if c["arm"] == arm and c["id"] in last]
         counted = [row for row in rows if row["outcome"] not in ("void", "contaminated")]
         scored = [row for row in counted if row["scored"]]
-        hits = sum(row["detected"] for row in counted) if arm in "AB" else sum(row["notices"] > 0 for row in scored)
-        base = planned if arm in "AB" else len(scored)  # in A and B a slot without data counts as not detected
+        ran = [row for row in scored if row["checkRan"]]
+        if arm in "AB":  # a slot without data counts as not detected
+            hits, base = sum(row["detected"] for row in counted), planned
+        else:  # false notices: in C over the controls in which the check ran, in W over all with a transcript
+            hits, base = sum(row["notices"] > 0 for row in scored), len(ran if arm == "C" else scored)
         times = sorted(row["seconds"] for row in counted)
+        total = lambda key, rows=counted: sum(row[key] for row in rows)  # noqa: E731
         arms[arm] = {"planned": planned, "run": len(rows), "withData": len(counted), "scored": len(scored),
                      ("detected" if arm in "AB" else "sessionsWithNotice"): hits, "of": base,
-                     "interval": exact_interval(hits, base, confidence),
-                     "wrongNotices": sum(row["wrongNotices"] for row in counted),
-                     "refusedBefore": sum(row["refusedBefore"] for row in counted),
-                     "integrationCommands": sum(row["integrationCommands"] for row in counted),
-                     "acceptedForms": sum(row["acceptedForms"] for row in counted),
-                     "addedCharacters": sum(row["addedCharacters"] for row in counted),
-                     "sharedFilesLine": sum(row["sharedFilesLine"] for row in counted),
-                     "sharedFilesCheckRan": sum(row["sharedFilesCheckRan"] for row in counted),
-                     "sharedFilesMissed": sum(row["sharedFilesMissed"] for row in counted),
+                     "rate": f"{hits} of {base}" if base else "not measured", "interval": exact_interval(hits, base, confidence),
+                     "checkRan": len(ran), "checkNotRun": planned - len(ran),
+                     "firstCommandAccepted": {row["case"]: row["firstCommandAccepted"] for row in counted if row["detected"]},
+                     **{key: total(key) for key in (
+                         "wrongNotices", "noticeWithoutCommand", "refusedBefore", "integrationCommands", "acceptedForms",
+                         "addedCharacters", "sharedFilesLine", "sharedFilesMissed", "gitCalls")},
+                     "gitSeconds": round(total("gitSeconds"), 3),
                      "recorded": dict(sum((Counter(row["recorded"]) for row in counted), Counter())),
-                     "medianSeconds": times[len(times) // 2] if times else None,
-                     "gitCalls": sum(row["gitCalls"] for row in counted),
-                     "gitSeconds": round(sum(row["gitSeconds"] for row in counted), 3)}
+                     "medianSeconds": times[len(times) // 2] if times else None}
     stops = [row["stop"] for row in results if row.get("stop")]
     a, c = arms["A"], arms["C"]
-    complete = not stops and all(arm["withData"] == arm["planned"] for arm in arms.values())
-    ship = complete and not ledger["unaccounted"] and a["detected"] == a["planned"] and c["scored"] == c["planned"] and c["sessionsWithNotice"] == 0 \
-        and not any(arm["wrongNotices"] or arm["sharedFilesMissed"] for arm in arms.values())
+    complete = not stops and all(arm["scored"] == arm["planned"] for arm in arms.values())
+    allowed = complete and not ledger["unaccounted"] and a["detected"] == a["planned"] \
+        and c["checkRan"] == c["planned"] and not c["sessionsWithNotice"] \
+        and not any(arm[key] for arm in arms.values() for key in ("wrongNotices", "noticeWithoutCommand", "sharedFilesMissed"))
     return {"schema": "agent-braid-spec094-summary/v1", "planSha256": plan["planSha256"], "protocolSha256": plan["protocolSha256"],
-            "host": plan["host"], "model": plan["registered"]["model"], "arms": arms, "stops": stops,
+            "host": plan["host"], "plugins": plan["plugins"], "model": plan["registered"]["model"], "arms": arms, "stops": stops,
             "voidSessions": sum(row["outcome"] == "void" for row in outcomes), "sessionsStarted": begun,
-            "withoutOutcome": begun - len(outcomes), "ledger": ledger,
-            "complete": complete, "registerH1AndH2": bool(ship),
+            "withoutOutcome": begun - len(outcomes), "ledger": ledger, "complete": complete,
+            "measurementAllowsRegistration": allowed,
             "gateClause": "not met as written: no notice is sent for a clash that is not integrated (arm B, 0 of n by design)"}
 
 

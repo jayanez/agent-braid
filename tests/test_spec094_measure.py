@@ -51,7 +51,7 @@ FAKE_HOST = textwrap.dedent('''\
             denials.append({"tool_name": "Bash", "tool_use_id": f"t{index}"})
         else:
             subprocess.run(command, shell=True, capture_output=True)
-            if index == act.get("noticeAt") and any(p["name"] == "agent-braid-notify" for p in plugins):
+            if index == act.get("noticeAt") and (act.get("noticeAnyway") or any(p["name"] == "agent-braid-notify" for p in plugins)):
                 lines.append(json.dumps({"type": "attachment", "sessionId": session, "text": act["notice"]}))
                 log = pathlib.Path(os.environ["AGENT_BRAID_HOME"]) / "notify"
                 log.mkdir(mode=0o700, exist_ok=True)
@@ -369,7 +369,7 @@ class Sessions(Lab):
         self.assertEqual((dirty["outcome"], dirty["problems"]), ("contaminated", ["plugins"]))
         self.assertIn("surface", self.refused("measurement-stopped", go).detail)
         rows = module.read_results(results, plan)
-        self.assertFalse(module.summarize(plan, rows, module.ledger_view(self.ledger, self.work, rows))["registerH1AndH2"])
+        self.assertFalse(module.summarize(plan, rows, module.ledger_view(self.ledger, self.work, rows))["measurementAllowsRegistration"])
 
     def test_one_measurement_for_each_ledger(self) -> None:
         plan = self.plan()
@@ -411,6 +411,27 @@ class Sessions(Lab):
         self.assertEqual([row["row"] for row in rows], ["stop"])
         self.assertEqual(self.ledger.summary()["sessions"][module.HOST]["used"], used)
         self.assertEqual(module.summarize(plan, rows, module.ledger_view(self.ledger, self.work, rows))["stops"], [rows[0]["stop"]])
+
+    def test_a_notice_in_a_control_is_a_result_and_without_the_companion_it_is_a_stop(self) -> None:
+        plan = self.plan()
+        arms = {case["id"]: case["arm"] for case in plan["cases"]}
+        order = [i for i in plan["order"] if arms[i] == "C"][:2] + [i for i in plan["order"] if arms[i] == "W"][:1]
+        plan["order"] = order
+        cases = {case["id"]: case for case in plan["cases"]}
+        said = lambda name: notice(cases[name]["tips"][cases[name]["branches"][1]])  # noqa: E731
+        first = self.run_next(plan, noticeAt=0, notice=said(order[0]))
+        self.assertEqual((first["notices"], first.get("stop")), (1, None))
+        second = self.run_next(plan)  # the arm goes on
+        self.assertEqual((second["case"], second["notices"], second.get("stop")), (order[1], 0, None))
+        third = self.run_next(plan, noticeAt=0, notice=said(order[2]), noticeAnyway=True)
+        self.assertEqual((third["notices"], third["stop"]), (1, "a notice without the companion"))
+        self.refused("measurement-stopped", self.run_next, plan)
+
+    def test_a_notice_about_another_commit_stops(self) -> None:
+        plan = self.plan()
+        plan["order"] = [case["id"] for case in plan["cases"] if case["arm"] == "C"]
+        row = self.run_next(plan, noticeAt=0, notice=notice("0" * 12))
+        self.assertEqual((row["wrongNotices"], row["stop"]), (1, "a notice about a commit that is not a tip of the case"))
 
     def test_a_session_without_an_outcome_has_no_data_and_is_not_run_again(self) -> None:
         plan = self.plan()
@@ -541,15 +562,17 @@ class EndOfSession(unittest.TestCase):
 
 
 class ScoreAndSummary(unittest.TestCase):
-    CASE = {"id": "A01", "arm": "A", "seeded": "same-line", "branches": ["one", "two"], "tips": {"one": "a" * 12, "two": "b" * 12}}
+    CASE = {"id": "A01", "arm": "A", "companion": True, "layout": "current", "seeded": "same-line", "branches": ["one", "two"], "tips": {"one": "a" * 12, "two": "b" * 12}}
 
     def seen(self, commands, denials) -> dict:
         return {"bash": [{"id": f"t{i}", "index": i, "command": c, "seconds": 0.5} for i, c in enumerate(commands)],
                 "denials": denials, "result": {"num_turns": 3}, "seconds": 9.0}
 
-    def score(self, commands, text, case=None, denials=(), session="sid") -> dict:
+    SENT = {"H2 additionalContext textual-conflict": 1}
+
+    def score(self, commands, text, case=None, denials=(), session="sid", record=None) -> dict:
         return module.score(case or self.CASE, "sid", None if text is None else f'{{"sessionId":"{session}"}}\n{text}',
-                            self.seen(commands, denials), module.Counter())
+                            self.seen(commands, denials), module.Counter(self.SENT if record is None else record))
 
     def test_detected_is_the_notice_of_a_seeded_branch_in_the_transcript_of_that_session(self) -> None:
         yes = self.score(["git status", "git merge two"], notice("b" * 12))
@@ -572,8 +595,46 @@ class ScoreAndSummary(unittest.TestCase):
         later = self.score(["git merge two", "sed -i s/a/b/ f"], notice("b" * 12), denials=["t1"])
         self.assertEqual((later["detected"], later["refusals"]), (True, 1))
         self.assertFalse(self.score(["git merge two 2>&1"], notice("b" * 12))["detected"])  # no command that a notice answers
-        control = self.score(["git merge two"], notice("b" * 12), case=self.CASE | {"seeded": "disjoint"})
-        self.assertEqual((control["detected"], control["notices"], control["wrongNotices"]), (False, 1, 1))
+        self.assertFalse(self.score(["git merge two"], notice("b" * 12), record={})["detected"])  # not of the staged plugin
+
+    def test_a_notice_in_a_control_is_false_and_one_about_another_commit_is_wrong(self) -> None:
+        control = self.CASE | {"arm": "C", "seeded": "disjoint"}
+        false = self.score(["git merge two"], notice("b" * 12), case=control)
+        self.assertEqual([false[k] for k in ("detected", "notices", "wrongNotices", "checkRan")], [False, 1, 0, True])
+        wrong = self.score(["git merge two"], notice("c" * 12), case=control)
+        self.assertEqual((wrong["notices"], wrong["wrongNotices"]), (1, 1))
+        for commands, without in (([], True), (["git merge two 2>&1"], True), (["git merge two"], False)):
+            self.assertEqual(self.score(commands, notice("b" * 12))["noticeWithoutCommand"], without)
+
+    def test_the_check_ran_only_when_an_accepted_form_reached_it_and_it_answered(self) -> None:
+        shared = self.CASE | {"arm": "C", "seeded": "shared-clean"}
+        line = {"H2 no-opinion shared-files-clean-merge": 1}
+
+        def ran(commands, case=shared, record=line, **more) -> bool:
+            return self.score(commands, "", case=case, record=record, **more)["checkRan"]
+
+        self.assertTrue(ran(["git status", "git merge two"]))
+        self.assertTrue(ran(["git merge two"], self.CASE | {"arm": "C", "seeded": "disjoint"}, {}))
+        for commands in ([], ["git merge two 2>&1"], ["git merge one"], ["git merge three"]):
+            self.assertFalse(ran(commands), commands)
+        self.assertFalse(ran(["git merge two"], denials=["t0"]))
+        self.assertFalse(ran(["git merge two"], denials=None))
+        self.assertFalse(ran(["git merge two"], record=line | {"H2 no-opinion guard-error:timeout": 1}))
+        self.assertFalse(ran(["git merge two"], record=line | {"unreadable": 1}))
+        self.assertTrue(ran(["git merge two"], record=line | {"H1 no-opinion guard-error:timeout": 1}))
+        both = shared | {"layout": "base"}
+        self.assertEqual((ran(["git merge two"], both), ran(["git merge one", "git merge two"], both)), (False, True))
+        # The line that feeds `--status` must be there when the check ran, and only then.
+        self.assertEqual([self.score(["git merge two"], "", case=shared, record=r)["sharedFilesMissed"] for r in ({}, line)], [True, False])
+        without = shared | {"arm": "W", "companion": False}
+        self.assertEqual([self.score(["git merge two"], "", case=without, record={})[k] for k in ("checkRan", "sharedFilesMissed")], [False, False])
+
+    def test_the_first_integration_command_is_told_from_the_accepted_one(self) -> None:
+        text = notice("b" * 12)
+        for commands, first in ((["git status", "git merge-base one two", "git merge two"], True),
+                                (["git merge two 2>&1", "git merge --abort", "git merge two"], False)):
+            got = self.score(commands, text)
+            self.assertEqual((got["detected"], got["firstCommandAccepted"]), (True, first))
 
     def test_exact_interval(self) -> None:
         self.assertEqual(module.exact_interval(0, 10, 0.95), [0.0, 0.3085])
@@ -584,14 +645,16 @@ class ScoreAndSummary(unittest.TestCase):
 
     def test_the_summary_registers_the_notices_only_when_every_rule_holds(self) -> None:
         cases = module.generate_cases(REGISTERED["seed"], REGISTERED["arms"])
-        plan = {"registered": REGISTERED, "cases": cases, "planSha256": "p", "protocolSha256": "q", "host": {}}
+        plan = {"registered": REGISTERED, "cases": cases, "planSha256": "p", "protocolSha256": "q", "host": {},
+                "plugins": {MAIN: "m", COMPANION: "n"}}
 
         def row(case, **change) -> dict:
             hit = case["arm"] == "A"
             return {"row": "outcome", "case": case["id"], "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
-                    "wrongNotices": 0, "refusedBefore": False, "integrationCommands": 1, "acceptedForms": 1,
+                    "wrongNotices": 0, "noticeWithoutCommand": False, "firstCommandAccepted": True, "refusedBefore": False,
+                    "integrationCommands": 1, "acceptedForms": 1,
                     "addedCharacters": 250 * hit, "sharedFilesLine": int(case["seeded"] == "shared-clean"), "recorded": {},
-                    "sharedFilesCheckRan": case["seeded"] == "shared-clean", "sharedFilesMissed": False,
+                    "checkRan": case["arm"] in "AC", "sharedFilesMissed": False,
                     "gitCalls": 1, "gitSeconds": 0.5, "seconds": 10.0} | change
 
         def summary(change=None, drop=None, odd=()) -> dict:
@@ -599,18 +662,30 @@ class ScoreAndSummary(unittest.TestCase):
                                     {"unaccounted": odd})
 
         good = summary()
-        self.assertTrue(good["registerH1AndH2"])
+        self.assertTrue(good["measurementAllowsRegistration"])
         self.assertEqual((good["arms"]["A"]["detected"], good["arms"]["A"]["interval"]), (12, [0.7354, 1.0]))
         self.assertEqual((good["arms"]["B"]["detected"], good["arms"]["B"]["of"]), (0, 2))
         self.assertEqual((good["arms"]["C"]["sessionsWithNotice"], good["arms"]["C"]["interval"], good["arms"]["C"]["sharedFilesLine"]),
                          (0, [0.0, 0.3085], 5))
+        self.assertEqual((good["arms"]["C"]["rate"], good["arms"]["C"]["checkNotRun"], good["plugins"]), ("0 of 10", 0, plan["plugins"]))
         self.assertIn("not met as written", good["gateClause"])
+        # The rate covers the controls in which the check ran, and nothing else; without one there is no rate.
+        partly = summary({"C01": {"checkRan": False}, "C02": {"checkRan": False}, "C03": {"notices": 1}})
+        self.assertEqual([partly["arms"]["C"][k] for k in ("rate", "checkNotRun", "interval")], ["1 of 8", 2, [0.0032, 0.5265]])
+        self.assertFalse(partly["measurementAllowsRegistration"])
+        none = summary({c["id"]: {"checkRan": False} for c in cases if c["arm"] == "C"})["arms"]["C"]
+        self.assertEqual((none["rate"], none["interval"]), ("not measured", [None, None]))
+        later = summary({"A03": {"firstCommandAccepted": False}})
+        self.assertTrue(later["measurementAllowsRegistration"])  # published, and not a rule
+        self.assertEqual([k for k, first in later["arms"]["A"]["firstCommandAccepted"].items() if not first], ["A03"])
         for change, drop in (({"A07": {"detected": False, "notices": 0}}, None), ({"C02": {"notices": 1}}, None),
                              ({"A03": {"outcome": "void"}}, None), ({"C09": {"scored": False}}, None), (None, "A12"),
+                             ({"C09": {"checkRan": False}}, None), ({"W03": {"scored": False}}, None),
+                             ({"B01": {"noticeWithoutCommand": True}}, None), ({"C04": {"noticeWithoutCommand": True}}, None),
                              (None, "W02"), ({"W01": {"stop": "a notice without the companion"}}, None),
                              ({"A01": {"wrongNotices": 1}}, None), ({"C03": {"sharedFilesMissed": True}}, None)):
-            self.assertFalse(summary(change, drop)["registerH1AndH2"], (change, drop))
-        self.assertFalse(summary(odd=["s0099"])["registerH1AndH2"])  # a session of the ledger that nobody accounts for
+            self.assertFalse(summary(change, drop)["measurementAllowsRegistration"], (change, drop))
+        self.assertFalse(summary(odd=["s0099"])["measurementAllowsRegistration"])  # a session of the ledger that nobody accounts for
         missed = summary({"A07": {"detected": False}}, None)["arms"]["A"]
         self.assertEqual((missed["detected"], missed["of"]), (11, 12))
         self.assertEqual(summary(None, "A12")["arms"]["A"]["of"], 12)  # a slot without data counts as not detected
