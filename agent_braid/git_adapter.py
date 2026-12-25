@@ -82,6 +82,19 @@ A source with no change
     base is an observed fact in both modes. The answer with the option is
     the more conservative of the two.
 
+Number of commands
+    One observation of a source runs a bounded number of Git commands, not a
+    number for each changed file. For a commit source the modes and object ids
+    come from one ``git diff --raw``, the sizes from one ``git cat-file
+    --batch-check`` and the contents from ``git cat-file --batch``, which gets
+    object ids on its standard input and never a path; for a worktree source
+    the index entries come from ``git ls-files --stage``, one command for each
+    ``INDEX_PATH_BYTES`` of changed paths. A batch holds at most
+    ``BATCH_BYTES`` of contents, so that is what is in memory at a time. A
+    file that does not fit in a batch is read by a command of its own, under
+    the same limit as any other output (8 MB). Each source is still observed
+    twice, by separate commands.
+
 A reason that changes a pair's class is listed before the path sentences.
 
 With both options off the report and the provenance have the fields they had
@@ -106,6 +119,8 @@ from .git_textual_merge import ATTRIBUTES_LIMIT, TextualMerge
 
 REQUEST_VERSION = "0.1.0-alpha"
 MAX_GIT_OUTPUT = 8_000_000
+BATCH_BYTES = 4_000_000  # contents that one `git cat-file --batch` returns
+INDEX_PATH_BYTES = 64_000  # path bytes on the command line of one `git ls-files --stage`
 MOVED_BASE_LIMIT = (
     "A moved base is accepted for analysis only; replay and execution need a base revision "
     "that is an ancestor of every source."
@@ -134,25 +149,25 @@ def _require(condition: bool, message: str, *, pointer: str | None = None,
 
 def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
                 budget: GitCommandBudget | None = None,
-                allow_failure: bool = False):
+                allow_failure: bool = False, input_bytes: bytes | None = None):
     if budget is not None:
         try:
             return run_git(cwd, args, env=env or os.environ.copy(), budget=budget,
-                           allow_failure=allow_failure)
+                           allow_failure=allow_failure, input_bytes=input_bytes)
         except GitCommandFailure as exc:
             raise InvalidGitAnalysis(f"Git observation failed: {args[0]}") from exc
     try:
         return subprocess.run(
             ["git", "-C", str(cwd), *args], capture_output=True, check=False,
-            env=env, timeout=30,
+            env=env, timeout=30, input=input_bytes,
         )
     except subprocess.TimeoutExpired as exc:
         raise InvalidGitAnalysis(f"Git observation failed: {args[0]} timed out") from exc
 
 
 def _git(cwd: Path, *args: str, env: dict[str, str] | None = None,
-         budget: GitCommandBudget | None = None) -> bytes:
-    process = _git_result(cwd, *args, env=env, budget=budget)
+         budget: GitCommandBudget | None = None, input_bytes: bytes | None = None) -> bytes:
+    process = _git_result(cwd, *args, env=env, budget=budget, input_bytes=input_bytes)
     if process.returncode:
         reason = process.stderr.decode("utf-8", "replace").strip()
         raise InvalidGitAnalysis(f"Git observation failed: {reason or args[0]}")
@@ -171,19 +186,88 @@ def _text(output: bytes, label: str) -> str:
     return _decode(output, label).strip()
 
 
-def _mode(output: bytes, label: str) -> str | None:
-    if not output:
-        return None
-    entry = output.split(b"\0", 1)[0]
-    header, separator, _ = entry.partition(b"\t")
-    _require(bool(separator), f"malformed {label}")
-    mode = header.split(b" ", 1)[0]
-    try:
-        value = mode.decode("ascii")
-    except UnicodeDecodeError as exc:
-        raise InvalidGitAnalysis(f"invalid mode in {label}") from exc
-    _require(value.isdigit(), f"malformed mode in {label}")
-    return value
+def _nul_in_blobs(root: Path, objects: list[str], env: dict[str, str] | None = None,
+                  budget: GitCommandBudget | None = None) -> list[bool]:
+    """Whether each blob holds a NUL byte, in the order of ``objects`` (full object ids)."""
+    if not objects:
+        return []
+    form = "%(objecttype) %(objectsize)"
+    headers = _git(root, "cat-file", "--buffer", f"--batch-check={form}", env=env, budget=budget,
+                   input_bytes="".join(f"{name}\n" for name in objects).encode()).splitlines()
+    _require(len(headers) == len(objects), "malformed Git object listing")
+    limit = BATCH_BYTES if budget is None else min(BATCH_BYTES, budget.max_command_output_bytes // 2)
+    found: list[bool] = []
+    batch: list[tuple[str, bytes, int]] = []
+
+    def read_batch() -> None:
+        if not batch:
+            return
+        output = _git(root, "cat-file", "--buffer", f"--batch={form}", env=env, budget=budget,
+                      input_bytes="".join(f"{name}\n" for name, _, _ in batch).encode())
+        start = 0
+        for _, header, size in batch:
+            content = start + len(header) + 1
+            end = content + size
+            _require(output[start:content] == header + b"\n" and output[end:end + 1] == b"\n",
+                     "malformed Git object contents")
+            found.append(output.find(b"\0", content, end) != -1)
+            start = end + 1
+        _require(start == len(output), "malformed Git object contents")
+        batch.clear()
+
+    used = 0
+    for name, header in zip(objects, headers):
+        kind, _, digits = header.partition(b" ")
+        size = int(digits) if kind == b"blob" and digits.isdigit() else None
+        cost = None if size is None else size + len(header) + 2
+        alone = cost is None or cost > limit
+        if alone or used + cost > limit:
+            read_batch()  # what comes first in path order is also refused first
+            used = 0
+        if alone:
+            # Too large for a batch, or not a blob that Git can read: Git's own answer about this object.
+            _require(budget is not None or size is None or size <= MAX_GIT_OUTPUT,
+                     "Git observation exceeds 8 MB")
+            found.append(b"\0" in _git(root, "show", name, env=env, budget=budget))
+        else:
+            batch.append((name, header, size))
+            used += cost
+    read_batch()
+    return found
+
+
+def _index_modes(worktree: Path, paths: list[str], env: dict[str, str] | None = None,
+                 budget: GitCommandBudget | None = None) -> dict[str, str]:
+    """Mode of the first index entry at or below each path; a path with no entry is left out."""
+    env = {**(os.environ if env is None else env), "GIT_LITERAL_PATHSPECS": "1"}
+    groups: list[list[str]] = []
+    used = INDEX_PATH_BYTES
+    for path in paths:
+        length = len(path.encode()) + 1
+        if used + length > INDEX_PATH_BYTES:
+            groups.append([])
+            used = 0
+        groups[-1].append(path)
+        used += length
+    modes: dict[str, str] = {}
+    for group in groups:
+        output = _git(worktree, "ls-files", "--stage", "-z", "--", *group, env=env, budget=budget)
+        first: dict[bytes, str] = {}
+        for entry in output.split(b"\0")[:-1]:
+            header, separator, name = entry.partition(b"\t")
+            mode = header.split(b" ", 1)[0]
+            _require(bool(separator) and mode.isdigit(), "malformed index entry")
+            while name:  # the entry itself, then each directory above it
+                first.setdefault(name, mode.decode("ascii"))
+                name = name.rpartition(b"/")[0]
+        modes.update((path, first[path.encode()]) for path in group if path.encode() in first)
+    return modes
+
+
+def _read_bounded(path: Path) -> bytes:
+    """The file, or one byte more than ``MAX_GIT_OUTPUT`` of a larger one."""
+    with path.open("rb") as stream:
+        return stream.read(MAX_GIT_OUTPUT + 1)
 
 
 def _repo_root(path: Path, env: dict[str, str] | None = None,
@@ -366,24 +450,24 @@ def _snapshot(root: Path, base: str, source: dict,
                        history=history, commit=True)
         if start is None:
             return [], resolved, _EMPTY_SNAPSHOT
-        raw = _git(root, "diff", "--no-ext-diff", "--no-textconv", "--name-status", "-z",
+        raw = _git(root, "diff", "--no-ext-diff", "--no-textconv", "--raw", "--no-abbrev", "-z",
                    "--no-renames", start, resolved, "--", env=env, budget=budget)
         payload = _git(root, "diff", "--no-ext-diff", "--no-textconv", "--binary",
                        "--no-renames", start, resolved, "--", env=env, budget=budget)
-        changes = _parse_name_status(raw)
-        classified = []
-        for status, path in changes:
+        changes, blobs = [], {}
+        for position, (header, path) in enumerate(_parse_name_status(raw)):
+            fields = header.split(" ")  # :<old mode> <new mode> <old id> <new id> <status>
+            _require(len(fields) == 5 and header.startswith(":"), "malformed Git raw diff output")
+            _, mode, _, name, status = fields
             if status in {"A", "M"}:
-                mode = _mode(_git(root, "ls-tree", "-z", resolved, "--", path,
-                                  env=env, budget=budget), "tree entry")
                 if mode in {"120000", "160000"}:
                     status = "B"
                 else:
-                    content = _git(root, "show", f"{resolved}:{path}", env=env, budget=budget)
-                    if b"\0" in content:
-                        status = "B"
-            classified.append((status, path))
-        changes = classified
+                    blobs[position] = name
+            changes.append((status, path))
+        for position, binary in zip(blobs, _nul_in_blobs(root, list(blobs.values()), env, budget)):
+            if binary:
+                changes[position] = ("B", changes[position][1])
         return changes, resolved, hashlib.sha256(payload).hexdigest()
     _require(kind == "worktree", "unsupported Git source kind")
     worktree = _repo_root(Path(source["path"]).expanduser().resolve(), env, budget)
@@ -429,21 +513,18 @@ def _snapshot(root: Path, base: str, source: dict,
     changes = _parse_name_status(raw)
     untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0") if item]
     changes.extend(("A", path) for path in untracked_paths)
+    modes = _index_modes(worktree, [path for status, path in changes if status in {"A", "M"}],
+                         env, budget)
     classified = []
     for status, path in changes:
         candidate = worktree / path
         if status in {"A", "M"}:
-            mode = _mode(
-                _git(worktree, "ls-files", "--stage", "-z", "--", path,
-                     env=env, budget=budget),
-                "index entry",
-            )
-            if candidate.is_symlink() or mode in {"120000", "160000"}:
+            if candidate.is_symlink() or modes.get(path) in {"120000", "160000"}:
                 status = "B"
             elif candidate.is_file():
                 resolved_candidate = candidate.resolve()
                 _require(resolved_candidate.is_relative_to(worktree), "changed path escapes worktree")
-                data = resolved_candidate.read_bytes()
+                data = _read_bounded(resolved_candidate)
                 _require(len(data) <= MAX_GIT_OUTPUT, "changed file exceeds 8 MB")
                 if b"\0" in data:
                     status = "B"
@@ -462,7 +543,7 @@ def _snapshot(root: Path, base: str, source: dict,
             candidate = candidate.resolve()
             _require(candidate.is_relative_to(worktree) and candidate.is_file(),
                      "unsafe or non-file untracked path")
-            data = candidate.read_bytes()
+            data = _read_bounded(candidate)
         _require(len(data) <= MAX_GIT_OUTPUT, "untracked file exceeds 8 MB")
         hashes.append((name, hashlib.sha256(data).hexdigest()))
     fingerprint = hashlib.sha256(payload + _canonical(hashes)).hexdigest()
