@@ -81,7 +81,7 @@ condition closer, the scope is reduced.
 | T11, inbox | panel done (#2076); in this pull request, the sender | an inbox event from a real session |
 | Pilot kit 1: one-page guide | in this pull request, reviewed three times | the values and the rendering of the published build |
 | Pilot kit 2: administrator guide | in this pull request, reviewed three times | managed settings tried in a disposable runner |
-| Pilot kit 3: data and licence note | written for alpha.9 | update it for the pilot build, with the deletion command; the gate needs it |
+| Pilot kit 3: data and licence note | written for alpha.10, with the deletion command; release notes drafted; no person has reviewed it | the values of the published build; the gate needs it |
 | Pilot kit 4: protocol with stop criteria | in this pull request, reviewed three times | the values of the published build |
 | Pilot kit 5: invitation, draft | in this pull request, reviewed three times | only the owner sends it |
 | Decision 2, SPEC-065 withdrawal | **not in effect** | a dated record, just before the pr-1049 and pr-1363 fixes |
