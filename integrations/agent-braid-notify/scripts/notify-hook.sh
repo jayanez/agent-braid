@@ -87,15 +87,22 @@ record() {
 # and has its only line end at its end: a shell can write at each line end, and a write of its own can be cut in two.
 # Each comes twice: to the macOS `sh` a line ends at a zero byte, so one that the child left there hides the first.
 
-# watch PID: TERM after 3 s, with a line of our own before it, and KILL after 4 s. TERM ends it with its sleep.
+# watch PID: TERM after 3 s, with a line of our own before it. TERM ends it with its sleep.
 watch() {
     trap '' PIPE  # with the reader gone, the line would end the watchdog before it stops the child
     trap 'kill "$!"; exit' TERM
     sleep 3 &
     wait "$!"
+    trap '' TERM  # a signal could break off the line, which can have to wait for the reader
     printf '%s timeout\n' "$mark" "$mark" >&4
     kill -TERM "$1"
-    sleep 1 &
+}
+
+# stop PID: KILL after 4 s, unless TERM ends it before. It is a process of its own and writes nothing: a child that never
+# stops writing keeps the pipe full, and then `watch` waits with its line for as long as the reader needs.
+stop() {
+    trap 'kill "$!"; exit' TERM
+    sleep 4 &
     wait "$!"
     kill -KILL "$1"
 }
@@ -107,9 +114,12 @@ run() {
     child=$!
     watch "$child" 4>&1 </dev/null >/dev/null 3<&- &
     watchdog=$!
+    stop "$child" </dev/null >/dev/null 3<&- &
     wait "$child"
     status=$?
-    kill "$watchdog"  # and no `wait` for it: a shell that is about to wait for its sleep can handle TERM only after it
+    kill "$watchdog" "$!"  # and no `wait` for them: a shell that is about to wait for its sleep can handle TERM only after it
+    # Except after KILL: then the line of the watchdog can still be waiting, and it has to come before the last line.
+    [ "$status" != 137 ] || wait "$watchdog"
     printf '%s end %s\n' "$mark" "$status" "$mark" "$status"
 }
 
