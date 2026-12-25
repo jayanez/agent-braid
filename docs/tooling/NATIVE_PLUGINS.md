@@ -786,13 +786,17 @@ session.
   of `prepare`, `execute` and `recover`, which belongs to a run; the evidence of a call that is still running; and
   the newest evidence of each workspace, which is the result it answered last. `inventory-full` is answered only
   when what is never removed leaves no room.
-- **Evidence is removed for what is stored, not for what running calls reserve.** Each running call reserves
-  8 MiB. A call that would fit alone but not beside the running ones removes nothing: on the plugin it waits its
+- **A full inventory still serves calls side by side.** Beside running calls, one more of the oldest removable
+  artifacts goes for each call that is really running, so every running call has its place among the 128. When
+  fewer artifacts can go than calls are running, nothing goes for them and the call waits its turn or is refused as
+  below.
+- **Evidence is not removed for the bytes that running calls reserve.** Each running call reserves 8 MiB. A call
+  whose bytes would fit alone but not beside the running ones removes nothing for them: on the plugin it waits its
   turn, up to the 30 s queue limit, and on the portable server it is refused with `admission-busy` (`Evidence space
-  is reserved by the active calls`); the same call fits when one of them has returned. On the portable server a
-  fourth simultaneous call is therefore admitted only while nothing is stored. A result delivered only as a
-  reference should be read before later calls fill the inventory: about a hundred small results, or three of the
-  8 MiB maximum.
+  is reserved by the active calls`); the same call fits when one of them has returned. So the plugin
+  serves one call at a time once more than 8 MiB is stored, and the portable server once more than 16 MiB is; there,
+  a fourth simultaneous call is admitted only while nothing is stored. A result delivered only as a reference should
+  be read before later calls fill the inventory: about a hundred small results, or three of the 8 MiB maximum.
 - **Refused frames are answered.** A JSON-RPC request that is nested too deep, repeats a member, holds a
   non-finite number or exceeds 1 MiB gets an error reply for its `id`: code `-32600` (Invalid Request), a message
   that says why, and the cause in `data` (`frame-too-deep`, `frame-duplicate-member`, `frame-non-finite-number` or

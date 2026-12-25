@@ -552,7 +552,7 @@ class HeldCalls:
 
 
 class ConcurrentEvictionTests(ServiceTestCase):
-    """Room is made from what is stored, never for the space that running calls reserve."""
+    """Room is made from what is stored: one artifact for each running call, never for the bytes they reserve."""
 
     def read(self, reference):
         return json.loads(self.service.read_resource(reference["uri"])[1])["sha256"]
@@ -573,6 +573,48 @@ class ConcurrentEvictionTests(ServiceTestCase):
         self.assertEqual(self.call("aim", SAMPLE)["status"], "ok")  # the same call, sent again
         self.assertEqual(self.service.inventory()[0], 9)
         self.assertEqual(dict(self.service.expired), {})
+
+    def test_a_full_inventory_serves_calls_side_by_side(self):
+        """Each running call has its place in the count, made from the oldest results."""
+        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 5):
+            stored = [self.call("aim", SAMPLE)["evidenceRefs"][0] for _ in range(5)]
+            held = HeldCalls(self, self.service)
+            for running, name in enumerate(("one", "two", "three"), start=1):
+                held.start(name)
+                self.assertEqual((len(self.service.artifacts), self.service.active_calls), (5 - running, running))
+                self.assertEqual(list(self.service.expired), [item["artifactId"] for item in stored[:running]])
+            for reference in stored[3:]:
+                self.assertEqual(self.read(reference), reference["sha256"])
+            self.assertEqual({envelope["status"] for envelope in held.release().values()}, {"ok"})
+            self.assertEqual(len(self.service.artifacts), 5)
+            self.assertEqual(len(self.service.expired), 3)
+
+    def test_a_call_that_finds_no_place_beside_a_running_one_gives_up_nothing(self):
+        """What stays, the newest result and one result that could go; two calls are running."""
+        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 6):
+            held = HeldCalls(self, self.service)
+            for name in ("one", "two"):
+                held.start(name)
+            for name, operation in (("ev-old", "analyze-work"), ("ev-run-0", "prepare"), ("ev-run-1", "execute"),
+                                    ("ev-run-2", "prepare"), ("ev-new", "analyze-work")):
+                self.service._store(_Artifact(name, "run-seeded", b"x", "application/json",
+                                              tooling_mcp._digest_bytes(b"x"), 1, operation, 0))
+            busy = self.call("aim", SAMPLE)
+            self.assertIn("reserved by the active calls", busy["summary"])
+            self.assertEqual((len(self.service.artifacts), dict(self.service.expired)), (5, {}))
+
+    def test_a_place_is_made_for_every_running_call_at_once(self):
+        """Evidence stored while two calls run leaves both without a place until the next call makes them."""
+        with mock.patch.object(tooling_mcp, "MAX_INVENTORY_ARTIFACTS", 6):
+            held = HeldCalls(self, self.service)
+            for name in ("one", "two"):
+                held.start(name)
+            for index in range(5):
+                self.service._store(_Artifact(f"ev-{index}", "run-seeded", b"x", "application/json",
+                                              tooling_mcp._digest_bytes(b"x"), 1, "analyze-work", 0))
+            held.start("three")
+            self.assertEqual(list(self.service.expired), ["ev-0", "ev-1"])
+            self.assertEqual((len(self.service.artifacts), self.service.active_calls), (3, 3))
 
     def test_the_refusal_code_of_reserved_space_is_admission_busy(self):
         self.call("aim", SAMPLE)

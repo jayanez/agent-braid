@@ -622,6 +622,11 @@ class ToolingService:
         with self.lock:
             return next((item.order for item in self.artifacts.values() if self._evictable(item)), None)
 
+    def evictable_count(self) -> int:
+        """How many artifacts `evict_oldest` could remove now."""
+        with self.lock:
+            return sum(map(self._evictable, self.artifacts.values()))
+
     def evict_oldest(self) -> bool:
         """Remove the oldest evictable artifact and remember its id; False when there is none."""
         with self.lock:
@@ -637,9 +642,12 @@ class ToolingService:
     def _admit(self) -> tuple[str, str] | None:
         """Make room for one more call; None when it fits, else the code and text of its refusal.
 
-        Evidence is given up, oldest first, only for what is stored: until this call would fit with
-        no other call running. Space that the running calls reserve is not made by evicting; then the
-        answer is `admission-busy`, and the same call fits when one of them has returned.
+        Evidence is given up, oldest first: until this call would fit with no other call running,
+        and then one artifact more for each call that is running, so that a full inventory still
+        serves calls side by side. The bytes that the running calls reserve are not made by
+        evicting. When they are missing, or when there are fewer artifacts to give up than running
+        calls, nothing more goes and the answer is `admission-busy`: the same call fits when one of
+        them has returned.
         """
         def stored() -> int:
             return sum(len(item.data) for item in self.artifacts.values())
@@ -651,9 +659,12 @@ class ToolingService:
                 if not self.evict_oldest():
                     # What is left stays, or belongs to a call that is still running.
                     return ("admission-busy", _SPACE_RESERVED) if self.held else ("inventory-full", _INVENTORY_FULL)
-            if (len(self.artifacts) + self.active_calls >= MAX_INVENTORY_ARTIFACTS
+            more = len(self.artifacts) + self.active_calls + 1 - MAX_INVENTORY_ARTIFACTS
+            if (more > self.evictable_count()
                     or stored() + self.reserved_bytes + MAX_ARTIFACT_BYTES > MAX_INVENTORY_BYTES):
                 return "admission-busy", _SPACE_RESERVED
+            for _ in range(more):
+                self.evict_oldest()
         return None
 
     def _skill_text(self, text: str) -> str:
