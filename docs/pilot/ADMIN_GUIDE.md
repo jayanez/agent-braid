@@ -84,7 +84,7 @@ AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch   # pat
 ## Managed settings
 
 **Tried on a runner:** the files and results of this section, on 2026-12-25 with Claude Code 2.1.358 on Ubuntu 24.04 x86_64
-([run](https://github.com/jayanez/agent-braid/actions/runs/51725939378), [script](../../scripts/try_managed_settings.py)). The script takes the examples from this page and
+([run](https://github.com/jayanez/agent-braid/actions/runs/51730657032), [script](../../scripts/try_managed_settings.py)). The script takes the examples from this page and
 fails when a result differs. It used the published `0.1.0-alpha.9` for `<tag>` and for the version in the paths. It had no login and started no session, so some
 things [were not seen](#not-seen-without-a-session). The statements outside the table that it also checks have the word "checked". What has the word "documented" was only read. Test your own file on one machine first. Files:
 `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS (not tried) and `/etc/claude-code/managed-settings.json` on Linux.
@@ -146,7 +146,7 @@ An entry with `serverName` cannot name the server of a plugin: that name has col
 ### What each file does
 
 The first columns are for a user who does not have the plugin. "Its server" is "yes" when `claude mcp list` shows it as connected. "Before" is for a user who installed it from `<tag>` before the file was there. "Turns it off" is "yes" when
-`claude plugin disable` succeeds and the list of plugins then shows the plugin as off, also in the rows where it did not load. The first four
+`claude plugin disable` succeeds and the list of plugins then shows the plugin as off, also in the rows where it did not load. In the row "block" it was off already. The first four
 rows after "no file" are the examples above; the others are settings that you may already use.
 
 <!-- managed results -->
