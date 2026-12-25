@@ -570,15 +570,15 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn(f".github/workflows/{module.CANDIDATE_WORKFLOW}", self.TEXT)
         self.assertIn('--candidate-run "$RUN_ID"', self.TEXT)
         lines = [line for line in self.TEXT.splitlines() if line.strip().startswith("[[")]
-        self.assertEqual(len(lines), 4)
+        self.assertEqual(len(lines), 5)
         for line in lines:
-            self.assertTrue(line.endswith("]] || exit 1"), line)  # the bash 3.2 of macOS goes on after a [[ ]] that is false
+            self.assertRegex(line, r"\]\] \|\| exit 1(  # .*)?$")  # the bash 3.2 of macOS goes on after a [[ ]] that is false
 
     def test_nothing_is_installed_or_built_after_the_artifact_is_on_the_machine(self):
         checked, qualified = self.TEXT.split("\n  qualify:\n", 1)
         self.assertNotIn("uses:", checked.split("\njobs:\n", 1)[1])  # no checkout: it runs nothing of the repository
         self.assertIn("compare/develop...$commit", checked)
-        for rule in ('.conclusion == "success"', '(.event == "push" or .event == "workflow_dispatch")', '.head_branch == "develop"',
+        for rule in ('.conclusion == "success"', '(.event == "push" or .event == "workflow_dispatch")', '.head_branch == "develop"', '"$GITHUB_REF" == refs/heads/develop',
                      "if: ${{ inputs.run_id != '' || inputs.sha256 != '' }}"):
             self.assertIn(rule, checked)
         steps = [step.split("\n", 1)[0] for step in qualified.split("\n      - name: ")[1:]]
