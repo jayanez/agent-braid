@@ -263,14 +263,14 @@ those cases only. On Linux the directory is `linux-x86_64`; that was not run for
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
 `provenance.json` and `package-inventory.json` list the source commit, the dependencies and the files, and
-`LICENSES/runtime/libraries.json` the libraries inside the Python runtimes.
+`libraries.json` and `crates.json` in `LICENSES/runtime/` the libraries inside the Python runtimes and the Rust libraries inside the packages.
 
 ## Licence
 
 These are facts, not legal advice. The software is under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). The
 documentation is under `CC-BY-SA-4.0`. The package has the texts of these two licences and its own source, in `sources/`. For
-third-party code it has most of the texts, but **not** those of the Rust libraries inside three Python packages
-([gaps](../tooling/DATA_AND_LICENSE_NOTE.md#7-third-party-components)). The
+third-party code it has the texts too, also for the libraries inside the Python runtimes and the Rust libraries inside three Python
+packages, with [small gaps](../tooling/DATA_AND_LICENSE_NOTE.md#7-third-party-components). The
 [data and licence note](../tooling/DATA_AND_LICENSE_NOTE.md#6-licence-in-plain-words) points to the sections of the licence. That note
 also lists what is stored, what leaves the machine and the third-party components. Ask your legal team what applies to you.
 

@@ -7,8 +7,8 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
   stores file names, commit IDs and local paths; the stored reports have no file contents. One command lists its data, asks
   once and deletes it, with [some exceptions](#5-how-to-delete-everything). The host (Claude Code, Codex or OpenCode) sends the
   plugin's answers to its model provider.
-- **Main gaps.** The release is not signed. There is no SBOM for the whole product. Three packages have no licence texts for
-  the Rust libraries inside them ([section 7](#7-third-party-components)). Nobody independent has audited it.
+- **Main gaps.** The release is not signed. There is no SBOM for the whole product. The lists of third-party
+  licences leave out some small pieces ([section 7](#7-third-party-components)). Nobody independent has audited it.
 - **How to read it.** This is not a security audit. It was prepared by a model agent; no person has reviewed it.
   **Observed** means: run on 2026-12-25 on macOS arm64, in an empty home directory, without a host session, on a local build of a
   pre-release commit, and pending a run on the published build. The rest was read in the source. Linux was not observed.
@@ -173,12 +173,18 @@ The libraries inside the runtimes and inside the packages with native code:
 | On Linux also ncurses 6.5 | X11 |
 
 - **Where.** The package has this list and the texts in `LICENSES/runtime/`. The list comes from the build data of the same
-  upstream release. The build stops when a library that is linked in has no text. **Pending a run on the published build.**
+  upstream release. The build stops when a library that is linked in, or a Rust crate that an SBOM names, has no text there, and when a
+  text is not the one of the list. **Pending a run on the published build.**
+- **Rust libraries.** cryptography, pydantic_core and rpds-py contain compiled Rust libraries (crates), and name them in their SBOMs.
+  `crates.json` lists 139 crates of the public registry, each with the licence that it declares, and `crates/` has the licence files
+  from their archives. The licences are MIT, Apache-2.0, BSD, Zlib, Unicode and Unlicense. `self_cell` also offers GPL-2.0, and
+  `r-efi` LGPL-2.1, only as a choice beside Apache-2.0. The list includes crates that only the build of a package uses.
 - **Not in the package.** Tcl/Tk with `tkinter`, IDLE and `turtle`, the Berkeley DB interface and `ensurepip`: nothing uses them.
-- **Gap: Rust libraries.** cryptography, pydantic_core and rpds-py contain compiled Rust libraries. Each package names them with
-  their licences, in its SBOM, but the package has **no licence texts** for them.
-- **Gap: small pieces.** The list does not have what a compiler adds to its output, such as the Rust standard library, nor code
-  that CPython keeps in its own source and that its licence text does not name, such as HACL* and BLAKE2.
+- **Gap: one crate.** The archive of `wit-bindgen-rt` 0.39.0 has no licence file. For it the package has the standard text of a licence
+  that it declares (Apache-2.0 with the LLVM exception), which names no copyright owner.
+- **Gap: small pieces.** The lists do not have notices that stand only inside the source files of a crate, what a compiler adds to its
+  output, such as the Rust standard library, nor code that CPython keeps in its own source and that its licence text does not name,
+  such as HACL* and BLAKE2.
 
 The project also contains Three.js r186 (MIT) for the viewer, Acorn 8.19.2 (MIT, only in the source archive), and code or text
 derived from Harness2 (Apache-2.0), Agent Lightning (MIT), Spec Kit (MIT) and a set of Python skills (MIT). See

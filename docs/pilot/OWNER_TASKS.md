@@ -11,9 +11,9 @@ No agent does any of this, contacts anybody or marks it as done. None of it is r
   - [ ] which operating systems the colleagues use (only macOS arm64 and Linux x86_64 are supported);
   - [ ] whether managed settings restrict plugin marketplaces or MCP servers;
   - [ ] whether managed settings restrict plugin hooks (this matters only for the companion with notices).
-- [ ] Decide on the licence texts that the package does not have, above all those of the Rust libraries inside three Python packages
-      ([the gaps](../tooling/DATA_AND_LICENSE_NOTE.md#7-third-party-components)): have them added before the build is published, or accept
-      the gap in writing.
+- [ ] Decide on the small gaps that the licence texts of the package still have: one Rust library without a licence file of its own, and
+      pieces that the lists leave out ([the gaps](../tooling/DATA_AND_LICENSE_NOTE.md#7-third-party-components)). Have them closed before the
+      build is published, or accept them in writing.
 - [ ] Approve the published build.
 - [ ] Before you use the kit, have it brought up to date with that build. An agent or a maintainer can do this, and you check that it was done:
   - [ ] replace `<tag>` and `<commit>`; the commit is the `sourceCommit` of the release, because the tag has no installer;

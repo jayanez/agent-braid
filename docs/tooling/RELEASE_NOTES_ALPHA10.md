@@ -24,10 +24,10 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
 - **Changed behaviour.** A plan (`units`) whose tasks share no file is refused, because a plan cannot show independence
   (#1626, #2079).
 - **Installer.** It checks the platform and the versions, and changes nothing if they do not fit (#2050).
-- **Data directory.** A relative path in `AGENT_BRAID_HOME` is refused, and a relative or empty `XDG_DATA_HOME` is ignored, so that
-  the opened repository cannot supply the registry.
-- **Licence texts.** The package lists the libraries inside the Python runtimes, with their texts, and leaves out Tcl/Tk and other parts
-  that nothing uses. Some texts [are still missing](DATA_AND_LICENSE_NOTE.md#7-third-party-components).
+- **Data directory.** The opened repository cannot supply the registry. A relative path in `AGENT_BRAID_HOME` is refused: the server
+  starts without repositories, and `plugin-status` says what to correct. A relative or empty `XDG_DATA_HOME` is ignored.
+- **Licence texts.** The package lists the libraries inside the Python runtimes and the Rust libraries inside three Python packages, with
+  their texts, and leaves out Tcl/Tk and other parts that nothing uses. [Small gaps remain](DATA_AND_LICENSE_NOTE.md#7-third-party-components).
 
 ## Install, update, go back, delete
 
@@ -55,7 +55,7 @@ The default installation, without `--ref`, still gives alpha.9.
 - Give the base branch itself: with an older commit, later changes of the base are not seen.
 - Claude often does not call the plugin unless you name it ([53 calls in 300 test requests](../../specs/091-invocation-gate/spec.md)).
 - Two findings, pr-1049 and pr-1363, are open in laboratory code that the plugin's server does not use.
-- The release is not signed, has no complete SBOM, and lacks the licence texts of the Rust libraries inside three packages.
+- The release is not signed and has no complete SBOM.
 
 ## Experimental, and off by default
 
