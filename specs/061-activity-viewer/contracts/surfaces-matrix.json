@@ -357,7 +357,7 @@
             "status": "absent",
             "basis": "policy",
             "evidence": null,
-            "note": "None of the five admitted observational events carries a waiting signal; any other hook event is refused. Notification-style events are not probed or admitted.",
+            "note": "None of the five admitted observational events carries a waiting signal; any other hook event is refused. Notification-style events are not admitted here: the pending-attention inbox (amendment of 2026-12-24) receives reduced envelopes on its own route, adds no loom event and is not observed on a host.",
             "receiptNames": []
           },
           "turn.idle": {
