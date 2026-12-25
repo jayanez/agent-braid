@@ -138,16 +138,21 @@ class Case(WrapperCase, ForwardCase):
 
 class PathTests(Case):
     def test_without_a_fault_there_is_something_to_say(self):
+        """With a `GIT_DIR` of another repository H2 cannot say it of the command, and H1 still sees its own."""
         other = self.user / 'other'
         git('init', '-q', other)
-        for shell in SHELLS:
-            with self.subTest(shell):
-                _, printed = self.run_all([shell], GIT_DIR=str(other / '.git'))
+        for shell, elsewhere in ((shell, elsewhere) for shell in SHELLS for elsewhere in ({}, {'GIT_DIR': str(other / '.git')})):
+            with self.subTest(shell, **elsewhere):
+                _, printed = self.run_all([shell], **elsewhere)
                 said = dict(printed)
-                self.assertIn(b'reports a textual conflict', said.pop('H2'))
+                notice = said.pop('H2')
+                if elsewhere:
+                    self.assertEqual(notice, b'')
+                else:
+                    self.assertIn(b'reports a textual conflict', notice)
                 self.assertEqual(set(said.values()), {b''})
-                self.assertEqual(sorted(self.codes()), sorted(CONFLICT.items()))
-                self.assertEqual(sorted(self.runs()),
+                self.assertEqual(sorted(self.codes()), [('H1', notices.CONFLICT)] if elsewhere else sorted(CONFLICT.items()))
+                self.assertEqual(sorted(self.runs()[-len(HANDLERS):]),
                                  [f'0.1 plugin hook-check --handler {handler}' for handler in HANDLERS])
                 self.assertEqual((list(self.tmp.iterdir()), self.left()), ([], ''))
 

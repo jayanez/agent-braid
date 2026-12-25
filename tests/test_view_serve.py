@@ -381,6 +381,19 @@ class OwnerFileTests(unittest.TestCase):
             self.assertTrue(stale.exists())
         self.assertNotEqual(self.make().ingest_token, token)
 
+    def test_a_stop_signal_while_the_owner_file_changes_hands_leaves_no_file_and_no_socket(self):
+        real, servers = view_serve.ViewServer._hold_owner_file, []
+
+        def hold(server, *facts):
+            real(server, *facts)
+            servers.append(server)
+            raise KeyboardInterrupt
+
+        with mock.patch.object(view_serve.ViewServer, "_hold_owner_file", hold), self.assertRaises(KeyboardInterrupt):
+            self.make()
+        self.assertEqual(servers[0].socket.fileno(), -1)
+        self.assertEqual(self.names(), {view_serve.INGEST_TOKEN_NAME})
+
     def test_a_start_waits_for_another_one_and_then_says_so(self):
         self.runtime.mkdir(mode=0o700)
         directory = os.open(self.runtime, os.O_RDONLY)

@@ -83,7 +83,7 @@ class DeleteDataTests(Base):
         self.assertEqual((tree(self.repo), outside.is_dir()), (repository, True))
         main = 'claude plugin uninstall agent-braid@agent-braid'
         self.assertTrue(output['removePlugin']['claude-code'].startswith(
-            f'claude plugin uninstall agent-braid-notify@agent-braid --scope user && {main}'))
+            f'claude plugin uninstall agent-braid-notify@agent-braid --scope user; {main}'))
         code, output, err = self.delete(answer='')
         self.assertEqual((code, output['status']), (0, 'nothing-to-delete'))
         self.assertTrue(output['removePlugin']['claude-code'].startswith(main))  # no trace of the companion

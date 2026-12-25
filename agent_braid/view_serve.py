@@ -31,6 +31,7 @@ A subscriber that fell behind is closed and resumes with its last id.
 from __future__ import annotations
 
 import base64
+import contextlib
 import fcntl
 import hashlib
 import hmac
@@ -884,7 +885,8 @@ class ViewServer(ThreadingHTTPServer):
         if self.owner_path is not None:
             _remove_owner_token_file(self.owner_path, self._owner_identity)  # only our own file, never a swapped one
             self.owner_path = None
-            os.close(self._owner_lock)
+            with contextlib.suppress(OSError):  # a stop signal at the end of `_hold_owner_file` finds it closed
+                os.close(self._owner_lock)
         super().server_close()  # last: whoever sees the lock held relies on the port being ours
 
 

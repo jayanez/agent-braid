@@ -146,8 +146,8 @@ def _delete_data(args, home) -> tuple[dict, int]:
         status = 'cancelled'
     remove = {name: _host_commands(name).get('remove', _OPENCODE_REMOVE) for name in host_registry.hosts_with('plugin-assets')}
     if any(entry['name'] == 'notices' for entry in areas) or any(Path(entry['path']).parent.name == 'notify' for entry in plan['kept']):
-        # The companion is a plugin of its own: it would go on, and write its record again.
-        remove['claude-code'] = f"claude plugin uninstall {_COMPANION} --scope user && {remove['claude-code']}"
+        # The companion is a plugin of its own: it would go on, and write its record again. Not `&&`: it can be gone already.
+        remove['claude-code'] = f"claude plugin uninstall {_COMPANION} --scope user; {remove['claude-code']}"
     output = {'schema': 'agent-braid-plugin-delete-data/v0.1', 'status': status, 'registryHome': str(home), 'areas': areas,
               'kept': plan['kept'], 'blockers': blockers, 'remaining': remaining,
               'removePlugin': remove}

@@ -20,7 +20,7 @@ from agent_braid.view_cli import RUNTIME_DIR_NAME
 from agent_braid.view_serve import INGEST_TOKEN_NAME
 from tests import test_plugin_hook_check as hook_tests
 from tests.test_plugin_register import git, tree
-from tests.test_view_forward import SLACK, ForwardCase, Listener
+from tests.test_view_forward import SLACK, TOKEN, ForwardCase, Listener
 from tests.view_http_helpers import http_request, read_cookie
 
 ACCEPT = b'HTTP/1.0 204 No Content\r\n\r\n'
@@ -361,28 +361,27 @@ class SecretTests(InboxCase):
             listing.append(shown.stdout + (environment.read_bytes().decode(errors='replace') if environment.exists() else ''))
 
         self.fake_git(f'env >> {environments}\nexec {shutil.which("git")} "$@"')
-        secret = 'credential-' + 'Z' * 32
         listener = Listener(self, on_request=look)
-        self.credentials(listener.port, token=secret)
+        self.credentials(listener.port)
         for handler in HANDLERS:
             with self.subTest(handler):
                 self.process = self.start(handler, TEST_INBOX_DEADLINE=3)
                 out, err = self.process.communicate(json.dumps(self.input(handler)).encode(), timeout=30)
                 self.assertEqual((out, err, self.process.returncode), (b'{}\n', b'', 0))
                 self.assertIn(handler, listing[-1])  # the listing is of the right process
-                self.assertIn(b'Authorization: Bearer ' + secret.encode(), listener.requests[-1])
+                self.assertIn(b'Authorization: Bearer ' + TOKEN.encode(), listener.requests[-1])
                 self.assertNotIn(b'zq-', listener.requests[-1].replace(b'zq-session', b'').replace(b'zq-call', b'')
                                  .replace(b'zq-agent', b''))
                 record = ''.join(path.read_text() for path in (self.home / 'notify').iterdir())
                 self.assertIn('guard-error:timeout', record)
                 arguments = json.dumps(self.trace('subprocess.Popen')) + self.git_log.read_text()
                 for shown in (listing[-1], record, arguments, environments.read_text()):
-                    self.assertNotIn(secret, shown)
+                    self.assertNotIn(TOKEN, shown)
                     self.assertNotIn('zq-', shown)
                 for shown in (record, environments.read_text()):
                     self.assertNotIn(str(self.repo), shown.replace(f'PWD={self.repo}', ''))
                 self.assertNotIn(str(self.transcript), {row[1] for row in self.trace('open')})
-        holding = [path for path in self.base.rglob('*') if path.is_file() and secret.encode() in path.read_bytes()]
+        holding = [path for path in self.base.rglob('*') if path.is_file() and TOKEN.encode() in path.read_bytes()]
         self.assertEqual(holding, [self.runtime / INGEST_TOKEN_NAME])
 
 
