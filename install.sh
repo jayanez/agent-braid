@@ -9,11 +9,17 @@ plugin_ref_explicit=false
 plugin_dry_run=false
 # Oldest Claude Code on which a native install of this plugin was observed.
 plugin_claude_minimum=2.1.292
+# The notices companion (SPEC-094) is a second plugin, only for Claude Code and only with --with-notices. This is the
+# version on which its host behaviour was observed.
+plugin_notices=false
+plugin_notices_minimum=2.1.358
+plugin_notices_refusal=
 plugin_fallback=https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md
 usage() {
-    printf '%s\n' 'Usage: sh install.sh [--host codex|claude|opencode|all] [--marketplace URL_OR_PATH] [--ref REF] [--dry-run]'
+    printf '%s\n' 'Usage: sh install.sh [--host codex|claude|opencode|all] [--marketplace URL_OR_PATH] [--ref REF] [--with-notices] [--dry-run]'
     printf '%s\n' '  all installs for every supported host found on PATH (Codex, Claude Code, OpenCode); both is a deprecated alias for codex + claude only.'
     printf '%s\n' '  --ref TAG pins one release, for example agent-braid--v0.1.0-alpha.10; without it the plugin-dist branch is followed.'
+    printf '%s\n' "  --with-notices also installs the experimental notices companion, for Claude Code $plugin_notices_minimum or later."
     printf '%s\n' '  Supported: macOS on Apple silicon (arm64) and Linux x86_64 with glibc 2.28 or later.'
 }
 skip() { printf 'Agent Braid installer: %s not found on PATH; skipping.\n' "$1" >&2; }
@@ -61,6 +67,7 @@ while [ "$#" -gt 0 ]; do
                 --ref) plugin_ref=$2; plugin_ref_explicit=true ;;
             esac
             shift 2 ;;
+        --with-notices) plugin_notices=true; shift ;;
         --dry-run) plugin_dry_run=true; shift ;;
         --help|-h) usage; exit 0 ;;
         *) usage >&2; refuse "Unknown option: $1" ;;
@@ -125,11 +132,23 @@ esac
 [ "$plugin_do_codex" = false ] || [ "$plugin_codex" = true ] || refuse 'Codex is unavailable'
 [ "$plugin_do_claude" = false ] || [ "$plugin_claude" = true ] || refuse 'Claude Code is unavailable'
 [ "$plugin_do_opencode" = false ] || [ "$plugin_opencode" = true ] || refuse 'OpenCode is unavailable'
+[ "$plugin_notices" = false ] || [ "$plugin_do_claude" = true ] ||
+    refuse 'The notices companion is a Claude Code plugin; use --with-notices with --host claude, or with --host all when Claude Code is on PATH. Nothing was installed'
 if [ "$plugin_do_claude" = true ]; then
     plugin_claude_version=$(claude --version </dev/null 2>/dev/null | sed -n '1s/^\([0-9][0-9.]*\).*/\1/p')
     [ -n "$plugin_claude_version" ] || refuse "Could not read the Claude Code version from 'claude --version'; nothing was installed"
     at_least "$plugin_claude_version" "$plugin_claude_minimum" ||
         refuse "Claude Code $plugin_claude_version is too old; this plugin needs $plugin_claude_minimum or later. Nothing was installed. Update Claude Code ('claude update'), then rerun this command"
+fi
+if [ "$plugin_notices" = true ]; then
+    # Claude Code loads the plugins of a directory in place, and there the companion cannot find the main plugin.
+    plugin_notices_path="the marketplace $plugin_marketplace is a directory path; it needs a marketplace from a Git source"
+    case "$plugin_marketplace" in
+        /*|.|..|./*|../*|'~'*) plugin_notices_refusal=$plugin_notices_path ;;
+        *) [ ! -e "$plugin_marketplace" ] || plugin_notices_refusal=$plugin_notices_path ;;
+    esac
+    at_least "$plugin_claude_version" "$plugin_notices_minimum" ||
+        plugin_notices_refusal="it needs Claude Code $plugin_notices_minimum or later, and this is $plugin_claude_version"
 fi
 run() {
     if [ "$plugin_dry_run" = true ]; then
@@ -187,6 +206,19 @@ if [ "$plugin_do_claude" = true ]; then
         esac
         [ -z "$plugin_installed" ] || printf 'Installed for Claude Code: agent-braid %s\n' "$plugin_installed"
     fi
+    if [ "$plugin_notices:$plugin_notices_refusal" = true: ]; then
+        # `run` ends the installer on a failure, so a subshell keeps the hosts that follow.
+        if (
+            run claude plugin install agent-braid-notify@agent-braid --scope user
+            [ "$plugin_claude_known" = false ] || run claude plugin update agent-braid-notify@agent-braid --scope user
+        ); then
+            [ "$plugin_dry_run" = true ] || printf '%s\n' \
+                'Installed for Claude Code: the experimental notices companion, agent-braid-notify. Its hooks run in every session, also with the main plugin disabled.' \
+                'To remove it: claude plugin uninstall agent-braid-notify@agent-braid --scope user'
+        else
+            plugin_notices_refusal='Claude Code did not accept it; see its output above. The release that you selected may not have the companion'
+        fi
+    fi
 fi
 if [ "$plugin_do_opencode" = true ]; then
     # OpenCode installs from a Git source, not a marketplace: map the marketplace to one.
@@ -201,3 +233,7 @@ if [ "$plugin_do_opencode" = true ]; then
 fi
 printf '%s\n' 'Next: open Agent Braid setup in your selected local host, select repositories, inspect/apply the preview and reconnect MCP.'
 printf '%s\n' 'No provider session was started. Native managers own plugin updates and removal.'
+if [ -n "$plugin_notices_refusal" ]; then
+    printf 'Agent Braid installer: The notices companion was not installed: %s. The main plugin does not depend on it.\n' "$plugin_notices_refusal" >&2
+    exit 3
+fi

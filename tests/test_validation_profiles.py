@@ -73,6 +73,20 @@ class ValidationProfileTests(unittest.TestCase):
                        "release acceptance"):
             self.assertIn(phrase, boundary)
 
+    def test_notices_companion_has_named_sensitive_domain_with_host_boundary(self):
+        for path in ("integrations/agent-braid-notify/hooks/hooks.json",
+                     "integrations/agent-braid-notify/scripts/notify-hook.sh",
+                     "tests/test_notify_companion.py", "tests/fixtures/notify/builtin-tools.json"):
+            with self.subTest(path=path):
+                plan = validation.build_plan([path], "quick")
+                self.assertEqual(plan.impact.domains, ("notices-companion",))
+                self.assertEqual(plan.effective_profile, "sensitive")
+                self.assertIn("full-tests", plan.commands)
+                self.assertFalse(plan.impact.unknown_paths)
+        boundary = next(item for item in validation.RULES if item.domain == "notices-companion").boundary.lower()
+        for phrase in ("advisory", "host observation", "security review", "release acceptance"):
+            self.assertIn(phrase, boundary)
+
     def test_activity_viewer_adapter_inputs_escalate_to_full_tests(self):
         for path in ("agent_braid/analysis.py", "agent_braid/git_replay.py",
                      "agent_braid/runtime_scheduler.py", "agent_braid/runtime_policy.py",
