@@ -83,7 +83,7 @@ AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch   # pat
 ## Managed settings
 
 **Tried on a runner:** the files and results of this section, on 2026-12-25 with Claude Code 2.1.358 on Ubuntu 24.04 x86_64
-([run](https://github.com/jayanez/agent-braid/actions/runs/51724832147), [script](../../scripts/try_managed_settings.py)). The script takes the examples from this page and
+([run](https://github.com/jayanez/agent-braid/actions/runs/51725939378), [script](../../scripts/try_managed_settings.py)). The script takes the examples from this page and
 fails when a result differs. It used the published `0.1.0-alpha.9` for `<tag>` and for the version in the paths. It had no login and started no session, so some
 things [were not seen](#not-seen-without-a-session). What has the word "documented" was only read. Test your own file on one machine first. Files:
 `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS (not tried) and `/etc/claude-code/managed-settings.json` on Linux.
@@ -100,7 +100,8 @@ other marketplaces to the list, because the list blocks everything that it does 
 }
 ```
 
-When you change the tag in this list, the plugin that a user installed from the old tag stops loading, until the user installs the new one.
+When you change the tag in this list, the plugin that a user installed from the old tag stops loading. The user then removes the old marketplace
+and installs from the new tag (these last steps were not tried under managed settings).
 
 **Install it for the users** (optional). Each user still registers their own repositories. A user cannot turn the plugin off, which does not fit a voluntary
 pilot. Claude Code installs it when a session starts (documented). Until then `claude plugin install agent-braid@agent-braid` fails, because the marketplace is
@@ -143,7 +144,7 @@ An entry with `serverName` cannot name the server of a plugin: that name has col
 
 ### What each file does
 
-The first columns are for a user who does not have the plugin. "Before" is for a user who installed it from `<tag>` before the file was there. The first four
+The first columns are for a user who does not have the plugin. "Its server" is "yes" when `claude mcp list` shows it as connected. "Before" is for a user who installed it from `<tag>` before the file was there. The first four
 rows after "no file" are the examples above; the others are settings that you may already use.
 
 <!-- managed results -->
@@ -161,7 +162,7 @@ rows after "no file" are the examples above; the others are settings that you ma
 | `managed-mcp.json` with `{"mcpServers": {}}` | yes | yes | yes | yes | no | yes | no | yes |
 | `{"allowedMcpServers": [{"serverName": "your-server"}]}` | yes | yes | yes | yes | no | yes | no | yes |
 
-With the last two files the plugin installs and loads without a message, but its server is missing, so Agent Braid gives no answers. The user sees no reason.
+With the last two files the plugin installs and loads without a message, but its server is missing, so Agent Braid gives no answers. The commands give no reason.
 
 The messages, with the setting behind each one:
 
@@ -180,7 +181,7 @@ More about these settings:
 - **`allowManagedHooksOnly`** has no effect on the main plugin: Claude Code lists 0 hooks in it ([earlier run](https://github.com/jayanez/agent-braid/actions/runs/51724832147)). The companion with notices, if the build has it, would not run its hooks,
   unless your managed settings enable that plugin (documented).
 - **Fixed version.** With `--ref <tag>` or the `ref` above, updates do not move to another tag (documented). A tag can be moved by whoever controls the
-  repository; from Claude Code 2.1.324, `ref` can be a full commit instead: adding it with an allow list
+  repository; from Claude Code 2.1.324 (documented), `ref` can be a full commit instead: adding it with an allow list
   that names the same commit worked ([earlier run](https://github.com/jayanez/agent-braid/actions/runs/51724832147)). This fixes the plugin, not the installer: that one is fixed by the
   `<commit>` in its address ([network](#network)).
 - **See what applies:** `claude doctor` names a managed file that has a wrong value. `/status` and `/plugin` inside Claude Code show the rest (documented).
