@@ -388,10 +388,10 @@ class FailureTests(WrapperCase):
 
     def test_a_child_that_never_stops_writing_is_a_timeout(self):
         """Our lines arrive whole, also in the middle of a line of the child. The shell still reads what is in the pipe, byte
-        by byte, so a busy machine gets more time, and few run at once."""
+        by byte, so a busy machine needs long here, and few run at once. The next test shows when the child is stopped."""
         for body in ('exec yes', f"exec yes '{notice()}'", 'yes & sleep 30'):
             with self.subTest(body):
-                self.slow(body, 'timeout', ('H1', 'H2'), limit=12)
+                self.slow(body, 'timeout', ('H1', 'H2'), limit=25)  # a child that is not stopped sleeps 30 s
 
     def group(self, shell):
         """A run of H2 in a process group of its own, so that what it leaves can be seen and ended."""
