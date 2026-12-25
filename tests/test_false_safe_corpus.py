@@ -67,8 +67,11 @@ class CorpusTests(unittest.TestCase):
         # path rule leaves undecided, and the disjoint control it refuses.
         tool = {(case["family"], case["expected"]) for case in self.corpus["cases"] if case["route"] == "units-tool"}
         self.assertEqual({expected for _, expected in tool}, {"conflicting", "unknown"})
-        self.assertLessEqual({"directory-contains-file", "path-left-undecided", "control-disjoint"},
-                             {family for family, _ in tool})
+        self.assertLessEqual({"directory-contains-file", "path-left-undecided", "control-disjoint",
+                              "effect-never-independent"}, {family for family, _ in tool})
+        # A case with `answered` must get a report: there the refusal would send the caller to aim for nothing.
+        answered = {case["id"] for case in self.corpus["cases"] if case.get("answered")}
+        self.assertEqual(answered, {"FS-UNITS-107", "FS-UNITS-108", "FS-UNITS-109"})
 
     def test_the_units_tool_with_the_old_string_comparison_misses_its_conflicts(self):
         """The mutant redirects a directory and a file inside it as if they were disjoint."""
@@ -85,7 +88,26 @@ class CorpusTests(unittest.TestCase):
             status, output = main()
         self.assertEqual(status, 2)  # wrong answers, none of them independent
         self.assertEqual(output["falseSafeCount"], 0)
-        self.assertEqual(output["mismatchIds"], ["FS-UNITS-101", "FS-UNITS-103"])
+        # 107 and 109 must be answered with a report, and the mutant refuses them as disjoint.
+        self.assertEqual(output["mismatchIds"], ["FS-UNITS-101", "FS-UNITS-103", "FS-UNITS-107", "FS-UNITS-109"])
+
+    def test_the_units_tool_that_ignores_effect_kinds_refuses_what_aim_could_not_decide(self):
+        """The mutant is the path rule alone, as it was before effect kinds counted."""
+        from agent_braid import tooling_mcp
+
+        def paths_only(records):
+            footprints = [{effect["resource"]: {effect["kind"]} for effect in record["effects"]["declared"]}
+                          for record in records]
+            return len(records) > 1 and not any(
+                written or undecided for _, written, undecided in (
+                    analysis.footprint_overlaps(left, right)
+                    for index, left in enumerate(footprints) for right in footprints[index + 1:]))
+
+        with mock.patch.object(tooling_mcp, "_units_disjoint", paths_only):
+            status, output = main()
+        self.assertEqual((status, output["falseSafeCount"]), (2, 0))
+        self.assertEqual(output["mismatchIds"], ["FS-UNITS-107", "FS-UNITS-108"])
+        self.assertEqual([item["error"] for item in output["results"] if item["id"] == "FS-UNITS-107"], ["ValueError"])
 
     def test_the_analyzer_gives_no_false_independent_and_every_expected_class(self):
         self.assertEqual(self.output["falseSafeCount"], 0, self.output["falseSafeIds"])

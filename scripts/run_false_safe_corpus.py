@@ -110,8 +110,10 @@ def _run_units_tool(case: dict) -> dict:
     """The units kind of analyze-work as the MCP service answers it, in two empty temporary roots.
 
     The service refuses units that its path rule decides disjoint and sends the caller to the aim
-    kind. That refusal says the pair can only be ``unknown`` here, so it counts as ``unknown``.
-    Any other refusal is an error of the case.
+    kind. That refusal says the pair can only be ``unknown`` here, so it counts as ``unknown``,
+    except in a case with ``answered`` true: there the service must answer with a report, because
+    the aim kind could say no more, and the refusal is an error of the case. Any other refusal is
+    an error of the case.
     """
     with tempfile.TemporaryDirectory() as directory:
         source, results = Path(directory) / "source", Path(directory) / "results"
@@ -125,7 +127,8 @@ def _run_units_tool(case: dict) -> dict:
     if envelope["status"] == "ok":
         return {**result["report"], "executionAuthorization":
                 result["report"]["executionAuthorization"] or authorization}
-    if envelope["status"] == "refused" and isinstance(result, dict) and "constructedRequest" in result:
+    if (envelope["status"] == "refused" and isinstance(result, dict) and "constructedRequest" in result
+            and not case.get("answered")):
         return {"interactions": [{"classification": "unknown", "reasons": [envelope["summary"]]}],
                 "executionAuthorization": authorization}
     raise ValueError("the units tool refused the case")
