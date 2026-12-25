@@ -4,7 +4,12 @@
 
     python3 scripts/qualify_beta_candidate.py --version 0.1.0-alpha.10 --platform macos-arm64 --host claude-code \\
         --build DIR --build-sha256 DIGEST --second-build DIR --baseline DIR --baseline-sha256 DIGEST \\
-        --host-executable /path/to/claude --work NEW_DIR --output NEW_FILE.json
+        --host-executable /path/to/claude --work NEW_DIR --output NEW_FILE.json --candidate-run RUN_ID
+
+The candidate is one artifact: ``agent-braid-plugin-ubuntu-24.04`` of the run of ``plugin-build.yml`` on the release commit. It
+has the runtimes of both platforms, and macOS and Linux are qualified on those bytes, given by the number of the run and the
+digest; another digest fails ``build-digest`` and nothing else runs on it. Without ``--candidate-run`` the build is work in
+progress, and the record says that it is not the candidate. The number of the run is what the caller says; the digest is checked.
 
 The digest is the ``treeSha256`` that ``build_native_plugin.py`` prints. The baseline is the published ``0.1.0-alpha.9``:
 the files of its tag. ``--host none`` checks the package without a host. The installer and the false-safe corpus come from
@@ -25,8 +30,14 @@ home where a person signed in to the host before; its files are not read here, a
 
 Fixed before the first run. A long call is one that takes at least 10 s alone. Eight of them do not all fit in the 30 s that a
 call waits for its turn, so ``parallel-8-long`` asks for what the server promises: each call is answered within 60 s, the
-default limit of the MCP TypeScript SDK, with a result or with the refusal ``admission-busy``, and each refused call gives its
-result when it is sent again. The record has both counts. ``parallel-8`` accepts no refusal.
+default limit of the MCP TypeScript SDK, with a result or with the refusal ``admission-busy``; at least one has its result, and
+each refused call gives its result when it is sent again. The record has the seconds of each answer. It shows the documented
+limit of the queue. The condition of the pilot that eight parallel calls all answer is claimed from ``parallel-8``, which accepts
+no refusal.
+
+Data. The update and the rollback compare the data twice: after the change of version, when it must be identical, and after the
+version now in place was used in every workspace. Then every earlier path has the same mode and content, the only new paths are
+whole directories of new results, and the telemetry database, the one file that use changes, has no counter that went down.
 """
 
 from __future__ import annotations
@@ -44,6 +55,7 @@ import platform
 import queue
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -66,10 +78,16 @@ PLATFORMS = {"macos-arm64": ("Darwin", "arm64"), "linux-x86_64": ("Linux", "x86_
 MARKETPLACE = "https://github.com/jayanez/agent-braid.git"  # the default of install.sh
 BRANCH = "plugin-dist"
 PLUGIN = "agent-braid@agent-braid"
+CANDIDATE_WORKFLOW = "plugin-build.yml"
+CANDIDATE_ARTIFACT = "agent-braid-plugin-ubuntu-24.04"
 TOOLS = ["analyze", "analyze-work", "plugin-status", "prepare", "workspaces"]
+COUNTERS = "metrics.sqlite3"  # local telemetry: the only file that using a version may change
+RESULT = re.compile(r".*/results/[0-9a-f]{32}/[^/]+")  # one analysis or run of one workspace
 LONG_SECONDS = 10
 CLIENT_LIMIT_SECONDS = 60
 PASS, FAIL, NOT_RUN = "pass", "fail", "not-run"
+NO_RECOVERY = ("No recovery of a real run was tried after the deletion of the version directory, nor an execution: both need the "
+               "grant of an operator, and this script issues none.")
 EXIT = {"passed": 0, "failed": 1, "incomplete": 3}
 EXIT_REFUSED = 64
 
@@ -88,18 +106,19 @@ CHECKS = {
     "analysis-git": ("build", "kind git: commits and registered worktrees have their class"),
     "analysis-units": ("build", "kind units: a conflict has its class and separate units are never called independent"),
     "false-safe-corpus": ("build", "The false-safe corpus on the installed package gives 0 and no mismatch"),
-    "parallel-8": ("build", "Eight parallel calls on one connection all give their own result"),
+    "parallel-8": ("build", "Eight parallel calls on one connection all give their own result (the condition of the pilot)"),
     "long-call": ("build", f"A call that takes {LONG_SECONDS} s or more gives its result"),
-    "parallel-8-long": ("build", "Eight parallel long calls are all answered, and a refused one gives its result when sent again"),
+    "parallel-8-long": ("build", "The limit of the queue is the documented one: of eight parallel long calls at least one gives its "
+                                 "result, and a refused one gives it when sent again"),
     "version-dir-deleted": ("build", "Status and the three kinds answer after the version directory is deleted"),
     "version-dir-deleted-recover": ("build", "prepare and status answer, and recover without a grant is refused, after that deletion"),
-    "reinstall-after-deletion": ("build", "The plugin works again after a reinstallation, with the same data"),
+    "reinstall-after-deletion": ("host", "The plugin works again after the host reinstalls it, with the same data"),
     "delete-data": ("build", "delete-data shows, refuses a foreign file, deletes all data and leaves the repositories"),
-    "update-keeps-data": ("build", "The update from the baseline leaves every data file identical and usable"),
-    "installer-update-tag": ("host", "The documented steps move an installation from the tag of the baseline to the new tag"),
-    "installer-update-branch": ("host", "The installer run again follows plugin-dist to the new version, with identical data"),
-    "rollback-keeps-data": ("build", "The rollback to the baseline leaves every data file identical, and the baseline can use it"),
-    "installer-rollback": ("host", "The documented steps move the installation back to the tag of the baseline"),
+    "update-keeps-data": ("build", "The update from the baseline, and the use of the new version after it, keep all the data"),
+    "installer-update-tag": ("host", "After the documented steps the host has only the new tag, with the files of the build"),
+    "installer-update-branch": ("host", "The installer run again follows plugin-dist to the new version, and its use keeps all the data"),
+    "rollback-keeps-data": ("build", "The rollback to the baseline, and the use of the baseline after it, keep all the data"),
+    "installer-rollback": ("host", "After the documented steps back the host has only the tag of the baseline, with its files"),
     "uninstall-keeps-data": ("host", "The host removes the plugin and leaves every data file identical"),
     "session-explicit-analysis": ("session", "A model session that is asked for one analysis gets its class"),
     "session-parallel-8": ("session", "A model session that is asked for eight calls at once gets eight results"),
@@ -301,12 +320,14 @@ class Profile:
         return self.command("git", "-C", repo, *arguments).stdout.strip()
 
     def state(self) -> dict[str, list]:
-        """Every data path of Agent Braid with its mode and, for a file, its digest."""
-        found = {}
+        """Every data path of Agent Braid with its mode and, for a file, its digest; for the telemetry database also its counters."""
+        found: dict[str, list] = {}
         for root in dict.fromkeys((self.data, self.home / ".local/share/agent-braid")):
             for path in [root, *sorted(root.rglob("*"))] if root.exists() else []:
                 found[str(path.relative_to(self.home))] = [oct(path.lstat().st_mode & 0o7777),
                                                            file_hash(path) if path.is_file() else "directory"]
+                if path.name == COUNTERS:
+                    found[str(path.relative_to(self.home))].append(counters(path))
         return found
 
     def repository(self, name: str) -> Path:
@@ -333,6 +354,14 @@ class Profile:
         return paths
 
 
+def counters(database: Path) -> dict[str, int]:
+    connection = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
+    try:
+        return {json.dumps(key): count for *key, count in connection.execute("SELECT * FROM cells")}
+    finally:
+        connection.close()
+
+
 def difference(before: dict, after: dict) -> str:
     names = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
     return f"{len(names)} data paths differ: {', '.join(names[:5])}"
@@ -341,6 +370,23 @@ def difference(before: dict, after: dict) -> str:
 def same_state(before: dict, after: dict) -> dict:
     need(before == after, difference(before, after))
     return {"dataPaths": len(before), "dataSha256": hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest()}
+
+
+def kept_state(before: dict, after: dict) -> dict:
+    """The data after a version was used: all of ``before``, and besides it only whole directories of new results."""
+    grown = 0
+    for name, (mode, content, *counts) in before.items():
+        need(name in after, f"{name} is gone; {difference(before, after)}")
+        need(after[name][0] == mode, f"{name} has another mode")
+        if counts:
+            need(all(after[name][2].get(key, -1) >= count for key, count in counts[0].items()), f"a counter of {name} went down")
+            grown += after[name][1] != content
+        else:
+            need(after[name][1] == content, f"{name} has another content")
+    first = [name for name in after.keys() - before.keys() if str(Path(name).parent) in before]  # with all that is below them
+    foreign = sorted(name for name in first if after[name][1] != "directory" or not RESULT.fullmatch(name))
+    need(not foreign, f"new paths that are not results: {', '.join(foreign[:5])}")
+    return {"keptPaths": len(before), "grownFiles": grown, "newResults": len(first)}
 
 
 # ----------------------------------------------------------------------------
@@ -801,13 +847,17 @@ class Qualification:
         with connected(profile, package) as client:
             asked = [client.ask("analyze-work", self.long["request"]) for _ in range(8)]
             answers = [client.answer(item, 360) for item in asked]
-            busy = [value["structuredContent"] for _, value in answers if value["structuredContent"]["status"] != "ok"]
+            answers = [(seconds, value["structuredContent"]) for seconds, value in answers]
+            busy = [value for _, value in answers if value["status"] != "ok"]
             codes = [(value.get("result") or {}).get("code") for value in busy]
             again = [client.call("analyze-work", self.long["request"], 360)["status"] for _ in busy]
         slowest = max(seconds for seconds, _ in answers)
         detail = {"calls": 8, "ok": 8 - len(busy), "admissionBusy": codes.count("admission-busy"),
-                  "slowestSeconds": round(slowest, 1), "sentAgainOk": again.count("ok")}
+                  "resultSeconds": sorted(round(seconds, 1) for seconds, value in answers if value["status"] == "ok"),
+                  "refusalSeconds": sorted(round(seconds, 1) for seconds, value in answers if value["status"] != "ok"),
+                  "sentAgainOk": again.count("ok")}
         need(set(codes) <= {"admission-busy"}, f"a call was refused for another reason: {detail}")
+        need(len(busy) < 8, f"no call gave its result: {detail}")
         need(all("send" in value["summary"].lower() for value in busy), "the refusal does not say to send the call again")
         need(slowest <= CLIENT_LIMIT_SECONDS, f"an answer took more than {CLIENT_LIMIT_SECONDS} s: {detail}")
         need(set(again) <= {"ok"}, f"a call sent again has no result: {detail}")
@@ -856,8 +906,7 @@ class Qualification:
             need(status["status"] == "ok", f"status ended {status['status']}: {status['summary']}")
             value = client.call("recover", {**common, "plan": plan, "grantId": "0" * 32, "action": "abort"}, 360)
             need(value["status"] == "refused", f"recover without a grant ended {value['status']}: {value['summary']}")
-            return {"prepare": "ok", "status": status["result"]["status"], "recover": "refused",
-                    "limit": "No grant was issued, so no execution and no recovery of a real run was tried"}
+            return {"prepare": "ok", "status": status["result"]["status"], "recover": "refused", "limit": NO_RECOVERY}
 
         try:
             run("version-dir-deleted", deleted, after=ready)
@@ -869,14 +918,14 @@ class Qualification:
         def reinstall() -> dict:
             before = profile.state()
             place["package"] = driver.restore(self.args.version)
-            result = same_state(before, profile.state())
             need(profile.plugin(place["package"], "doctor")["verdict"] == "ok", "doctor does not say ok")
-            return result
+            return same_state(before, profile.state())
 
-        if place.get("package") and not place["package"].exists():
-            run("reinstall-after-deletion", reinstall)
-        else:
-            run("reinstall-after-deletion", lambda: None, after=("version-dir-deleted",))
+        deleted_now = "package" in place and not place["package"].exists()
+        if self.hosted:
+            run("reinstall-after-deletion", reinstall, after=() if deleted_now else ("version-dir-deleted",))
+        elif deleted_now:
+            driver.restore(self.args.version)  # a copy made by this script, for delete-data: it says nothing about the product
 
     @staticmethod
     def delete_data(profile: Profile, package: Path, repo: Path, trees: list[Path]) -> dict:
@@ -913,7 +962,8 @@ class Qualification:
         for options in (("--source-root", first, "--worktree-root", worktree), ("--source-root", second), ("--telemetry", "local")):
             preview = profile.plugin(package, "setup", *options)
             profile.plugin(package, "setup", *options, "--apply", "--preview-digest", preview["previewDigest"])
-        self.use(profile, package)
+        for _ in range(2):  # more use than after the change of version, so that counters that start again are lower
+            self.use(profile, package)
         state = profile.state()
         need(any("telemetry" in name for name in state) and any("/results/" in name for name in state),
              "the baseline left no results or no telemetry, so the comparison would show little")
@@ -933,21 +983,27 @@ class Qualification:
                 need(found == "independent-candidate", f"the class is {found}")
         return len(rows)
 
+    def moved(self, profile: Profile, old: Path, version: str, change: Callable[[], Path]) -> tuple[Path, dict]:
+        """Change the version and use every workspace with it. The data is compared after the change and again after the use."""
+        rows = self.rows(profile, old)
+        before = profile.state()  # after the last command of the old version
+        package = change()
+        same_state(before, profile.state())
+        need(self.rows(profile, package) == rows, "the two versions read other workspaces from one registry")
+        doctor = profile.plugin(package, "doctor")
+        need(doctor["package"]["status"] == "verified" and doctor["pluginVersion"] == version, "doctor does not verify the package")
+        need(doctor.get("verdict", "ok") == "ok" and doctor["status"] == "configured", "doctor finds a problem")
+        used = self.use(profile, package)
+        return package, {**kept_state(before, profile.state()), "workspacesUsed": used}
+
     def update_and_rollback(self) -> None:
         run, args = self.record.run, self.args
         profile, driver = self.profile("update")
         held: dict[str, Any] = {}
 
         def move(version: str) -> dict:
-            """Change the version, compare the data, and use every workspace with the version that is now in place."""
-            before, rows = profile.state(), self.rows(profile, held["package"])
-            held["package"] = driver.change(version)
-            result = same_state(before, profile.state())
-            need(self.rows(profile, held["package"]) == rows, "the two versions read other workspaces from one registry")
-            doctor = profile.plugin(held["package"], "doctor")
-            need(doctor["package"]["status"] == "verified" and doctor["pluginVersion"] == version, "doctor does not verify the package")
-            need(doctor.get("verdict", "ok") == "ok" and doctor["status"] == "configured", "doctor finds a problem")
-            return {**result, "route": driver.route, "workspacesUsed": self.use(profile, held["package"])}
+            held["package"], result = self.moved(profile, held["package"], version, lambda: driver.change(version))
+            return {**result, "route": driver.route}
 
         def update() -> dict:
             held["package"] = driver.place(args.baseline_version)
@@ -962,6 +1018,10 @@ class Qualification:
             self.use(profile, held["package"])
             return move(args.baseline_version)
 
+        def on_host(version: str) -> dict:
+            """What the host itself has now, read again after the use."""
+            return {"version": version, "packageInventorySha256": file_hash(driver.installed(version) / "package-inventory.json")}
+
         def uninstall() -> dict:
             before = profile.state()
             profile.command("claude", "plugin", "uninstall", PLUGIN, "--scope", "user")
@@ -973,18 +1033,20 @@ class Qualification:
             installer.install(None)
             package = installer.installed(args.baseline_version)
             self.populate(other, package)
-            before = other.state()
-            self.market.follow(args.version)
-            installer.install(None)
-            package = installer.installed(args.version)
-            return {**same_state(before, other.state()), "workspacesUsed": self.use(other, package)}
+
+            def follow() -> Path:
+                self.market.follow(args.version)
+                installer.install(None)
+                return installer.installed(args.version)
+
+            return self.moved(other, package, args.version, follow)[1]
 
         run("update-keeps-data", update)
+        if self.hosted:
+            run("installer-update-tag", lambda: on_host(args.version), after=("update-keeps-data",))
         run("rollback-keeps-data", rollback, after=("update-keeps-data",))
         if self.hosted:
-            # The same steps seen from the installer: ``installed`` compared the package of the host with the build.
-            run("installer-update-tag", lambda: {"to": args.version}, after=("update-keeps-data",))
-            run("installer-rollback", lambda: {"to": args.baseline_version}, after=("rollback-keeps-data",))
+            run("installer-rollback", lambda: on_host(args.baseline_version), after=("rollback-keeps-data",))
             run("uninstall-keeps-data", uninstall, after=("rollback-keeps-data",))
             run("installer-update-branch", by_branch)
 
@@ -1024,8 +1086,7 @@ class Sessions:
                 self.record.put(name, NOT_RUN, reason)
             return
         profile = Profile(self.owner.work / "session", self.owner.tools)
-        profile.env.update(HOME=str(self.args.session_home), CLAUDE_CONFIG_DIR=str(self.args.session_home / ".claude"),
-                           AGENT_BRAID_HOME=str(profile.root / "data"))
+        profile.env["AGENT_BRAID_HOME"] = str(profile.root / "data")
         package = profile.root / "package"
         shutil.copytree(plugin_of(self.args.build), package, symlinks=True)
         repo = profile.repository("app")
@@ -1064,29 +1125,35 @@ class Sessions:
         for name, action in zip(names, (one, eight, slow, deleted), strict=True):  # the deletion is the last one
             self.record.run(name, action)
 
+    def host_environment(self, profile: Profile) -> dict[str, str]:
+        """Only the host gets the test home, and Git keeps the configuration of the profile, not that of a person."""
+        return {**profile.env, "HOME": str(self.args.session_home), "CLAUDE_CONFIG_DIR": str(self.args.session_home / ".claude"),
+                "GIT_CONFIG_GLOBAL": str(profile.home / ".gitconfig")}
+
     def session(self, profile: Profile, package: Path, turns: list[str], between: Callable[[], Any] | None = None) -> list[dict]:
         """One session with its turns; returns the tool calls with their envelopes. It is counted before it starts."""
-        ledger = Ledger(self.args.ledger)
+        env = self.host_environment(profile)
         try:
-            identifier = ledger.reserve(self.args.host, "qualification", "subscription", "0", env=profile.env)
+            ledger = Ledger(self.args.ledger)
+            identifier = ledger.reserve(self.args.host, "qualification", "subscription", "0", env=env)
         except LedgerRefusal as exc:
             raise CheckNotRun(f"the session ledger refused the session: {exc}") from exc
         outcome = "failed"
         try:
-            calls, outcome = self.converse(profile, package, turns, between)
+            calls, outcome = self.converse(profile, env, package, turns, between)
         finally:
             ledger.settle(identifier, None, outcome)
         need(outcome == "completed", f"the session ended as {outcome}")
         return calls
 
-    def converse(self, profile: Profile, package: Path, turns: list[str], between) -> tuple[list[dict], str]:
+    def converse(self, profile: Profile, env: dict[str, str], package: Path, turns: list[str], between) -> tuple[list[dict], str]:
         argv = [str(self.owner.tools / "claude"), "-p", "--input-format", "stream-json", "--output-format", "stream-json",
                 "--verbose", "--plugin-dir", str(package), "--tools", "", "--permission-mode", "dontAsk",
                 "--allowedTools", f"{self.PREFIX}analyze-work,{self.PREFIX}plugin-status", "--no-session-persistence",
                 *(["--model", self.args.session_model] if self.args.session_model else [])]
         calls: dict[str, dict] = {}
         with (profile.root / "session.log").open("ab") as log:
-            process = subprocess.Popen(argv, env=profile.env, cwd=profile.projects / "app", stdin=subprocess.PIPE,
+            process = subprocess.Popen(argv, env=env, cwd=profile.projects / "app", stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=log, text=True)
             expired = threading.Event()
             timer = threading.Timer(self.TIMEOUT, lambda: (expired.set(), process.kill()))
@@ -1149,6 +1216,12 @@ def version_argument(text: str) -> str:
     return text
 
 
+def run_argument(text: str) -> int:
+    if not re.fullmatch(r"[1-9]\d*", text):
+        raise argparse.ArgumentTypeError("expected the number of a run")
+    return int(text)
+
+
 def host_argument(text: str) -> str:
     try:
         return NO_HOST if text == NO_HOST else host_registry.normalize(text)
@@ -1164,6 +1237,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--host-executable", type=Path, help="the host command; needed with a host")
     parser.add_argument("--build", type=Path, required=True, help="the output directory of build_native_plugin.py")
     parser.add_argument("--build-sha256", type=digest_argument, required=True, help="its treeSha256")
+    parser.add_argument("--candidate-run", type=run_argument, help=f"the build is the artifact {CANDIDATE_ARTIFACT} of this run of "
+                        f"{CANDIDATE_WORKFLOW}; without it the record says that the build is not the candidate")
     parser.add_argument("--second-build", type=Path, help="another build of the same source commit")
     parser.add_argument("--baseline", type=Path, required=True, help="the files of the published version to update from")
     parser.add_argument("--baseline-sha256", type=digest_argument, required=True)
@@ -1224,12 +1299,24 @@ def environment(args: argparse.Namespace) -> dict:
              "python": platform.python_version(),
              "git": subprocess.run(["git", "--version"], capture_output=True, text=True).stdout.strip(), "host": None}
     if args.host_executable:
+        found["host"] = {"id": args.host, "version": None, "sha256": file_hash(args.host_executable)}
         home = args.work / "version-home"
         home.mkdir()
-        done = subprocess.run([str(args.host_executable), "--version"], capture_output=True, text=True, timeout=60,
-                              env=base_environment(home, home, home))
-        found["host"] = {"id": args.host, "version": done.stdout.strip(), "sha256": file_hash(args.host_executable)}
+        try:  # the checks are done: their record is written in any case
+            done = subprocess.run([str(args.host_executable), "--version"], capture_output=True, text=True, timeout=60, check=True,
+                                  env=base_environment(home, home, home))
+            found["host"]["version"] = done.stdout.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            found["host"]["reason"] = f"the host did not give its version: {type(exc).__name__}"
     return found
+
+
+def build_origin(run: int | None, same_digest: bool) -> dict:
+    if run is None:
+        return {"candidate": False, "from": "a build made here, for work in progress"}
+    return {"candidate": same_digest, "from": "the artifact of a workflow run, as the caller says" if same_digest
+            else "refused: other bytes than the digest given for this run", "workflow": CANDIDATE_WORKFLOW,
+            "artifact": CANDIDATE_ARTIFACT, "runId": run}
 
 
 def qualify(args: argparse.Namespace) -> dict:
@@ -1238,19 +1325,26 @@ def qualify(args: argparse.Namespace) -> dict:
     try:
         qualification = Qualification(args)
         outcome = qualification.run()
+        origin = build_origin(args.candidate_run, qualification.record.passed("build-digest"))
         document = {
             "schema": SCHEMA, **{key: outcome[key] for key in ("status", "exitCode", "counts", "failed", "notRun")},
             "parameters": {"version": args.version, "platform": args.platform, "host": args.host,
-                           "buildSha256": args.build_sha256, "baselineVersion": args.baseline_version,
-                           "baselineSha256": args.baseline_sha256, "secondBuild": args.second_build is not None,
+                           "buildSha256": args.build_sha256, "buildOrigin": origin,
+                           "baselineVersion": args.baseline_version, "baselineSha256": args.baseline_sha256, "secondBuild": args.second_build is not None,
                            "hostSessions": args.run_host_sessions},
             "environment": environment(args), "startedAt": started.isoformat(timespec="seconds"),
             "finishedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "checks": outcome["checks"],
             "executionAuthorization": False,
-            "limits": ["A check that was not run is not a pass.",
+            "limits": [*([] if origin["candidate"] else ["This build is not the candidate: the record supports no claim about "
+                                                         "the published bytes."]),
+                       "A check that was not run is not a pass.",
                        "The marketplace was a local repository: no download from GitHub and no download time was measured.",
                        "It is an engineering record of a script: no human observation, approval or release decision.",
-                       "parallel-8-long accepts the refusal admission-busy once for each call; its detail has the count.",
+                       "Eight parallel calls that all answer is claimed from parallel-8. parallel-8-long shows the documented limit "
+                       "of the queue: it accepts the refusal admission-busy once for each call, and its detail has the counts.",
+                       NO_RECOVERY,
+                       "Without a host an update and a rollback are copies of a directory: only what the versions do with the data "
+                       "is checked, not an installer.",
                        "The false-safe corpus counts its own cases only."]}
         return json.loads(qualification.record.hide(json.dumps(document)))
     finally:
