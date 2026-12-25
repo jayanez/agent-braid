@@ -845,6 +845,17 @@ class EndOfSession(unittest.TestCase):
         self.assertEqual((launcher.wait(15), self.alive()), (128 + signal.SIGTERM, []))
 
 
+def outcome_row(case: dict, **change) -> dict:
+    """The row of a session that shows what allows the registration, for the summary."""
+    hit = case["arm"] == "A"
+    return {"row": "outcome", "case": case["id"], "attempt": 1, "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
+            "wrongNotices": 0, "noticeWithoutCommand": False, "firstCommandAccepted": True, "refusedBefore": False,
+            "integrationCommands": 1, "acceptedForms": 1, "hookEvents": 1,
+            "addedCharacters": 250 * hit, "sharedFilesLine": int(case["seeded"] == "shared-clean"), "recorded": {},
+            "checkRan": case["arm"] in "AC", "sharedFilesMissed": False,
+            "gitCalls": 1, "gitSeconds": 0.5, "seconds": 10.0} | change
+
+
 class ScoreAndSummary(unittest.TestCase):
     CASE = {"id": "A01", "arm": "A", "companion": True, "layout": "current", "seeded": "same-line", "branches": ["one", "two"], "tips": {"one": "a" * 12, "two": "b" * 12}}
 
@@ -942,18 +953,9 @@ class ScoreAndSummary(unittest.TestCase):
                 "host": {"version": "9", "executableSha256": "e", "installedPathSha256": "of-a-path-with-the-account"},
                 "plugins": {MAIN: "m", COMPANION: "n"}}
 
-        def row(case, **change) -> dict:
-            hit = case["arm"] == "A"
-            return {"row": "outcome", "case": case["id"], "attempt": 1, "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
-                    "wrongNotices": 0, "noticeWithoutCommand": False, "firstCommandAccepted": True, "refusedBefore": False,
-                    "integrationCommands": 1, "acceptedForms": 1, "hookEvents": 1,
-                    "addedCharacters": 250 * hit, "sharedFilesLine": int(case["seeded"] == "shared-clean"), "recorded": {},
-                    "checkRan": case["arm"] in "AC", "sharedFilesMissed": False,
-                    "gitCalls": 1, "gitSeconds": 0.5, "seconds": 10.0} | change
-
         def summary(change=None, drop=None, odd=(), stops=()) -> dict:
             rows = [{"row": "started", "case": c["id"], "attempt": 1} for c in cases]
-            rows += [row(c, **((change or {}).get(c["id"], {}))) for c in cases if c["id"] != drop]
+            rows += [outcome_row(c, **((change or {}).get(c["id"], {}))) for c in cases if c["id"] != drop]
             return module.summarize(plan, rows, {"unaccounted": odd}, stops)
 
         good = summary()
