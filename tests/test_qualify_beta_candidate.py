@@ -9,10 +9,12 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -58,7 +60,7 @@ HOST = """#!{python}
 import json, os, sys
 from pathlib import Path
 with open({log!r}, "a") as log:
-    log.write(json.dumps({{"argv": sys.argv[1:], "home": os.environ["HOME"], "git": os.environ["GIT_CONFIG_GLOBAL"], "names": sorted(os.environ),
+    log.write(json.dumps({{"argv": sys.argv[1:], "home": os.environ["HOME"], "git": os.environ["GIT_CONFIG_GLOBAL"], "path": os.environ["PATH"], "names": sorted(os.environ),
                           "ledger": Path({ledger!r}).read_text().splitlines()}}) + "\\n")
 package = sys.argv[sys.argv.index("--plugin-dir") + 1]
 number = 0
@@ -71,7 +73,7 @@ for line in sys.stdin:
         name = "mcp__plugin_agent-braid_agent-braid__analyze-work"
         value = {{"status": "ok", "summary": "", "result": {{"report": {{
             "executionAuthorization": False,
-            "interactions": [{{"classification": "independent-candidate" if "wide-" in text else "conflicting"}}]}}}}}}
+            "interactions": [{{"classification": "independent-candidate" if "apart" in text else "conflicting"}}]}}}}}}
         for kind, part in (("assistant", {{"type": "tool_use", "id": str(number), "name": name, "input": {{}}}}),
                            ("user", {{"type": "tool_result", "tool_use_id": str(number),
                                      "content": [{{"type": "text", "text": json.dumps(value)}}]}})):
@@ -312,6 +314,31 @@ print(keychain, network, sys.argv[1:])
         done = subprocess.run([str(self.directory / "tools/claude"), "plugin", "a b"], capture_output=True, text=True)
         self.assertEqual(done.stdout, "denied denied ['plugin', 'a b']\n", done.stderr)
 
+    def test_a_shield_that_cannot_be_applied_or_tried_refuses(self):
+        for number, answer in enumerate(({"return_value": mock.Mock(returncode=71, stderr="no")}, {"side_effect": OSError()},
+                                         {"side_effect": subprocess.TimeoutExpired("x", 60)})):
+            with self.subTest(answer), mock.patch.object(module.sys, "platform", "darwin"), \
+                    mock.patch.object(module.subprocess, "run", **answer), self.assertRaises(module.Refused):
+                module.place_host(Path("/bin/true"), self.folder(f"tools-{number}"))
+
+    def test_another_second_build_fails_and_names_the_files(self):
+        first, second = self.folder("first"), self.folder("second")
+        for build, text in ((first, "one"), (second, "two")):
+            (build / "same").write_text("same")
+            (build / "other").write_text(text)
+        owner = mock.Mock(args=mock.Mock(build=first, build_sha256=module.tree_digest(first), second_build=second))
+        with self.assertRaisesRegex(module.CheckFailed, "1 files differ: other$"):
+            module.Qualification.build_identical(owner)
+        owner.args.second_build = first
+        self.assertEqual(module.Qualification.build_identical(owner), {"treeSha256": owner.args.build_sha256})
+
+    def test_the_slow_git_is_the_real_one_after_a_pause(self):
+        folder = module.slow_git(self.directory, 0.2)
+        started = time.monotonic()
+        done = subprocess.run([str(folder / "git"), "--version"], capture_output=True, text=True, check=True)
+        self.assertGreaterEqual(time.monotonic() - started, 0.2)
+        self.assertTrue(done.stdout.startswith("git version"))
+
     def test_changed_data_is_seen(self):
         before = {"registry.json": ["0o600", "a"]}
         self.assertEqual(module.same_state(before, dict(before))["dataPaths"], 1)
@@ -375,6 +402,15 @@ class KeptDataTests(Case):
             after = {**before, "two/data": (0o700, "directory"), "two/data/foreign.txt": (0o600, "digest")}
             with self.assertRaisesRegex(Exception, "two/data$"):
                 module.kept_state(before, after, 0)
+        with self.subTest("one new result in each workspace"):
+            before = {f"results/{name}": (0o700, "directory") for name in "ab"}
+            def after(*names):
+                return {**before, **{f"results/{name}": (0o700, "directory") for name in names}}
+            with mock.patch.object(module, "RESULT", re.compile("results/[ab]/[0-9]")):
+                self.assertEqual(module.kept_state(before, after("a/1", "b/1"), 2)["newResults"], 2)
+                for names in ((), ("a/1",), ("a/1", "a/2"), ("a/1", "a/2", "b/1")):
+                    with self.assertRaisesRegex(module.CheckFailed, "new results in"):
+                        module.kept_state(before, after(*names), 2)
         with self.subTest("the baseline after a rollback"):  # the third repository is registered by the candidate
             results = self.results(old="if len(rows) == 3: shutil.rmtree(reports[0].parent)")
             self.assertEqual([value["result"] for value in results.values()], ["pass", "fail"], results)
@@ -388,7 +424,7 @@ class ConnectionTests(Case):
             "command": sys.executable, "args": [str(server), str(count), str(busy), code, text, str(again)]}}}))
         tools = self.folder("tools")
         qualification = object.__new__(module.Qualification)
-        qualification.long = {"request": module.work("w", "git", {}), "files": 1}
+        qualification.long, qualification.work = {"request": module.work("w", "git", {}), "pause": 0.1}, self.directory
         return qualification, module.Profile(self.directory / "profile", tools), package
 
     def test_eight_calls_are_in_flight_at_once_and_a_refused_one_fails_the_check(self):
@@ -457,7 +493,7 @@ class SessionTests(Case):
         owner.tools.mkdir()
         self.git_without_identity(owner.tools)
         owner.record.put("register-one-step", module.PASS)
-        owner.long = {"request": {}, "files": 2}
+        owner.long = {"request": {}, "pause": 0.1}
         if not reserve:
             self.ledger.unlink()
         if repository:
@@ -487,6 +523,7 @@ class SessionTests(Case):
             self.assertEqual(start["git"], str(self.directory / "work/session/home/.gitconfig"))
             self.assertFalse({name for name in start["names"] if "KEY" in name or "TOKEN" in name})
             self.assertEqual(start["argv"][start["argv"].index("--tools") + 1], "")
+            self.assertEqual("/slow-git-" in start["path"], number == 3)  # only the session of the long call
         self.assertEqual((self.directory / "log.gone").read_text(), "0" * 11 + "1")  # deleted only between the last two calls
         self.assertEqual([event["outcome"] for event in self.events() if event["type"] == "settle"], ["completed"] * 4)
 
@@ -541,6 +578,9 @@ class WorkflowTests(unittest.TestCase):
         checked, qualified = self.TEXT.split("\n  qualify:\n", 1)
         self.assertNotIn("uses:", checked.split("\njobs:\n", 1)[1])  # no checkout: it runs nothing of the repository
         self.assertIn("compare/develop...$commit", checked)
+        for rule in ('.conclusion == "success"', '(.event == "push" or .event == "workflow_dispatch")', '.head_branch == "develop"',
+                     "if: ${{ inputs.run_id != '' || inputs.sha256 != '' }}"):
+            self.assertIn(rule, checked)
         steps = [step.split("\n", 1)[0] for step in qualified.split("\n      - name: ")[1:]]
         self.assertEqual(steps[-3:], ["Take the candidate from its run", "Qualify the build", "Upload the record"])
         self.assertEqual(qualified.count("gh run download"), 1)

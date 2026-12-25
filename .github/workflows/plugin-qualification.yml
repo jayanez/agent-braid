@@ -54,7 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$RUN_ID" =~ ^[1-9][0-9]*$ && "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
-          commit="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq 'select((.path | split("@")[0]) == ".github/workflows/plugin-build.yml" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch")) | .head_sha')"
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq 'select((.path | split("@")[0]) == ".github/workflows/plugin-build.yml" and .conclusion == "success" and (.event == "push" or .event == "workflow_dispatch") and .head_branch == "develop") | .head_sha')"
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || exit 1
           place="$(gh api "repos/$GITHUB_REPOSITORY/compare/develop...$commit" --jq .status)"
           [[ "$place" == behind || "$place" == identical ]] || exit 1
@@ -88,7 +88,8 @@ jobs:
       - name: Set up Python 3.12
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: ${{ needs.candidate.outputs.python || '3.12' }}
+          # Only the second build, on Linux, needs the interpreter of the candidate, and macOS runners may not have that number.
+          python-version: ${{ runner.os == 'Linux' && needs.candidate.outputs.python || '3.12' }}
 
       - name: Install the hash-locked build tools
         shell: bash

@@ -173,7 +173,8 @@ def materialize_runtime_links(runtime):
     """Native managers may omit symlinks; ship contained regular alias files."""
     runtime = Path(runtime).resolve(strict=True)
     aliases = []
-    for path in runtime.rglob('*'):
+    # Sorted: the list is written to provenance.json, and a file system returns names in any order.
+    for path in sorted(runtime.rglob('*')):
         if not path.is_symlink():
             continue
         target = path.resolve(strict=True)

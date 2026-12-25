@@ -40,6 +40,19 @@ class PluginPackageTests(unittest.TestCase):
                 materialize_runtime_links(runtime)
             self.assertTrue((runtime / 'escape').is_symlink())
 
+    def test_runtime_aliases_are_listed_in_one_order_on_every_file_system(self):
+        real, lists = Path.rglob, []
+        for order in (sorted, lambda paths: sorted(paths, reverse=True)):
+            with self.subTest(order), tempfile.TemporaryDirectory() as directory:
+                runtime = Path(directory)
+                (runtime / 'python3.12').write_bytes(b'executable fixture')
+                for name in ('python', 'python3', 'a'):
+                    (runtime / name).symlink_to('python3.12')
+                with mock.patch.object(Path, 'rglob', lambda path, pattern: iter(order(real(path, pattern)))):
+                    lists.append(materialize_runtime_links(runtime))
+        self.assertEqual([alias['path'] for alias in lists[0]], ['a', 'python', 'python3'])
+        self.assertEqual(lists[0], lists[1])
+
     def test_inventory_rejects_content_drift_and_tracks_directory_symlinks(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
