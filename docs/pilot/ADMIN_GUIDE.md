@@ -85,7 +85,7 @@ AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch   # pat
 **Tried on a runner:** the files and results of this section, on 2026-12-25 with Claude Code 2.1.358 on Ubuntu 24.04 x86_64
 ([run](https://github.com/jayanez/agent-braid/actions/runs/51725939378), [script](../../scripts/try_managed_settings.py)). The script takes the examples from this page and
 fails when a result differs. It used the published `0.1.0-alpha.9` for `<tag>` and for the version in the paths. It had no login and started no session, so some
-things [were not seen](#not-seen-without-a-session). What has the word "documented" was only read. Test your own file on one machine first. Files:
+things [were not seen](#not-seen-without-a-session). The statements outside the table that it also checks have the word "checked". What has the word "documented" was only read. Test your own file on one machine first. Files:
 `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS (not tried) and `/etc/claude-code/managed-settings.json` on Linux.
 
 **Allow only this marketplace, at one version.** The address and the tag must match exactly, so a different tag is refused. Add your
@@ -105,7 +105,7 @@ and installs from the new tag (these last steps were not tried under managed set
 
 **Install it for the users** (optional). Each user still registers their own repositories. A user cannot turn the plugin off, which does not fit a voluntary
 pilot. Claude Code installs it when a session starts (documented). Until then `claude plugin install agent-braid@agent-braid` fails, because the marketplace is
-declared and not yet added ([earlier run](https://github.com/jayanez/agent-braid/actions/runs/51724832147)).
+declared and not yet added. (Checked.)
 
 <!-- managed: install -->
 ```json
@@ -144,7 +144,8 @@ An entry with `serverName` cannot name the server of a plugin: that name has col
 
 ### What each file does
 
-The first columns are for a user who does not have the plugin. "Its server" is "yes" when `claude mcp list` shows it as connected. "Before" is for a user who installed it from `<tag>` before the file was there. The first four
+The first columns are for a user who does not have the plugin. "Its server" is "yes" when `claude mcp list` shows it as connected. "Before" is for a user who installed it from `<tag>` before the file was there. "Turns it off" is "yes" when
+`claude plugin disable` succeeds and the list of plugins then shows the plugin as off, also in the rows where it did not load. The first four
 rows after "no file" are the examples above; the others are settings that you may already use.
 
 <!-- managed results -->
@@ -178,11 +179,11 @@ The messages, with the setting behind each one:
 More about these settings:
 
 - **`blockedMarketplaces`** is applied first, whatever the allow list says (documented).
-- **`allowManagedHooksOnly`** has no effect on the main plugin: Claude Code lists 0 hooks in it ([earlier run](https://github.com/jayanez/agent-braid/actions/runs/51724832147)). The companion with notices, if the build has it, would not run its hooks,
+- **`allowManagedHooksOnly`** has no effect on the main plugin: Claude Code lists 0 hooks in it. (Checked.) The companion with notices, if the build has it, would not run its hooks,
   unless your managed settings enable that plugin (documented).
 - **Fixed version.** With `--ref <tag>` or the `ref` above, updates do not move to another tag (documented). A tag can be moved by whoever controls the
   repository; from Claude Code 2.1.324 (documented), `ref` can be a full commit instead: adding it with an allow list
-  that names the same commit worked ([earlier run](https://github.com/jayanez/agent-braid/actions/runs/51724832147)). This fixes the plugin, not the installer: that one is fixed by the
+  that names the same commit worked. (Checked.) This fixes the plugin, not the installer: that one is fixed by the
   `<commit>` in its address ([network](#network)).
 - **See what applies:** `claude doctor` names a managed file that has a wrong value. `/status` and `/plugin` inside Claude Code show the rest (documented).
 - **Sources:** [plugins for organizations](https://code.claude.com/docs/en/plugins/org),

@@ -1,11 +1,17 @@
 name: Try the managed settings of the pilot guide
 
+# It runs when the guide, the script or this file changes on a pull request, and by hand for any branch.
 # It writes the managed settings of the runner, never of a real machine: scripts/try_managed_settings.py refuses to run
 # anywhere else. No login, no secret and no session of Claude Code. The examples and the expected results come from the guide.
 on:
   workflow_dispatch:
   push:
     branches: ["beta/managed-*"]
+    paths:
+      - "docs/pilot/ADMIN_GUIDE.md"
+      - "scripts/try_managed_settings.py"
+      - ".github/workflows/pilot-managed-settings.yml"
+  pull_request:
     paths:
       - "docs/pilot/ADMIN_GUIDE.md"
       - "scripts/try_managed_settings.py"
