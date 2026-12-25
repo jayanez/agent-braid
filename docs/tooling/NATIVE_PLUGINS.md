@@ -1046,6 +1046,10 @@ outputs and executables belong in a dedicated reviewed distribution branch with
 versioned tags, never in development branches. `--allow-dirty` explicitly labels
 an engineering artifact and cannot establish clean release provenance.
 
+The package has a list of the [libraries inside the Python runtimes](../development/THIRD_PARTY.md#libraries-inside-the-python-runtimes-of-the-plugin)
+with their license texts, in `LICENSES/runtime`. The build stops when a library in a runtime has no text there. It leaves
+out the parts of the runtime that nothing uses: Tcl/Tk with `tkinter`, IDLE and `turtle`, `_dbm` and `ensurepip`.
+
 `--include-notices` adds the experimental [notices companion](#notices-companion-experimental-unreleased) as a second
 plugin, `plugins/agent-braid-notify`, with its own inventory and a second entry in the Claude Code catalog. The bytes of
 `plugins/agent-braid` are the same with and without it.

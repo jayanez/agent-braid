@@ -3,6 +3,7 @@
 """Assemble an offline native plugin. Only this build step downloads dependencies."""
 from __future__ import annotations
 import argparse
+import ast
 import compileall
 import gzip
 import hashlib
@@ -31,6 +32,18 @@ DISTRIBUTION_ATTRIBUTES = '* -text -filter -ident\n'
 WORKFLOWS_SOURCE = ROOT / 'integrations/agent-braid/plugin/workflows'
 NOTICES_SOURCE = ROOT / 'integrations/agent-braid-notify'
 OPENCODE_SOURCE = ROOT / 'integrations/agent-braid/plugin/opencode/index.js'
+RUNTIME_LICENSES = ROOT / 'integrations/agent-braid/plugin/runtime-licenses'
+# Parts of the upstream runtime that nothing in the package imports: the Tk windows and the programs that need them, the
+# interface to Berkeley DB, and the installer of pip. They would add Tcl/Tk, X11, Berkeley DB and what pip carries.
+OMITTED_MODULES = frozenset({'tkinter', '_tkinter', 'idlelib', 'turtle', 'turtledemo', '_dbm', 'ensurepip'})
+# The terminal capability databases stay out too: the CLI and MCP never use them, and some entries are cyclic symlinks.
+OMITTED_RUNTIME = re.compile(
+    r'python/(share/terminfo|bin/idle3[^/]*|lib/(lib)?(tcl|tk|itcl|thread)[^/]*|lib/python3\.12/'
+    r'(tkinter|idlelib|turtledemo|ensurepip|turtle\.py|lib-dynload/_(dbm|tkinter)\.[^/]*))(/.*)?')
+# The native files of CPython itself; every other one needs an entry in the licence list.
+CPYTHON_NATIVE = re.compile(r'bin/python(3(\.12)?)?|lib/libpython3[^/]*|lib/python3\.12/config-3\.12-[^/]*/python\.o')
+PACKAGE_LICENSE = re.compile(r'\.dist-info/licenses/(license|copying)', re.IGNORECASE)
+NATIVE_MAGIC = (b'\x7fELF', b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'!<ar')  # ELF, Mach-O, universal Mach-O, archive
 ENGINEERING_MARKER = 'ENGINEERING-ONLY.json'
 ENGINEERING_MARKER_VALUE = {
     'schema': 'agent-braid-plugin-engineering-only/v1', 'component': 'workflows', 'releasable': False,
@@ -180,13 +193,71 @@ def extract_runtime(archive, destination, expected):
             raise ValueError('Runtime archive exceeds extraction bounds')
         if any(not x.name.startswith('python/') or x.isdev() or x.isfifo() for x in members):
             raise ValueError('Runtime archive has unexpected entries')
-        # CLI/MCP never use bundled terminal capability databases. Some upstream
-        # entries are cyclic symlinks; omit this unused subtree, never bypass data_filter.
-        members = [item for item in members if not item.name.startswith('python/share/terminfo/')
-                   and item.name.rstrip('/') != 'python/share/terminfo']
+        members = [item for item in members if not OMITTED_RUNTIME.fullmatch(item.name.rstrip('/'))]
         stream.extractall(destination, members=members, filter='data')
     return destination / 'python'
 
+
+
+def check_omitted_imports(site):
+    """Stop the build when a packaged module imports a part of the runtime that ``extract_runtime`` leaves out."""
+    for path in sorted(Path(site).rglob('*.py')):
+        for node in ast.walk(ast.parse(path.read_bytes())):
+            names = [x.name for x in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and not node.level else []
+            for name in names:
+                if name.partition('.')[0] in OMITTED_MODULES:
+                    raise ValueError(f'{path.relative_to(site).as_posix()} imports {name}, which the package leaves out')
+
+
+def runtime_libraries(runtime, platform, archive_sha256):
+    """The third-party libraries inside one runtime, each with its licence text; a ValueError when one has none.
+
+    ``libraries.json`` says what upstream linked into each extension module of the archive with this digest. A native file
+    that it does not know, or a package without a licence file, also stops the build."""
+    listed = json.loads((RUNTIME_LICENSES / 'libraries.json').read_text())
+    entry = listed['runtimes'][platform]
+    if entry['archiveSha256'] != archive_sha256:
+        raise ValueError(f'The licence list is for another runtime archive of {platform}')
+    links = {'python'}.union(*entry['builtin'].values())
+    packaged, prefix = set(), 'lib/python3.12/site-packages/'
+    for path in sorted(Path(runtime).rglob('*')):
+        if not path.is_file():
+            continue
+        with path.open('rb') as stream:
+            if stream.read(4) not in NATIVE_MAGIC:
+                continue
+        name = path.relative_to(runtime).as_posix()
+        module = re.fullmatch(r'lib/python3\.12/lib-dynload/(\w+)\.[^/]*', name)
+        if name.startswith(prefix):
+            packaged.add(name.removeprefix(prefix))
+        elif module and module[1] in entry['shared']:
+            links.update(entry['shared'][module[1]])
+        elif not CPYTHON_NATIVE.fullmatch(name):
+            raise ValueError(f'The licence list does not know the native file {name} of {platform}')
+    for package in metadata.distributions(path=[str(Path(runtime) / prefix)]):
+        name, files = package.metadata['Name'], {str(x) for x in package.files or []}
+        if not any(PACKAGE_LICENSE.search(x) and _has_text(Path(runtime) / prefix, x) for x in files):
+            raise ValueError(f'{name} {package.version} has no licence text')
+        if files & packaged:
+            packaged -= files
+            wheel = entry['wheels'].get(name)
+            if not wheel or wheel['version'] != package.version:
+                raise ValueError(f'The licence list does not know the native files of {name} {package.version}')
+            links.update(wheel['links'])
+    if packaged:
+        raise ValueError(f'No package owns these native files: {", ".join(sorted(packaged))}')
+    libraries = [x for x in listed['libraries'] if links & set(x['links'])]
+    unknown = links.difference(*(x['links'] for x in libraries if _has_text(RUNTIME_LICENSES, x['text'])))
+    if unknown:
+        raise ValueError(f'These libraries of {platform} have no licence text: {", ".join(sorted(unknown))}')
+    return [{'name': x['name'], 'version': x['version'], 'license': x['license'], 'text': 'LICENSES/runtime/' + x['text']}
+            for x in libraries]
+
+
+def _has_text(directory, name):
+    path = Path(directory) / name
+    return path.is_file() and bool(path.read_bytes().strip())
 
 
 def materialize_runtime_links(runtime):
@@ -399,8 +470,11 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
                             '--target', str(site), str(wheel)], check=True)
             drop_target_install_artifacts(site)
             aliases = materialize_runtime_links(target)
+            check_omitted_imports(site)
+            libraries = runtime_libraries(target, platform, entry['sha256'])
             bytecode = prepare_bytecode(target, platform)
-            runtime_provenance[platform] = {**entry, 'pythonVersion': lock['pythonVersion'], 'build': lock['build'], 'bytecode': bytecode, 'materializedAliases': aliases}
+            runtime_provenance[platform] = {**entry, 'pythonVersion': lock['pythonVersion'], 'build': lock['build'], 'bytecode': bytecode, 'materializedAliases': aliases,
+                                            'libraries': libraries}
             package_licenses[platform] = sorted([{'name': d.metadata['Name'], 'version': d.version,
                 'license': d.metadata.get('License-Expression') or d.metadata.get('License', 'unknown'),
                 'licenseFiles': [str(p) for p in (d.files or []) if 'license' in str(p).lower() or 'copying' in str(p).lower()]}
@@ -471,6 +545,7 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
                                       'description': manifest['description'], 'version': manifest['version']})
             _json(staging / '.claude-plugin/marketplace.json', market)
         shutil.copytree(ROOT / 'LICENSES', plugin / 'LICENSES')
+        shutil.copytree(RUNTIME_LICENSES, plugin / 'LICENSES/runtime')
         for filename in ('LICENSE', 'NOTICE', 'TRADEMARKS.md'):
             shutil.copyfile(ROOT / filename, plugin / filename)
         shutil.copyfile(ROOT / 'docs/tooling/PLUGIN_PACKAGE_README.md', plugin / 'README.md')

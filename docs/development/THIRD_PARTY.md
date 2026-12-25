@@ -169,3 +169,25 @@ Exactly two files are vendored, byte-identical to the tarball, under
 module pins the file's SHA-256 and the Acorn version. Other upstream files, the command
 line tool and the ES module build are not vendored; updates repeat the manifest and the
 provenance check and require review.
+
+## Libraries inside the Python runtimes of the plugin
+
+The plugin carries CPython 3.12.15 of `python-build-standalone`, release 20261013, for macOS arm64 and Linux x86_64. The
+archives and their SHA-256 are in `integrations/agent-braid/plugin/runtime-lock.json`. They contain other libraries, for
+example OpenSSL, but only the license text of CPython. The list of those libraries and their texts are in
+`integrations/agent-braid/plugin/runtime-licenses/`, and the package has them in `LICENSES/runtime/`.
+
+- **Source.** `libraries.json` names, per platform, the full archive of the same release and its SHA-256, which is also in
+  the `SHA256SUMS` file of that release. Nothing of it was executed. The texts are unmodified copies of its
+  `python/licenses/`, which are the same for both platforms. The libraries linked into each extension module are from
+  `build_info` in its `python/PYTHON.json` (the entries that have `path_static`).
+- **Versions.** They are from the build data of that release (`downloads.json`). All except libuuid and libedit also write
+  their version into the binary, and it was the same there.
+- **Not in the package.** Tcl/Tk with `tkinter`, IDLE and `turtle`, the interface to Berkeley DB (`_dbm`) and `ensurepip`.
+  Nothing in the package imports them, and the build stops if a package starts to. X11 and Berkeley DB leave with them.
+- **Not covered.** `notListed` in `libraries.json` says it: above all, the texts for the Rust crates that are compiled into
+  three wheels. The wheels name these crates and their licenses in `dist-info/sboms`, but do not carry the texts.
+
+The build compares the list with the runtime that it has assembled. It stops when the archive is another one, when a linked
+library has no text, when there is a native file that the list does not know, and when a Python package has no license file.
+To change the runtime or a wheel with native files, read the new archive in the same way and update the list.

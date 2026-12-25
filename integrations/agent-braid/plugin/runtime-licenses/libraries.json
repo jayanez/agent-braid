@@ -1,0 +1,209 @@
+{
+  "schema": "agent-braid-runtime-licenses/v1",
+  "about": [
+    "The third-party libraries that are linked into the Python runtimes and the native wheels of this package.",
+    "builtin and shared: each extension module with the libraries that are linked into it, from PYTHON.json of the full archive of the same upstream release (source). Libraries of the operating system are not in the package and not in this list.",
+    "The build fails when one of these libraries, or another native file, has no entry with a licence text here."
+  ],
+  "notListed": [
+    "The Rust crates inside cryptography, pydantic_core and rpds-py: each wheel names them, with their licences, in its dist-info/sboms directory, but carries no licence text of them.",
+    "The pieces that a compiler adds to what it builds (compiler-rt, libgcc, the Rust standard library).",
+    "Code that CPython keeps in its own source tree and that its licence text does not name, such as HACL* and BLAKE2."
+  ],
+  "runtimes": {
+    "macos-arm64": {
+      "archiveSha256": "9866e11cf2ae9caa1e671383786f248859a52dd8bfb702fb4c0dc2c65f1d36de",
+      "source": {
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.12.15%2B20261013-aarch64-apple-darwin-pgo%2Blto-full.tar.zst",
+        "sha256": "8c7ac5f091c64111247e595c9fc8fecc38453e94a60323a3b66dbfca3c01414a"
+      },
+      "builtin": {
+        "_bz2": ["bz2"],
+        "_ctypes": ["ffi"],
+        "_decimal": ["mpdec"],
+        "_hashlib": ["crypto"],
+        "_lzma": ["lzma"],
+        "_sqlite3": ["sqlite3"],
+        "_ssl": ["crypto", "ssl"],
+        "_uuid": ["uuid"],
+        "pyexpat": ["expat"]
+      },
+      "shared": {
+        "_crypt": [],
+        "_dbm": [],
+        "_tkinter": ["tclstub", "tkstub"]
+      },
+      "wheels": {
+        "cffi": {
+          "version": "2.1.1",
+          "links": []
+        },
+        "cryptography": {
+          "version": "50.0.2",
+          "links": ["cryptography:crypto", "cryptography:ssl"]
+        },
+        "pydantic_core": {
+          "version": "2.50.1",
+          "links": []
+        },
+        "rpds-py": {
+          "version": "2026.9.1",
+          "links": []
+        }
+      }
+    },
+    "linux-x86_64": {
+      "archiveSha256": "178d3d83b6e8e99285a65d3fce9c16b87952cc5efdb4d1a0e3ff3be18ff0fc9c",
+      "source": {
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.12.15%2B20261013-x86_64-unknown-linux-gnu-pgo%2Blto-full.tar.zst",
+        "sha256": "dfb784f8d467e0c64c16d67a151c9145e64a0a11caa0ff699bc92899898cbb52"
+      },
+      "builtin": {
+        "_bz2": ["bz2"],
+        "_ctypes": ["ffi"],
+        "_curses": ["ncursesw"],
+        "_curses_panel": ["ncursesw", "panelw"],
+        "_decimal": ["mpdec"],
+        "_hashlib": ["crypto"],
+        "_lzma": ["lzma"],
+        "_sqlite3": ["sqlite3"],
+        "_ssl": ["crypto", "ssl"],
+        "_uuid": ["uuid"],
+        "binascii": ["z"],
+        "pyexpat": ["expat"],
+        "readline": ["edit", "ncursesw"],
+        "zlib": ["z"]
+      },
+      "shared": {
+        "_crypt": [],
+        "_dbm": ["db"],
+        "_tkinter": [
+          "X11",
+          "Xau",
+          "tclstub",
+          "tkstub",
+          "xcb",
+          "z"
+        ]
+      },
+      "wheels": {
+        "cffi": {
+          "version": "2.1.1",
+          "links": ["cffi:ffi"]
+        },
+        "cryptography": {
+          "version": "50.0.2",
+          "links": ["cryptography:crypto", "cryptography:ssl"]
+        },
+        "pydantic_core": {
+          "version": "2.50.1",
+          "links": []
+        },
+        "rpds-py": {
+          "version": "2026.9.1",
+          "links": []
+        }
+      }
+    }
+  },
+  "libraries": [
+    {
+      "name": "CPython",
+      "version": "3.12.15",
+      "license": "PSF-2.0",
+      "text": "LICENSE.cpython.txt",
+      "links": ["python"]
+    },
+    {
+      "name": "OpenSSL",
+      "version": "3.5.9",
+      "license": "Apache-2.0",
+      "text": "LICENSE.openssl-3.txt",
+      "links": ["crypto", "ssl"]
+    },
+    {
+      "name": "SQLite",
+      "version": "3.53.1",
+      "license": "public domain",
+      "text": "LICENSE.sqlite.txt",
+      "links": ["sqlite3"]
+    },
+    {
+      "name": "Expat",
+      "version": "2.9.0",
+      "license": "MIT",
+      "text": "LICENSE.expat.txt",
+      "links": ["expat"]
+    },
+    {
+      "name": "libffi",
+      "version": "3.8.0",
+      "license": "MIT",
+      "text": "LICENSE.libffi.txt",
+      "links": ["ffi"]
+    },
+    {
+      "name": "bzip2",
+      "version": "1.0.8",
+      "license": "bzip2-1.0.6",
+      "text": "LICENSE.bzip2.txt",
+      "links": ["bz2"]
+    },
+    {
+      "name": "liblzma (XZ Utils)",
+      "version": "5.8.4",
+      "license": "0BSD",
+      "text": "LICENSE.liblzma.txt",
+      "links": ["lzma"]
+    },
+    {
+      "name": "mpdecimal",
+      "version": "4.0.0",
+      "license": "BSD-2-Clause",
+      "text": "LICENSE.mpdecimal.txt",
+      "links": ["mpdec"]
+    },
+    {
+      "name": "libuuid",
+      "version": "1.0.3",
+      "license": "BSD-3-Clause",
+      "text": "LICENSE.libuuid.txt",
+      "links": ["uuid"]
+    },
+    {
+      "name": "zlib",
+      "version": "1.3.2",
+      "license": "Zlib",
+      "text": "LICENSE.zlib.txt",
+      "links": ["z"]
+    },
+    {
+      "name": "ncurses",
+      "version": "6.5",
+      "license": "X11",
+      "text": "LICENSE.ncurses.txt",
+      "links": ["ncursesw", "panelw"]
+    },
+    {
+      "name": "libedit",
+      "version": "20240808-3.1",
+      "license": "BSD-3-Clause",
+      "text": "LICENSE.libedit.txt",
+      "links": ["edit"]
+    },
+    {
+      "name": "OpenSSL in the cryptography wheel",
+      "version": "4.0.3",
+      "license": "Apache-2.0",
+      "text": "LICENSE.openssl-3.txt",
+      "links": ["cryptography:crypto", "cryptography:ssl"]
+    },
+    {
+      "name": "libffi in the cffi wheel",
+      "version": "not stated by the wheel",
+      "license": "MIT",
+      "text": "LICENSE.libffi.txt",
+      "links": ["cffi:ffi"]
+    }
+  ]
+}
