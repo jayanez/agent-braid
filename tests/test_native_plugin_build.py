@@ -420,6 +420,20 @@ class RuntimeLicenseTests(unittest.TestCase):
             with self.subTest(line), self.assertRaisesRegex(ValueError, 'user/module.py'):
                 build_native_plugin.check_omitted_imports(site)
 
+    def test_a_build_with_such_a_package_stops(self):
+        def extract(archive, destination, expected):
+            runtime = _fake_extract(archive, destination, expected)
+            self.write(runtime / 'lib/python3.12/site-packages/user/module.py', b'import tkinter\n')
+            return runtime
+
+        with mock.patch.object(build_native_plugin.subprocess, 'run', side_effect=_fake_run), \
+                mock.patch.object(build_native_plugin, 'extract_runtime', side_effect=extract), \
+                mock.patch.object(build_native_plugin, '_download'), \
+                mock.patch.object(build_native_plugin, 'prepare_bytecode', return_value={'mode': 'fixture'}), \
+                self.assertRaisesRegex(ValueError, 'user/module.py imports tkinter'):
+            assemble(self.root / 'out', self.root / 'cache', allow_dirty=True)
+        self.assertFalse((self.root / 'out').exists())
+
     def test_the_package_carries_the_list_the_texts_and_the_provenance(self):
         def build(name, source):
             with mock.patch.object(build_native_plugin.subprocess, 'run', side_effect=_fake_run), \

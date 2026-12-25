@@ -568,6 +568,32 @@ class SettingTests(WrapperCase):
         for shell, handler in self.each(('H1', 'H2')):
             self.assertEqual((self.wrapper(handler, shell), self.runs(), self.codes()), (b'', [], []))
 
+    def test_the_wrapper_and_the_registry_accept_the_same_modes(self):
+        """Where they differ, one of them is silent, or writes, in a place that the other has judged otherwise."""
+        modes = [special | mode for mode in (0o700, 0o710, 0o701, 0o770, 0o707, 0o740, 0o704, 0o720, 0o702)
+                 for special in (0, 0o1000, 0o2000, 0o3000, 0o4000, 0o7000)]
+        self.set('mode', 'warn')
+        self.addCleanup(self.home.chmod, 0o700)
+        accepted = set()
+        for path in (self.home, self.notify):
+            for mode in modes:
+                path.chmod(mode)
+                if stat.S_IMODE(path.stat().st_mode) != mode:
+                    continue  # the system does not let this user set it here
+                try:
+                    registry._private(path, directory=True)
+                    accepted.add(mode)
+                except registry.RegistryError:
+                    pass
+                expected = int(mode in accepted)
+                self.assertEqual(notices.setting(self.home, 'mode'), ('warn', 'user', True) if expected else ('off', 'user', False))
+                for shell, _ in self.each(('H1',)):
+                    with self.subTest(path=path.name, mode=oct(mode)):
+                        self.wrapper('H1', shell)
+                        self.assertEqual(len(self.runs()), expected)
+            path.chmod(0o700)
+        self.assertLessEqual({0o700, 0o1700}, accepted)
+
     def test_a_data_directory_that_is_a_link_starts_nothing(self):
         self.body('exit 1')
         link = self.base / 'link'

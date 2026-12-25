@@ -48,7 +48,7 @@ private() {
     [ ! -h "$1" ] || return 1
     facts "$1"
     set +f  # the search for `launch` needs a pattern
-    case $bits in d???------*) ;; *) return 1 ;; esac
+    case $bits in d???--[-S]--[-T]*) ;; *) return 1 ;; esac  # S and T: a setgid or sticky bit, which gives no right
     [ "$owner" = "$user" ]
 }
 
