@@ -197,15 +197,16 @@ with exit code 3 when:
 - `--marketplace` is a directory path. Claude Code then loads both plugins in place, and the companion cannot find the
   main plugin;
 - Claude Code does not accept it, for example because the selected release does not have it;
-- Claude Code has added it, but it cannot find the main plugin, so it would run and say nothing. The installer tests this
+- Claude Code has it, but it cannot find the main plugin, so it would run and say nothing. The installer tests this
   with the rule that the companion itself uses, says the reason and does not report the companion as installed.
 
 The usual reason for the last case is a plugin cache that the group can write, which is what Claude Code creates under
-`umask 002`, common on Linux. With `--with-notices` the installer runs the Claude Code commands with `umask go-w` (`022`
-for most users; a stricter one stays), in its own process only. That does not change an older cache: for it the
+`umask 002`, common on Linux. With `--with-notices`, or when the companion is already installed, the installer runs the
+Claude Code commands with `umask go-w` (`022` for most users; a stricter one stays), in its own process only, and makes
+the same test at the end. That does not change an older cache: for it the
 installer prints the exact `chmod` command and changes no permission itself. An update that Claude Code makes later uses
 your own `umask` and can silence the companion again. `plugin notices --status` then counts
-`guard-error:runtime-not-found`; run the installer again with `--with-notices` to see the cause.
+`guard-error:runtime-not-found`; run the installer again to see the cause.
 
 To turn it off or remove it (removing the `agent-braid` marketplace removes both plugins):
 

@@ -98,6 +98,11 @@ def _integration_notice(workspace: Workspace):
     return integration_notice(workspace)
 
 
+# With one of these the command of the model is about other commits, refs or files than the ones of the registered root:
+# Git obeys them, and `analysis_environment` drops them.
+_ELSEWHERE = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_NAMESPACE', 'GIT_OBJECT_DIRECTORY',
+              'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_REPLACE_REF_BASE', 'GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE')
+
 # Handler -> check. A check returns None for nothing to say, or a reason code of the record and the notice (or None).
 CHECKS: dict = {'H1': _stop_report, 'H2': _integration_notice}
 
@@ -206,6 +211,8 @@ class _Run:
     def _check(self):
         fields = _fields(self.handler, sys.stdin.buffer.read(MAX_INPUT + 1))
         if self.handler == 'H1' and (fields['continuation'] or fields['subagent']):
+            return None
+        if self.handler == 'H2' and any(name in os.environ for name in _ELSEWHERE):
             return None
         usable, registered = _roots(self.home)
         with suppress(OSError):  # only here: before this, it is not known what is inside a workspace

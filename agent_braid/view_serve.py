@@ -431,32 +431,54 @@ def _ended_viewers(directory: int, port: int) -> list[tuple[str, tuple[int, int]
     return ended
 
 
-def _owner_token_file(runtime_dir: Path, port: int) -> tuple[Path, str, tuple[int, int], int]:
+def _owner_token_file(runtime_dir: Path, port: int,
+                      held: Callable[[Path, tuple[int, int], int], None] | None = None) -> tuple[Path, str, tuple[int, int], int]:
     """Write a fresh owner token to `<runtime_dir>/view-owner-<port>`: `(path, token, identity, lock)`.
 
     The owner token lets `agent-braid view open` ask this running viewer for a new open code (T067). It is new at
     every start, is never printed or put in a URL, and the file is removed when the viewer stops. The file is created
     exclusively with mode 0600 and locked before the token is in it; `lock` is the descriptor that holds the lock.
+    `held` gets the path, the identity and the lock before the token is in the file; from then on its caller removes the
+    file, so that a stop signal at any moment leaves no viewer without its port.
     """
     name = f"{OWNER_TOKEN_PREFIX}{port}"
     token = secrets.token_urlsafe(32)
     directory = _open_runtime_dir(runtime_dir)
     try:
         descriptor = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+        descriptor_is_ours = True
         try:
             os.fchmod(descriptor, 0o600)
             fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            os.write(descriptor, (token + OWNER_FILE_MARK).encode("ascii"))
+            _need_exclusion(directory, name)
             written = os.fstat(descriptor)
+            identity = (written.st_dev, written.st_ino)
+            if held is not None:
+                held(runtime_dir / name, identity, descriptor)
+                descriptor_is_ours = False
+            os.write(descriptor, (token + OWNER_FILE_MARK).encode("ascii"))
         except BaseException:
-            os.unlink(name, dir_fd=directory)
-            os.close(descriptor)
+            if descriptor_is_ours:
+                os.unlink(name, dir_fd=directory)
+                os.close(descriptor)
             raise
     except OSError as exc:
         raise ServeError("owner-token", f"cannot write the owner token: {exc.strerror}") from exc
     finally:
         os.close(directory)
-    return runtime_dir / name, token, (written.st_dev, written.st_ino), descriptor
+    return runtime_dir / name, token, identity, descriptor
+
+
+def _need_exclusion(directory: int, name: str) -> None:
+    """Refuse a file system whose locks exclude nobody: there every running viewer looks like one that has ended."""
+    other = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+    try:
+        fcntl.flock(other, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
+    finally:
+        os.close(other)
+    raise ServeError("runtime-dir", "locks have no effect in the runtime directory, which must be on a local disk")
 
 
 def _remove_same_file(directory: int, name: str, identity: tuple[int, int]) -> None:
@@ -679,11 +701,16 @@ class ViewServer(ThreadingHTTPServer):
                     Path(runtime_dir), rotate=rotate_token or self.after_unclean_end)
                 for name, identity in ended:
                     _remove_same_file(directory, name, identity)
-                self.owner_path, self._owner_token, self._owner_identity, self._owner_lock = _owner_token_file(
-                    Path(runtime_dir), self.port)
+                # The owner file says "127.0.0.1 on this port is a viewer", which is false for one on ::1.
+                if self.address_family == socket.AF_INET:
+                    self._owner_token = _owner_token_file(Path(runtime_dir), self.port, self._hold_owner_file)[1]
         except BaseException:  # a stop signal included
             self.server_close()
             raise
+
+    def _hold_owner_file(self, path: Path, identity: tuple[int, int], lock: int) -> None:
+        self._owner_identity, self._owner_lock = identity, lock
+        self.owner_path = path  # last: `server_close` looks at it
 
     @staticmethod
     def _policy(import_map_sha256: str | None) -> str:

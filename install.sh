@@ -126,6 +126,11 @@ notices_silence() (
         printf "chmod -R go-w '%s'\\n" "$(printf '%s\n' "$market/agent-braid" | sed "s/'/'\\\\''/g")"
     fi
 )
+# notices_root: the directory of the companion that is installed at user scope; empty if there is none.
+notices_root() {
+    claude plugin list --json </dev/null 2>/dev/null | json_rows id scope installPath |
+        sed -n 's/^"agent-braid-notify@agent-braid" "user" "\(.*\)"$/\1/p'
+}
 unsupported() {
     refuse "Unsupported platform: $1. Nothing was installed. The native plugin runs on macOS on Apple silicon (arm64) and on Linux x86_64 with glibc 2.28 or later. On other platforms use the Python fallback install: $plugin_fallback"
 }
@@ -245,8 +250,11 @@ if [ "$plugin_do_claude" = true ]; then
     # The package is over 100 MiB; Claude Code stops a clone after 120 s unless told otherwise.
     export CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS="${CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS:-600000}"
     plugin_umask=$(umask)
-    # The host creates its cache with this umask, and the companion refuses a main plugin that others can write.
-    [ "$plugin_notices:$plugin_notices_refusal" != true: ] || umask go-w
+    # The host creates its cache with this umask, and the companion refuses a main plugin that others can write. So a
+    # companion that is already there needs it too, in a run without the option.
+    plugin_notices_known=false
+    [ "$plugin_notices" = true ] || [ -z "$(notices_root)" ] || plugin_notices_known=true
+    case "$plugin_notices_known:$plugin_notices:$plugin_notices_refusal" in true:*|false:true:) umask go-w ;; esac
     plugin_claude_source=$plugin_marketplace
     [ -z "$plugin_ref" ] || plugin_claude_source="$plugin_marketplace#$plugin_ref"
     # A marketplace that is already there keeps its source and its cached version: install alone would leave
@@ -289,9 +297,7 @@ if [ "$plugin_do_claude" = true ]; then
             [ "$plugin_claude_known" = false ] || run claude plugin update agent-braid-notify@agent-braid --scope user
         ); then
             if [ "$plugin_dry_run" = false ]; then
-                plugin_notices_root=$(claude plugin list --json </dev/null 2>/dev/null | json_rows id scope installPath |
-                    sed -n 's/^"agent-braid-notify@agent-braid" "user" "\(.*\)"$/\1/p')
-                plugin_notices_silence=$(notices_silence "$plugin_notices_root")
+                plugin_notices_silence=$(notices_silence "$(notices_root)")
                 [ -n "$plugin_notices_silence" ] || printf '%s\n' \
                     'Installed for Claude Code: the experimental notices companion, agent-braid-notify. Its hooks run in every session, also with the main plugin disabled.' \
                     'To remove it: claude plugin uninstall agent-braid-notify@agent-braid --scope user'
@@ -299,6 +305,8 @@ if [ "$plugin_do_claude" = true ]; then
         else
             plugin_notices_refusal='Claude Code did not accept it; see its output above. The release that you selected may not have the companion'
         fi
+    elif [ "$plugin_notices_known:$plugin_dry_run" = true:false ]; then
+        plugin_notices_silence=$(notices_silence "$(notices_root)")
     fi
     umask "$plugin_umask"
 fi
@@ -320,7 +328,7 @@ if [ -n "$plugin_notices_refusal" ]; then
     exit 3
 fi
 if [ -n "$plugin_notices_silence" ]; then
-    printf 'Agent Braid installer: The notices companion does not work: Claude Code has added it, but it cannot find the main plugin and says nothing, because %s. The main plugin does not depend on it.\n' \
+    printf 'Agent Braid installer: The notices companion does not work: Claude Code has it, but it cannot find the main plugin and says nothing, because %s. The main plugin does not depend on it.\n' \
         "$(printf '%s\n' "$plugin_notices_silence" | sed 1q)" >&2
     plugin_notices_command=$(printf '%s\n' "$plugin_notices_silence" | sed 1d)
     if [ -n "$plugin_notices_command" ]; then

@@ -326,6 +326,29 @@ Fable 5.2) checked the corrections above. It adopts C2 to C8 as written, and C1 
   check were each started with Claude Fable 5.2 (`claude-fable-5-2`). None of them wrote the documents
   that it reviewed. This closes C5.
 
+Entered on 2026-12-25 by the tech lead agent (Claude Opus 5.6) under the owner's delegation of 2026-12-24.
+All of them were taken before any session of T012 and before its protocol was hashed.
+
+- **B1, the permission rule of the wrapper stays strict.** The wrapper refuses a main plugin that the group or
+  others can write. Where the host creates its cache with `umask 002`, that silences the companion. The rule is
+  not relaxed; the installer sets a stricter `umask` for its own commands and tests the result, also in a run
+  without `--with-notices` when the companion is already there. Undo: drop the test in the wrapper, and publish
+  that another account of the group can change what a hook runs.
+- **B2, the accepted commands of H2 (finding F7).** Two forms with a closed list of options, as the amendment of
+  Piece 3 states. If arm A of T012 is not n of n, the pilot ships the companion with H3 to H6 only. Undo: remove
+  the options from the list; the two bare forms stay.
+- **B3, H1 compares names of files first** and merges only the pairs that share one. Undo: merge every pair, with
+  fewer candidates in the same time.
+- **B4, a running viewer holds a lock on its owner file,** and nobody sends to a file without that lock. Undo and
+  what is left: the inbox amendment of SPEC-061.
+- **B5, the inbox handlers of `hook-check` (T010).** An event that was sent, that found no viewer or that found
+  several leaves no line in the record. The switch of the inbox is read before anything else of the event. The
+  branch comes from one `git symbolic-ref`. After the deadline of 1.5 s, `git` gets 0.2 s to stop. No envelope
+  carries `text`. Undo: each is one constant or one condition in `agent_braid/plugin_hook_check.py`.
+- **B6, H2 is silent when the environment points Git elsewhere** (`GIT_DIR` and similar). An independent review
+  (Claude Fable 5.2) reproduced a notice about the registered repository while the command merged in another one.
+  Undo: remove the test, and the guarantee of Piece 3 is false again.
+
 ## What the review did not check
 
 In the reviewer's words:

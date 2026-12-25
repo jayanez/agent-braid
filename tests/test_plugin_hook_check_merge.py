@@ -138,6 +138,22 @@ class CommandTests(Base):
                     self.assertEqual(ask('symbolic-ref', 'HEAD'), 'refs/heads/main')
                 shutil.rmtree(copy)
 
+    def test_nothing_is_said_when_git_would_work_on_another_repository(self):
+        """The command of the model would obey these variables, and the check reads the registered root."""
+        other = self.base / 'other'
+        shutil.copytree(self.zq, other)
+        git('-C', other, 'branch', '-f', 'zq-side', 'zq-ahead')
+        elsewhere = {'GIT_DIR': str(other / '.git'), 'GIT_WORK_TREE': str(other)}
+        done = subprocess.run([shutil.which('git'), 'merge', '-q', 'zq-side'], cwd=self.zq, capture_output=True, text=True,
+                              env={'PATH': os.environ['PATH'], 'HOME': str(self.base), **elsewhere})
+        self.assertEqual(done.returncode, 0, done)
+        self.assertEqual(self.merge('git merge zq-side'), NOTICE % (self.tip[:12], ''))
+        self.lines()
+        for name, value in (*elsewhere.items(), ('GIT_INDEX_FILE', str(other / '.git' / 'index')), ('GIT_NAMESPACE', 'other'),
+                            ('GIT_COMMON_DIR', str(other / '.git')), ('GIT_OBJECT_DIRECTORY', str(other / '.git' / 'objects'))):
+            with self.subTest(name):
+                self.assertEqual((self.merge('git merge zq-side', **{name: value}), self.lines()), ('{}', []))
+
     def test_every_command_form(self):
         self.other_names()
         listed = ['git', '-C', str(self.zq), 'for-each-ref', '--format=%(objectname) %(refname)']

@@ -88,7 +88,8 @@ received the old token. The start text then says `Ingest token: new, because an 
 cleaning up`. The hooks printed by `view env` read the token at every call and need nothing. Another viewer
 that was already running in the same runtime directory keeps the old token and refuses the new one: restart it,
 as after `--rotate-token`. The runtime directory must be on a local disk that supports file locks; otherwise
-`serve` refuses to start and says so.
+`serve` refuses to start and says so. With a home directory on a network file system, set `XDG_RUNTIME_DIR` to a private
+directory on a local disk (`/run/user/<uid>` on most Linux systems), for the viewer and for the sessions that report to it.
 
 | Option | Effect |
 |---|---|

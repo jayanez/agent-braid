@@ -148,6 +148,11 @@ class BindTests(unittest.TestCase):
             self.skipTest("IPv6 loopback unavailable")
         self.assertEqual(ipv6.server_address[0], "::1")
         self.assertIn(f"[::1]:{ipv6.port}", ipv6.open_url)
+        # Whoever reads an owner file connects to 127.0.0.1, where another process can listen on this port.
+        self.assertIsNone(ipv6.owner_path)
+        self.assertEqual(list(ipv6.token_path.parent.glob("view-owner-*")), [])
+        self.assertTrue(server.owner_path.exists())
+        self.assertFalse(ipv6.owner_token_valid(""))
 
     def test_limits_are_the_contract_values(self):
         self.assertEqual(view_serve.MAX_CONNECTIONS, 32)

@@ -296,8 +296,8 @@ ADR 0032 for it, and the hooks that send the events belong to the companion plug
 
 This section is a pointer only. It changes no requirement, scenario or task of this file. The viewer side
 (the two routes, the inbox and its panel) is implemented and tested with synthetic envelopes. The forwarding
-module of the sender is implemented and tested against a local viewer; `hook-check` does not call it yet
-(SPEC-094 T010), so nothing sends to the inbox, and nothing of the inbox was observed on a host. The edits that the amendment requires here
+module of the sender is implemented and tested against a local viewer; `hook-check` calls it for H3 to H6 since
+2026-12-25 (SPEC-094 T010), and nothing of the inbox was observed on a host. The edits that the amendment requires here
 (the sentence in REQ-005, the security and privacy section, the contracts and `assurance.json`) are made by
 its task T093, which says what is still missing. Earlier approvals and historical snapshots of this specification do not cover the amendment.
 

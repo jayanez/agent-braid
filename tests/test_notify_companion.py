@@ -124,10 +124,8 @@ class TreeTests(unittest.TestCase):
 
 class WrapperCase(unittest.TestCase):
     def setUp(self):
-        # A stand-in that is being stopped can still write its line in the log of programs.
-        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(temporary.cleanup)
-        self.base = Path(temporary.name).resolve()
+        self.base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(self.forget)
         self.user = self.base / 'user'
         self.home = self.user / 'state'
         self.home.mkdir(parents=True, mode=0o700)
@@ -141,6 +139,13 @@ class WrapperCase(unittest.TestCase):
         for name in ('ls', 'id', 'date', 'mkdir'):
             self.program(name, f'exec {shutil.which(name)} "$@"')
         self.quick()
+
+    def forget(self):
+        """Remove the directory, again if a stand-in that is being stopped writes its line in the log of programs meanwhile."""
+        until = time.monotonic() + 10
+        while self.base.exists():
+            shutil.rmtree(self.base, ignore_errors=time.monotonic() < until)
+            time.sleep(0.05)
 
     def program(self, name, body):
         path = self.bin / name
@@ -359,6 +364,10 @@ class FailureTests(WrapperCase):
 
     def test_a_child_that_settles_after_term_adds_no_second_line(self):
         self.slow("trap 'echo \"{}\"; exit 0' TERM; sleep 30 & wait", None)
+
+    def test_a_notice_that_comes_after_term_is_not_sent(self):
+        (self.base / 'notice').write_text(notice() + '\n')
+        self.slow(f"trap 'cat {self.base / 'notice'}; exit 0' TERM; sleep 30 & wait", None, handlers=('H2',))
 
     def test_a_child_that_prints_a_line_like_ours_is_still_stopped(self):
         """Such a line is output of the child like any other, whatever number stands in it."""

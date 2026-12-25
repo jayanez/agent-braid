@@ -27,6 +27,7 @@ from unittest import mock
 
 from agent_braid import cli, plugin_notices, view_cli, view_forward, view_serve
 from agent_braid.view_serve import INBOX_BODY_LIMIT, INGEST_TOKEN_NAME, OWNER_FILE_MARK, OWNER_TOKEN_PREFIX
+from agent_braid.view_store import LoomStore
 from tests.view_http_helpers import JSON, http_request, not_ignored, read_cookie
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -338,6 +339,32 @@ class NothingToSendTests(ForwardCase):
     def test_more_than_one_running_viewer_stops(self):
         self.credentials(40001, 40002)
         self.assert_silent("several-viewers")
+
+    def test_a_start_is_refused_where_a_lock_excludes_nobody(self):
+        with mock.patch.object(view_serve.fcntl, "flock"), self.assertRaisesRegex(view_serve.ServeError, "local disk"):
+            self.own_viewer()
+        self.assertEqual(self.owner_files(), [])
+
+    def test_a_signal_while_the_owner_file_is_written_leaves_no_viewer_without_a_port(self):
+        write, seen = os.write, []
+
+        def interrupted(descriptor, data):
+            if data.endswith(OWNER_FILE_MARK.encode()):
+                seen.append(descriptor)
+                raise KeyboardInterrupt
+            return write(descriptor, data)
+
+        with mock.patch.object(view_serve.os, "write", interrupted), self.assertRaises(KeyboardInterrupt):
+            self.own_viewer()
+        self.assertEqual(self.owner_files(), [])
+        with self.assertRaises(OSError):
+            os.fstat(seen[0])  # the lock went with it
+
+    def own_viewer(self):
+        """A viewer in this process that is not served; it is closed when the test ends."""
+        server = view_serve.ViewServer(LoomStore(), self.runtime)
+        self.addCleanup(server.server_close)
+        return server
 
     def test_a_name_that_is_not_an_owner_file_of_a_port_names_no_viewer(self):
         for name in ("0", "65536", "080", "-1", "192.0.2.1", "192.0.2.1:80", "1a", "", "٣٣٣٣", "99999999999"):
@@ -660,6 +687,14 @@ class SecondLookTests(ForwardCase):
             time.sleep(0.01)
         self.assertEqual(listeners[0].requests, [b""])  # a connection that ended without a byte
         return result
+
+    def test_a_system_that_cannot_say_at_the_second_look_gets_no_byte(self):
+        listener = Listener(self, b"HTTP/1.0 204 No Content\r\n\r\n")
+        self.credentials(listener.port)
+        with mock.patch.object(view_serve.OwnerFile, "locked", side_effect=[True, None]):
+            self.assertEqual(self.forward(turn_end()), "no-viewer")
+        listener.stop()
+        self.assertIn(listener.requests, ([], [b""]))
 
     def test_the_sender_leaves_without_a_byte(self):
         self.assertEqual(self.swap(lambda: self.forward(turn_end())), "no-viewer")

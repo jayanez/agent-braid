@@ -26,7 +26,9 @@ with exit code 3, and this plugin does not count as installed: it would run and 
 The model receives one experimental notice, sent together with the result of `git merge <branch>` or
 `git rebase <branch>`; the end-of-turn report is recorded and not sent.
 
-- The notice can only follow these two forms, with one local branch and no option. A merge through `gh` is not seen.
+- The notice can only follow these two forms, with one local branch and only the options of a closed list: `--no-ff`, `-m` with one
+  quoted text and others that change neither what is merged nor into what. The list is in Piece 3 of SPEC-094. With a
+  variable such as `GIT_DIR` in the environment of the session, no notice is sent. A merge through `gh` is not seen.
   Writes through `Bash` are not seen.
 - Hooks fail open, and you or managed settings can disable them. So silence is never evidence that there is no conflict.
 - The status command prints this sentence: "Pairs that changed the same files and merged cleanly were seen in {n} check(s).

@@ -164,7 +164,7 @@ class InstallTests(InstallerCase):
         text = script.read_text()
         self.assertEqual(text.count("echo '[]'; exit ;;\nesac"), 1)
         launch, companion = shlex.quote(str(self.launch)), shlex.quote(str(self.companion))
-        script.write_text(text.replace("echo '[]'; exit ;;\nesac", f"cat '{self.base}/plugins.json'; exit ;;\nesac") + f"""
+        script.write_text(text.replace("echo '[]'; exit ;;\nesac", f"[ -e {companion} ] && cat '{self.base}/plugins.json' || echo '[]'; exit ;;\nesac") + f"""
 case "$*" in
   'plugin install agent-braid '*)
     [ -e {launch} ] || {{
@@ -288,6 +288,23 @@ esac
             for name in ('codex', 'opencode'):
                 self.assertEqual(int((self.base / f'{name}.umask').read_text(), 8), 0o002)
             shutil.rmtree(self.cache)
+
+    def test_a_run_without_the_option_does_not_silence_a_companion_that_is_there(self):
+        for shell in self.SHELLS:
+            with self.subTest(shell):
+                self.claude(marketplaces='[{"name": "agent-braid"}]')
+                self.assertEqual(self.run_installer('--host', 'claude', '--with-notices', umask=0o002, shell=shell).returncode, 0)
+                shutil.rmtree(self.cache / 'agent-braid')  # the host replaces the main plugin at an update
+                self.calls()
+                result = self.run_installer('--host', 'claude', umask=0o002, shell=shell)
+                self.assertEqual((result.returncode, result.stderr, self.modes()), (0, '', [0o755] * 3))
+                self.assertFalse([call for call in self.calls() if 'notify' in call])
+                self.assertTrue(self.heard())
+                self.launch.chmod(0o775)
+                self.assert_silent(self.run_installer('--host', 'claude', umask=0o002, shell=shell),
+                                   'the group or others can write to the main plugin', 'chmod -R go-w')
+                self.assertEqual(self.run_installer('--host', 'claude', '--dry-run', shell=shell).returncode, 0)
+                shutil.rmtree(self.cache)
 
     def assert_silent(self, result, *reasons):
         self.assertEqual(result.returncode, 3, result.stderr)
