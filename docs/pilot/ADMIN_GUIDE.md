@@ -6,10 +6,10 @@ personal open-source project: no support contract, no service level, no independ
 
 Four marks say how far each statement was checked:
 
-- **Observed:** run on a local build of a **pre-release commit**, on macOS arm64 only ([what was run](README.md#what-was-run)). Every observed value is
-  pending a run on the published build and can change.
-- **Tried on a runner:** run with the published `0.1.0-alpha.9` on a disposable Linux machine, without a login and without a session. Only for the
-  [managed settings](#managed-settings).
+- **Observed:** run on a local build of a **pre-release commit**, on macOS arm64 only ([what was run](README.md#what-was-run)). Every
+  observed value is pending a run on the published build and can change.
+- **Tried on a runner:** run with the published `0.1.0-alpha.9` on a disposable Linux machine, without a login and without a session.
+  Only for the [managed settings](#managed-settings).
 - **Documented:** read in the Claude Code documentation on 2026-12-24 and 2026-12-25, not tried.
 - **Pending the published build:** cannot be run until the tag exists.
 
@@ -18,34 +18,39 @@ Four marks say how far each statement was checked:
 - Claude Code starts one process for each session: `launch plugin serve`, which runs the Python that is inside the plugin. It
   runs as the user and talks to Claude Code through standard input and output.
 - Observed on an idle server: one process, no child process, no network socket, about 73 MiB of memory.
-- During an analysis it starts `git` for reading. It ignores the user's Git configuration, hooks and `core.fsmonitor`. It does not
-  fetch missing objects, and it refuses uncommitted work when the repository itself configures a `clean` or `process` filter.
+- During an analysis it starts `git`. It ignores the user's Git configuration, except for the place of the ignore file, and hooks and
+  `core.fsmonitor`. It does not fetch missing objects, and it refuses uncommitted work when the repository itself configures a
+  `clean` or `process` filter. To compare commits, it merges them in a temporary repository outside yours ([what is stored](#what-is-stored)).
 - There is no daemon, no login item and no hook in the main plugin.
-- **Conditional, only if the pilot build has it:** an experimental companion with notices, a **separate** plugin with its own hooks, which the installer adds
-  only with `--with-notices`. At the commit that was run it was not built ([details](EXAMPLES.md#notices),
+- **Conditional, only if the pilot build has it:** an experimental companion with notices, a **separate** plugin with its own hooks,
+  which the installer adds only with `--with-notices`. At the commit that was run it was not built ([details](EXAMPLES.md#notices),
   [what to keep or delete in the kit](README.md#the-companion-in-the-build)).
-- The package also contains laboratory commands that are off. Execution of work is off after registration and needs a grant that
-  an operator writes. The pilot does not use them.
+- The package also contains laboratory commands. Nothing starts them unless somebody runs them. Execution of work is off after
+  registration and needs a grant that an operator writes. The pilot uses none of this.
 
 ## Files
 
 | Where | What |
 |---|---|
-| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the local build: 454 MiB for the marketplace copy, 411 MiB for the plugin |
+| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the local build: 454 MiB for the marketplace copy, 411 MiB for the plugin. The published build will be smaller, because it leaves out parts of the Python runtimes |
 | the [data directories](#what-is-stored) | the registry and the reports |
+| `mcp-logs-plugin-agent-braid-agent-braid/` of each project, in `~/Library/Caches/claude-cli-nodejs/` or `~/.cache/claude-cli-nodejs/` | the logs that Claude Code writes about this plugin. Only read, by the packaged skill `telemetry-audit`, which gives counts to the model ([details](../tooling/DATA_AND_LICENSE_NOTE.md#1-what-runs)) |
 
-The plugin does not write in the repositories. Observed: `git status` was the same before and after an analysis.
+An analysis changes no file of the repository. Observed: `git status` was the same before and after. Git can update the date of an
+object file in `.git`.
 
 ## Network
 
-- **When it runs: none.** Observed: registration, diagnosis and analysis worked with all network access denied by the macOS sandbox,
-  and the server answered analyses in the same condition.
-- **At installation and updates (pending the published build):** `raw.githubusercontent.com` for `install.sh`, and `github.com` for the clone that
-  Claude Code makes. Nothing else is fetched by the installer. The Python runtimes are inside the package.
-- **The installer is not in the release tag.** The tag holds only the built package (checked on the tag of `0.1.0-alpha.9`), so `install.sh` cannot be fetched at `<tag>`. The guide fetches it at
-  `<commit>`, the full source commit of the release (`sourceCommit` in the `provenance.json` of the tag), and not from the `develop` branch, which moves.
-- **Claude Code itself** sends the answers of the tools to the model provider that it is configured with. Those answers can hold the names
-  of files and work items and full local paths, which can include the user name of the machine.
+- **For registration, diagnosis and analysis: none.** Observed: they worked with all network access denied by the macOS sandbox, and
+  the server answered analyses in the same condition. The optional activity viewer listens on the loopback address only. The
+  laboratory command `agent-braid lightning run` starts sessions of Claude Code; it needs its own opt-in, and the pilot does not use it.
+- **At installation and updates (pending the published build):** `raw.githubusercontent.com` for `install.sh`, and `github.com` for
+  the clone that Claude Code makes. Nothing else is fetched by the installer. The Python runtimes are inside the package.
+- **The installer is not in the release tag.** The tag holds only the built package (checked on the tag of `0.1.0-alpha.9`), so
+  `install.sh` cannot be fetched at `<tag>`. The guide fetches it at `<commit>`, the full source commit of the release
+  (`sourceCommit` in the `provenance.json` of the tag), and not from the `develop` branch, which moves.
+- **Claude Code itself** sends the answers of the tools to the model provider that it is configured with. Those answers can hold the
+  names of files and work items and full local paths, which can include the user name of the machine.
 
 ## What is stored
 
@@ -54,21 +59,32 @@ Observed on macOS; the Linux paths were read in the code.
 | Data | macOS | Linux |
 |---|---|---|
 | Registry: paths of the registered repositories and worktrees, options, one backup copy | `~/Library/Application Support/AgentBraid/` | `$XDG_DATA_HOME/agent-braid/`, or `~/.local/share/agent-braid/` |
-| Reports: names of work items, paths of changed files inside the repository | `results/` in that directory | the same |
+| Reports: names of work items, paths of changed files inside the repository, commit IDs and digests | `results/` in that directory | the same |
 | Usage counts, only if the user turns them on | `~/.local/share/agent-braid/telemetry/` | the same |
+| Access tokens of the activity viewer, only if the user starts it | `~/.local/share/agent-braid-view/` | the same, or `$XDG_RUNTIME_DIR/agent-braid-view/` |
 
-- **Contents of files are not stored.** Observed: after the example analyses, no text from the changed files and no commit message was in
-  the stored files. File and branch names can still be sensitive.
-- **Protection.** Observed: files are readable only by the user (mode `600`), in directories with mode `700`. Agent Braid does not encrypt them.
+`XDG_DATA_HOME` counts only if it is an absolute path. `AGENT_BRAID_HOME` moves the registry and the reports; a relative path in it is
+refused.
+
+- **Contents of files are not in the stored reports.** Observed: after the example analyses, no text from the changed files and no
+  commit message was in the stored files. File and branch names can still be sensitive.
+- **During an analysis of commits,** merged file content is in the system temporary directory. It is deleted at the end, but an
+  analysis that is killed leaves it there.
+- **Protection.** Observed: files are readable only by the user (mode `600`), in directories with mode `700`. Agent Braid does not
+  encrypt them.
 - **Retention.** Reports are pruned after 30 days, or above 64 MiB or 1,500 copies. This happens only when a new report is
   written, so an unused repository keeps its reports. Usage counts keep 30 dates.
-- **Deletion.** `plugin delete-data` lists the data of the table, asks once and deletes it. Add `--dry-run` to see only the list. Run it before the plugin is
-  removed: removing the plugin does not delete this data. A file that Agent Braid did not write blocks the whole deletion, and the command says which one.
+- **Deletion.** `plugin delete-data` lists the data of the table, asks once and deletes it. Add `--dry-run` to see only the list.
+  Run it before the plugin is removed: removing the plugin does not delete this data. A file that Agent Braid did not write blocks
+  the whole deletion, and the command says which one.
 - **Not covered by the deletion:**
   - transcripts and logs of Claude Code, and files that the user exported;
-  - the stores of the laboratory features, unless you add `--include system-one`, `--include otel-spans` or `--include lightning`. These features are off,
-    so a pilot user who turns nothing on has no such store;
-  - execution grants, forecasting state, receipts of the capture laboratory and another Agent Braid home: listed as kept when they are found;
+  - `agent-braid-*` directories that a killed analysis left in the system temporary directory, maybe with repository content. The
+    command does not list them; delete them by hand;
+  - the stores of the laboratory features, unless you add `--include system-one`, `--include otel-spans` or `--include lightning`.
+    These features are off, so a pilot user who turns nothing on has no such store;
+  - execution grants, forecasting state, receipts of the capture laboratory and another Agent Braid home: listed as kept when they
+    are found;
   - receipts of an old Python installation;
   - the settings of the companion with notices, if there is one, so that a companion that was turned off stays off.
 
@@ -84,9 +100,11 @@ AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch   # pat
 ## Managed settings
 
 **Tried on a runner:** the files and results of this section, on 2026-12-25 with Claude Code 2.1.358 on Ubuntu 24.04 x86_64
-([run](https://github.com/jayanez/agent-braid/actions/runs/51730657032), [script](../../scripts/try_managed_settings.py)). The script takes the examples from this page and
-fails when a result differs. It used the published `0.1.0-alpha.9` for `<tag>` and for the version in the paths. It had no login and started no session, so some
-things [were not seen](#not-seen-without-a-session). The statements outside the table that it also checks have the word "checked". What has the word "documented" was only read. Test your own file on one machine first. Files:
+([run](https://github.com/jayanez/agent-braid/actions/runs/51731331296), [script](../../scripts/try_managed_settings.py)). The script
+takes the examples from this page and fails when a result differs. It used the published `0.1.0-alpha.9` for `<tag>` and for the
+version in the paths. It had no login and started no session, so some things [were not seen](#not-seen-without-a-session). The
+statements outside the table that it also checks have the word "checked". What has the word "documented" was only read. Test your own
+file on one machine first. Files:
 `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS (not tried) and `/etc/claude-code/managed-settings.json` on Linux.
 
 **Allow only this marketplace, at one version.** The address and the tag must match exactly, so a different tag is refused. Add your
@@ -101,12 +119,12 @@ other marketplaces to the list, because the list blocks everything that it does 
 }
 ```
 
-When you change the tag in this list, the plugin that a user installed from the old tag stops loading. The user then removes the old marketplace
-and installs from the new tag (these last steps were not tried under managed settings).
+When you change the tag in this list, the plugin that a user installed from the old tag stops loading. The user then removes the old
+marketplace and installs from the new tag (these last steps were not tried under managed settings).
 
-**Install it for the users** (optional). Each user still registers their own repositories. A user cannot turn the plugin off, which does not fit a voluntary
-pilot. Claude Code installs it when a session starts (documented). Until then `claude plugin install agent-braid@agent-braid` fails, because the marketplace is
-declared and not yet added. (Checked.)
+**Install it for the users** (optional). Each user still registers their own repositories. A user cannot turn the plugin off, which does
+not fit a voluntary pilot. Claude Code installs it when a session starts (documented). Until then
+`claude plugin install agent-braid@agent-braid` fails, because the marketplace is declared and not yet added. (Checked.)
 
 <!-- managed: install -->
 ```json
@@ -128,8 +146,9 @@ declared and not yet added. (Checked.)
 {"enabledPlugins": {"agent-braid@agent-braid": false}}
 ```
 
-**Allow its server,** only if you have a list of allowed MCP servers. The command must match exactly and has the version in it, so change it with each version.
-An entry with `serverName` cannot name the server of a plugin: that name has colons, which are not accepted (documented).
+**Allow its server,** only if you have a list of allowed MCP servers. The command must match exactly and has the version in it, so
+change it with each version. An entry with `serverName` cannot name the server of a plugin: that name has colons, which are not
+accepted (documented).
 
 <!-- managed: server -->
 ```json
@@ -145,9 +164,10 @@ An entry with `serverName` cannot name the server of a plugin: that name has col
 
 ### What each file does
 
-The first columns are for a user who does not have the plugin. "Its server" is "yes" when `claude mcp list` shows it as connected. "Before" is for a user who installed it from `<tag>` before the file was there. "Turns it off" is "yes" when
-`claude plugin disable` succeeds and the list of plugins then shows the plugin as off, also in the rows where it did not load. In the row "block" it was off already. The first four
-rows after "no file" are the examples above; the others are settings that you may already use.
+The first columns are for a user who does not have the plugin. "Its server" is "yes" when `claude mcp list` shows it as connected.
+"Before" is for a user who installed it from `<tag>` before the file was there. "Turns it off" is "yes" when `claude plugin disable`
+succeeds and the list of plugins then shows the plugin as off, also in the rows where it did not load. In the row "block" it was off
+already. The first four rows after "no file" are the examples above; the others are settings that you may already use.
 
 <!-- managed results -->
 | Managed file | Add `<tag>` | Add another tag | Add another marketplace | Install | Its server | Before: loads | Before: its server | Before: user turns it off |
@@ -164,7 +184,8 @@ rows after "no file" are the examples above; the others are settings that you ma
 | `managed-mcp.json` with `{"mcpServers": {}}` | yes | yes | yes | yes | no | yes | no | yes |
 | `{"allowedMcpServers": [{"serverName": "your-server"}]}` | yes | yes | yes | yes | no | yes | no | yes |
 
-With the last two files the plugin installs and loads without a message, but its server is missing, so Agent Braid gives no answers. The commands give no reason.
+With the last two files the plugin installs and loads without a message, but its server is missing, so Agent Braid gives no answers.
+The commands give no reason.
 
 The messages, with the setting behind each one:
 
@@ -180,10 +201,10 @@ The messages, with the setting behind each one:
 More about these settings:
 
 - **`blockedMarketplaces`** is applied first, whatever the allow list says (documented).
-- **`allowManagedHooksOnly`** has no effect on the main plugin: Claude Code lists 0 hooks in it. (Checked.) The companion with notices, if the build has it, would not run its hooks,
-  unless your managed settings enable that plugin (documented).
-- **Fixed version.** With `--ref <tag>` or the `ref` above, updates do not move to another tag (documented). A tag can be moved by whoever controls the
-  repository; from Claude Code 2.1.324 (documented), `ref` can be a full commit instead: adding it with an allow list
+- **`allowManagedHooksOnly`** has no effect on the main plugin: Claude Code lists 0 hooks in it. (Checked.) The companion with
+  notices, if the build has it, would not run its hooks, unless your managed settings enable that plugin (documented).
+- **Fixed version.** With `--ref <tag>` or the `ref` above, updates do not move to another tag (documented). A tag can be moved by
+  whoever controls the repository; from Claude Code 2.1.324 (documented), `ref` can be a full commit instead: adding it with an allow list
   that names the same commit worked. (Checked.) This fixes the plugin, not the installer: that one is fixed by the
   `<commit>` in its address ([network](#network)).
 - **See what applies:** `claude doctor` names a managed file that has a wrong value. `/status` and `/plugin` inside Claude Code show the rest (documented).
@@ -208,8 +229,10 @@ More about these settings:
 
 This compares the files with the inventory in the same package. It finds a damaged or changed file. It does **not** prove who made it.
 
-**That the package comes from the public source.** Build it yourself and compare. Observed: local builds of commit `a5ef9547`, from two clones with
-separate caches, were identical (`treeSha256` `624073bc…a3c5`). The build downloads pinned files with fixed hashes, so it needs the network. Use Python 3.12.
+**That the package comes from the public source.** Build it yourself and compare. Observed: local builds of commit `a5ef9547`, from two
+clones with separate caches, were identical (`treeSha256` `624073bc…a3c5`). The build downloads pinned files with fixed hashes, so it
+needs the network. Use Python 3.12. If the release was built with the companion, add the same `--include-notices` option
+([which one](README.md#the-companion-in-the-build)).
 
 ```sh
 git clone https://github.com/jayanez/agent-braid.git agent-braid-source
@@ -235,28 +258,32 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10   # path: pendi
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed: 96 synthetic cases on that build, and 105 from the source at `8fdfa405`, with 0 wrong "independent" answers in both. It covers those cases only. On Linux the directory is
-`linux-x86_64`; that was not run for this kit.
+Observed: 96 synthetic cases on that build, and 105 from the source at `8fdfa405`, with 0 wrong "independent" answers in both. It covers
+those cases only. On Linux the directory is `linux-x86_64`; that was not run for this kit.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
-`provenance.json` and `package-inventory.json` list the source commit, the dependencies and the files.
+`provenance.json` and `package-inventory.json` list the source commit, the dependencies and the files, and
+`LICENSES/runtime/libraries.json` the libraries inside the Python runtimes.
 
 ## Licence
 
 These are facts, not legal advice. The software is under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). The
-documentation is under `CC-BY-SA-4.0`. The package has the licence texts and its own source, in `sources/`. The
-[data and licence note](../tooling/DATA_AND_LICENSE_NOTE.md#6-licence-in-plain-words) points to the sections of the licence. That note also
-lists what is stored, what leaves the machine and the third-party components. Ask your legal team what applies to you.
+documentation is under `CC-BY-SA-4.0`. The package has the texts of these two licences and its own source, in `sources/`. For
+third-party code it has most of the texts, but **not** those of the Rust libraries inside three Python packages
+([gaps](../tooling/DATA_AND_LICENSE_NOTE.md#7-third-party-components)). The
+[data and licence note](../tooling/DATA_AND_LICENSE_NOTE.md#6-licence-in-plain-words) points to the sections of the licence. That note
+also lists what is stored, what leaves the machine and the third-party components. Ask your legal team what applies to you.
 
 ## Known limits
 
 - `independent-candidate` compares paths, not meaning. It is not permission to merge or to run work in parallel.
 - `conflicting` means the same path, not a sure merge conflict. Expect some of these answers to merge cleanly.
-- If the base branch has moved and changed a file that a branch also changes, the answer is `unknown`. If the user gives an older commit as the base, the
-  tool does not see what the base branch changed after that commit, and it can say `independent-candidate` ([example](EXAMPLES.md#when-main-has-moved)).
+- If the base branch has moved and changed a file that a branch also changes, the answer is `unknown`. If the user gives an older
+  commit as the base, the tool does not see what the base branch changed after that commit, and it can say `independent-candidate`
+  ([example](EXAMPLES.md#when-main-has-moved)).
 - A plan (`units`) never answers "independent". A plan whose tasks share no file is refused, with the reason.
-- Two security findings, pr-1049 and pr-1363, are open in laboratory code that is in the package. The plugin's server does not use that
-  code.
-- Not observed for this kit: a real installation from the tag, a session of Claude Code, the pilot build on Linux, WSL, managed settings inside a session
-  ([what was tried](#managed-settings)), and how long the first answer takes.
+- Two security findings, pr-1049 and pr-1363, are open in laboratory code that is in the package. The plugin's server does not use
+  that code.
+- Not observed for this kit: a real installation from the tag, a session of Claude Code, the pilot build on Linux, WSL, managed
+  settings inside a session ([what was tried](#managed-settings)), and how long the first answer takes.
 - Report a vulnerability in private: [security policy](../../SECURITY.md).

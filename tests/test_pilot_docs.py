@@ -368,6 +368,17 @@ class PilotText(unittest.TestCase):
         cases = json.loads(read(ROOT / "examples/analysis/false-safe-corpus.json"))["cases"]
         self.assertIn(f"and {len(cases)} from the source", guide)
 
+    def test_the_data_note_and_the_administrator_guide_agree(self):
+        note, guide = (flat(read(path)) for path in (ROOT / "docs/tooling/DATA_AND_LICENSE_NOTE.md", PILOT / "ADMIN_GUIDE.md"))
+        sizes = [set(re.findall(r"\b(?!64 )\d+ MiB(?= for)", text)) for text in (note, guide)]
+        self.assertEqual(len(sizes[0]), 2)
+        self.assertEqual(*sizes)
+        # The analysis merges commits in a directory with this name, and a killed one leaves it.
+        self.assertIn('prefix="agent-braid-merge-"', read(ROOT / "agent_braid/git_textual_merge.py"))
+        for text in (note, guide):
+            self.assertIn(flat("`agent-braid-*` directories that a killed analysis left in the system temporary directory"), text)
+            self.assertIn("mcp-logs-plugin-agent-braid-agent-braid", text)
+
     def test_links_resolve(self):
         for path in KIT:
             for target in LINK.findall(read(path)):

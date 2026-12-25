@@ -43,13 +43,22 @@ spacing of a GitHub page, or at 12 pt, it takes two.
 
 ## The companion in the build
 
-The companion has two parts: the notices, and the events for the inbox. The build can have both, only the inbox events, or no companion. In the first two
-cases, check every text on the build and then remove the word "conditional".
+The companion has two parts: the notices, and the events for the inbox. `scripts/build_native_plugin.py` can make three builds. None of them is
+published for `0.1.0-alpha.10`, and which one the pilot gets is not decided:
+
+| Build | Option |
+|---|---|
+| Notices and inbox | `--include-notices` |
+| Only the inbox events | `--include-notices inbox`. The description and the README of that companion say that it sends no notice |
+| No companion | none; this is the default |
+
+In the first two cases, check every text on the build and then remove the word "conditional". The installer option is `--with-notices` for both, and
+`plugin notices --status` does not say which of the two is installed.
 
 | Text | Notices and inbox | Only the inbox events | No companion |
 |---|---|---|---|
 | "Notices" in the [guide](GUIDE.md#notices) and in the [full answers](EXAMPLES.md#notices) | keep | delete | delete |
-| [Administrator guide](ADMIN_GUIDE.md): the conditional item in "Processes", the last item of "Not covered by the deletion", and the sentence on the companion at `allowManagedHooksOnly` | keep | keep, but write "inbox events" for "notices", except in `--with-notices` | delete |
+| [Administrator guide](ADMIN_GUIDE.md): the conditional item in "Processes", the last item of "Not covered by the deletion", the sentence on the companion at `allowManagedHooksOnly`, and the one on `--include-notices` in "Verify a build" | keep | keep, but write "inbox events" for "notices", except in the two options | delete |
 | [Invitation](INVITATION_DRAFT.md): the item in brackets on the companion | keep | delete, or describe the inbox | delete |
 | [Data and licence note](../tooling/DATA_AND_LICENSE_NOTE.md), section 9 | keep | delete the two "Notice" rows, the item on temporary directories, the sentence on silence and the `--mode audit` text. Correct the title | delete the section |
 | [Release notes](../tooling/RELEASE_NOTES_ALPHA10.md), last section | keep | delete the "Notices" item. Correct the title | delete the section, with its link to section 9 |
