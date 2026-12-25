@@ -452,7 +452,7 @@ Two values of `status` mean that every call of the session stops. `doctor` expla
 
 | `status` | Meaning | What to do |
 |---|---|---|
-| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version. No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
+| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version, or the data directory is not an absolute path (`registryHome` is then `null`). No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
 | `reconnect-required` | The session is older than the registry: either the registry could not be used when the session connected and is repaired now (`status` of plugin-status), or the workspace or a consent changed after that (code of a refused call). | Reconnect the Agent Braid MCP server in that session (in Claude Code, `/mcp`) or start a new one. |
 
 As the code of a refused call, `reconnect-required` stops only the calls to that workspace, as in the section above; the

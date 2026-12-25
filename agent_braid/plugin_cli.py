@@ -312,11 +312,11 @@ def run(args):
         return hook_check(args.handler, args.home)
     code = 0
     try:
-        home = registry.home_path(args.home)
-        if args.plugin_command == 'serve':
+        if args.plugin_command == 'serve':  # it starts also without a usable data directory, and says why
             from .plugin_mcp import serve
-            asyncio.run(serve(home, args.plugin_root))
+            asyncio.run(serve(args.home, args.plugin_root))
             return 0
+        home = registry.home_path(args.home)
         if args.plugin_command == 'legacy':
             from . import plugin_legacy
             if args.receipt is None:

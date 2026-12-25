@@ -23,7 +23,7 @@ import time
 from urllib.parse import urlsplit
 
 from . import __version__
-from .plugin_registry import (MigrationRequired, RegistryError, RegistryStale, _private, configuration_digest,
+from .plugin_registry import (MigrationRequired, NoDataDirectory, RegistryError, RegistryStale, _private, configuration_digest,
                               home_path, inspect_registry, not_grown)
 from . import tooling_mcp as core
 
@@ -342,7 +342,7 @@ def _plugin_version(plugin_root):
 class PluginRouter:
     def __init__(self, home=None, plugin_root=None, *, tolerant=False):
         """`tolerant` (the server) starts with bootstrap status only when the registry cannot be used; else that raises."""
-        self.home = home_path(home)
+        self.home = home  # as it was given, or None, while the data directory is unknown: every look at it is then refused
         self.plugin_root = Path(plugin_root).resolve() if plugin_root else None
         self.plugin_version = _plugin_version(self.plugin_root)  # snapshot: the version of the running connection
         # A v0.1 registry (baseline None) serves bootstrap status only until setup migrates it.
@@ -350,6 +350,7 @@ class PluginRouter:
         # individually, so one deleted worktree can never stop the other workspaces from serving.
         self.start_problem = None  # why the registry could not be used at start (tolerant only)
         try:
+            self.home = home_path(home)
             found = self._inspect()
         except (RegistryError, OSError) as exc:
             if not tolerant:
@@ -410,8 +411,12 @@ class PluginRouter:
             return None
 
     def _problem(self, exc):
-        """Why the registry cannot be used and how to repair it, from the refusal code only (never from error text)."""
+        """Why the registry cannot be used and how to repair it, from the refusal's class and code (never from error text)."""
         code = _reason_code(exc)
+        if isinstance(exc, NoDataDirectory):
+            return {'code': code, 'reason': 'The data directory is unsafe: it is not an absolute path',
+                    'repair': 'Where the host is started, set AGENT_BRAID_HOME to an absolute path or unset it, and check that '
+                              'HOME is an absolute path. Then start the host again'}
         directory, path = shlex.quote(str(self.home)), shlex.quote(str(self.home / 'registry.json'))
         aside = f'move {path} aside and run plugin setup again (results are kept)'
         if code == 'registry-shape':
@@ -508,7 +513,7 @@ class PluginRouter:
                               'promotion': promotion,
                               'executionAuthorization': False},
                 'gitAvailable': shutil.which('git') is not None,
-                'registryHome': str(self.home),
+                'registryHome': str(self.home) if self.home else None,
                 'bundledCli': str(self.plugin_root / 'launch') if self.plugin_root else None,
                 'runtimeIncluded': bool(self.plugin_root and Path(sys.executable).resolve().is_relative_to(self.plugin_root)),
                 'workspaces': copy.deepcopy(self.snapshot['workspaces']),

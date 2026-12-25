@@ -59,6 +59,14 @@ class RegistryNewer(RegistryError):
     """A well-formed registry with a schema, member or mode this version does not know: a newer one may own it."""
 
 
+class NoDataDirectory(RegistryError):
+    """The configuration names no absolute data directory, so there is no place to look for a registry."""
+    code = 'registry-unsafe-path'
+
+    def __init__(self):
+        super().__init__('The data directory is not an absolute path; correct --home, AGENT_BRAID_HOME or HOME')
+
+
 class GitMissing(RegistryError):
     """No working git; this says nothing about the selected directory."""
 
@@ -79,13 +87,15 @@ def default_home() -> Path:
 
 
 def home_path(value: Path | None = None) -> Path:
-    if value is not None:
-        return Path(value).expanduser().absolute()
-    configured = os.environ.get('AGENT_BRAID_HOME')
-    home = Path(configured).expanduser() if configured else default_home()
+    try:
+        if value is not None:
+            return Path(value).expanduser().absolute()
+        configured = os.environ.get('AGENT_BRAID_HOME')
+        home = Path(configured).expanduser() if configured else default_home()
+    except RuntimeError:  # `~name` of a user that does not exist
+        raise NoDataDirectory from None
     if not home.is_absolute():  # it would be below the working directory, which a server or a hook gets from its session
-        raise RegistryError('The data directory is not an absolute path; correct AGENT_BRAID_HOME, or HOME',
-                            code='registry-unsafe-path')
+        raise NoDataDirectory
     return home
 
 

@@ -7,11 +7,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from agent_braid import plugin_cli, plugin_registry as registry
+from agent_braid import plugin_cli, plugin_registry as registry, telemetry_audit
 from agent_braid.cli import main
 from agent_braid.plugin_mcp import PluginRouter
 from tests import test_plugin_registry_recovery as recovery
@@ -75,9 +76,11 @@ class DataDirectoryTests(Base):
             with mock.patch.dict(os.environ, {'XDG_DATA_HOME': str(self.base / 'xdg')}):
                 self.assertEqual(registry.home_path(), self.base / 'xdg/agent-braid')
 
+    UNUSABLE = ({'AGENT_BRAID_HOME': '.'}, {'AGENT_BRAID_HOME': 'state'}, {'HOME': '.'},
+                {'AGENT_BRAID_HOME': '~/state', 'HOME': 'user'}, {'AGENT_BRAID_HOME': '~no-such-user-of-this-system/x'})
+
     def test_a_relative_agent_braid_home_is_refused(self):
-        for variables in ({'AGENT_BRAID_HOME': '.'}, {'AGENT_BRAID_HOME': 'state'}, {'HOME': '.'},
-                          {'AGENT_BRAID_HOME': '~/state', 'HOME': 'user'}):
+        for variables in self.UNUSABLE:
             with self.subTest(variables), mock.patch.dict(os.environ, variables):
                 with self.assertRaises(registry.RegistryError) as raised:
                     registry.home_path()
@@ -87,6 +90,37 @@ class DataDirectoryTests(Base):
                 self.assertIn('absolute', err)
         with mock.patch.dict(os.environ, {'AGENT_BRAID_HOME': '~/state'}):
             self.assertEqual(registry.home_path(), self.user / 'state')
+
+    def test_the_server_starts_and_names_a_data_directory_that_is_not_absolute(self):
+        """Like for every other registry that cannot be used: a host shows a server that ends as failed, without the cause."""
+        served = []
+
+        async def serve(home=None, plugin_root=None):
+            served.append(PluginRouter(home, plugin_root, tolerant=True))
+
+        for variables in self.UNUSABLE:
+            with self.subTest(variables), mock.patch.dict(os.environ, variables), \
+                    mock.patch('agent_braid.plugin_mcp.serve', serve):
+                self.assertEqual(self.run_cli('serve'), (0, None, ''))
+                router = served.pop()
+                status = router.status()
+                self.assertEqual((status['status'], status['registryHome'], status['workspaces']),
+                                 ('registry-unusable', None, []))
+                self.assertEqual(status['registryProblem'], router.start_problem)
+                self.assertEqual(router.start_problem['code'], 'registry-unsafe-path')
+                self.assertIn('AGENT_BRAID_HOME', router.start_problem['repair'])
+                self.assertEqual(telemetry_audit.classify_startup(router.start_problem['reason']), 'registry-unsafe-path')
+                self.assertEqual(router.invoke('analyze-work', {'workspaceId': 'x'}, threading.Event())['status'], 'refused')
+                with self.assertRaises(registry.RegistryError):
+                    PluginRouter()
+
+    def test_a_named_data_directory_is_deleted_whatever_the_environment_says(self):
+        self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes')[0], 0)
+        for variables in self.UNUSABLE:
+            with self.subTest(variables), mock.patch.dict(os.environ, variables):
+                code, output, err = self.run_cli('delete-data', '--home', self.home, '--dry-run')
+                self.assertEqual(code, 0, err)
+                self.assertEqual(output['registryHome'], str(self.home))
 
     def test_a_registry_in_the_working_directory_is_not_served(self):
         """A repository that brings its own registry, opened on Linux with a broken XDG_DATA_HOME."""
