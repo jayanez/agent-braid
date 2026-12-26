@@ -68,7 +68,9 @@ tree whose repository configuration defines a clean or process filter is refused
 with that reason; commits of the same repository can still be analyzed. A working
 tree is read without entering its submodules, so nothing a submodule configures
 runs: a submodule checked out at another commit counts as a change of its path,
-and uncommitted changes inside a submodule are not observed. A repository that
+and uncommitted changes inside a submodule are not observed. To compare that
+commit Git reads the `HEAD` of the Git directory that the `.git` of the submodule
+names, wherever it is; the answer says only that the path changed. A repository that
 Git accepts only through a user-level `safe.directory` entry is refused.
 
 A registered directory is analysed only when its Git data is its own. A `.git`
@@ -83,7 +85,8 @@ writes for a submodule). In each of them the Git directory must borrow nothing:
 no `objects/info/alternates` file, and no symbolic link at or below its refs,
 objects and index, and no `extensions.refStorage` with a location in its
 configuration. Anything else is refused with its reason. An analysis and a hook
-check start no Git before this check. Registration and each analysis then ask Git
+check start no Git before this check. Registration, each
+analysis and each hook check then ask Git
 which working tree and which Git directory it uses there, and refuse if they are
 not the same ones, for example because `core.worktree` names another directory.
 `plugin setup` and `plugin register` ask Git for the top level of the directory

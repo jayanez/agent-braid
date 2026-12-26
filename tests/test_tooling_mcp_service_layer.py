@@ -20,6 +20,7 @@ import unittest
 from unittest import mock
 
 from agent_braid import git_adapter, plugin_mcp, tooling_mcp
+from agent_braid.git_analysis_env import analysis_environment
 from agent_braid.git_process import GitExecutionTimeout
 from agent_braid.tooling_mcp import (
     INLINE_RESULT_BYTES, MAX_FRAME_BYTES, REFUSED_FRAME_METHOD, ToolingConfig, ToolingService,
@@ -455,7 +456,7 @@ class GitToolTests(ServiceTestCase):
         self.git("worktree", "add", "-q", "--detach", str(linked), "a")
         config = self.source / ".git" / "config"
         before = config.read_text()
-        for text, reason in ((f"[core] worktree = {private}", "Git does not read it, or reads another"),
+        for text, reason in ((f"[core] worktree = {private}", "Git reads another working tree"),
                              (f"[extensions] refStorage = files://{private}/.git", "reads the refs of another place")):
             config.write_text(f"{before}{text}\n")
             with self.subTest(text), mock.patch.object(git_adapter, "analyze_git_with_provenance") as analyzed:
@@ -465,6 +466,13 @@ class GitToolTests(ServiceTestCase):
                 self.assertIn(reason, envelope["summary"])
                 self.assertNotIn(str(self.base), envelope["summary"])
         config.write_text(before)
+        # Git is asked under the environment and the budget of the analysis.
+        with mock.patch.object(git_adapter, "_git", wraps=git_adapter._git) as asked:
+            self.assertEqual(self.call("git", self.request())["status"], "ok")
+        first = asked.call_args_list[0]
+        self.assertEqual(first.args, (self.source, "rev-parse", "--show-toplevel", "--git-common-dir"))
+        self.assertEqual(first.kwargs["env"], analysis_environment())
+        self.assertIsNotNone(first.kwargs["budget"].cancel_event)
         # An empty `.git` directory below another repository: Git goes on to that one.
         inside, results = private / "inside", self.base / "inside-results"
         (inside / ".git").mkdir(parents=True), results.mkdir()

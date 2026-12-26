@@ -450,8 +450,23 @@ class GitPlaceTests(Base):
         (self.repo / '.git' / 'worktrees' / 'linked' / 'config.worktree').write_text(f'[core]\n\tworktree = {private}\n')
         code, output, err = self.setup('--source-root', self.repo, '--worktree-root', linked)
         self.assertEqual((code, output), (2, None))
-        self.assertIn('Git does not read it, or reads another', err)
+        self.assertIn('Git reads another working tree', err)
         self.assertFalse(self.home.exists())
+
+    def test_setup_register_and_apply_ask_git_to_confirm_the_source(self):
+        preview = registry.plan_setup(self.home, [self.repo])
+        with mock.patch.object(registry.git_place, 'confirm', side_effect=registry.git_place.Elsewhere('no')) as asked:
+            for step in (lambda: registry.plan_setup(self.home, [self.repo]),
+                         lambda: registry.plan_registration(self.home, self.repo),
+                         lambda: registry.apply(self.home, preview, preview['previewDigest'])):
+                with self.assertRaisesRegex(registry.RegistryError, 'was not accepted: no'):
+                    step()
+        self.assertEqual([call.args[:2] for call in asked.call_args_list], [(self.repo, self.repo / '.git')] * 3)
+        self.assertFalse(self.home.exists())
+        with (self.repo / '.git' / 'config').open('a') as stream:
+            stream.write('[broken')
+        with self.assertRaisesRegex(registry.GitRefuses, 'Git does not read .*`git status` in it says why'):
+            registry.confirmed_place(self.repo)
 
     def test_a_root_that_becomes_a_pointer_after_the_preview_is_not_applied(self):
         private, swapped = (self.repository(self.user / 'projects' / name) for name in ('private', 'swapped'))

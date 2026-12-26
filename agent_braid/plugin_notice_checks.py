@@ -188,6 +188,7 @@ def stop_report(workspace: Workspace) -> tuple[str, str | None] | None:
     """
     if not workspace.fields['idle']:
         return None
+    workspace.confirm()
     head = workspace.head()
     if head is None:
         return None
@@ -227,6 +228,7 @@ def _branch_tip(workspace: Workspace, operand: str) -> str | None:
     """
     if operand.upper() == 'HEAD' or operand.upper().endswith('_HEAD') or _COMMIT_ID.fullmatch(operand):
         return None
+    workspace.confirm()
     branch = f'refs/heads/{operand}'.encode()
     before = {f'{place}{operand}'.lower().encode() for place in ('refs/', 'refs/tags/')}
     tip = None

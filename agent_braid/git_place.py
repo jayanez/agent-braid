@@ -13,8 +13,8 @@ directory that somebody else prepared can make an analysis answer for another re
     names ``<root>/.git``: Git writes both when the repository itself adds the worktree. ``<common>`` must
     borrow nothing either.
 ``configured``
-    ``<root>/.git`` names a Git directory whose own ``config`` file sets ``core.worktree`` to ``root``. Git
-    writes that for a submodule. For ``git init --separate-git-dir`` it does not; the owner of the
+    ``<root>/.git`` names a Git directory whose own ``config`` (or ``config.worktree``) file sets
+    ``core.worktree`` to ``root``. Git writes that for a submodule. For ``git init --separate-git-dir`` it does not; the owner of the
     repository can set it (``git config core.worktree <root>``, run in ``root``). Accepted only with
     ``configured=True``, because the proof opens a file of the place that is named.
 
@@ -23,17 +23,17 @@ of the place that the file names, or when ``HEAD``, ``index``, ``objects``, ``re
 ``reftable``, or anything below ``objects``, ``refs`` or ``reftable``, is a symbolic link. The Git directory
 of every kind is checked for that. Other links in it (``hooks``, ``info``) carry no Git data and are not read.
 
-A setting of the repository's own configuration does the same without a link, and refuses a root too:
-``extensions.refStorage`` with a location (Git 2.54), which reads the refs of the place that it names. Git reads it
-from ``config`` only and follows no ``include`` for it. For a ``worktree`` this check (``own_refs``) is made only with
-``configured=True``, because it opens a file of the place that is named, and a caller without that option makes it
+Two files do the same without a link, and refuse a root too: ``config``, when it gives ``extensions.refStorage`` a
+location (Git 2.54; Git follows no ``include`` for it), and ``reftable/tables.list``, also the one of a linked
+worktree, when it names a table with a path. For a ``worktree`` this check (``own_refs``) is made only with
+``configured=True``, because it opens files of the place that is named, and a caller without that option makes it
 itself once it trusts the place.
 
 These files are what the check can read without a program. Git can still use another place than they show: with a
 ``core.worktree`` that names the checkout of another repository, or a ``.git`` directory that Git does not take for
 one, so that it goes on to the directories above. So a caller that runs Git in the root asks it first (``QUESTION``)
 and passes the answer to ``confirm``, which refuses when Git names another working tree or another Git directory
-than ``place``. The hook check does not ask: it reads no working tree, and its environment keeps Git from going up.
+than ``place``. Registration asks Git for the top level of a directory before that, to find the root.
 
 Everything else raises ``Elsewhere`` with its reason, which names no path, and with ``remedy``: ``repair``
 for the entry of a worktree that does not name the root back, ``configure`` for a plain Git directory that
@@ -87,11 +87,11 @@ def _bytes(path: Path, limit: int, no_follow: int = 0) -> bytes:
     return raw
 
 
-def _text(path: Path, limit: int = MAX_LINK) -> str:
+def _text(path: Path) -> str:
     """The content of a regular file that is not a link, without its line end."""
     if _NO_FOLLOW is None or not stat.S_ISREG(path.lstat().st_mode):
         raise OSError('not a regular file')
-    return _bytes(path, limit, _NO_FOLLOW).decode('utf-8').rstrip('\r\n')
+    return _bytes(path, MAX_LINK, _NO_FOLLOW).decode('utf-8').rstrip('\r\n')
 
 
 def _named(base: Path, text: str) -> Path:
@@ -111,7 +111,7 @@ def _same(named: Path, path: Path) -> bool:
 
 def _core_worktree(config: Path) -> str | None:
     value, core = None, False
-    for line in _text(config, MAX_CONFIG).splitlines():
+    for line in os.fsdecode(_bytes(config, MAX_CONFIG, _NO_FOLLOW or 0)).splitlines():
         line = line.strip()
         section = _SECTION.fullmatch(line)
         if line.startswith('['):
@@ -157,9 +157,18 @@ def _borrows_nothing(data: Path, *, shared: bool = True) -> None:
 
 
 def own_refs(data: Path) -> None:
-    """Refuse a Git directory whose configuration reads the refs from a place that it names.
+    """Refuse a Git directory whose files read the refs from a place that they name.
 
-    A link is followed, as Git does: here the file proves nothing, it is only searched."""
+    A link is followed, as Git does: here a file proves nothing, it is only searched."""
+    for tables in (data / 'reftable', *data.glob('worktrees/*/reftable')):
+        try:
+            names = _bytes(tables / 'tables.list', MAX_CONFIG)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError:
+            raise Elsewhere('the list of its tables of refs cannot be read') from None
+        if b'/' in names or b'\\' in names:
+            raise Elsewhere('its Git directory reads the refs of another place (reftable/tables.list)')
     try:
         lines = os.fsdecode(_bytes(data / 'config', MAX_CONFIG)).split('\n')
     except FileNotFoundError:
@@ -216,10 +225,12 @@ def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
 
 def confirm(root: Path, shared: Path, answer: bytes) -> None:
     """Refuse unless Git, asked ``QUESTION`` in ``root``, named ``root`` and the directory that ``place`` returned."""
-    lines = os.fsdecode(answer).split('\n')
+    lines = os.fsdecode(answer).removesuffix('\n').split('\n')
     try:
-        if len(lines) == 3 and _same(Path(lines[0]), root) and _same(Path(root, lines[1]), shared):
-            return
+        for end in range(1, len(lines)):  # a path can hold a line end itself, and Git prints it as it is
+            tree, data = '\n'.join(lines[:end]), '\n'.join(lines[end:])
+            if tree and data and _same(Path(tree), root) and _same(Path(root, data), shared):
+                return
     except OSError:
         pass
-    raise Elsewhere('Git does not read it, or reads another working tree or other Git data there than its own')
+    raise Elsewhere('Git reads another working tree or other Git data there than its own')

@@ -29,7 +29,6 @@ from . import analysis, analyze_work_schema, git_adapter, git_place, mcp_runtime
 from . import git_replay, git_runtime, runtime_policy, runtime_scheduler
 # Imported here and not at the call: an update can delete the directory this server runs from.
 from . import units
-from .git_analysis_env import analysis_environment
 from .git_process import GitCommandBudget, GitInfrastructureFailure
 
 SCHEMA_VERSION = "agent-braid-tooling/v0.1"  # envelope, output schema and provenance stamp (SPEC-060 scope B)
@@ -179,11 +178,11 @@ def _path_refusal(pointer: str, expected: str) -> analysis.InvalidAnalysis:
 
 
 @contextmanager
-def _own_git_data(pointer: str):
-    """Refuse a registered root whose Git data is not its own (`git_place`).
+def _refusing_other_git_data(pointer: str):
+    """Turn a root whose Git data is not its own (`git_place.Elsewhere`) into a refusal that names its field.
 
     Git would follow it and answer with the commits and file names of a repository that nobody registered. The
-    check runs before each analysis: a root can become such a pointer after it was registered.
+    checks run before each analysis: a root can become such a pointer after it was registered.
     """
     try:
         yield
@@ -768,7 +767,7 @@ class ToolingService:
         for path, pointer in named:
             path = Path(path).expanduser().resolve()
             if path not in checkouts:
-                with _own_git_data(pointer):
+                with _refusing_other_git_data(pointer):
                     checkouts[path] = pointer, git_place.place(path, configured=True)[1]
         # Analysis only, so a base that moved on is accepted and every pair is also merged as text:
         # the report and the provenance then carry textualMerge, mergeBase and baseTextualMerge.
@@ -778,9 +777,8 @@ class ToolingService:
                                       max_commands=GIT_MAX_COMMANDS, max_output_bytes=GIT_MAX_OUTPUT_BYTES,
                                       cancel_event=cancelled)
             for path, (pointer, where) in checkouts.items():
-                with _own_git_data(pointer):
-                    git_place.confirm(path, where, git_adapter._git(path, *git_place.QUESTION, budget=budget,
-                                                                    env=analysis_environment()))
+                with _refusing_other_git_data(pointer):
+                    git_adapter.confirm_place(path, where, budget)
             report, provenance = git_adapter.analyze_git_with_provenance(
                 request, budget=budget, allow_moved_base=True, textual_merge=True)
         return self._advised({"report": report, "provenance": provenance}, kind, request)

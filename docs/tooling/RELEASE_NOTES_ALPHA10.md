@@ -118,9 +118,11 @@ No check used a model session. A check that was not run is not a pass.
 - **Not run yet:** the installation from the tag, and WSL. Codex and OpenCode were not run with this version. Managed settings were tried only with
   alpha.9, on a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
 - **Security review** of the difference between alpha.9 and this build: made by independent models that did not write the code, not by a person.
-  No critical or high finding. One medium finding, the program that the repository's configuration names, was reproduced, is also in alpha.9 and is
-  corrected; so are the three low ones: the `.git` file above, a test that did not cover it, and a build step that could copy ignored files. A later review of the correction found four more ways to
-  the same end: the settings `core.worktree` and `extensions.refStorage`, a `commondir` file, and a `.git` directory that Git does not accept. All were reproduced and are corrected;
+  The first review had no critical or high finding. One medium finding, the program that the repository's configuration names, was reproduced, is also in alpha.9 and is
+  corrected; so are the three low ones: the `.git` file above, a test that did not cover it, and a build step that could copy ignored files. A later review of the correction found six more ways to
+  the same end: the settings `core.worktree` and `extensions.refStorage`, a `commondir` file, a table of refs that names another one, and two with a `.git` directory that
+  Git does not accept. All were reproduced and are corrected. The reviewer who found the `commondir` file rated it critical; another one, asked to judge the whole kind of defect as it is in alpha.9,
+  rated it low, medium at most: it needs a directory that somebody prepared and that you register, and the answer stays in your own session;
   Git itself is now asked which repository it reads. **Open:** a
   second medium finding, not reproduced: the tag, not a signature, says which package you get, so whoever controls the repository on GitHub could
   change it. The [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit that this page will give (**pending the published build**). Four

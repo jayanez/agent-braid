@@ -217,6 +217,8 @@ class OnePlaceTests(Fixture):
         self.assertEqual(analysis_command(("-c", "core.excludesFile=x", "diff-tree", "--no-textconv", "-r", "a")),
                          ("-c", "core.excludesFile=x", "diff-tree", "--no-ext-diff", "--submodule=short",
                           "--no-textconv", "-r", "a"))
+        built = analysis_command(("diff", "--raw", "a", "b", "--"))
+        self.assertEqual(analysis_command(built), built)
         # After `--` an argument is a path, whatever it looks like.
         self.assertEqual(analysis_command(("diff", "--", "--textconv"))[-2:], ("--", "--textconv"))
         self.assertEqual(analysis_command(("rev-parse", "HEAD")), ("rev-parse", "HEAD"))
@@ -269,7 +271,7 @@ class OnePlaceTests(Fixture):
     def test_the_hook_check_and_the_merge_build_their_commands_there(self):
         with tempfile.TemporaryDirectory() as scratch:
             budget = GitCommandBudget(temp_root=Path(scratch))
-            workspace = Workspace(self.repo, {}, analysis_environment(), budget, 0.0)
+            workspace = Workspace(self.repo, {}, analysis_environment(), budget, 0.0, self.repo / '.git')
             self.assertEqual(workspace.git("rev-parse", "HEAD").decode().strip(), self.base)
             with self.assertRaises(UnsafeGitCommand):
                 workspace.git("show", "HEAD")

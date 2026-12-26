@@ -71,6 +71,11 @@ def _output_or_none(found) -> bytes:
     return found.stdout
 
 
+def _confirm(root: Path, shared: Path, env: dict, budget: GitCommandBudget) -> None:
+    found = run_git(root, analysis_command(git_place.QUESTION), env=env, budget=budget, allow_failure=True)
+    git_place.confirm(root, shared, _output_or_none(found))
+
+
 @dataclass(frozen=True)
 class Workspace:
     """What a check may use: the closed fields of the input, and `git` in the registered root."""
@@ -79,12 +84,17 @@ class Workspace:
     env: dict
     budget: GitCommandBudget
     until: float  # `time.monotonic()` at which a check stops its own work
+    shared: Path  # the Git directory that the files of the root name (`git_place.place`)
 
     def left(self) -> float:
         return max(0.0, self.until - time.monotonic())
 
     def git(self, *args: str) -> bytes:
         return run_git(self.root, analysis_command(args), env=self.env, budget=self.budget).stdout
+
+    def confirm(self) -> None:
+        """The first command of every check: `git_place.Elsewhere` when `git` reads another repository in the root."""
+        _confirm(self.root, self.shared, self.env, self.budget)
 
     def head(self) -> str | None:
         """The commit of HEAD, or None before the first commit."""
@@ -150,36 +160,28 @@ def _roots(home: Path) -> tuple[dict[str, frozenset[str]], set[str]]:
         raise Failure('registry-unreadable') from None
 
 
-def _own_data(root: str, together: frozenset[str]) -> bool:
-    """Whether `git` in `root` reads Git data that is inside a root of the same workspace.
+def _own_data(root: str, together: frozenset[str]) -> Path | None:
+    """The Git directory of `root`, if its files show that it is inside a root of the same workspace.
 
     That is a `.git` directory of `root` itself, or a linked worktree of a main checkout of that workspace, as the two
     links that Git wrote prove it (`git_place`). A `.git` file that names any other Git directory would make `git`
     read the refs and objects of a repository that nobody registered; so does a linked worktree that is registered
-    without its main checkout, a submodule and a separate Git directory. All of them are silent, and so is a root whose
-    path has the separator of `GIT_CEILING_DIRECTORIES` (`_environment`).
+    without its main checkout, a submodule and a separate Git directory. All of them are silent. Before a check uses
+    what `git` says there, `git` confirms that it reads this directory (`_confirm`).
     """
-    if os.pathsep in root:
-        return False
     try:
         kind, where = git_place.place(Path(root))
-        if kind == 'own':
-            return True
-        if where.name != '.git' or str(where.parent) not in together:
-            return False
-        git_place.own_refs(where)  # only now: nothing of a repository outside the workspace is opened
-        return True
+        if kind != 'own':
+            if where.name != '.git' or str(where.parent) not in together:
+                return None
+            git_place.own_refs(where)  # only now: nothing of a repository outside the workspace is opened
+        return where
     except git_place.Elsewhere:
-        return False
+        return None
 
 
-def _environment(root: str) -> dict[str, str]:
-    """The environment of `git` in `root`: where `.git` is no Git directory, Git does not go on to the directories above."""
-    return {**analysis_environment(), 'GIT_CEILING_DIRECTORIES': str(Path(root).parent)}
-
-
-def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> str | None:
-    """The registered root whose checkout holds `cwd`, from `lstat` and the link files of a checkout only.
+def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> tuple[str, Path] | None:
+    """The registered root whose checkout holds `cwd`, and its Git directory, from the files of a checkout only.
 
     Being below a registered root is not enough: a worktree, a clone or a submodule there has its own HEAD. The first
     directory with a `.git` entry, going up, must itself be registered, and its Git data must be its own (`_own_data`).
@@ -194,7 +196,8 @@ def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> str | None:
             with suppress(FileNotFoundError):
                 (directory / '.git').lstat()
                 found = str(directory)
-                return found if found in roots and _own_data(found, roots[found]) else None
+                shared = _own_data(found, roots[found]) if found in roots else None
+                return (found, shared) if shared else None
     except (OSError, ValueError):
         pass  # not readable, or not a path at all
     return None
@@ -257,17 +260,20 @@ class _Run:
         usable, registered = _roots(self.home)
         with suppress(OSError):  # only here: before this, it is not known what is inside a workspace
             notices.sweep(registered)
-        root = _registered_root(usable, fields['cwd'])
+        found = _registered_root(usable, fields['cwd'])
         check = CHECKS.get(self.handler)
-        if root is None or check is None:
+        if found is None or check is None:
             return None
+        root, shared = found
         # `git` inherits both directories, and so does every temporary directory that the Git modules make.
         self.temporary = notices.new_temporary(registered)
         tempfile.tempdir = os.environ['TMPDIR'] = str(self.temporary)
         os.chdir(root)
         budget = GitCommandBudget(temp_root=self.temporary, wall_seconds=DEADLINE, max_commands=MAX_GIT_COMMANDS,
                                   cancel_event=self.stopped)
-        return check(Workspace(Path(root), fields, _environment(root), budget, self.until))
+        with suppress(git_place.Elsewhere):  # silent, as a root whose files already show it
+            return check(Workspace(Path(root), fields, analysis_environment(), budget, self.until, shared))
+        return None
 
     def answer(self, home: Path | None) -> str:
         """The one line to print. It does not raise."""
@@ -355,22 +361,27 @@ class _InboxRun(_Run):
         usable, registered = _roots(self.home)
         with suppress(OSError):
             notices.sweep(registered)
-        root = _registered_root(usable, cwd)
-        if root is None:
+        found = _registered_root(usable, cwd)
+        if found is None:
             return
-        os.chdir(root)
-        envelope['branch'] = self._branch(root)
+        os.chdir(found[0])
+        try:
+            envelope['branch'] = self._branch(*found)
+        except git_place.Elsewhere:
+            return
         from .view_forward import forward  # here, so that only an event that is sent pays for the viewer modules
         code = forward(envelope, self.until)
         if code not in _NO_FAILURE:
             raise Failure(_FAILURES.get(code, 'internal'))
 
-    def _branch(self, root: str) -> str | None:
+    def _branch(self, root: str, shared: Path) -> str | None:
         """The branch of HEAD, also before its first commit; None when detached, or for a name that the inbox cannot show."""
-        budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=1,
-                                  cancel_event=self.stopped)  # this command writes nothing, so there is no directory
-        found = run_git(Path(root), analysis_command(('symbolic-ref', '--quiet', 'HEAD')), env=_environment(root),
-                        budget=budget, allow_failure=True)
+        budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=2,
+                                  cancel_event=self.stopped)  # these commands write nothing, so there is no directory
+        env = analysis_environment()
+        _confirm(Path(root), shared, env, budget)
+        found = run_git(Path(root), analysis_command(('symbolic-ref', '--quiet', 'HEAD')), env=env, budget=budget,
+                        allow_failure=True)
         name = _output_or_none(found).removesuffix(b'\n')
         if not name.startswith(b'refs/heads/'):
             return None

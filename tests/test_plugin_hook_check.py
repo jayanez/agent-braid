@@ -409,22 +409,31 @@ class WorkspaceTests(Base):
         for root in (named, beside):
             self.silent(root, private)
 
-    def test_git_does_not_go_on_to_a_repository_above_the_registered_root(self):
+    def test_a_root_where_git_reads_another_repository_is_silent(self):
+        """The `.git` directory is there and names nothing, and Git does not take it for one: it looks further by itself."""
         outer = self.repository('outer')
-        inside = outer / 'inside'
+        inside, bare = outer / 'inside', self.repository('bare-like')
         git('init', '-q', '-b', 'main', inside)
         git('-C', inside, 'commit', '-q', '--allow-empty', '-m', 'first')
-        self.register(inside)
-        shutil.rmtree(inside / '.git')
-        (inside / '.git').mkdir()  # Git does not take it for a Git directory, and the one above is not registered
-        for handler in ('H1', 'H2'):
-            self.assertNotIn('additionalContext', self.hook(handler, value=self.input(handler, inside), where=inside))
-            self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(str(outer / '.git'))])
-            self.lines()
-        from agent_braid.plugin_hook_check import _environment, _own_data
-        found = subprocess.run(['git', '-C', inside, 'rev-parse', '--git-dir'], env=_environment(str(inside)), capture_output=True)
-        self.assertEqual((found.returncode, found.stdout), (128, b''))
-        self.assertFalse(_own_data(f'{inside}{os.pathsep}x', frozenset()))
+        for root in (inside, bare):
+            self.register(root)
+            shutil.rmtree(root / '.git')
+            (root / '.git').mkdir()
+        (bare / 'HEAD').write_text('ref: refs/heads/main\n')  # the root itself as a bare repository that shares `outer`
+        (bare / 'commondir').write_text(f'{outer}/.git\n')
+        asked = '-C {0} rev-parse --show-toplevel --git-common-dir|'
+        for root, record in ((inside, []), (bare, ['guard-error:git-unavailable'])):
+            for handler in ('H1', 'H2'):
+                with self.subTest(root=root.name, handler=handler):
+                    self.assertEqual(self.hook(handler, 'none', value=self.input(handler, root), where=root), '{}')
+                    self.assertEqual([line.split('|', 1)[1] for line in self.git_log.read_text().splitlines()],
+                                     [asked.format(root)])
+                    self.assertEqual([line.split()[-1] for line in self.lines()], record)
+
+    def test_a_root_whose_path_has_a_colon_is_read(self):
+        root = self.repository('with:colon')
+        self.register(root)
+        self.assertIn('additionalContext', self.hook('H2', 'none', value=self.input('H2', root), where=root))
 
     def test_a_linked_worktree_is_read_only_with_its_main_checkout_in_the_same_workspace(self):
         together, alone = self.user / 'together', self.user / 'alone'
@@ -483,7 +492,8 @@ class WorkspaceTests(Base):
     def test_an_inherited_git_dir_is_not_used(self):
         other = self.repository('other')
         git('-C', other, 'switch', '-q', 'side')
-        for name in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_INDEX_FILE', 'GIT_WORK_TREE'):
+        for name in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_INDEX_FILE', 'GIT_WORK_TREE',
+                     'GIT_REFERENCE_BACKEND'):
             with self.subTest(name):
                 # The command of the model would obey it, so H2 has nothing to say about the registered root.
                 self.assertEqual((self.hook(**{name: other / '.git'}), self.git_log.read_text(), self.lines()), ('{}', '', []))

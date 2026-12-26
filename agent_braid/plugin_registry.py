@@ -525,18 +525,24 @@ def place_remedy(exc: git_place.Elsewhere) -> str:
     return f'. Only if {remedy}. Never do that in a directory that you received' if remedy else ''
 
 
-def own_place(root: Path) -> tuple[str, Path]:
+class GitRefuses(RegistryError):
+    """Git runs and does not read a repository, for example for its owner or for an error in its configuration."""
+
+
+def confirmed_place(root: Path) -> tuple[str, Path]:
     """The kind of `root` and its Git directory, by its files and by what Git answers; `git_place.Elsewhere` if not its own."""
     kind, where = git_place.place(root, configured=True)
     result = _git('-C', str(root), *git_place.QUESTION)
-    git_place.confirm(root, where, b'' if result.returncode else result.stdout)
+    if result.returncode:
+        raise GitRefuses(f'Git does not read {root}; `git status` in it says why')
+    git_place.confirm(root, where, result.stdout)
     return kind, where
 
 
-def _own_place(root: Path, label: str) -> tuple[str, Path]:
-    """The same as a refusal of the command: a `.git` file can name the repository of somebody else."""
+def _accepted_place(root: Path, label: str) -> tuple[str, Path]:
+    """The same, with a refusal that names the root as `label`: a `.git` file can name the repository of somebody else."""
     try:
-        return own_place(root)
+        return confirmed_place(root)
     except git_place.Elsewhere as exc:
         raise RegistryError(f'{label} was not accepted: {exc}{place_remedy(exc)}') from exc
 
@@ -547,7 +553,7 @@ def _existing_root(path, index: int) -> str:
     if not root.is_dir():
         raise RegistryError(f'Worktree root {index} does not exist; select an existing directory')
     if os.path.lexists(root / '.git'):
-        _own_place(root, f'Worktree root {index}')
+        _accepted_place(root, f'Worktree root {index}')
     return str(root)
 
 
@@ -594,7 +600,7 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
         source = _safe(Path(source), directory=True)
         if _repository(source) != source:
             raise RegistryError('Select the canonical top-level Git repository or worktree')
-        kind, where = _own_place(source, 'The selected repository')
+        kind, where = _accepted_place(source, 'The selected repository')
         if kind != 'own':
             apart.append(f'Read the Git data of {source} from {where}, outside that directory: an analysis answers '
                          'with file names and commit ids of the repository there')
@@ -706,7 +712,7 @@ def apply(home: Path | None, preview: dict, digest: str) -> dict:
         if row not in kept:
             if _repository(Path(row['sourceRoot'])) != Path(row['sourceRoot']):
                 raise RegistryError('A selected repository changed after preview')
-            _own_place(Path(row['sourceRoot']), 'The selected repository')
+            _accepted_place(Path(row['sourceRoot']), 'The selected repository')
     with _locked(selected):
         if _hash(_raw(selected)) != preview['beforeSha256']:
             raise RegistryError('Registry changed after preview; preview again')
@@ -798,7 +804,7 @@ def plan_registration(home: Path | None, directory: Path) -> dict:
         raise RegistryError(f'Not inside a Git repository with a working tree: {directory}')
     current, common = here
     # Before Git is asked for the other checkouts: a `.git` file that only points there would list a foreign repository.
-    _own_place(current, str(current))
+    _accepted_place(current, str(current))
     listed = list(dict.fromkeys(_worktrees(current)))
     usable, silent = [], set()
     for path in listed:
@@ -841,7 +847,7 @@ def plan_registration(home: Path | None, directory: Path) -> dict:
             added.append(str(path))
     preview = plan_setup(selected, [source], add_worktree_roots=added)
     row = next(row for row in preview['registry']['workspaces'] if row['sourceRoot'] == str(source))
-    kind, where = _own_place(source, str(source))
+    kind, where = _accepted_place(source, str(source))
     return {'sourceRoot': str(source), 'workspaceId': row['workspaceId'], 'added': added, 'kept': len(declared),
             'skipped': skipped, 'registered': known is not None, 'gitDirectory': None if kind == 'own' else str(where),
             'complete': not preview['reconnectRequired'] and Path(row['resultRoot']).is_dir(), 'preview': preview}

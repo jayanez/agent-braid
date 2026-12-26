@@ -332,7 +332,7 @@ could so make Agent Braid answer with the commit ids and file names of another r
 `plugin setup`, each `analyze-work` call with kind `git` and each hook check of the notices companion therefore read
 the links of the directory from the file system and go on only when Git itself links the two places in both
 directions and the Git directory borrows nothing from a third place. An analysis and a hook check start no Git before
-that. Then Git confirms it: `register`, `setup`, `analyze-work` and `plugin doctor` ask Git for the working tree and the
+that. Then Git confirms it: `register`, `setup`, `analyze-work`, `plugin doctor` and the hook check ask Git for the working tree and the
 shared Git directory that it uses in the directory (`git rev-parse --show-toplevel --git-common-dir`), and refuse if
 they are not the ones that the files showed. `plugin setup` and `plugin register` also ask Git for the top level of the
 directory before the files are read. These commands read the configuration and `HEAD` of the Git directory that is
@@ -346,10 +346,10 @@ named. The rule is applied before the worktrees are listed and before anything i
 | a submodule as its own root | refused: it is inside another repository | registers it; the preview names its Git directory in the outer repository | analysed | silent |
 | a directory made with `git init --separate-git-dir` | refused with the reason | refused with the reason | refused | silent |
 | a `.git` file that names a Git directory which does not name the root back | refused with the reason | refused with the reason | refused with the reason and the request field | silent |
-| a `.git` that is a link, a `.git` directory with a `commondir` file, a `.git` file that names a Git directory with a `commondir` file and is no worktree entry, or a Git directory with `HEAD`, `index`, `objects`, `refs`, `packed-refs` or `reftable` as links, or with a link anywhere below `objects`, `refs` or `reftable` (`git-new-workdir`, some checkouts of the `repo` tool) | refused with the reason | refused with the reason | refused | silent |
+| a `.git` that is a link, a `.git` directory with a `commondir` file, a `.git` file that names a Git directory with a `commondir` file and is no worktree entry, a `reftable/tables.list` that names a table with a path, or a Git directory with `HEAD`, `index`, `objects`, `refs`, `packed-refs` or `reftable` as links, or with a link anywhere below `objects`, `refs` or `reftable` (`git-new-workdir`, some checkouts of the `repo` tool) | refused with the reason | refused with the reason | refused | silent |
 | a Git directory with an `objects/info/alternates` file (`git clone --shared` or `--reference`, or a submodule added with `--reference`): Git reads the objects of the place that the file names | refused with the reason | refused with the reason | refused | silent |
-| a directory whose own `.git/config` or `.git/config.worktree` sets `core.worktree` to another directory | refused: "not inside a Git repository with a working tree" | refused | refused with the reason | answers for the branches of the directory's own Git data; it reads no working tree |
-| a `.git` directory that Git does not take for one, such as an empty one, below another repository: Git goes on to that repository | refused, because it is inside that repository | refused | refused with the reason | says nothing about the repository above |
+| a directory whose own `.git/config` or `.git/config.worktree` sets `core.worktree` to another directory | refused: "not inside a Git repository with a working tree" | refused | refused with the reason | silent |
+| a `.git` directory that Git does not take for one, such as an empty one, below another repository: Git goes on to that repository | registers that repository, as from any other directory inside it, and shows its path | refused | refused with the reason | silent |
 | a repository whose `config` gives `extensions.refStorage` a location (Git 2.54): Git reads the branches of the place that it names | refused with the reason (an older Git: "not inside a Git repository") | refused | refused with the reason | silent |
 
 - **A separate Git directory.** Git writes no link back for it. If you made the directory yourself, run
@@ -363,7 +363,7 @@ named. The rule is applied before the worktrees are listed and before anything i
   `git repack -a -d` in it and then delete the file `objects/info/alternates` of its Git directory, as Git documents
   for ending the borrowing. Never do that in a directory that you received: the first command copies the objects of
   the place that the file names.
-- **Links, `commondir`, the two settings and an answer of Git that does not fit** have no remedy that the refusal could print; it prints none.
+- **Links, `commondir`, `extensions.refStorage` and an answer of Git that does not fit** have no remedy that the refusal could print; it prints none.
 - **The rule covers the Git directory of every kind**: the `.git` directory of a root, the entry and the shared
   directory of a linked worktree, and the Git directory of a submodule.
 - **A registry from `0.1.0-alpha.9` or earlier is not changed.** No row is removed, quarantined or rewritten, and the
@@ -372,12 +372,11 @@ named. The rule is applied before the worktrees are listed and before anything i
   such a pointer after its registration is refused too. `plugin doctor` names each such root with its reason
   and the remedy for its case, if there is one (`git-data-elsewhere`).
 - **What the check does not see.** It reads the `.git` entry of the root, the two link files of a worktree entry, the
-  names below `objects`, `refs` and `reftable` (not their content), the setting `extensions.refStorage` in the
+  names below `objects`, `refs` and `reftable` (not their content, except `reftable/tables.list`), the setting `extensions.refStorage` in the
   `config` file of the Git directory and, for a `.git` file that is no worktree, the `core.worktree` that names the root.
   A hook check opens a `config` file outside the root only when that place is in the same workspace. The rest of the
   configuration is not read here, and neither is the environment of the process; the commands of an analysis set what
-  matters of those themselves ([the command rule](PLUGIN_PRIVACY.md)). A hook check does not ask Git to confirm: it reads
-  no working tree, and its environment keeps Git from going on to the directories above the root. A hard link is not a symbolic link and is not seen.
+  matters of those themselves ([the command rule](PLUGIN_PRIVACY.md)). A hard link is not a symbolic link and is not seen.
 - **What the check costs.** It reads each name below `objects`, `refs` and `reftable` every time: a few milliseconds in
   an ordinary repository, and about 0.2 s in one with 307,000 object files that Git had not packed (macOS, local disk).
 - **Layouts that Git accepts and this rule refuses**, besides the ones in the table: a `.git/HEAD` that is a symbolic
@@ -385,8 +384,11 @@ named. The rule is applied before the worktrees are listed and before anything i
   escape (a path with a quote or a backslash; a value in plain quotes, as for a path with `#` or `;`, is read); a
   `.git` file whose path is not UTF-8; and, where Python has no `O_NOFOLLOW` (Windows), every root whose `.git` is a
   file; a `config` file of more than 16 MB; and a line that starts with `refstorage` in another section or inside a
-  value that goes on over several lines, unless it names a backend of Git. The hook check is also silent for a root whose
-  path has a `:` (a `;` on Windows).
+  value that goes on over several lines, unless it names a backend of Git; and a linked worktree or a submodule whose
+  path, or the path of its Git directory, has a line break.
+- **Git that does not read the directory at all**, for example because another user owns it or its configuration has an
+  error, is another case: `plugin doctor` names it `git-refuses`, and `git status` in the directory says why. If Git does
+  not answer in 3 seconds, `plugin doctor` says `git-timeout` once and checks the other roots from their files only.
 
 ## Setup and repository suggestions
 

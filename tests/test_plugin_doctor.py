@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from agent_braid import plugin_cli
 from agent_braid.plugin_package import inventory
 from agent_braid.plugin_registry import apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
+from tests.test_plugin_register import git
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -273,6 +275,25 @@ class PluginDoctorTests(unittest.TestCase):
         self.assertNotIn(str(other), json.dumps(report))
         self.assertEqual(json.loads(self.shell(problem['next']))['registry']['workspaces'], [])
 
+    def test_git_that_refuses_or_does_not_answer_is_not_called_another_place(self):
+        worktree = self.base / 'worktree'
+        git('-C', self.repo, 'commit', '-q', '--allow-empty', '-m', 'first')
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', worktree)
+        preview = plan_setup(self.home, [self.repo], worktree_roots=[worktree])
+        apply(self.home, preview, preview['previewDigest'])
+        tools = self.base / 'slow tools'
+        tools.mkdir()
+        (tools / 'git').write_text(f'#!/bin/sh\ncase "$*" in *--git-common-dir*) exec sleep 20;; esac\nexec {shutil.which("git")} "$@"\n')
+        (tools / 'git').chmod(0o755)
+        report = self.doctor(PATH=f'{tools}{os.pathsep}{os.environ["PATH"]}')
+        self.assertEqual(self.codes(report), ['git-timeout'])  # one wait, not one for each root
+        with (self.repo / '.git' / 'config').open('a') as stream:
+            stream.write('[broken')
+        report = self.doctor()
+        self.assertEqual((report['verdict'], self.codes(report)), ('action-required', ['git-refuses'] * 2))
+        self.assertNotIn('removal', report['problems'][0]['summary'])
+        self.assertEqual(report['problems'][0]['next'], shlex.join(['git', '-C', str(self.repo), 'status']))
+
     def test_a_registered_worktree_that_names_another_repository_gets_the_remedy_too(self):
         worktree = self.base / 'worktree'
         worktree.mkdir()
@@ -302,7 +323,7 @@ class PluginDoctorTests(unittest.TestCase):
         (data / 'objects' / 'info' / 'alternates').unlink()
         self.assertEqual(self.codes(self.doctor()), [])
         config = (data / 'config').read_text()
-        for line, reason in ((f'[core] worktree = {other}', 'Git does not read it, or reads another'),
+        for line, reason in ((f'[core] worktree = {other}', 'Git reads another working tree'),
                              (f'[extensions] refStorage = files://{other}/.git', 'reads the refs of another place')):
             (data / 'config').write_text(f'{config}{line}\n')
             named(reason)

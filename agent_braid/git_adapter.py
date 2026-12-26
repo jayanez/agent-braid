@@ -118,6 +118,7 @@ from pathlib import Path
 import subprocess
 
 from . import analysis_reasons as reasons
+from . import git_place
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
 from .footprint_overlap import _fold_path
 from .git_analysis_env import analysis_command, analysis_environment, user_excludes_file
@@ -282,6 +283,11 @@ def _read_bounded(path: Path) -> bytes:
     """The file, or one byte more than ``MAX_GIT_OUTPUT`` of a larger one."""
     with path.open("rb") as stream:
         return stream.read(MAX_GIT_OUTPUT + 1)
+
+
+def confirm_place(root: Path, shared: Path, budget: GitCommandBudget) -> None:
+    """Ask Git which repository it reads in `root`; ``git_place.Elsewhere`` unless it is the one of ``git_place.place``."""
+    git_place.confirm(root, shared, _git(root, *git_place.QUESTION, env=analysis_environment(), budget=budget))
 
 
 def _repo_root(path: Path, env: dict[str, str] | None = None,

@@ -2,6 +2,7 @@
 """Structured commands backing the plugin onboarding skill."""
 from __future__ import annotations
 import asyncio
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -282,13 +283,17 @@ def _doctor(args, home):
             problem('workspace-unavailable', f"The registered repository {row['sourceRoot']} is missing or its configuration "
                     'is rejected; restore it, or preview its removal, then apply its digest (results are kept)',
                     plugin('workspaces', '--remove', row['workspaceId']))
+    check_place = registry.confirmed_place if git is not None else partial(git_place.place, configured=True)
     for row in rows.values():
         for path in (row['sourceRoot'], *row['worktreeRoots']):
             try:
-                if git is not None and os.path.lexists(Path(path, '.git')):
-                    registry.own_place(Path(path))
+                if os.path.lexists(Path(path, '.git')):
+                    check_place(Path(path))
             except registry.GitTimeout as exc:
-                problem('git-timeout', str(exc), plugin('doctor'))
+                check_place = partial(git_place.place, configured=True)  # one wait is enough: from here on, the files only
+                problem('git-timeout', f'{exc}. Git was not asked about the roots after it', plugin('doctor'))
+            except registry.GitRefuses as exc:
+                problem('git-refuses', str(exc), shlex.join(['git', '-C', path, 'status']))
             except git_place.Elsewhere as exc:
                 reason = f'is not read: {exc}{registry.place_remedy(exc)}'
                 if path == row['sourceRoot']:

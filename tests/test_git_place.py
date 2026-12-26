@@ -95,13 +95,15 @@ class PlaceTests(unittest.TestCase):
         for value in (self.repo, '..', f'{self.repo}/'):
             git('-C', self.repo, 'config', 'core.worktree', value)
             self.assertEqual(self.confirmed(self.repo), 'own')
+        broken = self.repository('line\nend')
+        self.assertEqual(self.confirmed(broken), 'own')
         git('-C', module, 'sparse-checkout', 'set', 'x')  # Git moves core.worktree to config.worktree
         self.assertEqual(self.confirmed(module), 'configured')
 
     def test_git_that_reads_another_place_than_the_files_show_is_refused(self):
         def refused(root):
             kind, where = place(root, configured=True)
-            with self.assertRaisesRegex(Elsewhere, 'Git does not read it, or reads another') as caught:
+            with self.assertRaisesRegex(Elsewhere, 'Git reads another working tree') as caught:
                 git_place.confirm(root, where, self.ask(root))
             self.assertNotIn(str(self.base), str(caught.exception))
         for number, (name, text) in enumerate((
@@ -122,7 +124,8 @@ class PlaceTests(unittest.TestCase):
         (inside / '.git').mkdir(parents=True)
         refused(inside)
         kind, where = place(self.repo)
-        for answer in (b'', b'\n\n', f'{self.repo}\n'.encode(), f'{self.repo}\n.git\nmore\n'.encode(),
+        (self.repo / 'file').touch()
+        for answer in (b'', b'\n\n', f'{self.repo}/file/x\n.git\n'.encode(), f'{self.repo}\n\n'.encode(), f'{self.repo}\n'.encode(), f'{self.repo}\n.git\nmore\n'.encode(),
                        f'{self.repo}\n{self.private}/.git\n'.encode(), f'{self.private}\n{where}\n'.encode()):
             with self.subTest(answer), self.assertRaises(Elsewhere):
                 git_place.confirm(self.repo, where, answer)
@@ -139,6 +142,30 @@ class PlaceTests(unittest.TestCase):
         with (data / 'config').open('a') as stream:
             stream.write(f'[extensions] refStorage = files://{self.private}/.git\n')
         self.refused(apart, 'reads the refs of another place', configured=True)
+
+    def test_a_table_of_refs_that_names_another_place_is_refused(self):
+        tables = self.repo / '.git' / 'reftable' / 'tables.list'
+        tables.parent.mkdir()
+        tables.write_text('0x000000000001-0x000000000002-abcdef01.ref\n')
+        self.assertEqual(place(self.repo)[0], 'own')
+        tables.write_text('0x000000000001-0x000000000002-abcdef01.ref\n../../../private/.git/reftable/x.ref\n')
+        self.refused(self.repo, 'reads the refs of another place .reftable/tables.list')
+        # The same for the refs of one linked worktree, which are in its entry.
+        tables.unlink()
+        linked = self.base / 'linked'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        entry = self.repo / '.git' / 'worktrees' / 'linked' / 'reftable'
+        entry.mkdir()
+        (entry / 'tables.list').write_text('../../../../../private/.git/reftable/x.ref\n')
+        self.refused(linked, 'reads the refs of another place', configured=True)
+        with self.assertRaisesRegex(Elsewhere, 'reads the refs of another place'):
+            git_place.own_refs(place(linked)[1])
+
+    def test_a_submodule_configuration_that_is_not_utf_8_is_read(self):
+        git('-C', self.repo, 'submodule', '--quiet', 'add', self.private, 'module')
+        with (self.repo / '.git' / 'modules' / 'module' / 'config').open('ab') as stream:
+            stream.write(b'[user]\n\tname = Jos\xe9\n')
+        self.assertEqual(place(self.repo / 'module', configured=True)[0], 'configured')
 
     def test_an_ordinary_configuration_is_accepted(self):
         self.configure(self.repo, '[extensions]\n\trefStorage = files ; the default\n[branch "refstorage"]\n\tremote = o\n'
