@@ -74,7 +74,7 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
   base they both started from.
 - A worktree with more than about 200,000 ignored files that lie outside any ignored directory is not answered (`output-limit`): commit the
   work and give the branch. The number of tracked files is no limit. Ignored files outside any ignored directory cost time: about 0.3 s
-  more for 20,000 of them in each answer.
+  more for 20,000 of them, for each working tree in the request.
 - Claude often does not call the plugin unless you name it ([53 calls in 300 test requests](../../specs/091-invocation-gate/spec.md)).
 - Two findings, pr-1049 and pr-1363, are open in laboratory code that the plugin's server does not use.
 - The release is not signed and has no complete SBOM.

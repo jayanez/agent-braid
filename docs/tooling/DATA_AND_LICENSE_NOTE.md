@@ -98,7 +98,7 @@ three: the corrections of the two before the last were run in the source and not
 | Defect of alpha.9 | In alpha.10 |
 |---|---|
 | If the host starts with `GIT_DIR` set, it reads that repository instead of the registered one | fixed: the variable has no effect |
-| It can call conflicting work `independent-candidate`: a file in one branch, a directory with that name in another | fixed: `conflicting`. The 139 cases of the [corpus](../../examples/analysis/false-safe-corpus.json) give 0 false "independent" answers, and cover nothing else |
+| It can call conflicting work `independent-candidate`: a file in one branch, a directory with that name in another | fixed: `conflicting`. The 143 cases of the [corpus](../../examples/analysis/false-safe-corpus.json) give 0 false "independent" answers, and cover nothing else |
 | `git` runs commands that its configuration names when uncommitted work is analysed | fixed. If the repository itself configures a `clean` or `process` filter, uncommitted work is refused, with the reason |
 | A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
 | On committed work too, `git` can run a program that the repository's own configuration names. A plain clone does not carry such a configuration; an archive or a shared directory can | fixed |
