@@ -34,6 +34,10 @@ Register this? [y/N]
 
 The tools that Claude gets analyse only the repositories that you register. Any answer but `y` or `yes` changes nothing.
 
+**If it refuses the directory** because its Git data belongs to, or borrows from, another place, the message gives a remedy only for a directory that
+you made yourself, for example with `git clone --shared`. Never follow it in a directory that you received: it can change or copy another
+repository of yours ([each case](../tooling/NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)).
+
 ## Three first uses
 
 **1. Before you merge.** *"Use Agent Braid to compare the branches add-discount, add-tax and write-guide with main."*

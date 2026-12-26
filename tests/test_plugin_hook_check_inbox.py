@@ -104,8 +104,10 @@ class EnvelopeTests(InboxCase):
                 self.assertEqual((tree(self.repo), tree(self.home), tree(self.xdg)), before)
                 self.assertEqual(self.written() - {os.devnull}, set())
                 self.assertEqual(list(self.temporary.iterdir()), [])  # no directory of its own either
-                self.assertEqual(self.git_log.read_text(), f'{self.repo}|-C {self.repo} symbolic-ref --quiet HEAD|\n')
-                self.assertEqual([row[2] for row in self.trace('subprocess.Popen')], [str(self.repo)])
+                self.assertEqual(self.git_log.read_text(), ''.join(
+                    f'{self.repo}|-C {self.repo} {command}|\n'
+                    for command in ('rev-parse --show-toplevel --git-common-dir', 'symbolic-ref --quiet HEAD')))
+                self.assertEqual([row[2] for row in self.trace('subprocess.Popen')], [str(self.repo)] * 2)
 
     def test_a_question_without_an_agent_and_every_registered_notification(self):
         listener = self.listener()
@@ -272,6 +274,32 @@ class SilenceTests(InboxCase):
                     self.assertEqual(self.lines(), [])
                     self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(
                         (str(self.repo), str(other), str(link), str(self.xdg)))])
+
+    def test_a_root_where_git_reads_another_repository_sends_nothing(self):
+        listener = self.listener()
+        outer = self.repository('outer')
+        inside = outer / 'inside'
+        git('init', '-q', '-b', 'main', inside)
+        self.register(inside)
+        shutil.rmtree(inside / '.git')
+        (inside / '.git').mkdir()
+        for handler in HANDLERS:
+            with self.subTest(handler=handler):
+                self.assertEqual(self.hook(handler, value={**self.input(handler), 'cwd': str(inside)}, where=inside), '{}')
+                self.assertNotIn('symbolic-ref', self.git_log.read_text())
+                self.assertEqual((self.taken(listener), self.lines()), ([], []))
+
+    def test_a_registered_root_whose_git_file_names_another_repository_sends_nothing(self):
+        private, pointer = self.repository('private'), self.repository('pointer')
+        self.register(pointer)
+        shutil.rmtree(pointer / '.git')
+        (pointer / '.git').write_text(f'gitdir: {private}/.git\n')
+        for handler in HANDLERS:
+            with self.subTest(handler=handler):
+                self.assertEqual(self.hook(handler, value={**self.input(handler), 'cwd': str(pointer)}, where=pointer), '{}')
+                self.nothing_started()
+                self.assertEqual(self.lines(), [])
+                self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(str(private))])
 
     def test_the_mode_and_the_switch(self):
         for name, value in ((notices.MODE, 'off'), (notices.INBOX, 'off')):

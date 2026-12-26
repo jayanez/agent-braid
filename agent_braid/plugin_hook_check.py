@@ -28,9 +28,10 @@ import tempfile
 import threading
 import time
 
+from . import git_place
 from . import plugin_notices as notices
 from . import plugin_registry as registry
-from .git_analysis_env import analysis_environment
+from .git_analysis_env import analysis_command, analysis_environment
 from .git_process import (GitCommandBudget, GitCommandFailure, GitCommandLimitExceeded, GitExecutionCancelled,
                           GitExecutionTimeout, GitOutputLimitExceeded, GitProcessStartFailure, GitScratchLimitExceeded, run_git)
 from .git_textual_merge import TextualMerge
@@ -70,6 +71,11 @@ def _output_or_none(found) -> bytes:
     return found.stdout
 
 
+def _confirm(root: Path, shared: Path, env: dict, budget: GitCommandBudget) -> None:
+    found = run_git(root, analysis_command(git_place.QUESTION), env=env, budget=budget, allow_failure=True)
+    git_place.confirm(root, shared, _output_or_none(found))
+
+
 @dataclass(frozen=True)
 class Workspace:
     """What a check may use: the closed fields of the input, and `git` in the registered root."""
@@ -78,17 +84,22 @@ class Workspace:
     env: dict
     budget: GitCommandBudget
     until: float  # `time.monotonic()` at which a check stops its own work
+    shared: Path  # the Git directory that the files of the root name (`git_place.place`)
 
     def left(self) -> float:
         return max(0.0, self.until - time.monotonic())
 
     def git(self, *args: str) -> bytes:
-        return run_git(self.root, args, env=self.env, budget=self.budget).stdout
+        return run_git(self.root, analysis_command(args), env=self.env, budget=self.budget).stdout
+
+    def confirm(self) -> None:
+        """The first command of every check: `git_place.Elsewhere` when `git` reads another repository in the root."""
+        _confirm(self.root, self.shared, self.env, self.budget)
 
     def head(self) -> str | None:
         """The commit of HEAD, or None before the first commit."""
-        found = run_git(self.root, ('rev-parse', '--verify', '--quiet', 'HEAD^{commit}'), env=self.env, budget=self.budget,
-                        allow_failure=True)
+        found = run_git(self.root, analysis_command(('rev-parse', '--verify', '--quiet', 'HEAD^{commit}')), env=self.env,
+                        budget=self.budget, allow_failure=True)
         return _output_or_none(found).decode('ascii').strip() or None
 
     def textual_merge(self) -> TextualMerge:
@@ -109,7 +120,8 @@ def _integration_notice(workspace: Workspace):
 # With one of these the command of the model is about other commits, refs or files than the ones of the registered root:
 # Git obeys them, and `analysis_environment` drops them.
 _ELSEWHERE = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_NAMESPACE', 'GIT_OBJECT_DIRECTORY',
-              'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_REPLACE_REF_BASE', 'GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE')
+              'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_REPLACE_REF_BASE', 'GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE',
+              'GIT_REFERENCE_BACKEND')
 
 # Handler -> check. A check returns None for nothing to say, or a reason code of the record and the notice (or None).
 CHECKS: dict = {'H1': _stop_report, 'H2': _integration_notice}
@@ -139,19 +151,40 @@ def _fields(handler: str, raw: bytes) -> dict:
     return {'cwd': value['cwd'], 'command': call['command']}
 
 
-def _roots(home: Path) -> tuple[set[str], set[str]]:
-    """The workspace and worktree roots that are usable now, and every registered one, read from disk."""
+def _roots(home: Path) -> tuple[dict[str, frozenset[str]], set[str]]:
+    """The workspace and worktree roots that are usable now, each with the roots of its workspace, and every registered
+    one, read from disk."""
     try:
         return registry.registered_roots(home)
     except (registry.RegistryError, OSError):
         raise Failure('registry-unreadable') from None
 
 
-def _registered_root(roots: set[str], cwd: str) -> str | None:
-    """The registered root whose checkout holds `cwd`, from `lstat` only.
+def _own_data(root: str, together: frozenset[str]) -> Path | None:
+    """The Git directory of `root`, if its files show that it is inside a root of the same workspace.
+
+    That is a `.git` directory of `root` itself, or a linked worktree of a main checkout of that workspace, as the two
+    links that Git wrote prove it (`git_place`). A `.git` file that names any other Git directory would make `git`
+    read the refs and objects of a repository that nobody registered; so does a linked worktree that is registered
+    without its main checkout, a submodule and a separate Git directory. All of them are silent. Before a check uses
+    what `git` says there, `git` confirms that it reads this directory (`_confirm`).
+    """
+    try:
+        kind, where = git_place.place(Path(root))
+        if kind != 'own':
+            if where.name != '.git' or str(where.parent) not in together:
+                return None
+            git_place.own_refs(where)  # only now: nothing of a repository outside the workspace is opened
+        return where
+    except git_place.Elsewhere:
+        return None
+
+
+def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> tuple[str, Path] | None:
+    """The registered root whose checkout holds `cwd`, and its Git directory, from the files of a checkout only.
 
     Being below a registered root is not enough: a worktree, a clone or a submodule there has its own HEAD. The first
-    directory with a `.git` entry, going up, must itself be registered.
+    directory with a `.git` entry, going up, must itself be registered, and its Git data must be its own (`_own_data`).
     """
     try:
         if not os.path.isabs(cwd) or os.path.realpath(cwd) != cwd:
@@ -162,7 +195,9 @@ def _registered_root(roots: set[str], cwd: str) -> str | None:
         for directory in (path, *path.parents):
             with suppress(FileNotFoundError):
                 (directory / '.git').lstat()
-                return str(directory) if str(directory) in roots else None
+                found = str(directory)
+                shared = _own_data(found, roots[found]) if found in roots else None
+                return (found, shared) if shared else None
     except (OSError, ValueError):
         pass  # not readable, or not a path at all
     return None
@@ -225,17 +260,20 @@ class _Run:
         usable, registered = _roots(self.home)
         with suppress(OSError):  # only here: before this, it is not known what is inside a workspace
             notices.sweep(registered)
-        root = _registered_root(usable, fields['cwd'])
+        found = _registered_root(usable, fields['cwd'])
         check = CHECKS.get(self.handler)
-        if root is None or check is None:
+        if found is None or check is None:
             return None
+        root, shared = found
         # `git` inherits both directories, and so does every temporary directory that the Git modules make.
         self.temporary = notices.new_temporary(registered)
         tempfile.tempdir = os.environ['TMPDIR'] = str(self.temporary)
         os.chdir(root)
         budget = GitCommandBudget(temp_root=self.temporary, wall_seconds=DEADLINE, max_commands=MAX_GIT_COMMANDS,
                                   cancel_event=self.stopped)
-        return check(Workspace(Path(root), fields, analysis_environment(), budget, self.until))
+        with suppress(git_place.Elsewhere):  # silent, as a root whose files already show it
+            return check(Workspace(Path(root), fields, analysis_environment(), budget, self.until, shared))
+        return None
 
     def answer(self, home: Path | None) -> str:
         """The one line to print. It does not raise."""
@@ -323,21 +361,26 @@ class _InboxRun(_Run):
         usable, registered = _roots(self.home)
         with suppress(OSError):
             notices.sweep(registered)
-        root = _registered_root(usable, cwd)
-        if root is None:
+        found = _registered_root(usable, cwd)
+        if found is None:
             return
-        os.chdir(root)
-        envelope['branch'] = self._branch(root)
+        os.chdir(found[0])
+        try:
+            envelope['branch'] = self._branch(*found)
+        except git_place.Elsewhere:
+            return
         from .view_forward import forward  # here, so that only an event that is sent pays for the viewer modules
         code = forward(envelope, self.until)
         if code not in _NO_FAILURE:
             raise Failure(_FAILURES.get(code, 'internal'))
 
-    def _branch(self, root: str) -> str | None:
+    def _branch(self, root: str, shared: Path) -> str | None:
         """The branch of HEAD, also before its first commit; None when detached, or for a name that the inbox cannot show."""
-        budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=1,
-                                  cancel_event=self.stopped)  # this command writes nothing, so there is no directory
-        found = run_git(Path(root), ('symbolic-ref', '--quiet', 'HEAD'), env=analysis_environment(), budget=budget,
+        budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=2,
+                                  cancel_event=self.stopped)  # these commands write nothing, so there is no directory
+        env = analysis_environment()
+        _confirm(Path(root), shared, env, budget)
+        found = run_git(Path(root), analysis_command(('symbolic-ref', '--quiet', 'HEAD')), env=env, budget=budget,
                         allow_failure=True)
         name = _output_or_none(found).removesuffix(b'\n')
         if not name.startswith(b'refs/heads/'):

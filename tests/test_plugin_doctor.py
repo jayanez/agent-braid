@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from agent_braid import plugin_cli
 from agent_braid.plugin_package import inventory
 from agent_braid.plugin_registry import apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
+from tests.test_plugin_register import git
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -256,6 +258,87 @@ class PluginDoctorTests(unittest.TestCase):
         self.assertEqual(len(json.loads(self.shell(report['problems'][1]['next']))['registry']['workspaces']), 1)
         shutil.rmtree(self.base / 'project two')
         self.assertEqual(self.codes(self.doctor())[-1], 'no-usable-workspace')
+
+    def test_a_registered_root_whose_git_file_names_another_repository_is_named_with_its_reason(self):
+        """The row stays in the registry and is refused when it is used; doctor is where the user learns why."""
+        self.install()
+        other = self.second_repo()
+        shutil.rmtree(self.repo / '.git')
+        (self.repo / '.git').write_text(f'gitdir: {other}/.git\n')
+        report = self.doctor()
+        self.assertEqual((report['verdict'], self.codes(report)), ('action-required', ['git-data-elsewhere']))
+        problem = report['problems'][0]
+        self.assertIn(str(self.repo), problem['summary'])
+        self.assertIn('does not name it back', problem['summary'])
+        self.assertIn('`git config core.worktree', problem['summary'])
+        self.assertIn('Never do that in a directory that you received', problem['summary'])
+        self.assertNotIn(str(other), json.dumps(report))
+        self.assertEqual(json.loads(self.shell(problem['next']))['registry']['workspaces'], [])
+
+    def test_git_that_refuses_or_does_not_answer_is_not_called_another_place(self):
+        worktree = self.base / 'worktree'
+        git('-C', self.repo, 'commit', '-q', '--allow-empty', '-m', 'first')
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', worktree)
+        preview = plan_setup(self.home, [self.repo], worktree_roots=[worktree])
+        apply(self.home, preview, preview['previewDigest'])
+        tools = self.base / 'slow tools'
+        tools.mkdir()
+        (tools / 'git').write_text(f'#!/bin/sh\ncase "$*" in *--git-common-dir*) exec sleep 20;; esac\nexec {shutil.which("git")} "$@"\n')
+        (tools / 'git').chmod(0o755)
+        report = self.doctor(PATH=f'{tools}{os.pathsep}{os.environ["PATH"]}')
+        self.assertEqual(self.codes(report), ['git-timeout'])  # one wait, not one for each root
+        entry = (worktree / '.git').read_text()
+        (worktree / '.git').write_text(f'gitdir: {self.second_repo()}/.git\n')
+        report = self.doctor(PATH=f'{tools}{os.pathsep}{os.environ["PATH"]}')
+        self.assertEqual(self.codes(report), ['git-timeout', 'git-data-elsewhere'])  # the files are still read
+        (tools / 'git').write_text('#!/bin/sh\nexit 1\n')
+        self.assertEqual(self.codes(self.doctor(code=1, PATH=str(tools))), ['git-unavailable', 'git-data-elsewhere'])
+        (worktree / '.git').write_text(entry)
+        with (self.repo / '.git' / 'config').open('a') as stream:
+            stream.write('[broken')
+        report = self.doctor()
+        self.assertEqual((report['verdict'], self.codes(report)), ('action-required', ['git-refuses'] * 2))
+        self.assertNotIn('removal', report['problems'][0]['summary'])
+        self.assertEqual(report['problems'][0]['next'], shlex.join(['git', '-C', str(self.repo), 'status']))
+
+    def test_a_registered_worktree_that_names_another_repository_gets_the_remedy_too(self):
+        worktree = self.base / 'worktree'
+        worktree.mkdir()
+        preview = plan_setup(self.home, [self.repo], worktree_roots=[worktree])
+        apply(self.home, preview, preview['previewDigest'])
+        (worktree / '.git').write_text(f"gitdir: {self.second_repo()}/.git\n")
+        problem, = self.doctor()['problems']
+        self.assertIn(f'The registered worktree {worktree} of {self.repo}', problem['summary'])
+        self.assertIn('Never do that in a directory that you received', problem['summary'])
+
+    def test_a_registered_root_that_borrows_refs_or_objects_is_named_with_its_reason(self):
+        """A `.git` directory of the root itself can still read another repository; doctor does not call it clean."""
+        self.install()
+        other = self.second_repo()
+        data = self.repo / '.git'
+        (data / 'objects' / 'info').mkdir(exist_ok=True)
+
+        def named(reason):
+            report = self.doctor()
+            self.assertEqual((report['verdict'], self.codes(report)), ('action-required', ['git-data-elsewhere']))
+            self.assertIn(reason, report['problems'][0]['summary'])
+            self.assertNotIn(str(other), json.dumps(report))
+
+        (data / 'objects' / 'info' / 'alternates').write_text(f'{other}/.git/objects\n')
+        named('borrows the objects of another place')
+        self.assertIn('`git repack -a -d`', self.doctor()['problems'][0]['summary'])  # a row of alpha.9 finds its way back
+        (data / 'objects' / 'info' / 'alternates').unlink()
+        self.assertEqual(self.codes(self.doctor()), [])
+        config = (data / 'config').read_text()
+        for line, reason in ((f'[core] worktree = {other}', 'Git reads another working tree'),
+                             (f'[extensions] refStorage = files://{other}/.git', 'reads the refs of another place')):
+            (data / 'config').write_text(f'{config}{line}\n')
+            named(reason)
+        (data / 'config').write_text(config)
+        shutil.rmtree(data / 'refs' / 'heads')
+        (data / 'refs' / 'heads').symlink_to(other / '.git' / 'refs' / 'heads')
+        named('links to the Git data of another place')
+        self.assertNotIn('Only if', self.doctor()['problems'][0]['summary'])  # no remedy helps here, so none is printed
 
     def test_deleted_results_ask_to_register_again_not_to_remove(self):
         self.install()

@@ -91,9 +91,17 @@ Number of commands
     the index entries come from ``git ls-files --stage``, one command for each
     ``INDEX_PATH_BYTES`` of changed paths. A batch holds at most
     ``BATCH_BYTES`` of contents, so that is what is in memory at a time. A
-    file that does not fit in a batch is read by a command of its own, under
-    the same limit as any other output (8 MB). Each source is still observed
-    twice, by separate commands.
+    file that does not fit in a batch is read by a command of its own
+    (``git cat-file blob``), under the same limit as any other output (8 MB).
+    Each source is still observed twice, by separate commands.
+
+Programs that the repository names
+    Every command is built by ``git_analysis_env.analysis_command``: no
+    command shows a commit, and every diff has no external diff, no textconv
+    and a submodule as its two commit ids, whatever the repository or a
+    submodule configures. A file entry of a tree that names a commit, a tag
+    or a tree is a binary change (``B``), so its pairs are ``unknown``; an
+    entry whose object is missing is refused.
 
 A reason that changes a pair's class is listed before the path sentences.
 
@@ -110,9 +118,10 @@ from pathlib import Path
 import subprocess
 
 from . import analysis_reasons as reasons
+from . import git_place
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
 from .footprint_overlap import _fold_path
-from .git_analysis_env import analysis_environment, user_excludes_file
+from .git_analysis_env import analysis_command, analysis_environment, user_excludes_file
 from .git_process import GitCommandBudget, GitCommandFailure, run_git
 from .git_textual_merge import ATTRIBUTES_LIMIT, TextualMerge
 
@@ -150,6 +159,7 @@ def _require(condition: bool, message: str, *, pointer: str | None = None,
 def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
                 budget: GitCommandBudget | None = None,
                 allow_failure: bool = False, input_bytes: bytes | None = None):
+    args = analysis_command(args)  # the one place that decides what a Git command of an analysis may be
     if budget is not None:
         try:
             return run_git(cwd, args, env=env or os.environ.copy(), budget=budget,
@@ -188,7 +198,7 @@ def _text(output: bytes, label: str) -> str:
 
 def _nul_in_blobs(root: Path, objects: list[str], env: dict[str, str] | None = None,
                   budget: GitCommandBudget | None = None) -> list[bool]:
-    """Whether each blob holds a NUL byte, in the order of ``objects`` (full object ids)."""
+    """Whether each object is not text: a blob with a NUL byte, or no blob at all. In the order of ``objects``."""
     if not objects:
         return []
     form = "%(objecttype) %(objectsize)"
@@ -218,17 +228,22 @@ def _nul_in_blobs(root: Path, objects: list[str], env: dict[str, str] | None = N
     used = 0
     for name, header in zip(objects, headers):
         kind, _, digits = header.partition(b" ")
-        size = int(digits) if kind == b"blob" and digits.isdigit() else None
-        cost = None if size is None else size + len(header) + 2
-        alone = cost is None or cost > limit
+        _require(kind in {b"blob", b"commit", b"tag", b"tree"} and digits.isdigit(),
+                 "Git observation failed: an object of the source is missing")
+        size = int(digits)
+        cost = size + len(header) + 2
+        alone = kind != b"blob" or cost > limit
         if alone or used + cost > limit:
             read_batch()  # what comes first in path order is also refused first
             used = 0
-        if alone:
-            # Too large for a batch, or not a blob that Git can read: Git's own answer about this object.
-            _require(budget is not None or size is None or size <= MAX_GIT_OUTPUT,
-                     "Git observation exceeds 8 MB")
-            found.append(b"\0" in _git(root, "show", name, env=env, budget=budget))
+        if kind != b"blob":
+            # A file entry that names a commit, a tag or a tree. It is not text, and no command is asked to print
+            # it: `git show` would run the textconv filter and the signature checker that the repository names.
+            found.append(True)
+        elif alone:
+            # Too large for a batch: read alone, by object id, which applies no attribute of a path.
+            _require(budget is not None or size <= MAX_GIT_OUTPUT, "Git observation exceeds 8 MB")
+            found.append(b"\0" in _git(root, "cat-file", "blob", name, env=env, budget=budget))
         else:
             batch.append((name, header, size))
             used += cost
@@ -270,12 +285,26 @@ def _read_bounded(path: Path) -> bytes:
         return stream.read(MAX_GIT_OUTPUT + 1)
 
 
+def confirm_place(root: Path, shared: Path, budget: GitCommandBudget) -> None:
+    """Ask Git which repository it reads in `root`; ``git_place.Elsewhere`` unless it is the one of ``git_place.place``."""
+    git_place.confirm(root, shared, _git(root, *git_place.QUESTION, env=analysis_environment(), budget=budget))
+
+
 def _repo_root(path: Path, env: dict[str, str] | None = None,
                budget: GitCommandBudget | None = None) -> Path:
     root = Path(_text(_git(path, "rev-parse", "--show-toplevel", env=env, budget=budget),
                       "repository root"))
     _require(root.is_absolute() and root.is_dir(), "repository must be a non-bare worktree")
-    return root.resolve()
+    root = root.resolve()
+    # `core.worktree` can name the checkout of another repository, and every later command runs in `root`.
+    if root != path and _git_directory(root, env, budget) != _git_directory(path, env, budget):
+        raise InvalidGitAnalysis("the Git data of the directory names a working tree of another repository")
+    return root
+
+
+def _git_directory(path: Path, env: dict[str, str] | None, budget: GitCommandBudget | None) -> Path:
+    return Path(_text(_git(path, "rev-parse", "--absolute-git-dir", env=env, budget=budget),
+                      "Git directory")).resolve()
 
 
 def _common_identity(root: Path, base: str, env: dict[str, str] | None = None,

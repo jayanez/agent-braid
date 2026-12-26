@@ -273,6 +273,35 @@ class BuilderPathTests(unittest.TestCase):
         self.assertTrue(guard.call_args.args[0].name.startswith('.plugin-build-'), 'the guard sees the whole marketplace, sources included')
 
 
+class PluginOnlySkillTests(unittest.TestCase):
+    """The skills that only the plugin has are copied from tracked regular files, as the workflows are."""
+
+    def test_an_ignored_file_and_a_link_in_a_skill_directory_never_ship(self):
+        source = ROOT / 'integrations/agent-braid/plugin/setup'
+        ignored, link = source / '.DS_Store', source / '.env'  # both names are in .gitignore, so the tree stays clean
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        secret = Path(scratch.name) / 'secret'
+        secret.write_text('not for the package\n')
+        for path in (ignored, link):
+            self.assertFalse(os.path.lexists(path), f'{path.name} is in the way')
+            self.addCleanup(path.unlink, missing_ok=True)
+        ignored.write_text('ignored\n')
+        link.symlink_to(secret)
+        self.assertEqual(_REAL_RUN(['git', 'status', '--porcelain', '--', str(source)], cwd=ROOT,
+                                   capture_output=True, check=True).stdout, b'')
+        output = Path(scratch.name) / 'out'
+        with mock.patch.object(build_native_plugin.subprocess, 'run', side_effect=_fake_run), \
+                mock.patch.object(build_native_plugin, 'extract_runtime', side_effect=_fake_extract), \
+                mock.patch.object(build_native_plugin, '_download'), \
+                mock.patch.object(build_native_plugin, 'prepare_bytecode', return_value={'mode': 'fixture'}):
+            assemble(output, Path(scratch.name) / 'cache', platforms=['macos-arm64'], allow_dirty=True)
+        tracked = _REAL_RUN(['git', 'ls-files', '-z', '--', '.'], cwd=source, capture_output=True, check=True).stdout
+        packaged = output / 'plugins/agent-braid/skills/setup'
+        self.assertEqual(sorted(str(path.relative_to(packaged)) for path in packaged.rglob('*') if not path.is_dir()),
+                         sorted(os.fsdecode(name) for name in tracked.split(b'\0') if name))
+
+
 class RuntimeLicenseTests(unittest.TestCase):
     """The package names each library inside its Python runtimes with its licence text, or it is not built."""
     ELF, MACH_O = b'\x7fELF', b'\xcf\xfa\xed\xfe'

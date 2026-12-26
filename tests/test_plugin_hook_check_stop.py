@@ -16,7 +16,7 @@ import time
 import unittest
 import unittest.mock
 
-from agent_braid import plugin_hook_check as hook_check, plugin_notice_checks as checks, plugin_notices as notices
+from agent_braid import git_place, plugin_hook_check as hook_check, plugin_notice_checks as checks, plugin_notices as notices
 from agent_braid.git_analysis_env import analysis_environment
 from agent_braid.git_process import GitCommandBudget
 from agent_braid.plugin_hook_check import Failure, Workspace
@@ -84,7 +84,8 @@ class Base(HookBase):
     def check(self, root):
         with tempfile.TemporaryDirectory() as scratch:
             budget = GitCommandBudget(temp_root=Path(scratch), cancel_event=threading.Event())
-            return checks.stop_report(Workspace(root, {'idle': True}, analysis_environment(), budget, time.monotonic() + 60))
+            return checks.stop_report(Workspace(root, {'idle': True}, analysis_environment(), budget, time.monotonic() + 60,
+                                                  git_place.place(root)[1]))
 
     def report(self, root):
         """The numbers of the text that is never sent: conflicts, named pairs, the rest, shared, unknown."""
@@ -378,7 +379,8 @@ class TimeTests(Base):
         root = self.agents('t', ('a', ONE), ('b', FAR))
         with tempfile.TemporaryDirectory() as scratch, self.assertRaisesRegex(Failure, '^timeout$'):
             budget = GitCommandBudget(temp_root=Path(scratch), cancel_event=threading.Event())
-            checks.stop_report(Workspace(root, {'idle': True}, analysis_environment(), budget, time.monotonic()))
+            checks.stop_report(Workspace(root, {'idle': True}, analysis_environment(), budget, time.monotonic(),
+                                          git_place.place(root)[1]))
 
 
 if __name__ == '__main__':

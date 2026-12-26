@@ -5,7 +5,8 @@ Every run is a process of its own. `DRIVER` starts the real command with an audi
 process start and socket, and with a stand-in for the check; the real checks have their own modules, which use `Base`
 with the stand-in `none`. `git` is a script that logs its directory, arguments and Git variables and then runs the real
 one. Reads that `git` itself makes are not traced; that it changes nothing is tested by comparing the repository before
-and after.
+and after. Where `git` reads from is decided before it starts: the tests with a `.git` file that names another place
+require that nothing starts unless the Git data is inside a root of the same workspace.
 """
 import ast
 import json
@@ -61,7 +62,7 @@ def ready(workspace):
 
 def slow_git(workspace):
     ready(workspace)
-    workspace.git('hash-object', '--stdin-paths')
+    workspace.git('cat-file', '--batch')
 
 def hang(workspace):
     ready(workspace)
@@ -356,6 +357,109 @@ class WorkspaceTests(Base):
                 self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(
                     (str(self.repo), str(other), str(link)))])
 
+    def point(self, root, target):
+        """Make the registered `root` a directory whose `.git` file names `target`, as after a swap or an old registration."""
+        shutil.rmtree(root / '.git')
+        (root / '.git').write_text(f'gitdir: {target}\n')
+
+    def silent(self, cwd, *closed):
+        for handler in ('H1', 'H2'):
+            with self.subTest(cwd=str(cwd), handler=handler):
+                self.assertEqual(self.hook(handler, value=self.input(handler, cwd), where=cwd), '{}')
+                self.assertEqual((self.trace('subprocess.Popen'), self.git_log.read_text(), self.lines()), ([], '', []))
+                self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(tuple(map(str, closed)))])
+
+    def test_a_registered_root_whose_git_file_names_another_repository_is_not_read(self):
+        """Git would follow the file and read the refs and objects of a repository that nobody registered."""
+        private = self.repository('private')
+        git('-C', private, 'worktree', 'add', '-q', '--detach', self.user / 'private-linked')
+        for name, target in (('repository', private / '.git'), ('entry', private / '.git' / 'worktrees' / 'private-linked')):
+            pointer = self.repository(f'pointer-{name}')
+            self.register(pointer)
+            self.point(pointer, target)
+            self.assertIn(str(pointer), registry.registered_roots(self.home)[0])  # the row is still there
+            self.silent(pointer, private / '.git' / 'objects', private / '.git' / 'refs', private / '.git' / 'HEAD',
+                        private / '.git' / 'config', private / 'file')
+        borrowed = self.repository('borrowed')
+        self.register(borrowed)
+        (borrowed / '.git' / 'commondir').write_text(f'{private}/.git\n')
+        self.silent(borrowed, private)
+        whole = self.repository('whole')
+        self.register(whole)
+        shutil.rmtree(whole / '.git')
+        (whole / '.git').symlink_to(private / '.git')
+        self.silent(whole, private)
+        # A `.git` directory of the root itself that borrows: objects by `alternates`, refs by a link below `refs`.
+        objects, refs, linked = self.repository('objects'), self.repository('refs'), self.user / 'objects-linked'
+        git('-C', objects, 'worktree', 'add', '-q', '--detach', linked)
+        self.register(objects, [linked])
+        self.register(refs)
+        (objects / '.git' / 'objects' / 'info').mkdir(exist_ok=True)
+        (objects / '.git' / 'objects' / 'info' / 'alternates').write_text(f'{private}/.git/objects\n')
+        shutil.rmtree(refs / '.git' / 'refs' / 'heads')
+        (refs / '.git' / 'refs' / 'heads').symlink_to(private / '.git' / 'refs' / 'heads')
+        for root in (objects, linked, refs):
+            self.silent(root, private)
+        # The configuration of the repository can name the refs of another one; its linked worktree reads them too.
+        named, beside = self.repository('named'), self.user / 'named-linked'
+        git('-C', named, 'worktree', 'add', '-q', '--detach', beside)
+        self.register(named, [beside])
+        with (named / '.git' / 'config').open('a') as stream:
+            stream.write(f'[extensions]\n\trefStorage = files://{private}/.git\n')
+        for root in (named, beside):
+            self.silent(root, private)
+
+    def test_a_root_where_git_reads_another_repository_is_silent(self):
+        """The `.git` directory is there and names nothing, and Git does not take it for one: it looks further by itself."""
+        outer = self.repository('outer')
+        inside, bare = outer / 'inside', self.repository('bare-like')
+        git('init', '-q', '-b', 'main', inside)
+        git('-C', inside, 'commit', '-q', '--allow-empty', '-m', 'first')
+        for root in (inside, bare):
+            self.register(root)
+            shutil.rmtree(root / '.git')
+            (root / '.git').mkdir()
+        (bare / 'HEAD').write_text('ref: refs/heads/main\n')  # the root itself as a bare repository that shares `outer`
+        (bare / 'commondir').write_text(f'{outer}/.git\n')
+        asked = '-C {0} rev-parse --show-toplevel --git-common-dir|'
+        for root, record in ((inside, []), (bare, ['guard-error:git-unavailable'])):
+            for handler in ('H1', 'H2'):
+                with self.subTest(root=root.name, handler=handler):
+                    self.assertEqual(self.hook(handler, 'none', value=self.input(handler, root), where=root), '{}')
+                    self.assertEqual([line.split('|', 1)[1] for line in self.git_log.read_text().splitlines()],
+                                     [asked.format(root)])
+                    self.assertEqual([line.split()[-1] for line in self.lines()], record)
+
+    def test_a_root_whose_path_has_a_colon_is_read(self):
+        root = self.repository('with:colon')
+        self.register(root)
+        self.assertIn('additionalContext', self.hook('H2', 'none', value=self.input('H2', root), where=root))
+
+    def test_a_linked_worktree_is_read_only_with_its_main_checkout_in_the_same_workspace(self):
+        together, alone = self.user / 'together', self.user / 'alone'
+        lone = self.repository('lone')
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', together)
+        git('-C', lone, 'worktree', 'add', '-q', '--detach', alone)
+        module = self.repository('module-source')
+        git('-C', self.repo, 'submodule', '--quiet', 'add', module, 'module')
+        self.register(self.repo, [together])
+        self.register(alone)  # the main checkout `lone` is in no workspace
+        self.register(self.repo / 'module')
+        for handler in ('H1', 'H2'):
+            output = self.hook(handler, value=self.input(handler, together), where=together)
+            self.assertEqual('additionalContext' in output, handler == 'H2')
+            self.assertEqual(len(self.lines()), 1)
+        # Of the place that a `.git` file names, only the two link files of a worktree entry are ever opened.
+        data = [lone / 'file', *(lone / '.git' / name for name in ('objects', 'refs', 'HEAD', 'config', 'index'))]
+        self.silent(alone, *data)
+        self.silent(self.repo / 'module', self.repo / '.git' / 'modules')
+        # Registered in another workspace is not enough: the worktree of `lone` stays silent beside `w`.
+        self.register(self.repo, [together, alone])
+        self.silent(alone, *data)
+        self.register(lone, [alone])
+        self.assertIn('additionalContext', self.hook(value=self.input('H2', alone), where=alone))
+        self.lines()
+
     def test_a_run_changes_nothing_but_the_record(self):
         notices.store(self.home, 'mode', 'warn')
         before = tree(self.repo), {k: v for k, v in tree(self.home).items() if not k.startswith('notify')}
@@ -388,7 +492,8 @@ class WorkspaceTests(Base):
     def test_an_inherited_git_dir_is_not_used(self):
         other = self.repository('other')
         git('-C', other, 'switch', '-q', 'side')
-        for name in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_INDEX_FILE', 'GIT_WORK_TREE'):
+        for name in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_INDEX_FILE', 'GIT_WORK_TREE',
+                     'GIT_REFERENCE_BACKEND'):
             with self.subTest(name):
                 # The command of the model would obey it, so H2 has nothing to say about the registered root.
                 self.assertEqual((self.hook(**{name: other / '.git'}), self.git_log.read_text(), self.lines()), ('{}', '', []))
@@ -456,12 +561,12 @@ class TimeTests(Base):
         return process, directory
 
     def sleeping_git(self):
-        """`git hash-object` ignores TERM and sleeps in a program whose path is in this test's directory."""
+        """`git cat-file` ignores TERM and sleeps in a program whose path is in this test's directory."""
         program = self.base / 'sleeping'
         program.write_text('#!/bin/sh\ntrap "" TERM\nwhile :; do sleep 1; done\n')
         program.chmod(0o755)
         self.addCleanup(self.kill_sleepers)
-        self.fake_git(f'case "$*" in *hash-object*) exec {program};; *) exec {shutil.which("git")} "$@";; esac')
+        self.fake_git(f'case "$*" in *cat-file*) exec {program};; *) exec {shutil.which("git")} "$@";; esac')
 
     def test_the_deadline_stops_git_and_removes_the_directory(self):
         self.sleeping_git()

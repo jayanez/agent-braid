@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import hashlib
 import itertools
@@ -24,7 +25,7 @@ from urllib.parse import quote, unquote, urlsplit
 import uuid
 
 from . import __version__
-from . import analysis, analyze_work_schema, git_adapter, mcp_runtime
+from . import analysis, analyze_work_schema, git_adapter, git_place, mcp_runtime
 from . import git_replay, git_runtime, runtime_policy, runtime_scheduler
 # Imported here and not at the call: an update can delete the directory this server runs from.
 from . import units
@@ -174,6 +175,20 @@ def _path_refusal(pointer: str, expected: str) -> analysis.InvalidAnalysis:
     The pointer names the request field; the answer still does not say whether the path exists.
     """
     return analysis.InvalidAnalysis(_PATH_REFUSAL, pointer=pointer, expected=expected)
+
+
+@contextmanager
+def _refusing_other_git_data(pointer: str):
+    """Turn a root whose Git data is not its own (`git_place.Elsewhere`) into a refusal that names its field.
+
+    Git would follow it and answer with the commits and file names of a repository that nobody registered. The
+    checks run before each analysis: a root can become such a pointer after it was registered.
+    """
+    try:
+        yield
+    except git_place.Elsewhere as exc:
+        raise analysis.InvalidAnalysis(f"Git checkout is not accepted: {exc}", pointer=pointer,
+                                       expected="a checkout whose Git data is its own") from None
 
 
 def _permitted_path(value: str, allowed: set[Path]) -> bool:
@@ -745,6 +760,15 @@ class ToolingService:
             source = operation["source"]
             if source.get("kind") == "worktree" and not _permitted_path(source["path"], roots):
                 raise _path_refusal(f"/operations/{index}/source/path", _WORKTREE_FORM)
+        named = [(request["repository"], "/repository")]
+        named += [(operation["source"]["path"], f"/operations/{index}/source/path")
+                  for index, operation in enumerate(request["operations"]) if operation["source"].get("kind") == "worktree"]
+        checkouts = {}  # each checkout once: its field and its Git directory, from its files, before Git starts
+        for path, pointer in named:
+            path = Path(path).expanduser().resolve()
+            if path not in checkouts:
+                with _refusing_other_git_data(pointer):
+                    checkouts[path] = pointer, git_place.place(path, configured=True)[1]
         # Analysis only, so a base that moved on is accepted and every pair is also merged as text:
         # the report and the provenance then carry textualMerge, mergeBase and baseTextualMerge.
         # The budget carries the cancellation of this call to every Git command.
@@ -752,6 +776,9 @@ class ToolingService:
             budget = GitCommandBudget(temp_root=Path(scratch), wall_seconds=GIT_WALL_SECONDS,
                                       max_commands=GIT_MAX_COMMANDS, max_output_bytes=GIT_MAX_OUTPUT_BYTES,
                                       cancel_event=cancelled)
+            for path, (pointer, where) in checkouts.items():
+                with _refusing_other_git_data(pointer):
+                    git_adapter.confirm_place(path, where, budget)
             report, provenance = git_adapter.analyze_git_with_provenance(
                 request, budget=budget, allow_moved_base=True, textual_merge=True)
         return self._advised({"report": report, "provenance": provenance}, kind, request)

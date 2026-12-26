@@ -37,6 +37,9 @@ spacing of a GitHub page, or at 12 pt, it takes two.
 
 ## The checks of the pilot build
 
+**The build below is from before the corrections of the security review, and it will not be published.** A new one is made, the checks are repeated on it,
+and every figure of the kit next to the words "pilot build" is replaced.
+
 These ran on 2026-12-26 on the pilot build itself, without a session of Claude Code. The kit takes from them only the figures next to the words
 "pilot build"; its other observed values are still from the commits above. The build is one artifact, made on Linux by the [build workflow](../../.github/workflows/plugin-build.yml):
 commit `568fb2b3`, run 51867311111, `treeSha256` `267887f2c852cecdecc138a0ce6fe005b96832c44c476ec57db558b02e7307be`. A second build of the

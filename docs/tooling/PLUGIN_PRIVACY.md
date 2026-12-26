@@ -47,14 +47,55 @@ local Git commands in the selected repository. They get an environment built fro
 an allowlist: inherited `GIT_*` variables are dropped, system and user Git
 configuration and the user attributes file are not read, pathspecs are literal,
 replace refs are ignored, no missing object is fetched and the index is not
-rewritten. No hook, file-system monitor, external diff or text conversion program
-runs. The repository's own configuration is still read and trusted. A working
+rewritten. No hook, file-system monitor, external diff, text conversion program
+or signature checker runs. The repository's own configuration is still read, so
+this does not rest on the environment alone: the analysis, the merge as text and
+the hook check build every Git command in one place
+(`agent_braid/git_analysis_env.py`), which accepts a fixed list of commands. None
+of them shows a commit or a tag, a file is read by its object id, and every diff
+is asked for without an external diff, without text conversion and with a
+submodule as the two commit ids of its entry, so Git starts no second command
+inside a submodule. Up to `0.1.0-alpha.9`, and in the source before this change,
+one command (`git show`) could run a text conversion program or a signature
+checker that the repository's own configuration names, and a diff could run the
+external diff of a checked-out submodule; a plain clone does not carry such a
+configuration, a repository received as an archive or on a shared directory can.
+A tree entry that names a commit, a tag or a tree as a file counts as a binary
+change, so its pairs are `unknown`. The command `agent-braid check-ownership`
+is not such an analysis: you run it on your own repository under your own Git
+configuration, and there Git starts what it starts for you anyway. A working
 tree whose repository configuration defines a clean or process filter is refused
 with that reason; commits of the same repository can still be analyzed. A working
 tree is read without entering its submodules, so nothing a submodule configures
 runs: a submodule checked out at another commit counts as a change of its path,
-and uncommitted changes inside a submodule are not observed. A repository that
+and uncommitted changes inside a submodule are not observed. To compare that
+commit Git reads the `HEAD` of the Git directory that the `.git` of the submodule
+names, wherever it is; the answer says only that the path changed. A repository that
 Git accepts only through a user-level `safe.directory` entry is refused.
+
+A registered directory is analysed only when its Git data is its own. A `.git`
+file can name any Git directory on the machine, and Git follows it; a directory
+that somebody else prepared could so make an analysis answer with the commit ids
+and file names of another repository of the user. Registration, each analysis and
+each hook check therefore read the links from the file system
+(`agent_braid/git_place.py`), and accept a `.git` directory of the root itself,
+a linked worktree that its repository lists (both links are there), and a Git
+directory whose own configuration names the root (`core.worktree`, which Git
+writes for a submodule). In each of them the Git directory must borrow nothing:
+no `objects/info/alternates` file, no symbolic link at or below its refs, its
+objects and its logs or in the place of a file such as `HEAD` or the index, also in
+its worktree entries, no
+`extensions.refStorage` with a location in its configuration, and no path in
+`reftable/tables.list`. Anything else is refused with its reason. An analysis and a hook
+check start no Git before this check. Registration, each
+analysis and each hook check then ask Git
+which working tree and which Git directory it uses there, and refuse if they are
+not the same ones, for example because `core.worktree` names another directory.
+`plugin setup` and `plugin register` ask Git for the top level of the directory
+before the check; both apply the rule before the worktrees are listed and before
+anything is registered. What each
+command does with each kind is in
+[the plugin guide](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is).
 
 One value is taken from user configuration: the location of the user's ignore
 file (`core.excludesFile`, or Git's default location), read once with

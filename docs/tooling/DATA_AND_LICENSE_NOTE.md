@@ -29,7 +29,13 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 - **The `git` commands of an analysis** ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
   command is the exception: it reads the place of the ignore file from the user's configuration, and follows
   `GIT_CONFIG_GLOBAL`. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
-  or `process` filter, uncommitted work is refused.
+  or `process` filter, uncommitted work is refused. No command of an
+  analysis shows a commit, and every diff is asked for without an external diff, without text conversion and without
+  entering a submodule, so a program that the repository's configuration names is not started for committed work
+  either ([details](PLUGIN_PRIVACY.md)).
+- **A `.git` file that names another repository.** A registered directory is read only when its Git data is its own: a `.git` directory, a linked worktree that its repository
+  lists, or a Git directory whose configuration names the directory. Otherwise registration, the analysis and the hook
+  check refuse ([each kind](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)).
 - **Other `git` commands.** Registration, the checks of registered repositories and `doctor` run `git rev-parse`, `git worktree list`
   and `git --version`. They ignore `GIT_*` variables, but use the Git configuration of the user and of the repository.
 - **It also reads logs of the host.** The packaged skill `telemetry-audit` reads the MCP logs that Claude Code writes about this
@@ -86,7 +92,8 @@ The viewer listens only on the loopback address. Telemetry is exported only by h
 
 ## 4. Known defects of alpha.9
 
-`0.1.0-alpha.9` was withdrawn on 2026-12-24. Each case was run on both packages, except the last:
+`0.1.0-alpha.9` was withdrawn on 2026-12-24. Each case was run on both packages, except the last
+three: the corrections of the two before the last were run in the source and not yet on a package, and the last was only read:
 
 | Defect of alpha.9 | In alpha.10 |
 |---|---|
@@ -94,6 +101,8 @@ The viewer listens only on the loopback address. Telemetry is exported only by h
 | It can call conflicting work `independent-candidate`: a file in one branch, a directory with that name in another | fixed: `conflicting`. The 105 cases of the [corpus](../../examples/analysis/false-safe-corpus.json) give 0 false "independent" answers, and cover nothing else |
 | `git` runs commands that its configuration names when uncommitted work is analysed | fixed. If the repository itself configures a `clean` or `process` filter, uncommitted work is refused, with the reason |
 | A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
+| On committed work too, `git` can run a program that the repository's own configuration names. A plain clone does not carry such a configuration; an archive or a shared directory can | fixed |
+| A directory whose `.git`, or the configuration in it, names or borrows from another repository can be registered, and the answers then have file names and commit ids of that one | fixed: refused, with the reason |
 | `git` can fetch missing objects in a partial clone | fixed; read in the source, not observed |
 
 **Open in alpha.10:**
