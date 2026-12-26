@@ -47,7 +47,10 @@ symlink supplied as the result root.
 Git observation removes inherited `GIT_*` control variables, ignores global and
 system configuration, and disables fsmonitor and hooks. Configured repository
 clean, smudge or process filters are unsupported and cause refusal before they
-can run. The recorded Git status belongs to this controlled configuration; it
+can run. The observing commands are built in one place, which accepts no command
+that shows a commit and asks for every diff without an external diff, without text
+conversion and without entering a submodule
+([Git analysis](PLUGIN_PRIVACY.md)). The recorded Git status belongs to this controlled configuration; it
 does not attest every user-specific Git configuration.
 
 The in-flight cancellation case exercises the application-level asyncio worker

@@ -29,7 +29,14 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 - **The `git` commands of an analysis** ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
   command is the exception: it reads the place of the ignore file from the user's configuration, and follows
   `GIT_CONFIG_GLOBAL`. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
-  or `process` filter, uncommitted work is refused.
+  or `process` filter, uncommitted work is refused. In the source after `0.1.0-alpha.9` (unreleased), no command of an
+  analysis shows a commit, and every diff is asked for without an external diff, without text conversion and without
+  entering a submodule, so a program that the repository's configuration names is not started for committed work
+  either ([details](PLUGIN_PRIVACY.md)).
+- **A `.git` file that names another repository.** In the source after `0.1.0-alpha.9` (unreleased), a registered
+  directory is read only when its Git data is its own: a `.git` directory, a linked worktree that its repository
+  lists, or a Git directory whose configuration names the directory. Otherwise registration, the analysis and the hook
+  check refuse ([each kind](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)).
 - **Other `git` commands.** Registration, the checks of registered repositories and `doctor` run `git rev-parse`, `git worktree list`
   and `git --version`. They ignore `GIT_*` variables, but use the Git configuration of the user and of the repository.
 - **It also reads logs of the host.** The packaged skill `telemetry-audit` reads the MCP logs that Claude Code writes about this

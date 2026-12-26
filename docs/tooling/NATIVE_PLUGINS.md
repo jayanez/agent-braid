@@ -308,7 +308,8 @@ one question. Only `y` or `yes` registers; no answer changes nothing.
 - **What does not change.** The registration is for analysis only. It gives no execution authority, changes no consent and
   no other repository, and removes nothing. A repository with execution enabled gains no worktree in this way.
 - **What it refuses, with the reason.** The root of the file system, your home directory or one above it, a temporary
-  directory, a repository inside another one (a submodule, for example), the private Agent Braid directory, and a registry
+  directory, a repository inside another one (a submodule, for example), the private Agent Braid directory, a directory
+  whose `.git` names a Git directory that does not name it back ([the rule](#where-the-git-data-of-a-root-is)), and a registry
   that needs a repair or a migration first. A single worktree in such a place is left out and listed. If
   you do want one of them, `plugin setup` below still registers it after a preview. If Git does not answer in time, the
   command says so; run it again.
@@ -320,6 +321,40 @@ one question. Only `y` or `yes` registers; no answer changes nothing.
 
 The registry keeps its format, so `0.1.0-alpha.9` reads the result. Then reconnect the MCP server in the sessions that are
 already open (in Claude Code, `/mcp`).
+
+### Where the Git data of a root is
+
+Unreleased: this rule is in the source and not in `0.1.0-alpha.9`.
+
+A `.git` file can name any Git directory on the machine, and Git follows it. A directory that somebody else prepared
+could so make Agent Braid answer with the commit ids and file names of another repository of yours. `plugin register`,
+`plugin setup`, each `analyze-work` call with kind `git` and each hook check of the notices companion therefore read
+the links of the directory first, without starting Git, and go on only when Git itself links the two places in both
+directions.
+
+| The root is | `plugin register` | `plugin setup --source-root` | `analyze-work` | hook check (notices, inbox) |
+|---|---|---|---|---|
+| a checkout with its own `.git` directory | registers it | registers it | analysed | answers |
+| a linked worktree whose main checkout is in the same workspace | registers the main checkout and adds the worktree | adds it with `--worktree-root` | analysed | answers |
+| a linked worktree alone: of a bare repository, or with a main checkout that is not registered | of a bare repository: registers it and shows where its Git data is, with `--yes` too | registers it; the preview has a line that names the Git directory outside the root | analysed | silent (`{}`): Git would read a repository that is not registered |
+| a submodule as its own root | refused: it is inside another repository | registers it; the preview names its Git directory in the outer repository | analysed | silent |
+| a directory made with `git init --separate-git-dir` | refused with the reason | refused with the reason | refused | silent |
+| a `.git` file that names a Git directory which does not name the root back | refused with the reason | refused with the reason | refused with the reason and the request field | silent |
+| a `.git` that is a link, a `.git` directory with a `commondir` file, or with `HEAD`, `objects`, `refs` or `packed-refs` as links (`git-new-workdir`, some checkouts of the `repo` tool) | refused with the reason | refused with the reason | refused | silent |
+
+- **A separate Git directory.** Git writes no link back for it. If you made the directory yourself, run
+  `git config core.worktree "$(pwd -P)"` in it once; then it is accepted like a submodule. Never do that in a directory
+  that you received: the command writes into the Git directory that the `.git` file names.
+- **A worktree that was moved by hand** no longer matches the link in its repository and is refused until
+  `git worktree repair` is run in it.
+- **A registry from `0.1.0-alpha.9` or earlier is not changed.** No row is removed, quarantined or rewritten, and the
+  other rows work as before. A row of a kind that is now refused stays in the file and is refused when it is used, with
+  the reason; it works again as soon as the links are there. The check runs before each use, so a root that becomes
+  such a pointer after its registration is refused too. `plugin doctor` names each such root with its reason
+  (`git-data-elsewhere`).
+- **What the check does not see.** It reads the `.git` entry of the root, the two link files of a worktree entry and, for
+  registration and analysis only, the `config` file of the Git directory that is named. It does not follow object stores
+  that a repository borrows (`objects/info/alternates`).
 
 ## Setup and repository suggestions
 
@@ -1046,7 +1081,11 @@ both host catalogs, one plugin with both runtime targets, a complete file
 inventory, dependency/license metadata and corresponding source archive. Build
 outputs and executables belong in a dedicated reviewed distribution branch with
 versioned tags, never in development branches. `--allow-dirty` explicitly labels
-an engineering artifact and cannot establish clean release provenance.
+an engineering artifact and cannot establish clean release provenance. The clean
+check does not list files that Git ignores, so the skills, the workflows, the
+companion and the licence texts are copied from tracked regular files only: an
+ignored file in a source directory is not packaged, and a tracked link stops the
+build.
 
 The package has a list of the [libraries inside the Python runtimes](../development/THIRD_PARTY.md#libraries-inside-the-python-runtimes-of-the-plugin)
 and of the Rust crates inside the wheels, with their license texts, in `LICENSES/runtime`. The build stops when a library or a
