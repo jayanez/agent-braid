@@ -467,6 +467,36 @@ All of them were taken before any session of T012 and before its protocol was ha
   - Undo: before the preflight, do not run it. The first text is not a way back, because its launcher ends in the error
     above and its sessions take messages of other sessions: then no session runs, T012 ends for this cycle, and alpha.10
     ships the companion with H3 to H6 only.
+- **B11, the preflight of T012 is authorized under the second text (2026-12-26).** Decided by the tech lead agent (Claude
+  Opus 5.6) under the owner's delegation (decision 8). It takes the place of the authorization in B9 and holds from the
+  moment when the change of B10 is in `develop` and its commit is in the
+  [progress record](../../../docs/development/plans/beta-progress.md); before that it starts nothing.
+  - *What it runs on.* The protocol with the SHA-256 `5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421`; the six
+    source files of the launcher with the digest `61e7842f...05a2`; the receipt of `latency` with the SHA-256
+    `e0ec5fee...d53b`, in the work directory `ab-t012b-20261226`; the build, the two plugins and the copy of Claude Code that B9
+    names. The one preflight has the purpose `notice-test` and takes the next row of the ledger.
+  - *What is known and accepted.* The four ways of B10 in which a healthy product can still end the cycle, the inbox token
+    of the host first among them. Point 3 is read word for word, and no exception is made afterwards. A registration of H1 and
+    H2 rests on the reading of section 14 that B10 discloses; the reviewer of the pilot gate or the owner may refuse it.
+  - *One step by hand.* Before the plan is written, whoever runs the preflight looks at the names under `events` in the
+    receipt. A name that begins with `/`, or has more than one, means that the stream could not be read: point 5 is then not
+    confirmed, whatever the receipt says. The same is done with every row of the results.
+  - Undo: before the session, do not run it, and alpha.10 ships the companion with H3 to H6 only. Afterwards the session
+    cannot be undone, and there is no second preflight in this cycle.
+- **B12, the times of the handlers (2026-12-26).** Measured without a session on the pilot build, 42 calls of `latency` in
+  all, none refused; every one is in [latency-20261226.json](latency-20261226.json). The machine was in normal use and not idle.
+
+  | Seconds | H1, first text | H1, second text | H2, first text | H2, second text |
+  |---|---|---|---|---|
+  | Median of 20 | 0.274 | 0.288 | 0.237 | 0.249 |
+  | 95th percentile of 20 | 0.313 | 0.300 | 0.262 | 0.256 |
+  | Largest of 20 | 0.349 | 0.311 | 0.265 | 0.260 |
+  | Largest of the 20 cold calls | 0.301 | 0.292 | 0.268 | 0.288 |
+
+  In these runs both handlers analyse and find the seeded clash, so the proposed figure for them is 2 s, and it is met. The
+  figure of 300 ms is for a handler that returns without an analysis. That case was not measured here. Read against 300 ms,
+  H1 misses it in the first set, by 13 ms.
+  - *The sessions of the qualification* now tell the host to drop messages of other sessions, with a test, as B10 asked.
 
 ## What the review did not check
 
