@@ -185,6 +185,12 @@ class PlaceTests(unittest.TestCase):
         head.unlink()
         head.symlink_to(other / 'HEAD')
         self.refused(self.repo, 'links to the Git data of another place')
+        # And an entry can be a link itself.
+        head.unlink()
+        head.write_text('ref: refs/heads/main\n')
+        self.assertEqual(place(self.repo)[0], 'own')
+        (self.repo / '.git' / 'worktrees' / 'x').symlink_to(other / 'worktrees' / 'theirs')
+        self.refused(self.repo, 'links to the Git data of another place')
 
     def test_shared_hooks_of_a_submodule_in_a_linked_worktree_are_accepted(self):
         template, linked = self.base / 'template', self.base / 'linked'

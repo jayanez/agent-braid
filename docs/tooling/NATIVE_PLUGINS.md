@@ -378,8 +378,9 @@ named. The rule is applied before the worktrees are listed and before anything i
   A hook check opens a `config` file outside the root only when that place is in the same workspace. The rest of the
   configuration is not read here, and neither is the environment of the process; the commands of an analysis set what
   matters of those themselves ([the command rule](PLUGIN_PRIVACY.md)). A hard link is not a symbolic link and is not seen.
-  Links in other directories, such as `hooks`, are accepted: a revision that names one gives at most the id of a commit
-  that the directory already has. A `multi-pack-index` can name a pack at another place; who writes one must already know every object of that pack.
+  Links in other directories, such as `hooks`, are accepted: Git can follow one when a revision names it, and print the
+  id of a commit. An analysis refused each such revision that was tried. A `multi-pack-index` can name a pack at another
+  place; who writes one must already know every object of that pack.
 - **A worktree that you deleted by hand** leaves an entry in its repository. A directory that later appears at exactly
   that path, with a `.git` file that names the entry, is that worktree for Git and for this rule, so an answer is about
   that repository. `git worktree prune` in the repository removes such entries.
@@ -391,7 +392,8 @@ named. The rule is applied before the worktrees are listed and before anything i
   `.git` file whose path is not UTF-8; and, where Python has no `O_NOFOLLOW` (Windows), every root whose `.git` is a
   file; a `config` file of more than 16 MB; and a line that starts with `refstorage` in another section or inside a
   value that goes on over several lines, unless it names a backend of Git; and a linked worktree or a submodule whose
-  link files spell a path with a line break.
+  link files spell a path with a line break; and a repository where a directory that the check reads, also the entry of
+  another worktree, cannot be read.
 - **Git that does not read the directory at all**, for example because another user owns it or its configuration has an
   error, is another case: `plugin doctor` names it `git-refuses`, and `git status` in the directory says why. If Git does
   not answer in 3 seconds, `plugin doctor` says `git-timeout` once and checks the other roots from their files only.

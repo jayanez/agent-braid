@@ -23,7 +23,8 @@ of the place that the file names, or when a symbolic link is in the place of ``o
 ``logs`` or ``worktrees``, of anything below the first four, or of a file at its top (``HEAD``, ``index``,
 ``ORIG_HEAD``), except ``config``. The Git directory of every kind is checked for that, and so is each entry in
 ``worktrees``. Other directories in it (``hooks``, ``info``, ``modules``) can be links or hold them: shared hooks are
-common, and such a link gives at most the id of a commit that the directory already has, to who names it.
+common. Git can follow such a link when a revision names it, and print the id of a commit and nothing else of it;
+an analysis refused each such revision that was tried.
 
 Two files do the same without a link, and refuse a root too: ``config``, when it gives ``extensions.refStorage`` a
 location (Git 2.54; Git follows no ``include`` for it), and ``reftable/tables.list``, also the one of a linked
