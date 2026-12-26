@@ -85,8 +85,7 @@ A repository that needs such a program for an honest answer gets ``unknown``
 for the path, or a refusal with its reason, from the caller.
 
 One caller is not an analysis in this sense: the ownership audit
-(``ownership_cli``, the command ``check-ownership``) borrows the adapter's
-command runner. The user runs it on the user's own repository, under the
+(``ownership_cli``) borrows the adapter's command runner. The user runs it on the user's own repository, under the
 user's own Git configuration and not under ``analysis_environment()``, so
 there Git starts what it starts for that user anyway. Its three other
 commands are accepted in exactly the forms of ``AUDIT_FORMS``. No analysis,
