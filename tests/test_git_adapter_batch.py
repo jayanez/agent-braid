@@ -28,7 +28,8 @@ from agent_braid.git_process import GitCommandBudget, GitInfrastructureFailure
 
 def _git(*args, **options) -> bytes:
     """The adapter's `_git` without the rule on commands: the reference runs `git show` and `git ls-tree`, as it did."""
-    return git_adapter._git(*args, any_command=True, **options)
+    with patch.object(git_adapter, "analysis_command", tuple):
+        return git_adapter._git(*args, **options)
 
 
 def previous_mode(output: bytes, label: str) -> str | None:

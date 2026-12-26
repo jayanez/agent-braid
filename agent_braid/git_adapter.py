@@ -157,11 +157,8 @@ def _require(condition: bool, message: str, *, pointer: str | None = None,
 
 def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
                 budget: GitCommandBudget | None = None,
-                allow_failure: bool = False, input_bytes: bytes | None = None, any_command: bool = False):
-    """Run one Git command. ``any_command`` is for a caller that is no analysis of a registered repository (the
-    ownership audit, which the user runs under the user's own configuration); nothing in this module sets it."""
-    if not any_command:
-        args = analysis_command(args)  # the one place that decides what a Git command of an analysis may be
+                allow_failure: bool = False, input_bytes: bytes | None = None):
+    args = analysis_command(args)  # the one place that decides what a Git command of an analysis may be
     if budget is not None:
         try:
             return run_git(cwd, args, env=env or os.environ.copy(), budget=budget,
@@ -178,10 +175,8 @@ def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
 
 
 def _git(cwd: Path, *args: str, env: dict[str, str] | None = None,
-         budget: GitCommandBudget | None = None, input_bytes: bytes | None = None,
-         any_command: bool = False) -> bytes:
-    process = _git_result(cwd, *args, env=env, budget=budget, input_bytes=input_bytes,
-                          **({"any_command": True} if any_command else {}))
+         budget: GitCommandBudget | None = None, input_bytes: bytes | None = None) -> bytes:
+    process = _git_result(cwd, *args, env=env, budget=budget, input_bytes=input_bytes)
     if process.returncode:
         reason = process.stderr.decode("utf-8", "replace").strip()
         raise InvalidGitAnalysis(f"Git observation failed: {reason or args[0]}")
