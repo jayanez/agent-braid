@@ -58,6 +58,30 @@ class RouterQuarantineTests(unittest.TestCase):
         self.assertTrue(status['reconnectRequired'])  # effective configuration differs from the snapshot
         self.assertEqual(self.analyze(router, identifier)['status'], 'ok')  # authority only shrank
 
+    def test_a_git_request_that_names_a_deleted_registered_worktree_is_told_so(self):
+        """Deleted before the connection started, or while it runs: the same answer, with the remedy and without the path."""
+        def ask(router, identifier, path):
+            request = {'gitAnalysisRequestVersion': '0.1.0-alpha', 'repository': str(self.repo), 'baseRevision': 'main',
+                       'operations': [{'instanceId': name, 'attemptId': name, 'dependencies': [], 'uncertainPaths': [], 'source': source}
+                                      for name, source in (('tree', {'kind': 'worktree', 'path': str(path)}),
+                                                           ('branch', {'kind': 'commit', 'revision': 'main'}))]}
+            return router.invoke('analyze-work', {'workspaceId': identifier, 'kind': 'git', 'request': request}, threading.Event())
+
+        before, during = self.base / 'deleted-before', self.base / 'deleted-during'
+        before.mkdir(), during.mkdir()
+        identifier = self.register([before, during])[0]['workspaceId']
+        shutil.rmtree(before)
+        router = PluginRouter(self.home)
+        shutil.rmtree(during)
+        for path in (before, during):
+            envelope = ask(router, identifier, path)
+            self.assertEqual(envelope['status'], 'refused')
+            self.assertIn('The registered worktree no longer exists at /operations/0/source/path', envelope['summary'])
+            self.assertIn('plugin setup --prune-stale', envelope['summary'])
+            self.assertNotIn(str(path), json.dumps(envelope))
+        never = ask(router, identifier, self.base / 'never-registered')
+        self.assertIn('outside the configured source root or operator allowlist', never['summary'])
+
     def test_revoking_a_live_root_through_setup_requires_reconnect(self):
         keep = self.base / 'keep'
         revoked = self.base / 'revoked'
