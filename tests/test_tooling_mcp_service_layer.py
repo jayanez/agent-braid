@@ -375,6 +375,54 @@ class GitToolTests(ServiceTestCase):
         for envelope in (outside, worktree):
             self.assertNotIn(str(self.base), envelope["summary"])
 
+    def test_a_root_whose_git_file_names_another_repository_is_refused_before_git_starts(self):
+        """The registered source root, or a registered worktree root, can become such a pointer after it was registered."""
+        private = self.base / "private"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(private)], check=True, capture_output=True, env=self.env)
+        for name in ("main", "side"):
+            (private / f"payroll-{name}.txt").write_text(name)
+            subprocess.run(["git", "-C", str(private), "add", "-A"], check=True, capture_output=True, env=self.env)
+            subprocess.run(["git", "-C", str(private), "commit", "-q", "-m", name], check=True, capture_output=True,
+                           env=self.env)
+            subprocess.run(["git", "-C", str(private), "branch", "-f", "a" if name == "main" else "b"], check=True,
+                           capture_output=True, env=self.env)
+        pointer, results = self.base / "pointer", self.base / "pointer-results"
+        pointer.mkdir(), results.mkdir()
+        (pointer / ".git").write_text(f"gitdir: {private}/.git\n")
+        with mock.patch.object(git_adapter, "analyze_git_with_provenance") as analyzed:
+            as_source = self.call("git", {**self.request(), "repository": str(pointer)},
+                                  ToolingService(ToolingConfig(pointer, results)))
+            as_worktree = self.call("git", self.request(right={"kind": "worktree", "path": str(pointer)}),
+                                    ToolingService(ToolingConfig(self.source, self.results, worktree_roots=(pointer,))))
+        analyzed.assert_not_called()
+        for envelope, field in ((as_source, "/repository"), (as_worktree, "/operations/1/source/path")):
+            self.assertEqual(envelope["status"], "refused")
+            self.assertIn(f"names a Git directory that does not name it back, so it may belong to another repository at "
+                          f"{field}; expected a checkout whose Git data is its own", envelope["summary"])
+            self.assertNotIn("payroll", json.dumps(envelope))
+            self.assertNotIn(str(self.base), envelope["summary"])
+
+    def test_a_linked_worktree_and_a_submodule_are_still_analyzed(self):
+        linked = self.base / "linked"
+        self.git("worktree", "add", "-q", "--detach", str(linked), "a")
+        library = self.base / "library"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(library)], check=True, capture_output=True, env=self.env)
+        subprocess.run(["git", "-C", str(library), "commit", "-q", "--allow-empty", "-m", "first"], check=True,
+                       capture_output=True, env=self.env)
+        self.git("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", str(library), "module")
+        self.git("commit", "-q", "-m", "module")
+        service = ToolingService(ToolingConfig(self.source, self.results, worktree_roots=(linked,)))
+        envelope = self.call("git", self.request(left={"kind": "worktree", "path": str(linked)}), service)
+        self.assertEqual(envelope["status"], "ok", envelope["summary"])
+        # A linked worktree and a submodule as the registered root itself, as a registry from before can hold them.
+        for root in (linked, self.source / "module"):
+            results = self.base / f"results-{root.name}"
+            results.mkdir()
+            request = {**self.request({"kind": "worktree", "path": str(root)}, "HEAD"), "repository": str(root),
+                       "baseRevision": "HEAD"}
+            envelope = self.call("git", request, ToolingService(ToolingConfig(root, results)))
+            self.assertEqual(envelope["status"], "ok", envelope["summary"])
+
 
 class RefusalTextTests(ServiceTestCase):
     def test_an_unsupported_kind_lists_the_kinds(self):

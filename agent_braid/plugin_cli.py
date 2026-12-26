@@ -10,6 +10,7 @@ import shlex
 import sys
 
 from . import __version__, host_registry
+from . import git_place
 from . import plugin_data
 from . import plugin_notices
 from . import plugin_registry as registry
@@ -86,6 +87,8 @@ def _register(args, home) -> tuple[dict, int]:
             + _FALLBACK)
     plan = registry.plan_registration(home, args.repository or Path.cwd())
     lines = [f"Repository: {plan['sourceRoot']}{' (already registered)' if plan['registered'] else ''}"]
+    if plan['gitDirectory']:  # shown with --yes too: the commits and file names that are read are the ones there
+        lines.append(f"Its Git data is outside that directory: {_shown(plan['gitDirectory'])}")
     if plan['kept']:
         lines.append(f"Worktrees already registered: {plan['kept']}")
     lines += [f"Worktrees to add: {len(plan['added'])}", *(f'  {path}' for path in plan['added'])]
@@ -279,6 +282,19 @@ def _doctor(args, home):
             problem('workspace-unavailable', f"The registered repository {row['sourceRoot']} is missing or its configuration "
                     'is rejected; restore it, or preview its removal, then apply its digest (results are kept)',
                     plugin('workspaces', '--remove', row['workspaceId']))
+    for row in rows.values():
+        for path in (row['sourceRoot'], *row['worktreeRoots']):
+            try:
+                if os.path.lexists(Path(path, '.git')):
+                    git_place.place(Path(path), configured=True)
+            except git_place.Elsewhere as exc:
+                if path == row['sourceRoot']:
+                    problem('git-data-elsewhere', f'The registered directory {path} is not read: {exc}. If you do not know '
+                            'why, preview its removal, then apply its digest (results are kept)',
+                            plugin('workspaces', '--remove', row['workspaceId']))
+                else:
+                    problem('git-data-elsewhere', f"The registered worktree {path} of {row['sourceRoot']} is not read: {exc}. "
+                            'The rest of the workspace is read as before', plugin('workspaces'))
     if output['status'] == 'setup-required':
         problem('no-usable-workspace' if rows or output['unsafeWorkspaces'] else 'setup-required',
                 'No registered repository can be used; from a repository, preview its registration, then apply its digest. '

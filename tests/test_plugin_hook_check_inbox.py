@@ -273,6 +273,18 @@ class SilenceTests(InboxCase):
                     self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(
                         (str(self.repo), str(other), str(link), str(self.xdg)))])
 
+    def test_a_registered_root_whose_git_file_names_another_repository_sends_nothing(self):
+        private, pointer = self.repository('private'), self.repository('pointer')
+        self.register(pointer)
+        shutil.rmtree(pointer / '.git')
+        (pointer / '.git').write_text(f'gitdir: {private}/.git\n')
+        for handler in HANDLERS:
+            with self.subTest(handler=handler):
+                self.assertEqual(self.hook(handler, value={**self.input(handler), 'cwd': str(pointer)}, where=pointer), '{}')
+                self.nothing_started()
+                self.assertEqual(self.lines(), [])
+                self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(str(private))])
+
     def test_the_mode_and_the_switch(self):
         for name, value in ((notices.MODE, 'off'), (notices.INBOX, 'off')):
             notices.store(self.home, name, value)

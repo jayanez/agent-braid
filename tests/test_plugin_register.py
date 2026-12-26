@@ -397,5 +397,94 @@ class PlatformTests(Base):
                     self.assertIsNone(plugin_cli._unsupported_platform())
 
 
+class GitPlaceTests(Base):
+    """A `.git` file can name the repository of somebody else: only what Git links in both directions is registered."""
+    register, rows, refused = RegisterTests.register, RegisterTests.rows, RegisterTests.refused
+
+    def pointer(self, target, name='pointer'):
+        path = self.user / 'projects' / name
+        path.mkdir()
+        (path / '.git').write_text(f'gitdir: {target}\n')
+        return path
+
+    def setup(self, *argv):
+        return self.run_cli('setup', *argv)
+
+    def test_a_pointer_to_another_repository_is_refused_by_both_commands(self):
+        private = self.repository(self.user / 'projects' / 'private')
+        pointer = self.pointer(private / '.git')
+        err = self.refused('does not name it back', str(pointer), repository=pointer)
+        self.assertNotIn(str(private), err)  # the other repository is not even named
+        code, output, err = self.setup('--source-root', pointer)
+        self.assertEqual((code, output), (2, None))
+        self.assertIn('does not name it back', err)
+        self.assertFalse(self.home.exists())
+        code, output, err = self.setup('--source-root', self.repo, '--worktree-root', pointer)
+        self.assertEqual((code, output), (2, None))
+        self.assertIn('Worktree root 0 was not accepted', err)
+        self.assertFalse(self.home.exists())
+
+    def test_a_root_that_becomes_a_pointer_after_the_preview_is_not_applied(self):
+        private, swapped = (self.repository(self.user / 'projects' / name) for name in ('private', 'swapped'))
+        preview = registry.plan_setup(self.home, [swapped])
+        shutil.rmtree(swapped / '.git')
+        (swapped / '.git').write_text(f'gitdir: {private}/.git\n')
+        with self.assertRaisesRegex(registry.RegistryError, 'does not name it back'):
+            registry.apply(self.home, preview, preview['previewDigest'])
+        self.assertFalse(self.home.exists())
+
+    def test_a_linked_worktree_a_submodule_and_a_bare_repository_show_where_their_git_data_is(self):
+        linked = self.worktree('linked')
+        inner = self.repository(self.user / 'projects' / 'inner')
+        git('-C', self.repo, 'submodule', '--quiet', 'add', inner, 'module')
+        for root, where in ((linked, self.repo / '.git'), (self.repo / 'module', self.repo / '.git' / 'modules' / 'module')):
+            with self.subTest(root=root):
+                code, output, err = self.setup('--source-root', root)
+                self.assertEqual(code, 0, err)
+                [line] = [effect for effect in output['effects'] if 'Git data' in effect]
+                self.assertIn(f'of {root} from {where},', line)
+                applied = self.setup('--source-root', root, '--apply', '--preview-digest', output['previewDigest'])
+                self.assertEqual(applied[0], 0, applied[2])
+        self.assertFalse([effect for effect in self.setup('--source-root', self.repo)[1]['effects'] if 'Git data' in effect])
+        bare = self.user / 'projects' / 'bare.git'
+        git('clone', '-q', '--bare', self.repo, bare)
+        one = self.worktree('one', bare)
+        code, output, err = self.register('--yes', repository=one)
+        self.assertEqual((code, output['sourceRoot']), (0, str(one)), err)
+        self.assertIn(f'Its Git data is outside that directory: {bare}', err)  # --yes does not hide it
+        self.assertNotIn('Its Git data', self.register('--dry-run')[2])
+
+    def test_a_separate_git_directory_is_refused_until_its_owner_names_the_checkout(self):
+        apart, data = self.user / 'projects' / 'apart', self.user / 'projects' / 'apart-data'
+        git('init', '-q', '--separate-git-dir', data, apart)
+        git('-C', apart, 'commit', '-q', '--allow-empty', '-m', 'first')
+        err = self.refused('does not name it back', 'git config core.worktree', repository=apart)
+        self.assertIn('Only if you made it yourself', err)
+        self.assertEqual(self.setup('--source-root', apart)[0], 2)
+        git('-C', apart, 'config', 'core.worktree', apart)
+        code, output, err = self.register('--yes', repository=apart)
+        self.assertEqual((code, output['status']), (0, 'registered'), err)
+        self.assertIn(f'Its Git data is outside that directory: {data}', err)
+
+    def test_a_registry_from_before_keeps_every_row(self):
+        """No row is dropped or quarantined on update: a root is judged when it is used, and judged again each time."""
+        private = self.repository(self.user / 'projects' / 'private')
+        linked = self.worktree('linked')
+        swapped = self.repository(self.user / 'projects' / 'swapped')
+        for root in (self.repo, linked, swapped):
+            preview = registry.plan_setup(self.home, [root])
+            registry.apply(self.home, preview, preview['previewDigest'])
+        shutil.rmtree(swapped / '.git')
+        (swapped / '.git').write_text(f'gitdir: {private}/.git\n')
+        found = registry.inspect_registry(self.home)
+        self.assertEqual(found['quarantined'], [])
+        self.assertEqual(set(self.rows()), {str(self.repo), str(linked), str(swapped)})
+        status = PluginRouter(self.home).status()
+        self.assertEqual((status['status'], len(status['workspaces']), status['unavailableWorkspaces']), ('configured', 3, []))
+        # Another change of the registry is not blocked by the row that is refused when it is used.
+        preview = registry.plan_setup(self.home, [], telemetry='local')
+        self.assertEqual(registry.apply(self.home, preview, preview['previewDigest'])['status'], 'configured')
+
+
 if __name__ == '__main__':
     unittest.main()

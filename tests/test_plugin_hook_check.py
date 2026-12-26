@@ -5,7 +5,8 @@ Every run is a process of its own. `DRIVER` starts the real command with an audi
 process start and socket, and with a stand-in for the check; the real checks have their own modules, which use `Base`
 with the stand-in `none`. `git` is a script that logs its directory, arguments and Git variables and then runs the real
 one. Reads that `git` itself makes are not traced; that it changes nothing is tested by comparing the repository before
-and after.
+and after. Where `git` reads from is decided before it starts: the tests with a `.git` file that names another place
+require that nothing starts unless the Git data is inside a root of the same workspace.
 """
 import ast
 import json
@@ -355,6 +356,64 @@ class WorkspaceTests(Base):
                 self.assertEqual((self.trace('subprocess.Popen'), self.git_log.read_text(), self.lines()), ([], '', []))
                 self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(
                     (str(self.repo), str(other), str(link)))])
+
+    def point(self, root, target):
+        """Make the registered `root` a directory whose `.git` file names `target`, as after a swap or an old registration."""
+        shutil.rmtree(root / '.git')
+        (root / '.git').write_text(f'gitdir: {target}\n')
+
+    def silent(self, cwd, *closed):
+        for handler in ('H1', 'H2'):
+            with self.subTest(cwd=str(cwd), handler=handler):
+                self.assertEqual(self.hook(handler, value=self.input(handler, cwd), where=cwd), '{}')
+                self.assertEqual((self.trace('subprocess.Popen'), self.git_log.read_text(), self.lines()), ([], '', []))
+                self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(tuple(map(str, closed)))])
+
+    def test_a_registered_root_whose_git_file_names_another_repository_is_not_read(self):
+        """Git would follow the file and read the refs and objects of a repository that nobody registered."""
+        private = self.repository('private')
+        git('-C', private, 'worktree', 'add', '-q', '--detach', self.user / 'private-linked')
+        for name, target in (('repository', private / '.git'), ('entry', private / '.git' / 'worktrees' / 'private-linked')):
+            pointer = self.repository(f'pointer-{name}')
+            self.register(pointer)
+            self.point(pointer, target)
+            self.assertIn(str(pointer), registry.registered_roots(self.home)[0])  # the row is still there
+            self.silent(pointer, private / '.git' / 'objects', private / '.git' / 'refs', private / '.git' / 'HEAD',
+                        private / '.git' / 'config', private / 'file')
+        borrowed = self.repository('borrowed')
+        self.register(borrowed)
+        (borrowed / '.git' / 'commondir').write_text(f'{private}/.git\n')
+        self.silent(borrowed, private)
+        whole = self.repository('whole')
+        self.register(whole)
+        shutil.rmtree(whole / '.git')
+        (whole / '.git').symlink_to(private / '.git')
+        self.silent(whole, private)
+
+    def test_a_linked_worktree_is_read_only_with_its_main_checkout_in_the_same_workspace(self):
+        together, alone = self.user / 'together', self.user / 'alone'
+        lone = self.repository('lone')
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', together)
+        git('-C', lone, 'worktree', 'add', '-q', '--detach', alone)
+        module = self.repository('module-source')
+        git('-C', self.repo, 'submodule', '--quiet', 'add', module, 'module')
+        self.register(self.repo, [together])
+        self.register(alone)  # the main checkout `lone` is in no workspace
+        self.register(self.repo / 'module')
+        for handler in ('H1', 'H2'):
+            output = self.hook(handler, value=self.input(handler, together), where=together)
+            self.assertEqual('additionalContext' in output, handler == 'H2')
+            self.assertEqual(len(self.lines()), 1)
+        # Of the place that a `.git` file names, only the two link files of a worktree entry are ever opened.
+        data = [lone / 'file', *(lone / '.git' / name for name in ('objects', 'refs', 'HEAD', 'config', 'index'))]
+        self.silent(alone, *data)
+        self.silent(self.repo / 'module', self.repo / '.git' / 'modules')
+        # Registered in another workspace is not enough: the worktree of `lone` stays silent beside `w`.
+        self.register(self.repo, [together, alone])
+        self.silent(alone, *data)
+        self.register(lone, [alone])
+        self.assertIn('additionalContext', self.hook(value=self.input('H2', alone), where=alone))
+        self.lines()
 
     def test_a_run_changes_nothing_but_the_record(self):
         notices.store(self.home, 'mode', 'warn')

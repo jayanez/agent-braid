@@ -15,6 +15,8 @@ import sys
 import tempfile
 import threading
 
+from . import git_place
+
 SCHEMA_FAMILY = 'agent-braid-plugin-registry/'
 SCHEMA = SCHEMA_FAMILY + 'v0.2'
 LEGACY_SCHEMA = SCHEMA_FAMILY + 'v0.1'
@@ -429,10 +431,15 @@ def inspect_registry(home: Path | None = None) -> dict:
     return _read(home_path(home))[1]
 
 
-def registered_roots(home: Path) -> tuple[set[str], set[str]]:
-    """The roots that can be used now, and every root that the file names: also a missing or a quarantined one."""
+def registered_roots(home: Path) -> tuple[dict[str, frozenset[str]], set[str]]:
+    """The roots that can be used now, and every root that the file names: also a missing or a quarantined one.
+
+    A usable root comes with the roots of its own workspace, itself among them."""
     raw, found = _read(home)
-    usable = {root for row in found['value']['workspaces'] for root in (row['sourceRoot'], *row['worktreeRoots'])}
+    usable: dict[str, frozenset[str]] = {}
+    for row in found['value']['workspaces']:
+        group = frozenset((row['sourceRoot'], *row['worktreeRoots']))
+        usable.update((root, usable.get(root, group) | group) for root in group)
     named = set()
     for index, row in enumerate(json.loads(raw)['workspaces'] if raw is not None else ()):
         try:
@@ -491,11 +498,23 @@ def _repository(path: Path) -> Path | None:
         return None
 
 
+def _own_place(root: Path, label: str) -> tuple[str, Path]:
+    """The kind of `root` and its Git directory, or a refusal: a `.git` file can name the repository of somebody else."""
+    try:
+        return git_place.place(root, configured=True)
+    except git_place.Elsewhere as exc:
+        raise RegistryError(f'{label} was not accepted: {exc}. Only if you made it yourself with a separate Git directory '
+                            '(git init --separate-git-dir): run `git config core.worktree "$(pwd -P)"` in it and select it '
+                            'again. Never do that in a directory that you received') from exc
+
+
 def _existing_root(path, index: int) -> str:
     """Setup writes only worktree roots that exist now; stale ones can only be pruned."""
     root = _safe(Path(path), directory=True)
     if not root.is_dir():
         raise RegistryError(f'Worktree root {index} does not exist; select an existing directory')
+    if os.path.lexists(root / '.git'):
+        _own_place(root, f'Worktree root {index}')
     return str(root)
 
 
@@ -537,10 +556,15 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
         if identifier not in rows:
             raise RegistryError('Cannot remove an unregistered workspace')
         del rows[identifier]
+    apart = []
     for source in sources:
         source = _safe(Path(source), directory=True)
         if _repository(source) != source:
             raise RegistryError('Select the canonical top-level Git repository or worktree')
+        kind, where = _own_place(source, 'The selected repository')
+        if kind != 'own':
+            apart.append(f'Read the Git data of {source} from {where}, outside that directory: an analysis answers '
+                         'with file names and commit ids of the repository there')
         identifier = hashlib.sha256(str(source).encode()).hexdigest()[:32]
         row = dict(rows.get(identifier, {'workspaceId': identifier, 'sourceRoot': str(source),
                    'resultRoot': str(selected / 'results' / identifier),
@@ -558,7 +582,7 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
         raise RegistryError('Registry would exceed its 256 KiB limit; remove workspaces or --prune-stale first')
     _decode(after, selected)
     effects = ['Replace only the private workspace registry',
-               'Create missing private result directories; never delete source/results']
+               'Create missing private result directories; never delete source/results', *apart]
     if before is not None and not migrated and before != _bytes(value):
         effects.append(f'Keep the replaced registry as private {BACKUP_NAME} beside it, replacing any earlier copy')
     kept_stale = sum(found['declared'][e['workspaceId']][e['rootIndex']] in rows[e['workspaceId']]['worktreeRoots']
@@ -646,8 +670,10 @@ def apply(home: Path | None, preview: dict, digest: str) -> dict:
         _inspect(before, selected, migrate=True)  # a preview not made by plan_setup can name a damaged registry
         kept = json.loads(before)['workspaces']
     for row in value['workspaces']:
-        if row not in kept and _repository(Path(row['sourceRoot'])) != Path(row['sourceRoot']):
-            raise RegistryError('A selected repository changed after preview')
+        if row not in kept:
+            if _repository(Path(row['sourceRoot'])) != Path(row['sourceRoot']):
+                raise RegistryError('A selected repository changed after preview')
+            _own_place(Path(row['sourceRoot']), 'The selected repository')
     with _locked(selected):
         if _hash(_raw(selected)) != preview['beforeSha256']:
             raise RegistryError('Registry changed after preview; preview again')
@@ -738,6 +764,8 @@ def plan_registration(home: Path | None, directory: Path) -> dict:
     if here is None:
         raise RegistryError(f'Not inside a Git repository with a working tree: {directory}')
     current, common = here
+    # Before Git is asked for the other checkouts: a `.git` file that only points there would list a foreign repository.
+    _own_place(current, str(current))
     listed = list(dict.fromkeys(_worktrees(current)))
     usable, silent = [], set()
     for path in listed:
@@ -780,8 +808,9 @@ def plan_registration(home: Path | None, directory: Path) -> dict:
             added.append(str(path))
     preview = plan_setup(selected, [source], add_worktree_roots=added)
     row = next(row for row in preview['registry']['workspaces'] if row['sourceRoot'] == str(source))
+    kind, where = _own_place(source, str(source))
     return {'sourceRoot': str(source), 'workspaceId': row['workspaceId'], 'added': added, 'kept': len(declared),
-            'skipped': skipped, 'registered': known is not None,
+            'skipped': skipped, 'registered': known is not None, 'gitDirectory': None if kind == 'own' else str(where),
             'complete': not preview['reconnectRequired'] and Path(row['resultRoot']).is_dir(), 'preview': preview}
 
 

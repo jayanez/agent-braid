@@ -257,6 +257,20 @@ class PluginDoctorTests(unittest.TestCase):
         shutil.rmtree(self.base / 'project two')
         self.assertEqual(self.codes(self.doctor())[-1], 'no-usable-workspace')
 
+    def test_a_registered_root_whose_git_file_names_another_repository_is_named_with_its_reason(self):
+        """The row stays in the registry and is refused when it is used; doctor is where the user learns why."""
+        self.install()
+        other = self.second_repo()
+        shutil.rmtree(self.repo / '.git')
+        (self.repo / '.git').write_text(f'gitdir: {other}/.git\n')
+        report = self.doctor()
+        self.assertEqual((report['verdict'], self.codes(report)), ('action-required', ['git-data-elsewhere']))
+        problem = report['problems'][0]
+        self.assertIn(str(self.repo), problem['summary'])
+        self.assertIn('does not name it back', problem['summary'])
+        self.assertNotIn(str(other), json.dumps(report))
+        self.assertEqual(json.loads(self.shell(problem['next']))['registry']['workspaces'], [])
+
     def test_deleted_results_ask_to_register_again_not_to_remove(self):
         self.install()
         shutil.rmtree(self.home / 'results')

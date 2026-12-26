@@ -28,6 +28,7 @@ import tempfile
 import threading
 import time
 
+from . import git_place
 from . import plugin_notices as notices
 from . import plugin_registry as registry
 from .git_analysis_env import analysis_command, analysis_environment
@@ -139,19 +140,35 @@ def _fields(handler: str, raw: bytes) -> dict:
     return {'cwd': value['cwd'], 'command': call['command']}
 
 
-def _roots(home: Path) -> tuple[set[str], set[str]]:
-    """The workspace and worktree roots that are usable now, and every registered one, read from disk."""
+def _roots(home: Path) -> tuple[dict[str, frozenset[str]], set[str]]:
+    """The workspace and worktree roots that are usable now, each with the roots of its workspace, and every registered
+    one, read from disk."""
     try:
         return registry.registered_roots(home)
     except (registry.RegistryError, OSError):
         raise Failure('registry-unreadable') from None
 
 
-def _registered_root(roots: set[str], cwd: str) -> str | None:
-    """The registered root whose checkout holds `cwd`, from `lstat` only.
+def _own_data(root: str, together: frozenset[str]) -> bool:
+    """Whether `git` in `root` reads Git data that is inside a root of the same workspace.
+
+    That is a `.git` directory of `root` itself, or a linked worktree of a main checkout of that workspace, as the two
+    links that Git wrote prove it (`git_place`). A `.git` file that names any other Git directory would make `git`
+    read the refs and objects of a repository that nobody registered; so does a linked worktree that is registered
+    without its main checkout, a submodule and a separate Git directory. All of them are silent.
+    """
+    try:
+        kind, where = git_place.place(Path(root))
+    except git_place.Elsewhere:
+        return False
+    return kind == 'own' or where.name == '.git' and str(where.parent) in together
+
+
+def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> str | None:
+    """The registered root whose checkout holds `cwd`, from `lstat` and the link files of a checkout only.
 
     Being below a registered root is not enough: a worktree, a clone or a submodule there has its own HEAD. The first
-    directory with a `.git` entry, going up, must itself be registered.
+    directory with a `.git` entry, going up, must itself be registered, and its Git data must be its own (`_own_data`).
     """
     try:
         if not os.path.isabs(cwd) or os.path.realpath(cwd) != cwd:
@@ -162,7 +179,8 @@ def _registered_root(roots: set[str], cwd: str) -> str | None:
         for directory in (path, *path.parents):
             with suppress(FileNotFoundError):
                 (directory / '.git').lstat()
-                return str(directory) if str(directory) in roots else None
+                found = str(directory)
+                return found if found in roots and _own_data(found, roots[found]) else None
     except (OSError, ValueError):
         pass  # not readable, or not a path at all
     return None
