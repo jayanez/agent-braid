@@ -466,6 +466,40 @@ class GitPlaceTests(Base):
         self.assertEqual((code, output['status']), (0, 'registered'), err)
         self.assertIn(f'Its Git data is outside that directory: {data}', err)
 
+    def test_each_refusal_names_the_remedy_of_its_own_case_or_none(self):
+        """`git config core.worktree`, run in a moved worktree, writes into the configuration of the main checkout."""
+        first, moved = self.worktree('first'), self.user / 'projects' / 'moved'
+        first.rename(moved)
+        for err in (self.refused('does not name it back', 'git worktree repair', repository=moved),
+                    self.setup('--source-root', self.repo, '--worktree-root', moved)[2]):
+            self.assertIn('Only if it is a worktree that you moved yourself', err)
+            self.assertNotIn('core.worktree', err)
+        git('-C', moved, 'worktree', 'repair')
+        self.assertEqual(self.register('--dry-run', repository=moved)[0], 0)
+        private = self.repository(self.user / 'projects' / 'private')
+        borrower = self.user / 'projects' / 'borrower'
+        git('clone', '-q', '--shared', private, borrower)
+        err = self.refused('borrows the objects of another place', 'git repack -a -d', repository=borrower)
+        self.assertNotIn('core.worktree', err)
+        self.assertNotIn('worktree repair', err)
+        self.assertEqual(self.setup('--source-root', borrower)[0], 2)
+        # No command helps for links and for `commondir`, so none is printed.
+        linked, common = (self.repository(self.user / 'projects' / name) for name in ('linked', 'common'))
+        shutil.rmtree(linked / '.git' / 'refs' / 'heads')
+        (linked / '.git' / 'refs' / 'heads').symlink_to(private / '.git' / 'refs' / 'heads')
+        (common / '.git' / 'commondir').write_text(f'{private}/.git\n')
+        whole = self.user / 'projects' / 'whole'
+        whole.mkdir()
+        (whole / '.git').symlink_to(private / '.git')
+        for root, reason in ((linked, 'links to the Git data'), (common, 'commondir'), (whole, 'a link or a special file')):
+            with self.subTest(root=root.name):
+                code, output, err = self.setup('--source-root', self.repo, '--worktree-root', root)
+                self.assertEqual((code, output), (2, None))
+                self.assertIn(reason, err)
+                for word in ('Only if', 'core.worktree', 'worktree repair', 'repack'):
+                    self.assertNotIn(word, err)
+        self.assertFalse(self.home.exists())
+
     def test_a_registry_from_before_keeps_every_row(self):
         """No row is dropped or quarantined on update: a root is judged when it is used, and judged again each time."""
         private = self.repository(self.user / 'projects' / 'private')

@@ -498,14 +498,26 @@ def _repository(path: Path) -> Path | None:
         return None
 
 
+# What the person who made the directory can do. Each command writes into, or copies from, the Git directory that
+# the root names, so none is for a directory that was received; a refusal without an entry here has no remedy.
+_REMEDIES = {
+    'repair': 'it is a worktree that you moved yourself: run `git worktree repair` in it',
+    'configure': 'you made it yourself with a separate Git directory (git init --separate-git-dir): run '
+                 '`git config core.worktree "$(pwd -P)"` in it',
+    'dissociate': 'you cloned it yourself with --shared or --reference: run `git repack -a -d` in it, then delete the '
+                  'file objects/info/alternates of its Git directory',
+}
+
+
 def _own_place(root: Path, label: str) -> tuple[str, Path]:
     """The kind of `root` and its Git directory, or a refusal: a `.git` file can name the repository of somebody else."""
     try:
         return git_place.place(root, configured=True)
     except git_place.Elsewhere as exc:
-        raise RegistryError(f'{label} was not accepted: {exc}. Only if you made it yourself with a separate Git directory '
-                            '(git init --separate-git-dir): run `git config core.worktree "$(pwd -P)"` in it and select it '
-                            'again. Never do that in a directory that you received') from exc
+        remedy = _REMEDIES.get(exc.remedy)
+        raise RegistryError(f'{label} was not accepted: {exc}' + (
+            f'. Only if {remedy} and select it again. Never do that in a directory that you received' if remedy else '')
+        ) from exc
 
 
 def _existing_root(path, index: int) -> str:
