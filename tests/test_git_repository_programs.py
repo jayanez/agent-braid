@@ -1,0 +1,280 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""No Git command of an analysis starts a program that the analysed repository names.
+
+The repository's own configuration is still read, so each test puts a program there (a textconv
+filter, an external diff, a signature checker, an external diff of a submodule) and requires that
+the analysis ends without it having run, and with an answer that is not ``independent-candidate``
+where the adapter could not read a path as text.
+"""
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from agent_braid import git_adapter, git_analysis_env
+from agent_braid.git_adapter import analyze_git_with_provenance
+from agent_braid.git_analysis_env import UnsafeGitCommand, analysis_command, analysis_environment
+from agent_braid.git_process import GitCommandBudget
+from agent_braid.git_textual_merge import TextualMerge
+from agent_braid.plugin_hook_check import Workspace
+
+
+def _git(repo, *args, data=None):
+    return subprocess.run(["git", "-C", str(repo), *args], input=data, capture_output=True,
+                          check=True).stdout.decode().strip()
+
+
+class Fixture(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name).resolve()
+        self.repo = self.root / "repo"
+        self.base = self.repository(self.repo, {"a.txt": "base a\n", "b.txt": "base b\n"})
+        self.branch("right", "b.txt", "right\n")
+        self.marker = self.root / "marker"
+        self.tool = self.root / "tool.sh"
+        self.tool.write_text(f"#!/bin/sh\necho ran >> '{self.marker}'\nexit 0\n")
+        self.tool.chmod(0o755)
+
+    def repository(self, path, files):
+        path.mkdir()
+        _git(path, "init", "-q", "-b", "main")
+        _git(path, "config", "user.name", "Agent Braid Test")
+        _git(path, "config", "user.email", "test@example.invalid")
+        for name, content in files.items():
+            (path / name).write_text(content)
+        _git(path, "add", *files)
+        _git(path, "commit", "-q", "-m", "base")
+        return _git(path, "rev-parse", "HEAD")
+
+    def branch(self, name, path, content):
+        _git(self.repo, "checkout", "-q", "-b", name, self.base)
+        (self.repo / path).write_text(content)
+        _git(self.repo, "add", path)
+        _git(self.repo, "commit", "-q", "-m", name)
+        _git(self.repo, "checkout", "-q", "main")
+
+    def request(self, left, right=None, base="main"):
+        return {
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(self.repo), "baseRevision": base,
+            "operations": [
+                {"instanceId": "left", "attemptId": "left-1", "source": left,
+                 "dependencies": [], "uncertainPaths": []},
+                {"instanceId": "right", "attemptId": "right-1",
+                 "source": right or {"kind": "commit", "revision": "right"},
+                 "dependencies": [], "uncertainPaths": []},
+            ],
+        }
+
+    def smuggle(self, kind):
+        """A branch whose tree names an object of ``kind`` as the regular file ``a.txt``."""
+        if kind == "commit":
+            # With a signature, so that a command that shows the commit would also check it.
+            body = (f"tree {_git(self.repo, 'rev-parse', 'main^{tree}')}\n"
+                    "author T <t@example.invalid> 1 +0000\ncommitter T <t@example.invalid> 1 +0000\n"
+                    "gpgsig -----BEGIN PGP SIGNATURE-----\n \n -----END PGP SIGNATURE-----\n\nsigned\n")
+            name = _git(self.repo, "hash-object", "-t", "commit", "-w", "--stdin", data=body.encode())
+        elif kind == "tag":
+            _git(self.repo, "tag", "-a", "-m", "annotated", "annotated", "main")
+            name = _git(self.repo, "rev-parse", "annotated")
+        else:
+            name = _git(self.repo, "rev-parse", "main^{tree}")
+        attributes = _git(self.repo, "hash-object", "-w", "--stdin", data=b"* diff=probe\n")
+        unchanged = _git(self.repo, "rev-parse", "main:b.txt")
+        entries = b"".join(b"100644 " + path + b"\0" + bytes.fromhex(value) for path, value in (
+            (b".gitattributes", attributes), (b"a.txt", name), (b"b.txt", unchanged)))
+        # Git takes the attributes of a commit that it shows from the checkout, not from that commit.
+        (self.repo / ".git" / "info" / "attributes").write_text("* diff=probe\n")
+        tree = _git(self.repo, "hash-object", "-t", "tree", "-w", "--literally", "--stdin", data=entries)
+        commit = _git(self.repo, "commit-tree", tree, "-p", self.base, "-m", "crafted")
+        _git(self.repo, "branch", "-f", "crafted", commit)
+
+
+class SmuggledObjectTests(Fixture):
+    """A tree entry with a file mode that names a commit, a tag or a tree."""
+
+    ROUTES = {
+        "textconv": ("diff.probe.textconv",),
+        "external diff": ("diff.external",),
+        "external diff of the driver": ("diff.probe.command",),
+        "signature check": ("gpg.program", "log.showSignature"),
+    }
+
+    def test_no_program_of_the_repository_runs_and_the_path_is_not_text(self):
+        for kind in ("commit", "tag", "tree"):
+            self.smuggle(kind)
+            for route, keys in self.ROUTES.items():
+                with self.subTest(kind=kind, route=route):
+                    for key in keys:
+                        _git(self.repo, "config", key, "true" if key == "log.showSignature" else str(self.tool))
+                    try:
+                        for env in (None, analysis_environment()):
+                            report, provenance = analyze_git_with_provenance(
+                                self.request({"kind": "commit", "revision": "crafted"}), env=env)
+                    finally:
+                        for key in keys:
+                            _git(self.repo, "config", "--unset", key)
+                    ran = self.marker.exists()
+                    self.marker.unlink(missing_ok=True)
+                    self.assertFalse(ran, "a program named by the repository ran")
+                    self.assertIn({"status": "B", "path": "a.txt"}, provenance["operations"][0]["changes"])
+                    self.assertEqual(report["interactions"][0]["classification"], "unknown")
+
+    def test_the_same_answer_under_a_budget(self):
+        self.smuggle("commit")
+        _git(self.repo, "config", "diff.probe.textconv", str(self.tool))
+        with tempfile.TemporaryDirectory() as scratch:
+            report, _ = analyze_git_with_provenance(
+                self.request({"kind": "commit", "revision": "crafted"}),
+                budget=GitCommandBudget(temp_root=Path(scratch)), allow_moved_base=True, textual_merge=True)
+        self.assertFalse(self.marker.exists())
+        self.assertEqual(report["interactions"][0]["classification"], "unknown")
+
+    def test_a_missing_object_is_refused(self):
+        entries = b"100644 a.txt\0" + bytes.fromhex("12" * 20)
+        tree = _git(self.repo, "hash-object", "-t", "tree", "-w", "--literally", "--stdin", data=entries)
+        _git(self.repo, "branch", "-f", "crafted", _git(self.repo, "commit-tree", tree, "-p", self.base, "-m", "x"))
+        with self.assertRaises(git_adapter.InvalidGitAnalysis):
+            analyze_git_with_provenance(self.request({"kind": "commit", "revision": "crafted"}))
+
+    def test_a_blob_too_large_for_a_batch_is_read_without_a_program(self):
+        _git(self.repo, "config", "diff.probe.textconv", str(self.tool))
+        _git(self.repo, "config", "diff.external", str(self.tool))
+        for name, content, status in (("text", "x" * 4096 + "\n", "M"), ("binary", "x" * 4096 + "\0", "B")):
+            with self.subTest(name):
+                _git(self.repo, "checkout", "-q", "-B", "large", self.base)
+                (self.repo / ".gitattributes").write_text("* diff=probe\n")
+                (self.repo / "a.txt").write_text(content)
+                _git(self.repo, "add", ".gitattributes", "a.txt")
+                _git(self.repo, "commit", "-q", "-m", "large")
+                _git(self.repo, "checkout", "-q", "main")
+                with patch.object(git_adapter, "BATCH_BYTES", 1024):
+                    _, provenance = analyze_git_with_provenance(self.request({"kind": "commit", "revision": "large"}))
+                self.assertIn({"status": status, "path": "a.txt"}, provenance["operations"][0]["changes"])
+                self.assertFalse(self.marker.exists())
+
+
+class SubmoduleTests(Fixture):
+    """``diff.submodule=diff`` makes Git start a second ``git diff`` inside the submodule, under its configuration."""
+
+    def setUp(self):
+        super().setUp()
+        library = self.root / "library"
+        self.repository(library, {"s.txt": "library\n"})
+        _git(self.repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", library.as_uri(), "sm")
+        _git(self.repo, "commit", "-q", "-m", "add the submodule")
+        self.with_submodule = _git(self.repo, "rev-parse", "HEAD")
+        self.submodule = self.repo / "sm"
+        (self.submodule / "s.txt").write_text("moved\n")
+        _git(self.submodule, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-q", "-am", "moved")
+        _git(self.repo, "config", "diff.submodule", "diff")
+        _git(self.submodule, "config", "diff.external", str(self.tool))
+
+    def test_a_moved_gitlink_between_commits_runs_nothing(self):
+        _git(self.repo, "checkout", "-q", "-b", "moved")
+        _git(self.repo, "add", "sm")
+        _git(self.repo, "commit", "-q", "-m", "move the submodule")
+        _git(self.repo, "checkout", "-q", "main")
+        _git(self.repo, "branch", "other", self.with_submodule)
+        self.marker.unlink(missing_ok=True)  # the commands of the fixture are not the analysis
+        request = self.request({"kind": "commit", "revision": "moved"}, {"kind": "commit", "revision": "other"},
+                               base=self.with_submodule)
+        report, provenance = analyze_git_with_provenance(request)
+        self.assertFalse(self.marker.exists(), "the external diff of the submodule ran")
+        self.assertEqual(provenance["operations"][0]["changes"], [{"status": "B", "path": "sm"}])
+        self.assertEqual(report["interactions"][0]["classification"], "unknown")
+
+    def test_a_moved_gitlink_in_the_working_tree_runs_nothing(self):
+        _git(self.repo, "branch", "other", self.with_submodule)
+        self.marker.unlink(missing_ok=True)
+        request = self.request({"kind": "worktree", "path": str(self.repo)}, {"kind": "commit", "revision": "other"},
+                               base=self.with_submodule)
+        _, provenance = analyze_git_with_provenance(request)
+        self.assertFalse(self.marker.exists(), "the external diff of the submodule ran")
+        self.assertEqual(provenance["operations"][0]["changes"], [{"status": "B", "path": "sm"}])
+
+
+class OnePlaceTests(Fixture):
+    """Every Git command of an analysis is built by ``analysis_command``."""
+
+    def test_commands_that_can_start_a_program_are_refused(self):
+        for args in (("show", "HEAD"), ("log", "-1"), ("status",), ("submodule", "status"), ("fetch",), ("checkout", "x"),
+                     ("gc",), ("-c", "a=b", "show"), (), ("-c",), ("diff", "--ext-diff"), ("diff", "--textconv"),
+                     ("diff", "--submodule=diff"), ("diff-tree", "--submodule"), ("cat-file", "--textconv", "x"),
+                     ("cat-file", "--filters", "x"), ("--exec-path=/tmp", "diff")):
+            with self.subTest(args), self.assertRaises(UnsafeGitCommand):
+                analysis_command(args)
+
+    def test_every_diff_gets_the_three_options(self):
+        self.assertEqual(analysis_command(("diff", "--raw", "a", "b", "--")),
+                         ("diff", "--no-ext-diff", "--no-textconv", "--submodule=short", "--raw", "a", "b", "--"))
+        self.assertEqual(analysis_command(("-c", "core.excludesFile=x", "diff-tree", "--no-textconv", "-r", "a")),
+                         ("-c", "core.excludesFile=x", "diff-tree", "--no-ext-diff", "--submodule=short",
+                          "--no-textconv", "-r", "a"))
+        # After `--` an argument is a path, whatever it looks like.
+        self.assertEqual(analysis_command(("diff", "--", "--textconv"))[-2:], ("--", "--textconv"))
+        self.assertEqual(analysis_command(("rev-parse", "HEAD")), ("rev-parse", "HEAD"))
+
+    def test_the_ownership_audit_keeps_its_three_commands_in_their_exact_forms(self):
+        """`ownership_cli` is bound by recorded evidence and runs under the user's own configuration."""
+        for form in git_analysis_env.AUDIT_FORMS:
+            self.assertEqual(analysis_command((*form, "x")), (*form, "x"))
+            self.assertNotIn(form[0], git_analysis_env.READ_COMMANDS)
+        for args in (("status",), ("status", "--porcelain=v1"), ("worktree", "add", "x"), ("worktree", "list"),
+                     ("ls-tree", "HEAD"), ("-c", "a=b", "status", "--porcelain=v1", "-z", "--untracked-files=all")):
+            with self.subTest(args), self.assertRaises(UnsafeGitCommand):
+                analysis_command(args)
+        source = (Path(git_analysis_env.__file__).parent / "ownership_cli.py").read_text()
+        for form in git_analysis_env.AUDIT_FORMS:
+            self.assertIn(", ".join(f'"{word}"' for word in form), source)
+
+    def test_every_command_that_an_analysis_starts_is_an_allowed_one(self):
+        log = self.root / "git.log"
+        fake = self.root / "bin"
+        fake.mkdir()
+        real = subprocess.run(["/bin/sh", "-c", "command -v git"], capture_output=True, check=True).stdout.decode().strip()
+        (fake / "git").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{log}'\nexec '{real}' \"$@\"\n")
+        (fake / "git").chmod(0o755)
+        self.branch("left", "a.txt", "left\n")
+        (self.repo / "a.txt").write_text("edited\n")
+        with patch.dict(os.environ, {"PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"}), \
+                tempfile.TemporaryDirectory() as scratch:
+            for budget in (None, GitCommandBudget(temp_root=Path(scratch))):
+                for left in ({"kind": "worktree", "path": str(self.repo)}, {"kind": "commit", "revision": "left"}):
+                    analyze_git_with_provenance(self.request(left), budget=budget, allow_moved_base=True,
+                                                textual_merge=True)
+        seen = set()
+        for line in log.read_text().splitlines():
+            if line.startswith("config --global "):
+                continue  # the user's ignore file, asked outside the repository (git_analysis_env)
+            words = line.split(" ")
+            self.assertEqual(words[0], "-C", line)
+            words = words[2:]
+            while words[0] == "-c":
+                words = words[2:]
+            seen.add(words[0])
+            self.assertIn(words[0], git_analysis_env.READ_COMMANDS, line)
+            if words[0] in ("diff", "diff-tree"):
+                for option in git_analysis_env.DIFF_OPTIONS:
+                    self.assertIn(option, words, line)
+        self.assertLessEqual({"diff", "cat-file", "ls-files", "rev-parse", "merge-tree"}, seen)
+
+    def test_the_hook_check_and_the_merge_build_their_commands_there(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            budget = GitCommandBudget(temp_root=Path(scratch))
+            workspace = Workspace(self.repo, {}, analysis_environment(), budget, 0.0)
+            self.assertEqual(workspace.git("rev-parse", "HEAD").decode().strip(), self.base)
+            with self.assertRaises(UnsafeGitCommand):
+                workspace.git("show", "HEAD")
+        with patch("agent_braid.git_textual_merge.analysis_command", side_effect=analysis_command) as built:
+            with TextualMerge(self.repo) as merge:
+                self.assertEqual(merge.merge(self.base, self.base)["status"], "clean")
+        self.assertEqual([call.args[0][0] for call in built.call_args_list], ["version", "rev-parse", "init", "merge-tree"])
+
+
+if __name__ == "__main__":
+    unittest.main()

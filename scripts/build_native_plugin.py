@@ -55,7 +55,7 @@ ENGINEERING_MARKER_VALUE = {
 def copy_tracked_workflows(source, destination):
     """Copy only Git-tracked regular files; ignored, untracked and symlinked content never ships.
 
-    The companion of the notices and the licence texts are copied with it too."""
+    The companion of the notices, the licence texts and the skills that only the plugin has are copied with it too."""
     source = Path(source)
     listing = subprocess.check_output(['git', 'ls-files', '--cached', '-z', '--', '.'], cwd=source)
     names = sorted({os.fsdecode(raw) for raw in listing.split(b'\0') if raw})
@@ -563,7 +563,8 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
             skill_provenance.append({'canonicalName': skill.name, 'packagedName': SKILL_SUBSTITUTIONS[skill.name],
                 'canonicalSha256': skill.sha256, 'packagedSha256': hashlib.sha256(packaged.encode()).hexdigest()})
         for plugin_only in PLUGIN_ONLY_SKILLS + ((HARNESS_SKILL,) if include_harness else ()):
-            shutil.copytree(ROOT / 'integrations/agent-braid/plugin' / plugin_only, plugin / 'skills' / plugin_only)
+            # Not shutil.copytree: it would ship ignored files and the targets of links, which the clean check does not see.
+            copy_tracked_workflows(ROOT / 'integrations/agent-braid/plugin' / plugin_only, plugin / 'skills' / plugin_only)
         if include_workflows:
             # Pre-adoption guard: Claude-only component, opt-in, never a releasable identity.
             copy_tracked_workflows(WORKFLOWS_SOURCE, plugin / 'workflows')

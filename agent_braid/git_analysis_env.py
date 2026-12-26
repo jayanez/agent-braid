@@ -60,6 +60,37 @@ change.
 The adapter passes the path to the command that lists untracked files, and
 only when the repository configuration names no ignore file of its own, as
 Git does. No other user setting reaches the analysis.
+
+The commands
+------------
+
+The environment cannot stop a program that the repository's own
+configuration names: an external diff (``diff.external``,
+``diff.<driver>.command``), a textconv filter, a signature checker
+(``gpg.program``), or the same settings of a checked-out submodule, where
+Git starts a second ``git diff`` that keeps none of the options of the first.
+So the commands are restricted instead. ``analysis_command()`` builds the
+arguments of every Git command of an analysis, of a merge as text and of a
+hook check:
+
+- only the commands of ``READ_COMMANDS`` are accepted. None of them shows a
+  commit or a tag, and file contents are read by object id
+  (``git cat-file``), which applies no attribute. ``git show``, ``git log``
+  and ``git status`` are not among them;
+- ``git diff`` and ``git diff-tree`` always get ``DIFF_OPTIONS``: no external
+  diff, no textconv, and a submodule as the two commit ids of its entry;
+- an option that would undo that is refused (``UnsafeGitCommand``).
+
+A repository that needs such a program for an honest answer gets ``unknown``
+for the path, or a refusal with its reason, from the caller.
+
+One caller is not an analysis in this sense: the ownership audit
+(``ownership_cli``, the command ``check-ownership``) borrows the adapter's
+command runner. The user runs it on the user's own repository, under the
+user's own Git configuration and not under ``analysis_environment()``, so
+there Git starts what it starts for that user anyway. Its three other
+commands are accepted in exactly the forms of ``AUDIT_FORMS``. No analysis,
+merge or hook check uses them (``tests/test_git_repository_programs.py``).
 """
 
 from __future__ import annotations
@@ -91,6 +122,45 @@ FIXED = {
     "GIT_ALLOW_PROTOCOL": "file",
     "GIT_PROTOCOL_FROM_USER": "0",
 }
+
+# Git commands that start no program named by the repository configuration, given DIFF_OPTIONS.
+READ_COMMANDS = frozenset({
+    "cat-file", "config", "diff", "diff-tree", "for-each-ref", "init", "ls-files", "merge-base",
+    "merge-tree", "rev-list", "rev-parse", "symbolic-ref", "version",
+})
+DIFF_OPTIONS = ("--no-ext-diff", "--no-textconv", "--submodule=short")
+_REFUSED_OPTIONS = ("--ext-diff", "--textconv", "--filters", "--submodule")
+# The ownership audit only; `git status` enters submodules and is no command of an analysis.
+AUDIT_FORMS = (
+    ("ls-tree", "-r", "-z", "--full-tree"),
+    ("worktree", "list", "--porcelain", "-z"),
+    ("status", "--porcelain=v1", "-z", "--untracked-files=all"),
+)
+
+
+class UnsafeGitCommand(ValueError):
+    """A Git command that could start a program which the repository names; a fault of the caller."""
+
+
+def analysis_command(args) -> tuple[str, ...]:
+    """The arguments after ``git -C <directory>`` for one command of an analysis; see "The commands"."""
+    args = tuple(args)
+    if any(args[:len(form)] == form for form in AUDIT_FORMS):
+        return args
+    start = 0
+    while args[start:start + 1] == ("-c",):
+        start += 2
+    name = args[start] if start < len(args) else None
+    if name not in READ_COMMANDS:
+        raise UnsafeGitCommand(f"Git command is not allowed in an analysis: {name}")
+    options = args[start + 1:args.index("--") if "--" in args else len(args)]
+    for option in options:
+        if option.partition("=")[0] in _REFUSED_OPTIONS and option not in DIFF_OPTIONS:
+            raise UnsafeGitCommand(f"Git option is not allowed in an analysis: {option}")
+    if name not in ("diff", "diff-tree"):
+        return args
+    return (*args[:start + 1], *(option for option in DIFF_OPTIONS if option not in options), *args[start + 1:])
+
 
 USER_LOCATION = ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "USERPROFILE", "HOMEDRIVE", "HOMEPATH")
 
