@@ -22,7 +22,7 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 | Processes | one local MCP server per host session, over standard input and output. It starts `git` |
 | Hooks | none. The release has no companion plugin with hooks either |
 | Privileges | those of the user, with no background service |
-| Size | observed on the [pilot build](../pilot/README.md#the-checks-of-the-pilot-build): 381 MiB for the plugin, with a Python runtime for each platform, and 538 MiB for the copy of the marketplace that Claude Code keeps, with its Git objects |
+| Size | observed on the [pilot build](../pilot/README.md#the-checks-of-the-pilot-build): 381 MiB for the plugin, with a Python runtime for each platform, and 539 MiB for the copy of the marketplace that Claude Code keeps, with its Git objects |
 
 - **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. Git can
   update the date of an object file in `.git`.

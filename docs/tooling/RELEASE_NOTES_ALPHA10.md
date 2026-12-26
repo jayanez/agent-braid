@@ -90,26 +90,22 @@ them. Agent Braid answers when it is asked, and warns nobody by itself.
 
 ## Checked on the pilot build
 
-**These figures are from a build before the security corrections, and it will not be published.** The build of the release is made again after them,
-every check is repeated on it, and its figures replace the ones below.
-
-One artifact, made on Linux by the build workflow from commit `568fb2b3` (run 51867311111). `treeSha256`:
-`267887f2c852cecdecc138a0ce6fe005b96832c44c476ec57db558b02e7307be`. A second build of the same commit (run 51871989428) has the same digest.
+One artifact, made on Linux by the build workflow from commit `fc699c4f` (run 51941780660). `treeSha256`:
+`1b449653dcce7614bdeb4fe219ddfbed93687a7e323fafd3a57c8f435f4ae085`. A second build of the same commit (run 51941803296) has the same digest.
 No check used a model session. A check that was not run is not a pass.
 
 | Where | Passed | Failed | Not run |
 |---|---|---|---|
-| macOS arm64, with Claude Code 2.1.358 | 25 | 0 | 5 |
-| Linux x86_64, on an `ubuntu-24.04` runner without Claude Code | 19 | 0 | 11 |
+| macOS arm64, with Claude Code 2.1.358 | 26 | 0 | 4 |
+| Linux x86_64, on an `ubuntu-24.04` runner with Claude Code 2.1.358, without a login | 26 | 0 | 4 |
 
 - **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 105 cases with 0 false "independent" answers, eight
   parallel calls that all answered, the update from alpha.9, going back and the deletion, without a loss of data.
-- **On macOS only:** installation, update, going back and removal with the release installer and the command line of Claude Code. The marketplace was a
+  Also the installation, the update, going back and the removal with the release installer and the command line of Claude Code. The marketplace was a
   local one, not GitHub.
-- **On Linux the installer steps with the command line of Claude Code:** not done yet; required before the publication (condition 8 of the
-  [pilot gate](../development/plans/beta-progress.md#pilot-conditions)). Everything in the row above was checked on the package itself.
-- **Time, steps and download size:** **pending the published build.** They will be given with their real figures and with how they were
-  measured. No time is promised.
+- **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download is one shallow clone of about 109 MiB, and Claude Code
+  keeps about 920 MiB on disk. On one Mac the commands took 6.5 to 6.6 s from a local copy, with a script that asked in place of a person. **That is not the
+  time of an installation from the network,** which is **pending the published build**. No time is promised.
 
 ## Not validated
 
