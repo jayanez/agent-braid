@@ -46,7 +46,7 @@ try:
     while out.exists() and not (out / "stop").exists():
         time.sleep(0.05)
 except (SystemExit, KeyboardInterrupt) as stop:
-    time.sleep(1)
+    time.sleep({teardown})
     (out / "closed").write_text(f"{{type(stop).__name__}} {{getattr(stop, 'code', '')}}".strip())
     sys.exit(3)
 """
@@ -156,12 +156,12 @@ class LauncherTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
                         "commit", "-qam", "changed"], check=True, capture_output=True)
 
-    def stopped(self, number: int | None, group: bool, install: str = "c2.close_on_signals()") -> tuple[int, str]:
+    def stopped(self, number: int | None, group: bool, install: str = "c2.close_on_signals()", teardown: int = 1) -> tuple[int, str]:
         """Signals a launcher whose driver is running (``None``: the launcher signals itself). Returns its exit code and what the
         driver wrote when it closed."""
         for name in ("started", "closed", "stop"):
             (self.tmp / name).unlink(missing_ok=True)
-        (self.tmp / "driver.py").write_text(DRIVER.format(root=str(ROOT), out=str(self.tmp), install=install))
+        (self.tmp / "driver.py").write_text(DRIVER.format(root=str(ROOT), out=str(self.tmp), install=install, teardown=teardown))
         process = self.launch(DRIVER=str(self.tmp / "driver.py"))
         try:
             self.wait_for(lambda: (self.tmp / "started").exists() or process.poll() is not None, 60)
@@ -197,7 +197,8 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(self.stopped(signal.SIGHUP, group=True), (3, "SystemExit 143"))
         every_time = ("import signal\nfor n in (signal.SIGINT, signal.SIGTERM):\n"
                       "    signal.signal(n, lambda *_: sys.exit(143))")
-        self.assertEqual(self.stopped(signal.SIGINT, group=True, install=every_time)[1], "not closed")
+        # Mutation control. Its teardown is long, so that a launcher that forwards late still interrupts it; it ends with that signal.
+        self.assertEqual(self.stopped(signal.SIGINT, group=True, install=every_time, teardown=6)[1], "not closed")
 
     def test_a_signal_right_after_the_start_of_the_driver_is_forwarded_too(self):
         """The launcher signals itself in the command after the start, before it has stored the process id."""
