@@ -24,6 +24,133 @@ Worktree sources
     no environment: it describes that environment, and says nothing of one
     the caller built.
 
+What Git does not compare in a working tree
+    ``git diff`` and the list of untracked files leave out what the working
+    tree hides, so the adapter asks for it (``_hidden``) and a pair is
+    ``independent-candidate`` only when neither source hides a path that the
+    other changes:
+
+    - an index entry marked assume-unchanged or skip-worktree
+      (``HIDDEN_INDEX_MARK``). Git takes such a file as unchanged without a
+      look at it, whether the file is there, edited, deleted or renamed. In
+      a sparse checkout a skip-worktree entry with no file is the normal
+      state: nothing is written there, and it is not counted. A sparse
+      checkout is a working tree with ``core.sparseCheckout`` true and a
+      pattern file of its own; the setting alone is none;
+    - a change that only the index holds (``HIDDEN_STAGED``): a path that
+      differs between the index and the commit the source is compared from,
+      while the files show no change of it. Staged and then undone on disk,
+      or a staged new file that was deleted: the next commit of that
+      working tree carries it. A working tree whose ``HEAD`` is past the base
+      and whose files undo a committed change is the same case;
+    - a file that an ignore rule hides (``HIDDEN_UNTRACKED``):
+      ``.gitignore``, the repository's ``info/exclude``, and the user's
+      ignore file when it applies;
+    - another repository or worktree below the working tree
+      (``HIDDEN_NESTED``), which Git names and does not read. It used to be
+      refused; now its path is hidden.
+
+    These paths are no change of the source: the record, its digests and the
+    provenance are as without them. When a changed path of the other source
+    meets one of them under the rule of ``footprint_overlap`` (the same path,
+    one inside the other, or a spelling that some file system joins), the
+    pair gets the sentence of the cause, an ``independent-candidate`` becomes
+    ``unknown``, and the resources of those changes are added to
+    ``sharedResources``, which is where the caller reads the path. A path
+    that the other source holds in its index only, by a mark or by a staged
+    change, counts like one it changes: two working trees that hide one path
+    in their indexes are treated the same way, and so is an ignored file or
+    a nested repository of one on a path that only the index of the other
+    holds. Ignored files of two working trees are not compared with each
+    other: a build directory in each is normal. Each sentence names its
+    remedy; after it the pair is answered from the files.
+
+    A directory that is ignored as a whole (``node_modules/``, ``.claude/``)
+    is one hidden name. A changed path inside it is looked for on disk and is
+    hidden only when something is there (``_hidden_pairs``, ``_Disk``): no
+    link is followed for that look, and nothing outside the working tree is
+    read. A name in another letter case or normalization form where the
+    path stops is something there too, on every file system: the directory
+    is listed and its names are folded as ``footprint_overlap`` folds them.
+    The ignored names of a source are indexed once (``_Paths``), whatever
+    the number of paths the other source changes below such a directory.
+
+    The hidden paths are listed once for each source, between its two
+    observations. A working tree in use gains and loses ignored files
+    while it is read (caches, logs), and that is no change of the source.
+    A mark or an ignore rule that is taken away before the listing shows a
+    change to the second observation, and the call is refused as for any
+    source that changed; one taken away later was listed.
+
+    A working tree that a command left midway (``WORKTREE_MIDWAY``): a
+    merge that is not committed, a rebase, a patch series, a cherry-pick or
+    a revert that stopped, a bisect. Its Git directory still holds the file
+    or the directory of that command (``MIDWAY``). The next commit of a
+    pending merge has the merged commit as a parent, and a rebase that
+    stopped has commits it has not replayed; neither shows in a diff. So no
+    pair of such a source is ``independent-candidate``: every one is
+    ``unknown`` with that sentence, until the command is finished or
+    aborted. ``unknown`` and not ``ordered`` for a pending merge, because a
+    merge that is not committed can still be given up.
+
+    Stat data that the repository tells Git not to trust (``core.trustctime``,
+    ``core.checkStat``) is compared all the same. ``--ignore-submodules=dirty``
+    is given on the command line, where it goes before
+    ``diff.ignoreSubmodules`` and ``submodule.<name>.ignore``: a submodule at
+    another commit is a change whatever they say.
+
+    Still not observed, and said in ``UNOBSERVED_LIMIT`` of every report with
+    a worktree source: a hidden file on a path that no other source of the
+    request changes or holds in its index; in a sparse checkout, a file
+    deleted behind its skip-worktree mark; a directory with more than
+    ``DIRECTORY_NAMES`` entries is not compared by spelling and counts as
+    holding the name; a change of the executable bit alone where the
+    repository sets ``core.fileMode`` to false. Also not observed: an edit
+    that keeps the size of a file and sets its modification time back, when
+    its change time falls in the same second as the one the index holds
+    (Git compares whole seconds on some builds).
+
+Sources that share history
+    Every source is compared from the base, so a commit that two sources
+    share and the base does not hold is counted in both, and a later change
+    that undoes it leaves no path at all: ``B`` made on ``A``, restoring what
+    ``A`` changed and adding a file, has no path in common with ``A``. So
+    the adapter asks which commits each source reaches and the base does not
+    (``_related``, one ``git rev-list`` for the request):
+
+    - the tip of a commit source is the tip of the other source or one of
+      its own commits: the other holds the whole of it. The pair is
+      ``ordered`` with ``SOURCE_ANCESTRY``, whatever its paths say, also
+      where they said ``conflicting``: the later source was made on the
+      earlier one. For a working tree the tip is its ``HEAD``, so a working
+      tree checked out on a commit source or past it is ordered after it.
+      The pair does not say which source is the earlier one: the provenance
+      gives the commit of each, and ``git merge-base --is-ancestor`` tells
+      it. Its reasons do not keep "footprints are disjoint";
+    - any other pair with such a commit in common is never
+      ``independent-candidate``: it becomes ``unknown`` with
+      ``SHARED_HISTORY``. Two branches made on one unmerged commit, and a
+      commit made on the ``HEAD`` of a working tree, whose uncommitted files
+      that commit does not hold;
+    - a source whose tip the base reaches has no commit of its own and is
+      related to nothing: the base itself as a source, a working tree on
+      the base, and a source behind a moved base.
+
+    ``ordered`` and not ``unknown`` for the first case, because the report
+    has that class for a pair with a fixed order, the reason table had the
+    sentence and the episode contract already reads such a pair as ordered
+    with no declared dependency. Its constraint is ``serialize-or-isolate``:
+    ``preserve-dependency-order`` would name a dependency that nobody
+    declared. The rule holds with and without the two options below.
+
+    The rule needs the real parents. With a grafts file or a replace ref a
+    commit can show others, so no pair of sources whose tips are not the base
+    is ``independent-candidate``: it has the reason ``HISTORY_INCOMPLETE``,
+    and it is ``unknown`` unless a conflict or a declared dependency already
+    gives it another class. In a shallow clone a commit can show none, and
+    the same holds for a pair of which one source reaches such a commit past
+    the base.
+
 ``allow_moved_base`` (analysis only)
     By default ``baseRevision`` must be an ancestor of every source, because
     replay and the runtime rebuild the exact patch from it; a source that
@@ -78,9 +205,22 @@ A source with no change
     One empty source gets two answers by option. A commit source that is
     ``baseRevision`` itself is an observed fact without ``allow_moved_base``,
     and its pairs can be ``independent-candidate``; with the option it gives
-    ``SOURCE_MERGED`` and its pairs are ``unknown``. A clean worktree on the
-    base is an observed fact in both modes. The answer with the option is
-    the more conservative of the two.
+    ``SOURCE_MERGED`` and its pairs are ``unknown``. A working tree on the
+    base with no change is the same: an observed fact without the option,
+    and ``WORKTREE_UNCHANGED`` with it, so its pairs are ``unknown``. The
+    answer with the option is the more conservative of the two.
+
+    Why ``unknown`` and not a reason beside ``independent-candidate``: the
+    option is the one of the tool surface, where the question comes before or
+    during the work. A working tree with nothing written says nothing of the
+    work that will be written there, and "footprints are disjoint" about an
+    empty footprint reads as leave to run it beside anything. A caller acts
+    on the class and on the counts of the summary, not on a second reason
+    line. The same question about a branch already answered ``unknown``
+    (``SOURCE_MERGED``), so one rule now holds for both kinds of source.
+    Nothing is lost: a working tree that will stay empty needs no ordering.
+    Replay and the runtime call without the option, on records of finished
+    work, and keep the observed fact.
 
 Number of commands
     One observation of a source runs a bounded number of Git commands, not a
@@ -89,11 +229,25 @@ Number of commands
     --batch-check`` and the contents from ``git cat-file --batch``, which gets
     object ids on its standard input and never a path; for a worktree source
     the index entries come from ``git ls-files --stage``, one command for each
-    ``INDEX_PATH_BYTES`` of changed paths. A batch holds at most
-    ``BATCH_BYTES`` of contents, so that is what is in memory at a time. A
-    file that does not fit in a batch is read by a command of its own
-    (``git cat-file blob``), under the same limit as any other output (8 MB).
-    Each source is still observed twice, by separate commands.
+    ``INDEX_PATH_BYTES`` of changed paths. Each source is still observed
+    twice, by separate commands. What a working tree hides is asked once,
+    between the two, in five commands: ``core.sparseCheckout``, the Git
+    directory of the working tree, ``git ls-files -v``, ``git diff
+    --cached`` against the start commit, and the ignored files with a
+    directory of them as one name. ``git ls-files -v`` has one line
+    for each index entry and is the only output that grows with the size of
+    the repository; it is read as a stream of which only the marked entries
+    are kept (``_Marks``), under no output limit, so a large index or a
+    sparse checkout of one is answered. The marked names are refused past
+    8 MB, and so is a list of ignored names past the limit of one command:
+    about 200,000 ignored files that lie outside any ignored directory. One
+    more command for the request lists the commits of the sources that the
+    base does not hold (``_related``), 82 bytes for each commit of a line of
+    history, read as a stream too: no number of commits is refused. A
+    batch holds at most ``BATCH_BYTES`` of contents, so that is what is
+    in memory at a time. A file that does not fit in a batch is read by
+    a command of its own (``git cat-file blob``), under the same limit
+    as any other output (8 MB).
 
 Programs that the repository names
     Every command is built by ``git_analysis_env.analysis_command``: no
@@ -112,17 +266,23 @@ before the options existed. Added reasons come from ``analysis_reasons``.
 from __future__ import annotations
 
 import hashlib
+from itertools import combinations
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
+import sys
+import threading
+import time
 
 from . import analysis_reasons as reasons
 from . import git_place
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
-from .footprint_overlap import _fold_path
+from .footprint_overlap import _first_names, _fold_path
 from .git_analysis_env import analysis_command, analysis_environment, user_excludes_file
-from .git_process import GitCommandBudget, GitCommandFailure, run_git
+from .git_process import (GitCommandBudget, GitCommandFailure, GitExecutionCancelled, GitExecutionTimeout,
+                          GitProcessStartFailure, _kill, run_git)
 from .git_textual_merge import ATTRIBUTES_LIMIT, TextualMerge
 
 
@@ -142,18 +302,43 @@ USER_CONFIGURATION_LIMIT = (
     "A working-tree source is read without user Git configuration other than the ignore file: a "
     "file that a user-level filter or line-ending setting would normalize can count as changed."
 )
+UNOBSERVED_LIMIT = (
+    "In a working-tree source Git does not compare ignored files, nested repositories, index entries marked "
+    "assume-unchanged or skip-worktree, or a change that only the index holds: a pair is unknown when the other "
+    "source changes such a path or holds it in its index only, and such a file anywhere else is not observed. "
+    "Ignored files of two working trees are not compared with each other. All of these are listed once, at the "
+    "time of the call: one that is not there at that moment is not observed. A working tree in the middle of a merge, "
+    "a rebase, a patch series, a cherry-pick, a revert or a bisect is unknown against every other source. In a "
+    "sparse checkout (the setting and a pattern file of the working tree) a skip-worktree entry with no file counts "
+    "as not checked out. Where the repository sets core.fileMode to false, a change of the executable bit alone is "
+    "not observed either."
+)
+# What the repository tells Git not to compare of a file's stat data is compared all the same: a
+# difference only makes Git read the file, so a setting can no longer hide an edit that kept size and time.
+_STRICT_STAT = ("-c", "core.trustctime=true", "-c", "core.checkStat=default")
+# The time limit of a Git command without a budget and of one read as a stream; ``run_git`` has its own, the same.
+COMMAND_SECONDS = 30.0
 _EMPTY_SNAPSHOT = hashlib.sha256(b"").hexdigest()
 
 
 class InvalidGitAnalysis(InvalidAnalysis):
-    """The Git request or observed repository state is unsupported."""
+    """The Git request or observed repository state is unsupported.
+
+    ``fixed`` says that the whole text is made of constants of this module, with no path, request
+    value or Git output in it, so a tool surface can show it as the reason of the refusal. It is
+    true for every refusal of ``_require`` and false for one raised with what Git printed.
+    """
+
+    fixed = False
 
 
 def _require(condition: bool, message: str, *, pointer: str | None = None,
              expected: str | None = None) -> None:
-    """Structural checks pass ``pointer`` and ``expected`` (fixed text); others stay masked upstream."""
+    """Refuse with a message made of constants: never a path, a request value or Git output."""
     if not condition:
-        raise InvalidGitAnalysis(message, pointer=pointer, expected=expected)
+        error = InvalidGitAnalysis(message, pointer=pointer, expected=expected)
+        error.fixed = True
+        raise error
 
 
 def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
@@ -169,7 +354,7 @@ def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
     try:
         return subprocess.run(
             ["git", "-C", str(cwd), *args], capture_output=True, check=False,
-            env=env, timeout=30, input=input_bytes,
+            env=env, timeout=COMMAND_SECONDS, input=input_bytes,
         )
     except subprocess.TimeoutExpired as exc:
         raise InvalidGitAnalysis(f"Git observation failed: {args[0]} timed out") from exc
@@ -194,6 +379,69 @@ def _decode(output: bytes, label: str) -> str:
 
 def _text(output: bytes, label: str) -> str:
     return _decode(output, label).strip()
+
+
+def _name(raw: bytes) -> str:
+    """A path that is only compared and never reported: bytes that are not UTF-8 are kept as they are."""
+    return raw.decode("utf-8", "surrogateescape")
+
+
+def _git_stream(cwd: Path, *args: str, env: dict[str, str] | None, budget: GitCommandBudget | None, sink) -> None:
+    """Run one Git command and hand its output to ``sink`` piece by piece: nothing of it is kept here.
+
+    The output is under no output limit and is not counted in a budget, so what ``sink`` keeps is
+    its own to bound. The command counts in the budget, and its time limit, the time and scratch
+    limits of the budget, its cancellation and its address-space limit hold as in ``run_git``;
+    Git gets no input, a Git that cannot start is the failure it is there, and the processor
+    time and memory of the command are added to the budget. ``git_process`` is not changed for
+    this: its bytes are bound by earlier evidence.
+    """
+    command = ["git", "-C", str(cwd), *analysis_command(args)]
+    timeout = COMMAND_SECONDS
+    if budget is not None:
+        timeout = budget.begin_command(timeout)
+        env = env or os.environ.copy()
+        if budget.max_process_address_space_bytes is not None:
+            command = [sys.executable, str(Path(__file__).with_name("git_exec.py")),
+                       str(budget.max_process_address_space_bytes), *command]
+    try:
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, env=env, start_new_session=os.name == "posix")
+    except OSError as exc:
+        if budget is not None:
+            raise GitProcessStartFailure(f"Git could not start ({type(exc).__name__})") from exc
+        raise InvalidGitAnalysis("Git observation failed: Git could not start") from exc
+    finished, stopped = threading.Event(), []
+    cancel = budget.cancel_event if budget is not None else None
+
+    def watch() -> None:
+        deadline = time.monotonic() + timeout
+        while not finished.wait(0.05):
+            if time.monotonic() >= deadline or cancel is not None and cancel.is_set():
+                stopped.append("cancelled" if cancel is not None and cancel.is_set() else "timeout")
+                _kill(process)
+                return
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    try:
+        with process.stdout:
+            for chunk in iter(lambda: process.stdout.read(64 * 1024), b""):
+                sink(chunk)
+    except BaseException:
+        _kill(process)
+        raise
+    finally:
+        process.wait()
+        finished.set()
+        watcher.join()
+        if budget is not None:
+            budget._sample_child_usage()
+    if stopped and budget is not None:
+        raise (GitExecutionCancelled("Git execution was cancelled") if stopped[0] == "cancelled"
+               else GitExecutionTimeout("Git command exceeded its time limit"))
+    _require(not stopped, "Git observation failed: a listing timed out")
+    _require(process.returncode == 0, "Git observation failed: a listing could not be made")
 
 
 def _nul_in_blobs(root: Path, objects: list[str], env: dict[str, str] | None = None,
@@ -297,8 +545,8 @@ def _repo_root(path: Path, env: dict[str, str] | None = None,
     _require(root.is_absolute() and root.is_dir(), "repository must be a non-bare worktree")
     root = root.resolve()
     # `core.worktree` can name the checkout of another repository, and every later command runs in `root`.
-    if root != path and _git_directory(root, env, budget) != _git_directory(path, env, budget):
-        raise InvalidGitAnalysis("the Git data of the directory names a working tree of another repository")
+    _require(root == path or _git_directory(root, env, budget) == _git_directory(path, env, budget),
+             "the Git data of the directory names a working tree of another repository")
     return root
 
 
@@ -417,26 +665,218 @@ def _folded(path: str) -> tuple[str, ...]:
     return tuple(_fold_path([segment for segment in path.split("/") if segment not in ("", ".")]))
 
 
-def _paths_overlap(left: list[str], right: list[str]) -> bool:
-    """True unless every pair of observed Git paths is disjoint under ``footprint_overlap``.
+def _segments(path: str) -> list[str]:
+    return [segment for segment in path.split("/") if segment not in ("", ".")]
+
+
+def _spellings(path: str):
+    """``((directory, folded name), segment)`` for each directory of a path and the name by which the path goes on."""
+    segments = _segments(path)
+    for position, name in enumerate(_first_names(segments)):
+        if name is not None:
+            yield (tuple(segments[:position]), name), segments[position]
+
+
+class _Paths:
+    """Git paths, indexed to ask whether a path is not disjoint from one of them under ``footprint_overlap``.
 
     Two Git paths are not disjoint there when the folded segments of one are a prefix of the
-    other's (the same file, a directory above it, or a case or normalization variant). A path
-    whose segments all fold to nothing, or with a piece that folds to ``..``, is the root, a
-    prefix of every path. This is that rule over two indexes instead of one ``overlap`` call per
-    pair; ``tests/test_git_adapter_moved_base.py`` holds the two equal, on listed and on random
-    paths.
+    other's (the same file, a directory above it, or a case or normalization variant), or when
+    they part at one folded name in two spellings (``Lib/a`` and ``lib/b``). A path whose
+    segments all fold to nothing, or with a piece that folds to ``..``, is the root, a prefix of
+    every path. ``tests/test_git_adapter_moved_base.py`` holds ``meets`` equal to one ``overlap``
+    call for each pair, on listed and on random paths.
     """
-    files, above = set(), set()
-    for path in right:
+
+    def __init__(self, paths) -> None:
+        self.files, self.above, self.spelled = {}, {}, {}
+        for path in paths:
+            self._count(path, self.files, self.above, self.spelled)
+
+    @staticmethod
+    def _count(path: str, files: dict, above: dict, spelled: dict) -> None:
+        """Add what one path puts in the three tables: how many paths stand behind each key."""
         key = _folded(path)
-        files.add(key)
-        above.update(key[:length] for length in range(len(key)))
-    for path in left:
+        files[key] = files.get(key, 0) + 1
+        for length in range(len(key)):
+            above[key[:length]] = above.get(key[:length], 0) + 1
+        for place, segment in _spellings(path):
+            segments = spelled.setdefault(place, {})
+            segments[segment] = segments.get(segment, 0) + 1
+
+    def meets(self, path: str, without=()) -> bool:
+        """Whether ``path`` is not disjoint from one of the paths, other than those of ``without``.
+
+        ``without`` names paths of the index, each once. The answer is the one of an index built
+        from the rest, at the cost of the few paths left out and not of the whole index.
+        """
+        files, above, spelled = {}, {}, {}
+        for name in without:
+            self._count(name, files, above, spelled)
         key = _folded(path)
-        if key in files or key in above or any(key[:length] in files for length in range(len(key))):
+        if (self.above.get(key, 0) > above.get(key, 0)
+                or any(self.files.get(key[:length], 0) > files.get(key[:length], 0) for length in range(len(key) + 1))):
             return True
-    return False
+        return any(count > spelled.get(place, {}).get(other, 0)
+                   for place, segment in _spellings(path)
+                   for other, count in self.spelled.get(place, {}).items() if other != segment)
+
+
+def _paths_overlap(left: list[str], right: list[str]) -> bool:
+    """True unless every pair of observed Git paths is disjoint under ``footprint_overlap`` (``_Paths``)."""
+    index = _Paths(right)
+    return any(index.meets(path) for path in left)
+
+
+# Entries of one directory that are compared by spelling; a larger directory counts as holding the name.
+DIRECTORY_NAMES = 100_000
+
+
+class _Disk:
+    """What is on disk below a working tree, asked by path and never through a link.
+
+    ``holds(path)`` is true when a file, a link or a directory is at the path, and also when a
+    file or a link stands where the path goes on. Such a link is not followed, so no file
+    outside the working tree is looked at: the path is taken as held. What cannot be read is
+    taken as held too. The kind of each directory on the way is remembered, so the absent
+    entries of a sparse checkout cost one look for each directory that is not there.
+
+    The look is by the exact name, and a file system that tells letter cases or normalization
+    forms apart answers "not there" for ``build/out.o`` beside a ``build/Out.o``. With
+    ``spellings`` the directory where the path stops is listed, once, and a name in it that
+    folds like the missing one (``footprint_overlap``) holds the path too. So the answer does
+    not depend on the file system. The entries of a sparse checkout are asked without it: Git
+    writes them by their exact names.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self.root, self.kinds, self.names = os.fsencode(root), {}, {}
+
+    def _spelled(self, directory: bytes, part: bytes) -> bool:
+        """Whether ``directory``, which is no link, holds a name that folds like ``part``."""
+        if directory not in self.names:
+            found: set | None = set()
+            try:
+                with os.scandir(directory) as entries:
+                    for entry in entries:
+                        if len(found) >= DIRECTORY_NAMES:
+                            found = None
+                            break
+                        found.add(_folded(os.fsdecode(entry.name)))
+            except OSError:
+                found = None
+            self.names[directory] = found
+        found = self.names[directory]
+        key = _folded(os.fsdecode(part))
+        return found is None or not key or key in found
+
+    def holds(self, path: str | bytes, spellings: bool = False) -> bool:
+        if isinstance(path, str):
+            path = path.encode("utf-8", "surrogateescape")
+        parts = [part for part in path.split(b"/") if part]
+        if b".." in parts:
+            return True
+        current = self.root
+        for position, part in enumerate(parts):
+            above, current = current, os.path.join(current, part)
+            last = position == len(parts) - 1
+            kind = None if last else self.kinds.get(current)
+            if kind is None:
+                try:
+                    kind = "directory" if stat.S_ISDIR(os.lstat(current).st_mode) else "other"
+                except (FileNotFoundError, NotADirectoryError):
+                    kind = "absent"
+                except OSError:
+                    kind = "other"
+                if not last:
+                    self.kinds[current] = kind
+            if kind != "directory":
+                return kind == "other" or spellings and self._spelled(above, part)
+        return True
+
+
+# What a command that stopped leaves in the Git directory of its working tree until it is finished or aborted.
+MIDWAY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "BISECT_LOG", "rebase-merge",
+          "rebase-apply", "sequencer")
+
+
+class _Marks:
+    """The index entries that Git takes as unchanged without a look at the file, from ``git ls-files -v -z``.
+
+    It is the sink of that listing, which has one line for each index entry: only the marked
+    names are kept, so memory grows with the marks and not with the index. A lower-case tag is
+    assume-unchanged and ``S`` is skip-worktree. ``disk`` is given for a sparse checkout, where
+    a skip-worktree entry with no file is the normal state and is left out.
+    """
+
+    def __init__(self, disk: _Disk | None) -> None:
+        self.disk, self.rest, self.names, self.size = disk, b"", [], 0
+
+    def __call__(self, chunk: bytes) -> None:
+        entries = (self.rest + chunk).split(b"\0")
+        self.rest = entries.pop()
+        for entry in entries:
+            tag, name = entry[:1], entry[2:]  # "H name"
+            if tag.islower() or tag == b"S" and (self.disk is None or self.disk.holds(name)):
+                self.size += len(name)
+                _require(self.size <= MAX_GIT_OUTPUT, "the marked index entries exceed 8 MB")
+                self.names.append(_name(name))
+
+
+def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
+            budget: GitCommandBudget | None) -> dict:
+    """What a working tree holds that Git does not compare, by cause; five commands whatever the size.
+
+    ``place`` is what ``_snapshot`` found: the working tree, the commit it is compared from, the
+    ignore options and the nested repositories. ``changed`` are the paths of its changes.
+
+    ``marked``
+        Index entries marked assume-unchanged or skip-worktree (``_Marks``). Outside a sparse
+        checkout a skip-worktree entry counts whether its file is there or not: the file can
+        have been deleted or renamed behind the mark. A sparse checkout is a working tree with
+        ``core.sparseCheckout`` true and a pattern file of its own (``info/sparse-checkout`` in
+        its Git directory): the setting alone, left over or set for another working tree, is
+        none.
+    ``staged``
+        Paths that differ between the index and the start commit and are no change of the
+        files: staged and then undone on disk, or a staged new file that was deleted.
+    ``ignored``
+        The names that an ignore rule hides. A directory with nothing but such files is one
+        name, so a build directory costs one line; those names are also in ``directories``.
+    ``nested``
+        Other repositories and working trees below this one.
+    ``midway``
+        True when a merge, a rebase, a patch series, a cherry-pick, a revert or a bisect was
+        started in the working tree and not finished (``MIDWAY``): its Git directory still holds
+        the file or the directory of that command. The ``HEAD`` and the files are then not the
+        whole of its work. A merge that is not committed has the merged commit as a parent to
+        be, which no diff shows; a rebase that stopped has commits it has not replayed.
+
+    The names are compared and never reported, so one that is not UTF-8 is kept as it is.
+    """
+    worktree = place["worktree"]
+    sparse = _git_result(worktree, "config", "--type=bool", "--get", "core.sparseCheckout", env=env,
+                         budget=budget, allow_failure=True)
+    _require(sparse.returncode in {0, 1}, "Git configuration observation failed")
+    directory = _git_directory(worktree, env, budget)
+    disk = _Disk(worktree)
+    marks = _Marks(disk if sparse.stdout.strip() == b"true" and (directory / "info" / "sparse-checkout").is_file()
+                   else None)
+    _git_stream(worktree, "ls-files", "-v", "-z", env=env, budget=budget, sink=marks)
+    staged = _git(worktree, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+                  "--name-only", "-z", "--no-renames", place["start"], "--", env=env, budget=budget)
+    ignored = [_name(item) for item in _git(
+        worktree, *place["ignore"], "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory",
+        env=env, budget=budget).split(b"\0") if item]
+    return {
+        "marked": marks.names,
+        "staged": [name for name in map(_name, staged.split(b"\0")) if name and name not in changed],
+        "ignored": [name.rstrip("/") for name in ignored],
+        "directories": {name.rstrip("/") for name in ignored if name.endswith("/")},
+        "nested": place["nested"],
+        "midway": any(os.path.lexists(directory / name) for name in MIDWAY),
+        "disk": disk,
+    }
 
 
 def _parse_name_status(output: bytes) -> list[tuple[str, str]]:
@@ -459,7 +899,14 @@ def _snapshot(root: Path, base: str, source: dict,
               budget: GitCommandBudget | None = None,
               pointer: str | None = None,
               history: dict | None = None,
-              excludes: str | None = None) -> tuple[list[tuple[str, str]], str, str]:
+              excludes: str | None = None,
+              place: dict | None = None) -> tuple[list[tuple[str, str]], str, str]:
+    """Changes, resolved source and fingerprint of one source.
+
+    ``place``, when given, is filled for a worktree source whose history settles a start commit:
+    the working tree, that commit, the ignore options and the nested repositories among the
+    untracked paths. It is what ``_hidden`` needs.
+    """
     kind = source.get("kind")
     here = pointer or ""
     _require(kind in {"commit", "worktree"}, "unsupported Git source kind",
@@ -527,7 +974,7 @@ def _snapshot(root: Path, base: str, source: dict,
         return [], f"worktree:{head}", _EMPTY_SNAPSHOT
     # Without --ignore-submodules Git runs a status in every checked-out submodule, under that
     # submodule's own configuration (its filters included). "dirty" still compares its commit.
-    raw = _git(worktree, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+    raw = _git(worktree, *_STRICT_STAT, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
                "--name-status", "-z", "--no-renames", start, "--", env=env, budget=budget)
     # The user's ignore file counts as in Git: only when the repository configuration names none.
     ignore: tuple[str, ...] = ()
@@ -537,10 +984,19 @@ def _snapshot(root: Path, base: str, source: dict,
         _require(own.returncode in {0, 1}, "Git configuration observation failed")
         if own.returncode == 1:
             ignore = ("-c", f"core.excludesFile={excludes}")
+    # No option against the cache of untracked files: `git ls-files` reads the directories whatever
+    # `core.untrackedCache` says (only `git status` uses that cache), and a test holds it.
     untracked = _git(worktree, *ignore, "ls-files", "-z", "--others", "--exclude-standard",
                      env=env, budget=budget)
     changes = _parse_name_status(raw)
     untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0") if item]
+    # A name that ends in a slash is another repository or worktree below this one. Git does not read
+    # its files, and they are not a change of this source: the path is unobserved, like an ignored one.
+    nested = [path.rstrip("/") for path in untracked_paths if path.endswith("/")]
+    untracked_paths = [path for path in untracked_paths if not path.endswith("/")]
+    if place is not None:
+        place.clear()
+        place.update(worktree=worktree, start=start, ignore=ignore, nested=nested)
     changes.extend(("A", path) for path in untracked_paths)
     modes = _index_modes(worktree, [path for status, path in changes if status in {"A", "M"}],
                          env, budget)
@@ -561,7 +1017,7 @@ def _snapshot(root: Path, base: str, source: dict,
                 status = "B"
         classified.append((status, path))
     changes = classified
-    payload = _git(worktree, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+    payload = _git(worktree, *_STRICT_STAT, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
                    "--binary", "--no-renames", start, "--", env=env, budget=budget)
     hashes = []
     for name in sorted(untracked_paths):
@@ -583,7 +1039,17 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             env: dict[str, str] | None = None,
             budget: GitCommandBudget | None = None, pointer: str | None = None,
             moved: bool = False, excludes: str | None = None) -> tuple[dict, dict]:
-    """Return the AIM record and its observation; with ``moved`` the observation has a ``history``."""
+    """Return the AIM record and its observation; with ``moved`` the observation has a ``history``.
+
+    The observation also has ``hidden`` (``_hidden``; empty for a commit source) and ``resources``,
+    the resource of each changed path; the caller takes both out before the observation is stored.
+
+    The source is observed twice and must not have changed between. What it hides is listed
+    once, between the two: it is no part of the record, and a working tree that is in use gains
+    and loses ignored files all the time. A path that stops being hidden before the listing is
+    a change that the second observation sees, and one that stops after it was listed. A hidden
+    file that appears after the listing is like one that appears after the call.
+    """
     required = {"instanceId", "attemptId", "source", "dependencies", "uncertainPaths"}
     here = pointer or ""
     at = (lambda name: f"{here}/{name}") if pointer is not None else (lambda name: None)
@@ -605,17 +1071,13 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
                      expected="a nonempty string" if pointer is not None else None)
     _require(isinstance(operation["source"], dict), "invalid Git source", pointer=at("source"),
              expected="an object describing a commit or worktree source" if pointer is not None else None)
-    if moved:
-        history, again = {}, {}
-        before = _snapshot(root, base, operation["source"], env, budget, at("source"), history, excludes)
-        after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes)
-        _require(history == again, "Git source changed during observation")
-    else:
-        history = None
-        before = _snapshot(root, base, operation["source"], env, budget, at("source"), None, excludes)
-        after = _snapshot(root, base, operation["source"], env, budget, at("source"), None, excludes)
-    _require(before == after, "Git source changed during observation")
+    place: dict = {}
+    history, again = ({}, {}) if moved else (None, None)
+    before = _snapshot(root, base, operation["source"], env, budget, at("source"), history, excludes, place)
     changes, resolved, snapshot = before
+    hidden = _hidden(place, {path for _, path in changes}, env, budget) if place else {}
+    after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes)
+    _require(history == again and before == after, "Git source changed during observation; ask again when nothing writes to it")
     undetermined = False
     if history is not None:
         merge_base = history.get("mergeBase")
@@ -632,7 +1094,11 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             if not changes:
                 # Nothing of its own behind a base that moved: not a fact about the base tip.
                 history["reasons"].append(reasons.NO_EFFECTS)
+        elif not changes and not undetermined and history["commit"] is None:
+            # A working tree on the base with nothing written: the work has not started, or it is hidden.
+            history["reasons"].append(reasons.WORKTREE_UNCHANGED)
     effects = []
+    resources = {}
     partial = False
     for status, path in sorted(changes, key=lambda item: (item[1], item[0])):
         resource = f"git://{repo_id}/{path}"
@@ -645,6 +1111,7 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
         else:
             kind = "write"
         effects.append({"kind": kind, "resource": resource})
+        resources[path] = resource
     if uncertain:
         partial = True
     observation = {
@@ -678,20 +1145,163 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             "assuranceClass": 1,
         }],
     }
+    observation = {**observation, "hidden": hidden, "resources": resources}
     if history is not None:
-        observation = {**observation, "history": history}
+        observation["history"] = history
     return record, observation
 
 
-def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
-           env: dict[str, str], budget: GitCommandBudget | None, textual_merge: bool) -> list[dict]:
-    """Run the textual merges and apply their results and the history reasons to the pairs.
+_HIDDEN = (("marked", reasons.HIDDEN_INDEX_MARK), ("staged", reasons.HIDDEN_STAGED),
+           ("ignored", reasons.HIDDEN_UNTRACKED), ("nested", reasons.HIDDEN_NESTED))
+_IN_THE_INDEX = ("marked", "staged")
 
-    Returns the pair results for the provenance. An ``ordered`` pair keeps its class; a textual
-    conflict makes any other pair ``conflicting``; a history reason makes an
-    ``independent-candidate`` pair ``unknown``. A source behind a moved base whose merge with the
-    base tip is not available has such a reason: only a completed, clean merge leaves it without
-    one. Nothing here makes a pair more permissive.
+
+def _hidden_pairs(report: dict, sources: dict[str, dict]) -> dict[tuple[str, str], list[str]]:
+    """The reasons of each pair in which one source changes a path that the other hides.
+
+    ``sources`` maps an operation to its ``hidden`` paths (``_hidden``) and to the ``resources``
+    of its changed paths. The resources of the changes that met a hidden path are added to the
+    pair's ``sharedResources``: that is where the caller reads which path it is. A path that
+    the other source hides in its index, by a mark or by a staged change, counts like a path it
+    changes: its next commit can carry it. So two sources that both hide one path in the index
+    get the reason, and so does an ignored file or a nested repository of one on a path that
+    only the index of the other holds. Ignored files of two working trees are not compared with
+    each other: each tree has its own. A source that a command left midway (``_hidden``) gives
+    ``WORKTREE_MIDWAY`` to every pair it is in.
+
+    A path meets a hidden one under the rule of ``footprint_overlap`` (``_Paths``). One case is
+    looked at on disk: a changed path inside a directory that is ignored as a whole. Everything
+    in such a directory is hidden, so the path is hidden when something is there
+    (``_Disk.holds``) and not otherwise; `.claude/` ignored as a whole does not hide a
+    `.claude/settings.json` that is not there. The look also finds a name in another spelling
+    where the path stops, whatever the file system joins. A path that meets the directory
+    itself only through another spelling is not looked up: it stays hidden. A path with
+    nothing on disk is still hidden when it meets another ignored name; the ignored names of a
+    source are indexed once for that, not once for each path.
+    """
+    indexes: dict[tuple[str, str], _Paths] = {}
+
+    def meets(name: str, cause: str, path: str) -> bool:
+        hidden = sources[name]["hidden"]
+        if (name, cause) not in indexes:
+            indexes[name, cause] = _Paths(set(hidden[cause]))
+        index = indexes[name, cause]
+        if not index.meets(path):
+            return False
+        if cause != "ignored":
+            return True
+        around = {path[:cut] for cut, character in enumerate(path) if character == "/"} & hidden["directories"]
+        if not around or hidden["disk"].holds(path, spellings=True):
+            return True
+        return index.meets(path, around)
+
+    found = {}
+    for interaction in report["interactions"]:
+        shared = set()
+        added = [reasons.WORKTREE_MIDWAY for name in (interaction["left"], interaction["right"])
+                 if sources[name]["hidden"].get("midway")]
+        for mine, theirs in ((interaction["left"], interaction["right"]), (interaction["right"], interaction["left"])):
+            for cause, sentence in _HIDDEN:
+                if not sources[mine]["hidden"].get(cause):
+                    continue
+                met = [resource for path, resource in sources[theirs]["resources"].items() if meets(mine, cause, path)]
+                shared.update(met)
+                if met or any(meets(mine, cause, path) for other in _IN_THE_INDEX
+                              for path in sources[theirs]["hidden"].get(other, ())):
+                    added.append(sentence)
+        if added:
+            found[interaction["left"], interaction["right"]] = list(dict.fromkeys(added))
+            interaction["sharedResources"] = sorted({*interaction["sharedResources"], *shared})
+    return found
+
+
+class _Reach:
+    """Which sources reach each commit, from ``git rev-list --topo-order --parents``; the sink of that listing.
+
+    The order puts a commit after everything made on it, so the set of sources that reach a
+    commit is complete when its line is read, and only the parents still to come are kept.
+    A source is one bit. ``sets`` holds each different set of sources that some commit has,
+    ``tips`` the set of the tip of each source, and ``open`` the sources that reach a commit
+    which shows no parent.
+    """
+
+    def __init__(self, bits: dict[str, int]) -> None:
+        self.bits, self.waiting, self.rest = bits, dict(bits), b""
+        self.sets: set[int] = set()
+        self.tips: dict[str, int] = {}
+        self.open = 0
+
+    def __call__(self, chunk: bytes) -> None:
+        lines = (self.rest + chunk).split(b"\n")
+        self.rest = lines.pop()
+        for line in lines:
+            commit, *parents = line.decode("ascii").split(" ")
+            _require(commit in self.waiting, "malformed Git commit listing")
+            sources = self.waiting.pop(commit)
+            self.sets.add(sources)
+            if commit in self.bits:
+                self.tips[commit] = sources
+            if not parents:
+                self.open |= sources
+            for parent in parents:
+                self.waiting[parent] = self.waiting.get(parent, 0) | sources
+
+
+def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict[str, str] | None,
+             budget: GitCommandBudget | None) -> dict[tuple[str, str], str]:
+    """The reason of each pair of sources that commits past the base relate, or that they may relate.
+
+    ``tips`` maps an operation to the commit of its source (the ``HEAD`` of a working tree) and to
+    whether the source is that commit. The commits of a source's own are the ones its tip
+    reaches and the base does not: one listing gives them for all the sources (``_Reach``). A
+    pair has ``SOURCE_ANCESTRY`` when the tip of a commit source is among the other's own
+    commits, or is the other's tip: the other source holds the whole of it. Any other pair
+    with a commit in common has ``SHARED_HISTORY``. A source whose tip the base reaches has no
+    commit of its own and is related to nothing.
+
+    A history that does not show its real parents settles neither: with a grafts file or a
+    replace ref every pair of sources whose tips are not the base has ``HISTORY_INCOMPLETE``,
+    without a listing, which would show the rewritten parents. So has, in a shallow clone, a
+    pair of which one source reaches a commit that shows no parent.
+    """
+    own = sorted({commit for commit, _ in tips.values()} - {base})
+    names = sorted(name for name, (commit, _) in tips.items() if commit != base)
+    if len(names) < 2:
+        return {}
+    if _history_rewritten(root, env, budget):
+        return dict.fromkeys(combinations(names, 2), reasons.HISTORY_INCOMPLETE)
+    reach = _Reach({commit: 1 << position for position, commit in enumerate(own)})
+    _git_stream(root, "rev-list", "--topo-order", "--parents", *own, "--not", base, env=env, budget=budget, sink=reach)
+    cut = reach.open if reach.open and _history_cut(root, env, budget) else 0
+    found = {}
+    for left, right in combinations(names, 2):
+        (mine, left_whole), (theirs, right_whole) = tips[left], tips[right]
+        if mine not in reach.tips or theirs not in reach.tips:
+            continue  # the base reaches one of them
+        one, other = reach.bits[mine], reach.bits[theirs]
+        if left_whole and reach.tips[mine] & other or right_whole and reach.tips[theirs] & one:
+            found[left, right] = reasons.SOURCE_ANCESTRY
+        elif any(sources & one and sources & other for sources in reach.sets):
+            found[left, right] = reasons.SHARED_HISTORY
+        elif cut & (one | other):
+            found[left, right] = reasons.HISTORY_INCOMPLETE
+    return found
+
+
+def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
+           env: dict[str, str], budget: GitCommandBudget | None, textual_merge: bool,
+           hidden: dict[tuple[str, str], list[str]], related: dict[tuple[str, str], str]) -> list[dict]:
+    """Run the textual merges and apply their results, the history reasons, the reasons of hidden
+    paths (``_hidden_pairs``) and the shared history of two sources (``_related``) to the pairs.
+
+    Returns the pair results for the provenance. An ``ordered`` pair keeps its class. A source
+    that holds the whole of the other makes the pair ``ordered`` whatever its class was: the
+    paths of both were read from the base, and the later source already holds what the earlier
+    one did, so there is an order and nothing to run side by side or to isolate. A textual
+    conflict makes any other pair ``conflicting``; a history reason, a hidden path or shared
+    commits make an ``independent-candidate`` pair ``unknown``. A source behind a moved base
+    whose merge with the base tip is not available has such a reason: only a completed, clean
+    merge leaves it without one. Nothing here makes a pair ``independent-candidate``.
     """
     worktree = {"status": "unavailable", "reason": "worktree-source"}
     pairs: list[dict] = []
@@ -716,12 +1326,16 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
     sentence = {"clean": reasons.TEXTUAL_CLEAN, "conflict": reasons.TEXTUAL_CONFLICT,
                 "unavailable": reasons.TEXTUAL_UNAVAILABLE}
     for interaction in report["interactions"]:
-        added = [reason for name in (interaction["left"], interaction["right"])
-                 for reason in histories.get(name, {}).get("reasons", [])]
+        pair = interaction["left"], interaction["right"]
+        shared = [related[pair]] if pair in related else []
+        added = shared + hidden.get(pair, []) + [
+            reason for name in pair for reason in histories.get(name, {}).get("reasons", [])]
         merge = interaction.get("textualMerge")
         current = interaction["classification"]
         changed = None
-        if merge is not None and merge["status"] == "conflict" and current in {
+        if related.get(pair) == reasons.SOURCE_ANCESTRY and current != "ordered":
+            changed = ("ordered", "serialize-or-isolate")
+        elif merge is not None and merge["status"] == "conflict" and current in {
                 "independent-candidate", "unknown"}:
             changed = ("conflicting", "serialize-or-isolate")
         elif added and current == "independent-candidate":
@@ -736,9 +1350,10 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
                                                     "serialize-unless-stronger-evidence"}) | {constraint})
             interaction["evidence"]["assuranceClass"] = 0
             interaction.pop("completenessBasis", None)
-            # What changed the class comes first; the path sentences it overrules follow.
-            interaction["reasons"] = added + [reason for reason in interaction["reasons"]
-                                              if reason not in added]
+            # What changed the class comes first; the path sentences it overrules follow. An ordered pair
+            # does not keep "footprints are disjoint": it reads as leave to run the two side by side.
+            interaction["reasons"] = added + [reason for reason in interaction["reasons"] if reason not in added
+                                              and (changed[0] != "ordered" or reason != reasons.PATHS_DISJOINT)]
         else:
             interaction["reasons"].extend(
                 reason for reason in added if reason not in interaction["reasons"])
@@ -790,6 +1405,11 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
         observations.append((operation["instanceId"], observation))
     histories = {identifier: observation.pop("history") for identifier, observation in observations
                  if "history" in observation}
+    sources = {identifier: {name: observation.pop(name) for name in ("hidden", "resources")}
+               for identifier, observation in observations}
+    tips = {identifier: (observation["resolvedSource"].removeprefix("worktree:"),
+                         not observation["resolvedSource"].startswith("worktree:"))
+            for identifier, observation in observations}
     if textual_merge:
         for (identifier, observation), operation in zip(observations, operations):
             histories.setdefault(identifier, {
@@ -806,13 +1426,16 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     )
     if any(operation["source"]["kind"] == "worktree" for operation in operations):
         report["limits"].append(WORKTREE_LIMIT)
+        report["limits"].append(UNOBSERVED_LIMIT)
         if own_environment:
             report["limits"].append(USER_CONFIGURATION_LIMIT)
+    hidden = _hidden_pairs(report, sources)
+    related = _related(root, base, tips, env, budget)
     merges = []
-    if histories:
+    if histories or hidden or related:
         if allow_moved_base:
             report["limits"].append(MOVED_BASE_LIMIT)
-        merges = _amend(report, histories, base, root, env, budget, textual_merge)
+        merges = _amend(report, histories, base, root, env, budget, textual_merge, hidden, related)
     report["analysisId"] = _digest({**report, "analysisId": None})
     provenance = {
         "gitAnalysisProvenanceVersion": REQUEST_VERSION,

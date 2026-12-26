@@ -93,7 +93,7 @@ CASES = (
     ("`src/a.py`", "src/a.py", UNKNOWN, "case-or-unicode"),
     ("src/`a.py`.", "src/a.py", UNKNOWN, "case-or-unicode"),
     ('src/"a.py" ', "src/A.py", UNKNOWN, "case-or-unicode"),
-    ('"src"/a.py', "src/b.py/c", DISJOINT, "distinct"),
+    ('"src"/a.py', "src/b.py/c", UNKNOWN, "case-or-unicode"),  # one directory under one reading, two under the other
     ('"src', "src/a.py", UNKNOWN, "case-or-unicode"),
     ('"../a.py"', "b.py", UNKNOWN, "case-or-unicode"),
     ("a/\"\"/b", "a/b", UNKNOWN, "case-or-unicode"),
@@ -113,7 +113,7 @@ CASES = (
     ('src/a.py",', 'src/a.py",.', UNKNOWN, "case-or-unicode"),
     (GIT + "`a.py`,", GIT + "a.py", UNKNOWN, "case-or-unicode"),
     ('"..",', "a", UNKNOWN, "case-or-unicode"),
-    ('"src/a.py",', "src/b.py", DISJOINT, "distinct"),
+    ('"src/a.py",', "src/b.py", UNKNOWN, "case-or-unicode"),
     # A resource of another scheme with white space, an invisible character or a quotation mark
     # before it reads as a plain path; it is never disjoint from the resources of that scheme.
     ('"s3://bucket/key"', "s3://bucket/key", UNKNOWN, "scheme"),
@@ -147,6 +147,25 @@ CASES = (
     ("FILE:src", "FILE:src/a.py", CONFLICT, "contains"),
     ("file:a.py", "file:b.py", UNKNOWN, "scheme"),
     ("file:src/a.py", "file:src/b.py", UNKNOWN, "scheme"),
+    # The name of any other path scheme with no // reads the same two ways.
+    ("repo:src/cart.py", "src/cart.py", UNKNOWN, "scheme"),
+    ("repo:src/cart.py", "repo://app/src/cart.py", UNKNOWN, "scheme"),
+    ("REPO:src/cart.py", "docs/a.md", UNKNOWN, "scheme"),
+    ("git:src/a.py", GIT + "src/a.py", UNKNOWN, "scheme"),
+    ("git-unsupported:a.py", "a.py", UNKNOWN, "scheme"),
+    ("repo:src", "repo:src/a.py", CONFLICT, "contains"),
+    ("repo:src/a.py", "repo:src/b.py", UNKNOWN, "scheme"),
+    ("repo:src/a.py", "file:src/a.py", UNKNOWN, "scheme"),
+    ("report:src/a.py", "src/a.py", DISJOINT, "distinct"),
+    # Two paths that part at one directory name in two spellings: one directory on some file systems.
+    ("Lib/a.txt", "lib/b.txt", UNKNOWN, "case-or-unicode"),
+    (GIT + "Lib/a.txt", GIT + "lib/b.txt", UNKNOWN, "case-or-unicode"),
+    ("src/Lib/deep/a.txt", "src/lib/other/b.txt", UNKNOWN, "case-or-unicode"),
+    ("src/caf\u00e9/a", "src/cafe\u0301/b", UNKNOWN, "case-or-unicode"),
+    ("lib./a.txt", "lib/b.txt", UNKNOWN, "case-or-unicode"),
+    ("lib/a.txt", "lib/b.txt", DISJOINT, "distinct"),
+    ("Lib/a.txt", "Lib/b.txt", DISJOINT, "distinct"),
+    ("Lib/a.txt", "libs/b.txt", DISJOINT, "distinct"),
     # One reading joins them and the other does not.
     ("FILE:a.py", "file:a.py", UNKNOWN, "scheme"),
     ("FILE:a.py", "file:./a.py", UNKNOWN, "scheme"),
@@ -191,7 +210,7 @@ CASES = (
     ("a\uff0fb\uff0f\uff0fc.", "a/b/c/d", UNKNOWN, "case-or-unicode"),
     ("a.\uff0fb", "a/b", UNKNOWN, "case-or-unicode"),
     ("a\uff0f.\uff0fb", "a/b", UNKNOWN, "case-or-unicode"),
-    ("a\uff0fb", "a/c", DISJOINT, "distinct"),
+    ("a\uff0fb", "a/c", UNKNOWN, "case-or-unicode"),  # the directory a, written inside one segment and as one
     ("a\uff0fb", "c", DISJOINT, "distinct"),
     # A stream mark in a segment that also holds such a separator: the path ends at the name
     # before the mark, so neither reading of the rest can make a pair disjoint.
@@ -199,9 +218,9 @@ CASES = (
     ("a:s\uff0fb/c", "a/b/c", UNKNOWN, "case-or-unicode"),
     ("a\uff1as\uff0fb", "a/c", UNKNOWN, "case-or-unicode"),
     ("x\uff0fa:s\uff0fb", "x/a/c", UNKNOWN, "case-or-unicode"),
-    ("x\uff0fa:s\uff0fb", "x/c", DISJOINT, "distinct"),
+    ("x\uff0fa:s\uff0fb", "x/c", UNKNOWN, "case-or-unicode"),
     ("a\uff1as/c", "a/c", UNKNOWN, "case-or-unicode"),
-    ("a\uff1as/c", "a/d", DISJOINT, "distinct"),
+    ("a\uff1as/c", "a/d", UNKNOWN, "case-or-unicode"),
     # A segment that folds to ".." before its trailing dots are dropped may name anything in its scope.
     ("..\u200c", "a", UNKNOWN, "case-or-unicode"),
     ("\uff0e\uff0e", "a", UNKNOWN, "case-or-unicode"),
@@ -406,6 +425,26 @@ class FootprintOverlapTests(unittest.TestCase):
                     self.assertNotEqual(overlap(GIT + changed, GIT + other), DISJOINT, (changed, other))
                     self.assertNotEqual(overlap(GIT + other, GIT + changed), DISJOINT, (other, changed))
         self.assertGreater(checked, 2000)
+
+    def test_the_first_name_of_every_rest_of_a_path_is_the_one_of_its_folded_form(self):
+        # Rule 8 reads the name by which a path goes on; the index of the analyzer gets it in one pass.
+        import random
+        rng = random.Random(20261226)
+        alphabet = ["a", "A", "b", "a.", "a:1", "...", " a", "\uff0f", "\u2025", "a\uff0fb", ":s\uff0fq", "..", "D:\uff0fx",
+                    '"a"', "\u200c", "lib", "Lib"]
+        for _ in range(5000):
+            segments = [rng.choice(alphabet) for _ in range(rng.randrange(0, 7))]
+            expected = [(footprint_overlap._fold_path(segments[start:])[:1] or [None])[0] for start in range(len(segments))]
+            self.assertEqual(footprint_overlap._first_names(segments), expected, segments)
+
+    def test_two_spellings_of_one_directory_are_never_disjoint_in_either_order_or_scheme(self):
+        for one, other in (("Lib", "lib"), ("lib", "lib."), ("caf\u00e9", "cafe\u0301"), ("src", '"src'), ("a", "\uff41")):
+            for prefix in ("", "repo://app/", GIT, "top/"):
+                for left, right in ((f"{prefix}{one}/x.py", f"{prefix}{other}/y.py"),
+                                    (f"{prefix}{one}/deep/x.py", f"{prefix}{other}/y.py")):
+                    self.assertEqual(compare(left, right), (UNKNOWN, "case-or-unicode"), (left, right))
+                    self.assertEqual(compare(right, left), (UNKNOWN, "case-or-unicode"), (left, right))
+                self.assertEqual(overlap(f"{prefix}{one}/x.py", f"{prefix}{one}/y.py"), DISJOINT)
 
     def test_the_folded_path_has_no_separator_and_no_empty_segment(self):
         fold_path = footprint_overlap._fold_path

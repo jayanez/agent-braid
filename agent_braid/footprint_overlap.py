@@ -18,8 +18,8 @@ Public contract
     ``UNKNOWN_CAUSES``:
 
     1. ``scheme``, for two different schemes;
-    2. the per-resource causes (``scheme`` for a ``file:`` resource with no
-       ``//``, unless rule 2 calls the pair a conflict, then
+    2. the per-resource causes (``scheme`` for a resource like ``file:`` with
+       no ``//``, unless rule 2 calls the pair a conflict, then
        ``parent-segment``, ``glob``, ``percent-encoding``,
        ``backslash``, ``fragment``): when several apply, to one resource or
        to both, the one that comes first in ``UNKNOWN_CAUSES``. The
@@ -46,10 +46,13 @@ Public contract
                           characters some file systems ignore, and white
                           space or quotation marks around a segment); they
                           are one file on some file systems or under one
-                          reading, and two files otherwise
+                          reading, and two files otherwise. Also two paths
+                          that part at one such name in two spellings
+                          (rule 8): one directory there, and two otherwise
     ``scheme``            two different path schemes (plain, ``repo://``,
                           ``git://``, ``git-unsupported://``, ``file://``),
-                          a ``file:`` resource with no ``//``, or a plain
+                          the name of such a scheme and a colon with no
+                          ``//`` (``file:a``, ``repo:a``), or a plain
                           path that shows another scheme behind a mark
     ``authority``         two different scopes of a scheme in ``SCOPED_SCHEMES``
                           (for ``file://``, two different hosts)
@@ -78,7 +81,14 @@ Rules, in order
    ``file:src/a.py`` conflict, and so do ``file:docs/`` and ``file:docs``.
    ``file:a.py`` and ``file:b.py`` are unknown, and so are ``file:./a`` and
    ``file:a``, ``FILE:a`` and ``file:a``, ``file:/a`` and ``file:a``, which
-   one reading joins and the other does not.
+   one reading joins and the other does not. The names of the other path
+   schemes are read the same way: ``repo:src/a.py``, ``git:src/a.py`` and
+   ``git-unsupported:src/a.py`` are a resource of that scheme with no scope
+   under one reading and a plain name with a colon under the other, so each
+   is unknown, with cause ``scheme``, against every other resource of a path
+   scheme (``repo:src/a.py`` against the plain ``src/a.py``), and two of one
+   scheme conflict as two ``file:`` resources do. No other word before a
+   colon is read as a scheme: ``report:a`` is a plain name.
 3. Different schemes: unknown when both are in ``PATH_SCHEMES`` (a plain path,
    ``repo``, ``git``, ``git-unsupported``, ``file``), disjoint otherwise.
    Aliases across other schemes are not inferred. One case is unknown all
@@ -161,6 +171,18 @@ Rules, in order
      path the root of its scope: the path may name anything there, so it is
      unknown against every path of the same scheme and scope.
 
+8. Two paths that rule 7 leaves disjoint are unknown, with cause
+   ``case-or-unicode``, when they part at one name in two spellings: from
+   the first segments that differ, both go on with the same folded name.
+   ``Lib/a.txt`` and ``lib/b.txt`` are two files in one directory on a file
+   system that ignores letter case and in two directories elsewhere, so the
+   strings do not say whether the two writers share a directory entry. Two
+   paths under one spelling (``lib/a.txt`` and ``lib/b.txt``) are disjoint.
+   The folded name is read as in rule 7, in the direction that joins more
+   paths: ``a\uff0fb`` goes on with the name ``a``, so it is unknown against
+   ``a/c``, and so is ``"src/a.py",`` against ``src/b.py``, whose first
+   segments are ``"src`` and ``src``.
+
 Containment is the shared prefix rule of ``path_overlap.paths_overlap``.
 
 Known limits
@@ -222,6 +244,8 @@ SCOPED_SCHEMES = frozenset({"repo", "git", "git-unsupported", "file"})
 PATH_SCHEMES = frozenset({None, "repo", "git", "git-unsupported", "file"})
 
 _SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*)://")
+# The name of a path scheme and a colon with no ``//`` after it (rule 2).
+_BARE = re.compile(r"^(file|repo|git|git-unsupported):", re.IGNORECASE)
 _GLOB = frozenset("*?[]{}")
 # Control and format characters: never a visible part of a name. The code points HFS+ ignores
 # (the set Git's core.protectHFS checks) are among them.
@@ -313,6 +337,43 @@ def _fold_path(segments: list[str]) -> list[str]:
     return folded
 
 
+def _first_names(segments: list[str]) -> list[str | None]:
+    """For each position, the first folded name of the path from that segment on (rule 8).
+
+    Item ``i`` is ``_fold_path(segments[i:])[0]``, or ``None`` when that list is empty. One pass
+    from the end, so the work grows with the length of the path and not with its square.
+    """
+    names: list[str | None] = [None] * len(segments)
+    following = None
+    for position in range(len(segments) - 1, -1, -1):
+        pieces = _normalized(segments[position]).split("/")
+        if any(_bare(piece.split(":", 1)[0]) == ".." for piece in pieces):
+            break  # from here back every rest of the path reads as the root
+        first, ended = None, False
+        for piece in pieces:
+            first = _name(piece)
+            ended = ":" in piece and len(pieces) > 1
+            if first or ended:
+                break
+        following = names[position] = first or (None if ended else following)
+    return names
+
+
+def _respelled(left: list[str], right: list[str]) -> bool:
+    """Whether two paths part at one folded name in two spellings (rule 8).
+
+    True when, from the first segments that differ, both paths go on with the same folded name:
+    on a file system that folds names they go through one directory, and elsewhere through two.
+    """
+    shared = 0
+    while shared < min(len(left), len(right)) and left[shared] == right[shared]:
+        shared += 1
+    if shared == len(left) or shared == len(right):
+        return False
+    first = _fold_path(left[shared:])[:1]
+    return bool(first) and first == _fold_path(right[shared:])[:1]
+
+
 def _doubt(rest: str) -> str | None:
     """The first per-resource cause, in the order of ``UNKNOWN_CAUSES``, that a path text has."""
     if ".." in rest.split("/"):
@@ -329,14 +390,14 @@ def _doubt(rest: str) -> str | None:
 
 
 def _literal(resource: str) -> list[str] | None:
-    """The segments of a ``file:`` resource with no ``//``, read as a plain name (rule 2).
+    """The segments of a resource like ``file:`` with no ``//``, read as a plain name (rule 2).
 
-    ``None`` when the text after ``file:`` has a per-resource cause of its own. Two such lists
+    ``None`` when the text after the colon has a per-resource cause of its own. Two such lists
     that are equal or where one starts the other are one path, or one inside the other, under
-    the file URI reading too: the first segment holds ``file:`` as it is written and the text up
-    to the first ``/``.
+    the URI reading too: the first segment holds the scheme name as it is written and the text
+    up to the first ``/``.
     """
-    if _doubt(resource[5:]):
+    if _doubt(resource.partition(":")[2]):
         return None
     return [segment for segment in resource.split("/") if segment not in ("", ".")]
 
@@ -367,9 +428,10 @@ def _parse(resource: str) -> tuple[str | None, str | None, bool, list[str], str 
         rest = re.split("[#?]", rest, maxsplit=1)[0]
     scope = None
     ambiguous = None
-    if not match and resource[:5].lower() == "file:":
-        # A file URI of the local host, or a plain name with a colon: the string does not say.
-        scheme, scope, rest, ambiguous = "file", "", resource[5:], "scheme"
+    bare = None if match else _BARE.match(resource)
+    if bare:
+        # A resource of that scheme with no scope, or a plain name with a colon: the string does not say.
+        scheme, scope, rest, ambiguous = bare.group(1).lower(), "", resource[bare.end():], "scheme"
     elif scheme in SCOPED_SCHEMES:
         scope, _, rest = rest.partition("/")
         if scheme == "file" and scope.lower() == "localhost":
@@ -400,7 +462,7 @@ def compare(left: str, right: str) -> tuple[str, str]:
             return UNKNOWN, "scheme"
         return DISJOINT, "distinct"
     if left_ambiguous == right_ambiguous == "scheme":
-        # Two ``file:`` resources with no ``//``: a conflict when both readings give one.
+        # Two resources like ``file:`` with no ``//``: a conflict when both readings give one.
         names = _literal(left), _literal(right)
         if None not in names and _contains(*names):
             return CONFLICT, "equal" if names[0] == names[1] else "contains"
@@ -413,7 +475,7 @@ def compare(left: str, right: str) -> tuple[str, str]:
         return UNKNOWN, "absolute-path"
     if _contains(left_segments, right_segments):
         return CONFLICT, "equal" if left_segments == right_segments else "contains"
-    if _contains(_fold_path(left_segments), _fold_path(right_segments)):
+    if _contains(_fold_path(left_segments), _fold_path(right_segments)) or _respelled(left_segments, right_segments):
         return UNKNOWN, "case-or-unicode"
     return DISJOINT, "distinct"
 

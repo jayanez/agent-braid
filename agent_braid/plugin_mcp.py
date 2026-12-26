@@ -374,6 +374,9 @@ class PluginRouter:
                     grant_store=Path(row['grantStore']) if row['grantStore'] else None,
                     runtime_enabled=row['runtimeEnabled'],
                     worktree_roots=tuple(Path(p) for p in row['worktreeRoots']),
+                    # Registered roots that are gone: they grant nothing, and a request that names one is told so.
+                    stale_worktree_roots=tuple(Path(p) for p in found['declared'].get(row['workspaceId'], ())
+                                               if p not in row['worktreeRoots']) if found else (),
                     telemetry=self.snapshot['telemetry'],
                     # Effective advise (valid owner go pinned to this manifest) also records shadow episodes
                     # and adds the DP-1 rule advice; every other state serves off or shadow.

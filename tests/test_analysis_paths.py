@@ -131,6 +131,21 @@ class OverlapTests(unittest.TestCase):
         self.assertEqual(interaction["reasons"], [analysis_reasons.PATHS_NO_WRITE_CONFLICT])
         self.assertEqual(interaction["sharedResources"], ["src", "src/a.py"])
 
+    def test_two_spellings_of_one_directory_are_unknown_through_the_index_of_the_analyzer(self):
+        """Rule 8 as the analyzer reads it, from its index and with no pair-by-pair scan."""
+        for left, right in (("Lib/a.txt", "lib/b.txt"), ("src/Lib/deep/a.txt", "src/lib/b.txt"),
+                            ("repo://app/caf\u00e9/a", "repo://app/cafe\u0301/b")):
+            for kinds in (("write", "write"), ("read", "write")):
+                with self.subTest(left=left, right=right, kinds=kinds):
+                    scope = left[:left.index("://") + 3] + "app/" if "://" in left else ""
+                    interaction = pair([(kinds[0], left), ("write", scope + "other/x")],
+                                       [(kinds[1], right), ("read", scope + "far/y")])
+                    self.assertEqual(interaction["classification"], "unknown")
+                    self.assertEqual(interaction["reasons"], [analysis_reasons.PATH_COLLISION])
+            both_read = pair([("read", left)], [("read", right)])
+            self.assertEqual(both_read["classification"], INDEPENDENT)
+        self.assertEqual(pair([("write", "lib/a.txt")], [("write", "lib/b.txt")])["classification"], INDEPENDENT)
+
     def test_distinct_paths_stay_independent_candidates(self):
         for left, right in (("src/a.py", "src/b.py"), ("src", "src2/a.py"), ("src/a.py", "src/a.pyc"),
                             ("repo://app/src/a.py", "repo://app/tests/a.py")):

@@ -299,7 +299,7 @@ class PilotExamples(unittest.TestCase):
 
     def test_the_kit_has_these_examples(self):
         self.assertEqual(set(self.examples), {("pairs", "branches"), *(("example", name) for name in (
-            "register", "branches", "worktree", "plan", "moved", "counts"))})
+            "register", "branches", "worktree", "plan", "moved", "hidden", "counts"))})
 
     def test_three_first_uses(self):
         for name, envelope in self.three_uses().items():
@@ -324,6 +324,31 @@ class PilotExamples(unittest.TestCase):
         self.git("switch", "-q", "main")
         self.branch("late", "docs/late.md")
         self.pairs(self.compare("add-discount", "late"))
+
+    def test_what_git_hides_in_a_worktree(self):
+        self.branch("write-notes", "docs/notes.md")
+        self.assertEqual(self.pairs(self.compare("write-notes", worktree=self.tax)).splitlines()[0], "shop-tax / write-notes: independent-candidate")
+        exclude = Path(self.git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude").strip())
+        exclude.parent.mkdir(exist_ok=True)
+        exclude.write_text("notes.md\n", encoding="utf-8")
+        (self.tax / "docs" / "notes.md").write_text("not committed, and ignored\n", encoding="utf-8")
+        self.assertEqual(self.pairs(self.compare("write-notes", worktree=self.tax)), self.examples["example", "hidden"])
+        # The remedy of the page, and the answer without anything hidden.
+        exclude.write_text("", encoding="utf-8")
+        self.assertEqual(self.pairs(self.compare("write-notes", worktree=self.tax)).splitlines()[0], "shop-tax / write-notes: conflicting")
+        # A worktree where nothing is written yet, and a branch with no commit of its own.
+        empty = self.home / "work" / "shop-empty"
+        self.git("worktree", "add", "-q", "--detach", str(empty), "main")
+        self.git("branch", "no-commit", "main")
+        service = ToolingService(ToolingConfig(self.shop, self.home / "results", worktree_roots=(self.tax, empty)))
+        request = {"gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(self.shop), "baseRevision": "main", "operations": [
+            {"instanceId": name, "attemptId": name, "dependencies": [], "uncertainPaths": [], "source": source} for name, source in (
+                ("shop-empty", {"kind": "worktree", "path": str(empty)}), ("no-commit", {"kind": "commit", "revision": "no-commit"}),
+                ("write-guide", {"kind": "commit", "revision": "write-guide"}))]}
+        answer = self.pairs(service.invoke("analyze-work", {"kind": "git", "request": request}, threading.Event()))
+        self.assertIn("shop-empty / write-guide: unknown\n  - A working-tree source shows no change yet", answer)
+        self.assertIn("no-commit / write-guide: unknown\n  - A source is already merged into the base", answer)
+        self.assertIn("nothing is written yet is `unknown`", flat(read(PILOT / "EXAMPLES.md")))
 
     def test_plans(self):
         """Known limits of the administrator guide."""
