@@ -61,7 +61,7 @@ def ready(workspace):
 
 def slow_git(workspace):
     ready(workspace)
-    workspace.git('hash-object', '--stdin-paths')
+    workspace.git('cat-file', '--batch')
 
 def hang(workspace):
     ready(workspace)
@@ -456,12 +456,12 @@ class TimeTests(Base):
         return process, directory
 
     def sleeping_git(self):
-        """`git hash-object` ignores TERM and sleeps in a program whose path is in this test's directory."""
+        """`git cat-file` ignores TERM and sleeps in a program whose path is in this test's directory."""
         program = self.base / 'sleeping'
         program.write_text('#!/bin/sh\ntrap "" TERM\nwhile :; do sleep 1; done\n')
         program.chmod(0o755)
         self.addCleanup(self.kill_sleepers)
-        self.fake_git(f'case "$*" in *hash-object*) exec {program};; *) exec {shutil.which("git")} "$@";; esac')
+        self.fake_git(f'case "$*" in *cat-file*) exec {program};; *) exec {shutil.which("git")} "$@";; esac')
 
     def test_the_deadline_stops_git_and_removes_the_directory(self):
         self.sleeping_git()

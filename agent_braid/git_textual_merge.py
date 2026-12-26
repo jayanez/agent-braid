@@ -50,7 +50,7 @@ import re
 import tempfile
 import threading
 
-from .git_analysis_env import analysis_environment
+from .git_analysis_env import analysis_command, analysis_environment
 from .git_process import (
     GitCommandBudget, GitExecutionCancelled, GitInfrastructureFailure, run_git,
 )
@@ -92,7 +92,7 @@ def _parse_version(output: bytes) -> tuple[int, int] | None:
 
 def _git_version(cwd: Path, env: dict[str, str], budget: GitCommandBudget) -> tuple[int, int] | None:
     """Major and minor Git version, or ``None`` when the output is not recognized."""
-    result = run_git(cwd, ("version",), env=env, budget=budget, allow_failure=True)
+    result = run_git(cwd, analysis_command(("version",)), env=env, budget=budget, allow_failure=True)
     return _parse_version(result.stdout) if result.returncode == 0 else None
 
 
@@ -139,7 +139,7 @@ class TextualMerge:
         version = _git_version(root, self.env, self._budget)
         if version is not None and version < MINIMUM_GIT:
             return _unavailable("git-too-old")
-        common = run_git(self.repository, ("rev-parse", "--git-common-dir"), env=self.env,
+        common = run_git(self.repository, analysis_command(("rev-parse", "--git-common-dir")), env=self.env,
                          budget=self._budget, allow_failure=True)
         if common.returncode:
             return _unavailable("repository-unavailable")
@@ -148,7 +148,7 @@ class TextualMerge:
         if not objects.is_dir() or "\n" in str(objects) or str(objects)[:1] in {'"', "#"}:
             return _unavailable("repository-unavailable")
         scratch = root / "scratch.git"
-        made = run_git(root, ("init", "--bare", "--template=", "-q", str(scratch)), env=self.env,
+        made = run_git(root, analysis_command(("init", "--bare", "--template=", "-q", str(scratch))), env=self.env,
                        budget=self._budget, allow_failure=True)
         if made.returncode:
             return _unavailable("repository-unavailable")
@@ -175,7 +175,8 @@ class TextualMerge:
 
     def _run(self, left: str, right: str) -> dict:
         try:
-            result = run_git(self.scratch, ("merge-tree", "--write-tree", "--no-messages", left, right),
+            result = run_git(self.scratch,
+                             analysis_command(("merge-tree", "--write-tree", "--no-messages", left, right)),
                              env=self.env, budget=self._budget, allow_failure=True)
         except GitInfrastructureFailure as exc:
             return _failure(exc)

@@ -30,7 +30,7 @@ import time
 
 from . import plugin_notices as notices
 from . import plugin_registry as registry
-from .git_analysis_env import analysis_environment
+from .git_analysis_env import analysis_command, analysis_environment
 from .git_process import (GitCommandBudget, GitCommandFailure, GitCommandLimitExceeded, GitExecutionCancelled,
                           GitExecutionTimeout, GitOutputLimitExceeded, GitProcessStartFailure, GitScratchLimitExceeded, run_git)
 from .git_textual_merge import TextualMerge
@@ -83,12 +83,12 @@ class Workspace:
         return max(0.0, self.until - time.monotonic())
 
     def git(self, *args: str) -> bytes:
-        return run_git(self.root, args, env=self.env, budget=self.budget).stdout
+        return run_git(self.root, analysis_command(args), env=self.env, budget=self.budget).stdout
 
     def head(self) -> str | None:
         """The commit of HEAD, or None before the first commit."""
-        found = run_git(self.root, ('rev-parse', '--verify', '--quiet', 'HEAD^{commit}'), env=self.env, budget=self.budget,
-                        allow_failure=True)
+        found = run_git(self.root, analysis_command(('rev-parse', '--verify', '--quiet', 'HEAD^{commit}')), env=self.env,
+                        budget=self.budget, allow_failure=True)
         return _output_or_none(found).decode('ascii').strip() or None
 
     def textual_merge(self) -> TextualMerge:
@@ -337,8 +337,8 @@ class _InboxRun(_Run):
         """The branch of HEAD, also before its first commit; None when detached, or for a name that the inbox cannot show."""
         budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=1,
                                   cancel_event=self.stopped)  # this command writes nothing, so there is no directory
-        found = run_git(Path(root), ('symbolic-ref', '--quiet', 'HEAD'), env=analysis_environment(), budget=budget,
-                        allow_failure=True)
+        found = run_git(Path(root), analysis_command(('symbolic-ref', '--quiet', 'HEAD')), env=analysis_environment(),
+                        budget=budget, allow_failure=True)
         name = _output_or_none(found).removesuffix(b'\n')
         if not name.startswith(b'refs/heads/'):
             return None

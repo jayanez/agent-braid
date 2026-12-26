@@ -19,11 +19,17 @@ from unittest.mock import patch
 from agent_braid import git_adapter
 from agent_braid.analysis import exact_keys, _canonical
 from agent_braid.git_adapter import (
-    MAX_GIT_OUTPUT, InvalidGitAnalysis, analyze_git_with_provenance, _EMPTY_SNAPSHOT, _decode, _git, _git_result,
+    MAX_GIT_OUTPUT, InvalidGitAnalysis, analyze_git_with_provenance, _EMPTY_SNAPSHOT, _decode, _git_result,
     _parse_name_status, _repo_root, _require, _resolve, _start, _text,
 )
 from agent_braid.git_analysis_env import analysis_environment
 from agent_braid.git_process import GitCommandBudget, GitInfrastructureFailure
+
+
+def _git(*args, **options) -> bytes:
+    """The adapter's `_git` without the rule on commands: the reference runs `git show` and `git ls-tree`, as it did."""
+    with patch.object(git_adapter, "analysis_command", tuple):
+        return git_adapter._git(*args, **options)
 
 
 def previous_mode(output: bytes, label: str) -> str | None:
@@ -410,7 +416,8 @@ class CommitDifferentialTests(BatchTestCase):
     def test_an_object_that_disappears_before_its_contents_are_read_is_refused(self):
         self.commits(main={"a": ("100644", b"a\n")}, left={"a": ("100644", b"edited\n")})
         name = "f" * 40
-        for limits, text in ((None, "Git observation failed: fatal: bad object " + name), ({}, "Git observation failed: show")):
+        text = "Git observation failed: an object of the source is missing"  # the listing says so; nothing asks Git again
+        for limits in (None, {}):
             with self.assertRaises(InvalidGitAnalysis) as caught:
                 git_adapter._nul_in_blobs(self.repo, [git(self.repo, "rev-parse", "left:a").decode().strip(), name],
                                           analysis_environment(), None if limits is None else self.budget())
