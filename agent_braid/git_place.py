@@ -19,9 +19,9 @@ directory that somebody else prepared can make an analysis answer for another re
     ``configured=True``, because the proof opens a file of the place that is named.
 
 A Git directory borrows when it has an ``objects/info/alternates`` file, which makes Git read the objects
-of the place that the file names, or when ``HEAD``, ``index``, ``objects``, ``refs``, ``packed-refs`` or
-``reftable``, or anything below ``objects``, ``refs`` or ``reftable``, is a symbolic link. The Git directory
-of every kind is checked for that. Other links in it (``hooks``, ``info``) carry no Git data and are not read.
+of the place that the file names, or when ``HEAD`` or another name that ends so, ``index``, ``packed-refs``,
+``objects``, ``refs``, ``reftable``, ``logs`` or ``worktrees``, or anything below the last five, is a symbolic link.
+The Git directory of every kind is checked for that. Other links in it (``hooks``, ``info``) name no object and no ref.
 
 Two files do the same without a link, and refuse a root too: ``config``, when it gives ``extensions.refStorage`` a
 location (Git 2.54; Git follows no ``include`` for it), and ``reftable/tables.list``, also the one of a linked
@@ -56,8 +56,8 @@ import stat
 MAX_LINK = 4096 + 16  # a path and the `gitdir: ` in front of it
 MAX_CONFIG = 16 * 1024 * 1024  # thousands of branches have a section each
 QUESTION = ('rev-parse', '--show-toplevel', '--git-common-dir')  # for Git in the root; its output goes to `confirm`
-_OWN = ('HEAD', 'index', 'objects', 'refs', 'packed-refs', 'reftable')
-_WALKED = ('objects', 'refs', 'reftable')
+_OWN = ('index', 'packed-refs')  # besides the names of `_WALKED` and every name that ends in `HEAD`
+_WALKED = ('objects', 'refs', 'reftable', 'logs', 'worktrees')
 _SECTION = re.compile(r'\[\s*([A-Za-z0-9.-]+)\s*\]\s*')
 _WORKTREE = re.compile(r'worktree\s*=\s*(?:"([^"\\]*)"|([^"\\#;]*))', re.IGNORECASE)
 # A line that sets the name, also after a section header on the same line.
@@ -152,7 +152,9 @@ def _borrows_nothing(data: Path, *, shared: bool = True) -> None:
     """
     if shared and os.path.lexists(data / 'objects' / 'info' / 'alternates'):
         raise Elsewhere('its Git directory borrows the objects of another place (objects/info/alternates)', 'dissociate')
-    if any((data / name).is_symlink() for name in _OWN) or any(_links(data / name) for name in _WALKED):
+    heads = (path.name for path in data.iterdir() if path.name.upper().endswith('HEAD'))  # ORIG_HEAD and others name a commit
+    if (any((data / name).is_symlink() for name in (*_OWN, *_WALKED, *heads))
+            or any(_links(data / name) for name in _WALKED)):
         raise Elsewhere('its Git directory holds links to the Git data of another place')
 
 

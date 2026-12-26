@@ -69,7 +69,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
-| Subagents | 183 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
+| Subagents | 186 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
 | Pull requests of the plan merged | 24, with this one (#2046 to #2053, #2073 to #2076, #2079 to #2090) | none |
 | Pilot conditions met | 5 (1, 2, 4, 9 and 10), entered by the tech lead agent; the refutation of condition 14 has not been made | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |

@@ -2,6 +2,7 @@
 """`git_place.place`: the kinds of checkout that Git itself links in both directions, and the ones it does not."""
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -161,6 +162,37 @@ class PlaceTests(unittest.TestCase):
         with self.assertRaisesRegex(Elsewhere, 'reads the refs of another place'):
             git_place.own_refs(place(linked)[1])
 
+    def test_links_to_the_logs_the_worktrees_or_another_head_are_refused(self):
+        other = self.private / '.git'
+        git('-C', self.private, 'worktree', 'add', '-q', '--detach', self.base / 'theirs')
+        for number, (name, target) in enumerate((('logs', other / 'logs'), ('worktrees', other / 'worktrees'),
+                                                 ('ORIG_HEAD', other / 'refs' / 'heads' / 'main'),
+                                                 ('logs/HEAD', other / 'logs' / 'HEAD'))):
+            with self.subTest(name):
+                root = self.repository(f'linked-{number}')
+                path = root / '.git' / name
+                if path.is_dir():
+                    shutil.rmtree(path)
+                path.unlink(missing_ok=True)
+                path.symlink_to(target)
+                self.refused(root, 'links to the Git data of another place')
+        # The entry of one linked worktree can hold such a link too, and any revision can name that entry.
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', self.base / 'mine')
+        head = self.repo / '.git' / 'worktrees' / 'mine' / 'HEAD'
+        head.unlink()
+        head.symlink_to(other / 'HEAD')
+        self.refused(self.repo, 'links to the Git data of another place')
+
+    def test_the_proof_follows_no_link_and_a_list_that_cannot_be_read_refuses(self):
+        data = self.base / 'data'
+        apart = self.repository('apart', f'--separate-git-dir={data}')
+        git('-C', apart, 'config', 'core.worktree', apart)
+        (data / 'config').rename(self.base / 'moved')
+        (data / 'config').symlink_to(self.base / 'moved')
+        self.refused(apart, 'cannot be read as the link of a checkout', configured=True)
+        (self.repo / '.git' / 'reftable' / 'tables.list').mkdir(parents=True)
+        self.refused(self.repo, 'list of its tables of refs cannot be read')
+
     def test_a_submodule_configuration_that_is_not_utf_8_is_read(self):
         git('-C', self.repo, 'submodule', '--quiet', 'add', self.private, 'module')
         with (self.repo / '.git' / 'modules' / 'module' / 'config').open('ab') as stream:
@@ -316,6 +348,9 @@ class PlaceTests(unittest.TestCase):
         head.unlink()
         head.symlink_to(donor / 'HEAD')
         self.refused(linked, 'links to the Git data')
+        self.refused(self.repo, 'links to the Git data')  # a revision of the repository can name that entry
+        head.unlink()
+        head.write_text('ref: refs/heads/main\n')
         # Links that do not carry Git data stay accepted: shared hooks are common.
         hooks = self.repo / '.git' / 'hooks'
         if hooks.is_dir():

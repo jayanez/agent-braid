@@ -82,9 +82,10 @@ each hook check therefore read the links from the file system
 a linked worktree that its repository lists (both links are there), and a Git
 directory whose own configuration names the root (`core.worktree`, which Git
 writes for a submodule). In each of them the Git directory must borrow nothing:
-no `objects/info/alternates` file, and no symbolic link at or below its refs,
-objects and index, and no `extensions.refStorage` with a location in its
-configuration. Anything else is refused with its reason. An analysis and a hook
+no `objects/info/alternates` file, no symbolic link at or below its refs, its
+objects, its logs, its worktree entries and its index, no
+`extensions.refStorage` with a location in its configuration, and no path in
+`reftable/tables.list`. Anything else is refused with its reason. An analysis and a hook
 check start no Git before this check. Registration, each
 analysis and each hook check then ask Git
 which working tree and which Git directory it uses there, and refuse if they are

@@ -287,6 +287,13 @@ class PluginDoctorTests(unittest.TestCase):
         (tools / 'git').chmod(0o755)
         report = self.doctor(PATH=f'{tools}{os.pathsep}{os.environ["PATH"]}')
         self.assertEqual(self.codes(report), ['git-timeout'])  # one wait, not one for each root
+        entry = (worktree / '.git').read_text()
+        (worktree / '.git').write_text(f'gitdir: {self.second_repo()}/.git\n')
+        report = self.doctor(PATH=f'{tools}{os.pathsep}{os.environ["PATH"]}')
+        self.assertEqual(self.codes(report), ['git-timeout', 'git-data-elsewhere'])  # the files are still read
+        (tools / 'git').write_text('#!/bin/sh\nexit 1\n')
+        self.assertEqual(self.codes(self.doctor(code=1, PATH=str(tools))), ['git-unavailable', 'git-data-elsewhere'])
+        (worktree / '.git').write_text(entry)
         with (self.repo / '.git' / 'config').open('a') as stream:
             stream.write('[broken')
         report = self.doctor()
