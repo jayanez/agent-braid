@@ -155,7 +155,9 @@ def analysis_command(args) -> tuple[str, ...]:
         raise UnsafeGitCommand(f"Git command is not allowed in an analysis: {name}")
     options = args[start + 1:args.index("--") if "--" in args else len(args)]
     for option in options:
-        if option.partition("=")[0] in _REFUSED_OPTIONS and option not in DIFF_OPTIONS:
+        name_given = option.partition("=")[0]  # Git also accepts the first letters of a long option
+        if len(name_given) > 2 and option not in DIFF_OPTIONS and any(
+                refused.startswith(name_given) for refused in _REFUSED_OPTIONS):
             raise UnsafeGitCommand(f"Git option is not allowed in an analysis: {option}")
     if name not in ("diff", "diff-tree"):
         return args

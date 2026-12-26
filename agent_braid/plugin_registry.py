@@ -480,6 +480,13 @@ def git_version() -> str | None:
     return os.fsdecode(result.stdout[:256]).strip().removeprefix('git version ')
 
 
+def _git_directory(path: Path) -> Path:
+    result = _git('-C', str(path), 'rev-parse', '--absolute-git-dir')
+    if result.returncode:
+        raise RegistryError('Git names no Git directory here')
+    return Path(os.fsdecode(result.stdout).rstrip('\n')).resolve()
+
+
 def _repository(path: Path) -> Path | None:
     """The canonical Git top level holding `path`, or None. Raises GitMissing or GitTimeout when git does not answer."""
     try:
@@ -491,7 +498,10 @@ def _repository(path: Path) -> Path | None:
         if result.returncode or len(result.stdout) > 8192:
             return None
         root = _safe(Path(os.fsdecode(result.stdout).strip()), directory=True)
-        return root if root.is_dir() else None
+        if not root.is_dir():
+            return None
+        # `core.worktree` can name the checkout of another repository, which is not the one that holds `path`.
+        return root if root == path or _git_directory(root) == _git_directory(path) else None
     except (GitMissing, GitTimeout):
         raise
     except (OSError, RegistryError):

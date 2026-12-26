@@ -424,6 +424,22 @@ class GitPlaceTests(Base):
         self.assertIn('Worktree root 0 was not accepted', err)
         self.assertFalse(self.home.exists())
 
+    def test_a_configuration_that_names_another_repository_registers_neither(self):
+        private, named = (self.repository(self.user / 'projects' / name) for name in ('private', 'named'))
+        (named / 'below').mkdir()
+        git('-C', named, 'config', 'core.worktree', private)
+        for directory in (named, named / 'below'):
+            err = self.refused('Not inside a Git repository with a working tree', repository=directory)
+            self.assertNotIn(str(private), err)
+        self.assertEqual(self.setup('--source-root', named)[0], 2)
+        self.assertEqual(registry.discover(self.home, current=named)['candidates'], [])
+        git('-C', named, 'config', '--unset', 'core.worktree')
+        git('-C', named, 'config', 'core.repositoryformatversion', '1')
+        git('-C', named, 'config', 'extensions.refStorage', f'files://{private}/.git')
+        err = self.refused('reads the refs of another place', repository=named)
+        self.assertNotIn(str(private), err)
+        self.assertFalse(self.home.exists())
+
     def test_a_root_that_becomes_a_pointer_after_the_preview_is_not_applied(self):
         private, swapped = (self.repository(self.user / 'projects' / name) for name in ('private', 'swapped'))
         preview = registry.plan_setup(self.home, [swapped])

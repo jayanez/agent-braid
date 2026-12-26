@@ -205,6 +205,7 @@ class OnePlaceTests(Fixture):
         for args in (("show", "HEAD"), ("log", "-1"), ("status",), ("submodule", "status"), ("fetch",), ("checkout", "x"),
                      ("gc",), ("-c", "a=b", "show"), (), ("-c",), ("diff", "--ext-diff"), ("diff", "--textconv"),
                      ("diff", "--submodule=diff"), ("diff-tree", "--submodule"), ("cat-file", "--textconv", "x"),
+                     ("cat-file", "--textcon", "x"), ("cat-file", "--filter", "x"), ("diff", "--subm=diff"),
                      ("cat-file", "--filters", "x"), ("--exec-path=/tmp", "diff")):
             with self.subTest(args), self.assertRaises(UnsafeGitCommand):
                 analysis_command(args)

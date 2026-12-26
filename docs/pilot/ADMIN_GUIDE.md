@@ -245,9 +245,13 @@ git -C "$M" status --porcelain --ignored
 diff -r "$M/plugins/agent-braid" ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 ```
 
-The first command must print the full commit that the release page gives for the tag. The others must print no difference: at most, `diff` names files that
-Claude Code itself adds to the installed copy, such as `.in_use`. A commit names the content of every file, so another package has another commit. It does not help if the
-release page was changed too: keep the commit when you approve the version, or build the package yourself as below.
+- `rev-parse` must print the **package commit** of the release page: the commit that the tag names. It is not `<commit>`, which is the source commit.
+- `fsck` must report no error, and `status` must print nothing.
+- `diff` may name only what Claude Code itself adds to the installed copy, such as `.in_use`.
+
+A commit names the content of every file, so another package has another commit. The check is for a tag that was moved, and not for a change that somebody
+makes on the machine itself. It does not help if the release page was changed too: keep the package commit when you approve the version, or build the
+package yourself as below.
 
 **That the package comes from the public source.** Build it yourself and compare. The [pilot build](README.md#the-checks-of-the-pilot-build) was
 made twice on GitHub's Linux runners, and both have the `treeSha256` `267887f2…07be`. The build downloads pinned files with fixed hashes, so it

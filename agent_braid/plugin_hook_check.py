@@ -159,9 +159,14 @@ def _own_data(root: str, together: frozenset[str]) -> bool:
     """
     try:
         kind, where = git_place.place(Path(root))
+        if kind == 'own':
+            return True
+        if where.name != '.git' or str(where.parent) not in together:
+            return False
+        git_place.own_refs(where)  # only now: nothing of a repository outside the workspace is opened
+        return True
     except git_place.Elsewhere:
         return False
-    return kind == 'own' or where.name == '.git' and str(where.parent) in together
 
 
 def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> str | None:

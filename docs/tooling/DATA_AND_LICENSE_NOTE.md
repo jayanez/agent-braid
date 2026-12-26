@@ -102,7 +102,7 @@ three: the corrections of the two before the last were run in the source and not
 | `git` runs commands that its configuration names when uncommitted work is analysed | fixed. If the repository itself configures a `clean` or `process` filter, uncommitted work is refused, with the reason |
 | A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
 | On committed work too, `git` can run a program that the repository's own configuration names. A plain clone does not carry such a configuration; an archive or a shared directory can | fixed |
-| A directory whose `.git` names or borrows from another repository can be registered, and the answers then have file names and commit ids of that one | fixed: refused, with the reason |
+| A directory whose `.git`, or the configuration in it, names or borrows from another repository can be registered, and the answers then have file names and commit ids of that one | fixed: refused, with the reason |
 | `git` can fetch missing objects in a partial clone | fixed; read in the source, not observed |
 
 **Open in alpha.10:**

@@ -81,7 +81,9 @@ a linked worktree that its repository lists (both links are there), and a Git
 directory whose own configuration names the root (`core.worktree`, which Git
 writes for a submodule). In each of them the Git directory must borrow nothing:
 no `objects/info/alternates` file, and no symbolic link at or below its refs,
-objects and index. Anything else is refused with its reason. An analysis and a
+objects and index. Its configuration must not send Git elsewhere either: no
+`core.worktree` that names another directory, and no `extensions.refStorage` with
+a location. Anything else is refused with its reason. An analysis and a
 hook check start no Git before this check. `plugin setup` asks Git once for the
 top level of the directory first, and `plugin register` asks twice, for the top
 level and for the shared Git directory; both apply the rule before the worktrees

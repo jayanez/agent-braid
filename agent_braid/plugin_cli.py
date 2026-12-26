@@ -288,14 +288,14 @@ def _doctor(args, home):
                 if os.path.lexists(Path(path, '.git')):
                     git_place.place(Path(path), configured=True)
             except git_place.Elsewhere as exc:
+                reason = f'is not read: {exc}{registry.place_remedy(exc)}'
                 if path == row['sourceRoot']:
-                    problem('git-data-elsewhere', f'The registered directory {path} is not read: {exc}'
-                            f'{registry.place_remedy(exc)}. If you do not know '
-                            'why, preview its removal, then apply its digest (results are kept)',
+                    problem('git-data-elsewhere', f'The registered directory {path} {reason}. If you do not know why, '
+                            'preview its removal, then apply its digest (results are kept)',
                             plugin('workspaces', '--remove', row['workspaceId']))
                 else:
-                    problem('git-data-elsewhere', f"The registered worktree {path} of {row['sourceRoot']} is not read: {exc}"
-                            f'{registry.place_remedy(exc)}. The rest of the workspace is read as before', plugin('workspaces'))
+                    problem('git-data-elsewhere', f"The registered worktree {path} of {row['sourceRoot']} {reason}. "
+                            'The rest of the workspace is read as before', plugin('workspaces'))
     if output['status'] == 'setup-required':
         problem('no-usable-workspace' if rows or output['unsafeWorkspaces'] else 'setup-required',
                 'No registered repository can be used; from a repository, preview its registration, then apply its digest. '

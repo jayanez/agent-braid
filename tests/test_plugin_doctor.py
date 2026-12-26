@@ -273,6 +273,16 @@ class PluginDoctorTests(unittest.TestCase):
         self.assertNotIn(str(other), json.dumps(report))
         self.assertEqual(json.loads(self.shell(problem['next']))['registry']['workspaces'], [])
 
+    def test_a_registered_worktree_that_names_another_repository_gets_the_remedy_too(self):
+        worktree = self.base / 'worktree'
+        worktree.mkdir()
+        preview = plan_setup(self.home, [self.repo], worktree_roots=[worktree])
+        apply(self.home, preview, preview['previewDigest'])
+        (worktree / '.git').write_text(f"gitdir: {self.second_repo()}/.git\n")
+        problem, = self.doctor()['problems']
+        self.assertIn(f'The registered worktree {worktree} of {self.repo}', problem['summary'])
+        self.assertIn('Never do that in a directory that you received', problem['summary'])
+
     def test_a_registered_root_that_borrows_refs_or_objects_is_named_with_its_reason(self):
         """A `.git` directory of the root itself can still read another repository; doctor does not call it clean."""
         self.install()
@@ -291,6 +301,12 @@ class PluginDoctorTests(unittest.TestCase):
         self.assertIn('`git repack -a -d`', self.doctor()['problems'][0]['summary'])  # a row of alpha.9 finds its way back
         (data / 'objects' / 'info' / 'alternates').unlink()
         self.assertEqual(self.codes(self.doctor()), [])
+        config = (data / 'config').read_text()
+        for line, reason in ((f'[core] worktree = {other}', 'names another directory as the working tree'),
+                             (f'[extensions] refStorage = files://{other}/.git', 'reads the refs of another place')):
+            (data / 'config').write_text(f'{config}{line}\n')
+            named(reason)
+        (data / 'config').write_text(config)
         shutil.rmtree(data / 'refs' / 'heads')
         (data / 'refs' / 'heads').symlink_to(other / '.git' / 'refs' / 'heads')
         named('links to the Git data of another place')

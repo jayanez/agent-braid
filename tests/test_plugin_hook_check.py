@@ -400,6 +400,14 @@ class WorkspaceTests(Base):
         (refs / '.git' / 'refs' / 'heads').symlink_to(private / '.git' / 'refs' / 'heads')
         for root in (objects, linked, refs):
             self.silent(root, private)
+        # The configuration of the repository can name the refs of another one; its linked worktree reads them too.
+        named, beside = self.repository('named'), self.user / 'named-linked'
+        git('-C', named, 'worktree', 'add', '-q', '--detach', beside)
+        self.register(named, [beside])
+        with (named / '.git' / 'config').open('a') as stream:
+            stream.write(f'[extensions]\n\trefStorage = files://{private}/.git\n')
+        for root in (named, beside):
+            self.silent(root, private)
 
     def test_a_linked_worktree_is_read_only_with_its_main_checkout_in_the_same_workspace(self):
         together, alone = self.user / 'together', self.user / 'alone'

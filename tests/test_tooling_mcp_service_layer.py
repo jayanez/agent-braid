@@ -447,6 +447,33 @@ class GitToolTests(ServiceTestCase):
         self.assertEqual(envelope["status"], "refused")
         self.assertIn("holds links to the Git data of another place at /repository", envelope["summary"])
 
+    def test_a_configuration_that_names_another_repository_is_refused(self):
+        private = self.base / "private"
+        subprocess.run(["git", "clone", "-q", "--no-local", str(self.source), str(private)], check=True,
+                       capture_output=True, env=self.env)
+        linked = self.base / "linked"
+        self.git("worktree", "add", "-q", "--detach", str(linked), "a")
+        config = self.source / ".git" / "config"
+        before = config.read_text()
+        for text, reason in ((f"[core] worktree = {private}", "names another directory as the working tree"),
+                             (f"[extensions] refStorage = files://{private}/.git", "reads the refs of another place")):
+            config.write_text(f"{before}{text}\n")
+            with self.subTest(text), mock.patch.object(git_adapter, "analyze_git_with_provenance") as analyzed:
+                envelope = self.call("git", self.request())
+                analyzed.assert_not_called()
+                self.assertEqual(envelope["status"], "refused")
+                self.assertIn(reason, envelope["summary"])
+                self.assertNotIn(str(self.base), envelope["summary"])
+        config.write_text(before)
+        # What the files do not show is refused by comparing the Git directories that Git itself answers with.
+        self.git("config", "extensions.worktreeConfig", "true")
+        (self.source / ".git" / "worktrees" / "linked" / "config.worktree").write_text(f"[core]\n\tworktree = {private}\n")
+        service = ToolingService(ToolingConfig(self.source, self.results, worktree_roots=(linked,)))
+        envelope = self.call("git", self.request(left={"kind": "worktree", "path": str(linked)}), service)
+        self.assertEqual(envelope["status"], "refused")
+        with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "working tree of another repository"):
+            git_adapter._repo_root(linked)
+
     def test_a_linked_worktree_and_a_submodule_are_still_analyzed(self):
         linked = self.base / "linked"
         self.git("worktree", "add", "-q", "--detach", str(linked), "a")

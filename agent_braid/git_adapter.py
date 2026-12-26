@@ -289,7 +289,16 @@ def _repo_root(path: Path, env: dict[str, str] | None = None,
     root = Path(_text(_git(path, "rev-parse", "--show-toplevel", env=env, budget=budget),
                       "repository root"))
     _require(root.is_absolute() and root.is_dir(), "repository must be a non-bare worktree")
-    return root.resolve()
+    root = root.resolve()
+    # `core.worktree` can name the checkout of another repository, and every later command runs in `root`.
+    if root != path and _git_directory(root, env, budget) != _git_directory(path, env, budget):
+        raise InvalidGitAnalysis("the Git data of the directory names a working tree of another repository")
+    return root
+
+
+def _git_directory(path: Path, env: dict[str, str] | None, budget: GitCommandBudget | None) -> Path:
+    return Path(_text(_git(path, "rev-parse", "--absolute-git-dir", env=env, budget=budget),
+                      "Git directory")).resolve()
 
 
 def _common_identity(root: Path, base: str, env: dict[str, str] | None = None,

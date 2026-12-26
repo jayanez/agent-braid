@@ -348,6 +348,8 @@ and starts no Git there.
 | a `.git` file that names a Git directory which does not name the root back | refused with the reason | refused with the reason | refused with the reason and the request field | silent |
 | a `.git` that is a link, a `.git` directory with a `commondir` file, or a Git directory with `HEAD`, `index`, `objects`, `refs`, `packed-refs` or `reftable` as links, or with a link anywhere below `objects`, `refs` or `reftable` (`git-new-workdir`, some checkouts of the `repo` tool) | refused with the reason | refused with the reason | refused | silent |
 | a Git directory with an `objects/info/alternates` file (`git clone --shared` or `--reference`, or a submodule added with `--reference`): Git reads the objects of the place that the file names | refused with the reason | refused with the reason | refused | silent |
+| a directory whose own `.git/config` or `.git/config.worktree` sets `core.worktree` to another directory | refused: "not inside a Git repository with a working tree" | refused | refused with the reason | silent |
+| a repository whose `config` gives `extensions.refStorage` a location (Git 2.54): Git reads the branches of the place that it names | refused with the reason (an older Git: "not inside a Git repository") | refused | refused with the reason | silent |
 
 - **A separate Git directory.** Git writes no link back for it. If you made the directory yourself, run
   `git config core.worktree "$(pwd -P)"` in it once; then it is accepted like a submodule. Never do that in a directory
@@ -360,7 +362,7 @@ and starts no Git there.
   `git repack -a -d` in it and then delete the file `objects/info/alternates` of its Git directory, as Git documents
   for ending the borrowing. Never do that in a directory that you received: the first command copies the objects of
   the place that the file names.
-- **Links and `commondir`** have no remedy that the refusal could print; it prints none.
+- **Links, `commondir` and the two settings** have no remedy that the refusal could print; it prints none.
 - **The rule covers the Git directory of every kind**: the `.git` directory of a root, the entry and the shared
   directory of a linked worktree, and the Git directory of a submodule.
 - **A registry from `0.1.0-alpha.9` or earlier is not changed.** No row is removed, quarantined or rewritten, and the
@@ -369,10 +371,12 @@ and starts no Git there.
   such a pointer after its registration is refused too. `plugin doctor` names each such root with its reason
   and the remedy for its case, if there is one (`git-data-elsewhere`).
 - **What the check does not see.** It reads the `.git` entry of the root, the two link files of a worktree entry, the
-  names below `objects`, `refs` and `reftable` (not their content) and, for registration and analysis only, the
-  `config` file of the Git directory that is named. It does not read what the configuration of the repository or the
-  environment of the process could name; the commands of an analysis set those themselves
-  ([the command rule](PLUGIN_PRIVACY.md)). A hard link is not a symbolic link and is not seen.
+  names below `objects`, `refs` and `reftable` (not their content) and two settings, `core.worktree` and
+  `extensions.refStorage`, in the configuration files of the Git directory. A hook check opens those files outside the
+  root only when that place is in the same workspace. The rest of the configuration is not read here, and neither is the
+  environment of the process; the commands of an analysis set what matters of those themselves
+  ([the command rule](PLUGIN_PRIVACY.md)). Registration and analysis also compare what Git answers: the working tree that
+  it names must have the Git directory of the directory that was asked for. A hard link is not a symbolic link and is not seen.
 - **What the check costs.** It reads each name below `objects`, `refs` and `reftable` every time: a few milliseconds in
   an ordinary repository, and about 0.2 s in one with 307,000 object files that Git had not packed (macOS, local disk).
 - **Layouts that Git accepts and this rule refuses**, besides the ones in the table: a `.git/HEAD` that is a symbolic

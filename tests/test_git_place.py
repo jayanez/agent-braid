@@ -10,7 +10,6 @@ import unittest
 from unittest import mock
 
 from agent_braid import git_place
-
 from agent_braid.git_place import Elsewhere, place
 
 
@@ -49,6 +48,64 @@ class PlaceTests(unittest.TestCase):
 
     def test_a_checkout_with_its_own_git_directory(self):
         self.assertEqual(place(self.repo), ('own', self.repo / '.git'))
+
+    def configure(self, root, text, name='config'):
+        with (root / '.git' / name).open('a') as stream:
+            stream.write(text)
+
+    def test_a_configuration_that_reads_the_refs_of_another_place_is_refused(self):
+        for number, line in enumerate(('refStorage = files://{}', 'REFSTORAGE="reftable://{}"', 'refstorage = \\\nfiles://{}',
+                                       'refstorage', 'refStorage = files\nrefStorage = files://{}')):
+            for header in ('[extensions]\n\t', '[extensions] '):
+                with self.subTest(line=line, header=header):
+                    root = self.repository(f'refs-{number}-{len(header)}{header.endswith(" ")}')
+                    linked = self.base / f'{root.name}-linked'
+                    git('-C', root, 'worktree', 'add', '-q', '--detach', linked)
+                    self.configure(root, header + line.format(self.private / '.git') + '\n')
+                    self.refused(root, 'reads the refs of another place')
+                    self.refused(linked, 'reads the refs of another place', configured=True)
+                    # Without the option nothing of the place that a `.git` file names is opened, so the caller asks.
+                    kind, shared = place(linked)
+                    self.assertEqual(kind, 'worktree')
+                    with self.assertRaisesRegex(Elsewhere, 'reads the refs of another place'):
+                        git_place.own_refs(shared)
+
+    def test_a_configuration_that_names_the_working_tree_of_another_repository_is_refused(self):
+        for number, (name, text) in enumerate((
+                ('config', '[core]\n\tworktree = {}\n'), ('config', '[core] worktree = {}\n'),
+                ('config', '[core]\n\tWorkTree = "{}"\n'), ('config', '[core]\n\tworktree = {} ; a comment\n'),
+                ('config', '[core]\n\tworktree\n'), ('config.worktree', '[core]\n\tworktree = {}\n'))):
+            with self.subTest(name=name, text=text):
+                root = self.repository(f'tree-{number}')
+                self.configure(root, text.format(self.private), name)
+                self.refused(root, 'names another directory as the working tree')
+        # The same line for a Git directory outside the root, after the one that proves the place.
+        data = self.base / 'data'
+        apart = self.repository('apart', f'--separate-git-dir={data}')
+        git('-C', apart, 'config', 'core.worktree', apart)
+        self.assertEqual(place(apart, configured=True), ('configured', data))
+        with (data / 'config').open('a') as stream:
+            stream.write(f'[core] worktree = {self.private}\n')
+        self.refused(apart, 'does not name it back', configured=True)
+
+    def test_an_ordinary_configuration_is_accepted(self):
+        for value in (self.repo, '..', f'{self.repo}/'):
+            git('-C', self.repo, 'config', 'core.worktree', value)
+            self.assertEqual(place(self.repo)[0], 'own')
+        self.configure(self.repo, '[extensions]\n\trefStorage = files ; the default\n[branch "refstorage"]\n\tremote = o\n'
+                                  '[branch "worktree"]\n\tmerge = refs/heads/worktree\n' + '#' * 300_000 + '\n')
+        self.assertEqual(place(self.repo)[0], 'own')
+        # A linked configuration file is read as Git reads it, so what it says counts too.
+        config, elsewhere = self.repo / '.git' / 'config', self.base / 'shared-config'
+        config.rename(elsewhere)
+        config.symlink_to(elsewhere)
+        self.assertEqual(place(self.repo)[0], 'own')
+        with elsewhere.open('a') as stream:
+            stream.write(f'[core] worktree = {self.private}\n')
+        self.refused(self.repo, 'names another directory as the working tree')
+        config.unlink()
+        os.mkfifo(config)
+        self.refused(self.repo, 'configuration of its Git directory cannot be read')
 
     def test_a_linked_worktree_is_proved_by_both_links(self):
         inside, outside = self.repo / '.claude' / 'worktrees' / 'x', self.base / 'outside'
