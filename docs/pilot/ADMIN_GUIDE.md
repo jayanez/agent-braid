@@ -6,8 +6,9 @@ personal open-source project: no support contract, no service level, no independ
 
 Four marks say how far each statement was checked:
 
-- **Observed:** run on a local build of a **pre-release commit**, on macOS arm64 only ([what was run](README.md#what-was-run)). Every
-  observed value is pending a run on the published build and can change.
+- **Observed:** run on a local build of a **pre-release commit**, on macOS arm64 only ([what was run](README.md#what-was-run)). Where the text
+  names the **pilot build**, it was run on [that one](README.md#the-checks-of-the-pilot-build). Every observed value is pending a run on the
+  published build and can change.
 - **Tried on a runner:** run with the published `0.1.0-alpha.9` on a disposable Linux machine, without a login and without a session.
   Only for the [managed settings](#managed-settings).
 - **Documented:** read in the Claude Code documentation on 2026-12-24 and 2026-12-25, not tried.
@@ -21,10 +22,11 @@ Four marks say how far each statement was checked:
 - During an analysis it starts `git`. It ignores the user's Git configuration, except for the place of the ignore file, and hooks and
   `core.fsmonitor`. It does not fetch missing objects, and it refuses uncommitted work when the repository itself configures a
   `clean` or `process` filter. To compare commits, it merges them in a temporary repository outside yours ([what is stored](#what-is-stored)).
-- There is no daemon, no login item and no hook in the main plugin.
-- **Conditional, only if the pilot build has it:** an experimental companion with notices, a **separate** plugin with its own hooks,
-  which the installer adds only with `--with-notices`. At the commit that was run it was not built ([details](EXAMPLES.md#notices),
-  [what to keep or delete in the kit](README.md#the-companion-in-the-build)).
+- There is no daemon, no login item and no hook. The release has one plugin. An experimental second one, with hooks, exists in the
+  source and is **not in this release** ([why](README.md#no-automatic-notices)), so Agent Braid sends no automatic notice.
+- The code of that second plugin's checks is in the package, as the commands `hook-check` and `notices`. Nothing in this release calls
+  `hook-check`, and `notices` only shows or changes settings for a plugin that is not there. `notices --status` answers `"mode": "warn"` and
+  `"inbox": "on"` by default; in this release that sends nothing.
 - The package also contains laboratory commands. Nothing starts them unless somebody runs them. Execution of work is off after
   registration and needs a grant that an operator writes. The pilot uses none of this.
 
@@ -32,7 +34,7 @@ Four marks say how far each statement was checked:
 
 | Where | What |
 |---|---|
-| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the local build: 454 MiB for the marketplace copy, 411 MiB for the plugin. The published build will be smaller, because it leaves out parts of the Python runtimes |
+| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the [pilot build](README.md#the-checks-of-the-pilot-build): 538 MiB for the marketplace copy, with its Git objects, and 381 MiB for the plugin. The plugin files stay after `claude plugin uninstall` ([how to remove them](EXAMPLES.md#after-you-leave)) |
 | the [data directories](#what-is-stored) | the registry and the reports |
 | `mcp-logs-plugin-agent-braid-agent-braid/` of each project, in `~/Library/Caches/claude-cli-nodejs/` or `~/.cache/claude-cli-nodejs/` | the logs that Claude Code writes about this plugin. Only read, by the packaged skill `telemetry-audit`, whose answer goes to the model ([details](../tooling/DATA_AND_LICENSE_NOTE.md#1-what-runs)) |
 
@@ -86,14 +88,15 @@ refused: the server then serves no repository, and its `plugin-status` says what
   - execution grants, forecasting state, receipts of the capture laboratory and another Agent Braid home: listed as kept when they
     are found;
   - receipts of an old Python installation;
-  - the settings of the companion with notices, if there is one, so that a companion that was turned off stays off.
+  - the settings that the command `notices` writes, if somebody ran it.
 
-One repository can be taken out without the rest. Its reports stay until `delete-data`:
+One repository can be taken out without the rest. Its reports stay until `delete-data`. The first `workspaces` line shows the workspace IDs. The
+second shows the change and its `previewDigest`, which the third one needs. The path is **pending the published build**:
 
 ```sh
-AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch   # path: pending the published build
-"$AB" plugin workspaces                        # shows the workspace IDs
-"$AB" plugin workspaces --remove ID            # shows the change and its previewDigest
+AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch
+"$AB" plugin workspaces
+"$AB" plugin workspaces --remove ID
 "$AB" plugin workspaces --remove ID --apply --preview-digest DIGEST
 ```
 
@@ -201,8 +204,7 @@ The messages, with the setting behind each one:
 More about these settings:
 
 - **`blockedMarketplaces`** is applied first, whatever the allow list says (documented).
-- **`allowManagedHooksOnly`** has no effect on the main plugin: Claude Code lists 0 hooks in it. (Checked.) The companion with
-  notices, if the build has it, would not run its hooks, unless your managed settings enable that plugin (documented).
+- **`allowManagedHooksOnly`** has no effect on the plugin: Claude Code lists 0 hooks in it. (Checked.)
 - **Fixed version.** With `--ref <tag>` or the `ref` above, updates do not move to another tag (documented). A tag can be moved by
   whoever controls the repository; from Claude Code 2.1.324 (documented), `ref` can be a full commit instead: adding it with an allow list
   that names the same commit worked. (Checked.) This fixes the plugin, not the installer: that one is fixed by the
@@ -221,22 +223,23 @@ More about these settings:
 
 ## Verify a build
 
-**What the user has installed.** Observed answer on the local build: `"verdict": "ok"` after registration, with 8254 files checked.
+**What the user has installed.** Observed answer on the [pilot build](README.md#the-checks-of-the-pilot-build): `"verdict": "ok"` after registration, with 7494
+files checked. The path is **pending the published build**:
 
 ```sh
-"$AB" plugin doctor --host claude
+~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch plugin doctor --host claude
 ```
 
 This compares the files with the inventory in the same package. It finds a damaged or changed file. It does **not** prove who made it.
 
-**That the package comes from the public source.** Build it yourself and compare. Observed: local builds of commit `a5ef9547`, from two
-clones with separate caches, were identical (`treeSha256` `624073bc…a3c5`). The build downloads pinned files with fixed hashes, so it
-needs the network. Use Python 3.12. If the release was built with the companion, add the same `--include-notices` option
-([which one](README.md#the-companion-in-the-build)).
+**That the package comes from the public source.** Build it yourself and compare. The [pilot build](README.md#the-checks-of-the-pilot-build) was
+made twice on GitHub's Linux runners, and both have the `treeSha256` `267887f2…07be`. The build downloads pinned files with fixed hashes, so it
+needs the network. Use Python 3.12, and no option of the build script beside the two below: the release is the default build. `<commit>` is the
+`sourceCommit` in the `provenance.json` of the installed plugin.
 
 ```sh
 git clone https://github.com/jayanez/agent-braid.git agent-braid-source
-cd agent-braid-source && git checkout <commit>   # "sourceCommit" in provenance.json of the installed plugin
+cd agent-braid-source && git checkout <commit>
 python3.12 -m venv ../braid-venv && ../braid-venv/bin/python -m pip install --require-hashes -r requirements-build.txt
 ../braid-venv/bin/python scripts/build_native_plugin.py --output "$PWD/../braid-build" --cache "$PWD/../braid-cache"
 ```
@@ -251,15 +254,15 @@ diff -r --exclude=.git ../braid-build ../braid-tag
 Expect at most a `README.md` that exists only in the tag. A build with another Python 3.12 or on another system can also differ in
 `provenance.json` and in the inventory that lists it.
 
-**That the paths rule holds on this build.** From the source clone, with the Python of the plugin:
+**That the paths rule holds on this build.** From the source clone, with the Python of the plugin. The path is **pending the published build**:
 
 ```sh
-P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10   # path: pending the published build
+P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed: 96 synthetic cases on that build, and 105 from the source at `8fdfa405`, with 0 wrong "independent" answers in both. It covers
-those cases only. On Linux the directory is `linux-x86_64`; that was not run for this kit.
+Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 105 synthetic cases, and 105 from
+the source at `8fdfa405`, with 0 wrong "independent" answers in both. It covers those cases only. On Linux the directory is `linux-x86_64`.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
 `provenance.json` and `package-inventory.json` list the source commit, the dependencies and the files, and
@@ -284,6 +287,11 @@ also lists what is stored, what leaves the machine and the third-party component
 - A plan (`units`) never answers "independent". A plan whose tasks share no file is refused, with the reason.
 - Two security findings, pr-1049 and pr-1363, are open in laboratory code that is in the package. The plugin's server does not use
   that code.
-- Not observed for this kit: a real installation from the tag, a session of Claude Code, the pilot build on Linux, WSL, managed
-  settings inside a session ([what was tried](#managed-settings)), and how long the first answer takes.
+- No automatic notices, and nothing tells a user that an agent waits: the panel for that in the activity viewer stays empty, because no
+  released hook sends to it.
+- Eight calls at the same time all answer only while the queue empties within 30 seconds. With long calls, some are refused with
+  `admission-busy`; send them again.
+- Not observed for this kit: a real installation from the published tag, a session of Claude Code, WSL, managed
+  settings inside a session ([what was tried](#managed-settings)), and how long the first answer takes. On Linux the package was checked on a
+  runner without Claude Code, and nothing was observed in a session ([figures](README.md#the-checks-of-the-pilot-build)).
 - Report a vulnerability in private: [security policy](../../SECURITY.md).

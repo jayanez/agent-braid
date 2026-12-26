@@ -500,6 +500,65 @@ All of them were taken before any session of T012 and before its protocol was ha
   figure of 300 ms is for a handler that returns without an analysis. That case was not measured here. Read against 300 ms,
   H1 misses it in the first set, by 13 ms, and is 0.5 ms below it in the second.
   - *The sessions of the qualification* now tell the host to drop messages of other sessions, with a test, as B10 asked.
+- **B13, the preflight of T012 was not confirmed, and alpha.10 ships without the companion (2026-12-26).** Entered by the
+  tech lead agent (Claude Opus 5.6) under the owner's delegation (decision 8). The receipt is
+  [preflight-20261226.json](preflight-20261226.json).
+  - *What ran.* The one preflight, on 2026-12-26 at 03:43 UTC, authorized by B11: ledger session `s0011`, one second, EUR 0,
+    settled as `interrupted`. It ran the variant `full` of the pilot build (commit `568fb2b3`) with Claude Code 2.1.358 on
+    macOS arm64. **Figure: 1 session of 1 not confirmed.** Sessions of Claude Code so far: 11 of 150. Section 15 of the protocol
+    also asks for the versions of Python, Git, the shell and the system. The receipts of this run do not record them, so they are
+    not given here.
+  - *What happened.* The first event of the host listed a set of plugins that is not exactly the three of the test, so point 2
+    failed (`problems: plugins`). The launcher ended the session as contaminated, before any message of the model.
+  - *What is known.* Apart from the plugins, the launcher found nothing wrong in the first event: no plugin error, no MCP
+    server, only the allowed tool, the fixed model and version. The `SessionStart` hook of the probe plugin ran in this session
+    and found no variable whose name could be a credential, so point 3 held, for that one hook. It does not cover the hooks of
+    the companion.
+  - *What is not known.* **What the difference was.** The launcher compares names and paths, and its answer is the same for a
+    plugin too many, one missing, one at another place or an entry of another shape. The receipt holds none of the names. A
+    built-in plugin that no switch removes is what B10 had named as its third way (the documentation says that there are such
+    plugins); that is a possible cause and was not observed.
+  - *Eight checks of the receipt are false, and only one of them was seen to fail,* `only-the-plugins-under-test`. The other
+    seven are false because the session was ended before they could hold.
+    `no-memory-file-of-the-user-in-transcript` is true only because there was no transcript to read, so point 9 is not
+    confirmed either. **This says nothing about the product:** nobody can conclude from it that the notices work, or that they
+    fail. They were not measured.
+  - *Two things of the receipt are withheld,* because section 15 of the [protocol](../measurement-protocol.md) keeps them back.
+    (1) The hash of the paths of the installed host: with it anybody could test a guess of the name of the account. Its line is
+    left out, and the hash of the whole receipt, which would allow the same guess, is not given. (2) The names that a contaminated
+    session listed: each list under `surface` is replaced by its count. The rest is the output of the launcher. The names of the
+    plugins were never in the receipt.
+  - *Consequence.* The stop rule of section 5 applies word for word. T012 ends for this cycle without a measured session; no
+    session of the plan, of the qualification or of the pilot gate uses this route; nothing is tried again with another flag or
+    on another route; H1 and H2 are not registered. No detection figure and no false notice rate exist.
+  - *What a new cycle would need* (sections 4 and 12 of the protocol): a merged product change, a new set of cases, a protocol
+    of its own, and a dated line in the progress record that releases part of an earmark of sessions. None is planned.
+  - *The variant of alpha.10 is `none`: no companion at all.* Tree
+    `267887f2c852cecdecc138a0ce6fe005b96832c44c476ec57db558b02e7307be`. Item 13, B7, B9, B10, B11 and T015
+    say that after such a failure the companion ships with H3 to H6, and section 17 of the protocol says it for a measurement that
+    did not run. Its section 14 does not: for a preflight that was not confirmed it says only that H1 and H2 are not registered and
+    that the release says that the notices were not measured. This entry publishes less than the first texts, and changes none of
+    them. The proposal was `inbox`. An independent judge, a Claude Fable 5.2 agent whose task was to refute it, did so,
+    and the tech lead agent takes the more conservative option. Its reasons:
+    1. No host session ever ran H3 to H6. The probe of 2026-12-24 saw the shapes of the events with other plugins.
+    2. The inbox is not ready: SPEC-061 T090 to T095 are open, among them its security review (T095), and its acceptance needs
+       host sessions. The owner's text sends an inbox that is not ready to the next alpha.
+    3. T010 still asks for H3 to H6 in a host session, and T012 and T014 come before T015.
+    4. The judge reads the stop rule as closing that observation for this cycle. Colleagues would then be the first to run
+       these hooks, on their permission requests and questions.
+    5. No qualification run installed the companion of the exact build with a host.
+  - *A reading of the owner's words, disclosed.* The owner wrote: «Sus hooks de observación van en el plugin complementario y se
+    publican aunque el piloto salga sin avisos». It can mean that these hooks are published in alpha.10 in any case, or that
+    they go with the inbox when the inbox enters. The second reading publishes less and is taken here. The owner may say
+    otherwise.
+  - *What the release says instead* is in the [release notes](../../../docs/tooling/RELEASE_NOTES_ALPHA10.md). The activity viewer
+    keeps its panel for pending attention, and no released hook sends to it.
+  - *For the owner's final list.* (1) The notices were not measured, and alpha.10 has none. (2) The inbox hooks wait for a
+    later alpha, by the reading above. (3) A new measurement needs a new cycle, and a route on which the set of plugins is
+    known beforehand.
+  - Undo: for the variant, before the publication, publish the build `inbox` of the same run (`324e6ece...c6fd`), put its texts
+    back and state its limits; after it, that is a new alpha. The session cannot be undone, and this cycle has no second
+    preflight.
 
 ## What the review did not check
 

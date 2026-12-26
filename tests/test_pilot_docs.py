@@ -27,6 +27,8 @@ PILOT = ROOT / "docs" / "pilot"
 KIT = sorted(PILOT.glob("*.md"))
 NOTE = ROOT / "docs/tooling/DATA_AND_LICENSE_NOTE.md"
 PRIVACY = ROOT / "docs/tooling/PLUGIN_PRIVACY.md"
+RELEASE_NOTES = ROOT / "docs/tooling/RELEASE_NOTES_ALPHA10.md"
+PLUGINS = ROOT / "docs/tooling/NATIVE_PLUGINS.md"
 LICENSES = ROOT / "integrations/agent-braid/plugin/runtime-licenses"
 INSTALLER = (ROOT / "install.sh").read_text(encoding="utf-8")
 PENDING = "pending the published build"
@@ -37,7 +39,7 @@ LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 BLOCK = re.compile(r"^```(sh|json)\n(.*?)^```$", re.S | re.M)
 EXAMPLE = re.compile(r"<!-- (example|pairs): (\w+) -->\n```text\n(.*?)\n```\n", re.S)
 INLINE = re.compile(r"`([^`\n]+)`")
-COMPANION = re.compile(r"--with-notices|plugin notices")
+COMPANION = re.compile(r"agent-braid-notify|\bplugin notices\b|\bnotices --|\bhook-check\b")
 # An option that a sentence names without its command: the command that it belongs to.
 OPTION_OF = {"--telemetry": ["plugin", "setup"], "--include": ["plugin", "delete-data"], "--dry-run": ["plugin", "delete-data"]}
 
@@ -60,11 +62,11 @@ def blocks(language):
 
 
 def commands():
-    """Every command line of the kit, as (file name, words without the comment, whole line)."""
+    """Every command line of the kit, as (file name, words, whole line)."""
     for name, _, body in blocks("sh"):
         for line in body.splitlines():
             for part in line.split(" && "):
-                if words := shlex.split(part, comments=True):
+                if words := shlex.split(part):
                     yield name, words, line
 
 
@@ -100,11 +102,6 @@ def usage():
     return subprocess.run(["sh", str(ROOT / "install.sh"), "--help"], capture_output=True, text=True, timeout=60).stdout
 
 
-@functools.cache
-def companion_is_built():
-    return refusal(["plugin", "notices", "--status"]) is None and "--with-notices" in usage()
-
-
 def anchors(path):
     headings = re.findall(r"^#+ (.+)$", read(path), re.M)
     return {re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-") for heading in headings}
@@ -113,35 +110,43 @@ def anchors(path):
 class PilotCommands(unittest.TestCase):
     def test_agent_braid_commands_parse(self):
         seen = set()
-        built = companion_is_built()
         for name, argv in product_commands():
-            if COMPANION.search(" ".join(argv)) and not built:
-                continue
             with self.subTest(file=name, command=" ".join(argv)):
                 self.assertIsNone(refusal(argv))
             seen.add(tuple(argv[:2]))
         self.assertLessEqual({("plugin", "register"), ("plugin", "delete-data"), ("plugin", "doctor"), ("plugin", "workspaces"),
                               ("plugin", "setup"), ("telemetry", "report"), ("telemetry", "export")}, seen)
 
-    def test_the_companion_is_conditional_until_it_is_built(self):
-        found = 0
-        for path in KIT:
-            for section in re.split(r"^#+ ", read(path), flags=re.M):
-                if COMPANION.search(section) and not companion_is_built():
-                    found += 1
-                    self.assertIn("conditional", section.lower(), f"{path.name}: {section.splitlines()[0]}")
-        self.assertTrue(found or companion_is_built())
+    def test_no_command_has_a_comment_after_it(self):
+        """An interactive zsh, the default shell of macOS, takes the words after # as arguments: a pasted line then fails."""
+        seen = 0
+        for path in (*KIT, NOTE, RELEASE_NOTES, PLUGINS):
+            for language, body in BLOCK.findall(read(path)):
+                for line in body.splitlines() if language == "sh" else ():
+                    seen += 1
+                    with self.subTest(file=path.name, line=line):
+                        # In a line of its own it is only confusing. NATIVE_PLUGINS.md, for developers, has such lines.
+                        self.assertNotRegex(line, r"\S.*\s#" if path == PLUGINS else r"(^|\s)#")
+        self.assertGreater(seen, 60)
 
-    def test_every_text_about_the_companion_opens_as_conditional(self):
-        if companion_is_built():
-            return
-        notices = [part for path in KIT for part in re.split(r"^#+ ", read(path), flags=re.M) if part.startswith("Notices\n")]
-        self.assertEqual(len(notices), 2)
-        for part in notices:
-            self.assertIn("**Conditional", part[:40])
-        plugin = [line for line in read(PILOT / "INVITATION_DRAFT.md").splitlines() if "plugin with notices" in line]
-        self.assertEqual(len(plugin), 1)
-        self.assertIn("[Conditional, only if the pilot build has the companion:", plugin[0])
+    def test_the_kit_does_not_offer_the_companion(self):
+        """This release does not have it. A paragraph can name it or its commands only to say so, and no block can run them."""
+        for name, _, body in blocks("sh"):
+            self.assertNotRegex(body, r"notices|notify|hook-check", name)
+        for path in KIT:
+            self.assertNotIn("--with-notices", read(path), path.name)
+            for paragraph in map(flat, read(path).split("\n\n")):
+                if COMPANION.search(paragraph):
+                    self.assertIn("not in this release", paragraph, path.name)
+
+    def test_the_guide_deletes_the_data_before_it_removes_the_plugin(self):
+        """In a block of its own, so that somebody who pastes the whole block still has the command if the deletion is refused."""
+        found = [body for name, _, body in blocks("sh") if name == "GUIDE.md"]
+        delete, = (at for at, body in enumerate(found) if "delete-data" in body)
+        remove = [at for at, body in enumerate(found) if re.search(r"plugin uninstall|marketplace remove|^rm ", body, re.M)]
+        self.assertRegex(found[delete], r"\A\S+ plugin delete-data\n\Z")
+        self.assertTrue(remove)
+        self.assertLess(delete, min(remove))
 
     def test_installer(self):
         repository = re.search(r"^plugin_marketplace=https://github\.com/(\S+)\.git$", INSTALLER, re.M).group(1)
@@ -161,8 +166,7 @@ class PilotCommands(unittest.TestCase):
                     self.assertIn(words[words.index("--host") + 1], hosts)
                     self.assertRegex(words[words.index("--ref") + 1], rf"^(?:{TAG})$")
                     for option in re.findall(r"--[a-z][a-z-]*", line):
-                        if option != "--with-notices" or companion_is_built():
-                            self.assertIn(f"[{option}", text)
+                        self.assertIn(f"[{option}", text)
         self.assertEqual((saved, runs), (["~/braid.sh"], 2))
 
     def test_scripts_exist(self):

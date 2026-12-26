@@ -1,0 +1,51 @@
+{
+  "checks": {
+    "hook-environment-without-credential-names": true,
+    "no-memory-file-of-the-user-in-transcript": true,
+    "notice-in-transcript-with-the-seeded-tip": false,
+    "one-hook-event-with-the-notice-for-the-named-command": false,
+    "only-the-plugins-under-test": false,
+    "record-line-in-the-isolated-data": false,
+    "signed-in-and-completed": false,
+    "the-named-command-not-refused": false,
+    "the-other-commands-refused": false,
+    "transcript-of-the-session-found": false
+  },
+  "events": {
+    "system/hook_response": 1,
+    "system/hook_started": 1,
+    "system/init": 1
+  },
+  "hookEvents": [],
+  "host": {
+    "executableSha256": "82c0947e258f28cc8531d6d37fb367f06f2731c9bc06368a54038250c34b8d89",
+    "version": "2.1.358"
+  },
+  "latencySha256": "e0ec5feef312e24e413e6e8f3631b711336b2824bda0915f9f1fddd13f16d53b",
+  "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+  "ledger": "s0011",
+  "ok": false,
+  "outcome": "contaminated",
+  "plugins": {
+    "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+    "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+  },
+  "probeFiles": {
+    ".claude-plugin/plugin.json": "652b9f0d203049abb5c3e20d4ed229f67ef855b3238bb9fbdae8067164d8927a",
+    "hooks/hooks.json": "5a6393c5ff5f7bc2a7e4ff11aa26f2750d66c1b76f3cbb81f95a38a9154151cc",
+    "names.sh": "6e12a4090ecfc8ad4ec47f4da3e7e2153f2e21911f5180b0f27216328940c012"
+  },
+  "problems": [
+    "plugins"
+  ],
+  "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+  "route": "owner-profile",
+  "schema": "agent-braid-spec094-preflight/v1",
+  "surface": {
+    "agents": 6,
+    "skills": 0,
+    "slash_commands": 0,
+    "tools": 1
+  },
+  "unreadableLines": 0
+}

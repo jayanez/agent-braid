@@ -6,7 +6,8 @@
 ## Purpose
 
 To learn if a small team finds Agent Braid useful in normal work with Claude Code, and to find wrong answers early. Three to five
-people, two weeks, build `0.1.0-alpha.10`.
+people, two weeks, build `0.1.0-alpha.10`. This build gives an answer when somebody asks for one. It has no automatic notices, so the pilot says
+nothing about them.
 
 It is **not** a scientific study. The group is small, chosen by the owner and not compared with anything. It cannot show that the
 tool saves time or that `independent-candidate` is always right. It does not count as independent validation, which stays `pending`.
@@ -43,13 +44,21 @@ Agent Braid does not send anything to the owner. Nobody looks at your machine or
 - **A description of a wrong answer**, without names and code. If you can, make a small example with invented files.
 - **Usage counts.** They are off. If you want, turn them on, look at them and send the file yourself.
 
+To turn them on: the first `setup` line shows the change and its `previewDigest`. Put that value in the place of `DIGEST` in the second one, and then
+reconnect `agent-braid` in `/mcp`. The path is **pending the published build**:
+
 ```sh
-AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch   # path: pending the published build
-"$AB" plugin setup --telemetry local                                  # shows the change and its previewDigest
-"$AB" plugin setup --telemetry local --apply --preview-digest DIGEST  # then reconnect in /mcp
-"$AB" telemetry report                                                # what was counted
+AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch
+"$AB" plugin setup --telemetry local
+"$AB" plugin setup --telemetry local --apply --preview-digest DIGEST
+```
+
+Later, `report` shows what was counted, and `export` writes a file for you to read, and to send or not. In a new terminal, set `AB` again first:
+
+```sh
+"$AB" telemetry report
 mkdir -m 700 ~/braid-export
-"$AB" telemetry export ~/braid-export/counts.json                     # a file for you to read, and to send or not
+"$AB" telemetry export ~/braid-export/counts.json
 ```
 
 The export writes a file only if something was counted since the last one. If not, it answers `"status": "empty"` and there is no file.

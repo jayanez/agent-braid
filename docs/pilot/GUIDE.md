@@ -2,22 +2,25 @@
 # Try Agent Braid: one page
 
 Agent Braid is a plugin for Claude Code. Give it branches, worktrees or a plan, and it tells you which ones touch the same files, before
-you run or merge them side by side. It compares paths on your machine and uploads nothing; Claude Code sends its answers to your model. It does
-not read what the code means, run tests, merge or change your files. It is alpha software, and the [pilot](PROTOCOL.md) is voluntary.
+you run or merge them. It compares paths on your machine and uploads nothing; Claude Code sends its answers to your model. It does not
+read what the code means, run tests, merge or change your files. **It answers when you ask. It sends no automatic notices,** so silence never
+means that there is no conflict. It is alpha software, this version was not tried in a session of Claude Code, and the [pilot](PROTOCOL.md) is voluntary.
 
 ## Install and register
 
-You need Git, Claude Code 2.1.292 or later, 1 GiB of disk, and macOS on Apple silicon or Linux x86_64. In a terminal, inside your
-repository (**pending the published build**):
+You need Git, Claude Code 2.1.292 or later, 1 GiB of disk, and macOS on Apple silicon or Linux x86_64. Run this line by line, inside
+your repository (**pending the published build**; [try it first without a change](EXAMPLES.md#before-you-install)):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/<commit>/install.sh -o ~/braid.sh
-sh ~/braid.sh --host claude --ref <tag>   # add --dry-run to see first what it would do
+sh ~/braid.sh --host claude --ref <tag>
 AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch
-"$AB" plugin register   # shows what it will register and asks once; it gives no permission to run work
+"$AB" plugin register
 ```
 
-Then reconnect `agent-braid` in `/mcp`, or start a new session. After you add a worktree, register again.
+The last line does the "setup" that the installer names. It shows what it will register and asks once: answer `y`. It gives no permission
+to run work. Then reconnect `agent-braid` in `/mcp`, or start a new session. After you add a worktree, register again. If something fails,
+run `"$AB" plugin doctor --host claude` and tell the person who invited you.
 
 ## Ask for it by its name
 
@@ -42,25 +45,22 @@ add-tax / write-guide: independent-candidate
 | `unknown` | There is not enough information. Treat it as a possible conflict |
 | `independent-candidate` | No shared path was found. Not a proof: different files can still break each other. Review and test |
 
-**If `main` has moved** and changed a file that a branch also changes, the answer is `unknown`, with the reason. Rebase the branch and ask
-again. Give `main` itself as the base: with an older commit, the tool does not see what `main` changed since.
-
-## Notices
-
-**Conditional: only if the pilot build has them; no session has run it.** `--with-notices` adds a separate, **experimental** plugin. The model gets
-one experimental notice, sent together with the result of `git merge <branch>` or `git rebase <branch>`. It prevents nothing, and silence
-never means that there is no conflict. [Limits, and how to turn it off](EXAMPLES.md#notices).
+**If `main` has moved** and changed a file of a branch, the answer is `unknown`: rebase it and ask again. Give `main` as the base, not an older commit.
 
 ## Turn it off, or leave
 
-To leave, close your sessions and delete the data **before** you remove the plugin. **Pending the published build:**
+`claude plugin disable agent-braid@agent-braid --scope user` turns it off, and the same with `enable` turns it on. To leave, close
+your sessions and delete the data **first**. This shows the list and asks once; it cannot be undone (**pending the published build**):
 
 ```sh
-claude plugin disable agent-braid@agent-braid --scope user   # off; "enable" turns it on again
-"$AB" plugin delete-data   # shows the list and asks once; it cannot be undone
-claude plugin uninstall agent-braid@agent-braid --scope user
-claude plugin marketplace remove agent-braid
+~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch plugin delete-data
 ```
 
-Your repositories stay as they are. Claude Code keeps its own transcripts ([what is stored](ADMIN_GUIDE.md#what-is-stored)). If something
-fails, run `"$AB" plugin doctor --host claude` and tell the person who invited you.
+**Go on only if its `status` is `deleted` or `nothing-to-delete`.** Then remove the plugin and its files (**pending the published build**):
+
+```sh
+claude plugin uninstall agent-braid@agent-braid --scope user && claude plugin marketplace remove agent-braid
+rm -r ~/.claude/plugins/cache/agent-braid ~/braid.sh
+```
+
+Your repositories and the logs of Claude Code stay ([more](EXAMPLES.md#after-you-leave)).

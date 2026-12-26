@@ -20,7 +20,8 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
 - **One command to register, one to delete.** `plugin register` and `plugin delete-data` show a list and ask once (#2075).
 - **Clearer diagnosis.** `plugin doctor` gives a verdict and the next command. The server also starts with a damaged registry
   (#2049, #2073).
-- **Parallel calls** wait up to 30 seconds instead of being refused at once (#2073).
+- **Parallel calls** wait up to 30 seconds instead of being refused at once (#2073). With long calls, some are still refused with
+  `admission-busy`.
 - **Changed behaviour.** A plan (`units`) whose tasks share no file is refused, because a plan cannot show independence
   (#1626, #2079).
 - **Installer.** It checks the platform and the versions, and changes nothing if they do not fit (#2050).
@@ -46,8 +47,9 @@ Then reconnect `agent-braid` in `/mcp`, or start a new session.
 - **Go back.** The same steps with `--ref agent-braid--v0.1.0-alpha.9`. That brings its defects back. To stop using the plugin,
   prefer `claude plugin disable agent-braid@agent-braid --scope user`.
 - **Delete.** Run `plugin delete-data` **before** you remove the plugin ([what it does not reach](DATA_AND_LICENSE_NOTE.md#5-how-to-delete-everything)).
+  Claude Code can leave the files of the plugin on the disk ([how to remove them](../pilot/EXAMPLES.md#after-you-leave)).
 
-The default installation, without `--ref`, still gives alpha.9.
+The default installation, without `--ref`, still gives alpha.9, which is withdrawn. The pilot installs by tag.
 
 ## Known limits
 
@@ -62,23 +64,51 @@ The default installation, without `--ref`, still gives alpha.9.
 System One (shadow and advice), Braid Harness and Braid Lightning. None is needed for the pilot, and no benefit is shown.
 Local usage counts are off too.
 
+## No automatic notices
+
+No notice is sent because the checks for conflicts were never measured in a session, so this release leaves out the plugin that would send
+them. Agent Braid answers when it is asked, and warns nobody by itself.
+
+- **Not in this release.** The experimental companion plugin with hooks is not in the catalog of this release, and its installer option is not
+  offered. The `agent-braid` plugin has no hook and installs none. Its package has the commands `hook-check` and `notices`, which were made for
+  the companion; nothing in this release calls `hook-check`, and `notices --status` answers `"mode": "warn"` by default, which here sends nothing.
+- **Not measured.** The one preflight of the measurement ran on 2026-12-26 and was not confirmed: 1 session of 1. The first event of Claude Code
+  listed a set of plugins that was not exactly the three of the test, so the session was ended after one second, before any message of the
+  model. The receipt does not say what the difference was. By a rule that was fixed before the run, nothing was tried again. Seven other
+  points of the receipt are not confirmed because the session was ended, not because they were seen to fail. That says nothing about the notices,
+  in either direction, and there is **no detection figure and no rate of false notices**
+  ([receipt](../../specs/094-companion-notices/evidence/preflight-20261226.json),
+  [record](../../specs/094-companion-notices/evidence/delegated-decisions-20261224.md#entries-of-the-tech-lead-agent), entry B13).
+- **The inbox stays empty.** The [activity viewer](VIEWER.md#pending-attention) has a panel for agents that wait for a person. No released hook
+  sends to it, so an empty panel does not mean that no agent waits. The hooks for it have not run in a session either; they wait for a later alpha.
+
+## Checked on the pilot build
+
+One artifact, made on Linux by the build workflow from commit `568fb2b3` (run 51867311111). `treeSha256`:
+`267887f2c852cecdecc138a0ce6fe005b96832c44c476ec57db558b02e7307be`. A second build of the same commit (run 51871989428) has the same digest.
+No check used a model session. A check that was not run is not a pass.
+
+| Where | Passed | Failed | Not run |
+|---|---|---|---|
+| macOS arm64, with Claude Code 2.1.358 | 25 | 0 | 5 |
+| Linux x86_64, on an `ubuntu-24.04` runner without Claude Code | 19 | 0 | 11 |
+
+- **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 105 cases with 0 false "independent" answers, eight
+  parallel calls that all answered, the update from alpha.9, going back and the deletion, without a loss of data.
+- **On macOS only:** installation, update, going back and removal with the release installer and the command line of Claude Code. The marketplace was a
+  local one, not GitHub.
+- **On Linux the installer steps with the command line of Claude Code:** not done yet; required before the publication (condition 8 of the
+  [pilot gate](../development/plans/beta-progress.md#pilot-conditions)). Everything in the row above was checked on the package itself.
+- **Time, steps and download size:** **pending the published build.** They will be given with their real figures and with how they were
+  measured. No time is promised.
+
 ## Not validated
 
-- **Run so far:** on local builds of pre-release commits, on macOS arm64, without a host session. Alpha.9 and alpha.10 each read
-  the registry of the other, and an analysis by one kept the reports of the other.
-- **Not run yet:** the installation from the tag, a Claude Code session, Linux, WSL, and the time to a first answer. Codex and
-  OpenCode were not run with this version. Managed settings were tried only with alpha.9, on a Linux runner and without a session
-  ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
-- `independent_validation`: `pending`. No external person has reproduced or audited this release.
-
-## Optional: the companion with notices and the inbox
-
-**Conditional, only if the pilot build has it** ([what to keep or delete](../pilot/README.md#the-companion-in-the-build)).
-A second, **experimental** plugin, `agent-braid-notify`, for Claude Code 2.1.358 or later. Only the installer option
-`--with-notices` adds it, and the main plugin does not need it. No session has run it.
-
-- **Notices.** The model gets a notice when `git merge <branch>` or `git rebase <branch>` would conflict. Not every form of
-  these commands is checked. It blocks nothing, and silence does not mean that there is no conflict.
-- **Inbox.** The activity viewer lists the sessions that wait for a person. It only informs: you answer in the session.
-
-Turn it off with `plugin notices --mode off`. [What it reads, records and sends](DATA_AND_LICENSE_NOTE.md#9-optional-the-companion-with-notices-and-the-inbox).
+- **Not observed in a session, on any system:** an analysis that the model asks for, eight parallel calls from Claude Code, a long call, and a
+  call after the directory of the version was deleted.
+- **Not run yet:** the installation from the tag, and WSL. Codex and OpenCode were not run with this version. Managed settings were tried only with
+  alpha.9, on a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
+- **Security review** of the difference between alpha.9 and this build: not done yet; required before the publication (condition 13 of the
+  [pilot gate](../development/plans/beta-progress.md#pilot-conditions)). Its low findings will be listed here.
+- `independent_validation`: `pending`. No external person has reproduced or audited this release, and no human observation was made.
+- This release does not declare the exit from research alpha.

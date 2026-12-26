@@ -1,7 +1,9 @@
-name: Qualify a plugin build without a host
+name: Qualify a plugin build without a session
 
-# By hand only: it runs scripts/qualify_beta_candidate.py without a host on macOS and Linux. The checks that need a host or a
-# model session stay "not-run" in the record; this job never counts them as passed.
+# By hand only: it runs scripts/qualify_beta_candidate.py on macOS and Linux. No session, login or secret, so the checks that need
+# a model session stay "not-run" in the record, and this job never counts them as passed. The same holds for the checks that need a
+# host, unless the input `host` is claude-code: then the Linux job installs, updates, goes back and uninstalls with the command line
+# of Claude Code. The macOS job never has a host: that run is made by hand, with the Keychain shield of the script.
 #
 # The candidate is one artifact: the Linux upload of the run of plugin-build.yml on the release commit. Give the number of that
 # run, the variant and the treeSha256 that it printed, and both platforms get those bytes; other bytes fail. Without a run, each platform
@@ -27,6 +29,12 @@ on:
         default: none
         type: choice
         options: [none, inbox, full]
+      host:
+        description: "Host on Linux: none, or claude-code for its command line without a login or a session"
+        required: true
+        default: none
+        type: choice
+        options: [none, claude-code]
 
 permissions:
   contents: read
@@ -36,6 +44,9 @@ env:
   BASELINE_VERSION: 0.1.0-alpha.9
   # The digest of the files of the tag agent-braid--v0.1.0-alpha.9, commit fb6db542f547db28df41ea34e7bbe997ed09c81a.
   BASELINE_SHA256: 4977be595055f5202d2b5919034f9d31530a0253e71603439c7e47d47bf4cf48
+  # The two lines of pilot-managed-settings.yml: platforms.linux-x64.checksum in the manifest.json of that release.
+  CLAUDE_VERSION: 2.1.358
+  CLAUDE_SHA256: b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5
   VERSION: ${{ inputs.version }}
   RUN_ID: ${{ inputs.run_id }}
   CANDIDATE_SHA256: ${{ inputs.sha256 }}
@@ -75,7 +86,7 @@ jobs:
           echo "python=$python" >> "$GITHUB_OUTPUT"
 
   qualify:
-    name: Package without a host on ${{ matrix.os }}
+    name: Package on ${{ matrix.os }}
     needs: candidate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -87,6 +98,8 @@ jobs:
             platform: linux-x86_64
           - os: macos-15
             platform: macos-arm64
+    env:
+      PLUGIN_HOST: ${{ matrix.platform == 'linux-x86_64' && inputs.host || 'none' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
@@ -142,6 +155,15 @@ jobs:
           mkdir "$RUNNER_TEMP/plugin/baseline"
           git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/plugin/baseline"
 
+      # The same step as in pilot-managed-settings.yml.
+      - name: Get Claude Code in its exact version
+        if: ${{ env.PLUGIN_HOST == 'claude-code' }}
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/claude" "https://downloads.claude.ai/claude-code-releases/$CLAUDE_VERSION/linux-x64/claude"
+          echo "$CLAUDE_SHA256  $RUNNER_TEMP/claude" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/claude"
+
       # Last, so that nothing is installed or built after the artifact is on this machine. The next step compares its digest
       # before it runs anything of it.
       - name: Take the candidate from its run
@@ -173,25 +195,32 @@ jobs:
             second=true
             options+=(--second-build "$work/second/build")
           fi
+          hosted=false
+          if [ "$PLUGIN_HOST" != none ]; then
+            options+=(--host-executable "$RUNNER_TEMP/claude")
+            hosted=true
+          fi
           status=0
-          "$work/venv/bin/python" scripts/qualify_beta_candidate.py --version "$VERSION" --platform ${{ matrix.platform }} --host none \
+          "$work/venv/bin/python" scripts/qualify_beta_candidate.py --version "$VERSION" --platform ${{ matrix.platform }} --host "$PLUGIN_HOST" \
             --build "$work/first/build" --build-sha256 "$digest" "${options[@]}" \
             --baseline "$work/baseline" --baseline-version "$BASELINE_VERSION" --baseline-sha256 "$BASELINE_SHA256" \
             --work "$work/qualification" --output "$record" || status=$?
           test -s "$record"
-          jq -r '"qualification of \(.parameters.buildSha256) on \(.parameters.platform), notices \(.parameters.variant), candidate: \(.parameters.buildOrigin.candidate): \(.status), \(.counts)",
+          jq -r '"qualification of \(.parameters.buildSha256) on \(.parameters.platform), host \(.parameters.host), notices \(.parameters.variant), candidate: \(.parameters.buildOrigin.candidate): \(.status), \(.counts)",
                  (.checks[] | select(.result != "pass") | "- \(.id): \(.result), \(.reason)")' "$record" | tee -a "$GITHUB_STEP_SUMMARY"
-          # 3 is "nothing failed, something was not run". That is right only for the checks that need a host, and for the
-          # comparison with a second build where there is none.
+          # 3 is "nothing failed, something was not run". That is right only for the checks that need a session, for those that
+          # need a host where there is none, and for the comparison with a second build where there is none.
           test "$status" = 3
           jq -e --arg variant "$VARIANT" '.parameters.variant == $variant' "$record"
-          jq -e --argjson second "$second" '.failed == [] and all(.checks[]; .result == "pass" or (.result == "not-run" and (.needs != "build" or (.id == "build-identical" and ($second | not)))))' "$record"
+          jq -e --arg host "$PLUGIN_HOST" '.parameters.host == $host and .parameters.hostSessions == false' "$record"
+          jq -e --arg sha "$CLAUDE_SHA256" --argjson hosted "$hosted" '($hosted | not) or .environment.host.sha256 == $sha' "$record"
+          jq -e --argjson second "$second" --argjson hosted "$hosted" '.failed == [] and all(.checks[]; .result == "pass" or (.result == "not-run" and (.needs == "session" or (.needs == "host" and ($hosted | not)) or (.id == "build-identical" and ($second | not)))))' "$record"
 
       - name: Upload the record
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: agent-braid-qualification-${{ matrix.platform }}-${{ inputs.variant }}
+          name: agent-braid-qualification-${{ matrix.platform }}-${{ inputs.variant }}${{ env.PLUGIN_HOST != 'none' && format('-{0}', env.PLUGIN_HOST) || '' }}
           path: ${{ runner.temp }}/plugin/qualification.json
           if-no-files-found: error
           retention-days: 90
