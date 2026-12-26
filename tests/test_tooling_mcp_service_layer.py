@@ -873,6 +873,26 @@ class BoundedInputTests(unittest.IsolatedAsyncioTestCase):
             self.refused(7, "frame-too-deep"), self.refused("call-8", "frame-duplicate-member"),
             self.refused(9, "frame-non-finite-number")])
 
+    async def test_a_request_with_a_lone_surrogate_is_answered_for_its_id(self):
+        """Written as an escape or as bytes, the SDK would drop the frame with no reply."""
+        following = '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n'
+        escaped = b'{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"x\\ud800"}}\n'
+        low = b'{"id":"call-8","jsonrpc":"2.0","method":"tools/call","params":{"x\\uDC00y":1}}\n'
+        as_bytes = '{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"x\ud800"}}\n'.encode(
+            "utf-8", "surrogatepass")
+        not_utf8 = b'{"method":"tools/call","params":{"name":"\xff"},"jsonrpc":"2.0","id":"last"}\n'
+        self.assertEqual(await self.lines(escaped + low + as_bytes + not_utf8 + following.encode()), [
+            self.refused(7, "frame-malformed"), self.refused("call-8", "frame-malformed"),
+            self.refused(9, "frame-malformed"), self.refused("last", "frame-malformed"), following])
+        # A pair of surrogates is one character, and a frame that holds it is served as it is.
+        paired = '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"\\ud83d\\ude00"}}\n'
+        self.assertEqual(await self.lines(paired.encode()), [paired])
+        # A response or a notification with such text still gets no reply.
+        for raw in (b'{"jsonrpc":"2.0","id":3,"result":{"a":"\\ud800"}}\n',
+                    b'{"jsonrpc":"2.0","method":"m","params":{"a":"\\ud800"}}\n',
+                    b'{"jsonrpc":"2.0","id":5,"result":{"a":"\xff"}}\n'):
+            self.assertEqual(await self.lines(raw), ["{\n"])
+
     async def test_a_frame_with_no_usable_id_is_one_malformed_frame(self):
         for raw in (b'{"jsonrpc":"2.0","id":1,"id":2,"method":"m","params":{"a":1,"a":2}}\n',  # two ids
                     b'{"jsonrpc":"2.0","id":3,"result":{"a":1,"a":2}}\n',                    # a response

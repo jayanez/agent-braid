@@ -52,12 +52,10 @@ add-discount / write-guide: independent-candidate
   - Complete path-aware footprints are disjoint.
   - Git reports a clean textual merge; that does not show the operations are independent.
   constraints: requires-execution-contract-before-parallelism
-  completeness: declared by the producer, not observed
 add-tax / write-guide: independent-candidate
   - Complete path-aware footprints are disjoint.
   - Git reports a clean textual merge; that does not show the operations are independent.
   constraints: requires-execution-contract-before-parallelism
-  completeness: declared by the producer, not observed
 ```
 
 `conflicting` is about paths, and the line about the textual merge is what Git would do with the two branches. Two branches that change different
@@ -114,6 +112,34 @@ changed `docs/guide.md`, so the pair is `unknown`. **Rebase the branch, or merge
 
 Always give the branch itself, such as `main`, as the base. If you give an older commit, the tool does not see what `main` changed after it, and
 the same pair comes back as `independent-candidate`.
+
+## What Git hides in a worktree
+
+A worktree can hold things that Git does not compare: a file that an ignore rule hides, a file marked with `git update-index --assume-unchanged`
+or `--skip-worktree` (also when it was deleted or renamed after that), a change that is staged and no longer in the files, and another
+repository or worktree inside it. Agent Braid asks Git for these paths. When another branch or worktree changes one of them, the pair is
+`unknown`, and the answer says what to do. Here `docs/notes.md` is ignored in `shop-tax`, and the branch `write-notes` adds a file with that
+name:
+
+<!-- example: hidden -->
+```text
+shop-tax / write-notes: unknown
+  - One working-tree source holds an ignored file, which Git does not read, on a path that the other source changes or holds in its index only; remove it, move it or stop ignoring it, then ask again.
+  - The textual merge check was not available.
+  - Complete path-aware footprints are disjoint.
+  constraints: serialize-unless-stronger-evidence
+```
+
+**Remove the file, move it or stop ignoring it, and ask again.** For a marked file, clear the mark; for a staged change, commit it or take it
+back; for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A hidden file on a path that nothing
+else changes, such as a build directory, changes no answer and is not looked at. Inside a directory that is ignored as a whole, such as
+`node_modules/` or `.claude/`, only a file that is really there at the path counts, in any letter case. A worktree where nothing is
+written yet is `unknown` too, because there is nothing to compare: ask again when it holds the work. A branch with no commit of its own is
+answered in the same way. A worktree in the middle of a merge, a rebase or a cherry-pick is `unknown` against everything: finish or abort
+that command, and ask again.
+
+A branch made on top of another branch of the same request is `ordered` after it, whatever files the two changed: the later one already
+holds the earlier one. The answer does not say which is the later one; `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `unknown`: give the base they both started from.
 
 ## Turn it off for now
 

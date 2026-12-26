@@ -19,8 +19,8 @@ AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch
 ```
 
 The last line does the "setup" that the installer names. It shows what it will register and asks once: answer `y`. It gives no permission
-to run work. Then reconnect `agent-braid` in `/mcp`, or start a new session. After you add a worktree, register again. If something fails,
-run `"$AB" plugin doctor --host claude` and tell the person who invited you.
+to run work. Then reconnect `agent-braid` in `/mcp`, or start a new session. After you add a worktree, register again. If something fails, run
+`~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch plugin doctor --host claude` and tell the person who invited you.
 
 ## Ask for it by its name
 

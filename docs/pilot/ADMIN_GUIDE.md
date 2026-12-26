@@ -282,8 +282,8 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 105 synthetic cases, and 105 from
-the source at `8fdfa405`, with 0 wrong "independent" answers in both. It covers those cases only. On Linux the directory is `linux-x86_64`.
+Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 105 synthetic cases, and 143 from the source
+of this text (on macOS only), with 0 wrong "independent" answers in both. It covers those cases only. On Linux the directory is `linux-x86_64`.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
 `provenance.json` and `package-inventory.json` list the source commit, the dependencies and the files, and

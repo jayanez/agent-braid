@@ -11,7 +11,9 @@ A case is false-safe when the answer is ``independent-candidate`` and the
 expected class is not. Exit status: 0 when every case has its expected class,
 1 when at least one case is false-safe, 2 when the only mismatches are of
 another kind. No agent, tool or model runs; Git cases use a temporary
-repository and a fixed environment.
+repository and a fixed environment. A ``git-worktree`` case also writes files
+of its working trees there. The ``routes`` member of the corpus says what each
+member of a case does.
 
 ``--installed`` runs the corpus on the ``agent_braid`` package the interpreter
 already has, and not on the one beside this script: the checkout is kept off
@@ -43,7 +45,7 @@ from agent_braid import analysis, git_adapter, tooling_mcp, units
 
 
 CORPUS = ROOT / "examples/analysis/false-safe-corpus.json"
-ROUTES = ("aim", "units", "units-tool", "git")
+ROUTES = ("aim", "units", "units-tool", "git", "git-worktree")
 INDEPENDENT = "independent-candidate"
 SCOPE = "0" * 32
 
@@ -166,10 +168,16 @@ def _run_git(case: dict) -> dict:
         _git(repo, env, "config", "core.precomposeunicode", "false")
         _git(repo, env, "config", "core.quotepath", "false")
         base = _commit(repo, env, None, "base", write=case["base"])
+        # With ``shared`` both sources are built on one commit that the base revision does not hold.
+        start = _commit(repo, env, base, "shared", write=case["shared"]["write"]) if "shared" in case else base
         sources = {}
         for name in ("left", "right"):
             side = case[name]
-            sources[name] = _commit(repo, env, base, name, write=side.get("write", {}),
+            if side.get("sameAsLeft"):
+                sources[name] = sources["left"]
+                continue
+            parent = sources["left"] if side.get("onTopOfLeft") else start
+            sources[name] = _commit(repo, env, parent, name, write=side.get("write", {}),
                                     delete=side.get("delete", ()), binary=side.get("binary", ()))
         # With ``movedBase`` the base revision is a later commit that neither source descends from.
         moved = "movedBase" in case
@@ -188,7 +196,80 @@ def _run_git(case: dict) -> dict:
         return git_adapter.analyze_git_with_provenance(request, env=env, **options)[0]
 
 
-_RUNNERS = {"aim": _run_aim, "units": _run_units, "units-tool": _run_units_tool, "git": _run_git}
+def _working_tree(repo: Path, env: dict[str, str], path: Path, head: str, side: dict, *, left: str | None = None,
+                  onto: str | None = None) -> Path:
+    """A linked working tree at ``head`` with the side's files written and nothing committed.
+
+    ``left`` is the commit of the left side, for a side that merges it; ``onto`` is the base
+    revision of the request, for a side whose rebase onto it stops.
+    """
+    stops = "stoppedRebase" in side
+    if stops:
+        head = _commit(repo, env, head, path.name + "-later", write=side["stoppedRebase"]["write"])
+    _git(repo, env, "worktree", "add", "-q", "--detach", str(path), head)
+    if stops:
+        # The command after each replayed commit fails, so the rebase stops after the first: the later one waits.
+        stopped = subprocess.run(["git", "-C", str(path), "rebase", "-q", "-x", "exit 1", onto], capture_output=True,
+                                 env=env)
+        if stopped.returncode == 0:
+            raise ValueError("the rebase of the case did not stop")
+    if side.get("mergeLeft"):
+        _git(path, env, "merge", "-q", "--no-commit", "--no-ff", left)
+    for nested in side.get("nested", ()):
+        (path / nested).mkdir(parents=True)
+        _git(path / nested, env, "init", "-q")
+    for key, option in (("assumeUnchanged", "--assume-unchanged"), ("skipWorktree", "--skip-worktree")):
+        if side.get(key):
+            _git(path, env, "update-index", option, "--", *side[key])
+    for key in ("stage", "write"):
+        for name, text in side.get(key, {}).items():
+            (path / name).parent.mkdir(parents=True, exist_ok=True)
+            (path / name).write_text(text, encoding="utf-8")
+        if key == "stage" and side.get(key):
+            _git(path, env, "add", "-f", "--", *side[key])
+    for name in side.get("remove", ()):
+        (path / name).unlink()
+    for name, target in side.get("rename", {}).items():
+        (path / name).rename(path / target)
+    if side.get("exclude"):
+        exclude = Path(_git(path, env, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text("".join(line + "\n" for line in side["exclude"]), encoding="utf-8")
+    return path
+
+
+def _run_git_worktree(case: dict) -> dict:
+    """Working trees and commits, asked with the two options that the tool surface always passes."""
+    with tempfile.TemporaryDirectory() as directory:
+        home, repo = Path(directory) / "home", Path(directory) / "repo"
+        home.mkdir()
+        repo.mkdir()
+        env = _git_env(home)
+        _git(repo, env, "init", "-q", "-b", "main")
+        base = _commit(repo, env, None, "base", write=case["base"])
+        tip = _commit(repo, env, base, "moved-base", write=case["movedBase"]["write"]) if "movedBase" in case else base
+        sources, tips = {}, {}
+        for name in ("left", "right"):
+            side = case[name]
+            parent = tips["left"] if side.get("onTopOfLeft") else base
+            if side.get("worktree"):
+                tips[name] = _commit(repo, env, parent, name + "-head", write=side["head"]["write"]) if "head" in side else parent
+                tree = _working_tree(repo, env, Path(directory) / name, tips[name], side, left=tips.get("left"),
+                                     onto=tip)
+                sources[name] = {"kind": "worktree", "path": str(tree)}
+            else:
+                tips[name] = _commit(repo, env, parent, name, write=side["write"])
+                sources[name] = {"kind": "commit", "revision": tips[name]}
+        request = {
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": tip,
+            "operations": [{"instanceId": name, "attemptId": name + "-1", "source": sources[name],
+                            "dependencies": [], "uncertainPaths": []} for name in ("left", "right")],
+        }
+        return git_adapter.analyze_git_with_provenance(request, env=env, allow_moved_base=True, textual_merge=True)[0]
+
+
+_RUNNERS = {"aim": _run_aim, "units": _run_units, "units-tool": _run_units_tool, "git": _run_git,
+            "git-worktree": _run_git_worktree}
 
 
 def _commit_id() -> str | None:

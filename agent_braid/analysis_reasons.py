@@ -86,10 +86,46 @@ Constant                        Reason code                Class of the pair
 ``MERGE_BASE_AMBIGUOUS``        ``merge-base-ambiguous``   ``unknown``
 ``HISTORY_INCOMPLETE``          ``history-incomplete``     ``unknown``
 ``SOURCE_ANCESTRY``             ``source-ancestry``        ``ordered``
+``SHARED_HISTORY``              ``source-ancestry``        never independent
+``HIDDEN_INDEX_MARK``           ``external-effect``        never independent
+``HIDDEN_STAGED``               ``external-effect``        never independent
+``HIDDEN_UNTRACKED``            ``external-effect``        never independent
+``HIDDEN_NESTED``               ``external-effect``        never independent
+``WORKTREE_UNCHANGED``          ``no-effects``             never independent
+``WORKTREE_MIDWAY``             ``history-incomplete``     never independent
 ==============================  =========================  =================
 
 The adapter also writes ``NO_EFFECTS`` for a source with no change of its own
 behind a moved base; the pair is then never ``independent-candidate``.
+
+``SOURCE_ANCESTRY`` and ``SHARED_HISTORY`` are about two sources that share
+commits which the base revision does not hold (``git_adapter``, "Sources that
+share history"). The first makes the pair ``ordered`` whatever its paths; its
+constraint is ``serialize-or-isolate``, because no dependency was declared.
+The second takes the code of the first: the relation is one of ancestry, and
+the set of codes is closed. The sentence of ``SOURCE_ANCESTRY`` is older than
+this use and is kept as it was stored: it also stands for two sources at one
+commit and for a working tree checked out on a commit source or past it, where
+"ancestor" reads "the same commit or an ancestor". It does not say which
+source is the earlier one. The provenance gives the commit of each source
+(``resolvedSource``), and ``git merge-base --is-ancestor`` on the two tells
+it. An ``ordered`` pair of the adapter does not carry ``PATHS_DISJOINT``.
+
+The last six rows are about a working-tree source (``git_adapter``, "What
+Git does not compare in a working tree"). They have no code of their own: the
+set of codes is closed by the episode contract, and a new sentence takes an
+existing one. ``external-effect``, ``no-effects`` and ``source-ancestry`` are
+not among the codes for which the System One rule answers
+``likely-independent`` (``system_one_dp1_rule.ALLOWED_REASON_CODES``);
+``partial-coverage`` is, so it was not used. The four ``HIDDEN`` sentences end
+with the remedy. They do not say which of the two sources hides the path: with
+one working tree in the pair it is that one, and with two the caller reads the
+path in ``sharedResources`` and looks in both.
+
+``WORKTREE_MIDWAY`` is for a working tree that a merge, a rebase or another
+command of that kind left unfinished. It takes ``history-incomplete``: what
+is missing is the history its next commit will have. Every pair of that
+source gets it, whatever the other source changes.
 
 ``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
 was not available. For the merge of the pair's two sources (``textual_merge``)
@@ -177,6 +213,37 @@ SOURCE_MERGED = "A source is already merged into the base and shows no change of
 MERGE_BASE_AMBIGUOUS = "A source has more than one merge base with the base revision."
 HISTORY_INCOMPLETE = "The Git history needed to compare a source with the base is incomplete."
 SOURCE_ANCESTRY = "One source commit is an ancestor of the other."
+HIDDEN_INDEX_MARK = (
+    "One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file "
+    "there, and the other source changes that path or marks it too; clear the mark with git update-index "
+    "--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again."
+)
+HIDDEN_STAGED = (
+    "One working-tree source holds a change of a path in its index that its files do not show, and the other source "
+    "changes that path or hides it in its own index; make the files and the index agree on it (commit the "
+    "files as they are, or take a staged change back with git restore --staged), then ask again."
+)
+HIDDEN_UNTRACKED = (
+    "One working-tree source holds an ignored file, which Git does not read, on a path that the other source "
+    "changes or holds in its index only; remove it, move it or stop ignoring it, then ask again."
+)
+HIDDEN_NESTED = (
+    "One working-tree source holds another repository or working tree, which Git does not read, on a path that the "
+    "other source changes or holds in its index only; ask about that working tree as a source of its own, or move "
+    "it, then ask again."
+)
+SHARED_HISTORY = (
+    "The two sources share commits that the base revision does not hold, so their changes from the base do not show "
+    "what each did after those commits; order them, or ask with a base revision that holds those commits."
+)
+WORKTREE_UNCHANGED = (
+    "A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work."
+)
+WORKTREE_MIDWAY = (
+    "A working-tree source is in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a "
+    "bisect, so its HEAD and its files do not show the whole of its work; finish that command or abort it, then ask "
+    "again."
+)
 
 REASON_CODES = {
     DEPENDENCY_ORDER: "dependency-order",
@@ -201,6 +268,13 @@ REASON_CODES = {
     MERGE_BASE_AMBIGUOUS: "merge-base-ambiguous",
     HISTORY_INCOMPLETE: "history-incomplete",
     SOURCE_ANCESTRY: "source-ancestry",
+    SHARED_HISTORY: "source-ancestry",
+    HIDDEN_INDEX_MARK: "external-effect",
+    HIDDEN_STAGED: "external-effect",
+    HIDDEN_UNTRACKED: "external-effect",
+    HIDDEN_NESTED: "external-effect",
+    WORKTREE_UNCHANGED: "no-effects",
+    WORKTREE_MIDWAY: "history-incomplete",
 }
 
 
