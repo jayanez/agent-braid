@@ -32,35 +32,34 @@ The [managed settings](ADMIN_GUIDE.md#managed-settings) of the administrator gui
 The workflow "Try the managed settings of the pilot guide" runs it when a pull request changes that guide, the script or the workflow; it can also be
 started by hand. The script refuses to run on any other machine.
 
-The guide was rendered to PDF at commit `98d74074`. It was changed since then, and it must be rendered again for the published build. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact spacing (line height 1.3). With the wider
-spacing of a GitHub page, or at 12 pt, it takes two.
+The guide was rendered to PDF again on 2026-12-26, with the text of this commit. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact
+spacing (line height 1.3). The final text, with the tag and the commit in place, is **pending the published build**.
 
 ## The checks of the pilot build
 
-**The build below is from before the corrections of the security review, and it will not be published.** A new one is made, the checks are repeated on it,
-and every figure of the kit next to the words "pilot build" is replaced.
-
 These ran on 2026-12-26 on the pilot build itself, without a session of Claude Code. The kit takes from them only the figures next to the words
 "pilot build"; its other observed values are still from the commits above. The build is one artifact, made on Linux by the [build workflow](../../.github/workflows/plugin-build.yml):
-commit `568fb2b3`, run 51867311111, `treeSha256` `267887f2c852cecdecc138a0ce6fe005b96832c44c476ec57db558b02e7307be`. A second build of the
-same commit, run 51871989428, has the same digest. It is not published yet.
+commit `fc699c4f`, run 51941780660, `treeSha256` `1b449653dcce7614bdeb4fe219ddfbed93687a7e323fafd3a57c8f435f4ae085`. A second build of the
+same commit, run 51941803296, has the same digest. It has the [corrections of the security review](../tooling/RELEASE_NOTES_ALPHA10.md#not-validated). It is not published yet.
 
 | Where | Passed | Failed | Not run |
 |---|---|---|---|
-| macOS arm64, with Claude Code 2.1.358 | 25 | 0 | 5: four that need a session, and the comparison of two builds |
+| macOS arm64, with Claude Code 2.1.358 | 26 | 0 | 4, which need a session |
+| Linux x86_64, on an `ubuntu-24.04` runner with Claude Code 2.1.358, without a login | 26 | 0 | the same 4 |
 | macOS arm64, on a runner without Claude Code | 18 | 0 | 12 |
-| Linux x86_64, on an `ubuntu-24.04` runner without Claude Code | 19 | 0 | 11 |
 
 The [corpus](../../examples/analysis/false-safe-corpus.json) gave 0 false "independent" answers in 105 cases in each row. A check that was not run is
-not a pass. On Linux the steps of the installer with the command line of Claude Code are among the ones that were
-not run, and nothing was observed in a session on any system. The marketplace was a local one, so the download and the time to a first answer
-were not measured.
+not a pass. Nothing was observed in a session on any system. The Linux row and the runner row are from run 51942903059. The marketplace was a local one.
 
 The commands of the guide were also followed on this build, in three new home directories on macOS arm64 with Claude Code 2.1.358, from a local copy of the
-tag and without a session. The registration preview and the example answers, asked over stdio, were the ones of the kit, `plugin doctor` verified 7494
-files, and the deletion left no data. Two things did not work as written, and are corrected here. Pasted in the default shell of macOS, the lines with an
-explanation after `#` failed: nothing was installed or deleted. And 381 MiB of plugin files stayed after the removal. The corrected lines were not yet
-followed with Claude Code.
+tag and without a session. The registration preview and the example answers, asked over stdio, were the ones of the kit, `plugin doctor` verified 7498
+files, the deletion left no data and the last line left no plugin file. The four lines that check the package commit gave what the
+[administrator guide](ADMIN_GUIDE.md#verify-a-build) says. The commands were also pasted, line by line, in an interactive zsh, the default shell of macOS, and all ended without an error.
+
+**Steps, time and size to a first answer.** Six steps: get the installer, run it, set `AB`, register and answer `y`, reconnect or open a new session, and ask. The
+commands of the three runs, with a script that asked over stdio in place of the last two steps, took 6.5 to 6.6 s. **That is not the time of
+an installation:** nothing came from the network, and nobody had to read, type or sign in. The download is one shallow clone of 114,051,917 bytes (about 109 MiB). On
+disk Claude Code keeps about 920 MiB. The time from the network is pending the published build.
 
 ## No automatic notices
 

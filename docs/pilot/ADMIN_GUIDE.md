@@ -36,7 +36,7 @@ Four marks say how far each statement was checked:
 
 | Where | What |
 |---|---|
-| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the [pilot build](README.md#the-checks-of-the-pilot-build): 538 MiB for the marketplace copy, with its Git objects, and 381 MiB for the plugin. The plugin files stay after `claude plugin uninstall` ([how to remove them](EXAMPLES.md#after-you-leave)) |
+| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the [pilot build](README.md#the-checks-of-the-pilot-build): 539 MiB for the marketplace copy, with its Git objects, and 381 MiB for the plugin. The plugin files stay after `claude plugin uninstall` ([how to remove them](EXAMPLES.md#after-you-leave)) |
 | the [data directories](#what-is-stored) | the registry and the reports |
 | `mcp-logs-plugin-agent-braid-agent-braid/` of each project, in `~/Library/Caches/claude-cli-nodejs/` or `~/.cache/claude-cli-nodejs/` | the logs that Claude Code writes about this plugin. Only read, by the packaged skill `telemetry-audit`, whose answer goes to the model ([details](../tooling/DATA_AND_LICENSE_NOTE.md#1-what-runs)) |
 
@@ -225,7 +225,7 @@ More about these settings:
 
 ## Verify a build
 
-**What the user has installed.** Observed answer on the [pilot build](README.md#the-checks-of-the-pilot-build): `"verdict": "ok"` after registration, with 7494
+**What the user has installed.** Observed answer on the [pilot build](README.md#the-checks-of-the-pilot-build): `"verdict": "ok"` after registration, with 7498
 files checked. The path is **pending the published build**:
 
 ```sh
@@ -254,7 +254,7 @@ makes on the machine itself. It does not help if the release page was changed to
 package yourself as below.
 
 **That the package comes from the public source.** Build it yourself and compare. The [pilot build](README.md#the-checks-of-the-pilot-build) was
-made twice on GitHub's Linux runners, and both have the `treeSha256` `267887f2…07be`. The build downloads pinned files with fixed hashes, so it
+made twice on GitHub's Linux runners, and both have the `treeSha256` `1b449653…e085`. The build downloads pinned files with fixed hashes, so it
 needs the network. Use Python 3.12, and no option of the build script beside the two below: the release is the default build. `<commit>` is the
 `sourceCommit` in the `provenance.json` of the installed plugin.
 
