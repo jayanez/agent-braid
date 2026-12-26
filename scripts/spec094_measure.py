@@ -154,7 +154,7 @@ def launcher() -> str:
 # ----------------------------------------------------------------------------
 # The places of the launcher: what it may write in, and what it may remove
 # ----------------------------------------------------------------------------
-PROJECT_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".claude", ".mcp.json", ".git")
+PROJECT_FILES = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude", ".mcp.json", ".git")
 
 
 def user_home() -> Path:
@@ -215,6 +215,8 @@ def alone(work: Path) -> Iterator[None]:
 PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 CREDENTIAL_NAME = "token|secret|passw|credential|api_?key|auth"  # without regard to case, here and in the probe of the preflight
 VERSION = re.compile(r"\d+\.\d+\.\d+\S*")
+# The host drops what other sessions of the machine send to this one. By default a session in ``dontAsk`` is delivered it.
+SESSION_SETTINGS = '{"crossSessionInbound":"refuse"}'
 TOOLS_SEEN = {"Bash", "EndConversation"}  # the second one cannot be removed while another tool remains (host documentation)
 
 
@@ -249,6 +251,8 @@ class HostRoute:
             "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
             "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
             "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "1",
+            "CLAUDE_CODE_DISABLE_ARTIFACT": "1", "CLAUDE_CODE_ENABLE_CFC": "0",  # no server of artifacts and none of the browser
+            "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": "1", "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1",
         }
         if names := sorted({n for n in env if re.search(CREDENTIAL_NAME, n, re.I)} | set(paid_credentials(HOST, "subscription", env))):
             refuse("credential-in-environment", ", ".join(names))
@@ -325,7 +329,8 @@ class HostRoute:
                 "--session-id", session, "--model", REGISTERED["model"], "--max-turns", str(REGISTERED["maxTurns"]),
                 "--setting-sources", "project", "--disable-slash-commands", "--permission-mode", REGISTERED["permissionMode"],
                 "--tools", REGISTERED["tools"], "--allowedTools", *REGISTERED["allowedTools"],
-                "--disallowedTools", *REGISTERED["disallowedTools"], "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
+                "--disallowedTools", *REGISTERED["disallowedTools"], "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+                "--settings", SESSION_SETTINGS]
         for plugin in plugins:
             argv += ["--plugin-dir", str(plugin)]
         return argv

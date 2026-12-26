@@ -292,6 +292,11 @@ class Route(Lab):
             self.assertFalse([name for name in env if re.search(module.CREDENTIAL_NAME, name, re.I)])
             self.assertEqual(env["AGENT_BRAID_HOME"], str(self.work / "box/data"))
         self.assertEqual((owner["HOME"], tools["HOME"]), (str(self.home), str(self.work / "box/home")))
+        # Each of these takes something away from the session: the server and the tool of artifacts, the browser, another model.
+        self.assertEqual({name: owner.get(name) for name in ("CLAUDE_CODE_DISABLE_ARTIFACT", "CLAUDE_CODE_ENABLE_CFC",
+                                                             "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK", "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK")},
+                         {"CLAUDE_CODE_DISABLE_ARTIFACT": "1", "CLAUDE_CODE_ENABLE_CFC": "0",
+                          "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": "1", "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1"})
 
     def test_git_reaches_no_other_machine_by_itself(self) -> None:
         self.route.prepare()
@@ -372,8 +377,18 @@ class Route(Lab):
                      "--tools Bash", "--allowedTools Bash(git *) --disallowedTools Bash(git -C *) Bash(git -* -C *)", "--permission-mode dontAsk", "--max-turns 12",
                      "--disable-slash-commands", "--plugin-dir /p/one --plugin-dir /p/two", "--session-id s-1"):
             self.assertIn(part, text)
-        for part in ("dangerously", "bypassPermissions", "acceptEdits", "--bare", "--add-dir", "--settings "):
+        for part in ("dangerously", "bypassPermissions", "acceptEdits", "--bare", "--add-dir"):
             self.assertNotIn(part, text)
+        # One settings value, inline and with one key, which only takes something away: no message of another session comes in.
+        self.assertEqual([argv[i + 1] for i, part in enumerate(argv) if part.startswith("--settings")], ['{"crossSessionInbound":"refuse"}'])
+
+    def test_the_protocol_names_every_flag_and_every_variable_of_a_session(self) -> None:
+        text = module.PROTOCOL.read_text()
+        argv = self.route.command([Path("/p/one")], "s-1")
+        for part in [*(part for part in argv if part.startswith("--")), module.SESSION_SETTINGS]:
+            self.assertRegex(text, re.escape(part) + r"(?![\w-])")
+        for name in self.route.environment():
+            self.assertIn(f"`{name}", text)
 
     def test_the_session_starts_only_where_nothing_of_a_person_reaches_it(self) -> None:
         self.route.check_directory(self.work / "repo")
@@ -381,6 +396,10 @@ class Route(Lab):
         (self.top / "CLAUDE.md").write_text("x")
         self.refused("working-directory", self.route.check_directory, self.work / "repo")
         (self.top / "CLAUDE.md").unlink()
+        for place in (self.top, self.work):  # the host loads the AGENTS.md of the working directory and of those above it
+            (place / "AGENTS.md").write_text("x")
+            self.assertIn("AGENTS.md", self.refused("working-directory", self.route.check_directory, self.work / "repo").detail)
+            (place / "AGENTS.md").unlink()
         self.refused("working-directory", self.route.check_directory, self.home / "repo")
         self.refused("working-directory", self.route.check_directory, module.ROOT / "repo")
         self.refused("working-directory", self.route.check_directory, self.work / ("x" * 210))
