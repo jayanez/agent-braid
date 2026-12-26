@@ -379,6 +379,18 @@ All of them were taken before any session of T012 and before its protocol was ha
     because its text cannot change after the hash.
   - Undo: before the hash, take the two refusals back to a stop in `HostRoute.host()`, and the sentence out of the
     prompt. After the hash nothing changes in this cycle.
+- **B9, the preflight of T012 is authorized (2026-12-26).** Decided by the tech lead agent (Claude Opus 5.6) under the
+  owner's delegation (decision 8), before the preflight runs, as section 5 of the [protocol](../measurement-protocol.md)
+  asks. Its probe plugin stores the id of its session and names of variables only, never a value, and stays outside the
+  repository. What it runs on: the variant `full` of the ubuntu-24.04 artifacts of run 51867311111, commit `568fb2b3`,
+  tree `76f9b314...6612`; main plugin `0afcd8a1...7dc0`, companion `8a46fe0e...6d2f`; the receipt of `latency` of
+  2026-12-26; a copy of Claude Code 2.1.358 whose SHA-256 equals the one in the publisher's manifest.
+  - *The installed host changed before this, and the owner chose it.* The installed Claude Code was 2.1.311, below the
+    minimum of the companion, and the protocol wants one version for both programs. The owner was asked, and answered
+    that the tech lead agent should replace the Homebrew package `claude-code` with `claude-code@latest`. It was done
+    without `--zap`, and the user settings file is byte for byte the same.
+  - Undo: before the session, do not run it, and alpha.10 ships the companion with H3 to H6 only. Afterwards the
+    session cannot be undone, and there is no second preflight in this cycle.
 
 ## What the review did not check
 
