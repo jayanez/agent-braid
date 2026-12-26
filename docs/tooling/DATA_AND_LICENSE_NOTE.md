@@ -20,9 +20,9 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 | Release | tag `<tag>`, built from commit `<commit>`: **pending the published build** |
 | Platforms | macOS arm64 and Linux x86_64 with glibc 2.28 or later. Elsewhere the installer and `plugin register` stop before any change |
 | Processes | one local MCP server per host session, over standard input and output. It starts `git` |
-| Hooks | none in this plugin |
+| Hooks | none. The release has no companion plugin with hooks either |
 | Privileges | those of the user, with no background service |
-| Size | observed: 411 MiB for the plugin, with a Python runtime for each platform; 454 MiB for the release tree. The published build leaves out parts of the runtimes ([section 7](#7-third-party-components)), so it will be smaller |
+| Size | observed on the [pilot build](../pilot/README.md#the-checks-of-the-pilot-build): 381 MiB for the plugin, with a Python runtime for each platform, and 538 MiB for the copy of the marketplace that Claude Code keeps, with its Git objects |
 
 - **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. Git can
   update the date of an object file in `.git`.
@@ -41,6 +41,10 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 - **Other reads, only on request.** `plugin legacy` reads the receipts of an old Python installation in the host's directory. The
   activity viewer gets events of Claude Code sessions if the user adds its hooks to the host's settings; they stay in memory.
 - **`execute` and `recover`** are off after registration, and need a grant file that the operator writes.
+- **No automatic notices.** The package has the code of the commands `hook-check` and `notices`, made for an experimental companion
+  plugin that is not in this release ([why](RELEASE_NOTES_ALPHA10.md#no-automatic-notices)). Nothing here calls `hook-check`. `notices`
+  writes a small settings file in `DATA/notify/`, only if somebody runs it with an option that changes a setting. Its `--status` answers
+  `"mode": "warn"` by default; in this release that sends nothing.
 
 ## 2. What is stored, and where
 
@@ -105,11 +109,11 @@ rely on `independent-candidate`. To delete its data, use the command of alpha.10
 ## 5. How to delete everything
 
 Removing the plugin does **not** delete the data. Close every session and run this **before** you remove it, with the
-`launch` file of the installed plugin:
+`launch` file of the installed plugin. The first line shows only the list. The second shows it, asks one question and then deletes:
 
 ```sh
-"/installed/plugin/launch" plugin delete-data --dry-run   # only the list
-"/installed/plugin/launch" plugin delete-data             # the list, one question, then the deletion
+"/installed/plugin/launch" plugin delete-data --dry-run
+"/installed/plugin/launch" plugin delete-data
 ```
 
 Observed: the dry run and a "no" delete nothing. A "yes" deleted the registry, the reports, the telemetry and the viewer's
@@ -123,8 +127,9 @@ token. It cannot be undone. A file that Agent Braid did not write blocks the who
 | Laboratory stores: System One, spans, Lightning | add `--include system-one`, `--include otel-spans` or `--include lightning` |
 | Execution grants, forecasting state, `~/.agent-braid`, another Agent Braid home | listed when found; delete them by hand. For another home, run the command again with `--home` |
 | Exported files, backups, receipts of an old Python installation | not listed; delete them by hand |
+| Settings that the command `notices` wrote in `DATA/notify/`, if somebody ran it | listed as kept; run `plugin notices --reset` first to remove them |
 | What a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*` and `agent-braid-analysis-*`. Laboratory and execution commands, if you used them, can leave others there | not listed; delete them by hand |
-| The plugin, and the host's caches, logs and transcripts | the answer prints the commands that remove the plugin; the rest is the host's |
+| The plugin, and the host's caches, logs and transcripts | the answer prints the commands that remove the plugin. Claude Code can leave its files in the plugin cache ([how to remove them](../pilot/EXAMPLES.md#after-you-leave)); the rest is the host's |
 
 ## 6. Licence in plain words
 
@@ -203,38 +208,7 @@ derived from Harness2 (Apache-2.0), Agent Lightning (MIT), Spec Kit (MIT) and a 
 - **Fixed version.** Install with `--ref <tag>`. Without it you get the `plugin-dist` branch, which still has alpha.9. Take
   `install.sh` at `<commit>`, because the tag has no installer.
 
-## 9. Optional: the companion with notices, and the inbox
-
-**Conditional, only if the pilot build has it** ([what to keep or delete](../pilot/README.md#the-companion-in-the-build)).
-`agent-braid-notify` is a second, **experimental** plugin for Claude Code 2.1.358 or later. Only the installer option
-`--with-notices` adds it. Observed: its hooks were run by hand with made-up input. **Not observed in any session.**
-
-Claude Code gives a hook its whole input. The companion uses only this, in registered repositories only:
-
-| Hook | What it reads | What it records or sends |
-|---|---|---|
-| Notice: `PreToolUse` for `git` | the command; for `git merge <branch>` or `git rebase <branch>`, the two commits | on a conflict, a fixed sentence with 12 characters of a commit ID goes to the model, and so **to its provider**; one line in the record |
-| Notice: `Stop` | the commits of branches in other worktrees | one line in the record; the model gets nothing |
-| Inbox: `Stop`, `PreToolUse` for questions, `PermissionRequest`, `Notification` | session, agent and question IDs, tool name, type of notification, branch name | these go to the activity viewer on the same machine, if the user runs one; the model gets nothing |
-
-- **The inbox** is a panel of the viewer with the sessions that wait for a person. It is in memory only and cannot answer or
-  approve. Observed: the text of a question reached neither the viewer nor any file.
-- **On disk:** `notify/`, next to the registry, has the settings and `notices.log`: time, hook, mode, a fixed code and a line identifier
-  (the time, with a random value or the process ID of the hook). It has no path, branch, command or session, and keeps 14 days at
-  most while it is used.
-- **Temporary directories.** A stopped check of the companion can leave `agent-braid-hook-check-*` in the system temporary directory,
-  maybe with repository content. `delete-data` lists them. It deletes those that are older than 10 minutes and outside a registered
-  repository. It keeps all of them when the registry cannot be read.
-- **Limits.** The hooks block nothing. Silence is not evidence of no conflict.
-- **Private directory.** If another user owns the data directory or `notify/`, or the group or others have any right there, the
-  companion does nothing and records nothing.
-- **Off:** `plugin notices --mode off` stops the notices, the record and the inbox events; the host still starts the hook, which
-  ends at once. `--mode audit` stops only what the model gets, and `--inbox off` only the inbox. An agent with shell
-  access can change this. Disabling the main plugin stops nothing.
-- **Remove:** `claude plugin uninstall agent-braid-notify@agent-braid --scope user`. `delete-data` deletes the record and keeps
-  the settings; run `plugin notices --reset` before it to delete them too.
-
-## 10. More detail
+## 9. More detail
 
 [Privacy](PLUGIN_PRIVACY.md), [installation](NATIVE_PLUGINS.md), [release notes](RELEASE_NOTES_ALPHA10.md),
 [administrator guide](../pilot/ADMIN_GUIDE.md), [security policy](../../SECURITY.md).

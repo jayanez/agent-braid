@@ -24,8 +24,8 @@ I am looking for three to five people to try it for two weeks, from [start date]
   any tool.
 - I will not ask for code, prompts, transcripts or names of files. You can send me usage counts if you want; they are off by default.
 - You need macOS on Apple silicon or Linux x86_64.
-- [Conditional, only if the pilot build has the companion: There is also a separate, experimental plugin with notices. It is not installed unless you ask for it.
-  It informs and does not prevent.]
+- It answers when you ask. It does not warn you by itself.
+- [Check before you send it: This version has not yet been tried in a session of Claude Code.]
 - [Approval: who approved the use of this tool, and where to read it.]
 
 **It is voluntary.** You can say no, or stop on any day, and you do not have to say why. It has no effect on your work or on

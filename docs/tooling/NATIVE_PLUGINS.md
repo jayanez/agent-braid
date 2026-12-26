@@ -182,7 +182,8 @@ output and rerun the same selection; native managers own idempotency.
 
 `agent-braid-notify` is a second plugin, for Claude Code only. Its hooks are to tell the model about a textual conflict,
 together with the result of `git merge <branch>` or `git rebase <branch>`. **No published release has it**, and its checks
-were tested on synthetic repositories only, never in a session. The `agent-braid` plugin has no hook, never installs the
+were tested on synthetic repositories only, never in a session. `0.1.0-alpha.10` will not have it either
+([why](RELEASE_NOTES_ALPHA10.md#no-automatic-notices)). The `agent-braid` plugin has no hook, never installs the
 companion and works without it. What it does, when it is silent, what it stores and what was observed are in its
 [README](../../integrations/agent-braid-notify/README.md).
 
@@ -972,11 +973,12 @@ exact host version. OpenCode's own cache behavior is described in the OpenCode s
 
 Unreleased: this command is in the source and not in `0.1.0-alpha.9`. For that version, use the manual steps that the
 [data note](DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9) links. Close every session that uses Agent Braid, and run
-it **before** you uninstall the plugin, because the command is part of the plugin:
+it **before** you uninstall the plugin, because the command is part of the plugin. The first line shows only the list. The second shows it, asks one
+question and then deletes:
 
 ```sh
-"/installed/plugin/launch" plugin delete-data --dry-run   # only the list
-"/installed/plugin/launch" plugin delete-data             # the list, one question, then the deletion
+"/installed/plugin/launch" plugin delete-data --dry-run
+"/installed/plugin/launch" plugin delete-data
 ```
 
 `--yes` deletes without the question. The deletion cannot be undone. The list always has everything: what goes, what stays
@@ -1094,7 +1096,10 @@ a Linux runner, the four checks are `not-run`.
 The manual [qualification workflow](../../.github/workflows/plugin-qualification.yml) runs the
 checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run, the variant
 and the digest of the candidate: other bytes fail. Without them each platform builds the commit for
-itself, and the record says that this build is not the candidate. For a local run with a host,
+itself, and the record says that this build is not the candidate. With the input `host` set to
+`claude-code`, the Linux job also installs, updates, goes back and uninstalls with the command line of
+Claude Code, in the version that the workflow pins by its checksum. That uses no login, no secret and no session, and the
+name of its record ends with `-claude-code`. For a local run with a host,
 take the same artifact, and give its digest and the number of its run:
 
 ```sh

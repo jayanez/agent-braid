@@ -868,14 +868,49 @@ class SessionTests(Case):
 class WorkflowTests(unittest.TestCase):
     TEXT = (ROOT / ".github/workflows/plugin-qualification.yml").read_text(encoding="utf-8")
 
-    def test_it_starts_by_hand_only_on_the_two_platforms_without_a_host(self):
+    def step(self, name: str, text: str | None = None) -> str:
+        return (text or self.TEXT).split(f"\n      - name: {name}\n", 1)[1].split("\n\n", 1)[0]
+
+    def test_it_starts_by_hand_only_on_the_two_platforms_and_without_a_session(self):
         triggers = self.TEXT.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
         self.assertEqual([line for line in triggers.splitlines() if line.startswith("  ") and line[2] != " "], ["  workflow_dispatch:"])
         for name in module.PLATFORMS:
             self.assertIn(f"platform: {name}\n", self.TEXT)
-        self.assertIn("--host none", self.TEXT)
-        self.assertNotIn("--run-host-sessions", self.TEXT)
-        self.assertNotIn("secrets.", self.TEXT)
+        for word in ("--run-host-sessions", "secrets.", "ANTHROPIC", "OAUTH"):
+            self.assertNotIn(word, self.TEXT)
+        self.assertNotIn("GH_TOKEN", self.step("Qualify the build"))
+
+    def test_only_the_linux_job_gets_the_host_and_only_when_asked(self):
+        choice = self.TEXT.split("\n      host:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertIn("        default: none\n", choice)
+        self.assertIn(f"        options: [{', '.join((module.NO_HOST, *module.WRITTEN_HOSTS))}]\n", choice)
+        self.assertIn("      PLUGIN_HOST: ${{ matrix.platform == 'linux-x86_64' && inputs.host || 'none' }}\n", self.TEXT)
+        self.assertEqual(self.TEXT.count("inputs.host"), 1)  # everything else asks what this job has
+        qualify = self.step("Qualify the build")
+        self.assertIn('--host "$PLUGIN_HOST"', qualify)
+        self.assertIn('          hosted=false\n          if [ "$PLUGIN_HOST" != none ]; then\n'
+                      '            options+=(--host-executable "$RUNNER_TEMP/claude")\n            hosted=true\n          fi\n', qualify)
+        self.assertEqual(qualify.count("hosted="), 2)
+        # What the script did, not what the caller asked for. Whole lines, so that nothing after them forgives a failure.
+        for line in ('test "$status" = 3',
+                     """jq -e --arg host "$PLUGIN_HOST" '.parameters.host == $host and .parameters.hostSessions == false' "$record\"""",
+                     """jq -e --arg sha "$CLAUDE_SHA256" --argjson hosted "$hosted" """
+                     """'($hosted | not) or .environment.host.sha256 == $sha' "$record\""""):
+            self.assertIn(f"\n          {line}\n", qualify)
+
+    def test_the_host_is_the_pinned_one_of_the_managed_settings_workflow(self):
+        other = (ROOT / ".github/workflows/pilot-managed-settings.yml").read_text(encoding="utf-8")
+        name = "Get Claude Code in its exact version"
+        self.assertEqual(self.step(name).replace("        if: ${{ env.PLUGIN_HOST == 'claude-code' }}\n", ""), self.step(name, other))
+        self.assertIn("if: ${{ env.PLUGIN_HOST == 'claude-code' }}\n", self.step(name))
+        self.assertIn("sha256sum --check", self.step(name))
+        for key in ("CLAUDE_VERSION", "CLAUDE_SHA256"):
+            line, = re.findall(rf"^  {key}: .+$", other, re.M)
+            self.assertIn(line + "\n", self.TEXT)
+
+    def test_the_records_of_the_two_modes_have_different_names(self):
+        self.assertIn("name: agent-braid-qualification-${{ matrix.platform }}-${{ inputs.variant }}"
+                      "${{ env.PLUGIN_HOST != 'none' && format('-{0}', env.PLUGIN_HOST) || '' }}\n", self.step("Upload the record"))
 
     def test_the_candidate_is_the_one_artifact_that_the_build_workflow_uploads(self):
         build = (ROOT / ".github/workflows" / module.CANDIDATE_WORKFLOW).read_text(encoding="utf-8")
@@ -907,22 +942,29 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("python-version: ${{ runner.os == 'Linux' && needs.candidate.outputs.python || '3.12' }}\n", qualified)
         steps = [step.split("\n", 1)[0] for step in qualified.split("\n      - name: ")[1:]]
         self.assertEqual(steps[-3:], ["Take the candidate from its run", "Qualify the build", "Upload the record"])
+        self.assertIn("Get Claude Code in its exact version", steps[:-3])
         self.assertEqual(qualified.count("gh run download"), 1)
 
     @unittest.skipIf(shutil.which("jq") is None, "jq is not installed")
     def test_the_last_step_accepts_only_checks_that_it_cannot_carry_out_as_not_run(self):
         line, = (line for line in self.TEXT.splitlines() if line.strip().startswith("jq -e --argjson second "))
+        self.assertIn('--argjson hosted "$hosted"', line)
         program = line.split("'")[1]
-        for change, second, accepted in (({}, True, True), ({"build-digest": "not-run"}, True, False),
-                                         ({"host-connection": "fail"}, True, False), ({"build-identical": "not-run"}, True, False),
-                                         ({"build-identical": "not-run"}, False, True), ({"build-identical": "fail"}, False, False),
-                                         ({"build-digest": "not-run"}, False, False)):
+        everything = {name: "pass" for name, (needs, _says) in module.CHECKS.items() if needs != "session"}
+        package = {name: "pass" for name, (needs, _says) in module.CHECKS.items() if needs == "build"}
+        for hosted, second, change, accepted in (
+                (False, True, {}, True), (False, True, {"build-digest": "not-run"}, False), (False, True, {"host-connection": "fail"}, False),
+                (False, True, {"build-identical": "not-run"}, False), (False, False, {"build-identical": "not-run"}, True),
+                (False, False, {"build-identical": "fail"}, False), (False, False, {"build-digest": "not-run"}, False),
+                (True, True, {}, True), (True, False, {"build-identical": "not-run"}, True), (True, True, {"build-identical": "not-run"}, False),
+                (True, True, {"session-long-call": "fail"}, False),
+                *((True, True, {name: "not-run"}, False) for name, (needs, _says) in module.CHECKS.items() if needs == "host")):
             record = module.Record()
-            for name, (needs, _says) in module.CHECKS.items():
-                record.put(name, change.get(name, "pass" if needs == "build" else "not-run"), "reason")
-            done = subprocess.run(["jq", "-e", "--argjson", "second", json.dumps(second), program],
+            for name in module.CHECKS:
+                record.put(name, change.get(name) or (everything if hosted else package).get(name, "not-run"), "reason")
+            done = subprocess.run(["jq", "-e", "--argjson", "second", json.dumps(second), "--argjson", "hosted", json.dumps(hosted), program],
                                   input=json.dumps(record.finish()), capture_output=True, text=True)
-            self.assertEqual(done.returncode == 0, accepted, (change, second, done.stderr))
+            self.assertEqual(done.returncode == 0, accepted, (hosted, second, change, done.stderr))
 
 
 if __name__ == "__main__":
