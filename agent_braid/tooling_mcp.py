@@ -733,11 +733,13 @@ class ToolingService:
         if isinstance(exc, GitInfrastructureFailure):
             # `category` is a fixed token of the exception class, never text from Git.
             return f"Git observation failed ({exc.category}); no relationship was determined"
-        if isinstance(exc, git_adapter.InvalidGitAnalysis) and _status_for_error(exc) == "unknown":
-            # The text of the exception can hold Git output or a path, so it is not passed on.
-            return "Git observation failed; no relationship was determined"
-        if isinstance(exc, git_adapter.InvalidGitAnalysis) and exc.fixed:
-            return str(exc)[:1024]  # a constant of the adapter: the reason, with no path and no Git output
+        if isinstance(exc, git_adapter.InvalidGitAnalysis):
+            unknown = _status_for_error(exc) == "unknown"
+            if exc.fixed:  # a constant of the adapter: the reason, with no path and no Git output
+                return str(exc)[:1024] + ("; no relationship was determined" if unknown else "")
+            if unknown:
+                # The text of the exception can hold Git output or a path, so it is not passed on.
+                return "Git observation failed; no relationship was determined"
         if isinstance(exc, OSError):
             return "The operation could not complete because an observation was unavailable"
         if isinstance(exc, UnicodeError):

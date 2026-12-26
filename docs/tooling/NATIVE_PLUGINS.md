@@ -919,7 +919,8 @@ session.
   hide a change. Not observed: a change of the executable bit alone where `core.fileMode` is false, and a hidden
   file where nothing else writes. The hidden paths are listed once for each worktree, between its two observations,
   so ignored files that appear or go while agents work do not fail a call, and a mark or an ignore rule that is
-  taken away in that moment shows as a change of the source (`Git source changed during observation`). Cost: five
+  taken away in that moment shows as a change of the source (`Git source changed during observation; ask again when
+  nothing writes to it`). One that is not there at that moment is not observed. Cost: five
   more Git commands for each worktree source, and time in Python that grows with the ignored names outside any
   ignored directory (about 0.3 s for 20,000 of them) and with nothing else: the names are indexed once, whatever the
   other sources change below an ignored directory. The index listing is read as a stream and only marked entries
@@ -941,14 +942,17 @@ session.
   <other>` tells it. Its reasons do not include `Complete path-aware footprints are disjoint.`. Any other pair
   with a commit in common that the base does not hold (two branches on one unmerged commit, a commit made on the
   `HEAD` of a worktree) is `unknown` with its reason. One more Git command for each request, `git rev-list`, lists
-  those commits.
+  those commits, and two more ask whether the repository rewrites its history. With a grafts file or a replace ref,
+  every pair of sources with commits past the base is `unknown`, first or later reason `The Git history needed to
+  compare a source with the base is incomplete.`; in a shallow clone, a pair of which one source reaches a commit
+  whose parents are missing.
 - **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
   repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
   one of those that Git does not read.
 - **A worktree with no change yet is `unknown`**, with the reason `A working-tree source shows no change yet`, as a
   commit source that is `baseRevision` itself is. An empty footprint says nothing of the work that will be written.
 - **A refusal of the Git adapter shows its reason** when the text is made of constants of the adapter, for example
-  `changed file exceeds 8 MB`. What Git printed is never passed on: such a failure is answered `Git observation
+  `changed file exceeds 8 MB`, and says what to do where it knows it. What Git printed is never passed on: such a failure is answered `Git observation
   failed; no relationship was determined`.
 - **Kind and argument refusals say what is accepted**: the three kinds, or the argument names of the tool. Names
   the caller sent are not echoed.

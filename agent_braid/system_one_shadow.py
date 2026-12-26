@@ -123,7 +123,7 @@ REASON_TABLE = {
     '--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again.': 'external-effect',
     'One working-tree source holds a change of a path in its index that its files do not show, and the other '
     'source changes that path or hides it in its own index; make the files and the index agree on it (commit '
-    'it, or take it back with git restore --staged), then ask again.': 'external-effect',
+    'the files as they are, or take a staged change back with git restore --staged), then ask again.': 'external-effect',
     'One working-tree source holds an ignored file, which Git does not read, on a path that the other source '
     'changes or holds in its index only; remove it, move it or stop ignoring it, then ask again.': 'external-effect',
     'One working-tree source holds another repository or working tree, which Git does not read, on a path '

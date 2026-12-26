@@ -143,6 +143,12 @@ Sources that share history
     ``preserve-dependency-order`` would name a dependency that nobody
     declared. The rule holds with and without the two options below.
 
+    The rule needs the real parents. With a grafts file or a replace ref a
+    commit can show others, so every pair of sources with commits of their
+    own is ``unknown`` with ``HISTORY_INCOMPLETE``. In a shallow clone a
+    commit can show none: a pair is ``unknown`` with that reason when one of
+    its sources reaches such a commit past the base.
+
 ``allow_moved_base`` (analysis only)
     By default ``baseRevision`` must be an ancestor of every source, because
     replay and the runtime rebuild the exact patch from it; a source that
@@ -235,7 +241,7 @@ Number of commands
     about 200,000 ignored files that lie outside any ignored directory. One
     more command for the request lists the commits of the sources that the
     base does not hold (``_related``), 82 bytes for each commit of a line of
-    history. A batch holds at most ``BATCH_BYTES`` of contents, so that is
+    history, read as a stream too: no number of commits is refused. A batch holds at most ``BATCH_BYTES`` of contents, so that is
     what is in memory at a time. A
     file that does not fit in a batch is read by a command of its own
     (``git cat-file blob``), under the same limit as any other output (8 MB).
@@ -296,7 +302,8 @@ UNOBSERVED_LIMIT = (
     "In a working-tree source Git does not compare ignored files, nested repositories, index entries marked "
     "assume-unchanged or skip-worktree, or a change that only the index holds: a pair is unknown when the other "
     "source changes such a path or holds it in its index only, and such a file anywhere else is not observed. "
-    "Ignored files of two working trees are not compared with each other. A working tree in the middle of a merge, "
+    "Ignored files of two working trees are not compared with each other. All of these are listed once, at the "
+    "time of the call: one that is not there at that moment is not observed. A working tree in the middle of a merge, "
     "a rebase, a patch series, a cherry-pick, a revert or a bisect is unknown against every other source. In a "
     "sparse checkout (the setting and a pattern file of the working tree) a skip-worktree entry with no file counts "
     "as not checked out. Where the repository sets core.fileMode to false, a change of the executable bit alone is "
@@ -305,6 +312,8 @@ UNOBSERVED_LIMIT = (
 # What the repository tells Git not to compare of a file's stat data is compared all the same: a
 # difference only makes Git read the file, so a setting can no longer hide an edit that kept size and time.
 _STRICT_STAT = ("-c", "core.trustctime=true", "-c", "core.checkStat=default")
+# The time limit of one Git command, with a budget or without one.
+COMMAND_SECONDS = 30.0
 _EMPTY_SNAPSHOT = hashlib.sha256(b"").hexdigest()
 
 
@@ -341,7 +350,7 @@ def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
     try:
         return subprocess.run(
             ["git", "-C", str(cwd), *args], capture_output=True, check=False,
-            env=env, timeout=30, input=input_bytes,
+            env=env, timeout=COMMAND_SECONDS, input=input_bytes,
         )
     except subprocess.TimeoutExpired as exc:
         raise InvalidGitAnalysis(f"Git observation failed: {args[0]} timed out") from exc
@@ -384,7 +393,7 @@ def _git_stream(cwd: Path, *args: str, env: dict[str, str] | None, budget: GitCo
     this: its bytes are bound by earlier evidence.
     """
     command = ["git", "-C", str(cwd), *analysis_command(args)]
-    timeout = 30.0
+    timeout = COMMAND_SECONDS
     if budget is not None:
         timeout = budget.begin_command(timeout)
         env = env or os.environ.copy()
@@ -427,8 +436,8 @@ def _git_stream(cwd: Path, *args: str, env: dict[str, str] | None, budget: GitCo
     if stopped and budget is not None:
         raise (GitExecutionCancelled("Git execution was cancelled") if stopped[0] == "cancelled"
                else GitExecutionTimeout("Git command exceeded its time limit"))
-    _require(not stopped, "Git observation failed: the index listing timed out")
-    _require(process.returncode == 0, "Git observation failed: the index could not be listed")
+    _require(not stopped, "Git observation failed: a listing timed out")
+    _require(process.returncode == 0, "Git observation failed: a listing could not be made")
 
 
 def _nul_in_blobs(root: Path, objects: list[str], env: dict[str, str] | None = None,
@@ -1064,7 +1073,7 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
     changes, resolved, snapshot = before
     hidden = _hidden(place, {path for _, path in changes}, env, budget) if place else {}
     after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes)
-    _require(history == again and before == after, "Git source changed during observation")
+    _require(history == again and before == after, "Git source changed during observation; ask again when nothing writes to it")
     undetermined = False
     if history is not None:
         merge_base = history.get("mergeBase")
@@ -1202,43 +1211,77 @@ def _hidden_pairs(report: dict, sources: dict[str, dict]) -> dict[tuple[str, str
     return found
 
 
+class _Reach:
+    """Which sources reach each commit, from ``git rev-list --topo-order --parents``; the sink of that listing.
+
+    The order puts a commit after everything made on it, so the set of sources that reach a
+    commit is complete when its line is read, and only the parents still to come are kept.
+    A source is one bit. ``sets`` holds each different set of sources that some commit has,
+    ``tips`` the set of the tip of each source, and ``open`` the sources that reach a commit
+    which shows no parent.
+    """
+
+    def __init__(self, bits: dict[str, int]) -> None:
+        self.bits, self.waiting, self.rest = bits, dict(bits), b""
+        self.sets: set[int] = set()
+        self.tips: dict[str, int] = {}
+        self.open = 0
+
+    def __call__(self, chunk: bytes) -> None:
+        lines = (self.rest + chunk).split(b"\n")
+        self.rest = lines.pop()
+        for line in lines:
+            commit, *parents = line.decode("ascii").split(" ")
+            _require(commit in self.waiting, "malformed Git commit listing")
+            sources = self.waiting.pop(commit)
+            self.sets.add(sources)
+            if commit in self.bits:
+                self.tips[commit] = sources
+            if not parents:
+                self.open |= sources
+            for parent in parents:
+                self.waiting[parent] = self.waiting.get(parent, 0) | sources
+
+
 def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict[str, str] | None,
              budget: GitCommandBudget | None) -> dict[tuple[str, str], str]:
-    """The pairs of sources that share commits which the base does not hold: ``ordered`` or ``unknown``.
+    """The reason of each pair of sources that commits past the base relate, or that they may relate.
 
     ``tips`` maps an operation to the commit of its source (the ``HEAD`` of a working tree) and to
     whether the source is that commit. The commits of a source's own are the ones its tip
-    reaches and the base does not: one ``git rev-list --parents`` lists them for all the
-    sources. A pair is ``ordered`` when the tip of a commit source is among the other's own
+    reaches and the base does not: one listing gives them for all the sources (``_Reach``). A
+    pair has ``SOURCE_ANCESTRY`` when the tip of a commit source is among the other's own
     commits, or is the other's tip: the other source holds the whole of it. Any other pair
-    with a commit in common is ``unknown``. A source whose tip the base reaches has no commit
-    of its own and is related to nothing.
+    with a commit in common has ``SHARED_HISTORY``. A source whose tip the base reaches has no
+    commit of its own and is related to nothing.
+
+    A history that does not show its real parents settles neither: with a grafts file or a
+    replace ref every pair of sources with commits of their own has ``HISTORY_INCOMPLETE``, and
+    so has, in a shallow clone, a pair of which one source reaches a commit that shows no parent.
     """
     own = sorted({commit for commit, _ in tips.values()} - {base})
     if sum(commit != base for commit, _ in tips.values()) < 2:
         return {}
-    listing = _decode(_git(root, "rev-list", "--parents", *own, "--not", base, env=env, budget=budget),
-                      "commit listing")
-    parents = {fields[0]: fields[1:] for fields in map(str.split, listing.splitlines()) if fields}
-    reached: dict[str, set[str]] = {}
-    for commit in own:
-        seen, pending = set(), [commit]
-        while pending:
-            current = pending.pop()
-            if current in parents and current not in seen:
-                seen.add(current)
-                pending.extend(parents[current])
-        reached[commit] = seen
+    rewritten = _history_rewritten(root, env, budget)
+    reach = _Reach({commit: 1 << position for position, commit in enumerate(own)})
+    _git_stream(root, "rev-list", "--topo-order", "--parents", *own, "--not", base, env=env, budget=budget, sink=reach)
+    cut = reach.open if reach.open and _history_cut(root, env, budget) else 0
     found = {}
     names = sorted(tips)
     for position, left in enumerate(names):
         for right in names[position + 1:]:
             (mine, left_whole), (theirs, right_whole) = tips[left], tips[right]
-            left_own, right_own = reached.get(mine, set()), reached.get(theirs, set())
-            if left_whole and mine in right_own or right_whole and theirs in left_own:
-                found[left, right] = "ordered"
-            elif not left_own.isdisjoint(right_own):
-                found[left, right] = "unknown"
+            if mine not in reach.tips or theirs not in reach.tips:
+                continue
+            one, other = reach.bits[mine], reach.bits[theirs]
+            if rewritten:
+                found[left, right] = reasons.HISTORY_INCOMPLETE
+            elif left_whole and reach.tips[mine] & other or right_whole and reach.tips[theirs] & one:
+                found[left, right] = reasons.SOURCE_ANCESTRY
+            elif any(sources & one and sources & other for sources in reach.sets):
+                found[left, right] = reasons.SHARED_HISTORY
+            elif cut & (one | other):
+                found[left, right] = reasons.HISTORY_INCOMPLETE
     return found
 
 
@@ -1281,13 +1324,13 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
                 "unavailable": reasons.TEXTUAL_UNAVAILABLE}
     for interaction in report["interactions"]:
         pair = interaction["left"], interaction["right"]
-        shared = {"ordered": [reasons.SOURCE_ANCESTRY], "unknown": [reasons.SHARED_HISTORY]}.get(related.get(pair), [])
+        shared = [related[pair]] if pair in related else []
         added = shared + hidden.get(pair, []) + [
             reason for name in pair for reason in histories.get(name, {}).get("reasons", [])]
         merge = interaction.get("textualMerge")
         current = interaction["classification"]
         changed = None
-        if related.get(pair) == "ordered" and current != "ordered":
+        if related.get(pair) == reasons.SOURCE_ANCESTRY and current != "ordered":
             changed = ("ordered", "serialize-or-isolate")
         elif merge is not None and merge["status"] == "conflict" and current in {
                 "independent-candidate", "unknown"}:

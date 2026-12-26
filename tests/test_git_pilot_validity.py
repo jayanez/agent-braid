@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -17,7 +18,7 @@ from agent_braid import analysis_reasons as reasons
 from agent_braid import git_adapter
 from agent_braid.git_adapter import analyze_git_with_provenance
 from agent_braid.git_analysis_env import UnsafeGitCommand
-from agent_braid.git_process import GitCommandBudget, GitExecutionCancelled, GitProcessStartFailure
+from agent_braid.git_process import GitCommandBudget, GitExecutionCancelled, GitExecutionTimeout, GitProcessStartFailure
 from agent_braid.tooling_mcp import ToolingConfig, ToolingService
 from scripts import run_false_safe_corpus as corpus_runner
 from tests.test_git_worktree_hidden import INDEPENDENT, HiddenTestCase
@@ -242,6 +243,52 @@ class SharedHistoryTests(ValidityTestCase):
         tree = self.tree()
         (tree / "c.txt").write_text("the work\n")
         self.assertEqual(self.pair(tree, apart)[0]["classification"], INDEPENDENT)
+
+    def test_a_history_that_hides_its_parents_is_never_independent(self):
+        """``B`` made on ``A`` undoes it. A graft cuts the two apart; so does a shallow file, one merge further."""
+        first = self.commit(self.base, "one", {"a.txt": "a edited\n"})
+        undone = self.commit(first, "undone", {"a.txt": "a\n", "d.txt": "d\n"})
+        apart = self.commit(self.base, "beside", {"beside.txt": "beside\n"})
+        plain = {"allow_moved_base": False, "textual_merge": False}
+        information = self.repo / ".git" / "info"
+        information.mkdir(exist_ok=True)
+        (information / "grafts").write_text(f"{undone} {self.base}\n")
+        for options in (plain, {}):
+            for pair in ((first, undone), (undone, first), (undone, apart)):
+                with self.subTest(cut="graft", options=options):
+                    interaction, _ = self.pair(*pair, **options)
+                    self.assertEqual(interaction["classification"], "unknown")
+                    self.assertIn(reasons.HISTORY_INCOMPLETE, interaction["reasons"])
+        (information / "grafts").unlink()
+        tree = self.git("rev-parse", undone + "^{tree}")
+        merge = self.git("commit-tree", tree, "-p", self.base, "-p", undone, "-m", "merge")
+        self.git("branch", "merged", merge)
+        self.assert_ordered(self.pair(first, merge)[0])
+        (self.repo / ".git" / "shallow").write_text(undone + "\n")
+        for options in (plain, {}):
+            for pair in ((first, merge), (merge, first)):
+                with self.subTest(cut="shallow", options=options):
+                    interaction, _ = self.pair(*pair, **options)
+                    self.assertEqual((interaction["classification"], interaction["reasons"][0]),
+                                     ("unknown", reasons.HISTORY_INCOMPLETE))
+            self.assertEqual(self.pair(first, apart, **options)[0]["classification"], INDEPENDENT)
+        self.assert_ordered(self.pair(undone, merge)[0])  # what the clone does show still counts
+
+    def test_a_long_history_past_the_base_is_read_piece_by_piece_and_never_refused(self):
+        reach = git_adapter._Reach({"b": 1, "c": 2, "d": 4})
+        for piece in (b"d a", b"\nb a\nc", b" a x\na ba", b"se\nx", b"\n"):
+            reach(piece)
+        self.assertEqual((reach.tips, reach.sets, reach.open), ({"d": 4, "b": 1, "c": 2}, {1, 2, 4, 7}, 2))
+        self.assertEqual(reach.waiting, {"base": 7})  # only what is still to come is kept
+        with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "malformed Git commit listing"):
+            reach(b"stranger base\n")
+        commits = [self.second]
+        for number in range(12):
+            commits.append(self.commit(commits[-1], f"long{number}", {"long.txt": f"{number}\n"}))
+        budget = GitCommandBudget(temp_root=self.root, max_command_output_bytes=500)
+        request = self.request(self.second, commits[-1])
+        report, _ = analyze_git_with_provenance(request, budget=budget)  # 14 commits of 82 bytes
+        self.assert_ordered(report["interactions"][0])
 
     def test_sources_behind_a_moved_base_are_related_by_their_own_commits_only(self):
         moved = self.commit(self.base, "moved", {"moved.txt": "the base went on\n"}, branch=False)
@@ -510,7 +557,7 @@ class WorkingTreeInUseTests(ValidityTestCase):
             with self.subTest(budget=budget is not None):
                 with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "refused by the sink"):
                     git_adapter._git_stream(self.repo, *listing, env=self.env, budget=budget, sink=refusing)
-                with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "could not be listed"):
+                with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "could not be made"):
                     git_adapter._git_stream(self.repo, "ls-files", "--no-such-option", env=self.env, budget=budget,
                                             sink=lambda _chunk: None)
                 seen = []
@@ -518,6 +565,21 @@ class WorkingTreeInUseTests(ValidityTestCase):
                 self.assertIn(b"H a.txt\0", b"".join(seen))
         with self.assertRaises(UnsafeGitCommand):
             git_adapter._git_stream(self.repo, "status", env=self.env, budget=None, sink=seen.append)
+
+    def test_a_listing_that_does_not_end_is_stopped_at_the_time_limit_of_a_command(self):
+        popen = subprocess.Popen
+
+        def endless(_command, **options):
+            return popen([sys.executable, "-c", "import time; time.sleep(60)"], **options)
+        for budget, failure in ((None, git_adapter.InvalidGitAnalysis),
+                                (GitCommandBudget(temp_root=self.root), GitExecutionTimeout)):
+            with self.subTest(budget=budget is not None), patch.object(git_adapter, "COMMAND_SECONDS", 0.3), \
+                    patch.object(git_adapter.subprocess, "Popen", endless):
+                start = time.monotonic()
+                with self.assertRaises(failure):
+                    git_adapter._git_stream(self.repo, "ls-files", "-v", "-z", env=self.env, budget=budget,
+                                            sink=lambda _chunk: None)
+                self.assertLess(time.monotonic() - start, 20)
 
     def test_the_hidden_paths_of_a_source_are_listed_once(self):
         tree = self.tree()

@@ -929,3 +929,27 @@ with the paths of the other source: each of them costs a lookup and one `lstat`.
 limit of 8 MB of ignored names (about 200,000) bounds it at about 2 s. A directory where a path stops is listed
 once for each source, at most 100,000 names. Not measured: several working trees in one request, and a host
 session.
+
+## 16. Third pass: the minor findings of the review of section 15 (2026-12-26)
+
+The review of section 15 found no false `independent-candidate` on the tool surface and left seven minor findings.
+Six are closed here and one is kept with its reason, by a model agent of the track. The owner allowed on 2026-12-26
+that another model than the one first named does this work and its reviews. The review of this change belongs to the
+pull request and is not claimed here. Where this section says otherwise than an earlier one, this section holds.
+
+| | After section 15 | Now | Undo |
+|---|---|---|---|
+| A grafts file or a replace ref, on the path without the two options (replay, runtime, command line) | a graft that cuts `B` from `A` gave `independent-candidate`; the tool surface answered `unknown` | `unknown`, `HISTORY_INCOMPLETE`, for every pair of sources with commits past the base, on both | `rewritten` in `_related` |
+| A shallow clone in which a source reaches, past the base, a commit whose parents are missing | by their paths from the base, also on the tool surface when the base is still an ancestor (a merge) | `unknown`, `HISTORY_INCOMPLETE`. Found while closing the item above | `cut` in `_related` |
+| More than about 100,000 commits past the base | refused (`output-limit`) | read as a stream. The listing has the parents after their children (`--topo-order`), so only the parents still to come are kept and no number of commits is refused; the time limit of a command holds | `_Reach` |
+| A working tree that changes during the call, at the tool | `Git observation failed; no relationship was determined` | `Git source changed during observation; ask again when nothing writes to it; no relationship was determined`. Any other refusal made of constants is shown the same way | the order of the branches in `ToolingService._safe_error` |
+| The remedy of `HIDDEN_STAGED` for a working tree whose `HEAD` is past the base | `commit it, or take it back with git restore --staged`: the second does nothing there | `commit the files as they are, or take a staged change back with git restore --staged` | the constant and its two copies |
+| Ignored files are listed once | said in the module text | said in `UNOBSERVED_LIMIT` too | the constant |
+| The time limit of a listing read as a stream | no test | a test with a program that never ends, with and without a budget | the test |
+
+Kept: `_git_stream` repeats the process control of `git_process.run_git`. Earlier evidence binds the bytes of
+`git_process.py`, so the two are not joined here.
+
+Cost: two more Git commands for a request in which two sources have commits past the base (55 becomes 57 when both
+do; a working tree on the base against one branch still has 55), and a third in a repository where one of them
+reaches a commit with no parent.

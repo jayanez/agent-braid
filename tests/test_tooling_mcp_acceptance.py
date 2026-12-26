@@ -267,6 +267,11 @@ class MpcAcceptance(unittest.TestCase):
         # A failed observation says so, since its status is unknown; any other one keeps the fixed text.
         git_error = git_adapter.InvalidGitAnalysis("Git observation failed: /private/path")
         self.assertEqual(self.service._safe_error(git_error), "Git observation failed; no relationship was determined")
+        with self.assertRaises(git_adapter.InvalidGitAnalysis) as caught:  # a constant of the adapter is shown
+            git_adapter._require(False, "Git source changed during observation; ask again when nothing writes to it")
+        self.assertEqual(self.service._safe_error(caught.exception),
+                         "Git source changed during observation; ask again when nothing writes to it; "
+                         "no relationship was determined")
         git_error = git_adapter.InvalidGitAnalysis("unsupported state in /private/path")
         self.assertEqual(self.service._safe_error(git_error), "The bounded operation was refused")
         self.assertEqual(len(self.service._safe_error(analysis.InvalidAnalysis("x" * 5000))), 1024)
