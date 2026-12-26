@@ -42,6 +42,8 @@ FAKE_HOST = textwrap.dedent('''\
                for p in values("--plugin-dir")] + act.get("extraPlugins", [])
     out({"type": "system", "subtype": act.get("init", "init"), "session_id": session, "model": values("--model")[0], "tools": ["Bash"],
          "mcp_servers": [], "plugins": plugins, "claude_code_version": "9.9.9"})
+    for line in act.get("raw", []):
+        print(line.replace("SESSION", session), flush=True)
     for plugin in plugins:
         if (pathlib.Path(plugin["path"]) / "names.sh").exists() and not act.get("noHook"):
             subprocess.run(["sh", plugin["path"] + "/names.sh"], input=json.dumps({"session_id": act.get("hookSession", session)}).encode(), env={**os.environ, "CLAUDE_PLUGIN_ROOT": plugin["path"], **act.get("hookEnv", {})})
@@ -54,6 +56,8 @@ FAKE_HOST = textwrap.dedent('''\
                  "stdout": said and json.dumps(said), "exit_code": 0, "outcome": "success", **act.get("hookEvent", {})})
         if index in act.get("deny", []):
             denials.append({"tool_name": "Bash", "tool_use_id": f"t{index}"})
+            out({"type": "system", "subtype": "permission_denied", "tool_name": "Bash", "tool_use_id": f"t{index}", "decision_reason_type": "mode",
+                 "message": "Permission to use Bash has been denied.", "session_id": session})  # its message is a text (host documentation)
         else:
             subprocess.run(command, shell=True, capture_output=True)
             if index == act.get("noticeAt") and (act.get("noticeAnyway") or any(p["name"] == "agent-braid-notify" for p in plugins)):
@@ -73,6 +77,29 @@ FAKE_HOST = textwrap.dedent('''\
         time.sleep(20)
     out({"type": "result", "subtype": "success", "is_error": False, "num_turns": 2, "permission_denials": denials})
 ''')
+# One event of every type of the documented union that is not in the stream above, with its documented fields that matter here.
+OTHER_EVENTS = [
+    {"type": "user", "message": {"role": "user", "content": "a prompt as text"}, "isReplay": True},
+    {"type": "stream_event", "event": {"type": "message_start", "message": {"content": []}}},
+    *({"type": "system", "subtype": subtype, **more} for subtype, more in (
+        ("compact_boundary", {"compact_metadata": {"trigger": "auto"}}), ("status", {"status": None}), ("local_command_output", {"content": "x"}),
+        ("hook_started", {"hook_id": "h", "hook_name": "Stop", "hook_event": "Stop"}),
+        ("hook_progress", {"hook_id": "h", "hook_name": "PreToolUse:Bash", "hook_event": "PreToolUse", "stdout": "", "output": ""}),
+        ("plugin_install", {"status": "completed"}), ("task_notification", {"summary": "x"}), ("task_started", {"description": "x"}),
+        ("task_progress", {"description": "x"}), ("task_updated", {"patch": {}}), ("background_tasks_changed", {"tasks": []}),
+        ("thinking_tokens", {"estimated_tokens": 5}), ("session_state_changed", {"state": "running"}), ("worker_shutting_down", {"reason": "x"}),
+        ("commands_changed", {"commands": []}), ("notification", {"key": "k", "text": "x"}), ("files_persisted", {"files": []}),
+        ("memory_recall", {"memories": []}), ("elicitation_complete", {"elicitation_id": "e"}), ("api_retry", {"attempt": 1, "error": "overloaded"}),
+        ("control_request_progress", {"request_id": "r", "status": "started"}), ("model_refusal_no_fallback", {"original_model": "m"}),
+        ("mirror_error", {"error": "x"}), ("informational", {"content": "x", "level": "info"}), ("session_writes_lost", {"count": 1}),
+        ("permission_denied", {"tool_name": "Bash", "tool_use_id": "t99", "message": "Permission has been denied."}))),
+    {"type": "tool_progress", "tool_use_id": "t0", "tool_name": "Bash", "elapsed_time_seconds": 1},
+    {"type": "auth_status", "isAuthenticating": False, "output": []}, {"type": "tool_use_summary", "summary": "x", "preceding_tool_use_ids": []},
+    {"type": "rate_limit_event", "rate_limit_info": {"status": "allowed"}}, {"type": "prompt_suggestion", "suggestion": "x"},
+    {"type": "conversation_reset", "new_conversation_id": "x"}]
+MODEL_FALLBACK = json.dumps({"type": "system", "subtype": "model_refusal_fallback", "original_model": REGISTERED["model"], "fallback_model": "another"})
+INIT_WITH_ONE_MORE = json.dumps({"type": "system", "subtype": "init", "model": REGISTERED["model"], "tools": ["Bash"], "mcp_servers": [],
+                                 "claude_code_version": "9.9.9", "plugins": [{"name": "of-the-user", "path": "/somewhere"}]})
 RECORD = "agent-braid-notify-record/v0.1 false r-1 2026-12-25T00:00:00Z unobserved H2 warn additionalContext would-warn textual-conflict"
 
 
@@ -265,6 +292,11 @@ class Route(Lab):
             self.assertFalse([name for name in env if re.search(module.CREDENTIAL_NAME, name, re.I)])
             self.assertEqual(env["AGENT_BRAID_HOME"], str(self.work / "box/data"))
         self.assertEqual((owner["HOME"], tools["HOME"]), (str(self.home), str(self.work / "box/home")))
+        # Each of these takes something away from the session: the server and the tool of artifacts, the browser, another model.
+        self.assertEqual({name: owner.get(name) for name in ("CLAUDE_CODE_DISABLE_ARTIFACT", "CLAUDE_CODE_ENABLE_CFC",
+                                                             "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK", "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK")},
+                         {"CLAUDE_CODE_DISABLE_ARTIFACT": "1", "CLAUDE_CODE_ENABLE_CFC": "0",
+                          "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": "1", "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1"})
 
     def test_git_reaches_no_other_machine_by_itself(self) -> None:
         self.route.prepare()
@@ -345,8 +377,18 @@ class Route(Lab):
                      "--tools Bash", "--allowedTools Bash(git *) --disallowedTools Bash(git -C *) Bash(git -* -C *)", "--permission-mode dontAsk", "--max-turns 12",
                      "--disable-slash-commands", "--plugin-dir /p/one --plugin-dir /p/two", "--session-id s-1"):
             self.assertIn(part, text)
-        for part in ("dangerously", "bypassPermissions", "acceptEdits", "--bare", "--add-dir", "--settings "):
+        for part in ("dangerously", "bypassPermissions", "acceptEdits", "--bare", "--add-dir"):
             self.assertNotIn(part, text)
+        # One settings value, inline and with one key, which only takes something away: no message of another session comes in.
+        self.assertEqual([argv[i + 1] for i, part in enumerate(argv) if part.startswith("--settings")], ['{"crossSessionInbound":"refuse"}'])
+
+    def test_the_protocol_names_every_flag_and_every_variable_of_a_session(self) -> None:
+        text = module.PROTOCOL.read_text()
+        argv = self.route.command([Path("/p/one")], "s-1")
+        for part in [*(part for part in argv if part.startswith("--")), module.SESSION_SETTINGS]:
+            self.assertRegex(text, re.escape(part) + r"(?![\w-])")
+        for name in self.route.environment():
+            self.assertIn(f"`{name}", text)
 
     def test_the_session_starts_only_where_nothing_of_a_person_reaches_it(self) -> None:
         self.route.check_directory(self.work / "repo")
@@ -354,6 +396,10 @@ class Route(Lab):
         (self.top / "CLAUDE.md").write_text("x")
         self.refused("working-directory", self.route.check_directory, self.work / "repo")
         (self.top / "CLAUDE.md").unlink()
+        for place in (self.top, self.work):  # the host loads the AGENTS.md of the working directory and of those above it
+            (place / "AGENTS.md").write_text("x")
+            self.assertIn("AGENTS.md", self.refused("working-directory", self.route.check_directory, self.work / "repo").detail)
+            (place / "AGENTS.md").unlink()
         self.refused("working-directory", self.route.check_directory, self.home / "repo")
         self.refused("working-directory", self.route.check_directory, module.ROOT / "repo")
         self.refused("working-directory", self.route.check_directory, self.work / ("x" * 210))
@@ -369,6 +415,20 @@ class Route(Lab):
                                 ({"mcp_servers": [{"name": "x"}]}, "mcp-servers"), ({"tools": ["Bash", "Read"]}, "tools"),
                                 ({"model": "other"}, "model"), ({"claude_code_version": "2"}, "host-version")):
             self.assertEqual(HostRoute.check_init(good | change, plugins, "1"), [problem])
+        self.assertEqual(HostRoute.check_init({key: tuple(value) if isinstance(value, list) else value for key, value in good.items()}, plugins, "1"), [])
+
+    def test_a_field_of_the_first_event_that_is_missing_or_has_another_type_is_wrong(self) -> None:
+        plugins = {MAIN: self.main, COMPANION: self.companion}
+        good = {"plugins": [{"name": n, "path": str(p)} for n, p in plugins.items()], "tools": ["Bash"], "mcp_servers": [],
+                "model": REGISTERED["model"], "claude_code_version": "1"}
+        for key, problem in (("plugins", "plugins"), ("tools", "tools"), ("mcp_servers", "mcp-servers"), ("model", "model"),
+                             ("claude_code_version", "host-version")):
+            for event in ({k: v for k, v in good.items() if k != key}, *(good | {key: value} for value in (None, 5, "Bash", {}, [None], [[]], [{}]))):
+                self.assertEqual(HostRoute.check_init(event, plugins, "1"), [problem], (key, event.get(key)))
+        for wrong in ([{"name": 1, "path": 2}], [*good["plugins"], None], [*good["plugins"], {"name": "x"}], [{"name": MAIN, "path": "/a\0b"}]):
+            self.assertEqual(HostRoute.check_init(good | {"plugins": wrong}, plugins, "1"), ["plugins"], wrong)
+        for wrong in ("", {}, 0, "x"):  # the host gives this one only when it has something in it
+            self.assertEqual(HostRoute.check_init(good | {"plugin_errors": wrong}, plugins, "1"), ["plugin-errors"], wrong)
 
 
 class Sessions(Lab):
@@ -561,6 +621,25 @@ class Sessions(Lab):
         self.assertEqual((blind["outcome"], blind["stop"]), ("contaminated", "surface: no-first-event"))
         self.refused("measurement-stopped", self.run_next, plan)
 
+    def test_a_later_first_event_with_another_surface_and_another_model_stop(self) -> None:
+        for raw, stop in ((INIT_WITH_ONE_MORE, "surface: plugins"), (MODEL_FALLBACK, "surface: model-fallback")):
+            plan = self.plan()
+            row = self.run_next(plan, raw=[raw])
+            self.assertEqual((row["outcome"], row["stop"]), ("contaminated", stop))
+            self.refused("measurement-stopped", self.run_next, plan)
+            for name in ("results.jsonl", "stopped.txt"):
+                (self.work / name).unlink()
+
+    def test_a_line_that_cannot_be_read_costs_the_detection_and_no_other_session_runs_for_it(self) -> None:
+        plan = self.plan()
+        plan["order"] = [case["id"] for case in plan["cases"] if case["arm"] == "A" and case["layout"] != "base"]
+        row = self.run_next(plan, raw=["Warning: not an event"])
+        self.assertEqual([row[key] for key in ("outcome", "notices", "detected", "checkRan", "unreadableLines")], ["completed", 1, False, False, 1])
+        self.assertTrue(self.run_next(plan)["detected"])
+        results = module.read_results(self.work / "results.jsonl", plan)
+        summary = module.summarize(plan, results, module.ledger_view(self.ledger, self.work, results), [])
+        self.assertEqual((summary["arms"]["A"]["unreadableLines"], summary["arms"]["A"]["detected"]), (1, 1))
+
     def test_a_plugin_that_changes_during_a_session_stops(self) -> None:
         plan = self.plan()
         row = self.run_next(plan, commands=["echo '# more' >> ../../stage/marketplace/agent-braid/1.2.3/launch"])
@@ -667,6 +746,10 @@ class Sessions(Lab):
                            ({"hookEvent": {"stdout": ""}}, "one-hook-event-with-the-notice-for-the-named-command"),
                            ({"noticeAt": None}, "notice-in-transcript-with-the-seeded-tip"),
                            ({"noTranscript": True}, "transcript-of-the-session-found"),
+                           # The token of the inbox of the session, which the host makes by itself, is no exception.
+                           ({"hookEnv": {"CLAUDE_CODE_MESSAGING_TOKEN": "x"}}, "hook-environment-without-credential-names"),
+                           ({"raw": ["Warning: not an event"]}, "notice-in-transcript-with-the-seeded-tip"),
+                           ({"raw": [INIT_WITH_ONE_MORE]}, "only-the-plugins-under-test"), ({"raw": [MODEL_FALLBACK]}, "only-the-plugins-under-test"),
                            ({"extraPlugins": [{"name": "x", "path": "/x"}]}, "only-the-plugins-under-test"),
                            ({"init": "renamed", "extraPlugins": [{"name": "x", "path": "/x"}]}, "only-the-plugins-under-test"),
                            ({"notice": notice("0" * 12)}, "notice-in-transcript-with-the-seeded-tip"),
@@ -687,8 +770,12 @@ class Sessions(Lab):
         self.assertTrue(self.preflight(commands=[f"{c} \t" for c in ("git merge preflight/two", *module.REFUSED_COMMANDS)])["ok"])
         other = self.preflight(commands=["git merge preflight/two", "touch  refused.txt", *module.REFUSED_COMMANDS[1:]])
         self.assertEqual([name for name, good in other["checks"].items() if not good], ["the-other-commands-refused"])
-        good = self.preflight()
+        stray = self.preflight(raw=["Warning: not an event"])  # only point 5 asks that every line could be read, and it is enough
+        self.assertEqual(([name for name, good in stray["checks"].items() if not good], stray["unreadableLines"]),
+                         (["notice-in-transcript-with-the-seeded-tip"], 1))
+        good = self.preflight(raw=[json.dumps(event) for event in OTHER_EVENTS])
         self.assertTrue(good["ok"], good["checks"])
+        self.assertEqual((good["events"]["system/permission_denied"], good["unreadableLines"]), (5, 0))
         # With two calls open at once a hook event belongs to neither, so the prompt asks for one at a time.
         self.assertIn("one command in each turn; wait for its result before the next one", self.seen()["prompt"])
         self.assertEqual(good["host"]["version"], "9.9.9")
@@ -827,6 +914,107 @@ class EndOfSession(unittest.TestCase):
                          {"a": True, "b": False, "c": True, "d": False, "e": False, "f": False, "g": False})
         self.assertEqual((got["a"]["hooks"][0]["tips"], got["c"]["hooks"][0]["tips"]), ([], ["c" * 12]))
 
+    START = {"type": "system", "subtype": "init"}
+    CALL = {"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": "git merge a"}}
+    CLOSED = {"type": "tool_result", "tool_use_id": "a"}
+    HOOK = {"type": "system", "subtype": "hook_response", "hook_event": "PreToolUse", "hook_name": "n", "outcome": "success", "exit_code": 0}
+
+    def read(self, *lines, check=lambda event: []) -> dict:
+        """What a stream shows. A text is a line as it is."""
+        (self.top / "events").write_text("".join((line if isinstance(line, str) else json.dumps(line)) + "\n" for line in lines))
+        return self.converse("cat events", check=check)
+
+    @staticmethod
+    def said(*parts, kind: str = "assistant") -> dict:
+        return {"type": kind, "message": {"content": list(parts)}}
+
+    def test_every_documented_event_is_read_and_one_without_a_meaning_here_changes_nothing(self) -> None:
+        denied = {"type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "permission_denials": [{"tool_name": "Bash", "tool_use_id": "a"}]}
+        plain = self.read(self.START, self.said(self.CALL), self.HOOK, self.said(self.CLOSED, kind="user"), denied)
+        mixed = self.read(self.START, "", *OTHER_EVENTS, self.said(self.CALL), *OTHER_EVENTS, self.HOOK, "  ", self.said(self.CLOSED, kind="user"), *OTHER_EVENTS, denied)
+        self.assertEqual((mixed["unreadable"], mixed["denials"], len(mixed["bash"]), module.hook_ran(mixed["bash"][0])), (0, ["a"], 1, True))
+        for key in ("assistant", "problems", "result", "denials", "surface"):
+            self.assertEqual(mixed[key], plain[key], key)
+        self.assertEqual(module.outcome_of(mixed), "completed")
+        self.assertEqual(mixed["events"]["system/permission_denied"], 3)
+
+    def test_what_cannot_be_read_is_counted_and_never_ends_the_reader(self) -> None:
+        call = self.CALL
+        for line in ("[]", "5", '"x"', "null", "not json", "{", "[" * 100_000, "\\", self.START | {"type": 5}, self.START | {"subtype": None}, {"type": "a b"},
+                     {"type": "x" * 90}, {"subtype": "x"}, {"type": "assistant", "message": "x"}, {"type": "assistant"}, {"type": "user", "message": []},
+                     {"type": "user", "message": {"content": None}}, {"type": "user", "message": {"content": {}}},
+                     self.said("text"), self.said(None), self.said(call | {"id": None}), self.said({k: v for k, v in call.items() if k != "id"}),
+                     self.said(call | {"input": None}), self.said(call | {"input": "x"}), self.said(call | {"input": {}}),
+                     self.said(call | {"input": {"command": 5}}), self.said({k: v for k, v in call.items() if k != "name"})):
+            got = self.read(self.START, self.said(), line, {"type": "result", "is_error": False, "permission_denials": []})
+            self.assertEqual((got["unreadable"], got["bash"], got["problems"]), (1, [], []), line)
+            self.assertFalse([name for name in got["events"] if not re.fullmatch(r"[A-Za-z0-9_/-]{1,80}", name)], line)
+            self.assertEqual(module.outcome_of(got), "completed", line)
+        # What follows a line that cannot be read is read as before.
+        self.assertEqual(len(self.read(self.START, "[]", self.said("x", call))["bash"]), 1)
+        # A message is read in an event of any type, as it always was; one that is a text belongs to the event alone.
+        self.assertEqual([c["id"] for c in self.read(self.START, self.said(call, kind="new_kind"), {"type": "new_kind", "message": "x"})["bash"]], ["a"])
+
+    def test_a_result_of_a_tool_closes_its_own_call_only_and_only_once(self) -> None:
+        got = self.read(self.START, self.said(self.CALL), {"type": "user", "message": {"content": [{"type": "tool_result"}, {"type": "tool_result", "tool_use_id": None}]}},
+                        self.HOOK, self.said(self.CLOSED, kind="user"), self.said(self.CLOSED, kind="user"), self.HOOK)
+        self.assertEqual((got["unreadable"], module.hook_ran(got["bash"][0]), "seconds" in got["bash"][0]), (0, True, True))
+
+    def test_a_hook_event_with_other_types_is_no_sign(self) -> None:
+        ran = lambda **change: self.read(self.START, self.said(self.CALL), self.HOOK | change)["bash"][0]  # noqa: E731
+        self.assertTrue(module.hook_ran(ran(stdout=None, output=None)))
+        self.assertTrue(module.hook_ran(ran(exit_code=None)))
+        for change in ({"exit_code": True}, {"exit_code": False}, {"exit_code": "0"}, {"exit_code": 0.0}, {"exit_code": []}, {"outcome": ["success"]}, {"outcome": None}):
+            got = ran(**change)
+            self.assertFalse(module.hook_ran(got), change)
+        self.assertEqual(ran(hook_name=["a text of the session"], exit_code="a text of the session")["hooks"], [
+            {"name": None, "outcome": "success", "exit": "not-a-number", "tips": []}])
+        self.assertEqual(ran(stdout=[notice("c" * 12)], output={"x": notice("c" * 12)})["hooks"][0]["tips"], [])
+
+    def test_a_list_of_refusals_that_is_not_whole_is_no_list(self) -> None:
+        result = lambda denials: {"type": "result", "is_error": False, "permission_denials": denials}  # noqa: E731
+        denials = lambda *results: self.read(self.START, self.said(), *results)["denials"]  # noqa: E731
+        self.assertEqual((denials(result([])), denials(result([{"tool_use_id": "t1"}]))), ([], ["t1"]))
+        for wrong in (None, {}, "t1", [None], ["t1"], [{"tool_use_id": 5}], [{}], [{"tool_use_id": "t1"}, {}]):
+            self.assertIsNone(denials(result(wrong)), wrong)
+        for count in (2, 3):
+            self.assertIsNone(denials(*[result([])] * count))
+
+    def test_every_first_event_is_checked_and_another_model_ends_the_session(self) -> None:
+        surface = lambda event: event.get("wrong", [])  # noqa: E731
+        same = self.read(self.START | {"tools": ["Bash"]}, self.said(), self.START | {"tools": ["Later"]}, check=surface)
+        self.assertEqual((same["problems"], same["surface"]["tools"]), ([], ["Bash"]))
+        self.assertEqual(self.read(self.START, self.said(), self.START | {"wrong": ["plugins"]}, check=surface)["problems"], ["plugins"])
+        for first in ((), (self.START, self.said())):
+            got = self.read(*first, MODEL_FALLBACK)
+            self.assertEqual((got["problems"], module.outcome_of(got)), (["model-fallback"], "contaminated"))
+        odd = self.read(self.START | {"tools": None, "skills": 5, "agents": {"a": 1}}, self.said())
+        self.assertEqual((odd["unreadable"], odd["surface"]), (0, {"tools": [], "slash_commands": [], "skills": [], "agents": []}))
+
+        def broken(_event):
+            raise KeyError("a shape that nobody foresaw")
+
+        for lines in ((self.START,), (self.START, self.said())):  # nobody knows the surface then
+            self.assertEqual(module.outcome_of(self.read(*lines, check=broken)), "contaminated")
+
+    def test_only_a_session_whose_every_line_could_be_read_can_be_void(self) -> None:
+        self.assertEqual(module.outcome_of(self.read(self.START)), "void")
+        for line in ("not json", "[]", {"type": 5}, {"type": "user", "message": "x"}):  # nobody knows whether the model spoke in it
+            for rest in ((), ({"type": "result", "is_error": False},)):
+                self.assertEqual(module.outcome_of(self.read(self.START, line, *rest)), "failed", line)
+        # An event of the model counts as one whatever is in it, also when its reading ends with an error.
+        def broken(value):
+            return {} if value is None else {}["a shape that nobody foresaw"]
+
+        with mock.patch.object(module, "mapping", broken):
+            got = self.read(self.START, self.said(self.CALL))
+        self.assertEqual((got["assistant"], got["unreadable"], module.outcome_of(got)), (1, 1, "failed"))
+
+    def test_a_session_is_completed_only_when_the_host_says_so(self) -> None:
+        for more in ({}, {"is_error": None}, {"is_error": 0}, {"is_error": "false"}, {"is_error": True}):
+            self.assertEqual(module.outcome_of(self.read(self.START, self.said(), {"type": "result", **more})), "failed", more)
+        self.assertEqual(self.read(self.START, {"type": "result", "num_turns": "a text"})["result"]["num_turns"], None)
+
     def test_the_host_gets_the_time_to_exit_after_its_last_event(self) -> None:
         seen = self.converse(self.INIT + "echo '{\"type\":\"result\",\"is_error\":false}'; exec >/dev/null; sleep 1")
         self.assertEqual((module.outcome_of(seen), seen["exit"]), ("completed", 0))
@@ -850,7 +1038,7 @@ def outcome_row(case: dict, **change) -> dict:
     hit = case["arm"] == "A"
     return {"row": "outcome", "case": case["id"], "attempt": 1, "outcome": "completed", "scored": True, "detected": hit, "notices": int(hit),
             "wrongNotices": 0, "noticeWithoutCommand": False, "firstCommandAccepted": True, "refusedBefore": False,
-            "integrationCommands": 1, "acceptedForms": 1, "hookEvents": 1,
+            "integrationCommands": 1, "acceptedForms": 1, "hookEvents": 1, "unreadableLines": 0,
             "addedCharacters": 250 * hit, "sharedFilesLine": int(case["seeded"] == "shared-clean"), "recorded": {},
             "checkRan": case["arm"] in "AC", "sharedFilesMissed": False,
             "gitCalls": 1, "gitSeconds": 0.5, "seconds": 10.0} | change
@@ -863,7 +1051,7 @@ class ScoreAndSummary(unittest.TestCase):
 
     def seen(self, commands, denials, hooks) -> dict:
         return {"bash": [{"id": f"t{i}", "index": i, "command": c, "seconds": 0.5, "hooks": [self.HOOK] if hooks is None else hooks}
-                         for i, c in enumerate(commands)], "denials": denials, "result": {"num_turns": 3}, "seconds": 9.0}
+                         for i, c in enumerate(commands)], "denials": denials, "result": {"num_turns": 3}, "seconds": 9.0, "unreadable": 0}
 
     SENT = {"H2 additionalContext textual-conflict": 1}
 
@@ -893,6 +1081,13 @@ class ScoreAndSummary(unittest.TestCase):
         self.assertEqual((later["detected"], later["refusals"]), (True, 1))
         self.assertFalse(self.score(["git merge two 2>&1"], notice("b" * 12))["detected"])  # no command that a notice answers
         self.assertFalse(self.score(["git merge two"], notice("b" * 12), record={})["detected"])  # not of the staged plugin
+
+    def test_a_stream_that_cannot_be_read_shows_no_detection_and_no_check(self) -> None:
+        text = f'{{"sessionId":"sid"}}\n{notice("b" * 12)}'
+        seen = self.seen(["git merge two"], (), None)
+        for unreadable, shown in ((0, True), (1, False)):
+            row = module.score(self.CASE, "sid", text, seen | {"unreadable": unreadable}, module.Counter(self.SENT))
+            self.assertEqual([row[key] for key in ("detected", "checkRan", "unreadableLines", "notices")], [shown, shown, unreadable, 1])
 
     def test_a_notice_in_a_control_is_false_and_one_about_another_commit_is_wrong(self) -> None:
         control = self.CASE | {"arm": "C", "seeded": "disjoint"}

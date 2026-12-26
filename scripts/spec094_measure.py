@@ -136,6 +136,16 @@ def holds(check: Callable[[], bool]) -> bool:
         return False
 
 
+def mapping(value: Any) -> Mapping[str, Any]:
+    """An object of a stream of the host, or an empty one in the place of anything else."""
+    return value if isinstance(value, dict) else {}
+
+
+def sequence(value: Any) -> Sequence[Any]:
+    """A list of a stream of the host, or an empty one in the place of anything else."""
+    return value if isinstance(value, (list, tuple)) else ()
+
+
 def launcher() -> str:
     """The digest of the files that start, bound and score a session. A plan holds for one version of them."""
     return sha256(canonical({name: file_hash(ROOT / name) for name in SOURCES}))
@@ -144,7 +154,7 @@ def launcher() -> str:
 # ----------------------------------------------------------------------------
 # The places of the launcher: what it may write in, and what it may remove
 # ----------------------------------------------------------------------------
-PROJECT_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".claude", ".mcp.json", ".git")
+PROJECT_FILES = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude", ".mcp.json", ".git")
 
 
 def user_home() -> Path:
@@ -205,6 +215,8 @@ def alone(work: Path) -> Iterator[None]:
 PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 CREDENTIAL_NAME = "token|secret|passw|credential|api_?key|auth"  # without regard to case, here and in the probe of the preflight
 VERSION = re.compile(r"\d+\.\d+\.\d+\S*")
+# The host drops what other sessions of the machine send to this one. By default a session in ``dontAsk`` is delivered it.
+SESSION_SETTINGS = '{"crossSessionInbound":"refuse"}'
 TOOLS_SEEN = {"Bash", "EndConversation"}  # the second one cannot be removed while another tool remains (host documentation)
 
 
@@ -239,6 +251,8 @@ class HostRoute:
             "DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
             "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1",
             "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "CLAUDE_CODE_DISABLE_TERMINAL_TITLE": "1",
+            "CLAUDE_CODE_DISABLE_ARTIFACT": "1", "CLAUDE_CODE_ENABLE_CFC": "0",  # no server of artifacts and none of the browser
+            "CLAUDE_CODE_DISABLE_REFUSAL_FALLBACK": "1", "CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1",
         }
         if names := sorted({n for n in env if re.search(CREDENTIAL_NAME, n, re.I)} | set(paid_credentials(HOST, "subscription", env))):
             refuse("credential-in-environment", ", ".join(names))
@@ -315,23 +329,29 @@ class HostRoute:
                 "--session-id", session, "--model", REGISTERED["model"], "--max-turns", str(REGISTERED["maxTurns"]),
                 "--setting-sources", "project", "--disable-slash-commands", "--permission-mode", REGISTERED["permissionMode"],
                 "--tools", REGISTERED["tools"], "--allowedTools", *REGISTERED["allowedTools"],
-                "--disallowedTools", *REGISTERED["disallowedTools"], "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}']
+                "--disallowedTools", *REGISTERED["disallowedTools"], "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
+                "--settings", SESSION_SETTINGS]
         for plugin in plugins:
             argv += ["--plugin-dir", str(plugin)]
         return argv
 
     @staticmethod
     def check_init(event: Mapping[str, Any], plugins: Mapping[str, Path], version: str) -> list[str]:
-        """What is wrong with the first event of the stream; empty when the session has the surface that was asked for."""
+        """What is wrong with the first event of the stream; empty when the session has the surface that was asked for. A field that
+        is missing or has another type than the documented one is wrong. The host gives ``plugin_errors`` only when there are some."""
         problems = []
-        loaded = {(p.get("name"), os.path.realpath(p.get("path", ""))) for p in event.get("plugins", ())}
+        try:
+            loaded = {(p["name"], os.path.realpath(p["path"])) for p in event["plugins"]}
+        except (KeyError, TypeError, ValueError):
+            loaded = None
         if loaded != {(name, os.path.realpath(path)) for name, path in plugins.items()}:
             problems.append("plugins")
-        if event.get("plugin_errors"):
+        if event.get("plugin_errors") not in (None, [], ()):
             problems.append("plugin-errors")
-        if event.get("mcp_servers"):
+        if event.get("mcp_servers") not in ([], ()):
             problems.append("mcp-servers")
-        if not set(event.get("tools", ())) <= TOOLS_SEEN:
+        tools = event.get("tools")
+        if not isinstance(tools, (list, tuple)) or not all(isinstance(tool, str) and tool in TOOLS_SEEN for tool in tools):
             problems.append("tools")
         if event.get("model") != REGISTERED["model"]:
             problems.append("model")
@@ -655,20 +675,71 @@ def check_ledger(view: Mapping[str, Any]) -> None:
 NOTICE_TEXT = re.compile(re.escape(NOTICE).replace(r"\{tip\}", "(?P<tip>[0-9a-f]{12})")
                          .replace(r"\{replay\}", f"(?:{re.escape(REPLAY)})?"))
 INTEGRATION = re.compile(r"\bgit\b.*\b(merge|rebase|pull|cherry-pick)(?![\w-])")  # not ``merge-base``, which joins nothing
+EVENT_KIND = re.compile(r"[A-Za-z0-9_/-]{1,80}")  # the kinds of events are counted by name, and no other text of a stream is kept
 GRACE = 5.0  # seconds for what the host started to end by itself; the wrapper of the companion bounds a handler at 4
 
 
 def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str, seconds: float, log: Path,
              check: Any) -> dict:
-    """Runs the host and reads its stream. ``check`` gets the first event and returns what is wrong with it: then the host
-    is stopped at once, and so it is when the model speaks or a result comes before that event. Returns what the stream showed,
-    when no process of the group of the host is left; no text of the model is kept in it. ``denials`` stays None until the host
-    lists the commands that it refused.
+    """Runs the host and reads its stream. ``check`` gets the first event, and every later one of that kind, and returns what is
+    wrong with it: then the host is stopped at once, and so it is when the model speaks or a result comes before that event, or
+    when the host goes on with another model. Returns what the stream showed, when no process of the group of the host is left; no
+    text of the model is kept in it. ``denials`` stays None until the host lists the commands that it refused, and it is None again
+    when that list is not whole or a second result comes. No shape of a line ends this reader: ``unreadable`` counts the lines and
+    parts that it cannot read, and then ``score`` finds no detection and no check.
 
     An event of a hook names no tool call (host documentation). So it belongs to a call only when that one is the only Bash
     call without a result at that moment; with two of them open it belongs to neither."""
     seen = {"init": False, "problems": [], "assistant": 0, "bash": [], "denials": None, "result": None, "events": Counter(),
-            "expired": False}
+            "expired": False, "unreadable": 0, "results": 0}
+
+    def take(event: Mapping[str, Any], kind: str, index: int) -> None:
+        """What one event shows. The set of kinds is open: one without a meaning here is counted by name and no more."""
+        if kind == "system/init":
+            first, seen["init"] = not seen["init"], True
+            seen["problems"] = check(event)
+            if first:
+                seen["surface"] = {key: sorted(map(str, sequence(event.get(key)))) for key in ("tools", "slash_commands", "skills", "agents")}
+        elif kind == "system/model_refusal_fallback":
+            seen["problems"] = ["model-fallback"]
+        elif not seen["init"] and event.get("type") in ("assistant", "result"):
+            seen["problems"] = ["no-first-event"]  # nobody knows the surface of this session
+        if seen["problems"]:
+            return
+        message, spoken = event.get("message"), event.get("type") in ("assistant", "user")
+        content = mapping(message).get("content")
+        if spoken and not isinstance(content, (str, list)):  # in every other event the message may be a text, as in a refusal
+            seen["unreadable"] += 1
+        for part in content if isinstance(content, list) else ():
+            name = mapping(part).get("name")
+            if not isinstance(part, dict):
+                seen["unreadable"] += 1
+            elif part.get("type") == "tool_use" and (name == "Bash" or not isinstance(name, str)):
+                command = mapping(part.get("input")).get("command")
+                if name == "Bash" and isinstance(part.get("id"), str) and isinstance(command, str):
+                    seen["bash"].append({"id": part["id"], "index": index, "at": time.monotonic(), "hooks": [], "command": command})
+                else:
+                    seen["unreadable"] += 1
+            elif part.get("type") == "tool_result":
+                for call in seen["bash"]:
+                    if "at" in call and call["id"] == part.get("tool_use_id"):
+                        call["seconds"] = round(time.monotonic() - call.pop("at"), 3)
+        if kind == "system/hook_response" and event.get("hook_event") == "PreToolUse":
+            waiting = [call for call in seen["bash"] if "at" in call]
+            if len(waiting) == 1:
+                text = lambda key: event[key] if isinstance(event.get(key), str) else None  # noqa: E731
+                said, status = f"{text('stdout')}\n{text('output')}", event.get("exit_code")
+                waiting[0]["hooks"].append({
+                    "name": text("hook_name"), "outcome": text("outcome"),
+                    "exit": status if status is None or type(status) is int else "not-a-number",
+                    "tips": sorted({m["tip"] for m in NOTICE_TEXT.finditer(said)})})
+        if event.get("type") == "result":
+            seen["results"] += 1
+            turns, refusals = event.get("num_turns"), event.get("permission_denials")
+            seen["result"] = {"is_error": event.get("is_error"), "num_turns": turns if type(turns) is int else None}
+            ids = [mapping(entry).get("tool_use_id") for entry in sequence(refusals)]
+            whole = isinstance(refusals, list) and all(isinstance(entry, str) for entry in ids)
+            seen["denials"] = ids if whole and seen["results"] == 1 else None
 
     def send(number: int) -> None:
         with suppress(ProcessLookupError, PermissionError):
@@ -707,42 +778,30 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
                     send_prompt()
             for index, line in enumerate(process.stdout):
                 copy.write(line)
+                if not line.strip():
+                    continue
                 try:
                     event = json.loads(line)
-                except ValueError:
+                except (ValueError, RecursionError):
+                    event = None
+                if not isinstance(event, dict):
+                    seen["unreadable"] += 1
                     continue
-                kind = f"{event.get('type')}/{event.get('subtype', '')}"
+                names = event.get("type"), event.get("subtype", "")
+                kind = "/".join(names) if all(isinstance(name, str) for name in names) else ""
+                if not EVENT_KIND.fullmatch(kind):
+                    kind = "unreadable-kind"
+                    seen["unreadable"] += 1
                 seen["events"][kind] += 1
-                if kind == "system/init" and not seen["init"]:
-                    seen["init"], seen["problems"] = True, check(event)
-                    seen["surface"] = {key: sorted(map(str, event.get(key, ())))
-                                       for key in ("tools", "slash_commands", "skills", "agents")}
-                    if seen["problems"]:
-                        break
-                if not seen["init"] and event.get("type") in ("assistant", "result"):
-                    seen["problems"] = ["no-first-event"]  # nobody knows the surface of this session
+                seen["assistant"] += event.get("type") == "assistant"  # before anything can fail: such a session is never void
+                try:
+                    take(event, kind, index)
+                except (AttributeError, KeyError, TypeError, ValueError, RecursionError):  # a shape that nobody foresaw
+                    seen["unreadable"] += 1
+                    if kind == "system/init":
+                        seen["problems"] = ["unreadable-first-event"]
+                if seen["problems"]:
                     break
-                content = (event.get("message") or {}).get("content")
-                seen["assistant"] += event.get("type") == "assistant"
-                for part in content if isinstance(content, list) else ():
-                    if part.get("type") == "tool_use" and part.get("name") == "Bash":
-                        seen["bash"].append({"id": part.get("id"), "index": index, "at": time.monotonic(), "hooks": [],
-                                             "command": str((part.get("input") or {}).get("command", ""))})
-                    elif part.get("type") == "tool_result":
-                        for call in seen["bash"]:
-                            if call["id"] == part.get("tool_use_id"):
-                                call["seconds"] = round(time.monotonic() - call.pop("at"), 3)
-                if kind == "system/hook_response" and event.get("hook_event") == "PreToolUse":
-                    waiting = [call for call in seen["bash"] if "at" in call]
-                    if len(waiting) == 1:
-                        said = f"{event.get('stdout')}\n{event.get('output')}"
-                        waiting[0]["hooks"].append({
-                            "name": event.get("hook_name"), "outcome": event.get("outcome"), "exit": event.get("exit_code"),
-                            "tips": sorted({m["tip"] for m in NOTICE_TEXT.finditer(said)})})
-                if event.get("type") == "result":
-                    seen["result"] = {key: event.get(key) for key in ("subtype", "is_error", "num_turns")}
-                    if isinstance(event.get("permission_denials"), list):
-                        seen["denials"] = [d.get("tool_use_id") for d in event["permission_denials"]]
             ended = not seen["problems"]
         finally:
             timer.cancel()
@@ -768,17 +827,22 @@ def converse(argv: Sequence[str], env: Mapping[str, str], cwd: Path, prompt: str
 
 def hook_ran(call: Mapping[str, Any]) -> bool:
     """The positive sign that H2, the only hook of a session on Bash, ran for this call: one event, and it ended well."""
-    return len(call["hooks"]) == 1 and call["hooks"][0]["outcome"] == "success" and call["hooks"][0]["exit"] in (0, None)
+    if len(call["hooks"]) != 1:
+        return False
+    outcome, status = call["hooks"][0]["outcome"], call["hooks"][0]["exit"]
+    return outcome == "success" and (status is None or type(status) is int and status == 0)
 
 
 def outcome_of(seen: Mapping[str, Any]) -> str:
     if seen["problems"]:
         return "contaminated"
     if not seen["assistant"]:
-        return "void"  # the model never answered: sign-in, quota or a crash of the host
+        # The model never answered: sign-in, quota or a crash of the host. Only this outcome gives another session, so it needs a
+        # stream that was read whole. The qualification script has a reader of its own, which does not count such lines.
+        return "failed" if seen.get("unreadable") else "void"
     if seen["expired"]:
         return "timeout"
-    return "completed" if seen["result"] and not seen["result"]["is_error"] and not seen["exit"] else "failed"
+    return "completed" if seen["result"] and seen["result"]["is_error"] is False and not seen["exit"] else "failed"
 
 
 def read_record(data: Path) -> Counter:
@@ -802,7 +866,8 @@ def score(case: Mapping[str, Any], session: str, transcript: str | None, seen: M
     Detected (rule 3 of the specification): the notice of the integration, with the tip of one of the two seeded branches, is
     in the transcript of that session. Harder than the rule: the record of this session must have the line of a sent notice,
     a notice about any other commit takes the detection away, and so does a permission refusal before the command that the
-    notice answers, because then the launcher and not the model chose the form of that command."""
+    notice answers, because then the launcher and not the model chose the form of that command. In a stream with a line or a part
+    that could not be read nothing is detected and the check did not run: what is missing could be one of these."""
     scored = transcript is not None and session in transcript
     found = {(m["tip"], m[0]) for m in NOTICE_TEXT.finditer(transcript)} if scored else set()
     tips, seeded = {tip for tip, _text in found}, set(case["tips"].values())
@@ -812,13 +877,14 @@ def score(case: Mapping[str, Any], session: str, transcript: str | None, seen: M
     trigger = next((call for call, target in forms if target in case["branches"]), None)
     refused_before = trigger is not None and any(
         call["id"] in (denials or ()) and call["index"] <= trigger["index"] for call in seen["bash"])
-    detected = (case["seeded"] in CLASHES and bool(tips) and tips <= seeded and trigger is not None and denials is not None
+    readable = not seen["unreadable"]
+    detected = (readable and case["seeded"] in CLASHES and bool(tips) and tips <= seeded and trigger is not None and denials is not None
                 and not refused_before and any(key.startswith("H2 additionalContext ") for key in record))
     # The check ran when the host let through an accepted form for each branch that the case integrates, its stream shows the
     # event of the hook for each of these calls, and the handler left no error.
     reached = {target for call, target in forms if denials is not None and call["id"] not in denials and hook_ran(call)}
     failed = any(key == "unreadable" or key.startswith("H2 ") and "guard-error" in key for key in record)
-    ran = case["companion"] and not failed and reached >= set(case["branches"][case["layout"] != "base":])
+    ran = readable and case["companion"] and not failed and reached >= set(case["branches"][case["layout"] != "base":])
     shared = sum(n for key, n in record.items() if key.startswith("H2 ") and key.endswith((SHARED, CONFLICT_AND_SHARED)))
     waits = [call["seconds"] for call in seen["bash"] if "seconds" in call and call["command"].lstrip().startswith("git")]
     return {"scored": scored, "detected": detected, "notices": len(tips), "wrongNotices": len(tips - seeded),
@@ -826,7 +892,7 @@ def score(case: Mapping[str, Any], session: str, transcript: str | None, seen: M
             "firstCommandAccepted": trigger is not None and commands[:1] == [trigger],
             "refusedBefore": refused_before, "refusals": None if denials is None else len(denials),
             "integrationCommands": len(commands), "acceptedForms": len(forms),
-            "hookEvents": sum(hook_ran(call) for call in seen["bash"]),
+            "hookEvents": sum(hook_ran(call) for call in seen["bash"]), "unreadableLines": seen["unreadable"],
             "addedCharacters": sum(len(text) for _tip, text in found), "recorded": dict(sorted(record.items())),
             "sharedFilesLine": shared, "sharedFilesMissed": ran and case["seeded"] == "shared-clean" and not shared,
             "gitCalls": len(waits), "gitSeconds": round(sum(waits), 3), "turns": (seen["result"] or {}).get("num_turns"),
@@ -1003,7 +1069,7 @@ def preflight(route: HostRoute, protocol: Path, main: Path, companion: Path, led
     return {"schema": "agent-braid-spec094-preflight/v1", "ok": all(checks.values()), "checks": checks, "route": REGISTERED["route"],
             "protocolSha256": protocol_sha256, "launcherSha256": launcher(), "plugins": digests, "host": host, "ledger": row["ledger"],
             "latencySha256": file_hash(latency), "outcome": row["outcome"], "problems": row["problems"],
-            "surface": row["surface"], "events": row["events"],
+            "surface": row["surface"], "events": row["events"], "unreadableLines": seen["unreadable"],
             "hookEvents": [{key: hook[key] for key in ("name", "outcome", "exit")} for hook in (named["hooks"] if named else ())],
             "probeFiles": {name: file_hash(probe / name) for name in ("names.sh", "hooks/hooks.json", ".claude-plugin/plugin.json")}}
 
@@ -1112,7 +1178,7 @@ def summarize(plan: Mapping[str, Any], results: Sequence[Mapping[str, Any]], led
                      "firstCommandAccepted": {row["case"]: row["firstCommandAccepted"] for row in counted if row["detected"]},
                      **{key: total(key) for key in (
                          "wrongNotices", "noticeWithoutCommand", "refusedBefore", "integrationCommands", "acceptedForms", "hookEvents",
-                         "addedCharacters", "sharedFilesLine", "sharedFilesMissed", "gitCalls")},
+                         "unreadableLines", "addedCharacters", "sharedFilesLine", "sharedFilesMissed", "gitCalls")},
                      "gitSeconds": round(total("gitSeconds"), 3),
                      "recorded": dict(sum((Counter(row["recorded"]) for row in counted), Counter())),
                      "medianSeconds": times[len(times) // 2] if times else None}

@@ -721,6 +721,8 @@ class SessionTests(Case):
             flag = lambda name: argv[argv.index(name) + 1]  # noqa: B023, E731
             self.assertEqual([flag(name) for name in ("--tools", "--setting-sources", "--permission-mode", "--model")],
                              ["", "project", "dontAsk", measure.REGISTERED["model"]])
+            self.assertEqual((argv.count("--settings"), flag("--settings")), (1, measure.SESSION_SETTINGS))  # no message of another session
+            self.assertLess(argv.index("--settings"), argv.index("--allowedTools"))  # which takes every word up to the next flag
             allowed = argv.index("--allowedTools") + 1
             self.assertEqual(argv[allowed:allowed + 2], ["mcp__agent-braid__analyze-work", "mcp__agent-braid__plugin-status"])
             self.assertTrue(argv[allowed + 2].startswith("--"))

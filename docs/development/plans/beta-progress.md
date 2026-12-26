@@ -5,7 +5,7 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-25, with the state of the pilot build (#2086).
+**Last update:** 2026-12-26, with the pilot build and the second text of the measurement protocol (#2087).
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -29,11 +29,10 @@ release page says that it is withdrawn, and why. `plugin-dist` stays on alpha.9,
 installation still gives this build until another one has passed install, update from alpha.9 and rollback on the three hosts. That follows your line about `plugin-dist`, and you can change
 it. Alpha.8 and alpha.7 have the same defects. See the [record](beta-decision-alpha9-20261224.md).
 
-**Only you can do, 2026-12-26: the version of the installed Claude Code.** The Claude Code that Homebrew installed on the Mac is 2.1.311.
-The notices companion declares 2.1.358 as its minimum, and the protocol of the measurement lets a session start only when the installed
-program and the pinned copy have one version. So no measured session, no session check of the qualification and no host observation can
-start. It was found by comparing the versions; no session was used. The protocol is not loosened for it, and the tech lead agent does not
-change your Claude Code. It needs the Homebrew package `claude-code@latest` in place of `claude-code`. The work that needs no session goes on.
+**Done on 2026-12-26, on your choice: the version of the installed Claude Code.** Homebrew had 2.1.311 on the Mac. The notices companion
+needs 2.1.358, and the protocol of the measurement wants the installed program and the pinned copy to have one version. You were asked,
+and the tech lead agent replaced the package `claude-code` with `claude-code@latest` (2.1.358). To go back, uninstall it and install
+`claude-code`; that gives the version of the stable channel and not 2.1.311.
 
 **Only you can find out.** Please answer in private and not in this repository. The work does not wait for the answers.
 
@@ -52,11 +51,11 @@ change your Claude Code. It needs the Homebrew package `claude-code@latest` in p
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
-| Subagents | 146 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
-| Pull requests of the plan merged | 20 (#2046 to #2053, #2073 to #2076, #2079 to #2086) | none |
+| Subagents | 153 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
+| Pull requests of the plan merged | 21 (#2046 to #2053, #2073 to #2076, #2079 to #2087) | none |
 | Pilot conditions met | 3 (T1, T2 and T6) | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
-| AXM rows met on a candidate | 0 (no candidate exists) | 12; AXM-11 is waived, not met |
+| AXM rows met on a candidate | 0 (the pilot build exists; no row was judged on it) | 12; AXM-11 is waived, not met |
 
 Host sessions are the ones started to test or measure the product, with retries and probes. If three pull requests in a row bring no
 condition closer, the scope is reduced.
@@ -80,8 +79,8 @@ condition closer, the scope is reduced.
 | T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
 | T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
 | T6, service layer and tool texts | done (#2079 and #2082), reviewed twice; a bounded number of Git commands for each source (100 files for each branch: 13.7 s before, 0.8 s now) and calls side by side with a full inventory | how a real host shows a refused frame and a result that is a reference, with T7 |
-| T7, qualification script | done (#2080), with a follow-up in #2083, reviewed twice. The first run on GitHub failed: the Linux build was not the same twice, and macOS has no runner with that Python. Both are corrected. A run of the branch, before the last review, gave 19 pass, 0 fail and 11 not run on each platform. That review found that the build also depended on the umask of the checkout; corrected, and two real wheels made under umask 022 and 002 now have one digest. **Run from `develop` (`5ab7e81f`):** macOS arm64 18 pass, 0 fail and 12 not run; Linux x86_64 19 pass, 0 fail and 11 not run. It is a rehearsal, because the product still changes | the same run on the final build. The four checks that start a session have their route in #2086, and none has run; a recovery that needs the grant of an operator is not covered |
-| T8, notices, pieces 1 to 3 | done (#2084): the companion plugin, its two checks and a suite of injected faults over the whole path, reviewed twice. No host session has run it, and no release has it | the seeded measurement. Its protocol and launcher were merged with #2085 as commit `caca793b`; the SHA-256 of the protocol is `59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe`, and nothing in it changes from here on. **Nothing has run**; without n of n in its first arm, the pilot ships the inbox events only |
+| T7, qualification script | done (#2080), with a follow-up in #2083, reviewed twice. The first run on GitHub failed: the Linux build was not the same twice, and macOS has no runner with that Python. Both are corrected. A run of the branch, before the last review, gave 19 pass, 0 fail and 11 not run on each platform. That review found that the build also depended on the umask of the checkout; corrected, and two real wheels made under umask 022 and 002 now have one digest. **Run from `develop` (`5ab7e81f`):** macOS arm64 18 pass, 0 fail and 12 not run; Linux x86_64 19 pass, 0 fail and 11 not run. It was a rehearsal. **On the pilot build** (`568fb2b3`, run 51867311111, digests of the Linux artifact: without companion `267887f2...07be`, inbox events only `324e6ece...c6fd`, full `76f9b314...6612`), each of the three variants: without a host, macOS arm64 18 pass, 0 fail and 12 not run, Linux x86_64 19 pass, 0 fail and 11 not run; with Claude Code 2.1.358 on macOS, no session, 25 pass, 0 fail and 5 not run. A second build of that commit, run 51871989428, has the same three digests | the four checks that start a session, which wait for the preflight of T012, and the record with the second build; a recovery that needs the grant of an operator is not covered |
+| T8, notices, pieces 1 to 3 | done (#2084): the companion plugin, its two checks and a suite of injected faults over the whole path, reviewed twice. No host session has run it, and no release has it | the seeded measurement. Its protocol and launcher were merged with #2085 as commit `caca793b`; the SHA-256 of the protocol is `59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe`, and nothing in it changes from here on. **Correction, 2026-12-26:** no session used that hash. The launcher could not read a documented event of the host, and the protocol was fixed a second and last time before any session, with the SHA-256 `5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421` ([entry B10](../../../specs/094-companion-notices/evidence/delegated-decisions-20261224.md#entries-of-the-tech-lead-agent)). `latency` ran again, and entry B11 authorizes the preflight once this change is merged and its commit is here. **No session has run**; without n of n in its first arm, the pilot ships the inbox events only |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
 | T10, setup in one step, guides, deletion | setup in one step, deletion and platform message done (#2075) | the run on a built package and on Linux, with the pilot gate |
 | T11, inbox | panel done (#2076); the sender done (#2084) | an inbox event from a real session |

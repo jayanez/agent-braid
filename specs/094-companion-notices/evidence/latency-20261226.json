@@ -1,0 +1,1372 @@
+{
+ "about": "Every call of spec094_measure.py latency on the pilot build, unedited. No host session. None is chosen, none was refused.",
+ "build": {
+  "commit": "568fb2b3f4e613ef63fcd73fcd66f69ab6a4887c",
+  "treeSha256": "76f9b31428601c5329a1363eb60070a8a34202b31b4ff04825af138babaa6612",
+  "variant": "full"
+ },
+ "date": "2026-12-26",
+ "firstText": {
+  "cold": [
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2713,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2433,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2897,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2626,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2883,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2385,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2803,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2561,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2776,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.243,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.275,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2678,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2725,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2302,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2922,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2475,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2702,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2461,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.3011,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2527,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2761,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2441,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2709,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2331,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2602,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2321,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2972,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2427,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2781,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2336,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2693,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2632,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2618,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.242,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2748,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2541,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2751,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2464,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2939,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2394,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   }
+  ],
+  "full": {
+   "handlers": {
+    "H1": {
+     "first": 0.2952,
+     "max": 0.3493,
+     "median": 0.2744,
+     "p95": 0.3134,
+     "recorded": {
+      "H1 no-opinion textual-conflict": 21
+     },
+     "runs": 21
+    },
+    "H2": {
+     "first": 0.238,
+     "max": 0.2652,
+     "median": 0.237,
+     "p95": 0.2618,
+     "recorded": {
+      "H2 additionalContext textual-conflict": 21
+     },
+     "runs": 21
+    }
+   },
+   "launcherSha256": "d8024b32adf333d177a01f60e2e497adc4d7adcb458d2108aaff8a4e80166b16",
+   "plugins": {
+    "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+    "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+   },
+   "protocolSha256": "59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe",
+   "runs": 21,
+   "schema": "agent-braid-spec094-latency/v1"
+  },
+  "fullReceiptSha256": "42719e4956a68c176756e1f277df7bea42cd7af81cc72e952ce898568092b6d0",
+  "loadAfter": 20.47,
+  "loadBeforeCold": 14.82,
+  "loadBeforeFull": 10.83
+ },
+ "machine": "Apple M3 Pro, macOS, on mains power, in normal use: a browser and other programs ran. The load is the 1-minute average of the system.",
+ "schema": "agent-braid-spec094-latency-calls/v1",
+ "secondText": {
+  "cold": [
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2826,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2447,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2809,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2476,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2754,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.237,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2785,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2482,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2837,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2477,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2818,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2457,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2795,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2386,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2767,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2471,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.289,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2481,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2841,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2458,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2923,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2789,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2917,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2471,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2892,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2499,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2847,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2446,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2859,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2481,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2837,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2424,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2866,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2432,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2849,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2421,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2815,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2512,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   },
+   {
+    "handlers": {
+     "H1": {
+      "first": 0.2831,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H1 no-opinion textual-conflict": 1
+      },
+      "runs": 1
+     },
+     "H2": {
+      "first": 0.2879,
+      "max": null,
+      "median": null,
+      "p95": null,
+      "recorded": {
+       "H2 additionalContext textual-conflict": 1
+      },
+      "runs": 1
+     }
+    },
+    "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+    "plugins": {
+     "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+     "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+    },
+    "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+    "runs": 1,
+    "schema": "agent-braid-spec094-latency/v1"
+   }
+  ],
+  "full": {
+   "handlers": {
+    "H1": {
+     "first": 0.2836,
+     "max": 0.3108,
+     "median": 0.2877,
+     "p95": 0.2995,
+     "recorded": {
+      "H1 no-opinion textual-conflict": 21
+     },
+     "runs": 21
+    },
+    "H2": {
+     "first": 0.2465,
+     "max": 0.2598,
+     "median": 0.2485,
+     "p95": 0.2564,
+     "recorded": {
+      "H2 additionalContext textual-conflict": 21
+     },
+     "runs": 21
+    }
+   },
+   "launcherSha256": "61e7842f6022cfedf899ad1c402069fc8e5c0bd87bfd5483c470eeff50da05a2",
+   "plugins": {
+    "agent-braid": "0afcd8a1ebe288a03b9e063ef2f5cedf399f9bff81867e15068143c7c1257dc0",
+    "agent-braid-notify": "8a46fe0e10a160e6b7f4de25bbf693b77adfa047f0c8af03a953568905ab6d2f"
+   },
+   "protocolSha256": "5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421",
+   "runs": 21,
+   "schema": "agent-braid-spec094-latency/v1"
+  },
+  "fullReceiptSha256": "e0ec5feef312e24e413e6e8f3631b711336b2824bda0915f9f1fddd13f16d53b",
+  "loadAfter": 22.19,
+  "loadBeforeCold": 8.58,
+  "loadBeforeFull": 3.9
+ },
+ "task": "SPEC-094 T012"
+}

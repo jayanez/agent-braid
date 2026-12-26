@@ -1145,7 +1145,8 @@ class SessionRoute(measure.HostRoute):
         server = {**json.loads(text)["mcpServers"][self.SERVER], "env": {**env, "PATH": server_path or env["PATH"]}}
         return [str(self.executable), "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                 "--session-id", str(uuid.uuid4()), "--no-session-persistence", "--model", measure.REGISTERED["model"],
-                "--max-turns", str(measure.REGISTERED["maxTurns"]), "--setting-sources", "project", "--disable-slash-commands",
+                "--max-turns", str(measure.REGISTERED["maxTurns"]), "--setting-sources", "project",
+                "--settings", measure.SESSION_SETTINGS, "--disable-slash-commands",
                 "--permission-mode", measure.REGISTERED["permissionMode"], "--tools", "", "--allowedTools", *self.ALLOWED,
                 "--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": {self.SERVER: server}}), "--plugin-dir", str(package)]
 
