@@ -268,6 +268,8 @@ class PluginDoctorTests(unittest.TestCase):
         problem = report['problems'][0]
         self.assertIn(str(self.repo), problem['summary'])
         self.assertIn('does not name it back', problem['summary'])
+        self.assertIn('`git config core.worktree', problem['summary'])
+        self.assertIn('Never do that in a directory that you received', problem['summary'])
         self.assertNotIn(str(other), json.dumps(report))
         self.assertEqual(json.loads(self.shell(problem['next']))['registry']['workspaces'], [])
 

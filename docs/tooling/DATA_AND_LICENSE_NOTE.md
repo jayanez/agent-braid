@@ -92,16 +92,17 @@ The viewer listens only on the loopback address. Telemetry is exported only by h
 
 ## 4. Known defects of alpha.9
 
-`0.1.0-alpha.9` was withdrawn on 2026-12-24. Each case was run on both packages, except the last:
+`0.1.0-alpha.9` was withdrawn on 2026-12-24. Each case was run on both packages, except the last
+three: the corrections of the two before the last were run in the source and not yet on a package, and the last was only read:
 
 | Defect of alpha.9 | In alpha.10 |
 |---|---|
 | If the host starts with `GIT_DIR` set, it reads that repository instead of the registered one | fixed: the variable has no effect |
 | It can call conflicting work `independent-candidate`: a file in one branch, a directory with that name in another | fixed: `conflicting`. The 105 cases of the [corpus](../../examples/analysis/false-safe-corpus.json) give 0 false "independent" answers, and cover nothing else |
 | `git` runs commands that its configuration names when uncommitted work is analysed | fixed. If the repository itself configures a `clean` or `process` filter, uncommitted work is refused, with the reason |
+| A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
 | On committed work too, `git` can run a program that the repository's own configuration names. A plain clone does not carry such a configuration; an archive or a shared directory can | fixed |
 | A directory whose `.git` names or borrows from another repository can be registered, and the answers then have file names and commit ids of that one | fixed: refused, with the reason |
-| A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
 | `git` can fetch missing objects in a partial clone | fixed; read in the source, not observed |
 
 **Open in alpha.10:**

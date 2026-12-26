@@ -57,7 +57,7 @@ the author and the refuter, not a severity rating; the security review of pilot 
 enough to withdraw. The refusal without a reason is a usability defect.
 
 **Correction of 2026-12-26.** The paragraph above is incomplete: it names only uncommitted work. The security review of the pilot build reproduced
-the same class of defect on commits, also in alpha.9. A repository whose own configuration names a program, and which holds a specially made tree, could
+the same class of defect on commits, and the tech lead agent then ran it on the package files of alpha.9, at library level, with the same result. A repository whose own configuration names a program, and which holds a specially made tree, could
 make the analysis start that program; and a diff could start the external diff of a checked-out submodule. An independent Fable that did not write the
 review rated it medium, and not critical or high: a plain clone carries no such configuration, ordinary use of `git` in such a directory runs
 programs of the repository anyway, and [SECURITY.md](../../../SECURITY.md) takes the user's own file system and Git as trusted. So it is no new reason to withdraw, and alpha.9

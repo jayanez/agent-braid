@@ -22,7 +22,7 @@ Four marks say how far each statement was checked:
 - During an analysis it starts `git`. It ignores the user's Git configuration, except for the place of the ignore file, and hooks and
   `core.fsmonitor`. It does not fetch missing objects, and it refuses uncommitted work when the repository itself configures a
   `clean` or `process` filter. No program that the repository's own configuration names is started for committed work, and a registered
-  directory is read only when its Git data is its own ([the rule](../tooling/NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)). The separate
+  directory is analysed only when its Git data is its own ([the rule](../tooling/NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)). The separate
   command `agent-braid check-ownership`, which the pilot does not use, runs `git` with the user's own configuration. To compare commits, it merges them in a temporary repository outside yours ([what is stored](#what-is-stored)).
 - There is no daemon, no login item and no hook. The release has one plugin. An experimental second one, with hooks, exists in the
   source and is **not in this release** ([why](README.md#no-automatic-notices)), so Agent Braid sends no automatic notice.
@@ -234,16 +234,20 @@ files checked. The path is **pending the published build**:
 
 This compares the files with the inventory in the same package. It finds a damaged or changed file. It does **not** prove who made it.
 
-**That it is the package of the release.** The tag is only a name: whoever controls the repository could move it to other files, and the check above
-would still pass, because the inventory comes with them. So compare the hash of the inventory with the one on the release page
-(**pending the published build**):
+**That it is the package of the release.** The tag is only a name: whoever controls the repository could move it to other files. `plugin doctor` would not
+show it, because it is itself a program of the package. This check uses only `git` and `diff` (**pending the published build**):
 
 ```sh
-shasum -a 256 ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/package-inventory.json
+M=~/.claude/plugins/marketplaces/agent-braid
+git -C "$M" rev-parse HEAD
+git -C "$M" fsck --no-dangling
+git -C "$M" status --porcelain --ignored
+diff -r "$M/plugins/agent-braid" ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 ```
 
-Use `sha256sum` on Linux. With the same hash and the verdict of `plugin doctor`, the files are the ones of the release. It does not help if the
-release page was changed too: for that, keep the value when you approve the version, or build it yourself.
+The first command must print the full commit that the release page gives for the tag. The others must print no difference: at most, `diff` names files that
+Claude Code itself adds to the installed copy, such as `.in_use`. A commit names the content of every file, so another package has another commit. It does not help if the
+release page was changed too: keep the commit when you approve the version, or build the package yourself as below.
 
 **That the package comes from the public source.** Build it yourself and compare. The [pilot build](README.md#the-checks-of-the-pilot-build) was
 made twice on GitHub's Linux runners, and both have the `treeSha256` `267887f2…07be`. The build downloads pinned files with fixed hashes, so it
