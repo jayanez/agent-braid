@@ -83,7 +83,8 @@ a linked worktree that its repository lists (both links are there), and a Git
 directory whose own configuration names the root (`core.worktree`, which Git
 writes for a submodule). In each of them the Git directory must borrow nothing:
 no `objects/info/alternates` file, no symbolic link at or below its refs, its
-objects, its logs, its worktree entries and its index, no
+objects and its logs or in the place of a file such as `HEAD` or the index, also in
+its worktree entries, no
 `extensions.refStorage` with a location in its configuration, and no path in
 `reftable/tables.list`. Anything else is refused with its reason. An analysis and a hook
 check start no Git before this check. Registration, each

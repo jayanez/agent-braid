@@ -19,9 +19,11 @@ directory that somebody else prepared can make an analysis answer for another re
     ``configured=True``, because the proof opens a file of the place that is named.
 
 A Git directory borrows when it has an ``objects/info/alternates`` file, which makes Git read the objects
-of the place that the file names, or when ``HEAD`` or another name that ends so, ``index``, ``packed-refs``,
-``objects``, ``refs``, ``reftable``, ``logs`` or ``worktrees``, or anything below the last five, is a symbolic link.
-The Git directory of every kind is checked for that. Other links in it (``hooks``, ``info``) name no object and no ref.
+of the place that the file names, or when a symbolic link is in the place of ``objects``, ``refs``, ``reftable``,
+``logs`` or ``worktrees``, of anything below the first four, or of a file at its top (``HEAD``, ``index``,
+``ORIG_HEAD``), except ``config``. The Git directory of every kind is checked for that, and so is each entry in
+``worktrees``. Other directories in it (``hooks``, ``info``, ``modules``) can be links or hold them: shared hooks are
+common, and such a link gives at most the id of a commit that the directory already has, to who names it.
 
 Two files do the same without a link, and refuse a root too: ``config``, when it gives ``extensions.refStorage`` a
 location (Git 2.54; Git follows no ``include`` for it), and ``reftable/tables.list``, also the one of a linked
@@ -56,8 +58,8 @@ import stat
 MAX_LINK = 4096 + 16  # a path and the `gitdir: ` in front of it
 MAX_CONFIG = 16 * 1024 * 1024  # thousands of branches have a section each
 QUESTION = ('rev-parse', '--show-toplevel', '--git-common-dir')  # for Git in the root; its output goes to `confirm`
-_OWN = ('index', 'packed-refs')  # besides the names of `_WALKED` and every name that ends in `HEAD`
-_WALKED = ('objects', 'refs', 'reftable', 'logs', 'worktrees')
+_WALKED = ('objects', 'refs', 'reftable', 'logs')
+_LINKED = 'its Git directory holds links to the Git data of another place'
 _SECTION = re.compile(r'\[\s*([A-Za-z0-9.-]+)\s*\]\s*')
 _WORKTREE = re.compile(r'worktree\s*=\s*(?:"([^"\\]*)"|([^"\\#;]*))', re.IGNORECASE)
 # A line that sets the name, also after a section header on the same line.
@@ -152,10 +154,18 @@ def _borrows_nothing(data: Path, *, shared: bool = True) -> None:
     """
     if shared and os.path.lexists(data / 'objects' / 'info' / 'alternates'):
         raise Elsewhere('its Git directory borrows the objects of another place (objects/info/alternates)', 'dissociate')
-    heads = (path.name for path in data.iterdir() if path.name.upper().endswith('HEAD'))  # ORIG_HEAD and others name a commit
-    if (any((data / name).is_symlink() for name in (*_OWN, *_WALKED, *heads))
-            or any(_links(data / name) for name in _WALKED)):
-        raise Elsewhere('its Git directory holds links to the Git data of another place')
+    for path in data.iterdir():
+        # A file here can name a commit (HEAD, ORIG_HEAD, or any other name as a revision); the configuration does not.
+        if path.is_symlink() and path.name != 'config' and (path.name in (*_WALKED, 'worktrees') or not path.is_dir()):
+            raise Elsewhere(_LINKED)
+    if any(_links(data / name) for name in _WALKED):
+        raise Elsewhere(_LINKED)
+    if shared and (data / 'worktrees').is_dir():
+        for entry in (data / 'worktrees').iterdir():
+            if entry.is_symlink():
+                raise Elsewhere(_LINKED)
+            if entry.is_dir():
+                _borrows_nothing(entry, shared=False)
 
 
 def own_refs(data: Path) -> None:

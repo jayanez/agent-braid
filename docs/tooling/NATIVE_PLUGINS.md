@@ -346,7 +346,7 @@ named. The rule is applied before the worktrees are listed and before anything i
 | a submodule as its own root | refused: it is inside another repository | registers it; the preview names its Git directory in the outer repository | analysed | silent |
 | a directory made with `git init --separate-git-dir` | refused with the reason | refused with the reason | refused | silent |
 | a `.git` file that names a Git directory which does not name the root back | refused with the reason | refused with the reason | refused with the reason and the request field | silent |
-| a `.git` that is a link, a `.git` directory with a `commondir` file, a `.git` file that names a Git directory with a `commondir` file and is no worktree entry, a `reftable/tables.list` that names a table with a path, or a Git directory with `HEAD` (or another name that ends so), `index`, `packed-refs`, `objects`, `refs`, `reftable`, `logs` or `worktrees` as links, or with a link anywhere below the last five (`git-new-workdir`, some checkouts of the `repo` tool) | refused with the reason | refused with the reason | refused | silent |
+| a `.git` that is a link, a `.git` directory with a `commondir` file, a `.git` file that names a Git directory with a `commondir` file and is no worktree entry, a `reftable/tables.list` that names a table with a path, or a Git directory, or an entry in its `worktrees`, with a link in the place of `objects`, `refs`, `reftable`, `logs` or `worktrees`, of anything below the first four, or of a file at its top, such as `HEAD` or `index` (`config` can be one) (`git-new-workdir`, some checkouts of the `repo` tool) | refused with the reason | refused with the reason | refused | silent |
 | a Git directory with an `objects/info/alternates` file (`git clone --shared` or `--reference`, or a submodule added with `--reference`): Git reads the objects of the place that the file names | refused with the reason | refused with the reason | refused | silent |
 | a directory whose own `.git/config` or `.git/config.worktree` sets `core.worktree` to another directory | refused: "not inside a Git repository with a working tree" | refused | refused with the reason | silent |
 | a `.git` directory that Git does not take for one, such as an empty one, below another repository: Git goes on to that repository | registers that repository, as from any other directory inside it, and shows its path | refused | refused with the reason | silent |
@@ -372,16 +372,18 @@ named. The rule is applied before the worktrees are listed and before anything i
   such a pointer after its registration is refused too. `plugin doctor` names each such root with its reason
   and the remedy for its case, if there is one (`git-data-elsewhere`).
 - **What the check does not see.** It reads the `.git` entry of the root, the two link files of a worktree entry, the
-  names below `objects`, `refs`, `reftable`, `logs` and `worktrees` (not their content, except `reftable/tables.list`), the setting `extensions.refStorage` in the
+  names at the top of the Git directory and of each entry in `worktrees`, and the ones below `objects`, `refs`,
+  `reftable` and `logs` (not their content, except `reftable/tables.list`), the setting `extensions.refStorage` in the
   `config` file of the Git directory and, for a `.git` file that is no worktree, the `core.worktree` that names the root.
   A hook check opens a `config` file outside the root only when that place is in the same workspace. The rest of the
   configuration is not read here, and neither is the environment of the process; the commands of an analysis set what
   matters of those themselves ([the command rule](PLUGIN_PRIVACY.md)). A hard link is not a symbolic link and is not seen.
-  A `multi-pack-index` can name a pack at another place; who writes one must already know every object of that pack.
+  Links in other directories, such as `hooks`, are accepted: a revision that names one gives at most the id of a commit
+  that the directory already has. A `multi-pack-index` can name a pack at another place; who writes one must already know every object of that pack.
 - **A worktree that you deleted by hand** leaves an entry in its repository. A directory that later appears at exactly
   that path, with a `.git` file that names the entry, is that worktree for Git and for this rule, so an answer is about
   that repository. `git worktree prune` in the repository removes such entries.
-- **What the check costs.** It reads each name below those five directories every time: a few milliseconds in
+- **What the check costs.** It reads each of those names every time: a few milliseconds in
   an ordinary repository, and about 0.2 s in one with 307,000 object files that Git had not packed (macOS, local disk).
 - **Layouts that Git accepts and this rule refuses**, besides the ones in the table: a `.git/HEAD` that is a symbolic
   link to its own refs (old repositories, `core.preferSymlinkRefs`); a `core.worktree` value that Git wrote with an

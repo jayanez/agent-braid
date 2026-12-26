@@ -167,6 +167,9 @@ class PlaceTests(unittest.TestCase):
         git('-C', self.private, 'worktree', 'add', '-q', '--detach', self.base / 'theirs')
         for number, (name, target) in enumerate((('logs', other / 'logs'), ('worktrees', other / 'worktrees'),
                                                  ('ORIG_HEAD', other / 'refs' / 'heads' / 'main'),
+                                                 ('orig_head', other / 'refs' / 'heads' / 'main'),
+                                                 ('AUTO_MERGE', other / 'refs' / 'heads' / 'main'),
+                                                 ('FOO', self.base / 'nowhere'),
                                                  ('logs/HEAD', other / 'logs' / 'HEAD'))):
             with self.subTest(name):
                 root = self.repository(f'linked-{number}')
@@ -182,6 +185,20 @@ class PlaceTests(unittest.TestCase):
         head.unlink()
         head.symlink_to(other / 'HEAD')
         self.refused(self.repo, 'links to the Git data of another place')
+
+    def test_shared_hooks_of_a_submodule_in_a_linked_worktree_are_accepted(self):
+        template, linked = self.base / 'template', self.base / 'linked'
+        (template / 'hooks').mkdir(parents=True)
+        (template / 'hooks' / 'pre-commit').symlink_to(self.base / 'shared-hook')
+        git('-C', self.repo, 'submodule', '--quiet', 'add', self.private, 'module')
+        git('-C', self.repo, 'commit', '-q', '-m', 'module')
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        git('-c', f'init.templateDir={template}', '-C', linked, 'submodule', '--quiet', 'update', '--init')
+        entry = self.repo / '.git' / 'worktrees' / 'linked'
+        self.assertTrue((entry / 'modules' / 'module' / 'hooks' / 'pre-commit').is_symlink())
+        (entry / 'git-crypt').symlink_to(self.base)  # what users of git-crypt do by hand
+        self.assertEqual([self.confirmed(root) for root in (self.repo, linked, linked / 'module')],
+                         ['own', 'worktree', 'configured'])
 
     def test_the_proof_follows_no_link_and_a_list_that_cannot_be_read_refuses(self):
         data = self.base / 'data'
