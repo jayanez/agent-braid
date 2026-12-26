@@ -399,7 +399,8 @@ All of them were taken before any session of T012 and before its protocol was ha
   run in a session: no preflight, no plan, no measured session. An independent readiness review of the preflight said
   no-go. A Claude Fable 5.2 agent designed the correction, another one, which had written none of it, tried to refute the
   design, and a Claude Opus 5.6 agent wrote the text and the program. Where the two differed, the more conservative choice
-  was taken. The result needs its own independent review before the merge.
+  was taken. An independent review of the result asked for no change of the protocol or of the launcher, so their hashes
+  stay. It asked for the disclosure of the reading of section 14 below; that and its minor points are entered here.
   - *Why.* The launcher read the field `message` of every event as an object. In the documented event
     `system/permission_denied` it is a text. The preflight provokes four refusals, so a healthy one would have ended in an
     error without a receipt, and T012 with it. Found by the review with a stand-in host; no session was used.
@@ -407,6 +408,15 @@ All of them were taken before any session of T012 and before its protocol was ha
     after its commit, and entry B8 repeats that. This replacement departs from it, once. `latency`, the first command, had
     already run under the first text. The new text (SHA-256 `5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421`) says
     so in its status, and there is no third one: if it or its launcher is found wrong again, T012 ends for this cycle.
+  - *A reading in favour of registration, disclosed.* Section 14 lets the measurement not stand in the way of registering H1
+    and H2 only with "no other deviation". The last sentence of the new status says that a deviation in that sense is one from
+    the new text, so the replacement itself is not one. It is the only changed sentence that works in favour of a
+    registration. The agent that wrote the text took it alone: the design and its review never saw it. The independent review
+    of the result found it and could not refute it: without it the second text would have no purpose, and section 15 names the
+    replacement apart from the deviations. It is adopted as a decision that can be refused: **a registration of H1 and H2 in
+    this cycle rests on it**, and the reviewer of the pilot gate or the owner may refuse it. Undo: treat the replacement as a
+    deviation in the sense of section 14; then no result of this cycle can end in a registration, and T012 ends without a
+    session. After the sessions have run, the same refusal means that H1 and H2 are not registered, whatever the figures say.
   - *The reader.* No shape of a line ends it. Lines and parts that cannot be read are counted, and a session with one shows
     no detection and no check, and is never void, so no other session replaces it. A first event with a missing field, a
     later first event with another surface, and a change to another model are contamination. A result without `is_error` is
@@ -420,15 +430,40 @@ All of them were taken before any session of T012 and before its protocol was ha
     host gives hooks a token of the inbox of the session, and the documentation does not say whether the scrub removes its
     name. If it stays, a healthy preflight fails point 3 and T012 ends. When point 3 fails, the name can stand in
     `names.out` on the same line as the id of the session.
-  - *Not certain.* Whether the sign-in of the real profile serves the command line is not known before the preflight. No
-    message about it goes to the owner before the preflight, and its start depends on no answer. One line of the host that
-    is no event is now enough to fail point 5.
+  - *Not certain: four known ways in which a preflight ends the cycle although the product is healthy.* None of them can be
+    settled without a session, and each one has the same end: the preflight is not confirmed, there is no second one, T012
+    ends for this cycle, and H1 and H2 are not registered.
+    1. The sign-in of the real profile does not serve the command line. The session is void and point 1 fails. No message
+       about the sign-in goes to the owner before the preflight, and its start depends on no answer.
+    2. The scrub does not remove `CLAUDE_CODE_MESSAGING_TOKEN`, the token of the inbox, from the environment of the hooks.
+       Point 3 fails, and the owner is told of a possible exposure. This is a likely outcome and not a remote one: the review
+       reports that on this machine the host gives that name to the Bash tool of the operator's own sessions.
+    3. The host lists a built-in plugin, server or tool that the new switches do not remove. The first event is then
+       contamination, the host is stopped, and point 2 fails.
+    4. The stream has a line that is no event. Point 5 fails.
+
+    Other fields are read from a real host for the first time too, such as the list of refusals (point 7) and the hook event
+    (point 8). Whoever authorizes the preflight again does it knowing these four.
+  - *Known differences between the text and the launcher, left as they are,* because a change would be a third text.
+    (1) Section 8 wants the type and the subtype of an event to be plain names of letters, digits, `_` and `-`. The launcher
+    tests the two joined by a `/`, up to 80 characters together, so it also accepts an empty type and a `/` inside one of
+    them. The text holds: every receipt counts the events by that joined name, and a session with a name that begins with `/`
+    or has more than one is taken as one whose stream cannot be read, whatever the launcher printed. For the preflight that
+    is a point 5 that is not confirmed. (2) A second result for
+    the same call of a tool is ignored and not counted; the text does not name that case, and the first launcher ended in an
+    error there.
+  - *The sessions of the qualification.* `scripts/qualify_beta_candidate.py` uses this route with a command line of its own,
+    which has the new variables and not `--settings {"crossSessionInbound":"refuse"}`. So its sessions still take messages of
+    other sessions. No qualification session starts before that value is in its command line, with a test. The file is not
+    one of the sources of the launcher, so the hashes of this measurement do not change, and the preflight does not wait for it.
   - *The figures of `latency`.* The work directory `ab-t012-20261226` holds the receipt of the full run under the first
     text; it has no session, and it stays until that receipt is in `specs/094-companion-notices/evidence/`. The full run and
     the 20 cold ones are made again under this text, in new directories. Both sets are published, none is chosen, and a miss
     in either is a miss.
-  - *For the owner's final list.* The protocol was replaced once after its hash, before any session. Only the owner can
-    exempt the token that the host makes for the inbox of a session, and only for a later cycle.
+  - *For the owner's final list.* The protocol was replaced once after its hash, before any session. Its new text does not
+    count that replacement as a deviation in the sense of section 14, and a registration of H1 and H2 in this cycle rests on
+    that reading; you or the reviewer of the pilot gate may refuse it, and then H1 and H2 are not registered. Only the owner
+    can exempt the token that the host makes for the inbox of a session, and only for a later cycle.
   - Undo: before the preflight, do not run it. The first text is not a way back, because its launcher ends in the error
     above and its sessions take messages of other sessions: then no session runs, T012 ends for this cycle, and alpha.10
     ships the companion with H3 to H6 only.
