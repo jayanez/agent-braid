@@ -219,6 +219,19 @@ class OnePlaceTests(Fixture):
         self.assertEqual(analysis_command(("diff", "--", "--textconv"))[-2:], ("--", "--textconv"))
         self.assertEqual(analysis_command(("rev-parse", "HEAD")), ("rev-parse", "HEAD"))
 
+    def test_the_ownership_audit_keeps_its_three_commands_in_their_exact_forms(self):
+        """`ownership_cli` is bound by recorded evidence and runs under the user's own configuration."""
+        for form in git_analysis_env.AUDIT_FORMS:
+            self.assertEqual(analysis_command((*form, "x")), (*form, "x"))
+            self.assertNotIn(form[0], git_analysis_env.READ_COMMANDS)
+        for args in (("status",), ("status", "--porcelain=v1"), ("worktree", "add", "x"), ("worktree", "list"),
+                     ("ls-tree", "HEAD"), ("-c", "a=b", "status", "--porcelain=v1", "-z", "--untracked-files=all")):
+            with self.subTest(args), self.assertRaises(UnsafeGitCommand):
+                analysis_command(args)
+        source = (Path(git_analysis_env.__file__).parent / "ownership_cli.py").read_text()
+        for form in git_analysis_env.AUDIT_FORMS:
+            self.assertIn(", ".join(f'"{word}"' for word in form), source)
+
     def test_every_command_that_an_analysis_starts_is_an_allowed_one(self):
         log = self.root / "git.log"
         fake = self.root / "bin"

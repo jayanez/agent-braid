@@ -83,6 +83,14 @@ hook check:
 
 A repository that needs such a program for an honest answer gets ``unknown``
 for the path, or a refusal with its reason, from the caller.
+
+One caller is not an analysis in this sense: the ownership audit
+(``ownership_cli``, the command ``check-ownership``) borrows the adapter's
+command runner. The user runs it on the user's own repository, under the
+user's own Git configuration and not under ``analysis_environment()``, so
+there Git starts what it starts for that user anyway. Its three other
+commands are accepted in exactly the forms of ``AUDIT_FORMS``. No analysis,
+merge or hook check uses them (``tests/test_git_repository_programs.py``).
 """
 
 from __future__ import annotations
@@ -122,6 +130,12 @@ READ_COMMANDS = frozenset({
 })
 DIFF_OPTIONS = ("--no-ext-diff", "--no-textconv", "--submodule=short")
 _REFUSED_OPTIONS = ("--ext-diff", "--textconv", "--filters", "--submodule")
+# The ownership audit only; `git status` enters submodules and is no command of an analysis.
+AUDIT_FORMS = (
+    ("ls-tree", "-r", "-z", "--full-tree"),
+    ("worktree", "list", "--porcelain", "-z"),
+    ("status", "--porcelain=v1", "-z", "--untracked-files=all"),
+)
 
 
 class UnsafeGitCommand(ValueError):
@@ -131,6 +145,8 @@ class UnsafeGitCommand(ValueError):
 def analysis_command(args) -> tuple[str, ...]:
     """The arguments after ``git -C <directory>`` for one command of an analysis; see "The commands"."""
     args = tuple(args)
+    if any(args[:len(form)] == form for form in AUDIT_FORMS):
+        return args
     start = 0
     while args[start:start + 1] == ("-c",):
         start += 2
