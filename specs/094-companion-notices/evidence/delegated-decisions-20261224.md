@@ -484,18 +484,21 @@ All of them were taken before any session of T012 and before its protocol was ha
   - Undo: before the session, do not run it, and alpha.10 ships the companion with H3 to H6 only. Afterwards the session
     cannot be undone, and there is no second preflight in this cycle.
 - **B12, the times of the handlers (2026-12-26).** Measured without a session on the pilot build, 42 calls of `latency` in
-  all, none refused; every one is in [latency-20261226.json](latency-20261226.json). The machine was in normal use and not idle.
+  all, none refused; every one is in [latency-20261226.json](latency-20261226.json). The machine was in normal use
+  and not idle: its 1-minute load was between 3.9 and 22.2.
 
   | Seconds | H1, first text | H1, second text | H2, first text | H2, second text |
   |---|---|---|---|---|
   | Median of 20 | 0.274 | 0.288 | 0.237 | 0.249 |
   | 95th percentile of 20 | 0.313 | 0.300 | 0.262 | 0.256 |
   | Largest of 20 | 0.349 | 0.311 | 0.265 | 0.260 |
+  | Median of the 20 cold calls | 0.276 | 0.284 | 0.244 | 0.247 |
+  | 95th percentile of the 20 cold calls | 0.297 | 0.292 | 0.263 | 0.279 |
   | Largest of the 20 cold calls | 0.301 | 0.292 | 0.268 | 0.288 |
 
   In these runs both handlers analyse and find the seeded clash, so the proposed figure for them is 2 s, and it is met. The
   figure of 300 ms is for a handler that returns without an analysis. That case was not measured here. Read against 300 ms,
-  H1 misses it in the first set, by 13 ms.
+  H1 misses it in the first set, by 13 ms, and is 0.5 ms below it in the second.
   - *The sessions of the qualification* now tell the host to drop messages of other sessions, with a test, as B10 asked.
 
 ## What the review did not check
