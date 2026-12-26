@@ -764,6 +764,12 @@ class ToolingService:
             return self._advised({"report": report, **built}, kind, built["constructedRequest"])
         _validate_operation_bounds(request)
         if kind == "aim":
+            for mark, other in (("unitsRequestVersion", "units"), ("gitAnalysisRequestVersion", "git")):
+                if isinstance(request, dict) and mark in request and "aimVersion" not in request:
+                    # The request of another kind: named by a member that only that kind has, never by a value.
+                    raise analysis.InvalidAnalysis(
+                        f"the request has the form of kind {other}", pointer="",
+                        expected=f"kind {other} for this request, or for kind aim " + analysis.AIM_FORMS)
             report = analysis.analyze(request)
             return self._advised({"report": report,
                                   "provenance": {"source": "AIM input", "executionAuthorization": False}},
@@ -1372,7 +1378,8 @@ class _BoundedInput:
 
     A line this iterator refuses never reaches a handler. When the id of the request can be read,
     the client gets an error reply for it (`_refused_frame`); otherwise the SDK gets one malformed
-    frame, which it drops. A line over `MAX_FRAME_BYTES` is read up to its newline and dropped, so
+    frame, which it drops. A line that is not UTF-8, or that writes a lone surrogate as an escape,
+    is refused that way too: the SDK would drop it without a reply. A line over `MAX_FRAME_BYTES` is read up to its newline and dropped, so
     the next line is served; past `MAX_DRAIN_BYTES` the input is closed.
     """
 
@@ -1421,10 +1428,12 @@ class _BoundedInput:
                 return self._drain(b"".join(pieces), total)
             if part.endswith(b"\n"):
                 break
+        raw = b"".join(pieces)
         try:
-            return b"".join(pieces).decode("utf-8")
+            return raw.decode("utf-8")
         except UnicodeDecodeError:
-            return "{\n"
+            # Not UTF-8, a lone surrogate among it: the id is read from the bytes, as for an oversize frame.
+            return _refused_frame(_oversize_id(raw[:_TAIL_BYTES], raw[-_TAIL_BYTES:]), "frame-malformed")
 
     def _drain(self, head: bytes, total: int) -> str:
         """Read the rest of an oversize line without keeping it, and answer its request."""
@@ -1480,6 +1489,13 @@ def _validate_wire_json(raw: bytes) -> None:
         raise
     except (ValueError, UnicodeError, RecursionError) as exc:
         raise ToolingError("Malformed JSON-RPC frame", code="frame-malformed") from exc
+    if b"\\u" in raw:
+        # An escape can write half of a surrogate pair. Python reads it and the SDK's parser does not, so
+        # the frame would be dropped there with no reply.
+        try:
+            json.dumps(value, ensure_ascii=False).encode("utf-8")
+        except UnicodeError as exc:
+            raise ToolingError("Malformed JSON-RPC frame", code="frame-malformed") from exc
     # Allow the bounded JSON-RPC envelope around a 32-level tool argument.
     try:
         _check_depth(value, depth=-4)

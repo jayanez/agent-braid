@@ -144,8 +144,11 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 | `merge-base-ambiguous` | A source has more than one merge base with the base revision. |
 | `history-incomplete` | The Git history needed to compare a source with the base is incomplete. |
 | `source-ancestry` | One source commit is an ancestor of the other. |
+| `source-ancestry` | The two sources share commits that the base revision does not hold, so their changes from the base do not show what each did after those commits; order them, or ask with a base revision that holds those commits. |
 | `external-effect` | One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file there, and the other source changes that path or marks it too; clear the mark with git update-index --no-assume-unchanged or with git update-index --no-skip-worktree, then ask again. |
-| `external-effect` | One working-tree source holds an ignored file or a nested repository, which Git does not read, on a path that the other source changes; remove it, move it or commit it, then ask again. |
+| `external-effect` | One working-tree source holds a change of a path in its index that its files do not show, and the other source changes that path or hides it in its own index; make the files and the index agree on it (commit it, or take it back with git restore --staged), then ask again. |
+| `external-effect` | One working-tree source holds an ignored file, which Git does not read, on a path that the other source changes; remove it, move it or stop ignoring it, then ask again. |
+| `external-effect` | One working-tree source holds another repository or working tree, which Git does not read, on a path that the other source changes; ask about that working tree as a source of its own, or move it, then ask again. |
 | `no-effects` | A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work. |
 
 `dependency` is true only for `dependency-order`. A pair ordered by
@@ -153,11 +156,14 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 still answers `likely-independent` only when every code of the pair is
 `partial-coverage` or `read-version`, so no added code makes a pair eligible.
 
-The last three sentences were added on 2026-12-26 for what a working-tree
-source hides or does not hold yet. They add no code: a line that holds them is
-one that every build of this contract reads. Their codes, `external-effect`
-and `no-effects`, are outside the two that the DP-1 rule accepts, so a pair
-with such a sentence is never advised `likely-independent`.
+The last six sentences were added on 2026-12-26 for what a working-tree
+source hides or does not hold yet, and for two sources that share commits
+which the base revision does not hold. They add no code: a line that holds
+them is one that every build of this contract reads. Their codes,
+`external-effect`, `no-effects` and `source-ancestry`, are outside the two
+that the DP-1 rule accepts, so a pair with such a sentence is never advised
+`likely-independent`. A pair with the second `source-ancestry` sentence has
+`system2` `unknown`.
 
 ## Path rules
 

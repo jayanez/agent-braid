@@ -86,21 +86,34 @@ Constant                        Reason code                Class of the pair
 ``MERGE_BASE_AMBIGUOUS``        ``merge-base-ambiguous``   ``unknown``
 ``HISTORY_INCOMPLETE``          ``history-incomplete``     ``unknown``
 ``SOURCE_ANCESTRY``             ``source-ancestry``        ``ordered``
+``SHARED_HISTORY``              ``source-ancestry``        never independent
 ``HIDDEN_INDEX_MARK``           ``external-effect``        never independent
+``HIDDEN_STAGED``               ``external-effect``        never independent
 ``HIDDEN_UNTRACKED``            ``external-effect``        never independent
+``HIDDEN_NESTED``               ``external-effect``        never independent
 ``WORKTREE_UNCHANGED``          ``no-effects``             never independent
 ==============================  =========================  =================
 
 The adapter also writes ``NO_EFFECTS`` for a source with no change of its own
 behind a moved base; the pair is then never ``independent-candidate``.
 
-The last three rows are about a working-tree source (``git_adapter``, "What
+``SOURCE_ANCESTRY`` and ``SHARED_HISTORY`` are about two sources that share
+commits which the base revision does not hold (``git_adapter``, "Sources that
+share history"). The first makes the pair ``ordered`` whatever its paths; its
+constraint is ``serialize-or-isolate``, because no dependency was declared.
+The second takes the code of the first: the relation is one of ancestry, and
+the set of codes is closed.
+
+The last five rows are about a working-tree source (``git_adapter``, "What
 Git does not compare in a working tree"). They have no code of their own: the
 set of codes is closed by the episode contract, and a new sentence takes an
-existing one. ``external-effect`` and ``no-effects`` are not among the codes
-for which the System One rule answers ``likely-independent``
-(``system_one_dp1_rule.ALLOWED_REASON_CODES``); ``partial-coverage`` is, so
-it was not used. The two ``HIDDEN`` sentences end with the remedy.
+existing one. ``external-effect``, ``no-effects`` and ``source-ancestry`` are
+not among the codes for which the System One rule answers
+``likely-independent`` (``system_one_dp1_rule.ALLOWED_REASON_CODES``);
+``partial-coverage`` is, so it was not used. The four ``HIDDEN`` sentences end
+with the remedy. They do not say which of the two sources hides the path: with
+one working tree in the pair it is that one, and with two the caller reads the
+path in ``sharedResources`` and looks in both.
 
 ``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
 was not available. For the merge of the pair's two sources (``textual_merge``)
@@ -193,9 +206,22 @@ HIDDEN_INDEX_MARK = (
     "there, and the other source changes that path or marks it too; clear the mark with git update-index "
     "--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again."
 )
+HIDDEN_STAGED = (
+    "One working-tree source holds a change of a path in its index that its files do not show, and the other source "
+    "changes that path or hides it in its own index; make the files and the index agree on it (commit it, or take it "
+    "back with git restore --staged), then ask again."
+)
 HIDDEN_UNTRACKED = (
-    "One working-tree source holds an ignored file or a nested repository, which Git does not read, on a path that "
-    "the other source changes; remove it, move it or commit it, then ask again."
+    "One working-tree source holds an ignored file, which Git does not read, on a path that the other source "
+    "changes; remove it, move it or stop ignoring it, then ask again."
+)
+HIDDEN_NESTED = (
+    "One working-tree source holds another repository or working tree, which Git does not read, on a path that the "
+    "other source changes; ask about that working tree as a source of its own, or move it, then ask again."
+)
+SHARED_HISTORY = (
+    "The two sources share commits that the base revision does not hold, so their changes from the base do not show "
+    "what each did after those commits; order them, or ask with a base revision that holds those commits."
 )
 WORKTREE_UNCHANGED = (
     "A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work."
@@ -224,8 +250,11 @@ REASON_CODES = {
     MERGE_BASE_AMBIGUOUS: "merge-base-ambiguous",
     HISTORY_INCOMPLETE: "history-incomplete",
     SOURCE_ANCESTRY: "source-ancestry",
+    SHARED_HISTORY: "source-ancestry",
     HIDDEN_INDEX_MARK: "external-effect",
+    HIDDEN_STAGED: "external-effect",
     HIDDEN_UNTRACKED: "external-effect",
+    HIDDEN_NESTED: "external-effect",
     WORKTREE_UNCHANGED: "no-effects",
 }
 

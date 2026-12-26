@@ -899,16 +899,30 @@ session.
   whole command)`, whether it was deleted before or after the connection started. Only a root that the registry
   lists is told apart, so the answer still says nothing of a path that nobody registered.
 - **A working tree is asked for what Git does not compare.** An ignored file, an index entry marked assume-unchanged
-  or skip-worktree (with its file there), and a repository or worktree below the working tree are not changes of the
-  source. When another source of the request changes such a path, the pair is `unknown` and never
-  `independent-candidate`, its first reason names the cause and the remedy, and `sharedResources` holds the resource
-  of the other source, which is the path. Two worktrees that mark the same path are answered the same way. A hidden
-  file on a path that no other source changes is not looked at, so a build directory in every worktree changes no
-  answer. A sparse checkout is not such a case: its skip-worktree entries have no file. Stat settings of the
-  repository (`core.trustctime`, `core.checkStat`) and its submodule ignore settings do not hide a change. Not
-  observed: a change of the executable bit alone where `core.fileMode` is false, and a hidden file where nothing else
-  writes. Cost: two more Git commands for each observation of a worktree; one of them lists the index, so a worktree
-  of more than about 240,000 files (8 MB of listing) is answered `Git observation failed (output-limit)`.
+  or skip-worktree (with its file there, deleted or renamed), a change that only the index holds (staged, then
+  undone or deleted on disk), and a repository or worktree below the working tree are not changes of the source.
+  When another source of the request changes such a path, the pair is `unknown` and never `independent-candidate`,
+  its first reason names the cause and the remedy, and `sharedResources` holds the resource of the other source,
+  which is the path. The reason does not say which of two working trees hides the path. Two worktrees that hide one
+  path in their indexes are answered the same way; ignored files of two worktrees are not compared with each other.
+  A hidden file on a path that no other source changes is not looked at, so a build directory in every worktree
+  changes no answer. Inside a directory that is ignored as a whole (`node_modules/`, `.claude/`), a path is hidden
+  only when something is there on disk; no link is followed for that look. In a sparse checkout
+  (`core.sparseCheckout` true) a skip-worktree entry with no file is the normal state and is not counted, so a file
+  deleted behind its mark there is not observed. Stat settings of the repository (`core.trustctime`,
+  `core.checkStat`) and its submodule ignore settings do not hide a change. Not observed: a change of the executable
+  bit alone where `core.fileMode` is false, and a hidden file where nothing else writes. The hidden paths are listed
+  once for each worktree, after its two observations, so ignored files that appear or go while agents work do not
+  fail a call. Cost: four more Git commands for each worktree source. The index listing is read as a stream and only
+  marked entries are kept, so the size of the index is no limit; a list of ignored names past 8 MB (about 200,000
+  ignored files outside any ignored directory) is answered `Git observation failed (output-limit)`.
+- **Sources that share history are ordered or `unknown`, never `independent-candidate`.** Every source is compared
+  from `baseRevision`, so a branch made on another branch of the request, which undoes a change of it, shows no path
+  in common with it. A source whose tip is the other's tip or one of the commits the other has past the base makes
+  the pair `ordered`, first reason `One source commit is an ancestor of the other.`, constraint
+  `serialize-or-isolate`; for a worktree the tip is its `HEAD`. Any other pair with a commit in common that the base
+  does not hold (two branches on one unmerged commit, a commit made on the `HEAD` of a worktree) is `unknown` with
+  its reason. One more Git command for each request, `git rev-list`, lists those commits.
 - **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
   repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
   one of those that Git does not read.
@@ -919,6 +933,15 @@ session.
   failed; no relationship was determined`.
 - **Kind and argument refusals say what is accepted**: the three kinds, or the argument names of the tool. Names
   the caller sent are not echoed.
+- **A malformed `aim` request names the place and the accepted form.** A missing `analysisInputVersion` is
+  `invalid analysis input envelope at /; expected an object with exactly the properties ... (missing
+  analysisInputVersion)`; a wrong one is `unsupported analysis input version at /analysisInputVersion; expected the
+  constant 0.1.0-alpha`; a `units` or `git` request sent as `aim` is `the request has the form of kind units at /;
+  expected kind units for this request, ...`; text is `the AIM request is a string`, and text that holds a JSON
+  object or array is told so. One refusal names up to five structural errors, the first as before and each other
+  after `; also:`: one for each field of a record, and across records. No value of the request is repeated.
+- **A frame with a lone surrogate is answered.** A request written with half of a surrogate pair, as an escape or as
+  bytes that are not UTF-8, gets the error `Invalid Request` for its id (`frame-malformed`) where it got no reply.
 - **Read-only evidence no longer fills the inventory.** When the 128 artifacts or 32 MiB of a connection are
   used, the oldest evidence that can be produced again is removed to admit the next call: that of `analyze-work`
   and `analyze`, and that of `status` and `verify` except the newest of each per run. Reading removed evidence

@@ -12,7 +12,8 @@ expected class is not. Exit status: 0 when every case has its expected class,
 1 when at least one case is false-safe, 2 when the only mismatches are of
 another kind. No agent, tool or model runs; Git cases use a temporary
 repository and a fixed environment. A ``git-worktree`` case also writes files
-of its working trees there.
+of its working trees there. The ``routes`` member of the corpus says what each
+member of a case does.
 
 ``--installed`` runs the corpus on the ``agent_braid`` package the interpreter
 already has, and not on the one beside this script: the checkout is kept off
@@ -167,10 +168,16 @@ def _run_git(case: dict) -> dict:
         _git(repo, env, "config", "core.precomposeunicode", "false")
         _git(repo, env, "config", "core.quotepath", "false")
         base = _commit(repo, env, None, "base", write=case["base"])
+        # With ``shared`` both sources are built on one commit that the base revision does not hold.
+        start = _commit(repo, env, base, "shared", write=case["shared"]["write"]) if "shared" in case else base
         sources = {}
         for name in ("left", "right"):
             side = case[name]
-            sources[name] = _commit(repo, env, base, name, write=side.get("write", {}),
+            if side.get("sameAsLeft"):
+                sources[name] = sources["left"]
+                continue
+            parent = sources["left"] if side.get("onTopOfLeft") else start
+            sources[name] = _commit(repo, env, parent, name, write=side.get("write", {}),
                                     delete=side.get("delete", ()), binary=side.get("binary", ()))
         # With ``movedBase`` the base revision is a later commit that neither source descends from.
         moved = "movedBase" in case
@@ -189,18 +196,25 @@ def _run_git(case: dict) -> dict:
         return git_adapter.analyze_git_with_provenance(request, env=env, **options)[0]
 
 
-def _working_tree(repo: Path, env: dict[str, str], path: Path, base: str, side: dict) -> Path:
-    """A linked working tree at ``base`` with the side's files written and nothing committed."""
-    _git(repo, env, "worktree", "add", "-q", "--detach", str(path), base)
+def _working_tree(repo: Path, env: dict[str, str], path: Path, head: str, side: dict) -> Path:
+    """A linked working tree at ``head`` with the side's files written and nothing committed."""
+    _git(repo, env, "worktree", "add", "-q", "--detach", str(path), head)
     for nested in side.get("nested", ()):
         (path / nested).mkdir(parents=True)
         _git(path / nested, env, "init", "-q")
     for key, option in (("assumeUnchanged", "--assume-unchanged"), ("skipWorktree", "--skip-worktree")):
         if side.get(key):
             _git(path, env, "update-index", option, "--", *side[key])
-    for name, text in side.get("write", {}).items():
-        (path / name).parent.mkdir(parents=True, exist_ok=True)
-        (path / name).write_text(text, encoding="utf-8")
+    for key in ("stage", "write"):
+        for name, text in side.get(key, {}).items():
+            (path / name).parent.mkdir(parents=True, exist_ok=True)
+            (path / name).write_text(text, encoding="utf-8")
+        if key == "stage" and side.get(key):
+            _git(path, env, "add", "--", *side[key])
+    for name in side.get("remove", ()):
+        (path / name).unlink()
+    for name, target in side.get("rename", {}).items():
+        (path / name).rename(path / target)
     if side.get("exclude"):
         exclude = Path(_git(path, env, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
         exclude.parent.mkdir(parents=True, exist_ok=True)
@@ -217,16 +231,20 @@ def _run_git_worktree(case: dict) -> dict:
         env = _git_env(home)
         _git(repo, env, "init", "-q", "-b", "main")
         base = _commit(repo, env, None, "base", write=case["base"])
-        sources = {}
+        sources, tips = {}, {}
         for name in ("left", "right"):
             side = case[name]
+            parent = tips["left"] if side.get("onTopOfLeft") else base
             if side.get("worktree"):
-                tree = _working_tree(repo, env, Path(directory) / name, base, side)
+                tips[name] = _commit(repo, env, parent, name + "-head", write=side["head"]["write"]) if "head" in side else parent
+                tree = _working_tree(repo, env, Path(directory) / name, tips[name], side)
                 sources[name] = {"kind": "worktree", "path": str(tree)}
             else:
-                sources[name] = {"kind": "commit", "revision": _commit(repo, env, base, name, write=side["write"])}
+                tips[name] = _commit(repo, env, parent, name, write=side["write"])
+                sources[name] = {"kind": "commit", "revision": tips[name]}
+        tip = _commit(repo, env, base, "moved-base", write=case["movedBase"]["write"]) if "movedBase" in case else base
         request = {
-            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": base,
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": tip,
             "operations": [{"instanceId": name, "attemptId": name + "-1", "source": sources[name],
                             "dependencies": [], "uncertainPaths": []} for name in ("left", "right")],
         }

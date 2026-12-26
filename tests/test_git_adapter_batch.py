@@ -627,7 +627,7 @@ class ObservationTests(BatchTestCase):
                 counts.setdefault(type(left), []).append(len(calls))
         for kind, (few, many) in counts.items():
             self.assertEqual(few, many, kind)
-            self.assertLess(many, 45)  # a working tree: two commands more in each observation, for what Git hides
+            self.assertLess(many, 45)  # a working tree: four commands more, once, for what Git hides
 
     def test_git_gets_object_ids_and_never_a_path_on_its_input(self):
         self.commits(main={"x": ("100644", b"x")}, right={"y": ("100644", b"y")},

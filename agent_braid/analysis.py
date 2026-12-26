@@ -48,11 +48,17 @@ class InvalidAnalysis(ValueError):
     All three are built from fixed text and schema-defined names only: request
     values are never echoed, and request keys not defined by the contract are
     replaced by ``_key_token`` (SPEC-069 REQ-007).
+
+    ``errors`` is this refusal and, after it, the other structural refusals that were found
+    in the same request: at most ``MAX_STRUCTURAL_ERRORS`` in all, in the order of the checks.
+    The text names them all, each after ``; also: ``. ``pointer``, ``expected`` and the
+    start of the text are those of the first, as when only one is found.
     """
 
     def __init__(self, message: str, *, pointer: str | None = None,
-                 expected: str | None = None, code: str | None = None) -> None:
-        self.pointer, self.expected, self.code = pointer, expected, code
+                 expected: str | None = None, code: str | None = None,
+                 also: tuple["InvalidAnalysis", ...] = ()) -> None:
+        self.message, self.pointer, self.expected, self.code = message, pointer, expected, code
         text = message
         if pointer is not None:
             text += f" at {pointer or '/'}"
@@ -60,7 +66,40 @@ class InvalidAnalysis(ValueError):
                 text += f"; expected {expected}"
         if code:
             text += f" [{code}]"
-        super().__init__(text)
+        self.text, self.errors = text, (self, *also)
+        super().__init__("".join([text, *(f"; also: {other.text}" for other in also)]))
+
+
+MAX_STRUCTURAL_ERRORS = 5
+
+
+class _Structural:
+    """Keeps the structural refusals of one request so that one answer names several of them.
+
+    ``with errors:`` around a check keeps its refusal, when it has a pointer, and goes on;
+    ``finish()`` raises what was kept, the first with the others after it. The fifth refusal
+    is raised at once. A semantic refusal, which has a code and no pointer, is never kept.
+    """
+
+    def __init__(self) -> None:
+        self.found: list[InvalidAnalysis] = []
+
+    def __enter__(self) -> "_Structural":
+        return self
+
+    def __exit__(self, kind, error, _trace) -> bool:
+        if type(error) is not InvalidAnalysis or error.pointer is None:
+            return False
+        self.found.extend(error.errors)
+        if len(self.found) >= MAX_STRUCTURAL_ERRORS:
+            self.finish()
+        return True
+
+    def finish(self) -> None:
+        if self.found:
+            first, *others = self.found[:MAX_STRUCTURAL_ERRORS]
+            raise InvalidAnalysis(first.message, pointer=first.pointer, expected=first.expected,
+                                  also=tuple(others)) from None
 
 
 def _require(condition: bool, message: str, *, pointer: str | None = None,
@@ -110,35 +149,64 @@ def exact_keys(value: dict, required: set[str], message: str, pointer: str) -> N
         + " (" + "; ".join(detail) + ")"))
 
 
+AIM_FORMS = ("an AIM record (an object with aimVersion 0.2.0-draft), a nonempty array of AIM records, or an analysis "
+             "input envelope (an object with analysisInputVersion " + REPORT_VERSION + ")")
+ENVELOPE_FIELDS = {"analysisInputVersion", "source", "operations"}
+
+
 def _records(value: object) -> tuple[list[dict], str]:
+    """The records of a request and its source kind; a refusal names the place and the accepted form.
+
+    An object is read as an envelope when it has ``analysisInputVersion``, or ``operations``
+    or ``source`` and no ``aimVersion``; as one record when it has ``aimVersion``. Text is
+    refused, and text that holds a JSON object or array is told so. Nothing of the request is
+    repeated: a string is parsed only to tell those two apart.
+    """
     source_kind = "aim"
-    if isinstance(value, dict) and value.get("analysisInputVersion") == REPORT_VERSION:
-        exact_keys(value, {"analysisInputVersion", "source", "operations"},
-                   "invalid analysis input envelope", "")
-        source = value["source"]
-        _require(isinstance(source, dict), "invalid source description",
-                 pointer="/source", expected="an object with exactly the properties description, kind")
-        exact_keys(source, {"kind", "description"}, "invalid source description", "/source")
-        source_kind = _nonempty(source.get("kind"), "source kind", "/source/kind")
-        _nonempty(source.get("description"), "source description", "/source/description")
+    where = ""
+    errors = _Structural()
+    if isinstance(value, str):
+        try:
+            holds = value.lstrip()[:1] in ("{", "[") and isinstance(json.loads(value), (dict, list))
+        except (ValueError, RecursionError):
+            holds = False
+        _require(not holds, "the AIM request is a string that holds JSON", pointer="",
+                 expected="the JSON value itself, an object or an array, and not a string that holds it")
+        _require(False, "the AIM request is a string", pointer="", expected=AIM_FORMS + ", and not a string")
+    if isinstance(value, dict) and "aimVersion" not in value and ENVELOPE_FIELDS & set(value):
+        with errors:
+            exact_keys(value, ENVELOPE_FIELDS, "invalid analysis input envelope", "")
+        with errors:
+            _require(value.get("analysisInputVersion", REPORT_VERSION) == REPORT_VERSION,
+                     "unsupported analysis input version", pointer="/analysisInputVersion",
+                     expected="the constant " + REPORT_VERSION)
+        source = value.get("source", {"kind": "aim", "description": "absent"})
+        with errors:
+            _require(isinstance(source, dict), "invalid source description",
+                     pointer="/source", expected="an object with exactly the properties description, kind")
+            exact_keys(source, {"kind", "description"}, "invalid source description", "/source")
+            source_kind = _nonempty(source.get("kind"), "source kind", "/source/kind")
+            _nonempty(source.get("description"), "source description", "/source/description")
+        if "operations" not in value:
+            errors.finish()
         value = value["operations"]
         where = "/operations"
-    elif isinstance(value, dict) and value.get("aimVersion") == "0.2.0-draft":
+    elif isinstance(value, dict) and "aimVersion" in value:
         value = [value]
-        where = ""
-    else:
-        where = ""
-    _require(isinstance(value, list) and value, "expected AIM record or nonempty AIM array",
-             pointer=where, expected="an AIM record, a nonempty array of AIM records, or an analysis input envelope")
-    for index, item in enumerate(value):
-        _require(isinstance(item, dict), "AIM records must be objects",
-                 pointer=f"{where}/{index}", expected="an AIM record object")
+    with errors:
+        _require(isinstance(value, list) and value, "expected AIM record or nonempty AIM array",
+                 pointer=where, expected=AIM_FORMS if not where else "a nonempty array of AIM records")
+        for index, item in enumerate(value):
+            with errors:
+                _require(isinstance(item, dict), "AIM records must be objects",
+                         pointer=f"{where}/{index}", expected="an AIM record object")
+    errors.finish()
     return list(value), source_kind
 
 
 def _bases(value: object, count: int) -> list[str]:
     """JSON Pointer of each record inside the request, for the request form ``_records`` accepted."""
-    if isinstance(value, dict) and value.get("analysisInputVersion") == REPORT_VERSION:
+    if isinstance(value, dict) and "aimVersion" not in value:
         return [f"/operations/{index}" for index in range(count)]
     if isinstance(value, dict):
         return [""]
@@ -152,12 +220,30 @@ RECORD_FIELDS = {
 }
 
 
-def _validate_record(record: dict, base: str = "") -> None:
-    exact_keys(record, RECORD_FIELDS, "AIM record fields do not match 0.2.0-draft", base)
-    _require(record["aimVersion"] == "0.2.0-draft", "unsupported AIM version",
-             pointer=f"{base}/aimVersion", expected="the constant 0.2.0-draft")
-    _nonempty(record["instanceId"], "instanceId", f"{base}/instanceId")
-    _nonempty(record["attemptId"], "attemptId", f"{base}/attemptId")
+def _validate_record(record: dict, base: str = "", errors: _Structural | None = None) -> None:
+    """Check one record. With ``errors`` the structural refusals of its fields are kept there, one
+    for each field at most; without it they are raised together when the record has been read."""
+    own = _Structural() if errors is None else errors
+    before = len(own.found)
+    with own:
+        exact_keys(record, RECORD_FIELDS, "AIM record fields do not match 0.2.0-draft", base)
+    if len(own.found) == before:  # the fields are all there, so each can be read
+        with own:
+            _require(record["aimVersion"] == "0.2.0-draft", "unsupported AIM version",
+                     pointer=f"{base}/aimVersion", expected="the constant 0.2.0-draft")
+        with own:
+            _nonempty(record["instanceId"], "instanceId", f"{base}/instanceId")
+        with own:
+            _nonempty(record["attemptId"], "attemptId", f"{base}/attemptId")
+        for check in (_check_definition, _check_input_digest, _check_dependencies, _check_read_versions,
+                      _check_effects, _check_evidence):
+            with own:
+                check(record, base)
+    if errors is None:
+        own.finish()
+
+
+def _check_definition(record: dict, base: str) -> None:
     definition = record["definition"]
     _require(isinstance(definition, dict), "invalid definition", pointer=f"{base}/definition",
              expected="an object with exactly the properties digest, id")
@@ -165,8 +251,14 @@ def _validate_record(record: dict, base: str = "") -> None:
     _nonempty(definition["id"], "definition id", f"{base}/definition/id")
     _require(isinstance(definition["digest"], str) and DIGEST.fullmatch(definition["digest"]),
              "invalid definition digest", pointer=f"{base}/definition/digest", expected=DIGEST_FORM)
+
+
+def _check_input_digest(record: dict, base: str) -> None:
     _require(isinstance(record["inputDigest"], str) and DIGEST.fullmatch(record["inputDigest"]),
              "invalid input digest", pointer=f"{base}/inputDigest", expected=DIGEST_FORM)
+
+
+def _check_dependencies(record: dict, base: str) -> None:
     dependencies = record["dependencies"]
     _require(isinstance(dependencies, list), "dependencies must be an array",
              pointer=f"{base}/dependencies", expected="an array of nonempty strings")
@@ -175,6 +267,9 @@ def _validate_record(record: dict, base: str = "") -> None:
                  pointer=f"{base}/dependencies/{index}", expected="a nonempty string")
     _require(len(dependencies) == len(set(dependencies)), "duplicate dependency",
              pointer=f"{base}/dependencies", expected="an array of unique strings")
+
+
+def _check_read_versions(record: dict, base: str) -> None:
     versions = record["readVersions"]
     _require(isinstance(versions, dict), "readVersions must be an object",
              pointer=f"{base}/readVersions", expected="an object mapping resource names to integers >= 0")
@@ -183,6 +278,9 @@ def _validate_record(record: dict, base: str = "") -> None:
                  pointer=f"{base}/readVersions", expected="non-blank resource names as property names")
         _require(type(version) is int and version >= 0, "invalid read version",
                  pointer=f"{base}/readVersions/{key_token(resource)}", expected="an integer >= 0")
+
+
+def _check_effects(record: dict, base: str) -> None:
     effects = record["effects"]
     _require(isinstance(effects, dict), "invalid effects", pointer=f"{base}/effects",
              expected="an object with exactly the properties coverage, declared, inferred, observed")
@@ -205,6 +303,9 @@ def _validate_record(record: dict, base: str = "") -> None:
              pointer=f"{base}/effects/coverage/status", expected="one of complete, partial, unknown")
     _nonempty(coverage["domain"], "coverage domain", f"{base}/effects/coverage/domain")
     _nonempty(coverage["method"], "coverage method", f"{base}/effects/coverage/method")
+
+
+def _check_evidence(record: dict, base: str) -> None:
     _require(isinstance(record["evidence"], list) and record["evidence"],
              "evidence must be a nonempty array", pointer=f"{base}/evidence",
              expected="a nonempty array of evidence items")
@@ -212,8 +313,10 @@ def _validate_record(record: dict, base: str = "") -> None:
 
 def _validate_batch(records: list[dict], bases: list[str] | None = None) -> None:
     bases = bases or [f"/{index}" for index in range(len(records))]
+    errors = _Structural()
     for record, base in zip(records, bases):
-        _validate_record(record, base)
+        _validate_record(record, base, errors)
+    errors.finish()
     identifiers = [record["instanceId"] for record in records]
     attempts = [record["attemptId"] for record in records]
     _require(len(identifiers) == len(set(identifiers)), "duplicate instance ID", code="duplicate-instance-id")
@@ -549,7 +652,7 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
             "ruleSet": RULE_SET,
         },
     }
-    if classification == "independent-candidate" and _only_declared(left) and _only_declared(right):
+    if classification == "independent-candidate" and not observed and _only_declared(left) and _only_declared(right):
         # SPEC-069 REQ-015 / D7: completeness here is the producer's declaration, not an observation.
         interaction["completenessBasis"] = DECLARED_NOT_OBSERVED
     return interaction

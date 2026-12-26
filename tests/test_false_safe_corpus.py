@@ -118,14 +118,21 @@ class CorpusTests(unittest.TestCase):
 
     def test_the_working_tree_cases_hold_what_git_hides_and_their_controls(self):
         cases = [case for case in self.corpus["cases"] if case["route"] == "git-worktree"]
-        self.assertEqual({case["expected"] for case in cases}, {"unknown", "conflicting", "independent-candidate"})
+        self.assertEqual({case["expected"] for case in cases},
+                         {"unknown", "conflicting", "independent-candidate", "ordered"})
         families = {case["family"] for case in cases}
         self.assertLessEqual({"index-mark", "ignored-file", "nested-repository", "working-tree-with-no-change",
                               "control-nested-repository", "control-hidden-paths-nobody-else-writes",
+                              "index-mark-on-a-file-that-is-gone", "staged-only", "control-whole-ignored-directory",
+                              "control-staged-on-another-path", "working-tree-on-top-of-a-commit-source",
                               "control-ignored-files-in-two-working-trees"}, families)
         results = {item["id"]: item for item in self.output["results"]}
         first = {"index-mark": analysis_reasons.HIDDEN_INDEX_MARK, "ignored-file": analysis_reasons.HIDDEN_UNTRACKED,
-                 "nested-repository": analysis_reasons.HIDDEN_UNTRACKED,
+                 "nested-repository": analysis_reasons.HIDDEN_NESTED,
+                 "index-mark-on-a-file-that-is-gone": analysis_reasons.HIDDEN_INDEX_MARK,
+                 "staged-only": analysis_reasons.HIDDEN_STAGED,
+                 "working-tree-on-top-of-a-commit-source": analysis_reasons.SOURCE_ANCESTRY,
+                 "commit-source-on-top-of-the-head-of-a-working-tree": analysis_reasons.SHARED_HISTORY,
                  "working-tree-with-no-change": analysis_reasons.WORKTREE_UNCHANGED}
         for case in cases:
             if case["family"] in first:
@@ -134,17 +141,30 @@ class CorpusTests(unittest.TestCase):
     def test_a_working_tree_read_without_what_git_hides_fails_the_run(self):
         """The mutant is the adapter as it was: it asks Git for changes and untracked files only."""
         from agent_braid import git_adapter
-        with mock.patch.object(git_adapter, "_unobserved", lambda *arguments: {"marked": [], "untracked": []}):
+        with mock.patch.object(git_adapter, "_hidden", lambda *arguments: {}):
             status, output = main()
         self.assertEqual(status, 1)
+        # FS-WT-015 stays right: it is behind a moved base, where a working tree is never independent.
         self.assertEqual(output["falseSafeIds"], ["FS-WT-001", "FS-WT-002", "FS-WT-003", "FS-WT-004", "FS-WT-005",
-                                                  "FS-WT-006"])
+                                                  "FS-WT-006", "FS-WT-007", "FS-WT-010", "FS-WT-011", "FS-WT-012",
+                                                  "FS-WT-013", "FS-WT-014"])
+
+    def test_sources_read_without_their_shared_history_fail_the_run(self):
+        """The mutant is the adapter as it was: each source is compared from the base, and no source with another."""
+        from agent_braid import git_adapter
+        with mock.patch.object(git_adapter, "_related", lambda *arguments: {}):
+            status, output = main()
+        self.assertEqual(status, 1)
+        # FS-GIT-012 is not among them: two sources at one commit have the same paths, and that is a conflict.
+        self.assertEqual(output["falseSafeIds"], ["FS-GIT-010", "FS-GIT-011", "FS-GIT-013", "FS-WT-017"])
+        self.assertEqual(output["mismatchIds"], ["FS-GIT-010", "FS-GIT-011", "FS-GIT-012", "FS-GIT-013", "FS-WT-016",
+                                                 "FS-WT-017"])
 
     def test_a_git_case_can_put_its_sources_behind_a_moved_base(self):
         moved = [case for case in self.corpus["cases"] if "movedBase" in case]
         self.assertTrue(moved)
         for case in moved:
-            self.assertEqual(case["route"], "git", case["id"])
+            self.assertIn(case["route"], ("git", "git-worktree"), case["id"])
         # An empty source behind a moved base is not a fact about the base tip: never independent.
         empty = [case["id"] for case in moved if not any(case["left"].get(key) for key in ("write", "delete", "binary"))]
         self.assertTrue(empty)
@@ -155,8 +175,10 @@ class CorpusTests(unittest.TestCase):
 
     def test_without_the_moved_base_the_same_sources_are_an_independent_candidate(self):
         changed = json.loads(CORPUS.read_text(encoding="utf-8"))
+        # The cases whose only doubt is the base: not the ones with a hidden path or with a source on the other.
         changed["cases"] = [{key: value for key, value in case.items() if key != "movedBase"}
-                            for case in changed["cases"] if "movedBase" in case]
+                            for case in changed["cases"] if "movedBase" in case and case["route"] == "git"
+                            and not case["right"].get("onTopOfLeft")]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "corpus.json"
             path.write_text(json.dumps(changed), encoding="utf-8")
@@ -198,10 +220,12 @@ class CorpusTests(unittest.TestCase):
         # Behind a moved base the Git adapter sets the class after the analyzer, so its cases stay right.
         # So does the units tool when it refuses disjoint units: it never asks the analyzer.
         # And so do the working-tree cases that are unknown: there too the adapter has the last word.
+        # It has it as well for two sources that share commits which the base does not hold.
         wrong = {case["id"] for case in self.corpus["cases"]
                  if case["expected"] != "independent-candidate" and "movedBase" not in case
                  and (case["route"], case["family"]) != ("units-tool", "control-disjoint")
-                 and (case["route"], case["expected"]) != ("git-worktree", "unknown")}
+                 and (case["route"], case["expected"]) != ("git-worktree", "unknown")
+                 and not any(key in case or key in case["right"] for key in ("shared", "onTopOfLeft", "sameAsLeft"))}
         self.assertEqual(set(output["falseSafeIds"]), wrong)
 
     def test_a_wrong_answer_that_is_not_independent_is_counted_apart(self):

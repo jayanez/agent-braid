@@ -61,12 +61,16 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
 
 - `independent-candidate` compares paths, not meaning. It is not permission to merge. Review and test as always.
 - Give the base branch itself: with an older commit, later changes of the base are not seen.
-- In a worktree, Git does not compare ignored files, files marked assume-unchanged or skip-worktree, and a repository inside it. When
-  another branch or worktree changes such a path, the answer is `unknown` and says what to do
-  ([example](../pilot/EXAMPLES.md#what-git-hides-in-a-worktree)). Such a file on a path that nothing else changes is not seen, and neither is
-  a change of the executable bit alone where the repository sets `core.fileMode` to false.
-- A worktree where nothing is written yet is `unknown`, like a branch with no commit of its own. A worktree of a repository with more than
-  about 240,000 files is not answered (`output-limit`): commit the work and give the branch.
+- In a worktree, Git does not compare ignored files, files marked assume-unchanged or skip-worktree, a change that is staged and no longer
+  in the files, and a repository inside it. When another branch or worktree changes such a path, the answer is `unknown` and says what to
+  do ([example](../pilot/EXAMPLES.md#what-git-hides-in-a-worktree)). Such a file on a path that nothing else changes is not seen. Neither is
+  a change of the executable bit alone where the repository sets `core.fileMode` to false, nor, in a sparse checkout, a file deleted behind
+  its skip-worktree mark. Ignored files of two worktrees are not compared with each other.
+- A worktree where nothing is written yet is `unknown`, like a branch with no commit of its own.
+- A branch made on another branch of the same request is `ordered` after it. Two branches that share a commit which the base does not have
+  are `unknown`: give the base they both started from.
+- A worktree with more than about 200,000 ignored files that lie outside any ignored directory is not answered (`output-limit`): commit the
+  work and give the branch. The number of tracked files is no limit.
 - Claude often does not call the plugin unless you name it ([53 calls in 300 test requests](../../specs/091-invocation-gate/spec.md)).
 - Two findings, pr-1049 and pr-1363, are open in laboratory code that the plugin's server does not use.
 - The release is not signed and has no complete SBOM.

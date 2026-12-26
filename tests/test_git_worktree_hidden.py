@@ -255,15 +255,20 @@ class StatAndCacheTests(HiddenTestCase):
         self.assertEqual(provenance["operations"][0]["changes"], [{"status": "M", "path": "a.txt"}])
 
     def test_a_new_file_is_listed_with_an_untracked_cache_that_does_not_know_it(self):
-        tree = self.tree()
+        """The adapter passes no option against that cache: `git ls-files` does not use it, in either of its modes."""
+        branch = self.commit(self.base, "branch", {"a.txt": "edited\n"})
         self.git("config", "core.untrackedCache", "true")
-        self.git("update-index", "--untracked-cache", cwd=tree)
-        self.git("status", cwd=tree)
-        before = os.stat(tree / "src")
-        (tree / "src" / "new.py").write_text("new\n")
-        os.utime(tree / "src", ns=(before.st_atime_ns, before.st_mtime_ns))
-        _, provenance = self.pair(tree, self.commit(self.base, "branch", {"a.txt": "edited\n"}))
-        self.assertEqual(provenance["operations"][0]["changes"], [{"status": "A", "path": "src/new.py"}])
+        for mode in ("normal", "all"):
+            with self.subTest(mode=mode):
+                tree = self.tree("tree-" + mode)
+                self.git("config", "status.showUntrackedFiles", mode)
+                self.git("update-index", "--untracked-cache", cwd=tree)
+                self.git("status", cwd=tree)
+                before = os.stat(tree / "src")
+                (tree / "src" / "new.py").write_text("new\n")
+                os.utime(tree / "src", ns=(before.st_atime_ns, before.st_mtime_ns))
+                _, provenance = self.pair(tree, branch)
+                self.assertEqual(provenance["operations"][0]["changes"], [{"status": "A", "path": "src/new.py"}])
 
     def test_a_submodule_at_another_commit_is_a_change_whatever_the_repository_ignores(self):
         link = "1" * 40
@@ -314,12 +319,12 @@ class NestedRepositoryTests(HiddenTestCase):
 
     def test_a_branch_that_writes_where_the_nested_repository_is_gets_unknown(self):
         below = self.commit(self.base, "below", {".claude/worktrees/agent-1/a.txt": "tracked there\n"})
-        self.assert_hidden(self.pair(self.repo, below)[0], reasons.HIDDEN_UNTRACKED, ".claude/worktrees/agent-1/a.txt")
+        self.assert_hidden(self.pair(self.repo, below)[0], reasons.HIDDEN_NESTED, ".claude/worktrees/agent-1/a.txt")
         other = self.repo / "vendor" / "lib"
         other.mkdir(parents=True)
         self.git("init", "-q", str(other))
         above = self.commit(self.base, "above", {"vendor": "a file\n"})
-        self.assert_hidden(self.pair(self.repo, above)[0], reasons.HIDDEN_UNTRACKED, "vendor")
+        self.assert_hidden(self.pair(self.repo, above)[0], reasons.HIDDEN_NESTED, "vendor")
 
     def test_the_tool_answers_and_a_refusal_with_a_fixed_text_says_its_reason(self):
         far = self.commit(self.base, "far", {"src/app.py": "app edited\n"})
