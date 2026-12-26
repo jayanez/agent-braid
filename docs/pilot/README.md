@@ -58,7 +58,8 @@ files, the deletion left no data and the last line left no plugin file. The four
 
 **Steps, time and size to a first answer.** Six steps: get the installer, run it, set `AB`, register and answer `y`, reconnect or open a new session, and ask. The
 commands of the three runs, with a script that asked over stdio in place of the last two steps, took 6.5 to 6.6 s. **That is not the time of
-an installation:** nothing came from the network, and nobody had to read, type or sign in. The download is one shallow clone of 114,051,917 bytes (about 109 MiB). On
+an installation:** nothing came from the network, and nobody had to read, type or sign in. The download, also
+measured on that local copy, is one shallow clone of 114,051,917 bytes (about 109 MiB). On
 disk Claude Code keeps about 920 MiB. The time from the network is pending the published build.
 
 ## No automatic notices

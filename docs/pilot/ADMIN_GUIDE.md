@@ -314,5 +314,5 @@ also lists what is stored, what leaves the machine and the third-party component
   `admission-busy`; send them again.
 - Not observed for this kit: a real installation from the published tag, a session of Claude Code, WSL, managed
   settings inside a session ([what was tried](#managed-settings)), and how long the first answer takes. On Linux the package was checked on a
-  runner without Claude Code, and nothing was observed in a session ([figures](README.md#the-checks-of-the-pilot-build)).
+  runner with Claude Code and without a login, and nothing was observed in a session ([figures](README.md#the-checks-of-the-pilot-build)).
 - Report a vulnerability in private: [security policy](../../SECURITY.md).

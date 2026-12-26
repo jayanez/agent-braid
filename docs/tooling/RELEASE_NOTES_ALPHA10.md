@@ -102,8 +102,9 @@ No check used a model session. A check that was not run is not a pass.
 - **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 105 cases with 0 false "independent" answers, eight
   parallel calls that all answered, the update from alpha.9, going back and the deletion, without a loss of data.
   Also the installation, the update, going back and the removal with the release installer and the command line of Claude Code. The marketplace was a
-  local one, not GitHub.
-- **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download is one shallow clone of about 109 MiB, and Claude Code
+  local one, not GitHub. The check that a removal keeps the data removed alpha.9, because it ran after going back; the removal of this version was
+  checked only together with a new installation, and by following the guide.
+- **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download, measured on a local copy, is one shallow clone of about 109 MiB, and Claude Code
   keeps about 920 MiB on disk. On one Mac the commands took 6.5 to 6.6 s from a local copy, with a script that asked in place of a person. **That is not the
   time of an installation from the network,** which is **pending the published build**. No time is promised.
 

@@ -5,7 +5,7 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-26, with the checks of the definitive pilot build, in #2091.
+**Last update:** 2026-12-26, with the result of the pilot gate on the build of `fc699c4f`: refuted, nothing published. In #2091.
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -41,6 +41,15 @@ written before the trial, allows no second try. So nobody knows whether the noti
 `0.1.0-alpha.10` will have no automatic notices and no hook. It answers when somebody asks. It cost EUR 0 and one session (11 of 150). In that
 session a test hook looked for names of credentials in its environment and found none.
 
+**Result of 2026-12-26: the pilot gate was refuted, and nothing is published.** Two independent Fables judged the build of `fc699c4f`. Both
+refuted it. (1) The time from the installation to a first answer, following only the guide, was not measured, and a script does not replace
+it. (2) The reviews of the security had no record that another person can read. (3) One of them made the build answer "independent" for two
+works on the same file, because Git did not show the change in one worktree (an ignored file, or one marked `assume-unchanged` or
+`skip-worktree`). **The tech lead agent had entered T2 as complete, and that was wrong:** its written acceptance asks for tests of these two
+marks, and there was no code and no test. A line-by-line audit then found two more ways to a false "independent": a change that is only
+staged, and a branch made on top of another that undoes its work. That build is not published. The corrections, a new build and a new
+judgement come before any publication.
+
 **One reading of your words that you can change.** You wrote that the observation hooks of the inbox are published "aunque el piloto salga sin avisos". An
 independent agent read this as: together with the inbox, when the inbox is ready. It is not ready, and no session has run those hooks, so
 they wait for a later alpha. If you meant that they go into this pilot in any case, say so before the publication. Details: [entry B13](../../../specs/094-companion-notices/evidence/delegated-decisions-20261224.md#entries-of-the-tech-lead-agent).
@@ -71,7 +80,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Quota | available | the state only; account figures are not published |
 | Subagents | 188 so far, as counted by the orchestrating agent; the repository cannot confirm it | none |
 | Pull requests of the plan merged | 25, with this one (#2046 to #2053, #2073 to #2076, #2079 to #2091) | none |
-| Pilot conditions met | 5 (1, 2, 4, 9 and 10), entered by the tech lead agent; the refutation of condition 14 has not been made | 14 that hold the pilot |
+| Pilot conditions met | 0 on a build that can be published. The build of `fc699c4f` was refuted, and the next one is judged from the start | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (the pilot build exists; no row was judged on it) | 12; AXM-11 is waived, not met |
 
@@ -91,8 +100,8 @@ condition closer, the scope is reduced.
 | SPEC-094, notices companion | designed, probed on a host (10 of 12 sessions used), reviewed (#2053) and built (#2084); not measured, and not in `0.1.0-alpha.10` | see T8 |
 | T0, SPEC-079 freeze check | done (#2047) | none |
 | Shared contracts and ADR 0050, 0051 | code and schemas done (#2051); the two ADRs and SPEC-094 done (#2053) | none |
-| T1, analyzer: false "safe" answers | done (#2074) | none for the pilot; the known limits are in the corpus and in the dated note |
-| T2, Git: environment, moved base, textual merge | done (#2052) | none |
+| T1, analyzer: false "safe" answers | done (#2074) | **open again:** the refusals of a wrong `aim` request do not say what is wrong, and the corpus has no case of a worktree or of a moved base |
+| T2, Git: environment, moved base, textual merge | merged (#2052), **entered as done by mistake** | what a worktree hides (index marks, ignored files, staged-only changes) and branches made on top of another: false "independent", in correction |
 | T3, server: parallel calls and start | done (#2073). Eight parallel calls all answer only while the queue empties within 30 s | the checks in a session, listed under T7: not in this cycle |
 | T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
 | T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
@@ -116,11 +125,11 @@ Conditions 1 to 14 hold the pilot.
 
 | # | Condition | State |
 |---|---|---|
-| 1 | T1 complete | met (#2074): 96 cases, 0 false "safe" answers, also on the packaged plugin; the analyzer before it gives 67. The corpus has 105 cases since then, with 0 on the definitive build |
-| 2 | T2 complete | met (#2052) |
-| 3 | T3 complete | not met: the work is merged (#2073) and passes over stdio on the pilot build; not observed in a session, and nobody has judged it complete |
-| 4 | T6 complete | met (#2079) |
-| 5 | T4 and T5: the parts for Claude Code, the build and CI | not met: the work is merged and nobody has judged it on the pilot build |
+| 1 | T1 complete | not met. The gate judge did not judge it; the audit of the acceptance lines found that a wrong `aim` request gets one text for six different errors, and that the corpus has no case of a worktree or of a moved base. History: met by the entry of the tech lead agent (#2074), with 96 cases and 0 false "safe" answers; the analyzer before it gave 67 |
+| 2 | T2 complete | not met. Entered as met by mistake (#2052). Reproduced on the build of `fc699c4f`: false "independent" for a change under `assume-unchanged` or `skip-worktree`, for an ignored file, for a change that is only staged, and for a branch made on top of another that undoes its work |
+| 3 | T3 complete | met over stdio on the build of `fc699c4f`, by one judge and by the audit; not observed in a session. To repeat on the next build |
+| 4 | T6 complete | not met. The judge found a refusal without a reason: the main checkout as a source when it holds a worktree that is not ignored, as Claude Code makes them in `.claude/worktrees`. The same remainder as T3, "not observed in a session", applies here |
+| 5 | T4 and T5: the parts for Claude Code, the build and CI | met on the build of `fc699c4f`, by one judge. The audit found that the tests of the server that need the MCP SDK were skipped in CI; corrected with the next change. To repeat on the next build |
 | 6 | T10: setup in one step with worktrees, one-page guide, data note with the deletion command, message on unsupported platforms | not met: the texts are now those of a build without companion. On 2026-12-26 the commands of the guide were followed on the pilot build, without a session. Pasted in an interactive zsh, the default shell of macOS, the lines with a comment after `#` failed, so a user could install nothing, or remove the plugin and keep the data. The texts are corrected in #2089, with tests that fail on the earlier texts: no comment after a command, no companion on offer, and the data deleted in a block of its own before the plugin is removed. **On the definitive build** the corrected guide was followed three times with Claude Code 2.1.358 and pasted in an interactive zsh, without a session: every line ended without an error, the answers were the ones of the guide, no data and no plugin file stayed, and the guide still fits one page. Missing: a judgement, and the tag and the commit in the text after the publication |
 | 7 | T8, pieces 1 to 3 | **not met**: built and tested, never observed on a host. The fallback below applies |
 | 8 | Install, `doctor`, setup, analysis, update from alpha.9, rollback and uninstall work and lose no data, on the exact build and in clean profiles, on **both** macOS arm64 and an `ubuntu-24.04` runner; time, steps and download size published | not met. **On the definitive build,** without a session: macOS with Claude Code 26 pass, 0 fail, 4 not run; Linux with Claude Code, on the runner and without a login, the same (run 51942903059). So the fallback "package tested without a host" is not used. Steps and download size are published in the [kit](../../pilot/README.md#the-checks-of-the-pilot-build): six steps, about 109 MiB. The time is published only for a local copy and a script (6.5 to 6.6 s). The time to a first answer that a person asks Claude for needs a session, so it cannot be measured in this cycle; the refutation of condition 14 decides if the clause can be met in another way, for example with an answer over stdio |
