@@ -391,6 +391,47 @@ All of them were taken before any session of T012 and before its protocol was ha
     without `--zap`, and the user settings file is byte for byte the same.
   - Undo: before the session, do not run it, and alpha.10 ships the companion with H3 to H6 only. Afterwards the
     session cannot be undone, and there is no second preflight in this cycle.
+  - *Corrected on 2026-12-26, the same day, before any session:* this entry named the first text of the protocol and the
+    receipt of `latency` under it. Entry B10 replaced both, so this authorization starts nothing. The preflight needs a new
+    one, which names the new hash and the new receipt.
+- **B10, the protocol of T012 is fixed a second time, before any session (2026-12-26).** Decided by the tech lead agent
+  (Claude Opus 5.6) under the owner's delegation (decision 8 and the rule for a change of a measurement rule). Nothing had
+  run in a session: no preflight, no plan, no measured session. An independent readiness review of the preflight said
+  no-go. A Claude Fable 5.2 agent designed the correction, another one, which had written none of it, tried to refute the
+  design, and a Claude Opus 5.6 agent wrote the text and the program. Where the two differed, the more conservative choice
+  was taken. The result needs its own independent review before the merge.
+  - *Why.* The launcher read the field `message` of every event as an object. In the documented event
+    `system/permission_denied` it is a text. The preflight provokes four refusals, so a healthy one would have ended in an
+    error without a receipt, and T012 with it. Found by the review with a stand-in host; no session was used.
+  - *A deviation, disclosed.* The first text (commit `caca793b`, SHA-256 `59bd63d4...eafe`) said that nothing in it changes
+    after its commit, and entry B8 repeats that. This replacement departs from it, once. `latency`, the first command, had
+    already run under the first text. The new text (SHA-256 `5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421`) says
+    so in its status, and there is no third one: if it or its launcher is found wrong again, T012 ends for this cycle.
+  - *The reader.* No shape of a line ends it. Lines and parts that cannot be read are counted, and a session with one shows
+    no detection and no check, and is never void, so no other session replaces it. A first event with a missing field, a
+    later first event with another surface, and a change to another model are contamination. A result without `is_error` is
+    not a completed session; a list of refusals that is not whole, or a second result, is no list.
+  - *The session.* The host is told to drop messages of other sessions (`--settings {"crossSessionInbound":"refuse"}`), and
+    `CLAUDE_CODE_DISABLE_ARTIFACT=1`, `CLAUDE_CODE_ENABLE_CFC=0` and two switches against another model are set. A place with
+    an `AGENTS.md` is refused. The test that forbade `--settings` is replaced by one that allows exactly that one value.
+    None of this has been observed in a session.
+  - *Not changed.* The registered parameters, the arms, the seed, the cases, the thresholds, every point of the preflight
+    and its stop rule. No probe session, no check of the sign-in and no retry was added. Point 3 has no exempt name: the
+    host gives hooks a token of the inbox of the session, and the documentation does not say whether the scrub removes its
+    name. If it stays, a healthy preflight fails point 3 and T012 ends. When point 3 fails, the name can stand in
+    `names.out` on the same line as the id of the session.
+  - *Not certain.* Whether the sign-in of the real profile serves the command line is not known before the preflight. No
+    message about it goes to the owner before the preflight, and its start depends on no answer. One line of the host that
+    is no event is now enough to fail point 5.
+  - *The figures of `latency`.* The work directory `ab-t012-20261226` holds the receipt of the full run under the first
+    text; it has no session, and it stays until that receipt is in `specs/094-companion-notices/evidence/`. The full run and
+    the 20 cold ones are made again under this text, in new directories. Both sets are published, none is chosen, and a miss
+    in either is a miss.
+  - *For the owner's final list.* The protocol was replaced once after its hash, before any session. Only the owner can
+    exempt the token that the host makes for the inbox of a session, and only for a later cycle.
+  - Undo: before the preflight, do not run it. The first text is not a way back, because its launcher ends in the error
+    above and its sessions take messages of other sessions: then no session runs, T012 ends for this cycle, and alpha.10
+    ships the companion with H3 to H6 only.
 
 ## What the review did not check
 
