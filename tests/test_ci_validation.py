@@ -236,6 +236,14 @@ class CIValidationTests(unittest.TestCase):
         self.assertNotIn("${{", aggregate.split("        run: |\n", 1)[1].split("          PY\n", 1)[0])
         self.assertTrue(aggregate.rstrip().endswith("run: exit 1"))
 
+    def test_the_server_modules_that_need_the_sdk_run_with_it(self):
+        """The shards do not install the SDK, so there these tests are skipped."""
+        step = WORKFLOW.split("      - name: Validate optional MCP SDK in an isolated tooling environment\n", 1)[1]
+        step = step.split("\n\n", 1)[0]
+        for module in ("tooling_mcp", "tooling_mcp_acceptance", "tooling_mcp_service_layer", "plugin_mcp", "plugin_mcp_connection"):
+            self.assertRegex(step, rf"-m unittest .*\btests\.test_{module}\b")
+            self.assertIn('find_spec("mcp")', (ROOT / f"tests/test_{module}.py").read_text(encoding="utf-8").replace("'", '"'))
+
     def test_confirmation_and_final_checkpoint_recheck_cancellation(self):
         aggregate = WORKFLOW.split("  validate:\n", 1)[1]
         entry = aggregate.split("      - name: Reject cancellation before aggregation\n", 1)[1]
