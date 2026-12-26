@@ -943,9 +943,10 @@ session.
   with a commit in common that the base does not hold (two branches on one unmerged commit, a commit made on the
   `HEAD` of a worktree) is `unknown` with its reason. One more Git command for each request, `git rev-list`, lists
   those commits, and two more ask whether the repository rewrites its history. With a grafts file or a replace ref,
-  every pair of sources with commits past the base is `unknown`, first or later reason `The Git history needed to
-  compare a source with the base is incomplete.`; in a shallow clone, a pair of which one source reaches a commit
-  whose parents are missing.
+  no pair of sources with commits past the base is `independent-candidate`: it has the reason `The Git history needed
+  to compare a source with the base is incomplete.`, and it is `unknown` unless a conflict or a declared dependency
+  gives it another class. In a shallow clone the same holds for a pair of which one source reaches a commit whose
+  parents are missing.
 - **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
   repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
   one of those that Git does not read.

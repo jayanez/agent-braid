@@ -144,10 +144,12 @@ Sources that share history
     declared. The rule holds with and without the two options below.
 
     The rule needs the real parents. With a grafts file or a replace ref a
-    commit can show others, so every pair of sources with commits of their
-    own is ``unknown`` with ``HISTORY_INCOMPLETE``. In a shallow clone a
-    commit can show none: a pair is ``unknown`` with that reason when one of
-    its sources reaches such a commit past the base.
+    commit can show others, so no pair of sources whose tips are not the base
+    is ``independent-candidate``: it has the reason ``HISTORY_INCOMPLETE``,
+    and it is ``unknown`` unless a conflict or a declared dependency already
+    gives it another class. In a shallow clone a commit can show none, and
+    the same holds for a pair of which one source reaches such a commit past
+    the base.
 
 ``allow_moved_base`` (analysis only)
     By default ``baseRevision`` must be an ancestor of every source, because
@@ -241,10 +243,11 @@ Number of commands
     about 200,000 ignored files that lie outside any ignored directory. One
     more command for the request lists the commits of the sources that the
     base does not hold (``_related``), 82 bytes for each commit of a line of
-    history, read as a stream too: no number of commits is refused. A batch holds at most ``BATCH_BYTES`` of contents, so that is
-    what is in memory at a time. A
-    file that does not fit in a batch is read by a command of its own
-    (``git cat-file blob``), under the same limit as any other output (8 MB).
+    history, read as a stream too: no number of commits is refused. A
+    batch holds at most ``BATCH_BYTES`` of contents, so that is what is
+    in memory at a time. A file that does not fit in a batch is read by
+    a command of its own (``git cat-file blob``), under the same limit
+    as any other output (8 MB).
 
 Programs that the repository names
     Every command is built by ``git_analysis_env.analysis_command``: no
@@ -263,6 +266,7 @@ before the options existed. Added reasons come from ``analysis_reasons``.
 from __future__ import annotations
 
 import hashlib
+from itertools import combinations
 import json
 import os
 from pathlib import Path
@@ -312,7 +316,7 @@ UNOBSERVED_LIMIT = (
 # What the repository tells Git not to compare of a file's stat data is compared all the same: a
 # difference only makes Git read the file, so a setting can no longer hide an edit that kept size and time.
 _STRICT_STAT = ("-c", "core.trustctime=true", "-c", "core.checkStat=default")
-# The time limit of one Git command, with a budget or without one.
+# The time limit of a Git command without a budget and of one read as a stream; ``run_git`` has its own, the same.
 COMMAND_SECONDS = 30.0
 _EMPTY_SNAPSHOT = hashlib.sha256(b"").hexdigest()
 
@@ -1256,32 +1260,31 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
     commit of its own and is related to nothing.
 
     A history that does not show its real parents settles neither: with a grafts file or a
-    replace ref every pair of sources with commits of their own has ``HISTORY_INCOMPLETE``, and
-    so has, in a shallow clone, a pair of which one source reaches a commit that shows no parent.
+    replace ref every pair of sources whose tips are not the base has ``HISTORY_INCOMPLETE``,
+    without a listing, which would show the rewritten parents. So has, in a shallow clone, a
+    pair of which one source reaches a commit that shows no parent.
     """
     own = sorted({commit for commit, _ in tips.values()} - {base})
-    if sum(commit != base for commit, _ in tips.values()) < 2:
+    names = sorted(name for name, (commit, _) in tips.items() if commit != base)
+    if len(names) < 2:
         return {}
-    rewritten = _history_rewritten(root, env, budget)
+    if _history_rewritten(root, env, budget):
+        return dict.fromkeys(combinations(names, 2), reasons.HISTORY_INCOMPLETE)
     reach = _Reach({commit: 1 << position for position, commit in enumerate(own)})
     _git_stream(root, "rev-list", "--topo-order", "--parents", *own, "--not", base, env=env, budget=budget, sink=reach)
     cut = reach.open if reach.open and _history_cut(root, env, budget) else 0
     found = {}
-    names = sorted(tips)
-    for position, left in enumerate(names):
-        for right in names[position + 1:]:
-            (mine, left_whole), (theirs, right_whole) = tips[left], tips[right]
-            if mine not in reach.tips or theirs not in reach.tips:
-                continue
-            one, other = reach.bits[mine], reach.bits[theirs]
-            if rewritten:
-                found[left, right] = reasons.HISTORY_INCOMPLETE
-            elif left_whole and reach.tips[mine] & other or right_whole and reach.tips[theirs] & one:
-                found[left, right] = reasons.SOURCE_ANCESTRY
-            elif any(sources & one and sources & other for sources in reach.sets):
-                found[left, right] = reasons.SHARED_HISTORY
-            elif cut & (one | other):
-                found[left, right] = reasons.HISTORY_INCOMPLETE
+    for left, right in combinations(names, 2):
+        (mine, left_whole), (theirs, right_whole) = tips[left], tips[right]
+        if mine not in reach.tips or theirs not in reach.tips:
+            continue  # the base reaches one of them
+        one, other = reach.bits[mine], reach.bits[theirs]
+        if left_whole and reach.tips[mine] & other or right_whole and reach.tips[theirs] & one:
+            found[left, right] = reasons.SOURCE_ANCESTRY
+        elif any(sources & one and sources & other for sources in reach.sets):
+            found[left, right] = reasons.SHARED_HISTORY
+        elif cut & (one | other):
+            found[left, right] = reasons.HISTORY_INCOMPLETE
     return found
 
 

@@ -24,6 +24,9 @@ from scripts import run_false_safe_corpus as corpus_runner
 from tests.test_git_worktree_hidden import INDEPENDENT, HiddenTestCase
 
 
+CHANGED = "changed during observation; ask again when nothing writes to it$"
+
+
 class ValidityTestCase(HiddenTestCase):
     def classes(self, sources, **options):
         """``{(left, right): interaction}`` for several named sources."""
@@ -273,6 +276,53 @@ class SharedHistoryTests(ValidityTestCase):
                                      ("unknown", reasons.HISTORY_INCOMPLETE))
             self.assertEqual(self.pair(first, apart, **options)[0]["classification"], INDEPENDENT)
         self.assert_ordered(self.pair(undone, merge)[0])  # what the clone does show still counts
+        # Two sources that each reach a cut commit: each of them loses its independence of a third.
+        lost = self.commit(self.base, "lost", {"lost.txt": "lost\n"})
+        tree = self.git("rev-parse", lost + "^{tree}")
+        other = self.git("commit-tree", tree, "-p", self.base, "-p", lost, "-m", "other")
+        self.git("branch", "other", other)
+        (self.repo / ".git" / "shallow").write_text(f"{undone}\n{lost}\n")
+        pairs = self.classes({"cut-1": merge, "cut-2": other, "third": apart})
+        self.assertEqual({pair: item["classification"] for pair, item in pairs.items()}, dict.fromkeys(
+            (("cut-1", "cut-2"), ("cut-1", "third"), ("cut-2", "third")), "unknown"))
+        (self.repo / ".git" / "shallow").unlink()
+        self.assertEqual(self.pair(merge, apart)[0]["classification"], INDEPENDENT)
+
+    def test_a_graft_that_makes_the_history_a_cycle_is_never_independent(self):
+        onto = self.commit(self.base, "onto", {"n.txt": "n\n"}, branch=False)
+        first = self.commit(onto, "one", {"a.txt": "a edited\n"})
+        undone = self.commit(first, "undone", {"a.txt": "a\n", "d.txt": "d\n"})
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "grafts").write_text(f"{onto} {self.base} {first}\n")
+        for options in ({}, {"allow_moved_base": True, "textual_merge": True}):
+            with self.subTest(options=options):
+                report, _ = analyze_git_with_provenance(self.request(first, undone, base=onto), **options)
+                self.assertEqual(report["interactions"][0]["classification"], "unknown")
+                self.assertIn(reasons.HISTORY_INCOMPLETE, report["interactions"][0]["reasons"])
+
+    def test_a_second_root_in_a_full_clone_cuts_nothing(self):
+        apart = self.commit(self.base, "beside", {"beside.txt": "beside\n"})
+        root = self.commit(None, "imported", {"imported.txt": "imported\n"})
+        tree = self.git("rev-parse", apart + "^{tree}")
+        merge = self.git("commit-tree", tree, "-p", self.base, "-p", root, "-m", "import")
+        self.git("branch", "with-import", merge)
+        far = self.commit(self.base, "far", {"far.txt": "far\n"})
+        self.assertEqual(self.pair(merge, far)[0]["classification"], INDEPENDENT)
+
+    def test_the_order_of_the_sources_and_one_on_the_base_do_not_matter(self):
+        tree = self.root / "past"
+        self.git("worktree", "add", "-q", "--detach", str(tree), self.first)
+        (tree / "a.txt").write_text("a\n")
+        (tree / "c.txt").write_text("the work\n")
+        for pair in ((tree, self.second), (self.second, tree)):  # the commit does not hold what the tree did not commit
+            self.assertEqual(self.pair(*pair)[0]["classification"], "unknown")
+        for pair in ((tree, self.first), (self.first, tree)):
+            self.assert_ordered(self.pair(*pair)[0])
+        found = self.classes({"a-first": self.first, "b-second": self.second, "c-base": self.base},
+                             allow_moved_base=False, textual_merge=False)
+        self.assertEqual({pair: item["classification"] for pair, item in found.items()},
+                         {("a-first", "b-second"): "ordered", ("a-first", "c-base"): INDEPENDENT,
+                          ("b-second", "c-base"): INDEPENDENT})
 
     def test_a_long_history_past_the_base_is_read_piece_by_piece_and_never_refused(self):
         reach = git_adapter._Reach({"b": 1, "c": 2, "d": 4})
@@ -420,7 +470,7 @@ class WorkingTreeInUseTests(ValidityTestCase):
             with self.subTest(moment=moment), patch.object(git_adapter, "_hidden", unhiding), \
                     patch.object(git_adapter, "_snapshot", recording):
                 # What stopped being hidden just before the listing is seen by the observation that follows it.
-                with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "changed during observation"):
+                with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, CHANGED):
                     self.pair(tree, branch)
                 self.assertEqual(order[:3], ["snapshot", "hidden", "snapshot"])
 
@@ -479,7 +529,7 @@ class WorkingTreeInUseTests(ValidityTestCase):
             (tree / "c.txt").write_text(f"visible, {len(calls)}\n")
             return result
         with patch.object(git_adapter, "_snapshot", writing):
-            with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "changed during observation"):
+            with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, CHANGED):
                 self.pair(tree, branch)
 
     def big(self, sparse):

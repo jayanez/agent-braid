@@ -272,6 +272,9 @@ class MpcAcceptance(unittest.TestCase):
         self.assertEqual(self.service._safe_error(caught.exception),
                          "Git source changed during observation; ask again when nothing writes to it; "
                          "no relationship was determined")
+        with self.assertRaises(git_adapter.InvalidGitAnalysis) as caught:  # a refusal is no failed observation
+            git_adapter._require(False, "changed file exceeds 8 MB")
+        self.assertEqual(self.service._safe_error(caught.exception), "changed file exceeds 8 MB")
         git_error = git_adapter.InvalidGitAnalysis("unsupported state in /private/path")
         self.assertEqual(self.service._safe_error(git_error), "The bounded operation was refused")
         self.assertEqual(len(self.service._safe_error(analysis.InvalidAnalysis("x" * 5000))), 1024)

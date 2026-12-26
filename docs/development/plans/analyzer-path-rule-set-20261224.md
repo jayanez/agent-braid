@@ -939,8 +939,8 @@ pull request and is not claimed here. Where this section says otherwise than an 
 
 | | After section 15 | Now | Undo |
 |---|---|---|---|
-| A grafts file or a replace ref, on the path without the two options (replay, runtime, command line) | a graft that cuts `B` from `A` gave `independent-candidate`; the tool surface answered `unknown` | `unknown`, `HISTORY_INCOMPLETE`, for every pair of sources with commits past the base, on both | `rewritten` in `_related` |
-| A shallow clone in which a source reaches, past the base, a commit whose parents are missing | by their paths from the base, also on the tool surface when the base is still an ancestor (a merge) | `unknown`, `HISTORY_INCOMPLETE`. Found while closing the item above | `cut` in `_related` |
+| A grafts file or a replace ref, on the path without the two options (replay, runtime, command line) | a graft that cuts `B` from `A` gave `independent-candidate`; the tool surface answered `unknown` | never `independent-candidate`, on both: `HISTORY_INCOMPLETE`, and `unknown` unless a conflict or a declared dependency gives another class | the `_history_rewritten` branch of `_related` |
+| A shallow clone in which a source reaches, past the base, a commit whose parents are missing | by their paths from the base, also on the tool surface when the base is still an ancestor (a merge) | the same, for the pairs of that source. Found while closing the item above | `cut` in `_related` |
 | More than about 100,000 commits past the base | refused (`output-limit`) | read as a stream. The listing has the parents after their children (`--topo-order`), so only the parents still to come are kept and no number of commits is refused; the time limit of a command holds | `_Reach` |
 | A working tree that changes during the call, at the tool | `Git observation failed; no relationship was determined` | `Git source changed during observation; ask again when nothing writes to it; no relationship was determined`. Any other refusal made of constants is shown the same way | the order of the branches in `ToolingService._safe_error` |
 | The remedy of `HIDDEN_STAGED` for a working tree whose `HEAD` is past the base | `commit it, or take it back with git restore --staged`: the second does nothing there | `commit the files as they are, or take a staged change back with git restore --staged` | the constant and its two copies |
@@ -950,6 +950,6 @@ pull request and is not claimed here. Where this section says otherwise than an 
 Kept: `_git_stream` repeats the process control of `git_process.run_git`. Earlier evidence binds the bytes of
 `git_process.py`, so the two are not joined here.
 
-Cost: two more Git commands for a request in which two sources have commits past the base (55 becomes 57 when both
-do; a working tree on the base against one branch still has 55), and a third in a repository where one of them
-reaches a commit with no parent.
+Cost: two more Git commands for a request in which two sources are past the base (two commits: 37 before, 39 now; two
+working trees: 65 and 67), none for a working tree on the base against one branch, and a third where one of the
+sources reaches a commit with no parent. A history of 120,000 commits past the base was answered in 2.1 s.
