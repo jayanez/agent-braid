@@ -24,6 +24,48 @@ Worktree sources
     no environment: it describes that environment, and says nothing of one
     the caller built.
 
+What Git does not compare in a working tree
+    ``git diff`` and the list of untracked files leave out what the working
+    tree hides, so the adapter asks for it (``_unobserved``) and a pair is
+    ``independent-candidate`` only when neither source hides a path that the
+    other changes:
+
+    - an index entry marked assume-unchanged, and one marked skip-worktree
+      whose file is there. Git takes such a file as unchanged without a look
+      at it. A skip-worktree entry with no file is the normal state of a
+      sparse checkout: nothing is written there, and it is not counted;
+    - a file that an ignore rule hides: ``.gitignore``, the repository's
+      ``info/exclude``, and the user's ignore file when it applies;
+    - another repository or worktree below the working tree, which Git names
+      and does not read. It used to be refused; now its path is unobserved.
+
+    These paths are no change of the source: the record, its digests and the
+    provenance are as without them. When a changed path of the other source
+    meets one of them under the rule of ``footprint_overlap`` (the same path,
+    one inside the other, or a spelling that some file system joins), the
+    pair gets ``HIDDEN_INDEX_MARK`` or ``HIDDEN_UNTRACKED``, an
+    ``independent-candidate`` becomes ``unknown``, and the resources of those
+    changes are added to ``sharedResources``, which is where the caller reads
+    the path. Two working trees that mark one path are treated the same way.
+    Ignored files of two working trees are not compared with each other: a
+    build directory in each is normal. The sentences name the remedy; after
+    it the pair is answered from the files.
+
+    Stat data that the repository tells Git not to trust (``core.trustctime``,
+    ``core.checkStat``) is compared all the same, and no cache of untracked
+    files is used. ``--ignore-submodules=dirty`` is given on the command
+    line, where it goes before ``diff.ignoreSubmodules`` and
+    ``submodule.<name>.ignore``: a submodule at another commit is a change
+    whatever they say.
+
+    Still not observed, and said in ``UNOBSERVED_LIMIT`` of every report with
+    a worktree source: a hidden file on a path that no other source of the
+    request changes; a change of the executable bit alone where the
+    repository sets ``core.fileMode`` to false. Also not observed: an edit
+    that keeps the size of a file and sets its modification time back, when
+    its change time falls in the same second as the one the index holds
+    (Git compares whole seconds on some builds).
+
 ``allow_moved_base`` (analysis only)
     By default ``baseRevision`` must be an ancestor of every source, because
     replay and the runtime rebuild the exact patch from it; a source that
@@ -78,9 +120,22 @@ A source with no change
     One empty source gets two answers by option. A commit source that is
     ``baseRevision`` itself is an observed fact without ``allow_moved_base``,
     and its pairs can be ``independent-candidate``; with the option it gives
-    ``SOURCE_MERGED`` and its pairs are ``unknown``. A clean worktree on the
-    base is an observed fact in both modes. The answer with the option is
-    the more conservative of the two.
+    ``SOURCE_MERGED`` and its pairs are ``unknown``. A working tree on the
+    base with no change is the same: an observed fact without the option,
+    and ``WORKTREE_UNCHANGED`` with it, so its pairs are ``unknown``. The
+    answer with the option is the more conservative of the two.
+
+    Why ``unknown`` and not a reason beside ``independent-candidate``: the
+    option is the one of the tool surface, where the question comes before or
+    during the work. A working tree with nothing written says nothing of the
+    work that will be written there, and "footprints are disjoint" about an
+    empty footprint reads as leave to run it beside anything. A caller acts
+    on the class and on the counts of the summary, not on a second reason
+    line. The same question about a branch already answered ``unknown``
+    (``SOURCE_MERGED``), so one rule now holds for both kinds of source.
+    Nothing is lost: a working tree that will stay empty needs no ordering.
+    Replay and the runtime call without the option, on records of finished
+    work, and keep the observed fact.
 
 Number of commands
     One observation of a source runs a bounded number of Git commands, not a
@@ -89,7 +144,13 @@ Number of commands
     --batch-check`` and the contents from ``git cat-file --batch``, which gets
     object ids on its standard input and never a path; for a worktree source
     the index entries come from ``git ls-files --stage``, one command for each
-    ``INDEX_PATH_BYTES`` of changed paths. A batch holds at most
+    ``INDEX_PATH_BYTES`` of changed paths, and what Git does not compare from
+    two more commands: ``git ls-files -v``, one line for each index entry, and
+    the ignored files with a directory of them as one name. The first is the
+    only output that grows with the size of the repository: under the 8 MB
+    limit of one command that is about 240,000 files with paths of 30 bytes
+    (measured: 33 bytes for each file), and a larger index is refused
+    (``output-limit``). A batch holds at most
     ``BATCH_BYTES`` of contents, so that is what is in memory at a time. A
     file that does not fit in a batch is read by a command of its own
     (``git cat-file blob``), under the same limit as any other output (8 MB).
@@ -120,7 +181,7 @@ import subprocess
 from . import analysis_reasons as reasons
 from . import git_place
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
-from .footprint_overlap import _fold_path
+from .footprint_overlap import _first_names, _fold_path
 from .git_analysis_env import analysis_command, analysis_environment, user_excludes_file
 from .git_process import GitCommandBudget, GitCommandFailure, run_git
 from .git_textual_merge import ATTRIBUTES_LIMIT, TextualMerge
@@ -142,18 +203,36 @@ USER_CONFIGURATION_LIMIT = (
     "A working-tree source is read without user Git configuration other than the ignore file: a "
     "file that a user-level filter or line-ending setting would normalize can count as changed."
 )
+UNOBSERVED_LIMIT = (
+    "In a working-tree source Git does not compare ignored files, nested repositories or index entries marked "
+    "assume-unchanged or skip-worktree: a pair is unknown when the other source changes such a path, and such a file "
+    "anywhere else is not observed. Where the repository sets core.fileMode to false, a change of the executable "
+    "bit alone is not observed either."
+)
+# What the repository tells Git not to compare of a file's stat data is compared all the same: a
+# difference only makes Git read the file, so a setting can no longer hide an edit that kept size and time.
+_STRICT_STAT = ("-c", "core.trustctime=true", "-c", "core.checkStat=default")
 _EMPTY_SNAPSHOT = hashlib.sha256(b"").hexdigest()
 
 
 class InvalidGitAnalysis(InvalidAnalysis):
-    """The Git request or observed repository state is unsupported."""
+    """The Git request or observed repository state is unsupported.
+
+    ``fixed`` says that the whole text is made of constants of this module, with no path, request
+    value or Git output in it, so a tool surface can show it as the reason of the refusal. It is
+    true for every refusal of ``_require`` and false for one raised with what Git printed.
+    """
+
+    fixed = False
 
 
 def _require(condition: bool, message: str, *, pointer: str | None = None,
              expected: str | None = None) -> None:
-    """Structural checks pass ``pointer`` and ``expected`` (fixed text); others stay masked upstream."""
+    """Refuse with a message made of constants: never a path, a request value or Git output."""
     if not condition:
-        raise InvalidGitAnalysis(message, pointer=pointer, expected=expected)
+        error = InvalidGitAnalysis(message, pointer=pointer, expected=expected)
+        error.fixed = True
+        raise error
 
 
 def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
@@ -297,8 +376,8 @@ def _repo_root(path: Path, env: dict[str, str] | None = None,
     _require(root.is_absolute() and root.is_dir(), "repository must be a non-bare worktree")
     root = root.resolve()
     # `core.worktree` can name the checkout of another repository, and every later command runs in `root`.
-    if root != path and _git_directory(root, env, budget) != _git_directory(path, env, budget):
-        raise InvalidGitAnalysis("the Git data of the directory names a working tree of another repository")
+    _require(root == path or _git_directory(root, env, budget) == _git_directory(path, env, budget),
+             "the Git data of the directory names a working tree of another repository")
     return root
 
 
@@ -417,26 +496,70 @@ def _folded(path: str) -> tuple[str, ...]:
     return tuple(_fold_path([segment for segment in path.split("/") if segment not in ("", ".")]))
 
 
-def _paths_overlap(left: list[str], right: list[str]) -> bool:
-    """True unless every pair of observed Git paths is disjoint under ``footprint_overlap``.
+def _segments(path: str) -> list[str]:
+    return [segment for segment in path.split("/") if segment not in ("", ".")]
+
+
+def _spellings(path: str):
+    """``((directory, folded name), segment)`` for each directory of a path and the name by which the path goes on."""
+    segments = _segments(path)
+    for position, name in enumerate(_first_names(segments)):
+        if name is not None:
+            yield (tuple(segments[:position]), name), segments[position]
+
+
+class _Paths:
+    """Git paths, indexed to ask whether a path is not disjoint from one of them under ``footprint_overlap``.
 
     Two Git paths are not disjoint there when the folded segments of one are a prefix of the
-    other's (the same file, a directory above it, or a case or normalization variant). A path
-    whose segments all fold to nothing, or with a piece that folds to ``..``, is the root, a
-    prefix of every path. This is that rule over two indexes instead of one ``overlap`` call per
-    pair; ``tests/test_git_adapter_moved_base.py`` holds the two equal, on listed and on random
-    paths.
+    other's (the same file, a directory above it, or a case or normalization variant), or when
+    they part at one folded name in two spellings (``Lib/a`` and ``lib/b``). A path whose
+    segments all fold to nothing, or with a piece that folds to ``..``, is the root, a prefix of
+    every path. ``tests/test_git_adapter_moved_base.py`` holds ``meets`` equal to one ``overlap``
+    call for each pair, on listed and on random paths.
     """
-    files, above = set(), set()
-    for path in right:
+
+    def __init__(self, paths) -> None:
+        self.files, self.above, self.spelled = set(), set(), {}
+        for path in paths:
+            key = _folded(path)
+            self.files.add(key)
+            self.above.update(key[:length] for length in range(len(key)))
+            for place, segment in _spellings(path):
+                self.spelled.setdefault(place, set()).add(segment)
+
+    def meets(self, path: str) -> bool:
         key = _folded(path)
-        files.add(key)
-        above.update(key[:length] for length in range(len(key)))
-    for path in left:
-        key = _folded(path)
-        if key in files or key in above or any(key[:length] in files for length in range(len(key))):
+        if key in self.files or key in self.above or any(key[:length] in self.files for length in range(len(key))):
             return True
-    return False
+        return any(self.spelled.get(place, {segment}) != {segment} for place, segment in _spellings(path))
+
+
+def _paths_overlap(left: list[str], right: list[str]) -> bool:
+    """True unless every pair of observed Git paths is disjoint under ``footprint_overlap`` (``_Paths``)."""
+    index = _Paths(right)
+    return any(index.meets(path) for path in left)
+
+
+def _unobserved(worktree: Path, ignore: tuple[str, ...], env: dict[str, str] | None,
+                budget: GitCommandBudget | None) -> dict[str, list[str]]:
+    """Paths of a working tree whose files Git does not compare, in two commands whatever their number.
+
+    ``marked`` are index entries that Git takes as unchanged without a look at the file: every
+    entry marked assume-unchanged, and an entry marked skip-worktree whose file is there. A
+    skip-worktree entry with no file is the normal state of a sparse checkout and is left out.
+    ``untracked`` are the files that an ignore rule hides; a directory with nothing but such
+    files is one name, so a build directory costs one line.
+    """
+    marked = []
+    for entry in _git(worktree, "ls-files", "-v", "-z", env=env, budget=budget).split(b"\0"):
+        tag, name = entry[:1], entry[2:]  # "H name"; a lower-case tag is assume-unchanged, S is skip-worktree
+        if tag.islower() or tag == b"S" and os.path.lexists(os.path.join(os.fsencode(worktree), name)):
+            marked.append(_decode(name, "index path"))
+    ignored = _git(worktree, *ignore, "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
+                   "--directory", env=env, budget=budget)
+    return {"marked": marked,
+            "untracked": [_decode(item, "ignored path").rstrip("/") for item in ignored.split(b"\0") if item]}
 
 
 def _parse_name_status(output: bytes) -> list[tuple[str, str]]:
@@ -459,7 +582,13 @@ def _snapshot(root: Path, base: str, source: dict,
               budget: GitCommandBudget | None = None,
               pointer: str | None = None,
               history: dict | None = None,
-              excludes: str | None = None) -> tuple[list[tuple[str, str]], str, str]:
+              excludes: str | None = None,
+              unobserved: dict | None = None) -> tuple[list[tuple[str, str]], str, str]:
+    """Changes, resolved source and fingerprint of one source.
+
+    ``unobserved``, when given, is filled for a worktree source with the paths that Git does not
+    compare there (``_unobserved``, and the nested repositories among the untracked paths).
+    """
     kind = source.get("kind")
     here = pointer or ""
     _require(kind in {"commit", "worktree"}, "unsupported Git source kind",
@@ -527,7 +656,7 @@ def _snapshot(root: Path, base: str, source: dict,
         return [], f"worktree:{head}", _EMPTY_SNAPSHOT
     # Without --ignore-submodules Git runs a status in every checked-out submodule, under that
     # submodule's own configuration (its filters included). "dirty" still compares its commit.
-    raw = _git(worktree, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+    raw = _git(worktree, *_STRICT_STAT, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
                "--name-status", "-z", "--no-renames", start, "--", env=env, budget=budget)
     # The user's ignore file counts as in Git: only when the repository configuration names none.
     ignore: tuple[str, ...] = ()
@@ -537,10 +666,19 @@ def _snapshot(root: Path, base: str, source: dict,
         _require(own.returncode in {0, 1}, "Git configuration observation failed")
         if own.returncode == 1:
             ignore = ("-c", f"core.excludesFile={excludes}")
+    ignore += ("-c", "core.untrackedCache=false")  # the directories are read, never a cache of their times
     untracked = _git(worktree, *ignore, "ls-files", "-z", "--others", "--exclude-standard",
                      env=env, budget=budget)
     changes = _parse_name_status(raw)
     untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0") if item]
+    # A name that ends in a slash is another repository or worktree below this one. Git does not read
+    # its files, and they are not a change of this source: the path is unobserved, like an ignored one.
+    nested = [path.rstrip("/") for path in untracked_paths if path.endswith("/")]
+    untracked_paths = [path for path in untracked_paths if not path.endswith("/")]
+    if unobserved is not None:
+        unobserved.clear()
+        unobserved.update(_unobserved(worktree, ignore, env, budget))
+        unobserved["untracked"] += nested
     changes.extend(("A", path) for path in untracked_paths)
     modes = _index_modes(worktree, [path for status, path in changes if status in {"A", "M"}],
                          env, budget)
@@ -561,7 +699,7 @@ def _snapshot(root: Path, base: str, source: dict,
                 status = "B"
         classified.append((status, path))
     changes = classified
-    payload = _git(worktree, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+    payload = _git(worktree, *_STRICT_STAT, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
                    "--binary", "--no-renames", start, "--", env=env, budget=budget)
     hashes = []
     for name in sorted(untracked_paths):
@@ -583,7 +721,11 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             env: dict[str, str] | None = None,
             budget: GitCommandBudget | None = None, pointer: str | None = None,
             moved: bool = False, excludes: str | None = None) -> tuple[dict, dict]:
-    """Return the AIM record and its observation; with ``moved`` the observation has a ``history``."""
+    """Return the AIM record and its observation; with ``moved`` the observation has a ``history``.
+
+    The observation also has ``unobserved`` (``_snapshot``) and ``resources``, the resource of each
+    changed path; the caller takes both out before the observation is stored.
+    """
     required = {"instanceId", "attemptId", "source", "dependencies", "uncertainPaths"}
     here = pointer or ""
     at = (lambda name: f"{here}/{name}") if pointer is not None else (lambda name: None)
@@ -605,16 +747,19 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
                      expected="a nonempty string" if pointer is not None else None)
     _require(isinstance(operation["source"], dict), "invalid Git source", pointer=at("source"),
              expected="an object describing a commit or worktree source" if pointer is not None else None)
+    unobserved, unobserved_again = {}, {}
     if moved:
         history, again = {}, {}
-        before = _snapshot(root, base, operation["source"], env, budget, at("source"), history, excludes)
-        after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes)
+        before = _snapshot(root, base, operation["source"], env, budget, at("source"), history, excludes, unobserved)
+        after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes,
+                          unobserved_again)
         _require(history == again, "Git source changed during observation")
     else:
         history = None
-        before = _snapshot(root, base, operation["source"], env, budget, at("source"), None, excludes)
-        after = _snapshot(root, base, operation["source"], env, budget, at("source"), None, excludes)
-    _require(before == after, "Git source changed during observation")
+        before = _snapshot(root, base, operation["source"], env, budget, at("source"), None, excludes, unobserved)
+        after = _snapshot(root, base, operation["source"], env, budget, at("source"), None, excludes,
+                          unobserved_again)
+    _require(before == after and unobserved == unobserved_again, "Git source changed during observation")
     changes, resolved, snapshot = before
     undetermined = False
     if history is not None:
@@ -632,7 +777,11 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             if not changes:
                 # Nothing of its own behind a base that moved: not a fact about the base tip.
                 history["reasons"].append(reasons.NO_EFFECTS)
+        elif not changes and not undetermined and history["commit"] is None:
+            # A working tree on the base with nothing written: the work has not started, or it is hidden.
+            history["reasons"].append(reasons.WORKTREE_UNCHANGED)
     effects = []
+    resources = {}
     partial = False
     for status, path in sorted(changes, key=lambda item: (item[1], item[0])):
         resource = f"git://{repo_id}/{path}"
@@ -645,6 +794,7 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
         else:
             kind = "write"
         effects.append({"kind": kind, "resource": resource})
+        resources[path] = resource
     if uncertain:
         partial = True
     observation = {
@@ -678,17 +828,59 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             "assuranceClass": 1,
         }],
     }
+    observation = {**observation, "unobserved": unobserved, "resources": resources}
     if history is not None:
-        observation = {**observation, "history": history}
+        observation["history"] = history
     return record, observation
 
 
+_UNOBSERVED = (("marked", reasons.HIDDEN_INDEX_MARK), ("untracked", reasons.HIDDEN_UNTRACKED))
+
+
+def _unobserved_pairs(report: dict, sources: dict[str, dict]) -> dict[tuple[str, str], list[str]]:
+    """The reasons of each pair in which one source changes a path that the other does not observe.
+
+    ``sources`` maps an operation to its ``unobserved`` paths and to the ``resources`` of its
+    changed paths. The resources of the changes that met such a path are added to the pair's
+    ``sharedResources``: that is where the caller reads which path it is. Two sources that both
+    mark one path in the index hide it from each other, and get the reason too. Ignored files of
+    two working trees are not compared with each other: each tree has its own.
+    """
+    indexes: dict[tuple[str, str], _Paths] = {}
+
+    def index(name: str, cause: str) -> _Paths | None:
+        paths = sources[name]["unobserved"].get(cause)
+        if paths and (name, cause) not in indexes:
+            indexes[name, cause] = _Paths(paths)
+        return indexes.get((name, cause))
+
+    found = {}
+    for interaction in report["interactions"]:
+        added, shared = [], set()
+        for mine, theirs in ((interaction["left"], interaction["right"]), (interaction["right"], interaction["left"])):
+            for cause, sentence in _UNOBSERVED:
+                hidden = index(mine, cause)
+                if hidden is None:
+                    continue
+                met = [resource for path, resource in sources[theirs]["resources"].items() if hidden.meets(path)]
+                shared.update(met)
+                if met or cause == "marked" and mine == interaction["left"] and any(
+                        hidden.meets(path) for path in sources[theirs]["unobserved"].get("marked", ())):
+                    added.append(sentence)
+        if added:
+            found[interaction["left"], interaction["right"]] = list(dict.fromkeys(added))
+            interaction["sharedResources"] = sorted({*interaction["sharedResources"], *shared})
+    return found
+
+
 def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
-           env: dict[str, str], budget: GitCommandBudget | None, textual_merge: bool) -> list[dict]:
-    """Run the textual merges and apply their results and the history reasons to the pairs.
+           env: dict[str, str], budget: GitCommandBudget | None, textual_merge: bool,
+           unobserved: dict[tuple[str, str], list[str]]) -> list[dict]:
+    """Run the textual merges and apply their results, the history reasons and the reasons of
+    unobserved paths (``_unobserved_pairs``) to the pairs.
 
     Returns the pair results for the provenance. An ``ordered`` pair keeps its class; a textual
-    conflict makes any other pair ``conflicting``; a history reason makes an
+    conflict makes any other pair ``conflicting``; a history reason or an unobserved path makes an
     ``independent-candidate`` pair ``unknown``. A source behind a moved base whose merge with the
     base tip is not available has such a reason: only a completed, clean merge leaves it without
     one. Nothing here makes a pair more permissive.
@@ -716,8 +908,9 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
     sentence = {"clean": reasons.TEXTUAL_CLEAN, "conflict": reasons.TEXTUAL_CONFLICT,
                 "unavailable": reasons.TEXTUAL_UNAVAILABLE}
     for interaction in report["interactions"]:
-        added = [reason for name in (interaction["left"], interaction["right"])
-                 for reason in histories.get(name, {}).get("reasons", [])]
+        added = unobserved.get((interaction["left"], interaction["right"]), []) + [
+            reason for name in (interaction["left"], interaction["right"])
+            for reason in histories.get(name, {}).get("reasons", [])]
         merge = interaction.get("textualMerge")
         current = interaction["classification"]
         changed = None
@@ -790,6 +983,8 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
         observations.append((operation["instanceId"], observation))
     histories = {identifier: observation.pop("history") for identifier, observation in observations
                  if "history" in observation}
+    sources = {identifier: {name: observation.pop(name) for name in ("unobserved", "resources")}
+               for identifier, observation in observations}
     if textual_merge:
         for (identifier, observation), operation in zip(observations, operations):
             histories.setdefault(identifier, {
@@ -806,13 +1001,15 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     )
     if any(operation["source"]["kind"] == "worktree" for operation in operations):
         report["limits"].append(WORKTREE_LIMIT)
+        report["limits"].append(UNOBSERVED_LIMIT)
         if own_environment:
             report["limits"].append(USER_CONFIGURATION_LIMIT)
+    unobserved = _unobserved_pairs(report, sources)
     merges = []
-    if histories:
+    if histories or unobserved:
         if allow_moved_base:
             report["limits"].append(MOVED_BASE_LIMIT)
-        merges = _amend(report, histories, base, root, env, budget, textual_merge)
+        merges = _amend(report, histories, base, root, env, budget, textual_merge, unobserved)
     report["analysisId"] = _digest({**report, "analysisId": None})
     provenance = {
         "gitAnalysisProvenanceVersion": REQUEST_VERSION,

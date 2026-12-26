@@ -86,10 +86,21 @@ Constant                        Reason code                Class of the pair
 ``MERGE_BASE_AMBIGUOUS``        ``merge-base-ambiguous``   ``unknown``
 ``HISTORY_INCOMPLETE``          ``history-incomplete``     ``unknown``
 ``SOURCE_ANCESTRY``             ``source-ancestry``        ``ordered``
+``HIDDEN_INDEX_MARK``           ``external-effect``        never independent
+``HIDDEN_UNTRACKED``            ``external-effect``        never independent
+``WORKTREE_UNCHANGED``          ``no-effects``             never independent
 ==============================  =========================  =================
 
 The adapter also writes ``NO_EFFECTS`` for a source with no change of its own
 behind a moved base; the pair is then never ``independent-candidate``.
+
+The last three rows are about a working-tree source (``git_adapter``, "What
+Git does not compare in a working tree"). They have no code of their own: the
+set of codes is closed by the episode contract, and a new sentence takes an
+existing one. ``external-effect`` and ``no-effects`` are not among the codes
+for which the System One rule answers ``likely-independent``
+(``system_one_dp1_rule.ALLOWED_REASON_CODES``); ``partial-coverage`` is, so
+it was not used. The two ``HIDDEN`` sentences end with the remedy.
 
 ``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
 was not available. For the merge of the pair's two sources (``textual_merge``)
@@ -177,6 +188,18 @@ SOURCE_MERGED = "A source is already merged into the base and shows no change of
 MERGE_BASE_AMBIGUOUS = "A source has more than one merge base with the base revision."
 HISTORY_INCOMPLETE = "The Git history needed to compare a source with the base is incomplete."
 SOURCE_ANCESTRY = "One source commit is an ancestor of the other."
+HIDDEN_INDEX_MARK = (
+    "One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file "
+    "there, and the other source changes that path or marks it too; clear the mark with git update-index "
+    "--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again."
+)
+HIDDEN_UNTRACKED = (
+    "One working-tree source holds an ignored file or a nested repository, which Git does not read, on a path that "
+    "the other source changes; remove it, move it or commit it, then ask again."
+)
+WORKTREE_UNCHANGED = (
+    "A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work."
+)
 
 REASON_CODES = {
     DEPENDENCY_ORDER: "dependency-order",
@@ -201,6 +224,9 @@ REASON_CODES = {
     MERGE_BASE_AMBIGUOUS: "merge-base-ambiguous",
     HISTORY_INCOMPLETE: "history-incomplete",
     SOURCE_ANCESTRY: "source-ancestry",
+    HIDDEN_INDEX_MARK: "external-effect",
+    HIDDEN_UNTRACKED: "external-effect",
+    WORKTREE_UNCHANGED: "no-effects",
 }
 
 

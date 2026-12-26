@@ -116,6 +116,30 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(self.output["classificationAgreement"], len(self.corpus["cases"]))
         self.assertEqual(self.status, 0)
 
+    def test_the_working_tree_cases_hold_what_git_hides_and_their_controls(self):
+        cases = [case for case in self.corpus["cases"] if case["route"] == "git-worktree"]
+        self.assertEqual({case["expected"] for case in cases}, {"unknown", "conflicting", "independent-candidate"})
+        families = {case["family"] for case in cases}
+        self.assertLessEqual({"index-mark", "ignored-file", "nested-repository", "working-tree-with-no-change",
+                              "control-nested-repository", "control-hidden-paths-nobody-else-writes",
+                              "control-ignored-files-in-two-working-trees"}, families)
+        results = {item["id"]: item for item in self.output["results"]}
+        first = {"index-mark": analysis_reasons.HIDDEN_INDEX_MARK, "ignored-file": analysis_reasons.HIDDEN_UNTRACKED,
+                 "nested-repository": analysis_reasons.HIDDEN_UNTRACKED,
+                 "working-tree-with-no-change": analysis_reasons.WORKTREE_UNCHANGED}
+        for case in cases:
+            if case["family"] in first:
+                self.assertEqual(results[case["id"]]["reasons"][0], first[case["family"]], case["id"])
+
+    def test_a_working_tree_read_without_what_git_hides_fails_the_run(self):
+        """The mutant is the adapter as it was: it asks Git for changes and untracked files only."""
+        from agent_braid import git_adapter
+        with mock.patch.object(git_adapter, "_unobserved", lambda *arguments: {"marked": [], "untracked": []}):
+            status, output = main()
+        self.assertEqual(status, 1)
+        self.assertEqual(output["falseSafeIds"], ["FS-WT-001", "FS-WT-002", "FS-WT-003", "FS-WT-004", "FS-WT-005",
+                                                  "FS-WT-006"])
+
     def test_a_git_case_can_put_its_sources_behind_a_moved_base(self):
         moved = [case for case in self.corpus["cases"] if "movedBase" in case]
         self.assertTrue(moved)
@@ -173,9 +197,11 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(status, 1)
         # Behind a moved base the Git adapter sets the class after the analyzer, so its cases stay right.
         # So does the units tool when it refuses disjoint units: it never asks the analyzer.
+        # And so do the working-tree cases that are unknown: there too the adapter has the last word.
         wrong = {case["id"] for case in self.corpus["cases"]
                  if case["expected"] != "independent-candidate" and "movedBase" not in case
-                 and (case["route"], case["family"]) != ("units-tool", "control-disjoint")}
+                 and (case["route"], case["family"]) != ("units-tool", "control-disjoint")
+                 and (case["route"], case["expected"]) != ("git-worktree", "unknown")}
         self.assertEqual(set(output["falseSafeIds"]), wrong)
 
     def test_a_wrong_answer_that_is_not_independent_is_counted_apart(self):
@@ -245,7 +271,11 @@ class InstalledPackageTests(unittest.TestCase):
             source = module.read_text(encoding="utf-8")
             line = "_place(root, tuple(_fold_path(segments)), "
             self.assertEqual(source.count(line), 1)
-            module.write_text(source.replace(line, "_place(root, tuple(segments), "), encoding="utf-8")
+            # ... and with the rule for one name in two spellings, which joins the same pairs by another way.
+            second = "if \"case-or-unicode\" not in causes and _respelled(root, facing):"
+            self.assertEqual(source.count(second), 1)
+            module.write_text(source.replace(line, "_place(root, tuple(segments), ").replace(second, "if False:"),
+                              encoding="utf-8")
             status, text = self.run_script(site, "--installed")
             output = json.loads(text)
             self.assertEqual((status, output["analyzerSource"]), (1, "installed"))

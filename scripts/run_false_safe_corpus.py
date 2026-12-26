@@ -11,7 +11,8 @@ A case is false-safe when the answer is ``independent-candidate`` and the
 expected class is not. Exit status: 0 when every case has its expected class,
 1 when at least one case is false-safe, 2 when the only mismatches are of
 another kind. No agent, tool or model runs; Git cases use a temporary
-repository and a fixed environment.
+repository and a fixed environment. A ``git-worktree`` case also writes files
+of its working trees there.
 
 ``--installed`` runs the corpus on the ``agent_braid`` package the interpreter
 already has, and not on the one beside this script: the checkout is kept off
@@ -43,7 +44,7 @@ from agent_braid import analysis, git_adapter, tooling_mcp, units
 
 
 CORPUS = ROOT / "examples/analysis/false-safe-corpus.json"
-ROUTES = ("aim", "units", "units-tool", "git")
+ROUTES = ("aim", "units", "units-tool", "git", "git-worktree")
 INDEPENDENT = "independent-candidate"
 SCOPE = "0" * 32
 
@@ -188,7 +189,52 @@ def _run_git(case: dict) -> dict:
         return git_adapter.analyze_git_with_provenance(request, env=env, **options)[0]
 
 
-_RUNNERS = {"aim": _run_aim, "units": _run_units, "units-tool": _run_units_tool, "git": _run_git}
+def _working_tree(repo: Path, env: dict[str, str], path: Path, base: str, side: dict) -> Path:
+    """A linked working tree at ``base`` with the side's files written and nothing committed."""
+    _git(repo, env, "worktree", "add", "-q", "--detach", str(path), base)
+    for nested in side.get("nested", ()):
+        (path / nested).mkdir(parents=True)
+        _git(path / nested, env, "init", "-q")
+    for key, option in (("assumeUnchanged", "--assume-unchanged"), ("skipWorktree", "--skip-worktree")):
+        if side.get(key):
+            _git(path, env, "update-index", option, "--", *side[key])
+    for name, text in side.get("write", {}).items():
+        (path / name).parent.mkdir(parents=True, exist_ok=True)
+        (path / name).write_text(text, encoding="utf-8")
+    if side.get("exclude"):
+        exclude = Path(_git(path, env, "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        exclude.write_text("".join(line + "\n" for line in side["exclude"]), encoding="utf-8")
+    return path
+
+
+def _run_git_worktree(case: dict) -> dict:
+    """Working trees and commits, asked with the two options that the tool surface always passes."""
+    with tempfile.TemporaryDirectory() as directory:
+        home, repo = Path(directory) / "home", Path(directory) / "repo"
+        home.mkdir()
+        repo.mkdir()
+        env = _git_env(home)
+        _git(repo, env, "init", "-q", "-b", "main")
+        base = _commit(repo, env, None, "base", write=case["base"])
+        sources = {}
+        for name in ("left", "right"):
+            side = case[name]
+            if side.get("worktree"):
+                tree = _working_tree(repo, env, Path(directory) / name, base, side)
+                sources[name] = {"kind": "worktree", "path": str(tree)}
+            else:
+                sources[name] = {"kind": "commit", "revision": _commit(repo, env, base, name, write=side["write"])}
+        request = {
+            "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": base,
+            "operations": [{"instanceId": name, "attemptId": name + "-1", "source": sources[name],
+                            "dependencies": [], "uncertainPaths": []} for name in ("left", "right")],
+        }
+        return git_adapter.analyze_git_with_provenance(request, env=env, allow_moved_base=True, textual_merge=True)[0]
+
+
+_RUNNERS = {"aim": _run_aim, "units": _run_units, "units-tool": _run_units_tool, "git": _run_git,
+            "git-worktree": _run_git_worktree}
 
 
 def _commit_id() -> str | None:

@@ -26,7 +26,7 @@ from .analysis_reasons import (
     DEPENDENCY_ORDER, EVIDENCE_METHODS, EXTERNAL_EFFECT, NO_EFFECTS, OVERLAPPING_WRITE, PARTIAL_COVERAGE,
     PATHS_DISJOINT, PATHS_NO_WRITE_CONFLICT, READ_VERSION, RULE_SET_PATHS, UNDECIDED_PATH,
 )
-from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _fold_path, _literal, _parse, _veiled
+from .footprint_overlap import PATH_SCHEMES, UNKNOWN_CAUSES, _first_names, _fold_path, _literal, _parse, _veiled
 
 
 REPORT_VERSION = "0.1.0-alpha"
@@ -270,14 +270,19 @@ def _index(effects: dict[str, set[str]]) -> dict:
     """Group resources by scheme, scope and root so a pair of footprints needs no pair-by-pair scan.
 
     ``{scheme: {count, written, unclear: [(resource, cause, written)], clear: {count, written},
-    scopes: {scope: {count, written, roots: {absolute: {count, written, paths, ends}}}},
+    scopes: {scope: {count, written, roots: {absolute: {count, written, paths, ends, spelled, plain}}}},
     literal: {paths, ends}, veiled: {scheme: written}}}``.
     ``paths`` maps the folded path (``footprint_overlap._fold_path``, the same form ``compare``
     uses, so it can be shorter or longer than the segments) to its entries ``(resource, segments,
     written)`` and ``ends`` maps the last mark of a folded path (``_marks``) to the paths that end on it.
+    ``spelled`` maps the mark of each directory of a path, with the folded name by which the path
+    goes on from it (``footprint_overlap._first_names``), to the segments that spell that name there in
+    another way than the folded name itself, and whether a path through each is written. ``plain``
+    holds the hash of such a key where a path spells the name as it folds, apart for the paths
+    that are written. Two spellings under one key are rule 8 of ``compare`` (``_respelled``).
     No prefix of a path is stored, so the index grows with the length of the resources.
 
-    ``literal`` holds the ``file:`` resources with no ``//`` under the segments ``compare`` reads
+    ``literal`` holds the resources like ``file:`` with no ``//`` under the segments ``compare`` reads
     them by (``footprint_overlap._literal``); they are in ``unclear`` too. ``veiled`` names the
     schemes that plain paths show behind a mark (``footprint_overlap._veiled``), each with
     whether one of those paths is written.
@@ -303,9 +308,15 @@ def _index(effects: dict[str, set[str]]) -> dict:
             continue
         _counted(group["clear"], written)
         scoped = _counted(group["scopes"].setdefault(scope, {"count": 0, "written": 0, "roots": {}}), written)
-        root = _counted(scoped["roots"].setdefault(absolute, {"count": 0, "written": 0, "paths": {}, "ends": {}}),
-                        written)
+        root = _counted(scoped["roots"].setdefault(absolute, {"count": 0, "written": 0, "paths": {}, "ends": {},
+                                                             "spelled": {}, "plain": (set(), set())}), written)
         _place(root, tuple(_fold_path(segments)), (resource, tuple(segments), written))
+        for segment, mark, name in zip(segments, _marks(tuple(segments)), _first_names(segments)):
+            if name == segment:  # the usual case costs one number
+                root["plain"][written].add(hash((mark, name)))
+            elif name is not None:
+                spellings = root["spelled"].setdefault((mark, name), {})
+                spellings[segment] = spellings.get(segment, False) or written
     if isinstance(effects, _Footprint):
         effects.index = index
     return index
@@ -327,6 +338,19 @@ def _facing(mine: dict, theirs: dict) -> list:
     near = [(entries, _above(theirs, folded)) for folded, entries in mine["paths"].items()]
     near += [(_above(mine, folded, proper=True), entries) for folded, entries in theirs["paths"].items()]
     return near
+
+
+def _respelled(mine: dict, theirs: dict) -> bool:
+    """Whether a path of each root leaves a directory they share by one folded name in two spellings,
+    with one of the two paths written (rule 8 of ``footprint_overlap.compare``)."""
+    for one, other in ((mine, theirs), (theirs, mine)):
+        for key, spellings in one["spelled"].items():
+            if hash(key) in other["plain"][True] or hash(key) in other["plain"][False] and any(spellings.values()):
+                return True
+    few, many = sorted((mine["spelled"], theirs["spelled"]), key=len)
+    return any(write or other_write
+               for key, spellings in few.items() for other, other_write in many.get(key, {}).items()
+               for segment, write in spellings.items() if segment != other)
 
 
 def _marks(folded: tuple[str, ...]):
@@ -377,7 +401,7 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
         if theirs is None:
             continue
         doubtful = Counter((cause, write) for _, cause, write in theirs["unclear"])
-        # Two ``file:`` resources with no ``//`` that both readings join are a conflict: the
+        # Two resources like ``file:`` with no ``//`` that both readings join are a conflict: the
         # equal segments decide here, and the same string is among them.
         joined = {}
         for entries, candidates in _facing(mine["literal"], theirs["literal"]):
@@ -422,6 +446,8 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
                                 written = written or write or candidate_write
                             elif write or candidate_write:
                                 causes.add("case-or-unicode")
+                if "case-or-unicode" not in causes and _respelled(root, facing):
+                    causes.add("case-or-unicode")
     for mine, theirs in ((one, other), (other, one)):
         # A plain path that shows a scheme behind a mark, against the resources of that scheme.
         for scheme, write in mine.get(None, {"veiled": {}})["veiled"].items():

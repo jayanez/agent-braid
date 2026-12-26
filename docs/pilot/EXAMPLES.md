@@ -115,6 +115,26 @@ changed `docs/guide.md`, so the pair is `unknown`. **Rebase the branch, or merge
 Always give the branch itself, such as `main`, as the base. If you give an older commit, the tool does not see what `main` changed after it, and
 the same pair comes back as `independent-candidate`.
 
+## What Git hides in a worktree
+
+A worktree can hold files that Git does not compare: a file that an ignore rule hides, a file marked with `git update-index --assume-unchanged`
+or `--skip-worktree`, and another repository or worktree inside it. Agent Braid asks Git for these paths. When another branch or worktree changes
+one of them, the pair is `unknown`, and the answer says what to do. Here `docs/notes.md` is ignored in `shop-tax`, and the branch `write-notes`
+adds a file with that name:
+
+<!-- example: hidden -->
+```text
+shop-tax / write-notes: unknown
+  - One working-tree source holds an ignored file or a nested repository, which Git does not read, on a path that the other source changes; remove it, move it or commit it, then ask again.
+  - The textual merge check was not available.
+  - Complete path-aware footprints are disjoint.
+  constraints: serialize-unless-stronger-evidence
+```
+
+**Remove the file, move it or commit it, and ask again.** For a marked file, clear the mark first, as the answer says. A hidden file on a path that
+nothing else changes, such as a build directory, changes no answer and is not looked at. A worktree where nothing is written yet is `unknown`
+too, because there is nothing to compare: ask again when it holds the work. A branch with no commit of its own is answered in the same way.
+
 ## Turn it off for now
 
 This keeps the plugin and its data. The same line with `enable` turns it on again (**pending the published build**):

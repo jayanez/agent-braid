@@ -528,3 +528,126 @@ Undo: restore `_mode` and `_snapshot` from `729bc86a`.
 
 The analysis identifier was the same before and after in every row that has both, except over stdio, where only the
 status and the size of the reply were compared. Not observed in a host session.
+
+## 13. What a working tree hides, an empty working tree and two path rules (2026-12-26)
+
+Two independent model agents tried to refute the pilot gate on the build of `develop` commit `fc699c4f` and reproduced
+five defects over the MCP server. This section is the correction. Decided by the model agent of the track under the
+owner's delegation of 2026-12-24; each item is reversible and says how. The review of this change belongs to the pull
+request and is not claimed here. Sections 1 to 12 keep their text and figures as dated.
+
+### 13.1 What changed
+
+| | Before, on `fc699c4f` | Now | Undo |
+|---|---|---|---|
+| A. A working tree with an edit under `git update-index --assume-unchanged` or `--skip-worktree`, an ignored file, or a file hidden by `info/exclude` or by the ignore file of the user, against a source that changes that path | `independent-candidate`, coverage complete | `unknown`, first reason `HIDDEN_INDEX_MARK` or `HIDDEN_UNTRACKED` with the remedy, and the resource of the other source in `sharedResources`. Two working trees that mark one path: the same | Remove `_unobserved`, `_unobserved_pairs` and the `unobserved` argument of `_snapshot` and `_amend` in `agent_braid/git_adapter.py` |
+| A. `core.trustctime` false or `core.checkStat` minimal in the repository | an edit that kept size and modification time was not a change | compared all the same (`_STRICT_STAT`); a difference only makes Git read the file | Remove `_STRICT_STAT` from the two `git diff` commands |
+| B. The main checkout as a worktree source with an untracked repository or worktree below it (`.claude/worktrees/<name>`) | `refused`, `The bounded operation was refused` | answered; the nested path is one that Git does not read, as an ignored one | Restore the two `untracked_paths` lines of `_snapshot` |
+| B. Any refusal of the adapter whose text is made of its own constants | the same sentence with no reason | the text of the refusal, for example `changed file exceeds 8 MB` | Remove `InvalidGitAnalysis.fixed` and its line in `tooling_mcp._safe_error` |
+| C. A working tree with nothing written, asked with the options of the tool surface | `independent-candidate`, "Complete path-aware footprints are disjoint" | `unknown`, `WORKTREE_UNCHANGED` | Remove the `elif` of `_record` that appends it |
+| D. A registered worktree that was deleted | "path is outside the configured source root or operator allowlist" | "The registered worktree no longer exists", with `plugin setup --prune-stale` and `plugin doctor` | Remove `_registered_and_gone` and `ToolingConfig.stale_worktree_roots` |
+| E. `repo:src/cart.py` against `src/cart.py` | `independent-candidate` | `unknown`, cause `scheme`: the name of a path scheme with a colon and no `//` is read as `file:` already was | Restore `_parse` and `_literal` of `agent_braid/footprint_overlap.py` |
+| E. `Lib/a.txt` against `lib/b.txt` | `independent-candidate` | `unknown`, cause `case-or-unicode`: two paths that part at one folded name in two spellings (rule 8) | Remove `_respelled` from `compare`, and `spelled` and `plain` from `analysis._index` |
+
+No pair is answered less safely. Two things are answered where there was a refusal with no reason: the checkout of
+row B, and the reason of a refusal whose text is the adapter's own.
+
+### 13.2 The rule for what Git hides, and what was rejected
+
+A hidden path is not a change of the source: the record, its digests, the provenance and the schemas are as before.
+The adapter lists the hidden paths of each working tree and asks, for each pair, whether a changed path of the other
+source meets one of them under the rule of `footprint_overlap`. So an ignored build directory in every working tree
+changes no answer (FS-WT-102, FS-WT-103), and a sparse checkout, whose skip-worktree entries have no file, is not
+`unknown`.
+
+- **Every working tree with a hidden file is `unknown`** (coverage partial): rejected. Almost every real repository
+  has ignored files, so the answer would always be `unknown`.
+- **Read each marked file and compare it with its blob**, to answer `conflicting`: rejected for now. It needs the
+  blob of each marked entry and the line-ending rules of the repository; `unknown` with the remedy gives the exact
+  answer after one command of the user.
+- **Ask Git only about the paths that other sources change** (pathspecs): rejected. A literal pathspec does not find
+  `lib/a.txt` for `Lib/a.txt`, nor a file where the other source writes below it. The whole list is compared with the
+  rule that every other comparison uses.
+- **A new reason code**: rejected. The episode contract of System One closes the set of codes. The two `HIDDEN`
+  sentences take `external-effect` and `WORKTREE_UNCHANGED` takes `no-effects`; `partial-coverage` was not used,
+  because the DP-1 rule can answer `likely-independent` for it.
+- **The hidden paths in the provenance**: rejected. Its schema is an input hash of the assurance records. The path is
+  in `sharedResources` of the pair.
+- **Ignored files of two working trees against each other**: not compared. Each tree has its own build output.
+
+For C the choice was between `unknown` and a second reason line beside `independent-candidate`. It is `unknown`: the
+tool is asked before or during the work, an empty working tree says nothing of what will be written there, a caller
+acts on the class and not on a second line, and a branch with no commit of its own was already `unknown`. Replay and
+the runtime, which call without the options on records of finished work, keep the observed fact, and so does
+FS-GIT-104, a commit source asked without the options: its expectation is not changed.
+
+### 13.3 What stays hidden
+
+Said in `UNOBSERVED_LIMIT` of every report with a worktree source, in KU-09 of the corpus and in the release notes:
+
+- a hidden file on a path that no other source of the request changes;
+- a change of the executable bit alone where the repository sets `core.fileMode` to false;
+- uncommitted changes inside a submodule (as before; a pair with a source that changes the submodule entry is
+  `unknown` already, because that change is not a supported one);
+- an edit that keeps the size of a file and sets its modification time back, when its change time falls in the same
+  second as the one the index holds: Git 2.54 on macOS compares whole seconds;
+- a working tree whose index listing passes 8 MB, about 240,000 files: answered `Git observation failed
+  (output-limit)`, where before it was answered.
+
+### 13.4 Corpus
+
+Seventeen cases are added and none is removed or relaxed. A new route, `git-worktree`, makes linked working trees in
+the temporary repository and asks with the two options of the tool surface. KU-06 is rewritten to say what the new
+cases cover, and KU-09 is added.
+
+| Cases | |
+|---|---|
+| FS-WT-001, 002, 006 | an edit under assume-unchanged, under skip-worktree, and two working trees that mark one path: `unknown` |
+| FS-WT-003, 004, 005 | an ignored file, a file in an ignored directory, a file hidden by `info/exclude`: `unknown` |
+| FS-WT-007, FS-WT-101 | a nested repository where a branch writes: `unknown`; with the branch elsewhere: `independent-candidate` |
+| FS-WT-008 | a working tree with no change: `unknown` |
+| FS-WT-009 | the same file edited in the open: `conflicting` |
+| FS-WT-102, 103 | hidden paths that nobody else writes, and ignored files in two working trees: `independent-candidate` |
+| FS-AIM-060, FS-GIT-009, FS-AIM-107 | `Lib/a.txt` against `lib/b.txt`: `unknown`; against `Lib/b.txt`: `independent-candidate` |
+| FS-AIM-061, 062 | `repo:src/cart.py` against `src/cart.py` and against `repo://shop/src/cart.py`: `unknown` |
+
+| | |
+|---|---|
+| SHA-256 | `99ca79fcda58209b0f73b064761edfd69774fb40692c7c2f56b7a929c8fb9b45` |
+| Cases | 122: 78 `aim`, 19 `git`, 12 `git-worktree`, 4 `units`, 9 `units-tool`. 75 expect `unknown`, 27 `conflicting`, 18 `independent-candidate`, 2 `ordered` |
+
+Measured on 2026-12-26 on the 122 cases, from the checkout with Python 3.13 and Git 2.54 on macOS arm64:
+
+| Analyzer | `falseSafeCount` | Mismatches | Exit |
+|---|---|---|---|
+| This change | 0 | 0 | 0 |
+| `_unobserved` replaced by one that finds nothing | 6 (FS-WT-001 to FS-WT-006) | 6 | 1 |
+
+The second row is a test of `tests/test_false_safe_corpus.py`. The `--installed` run on a built plugin was not made
+with this change: the plugin build job runs it. The administrator guide of the pilot gives the number of cases that
+were observed on the pilot build, 105; `tests/test_pilot_docs.py` compares that number with the corpus and fails until
+that guide, which another change is rewriting, gives the number observed on the next build.
+
+### 13.5 Pinned expectations that changed
+
+Five rows of `tests/test_footprint_overlap.py` expected `disjoint` and are now `unknown` by rule 8: `"src"/a.py`
+against `src/b.py/c`, `"src/a.py",` against `src/b.py`, `a：s/c` against `a/d`, `a／b` against `a/c` and
+`x／a:s／b` against `x/c`. The first two are a quoted and a plain spelling of one directory. The last two are the
+price of reading a full-width solidus in the direction that joins more paths, which a property test of that module
+requires. One row of `tests/test_git_adapter_batch.py` expected the refusal of a nested repository, and its bound on
+the number of commands is 45 where it was 40.
+
+### 13.6 Cost
+
+Two more Git commands for each observation of a working tree, and each source is observed twice. Measured on
+2026-12-26 on macOS arm64 with Git 2.54: one working tree with one edited file against one branch, moved base and
+textual merge on, the best of three runs, on a shared machine with a load average of 6 to 8.
+
+| Repository of the working tree | Before | After |
+|---|---|---|
+| 20,000 tracked files | 1.27 s, 45 commands, 2 KB of output | 1.41 s, 49 commands, 1.3 MB |
+| the same, with 30,000 ignored files in 50 directories of one ignored directory and 20,000 ignored files beside the sources | 1.35 s, 45, 2 KB | 1.79 s, 49, 2.5 MB |
+| the same 20,000 files as a sparse checkout of one directory in 200 | 0.80 s, 45, 2 KB | 0.93 s, 49, 1.3 MB |
+
+The index listing is 33 bytes for each file here, in each of the two observations. The times are not a controlled
+comparison; the command counts and the bytes do not depend on the load. Not observed in a host session.

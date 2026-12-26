@@ -52,7 +52,8 @@ def previous_snapshot(root: Path, base: str, source: dict,
               budget: GitCommandBudget | None = None,
               pointer: str | None = None,
               history: dict | None = None,
-              excludes: str | None = None) -> tuple[list[tuple[str, str]], str, str]:
+              excludes: str | None = None,
+              unobserved: dict | None = None) -> tuple[list[tuple[str, str]], str, str]:
     kind = source.get("kind")
     here = pointer or ""
     _require(kind in {"commit", "worktree"}, "unsupported Git source kind",
@@ -506,7 +507,11 @@ class WorktreeDifferentialTests(BatchTestCase):
         git(tree / "nested", "commit", "-q", "-m", "nested")
         for size in (1, 64_000):
             with patch.object(git_adapter, "INDEX_PATH_BYTES", size):
-                self.assert_same(tree, {})
+                # A repository below the working tree was refused; now its path is one that Git does not read.
+                previous, current = self.both(tree, {})
+                self.assertEqual(previous[:3], ("refusal", InvalidGitAnalysis, "unsafe or non-file untracked path"))
+                self.assertEqual(current[0], "answer", current)
+                self.assertNotIn("nested", {path.split("/")[0] for _, path in current[1][0]})
         git(tree, "rm", "-q", "--cached", "conflict")
         (tree / "nested" / ".git").rename(self.root / "moved-git")
         for size in (1, 64_000):
@@ -622,7 +627,7 @@ class ObservationTests(BatchTestCase):
                 counts.setdefault(type(left), []).append(len(calls))
         for kind, (few, many) in counts.items():
             self.assertEqual(few, many, kind)
-            self.assertLess(many, 40)
+            self.assertLess(many, 45)  # a working tree: two commands more in each observation, for what Git hides
 
     def test_git_gets_object_ids_and_never_a_path_on_its_input(self):
         self.commits(main={"x": ("100644", b"x")}, right={"y": ("100644", b"y")},

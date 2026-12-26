@@ -89,6 +89,9 @@ class ToolingConfig:
     worktree_roots: tuple[Path, ...] = ()
     telemetry: str = "off"
     system_one: str = "off"
+    # Worktree roots that are registered and were already gone at launch. They grant nothing: a
+    # request that names one is told so, in place of the refusal for a path that nobody registered.
+    stale_worktree_roots: tuple[Path, ...] = ()
 
     def __post_init__(self) -> None:
         if self.telemetry not in {"off", "local"}:
@@ -125,6 +128,8 @@ class ToolingConfig:
         object.__setattr__(self, "result_parent", results)
         object.__setattr__(self, "grant_store", grant)
         object.__setattr__(self, "worktree_roots", tuple(sorted(roots, key=str)))
+        object.__setattr__(self, "stale_worktree_roots", tuple(sorted(
+            {Path(candidate).expanduser().resolve(strict=False) for candidate in self.stale_worktree_roots}, key=str)))
 
 
 def _json_bytes(value: Any) -> bytes:
@@ -167,6 +172,24 @@ _PATH_REFUSAL = "Git repository or worktree path is outside the configured sourc
 # What each path field accepts. The plugin shows both values in plugin-status.
 _REPOSITORY_FORM = "the configured source root (sourceRoot in plugin-status)"
 _WORKTREE_FORM = "the source root or a registered worktree root (worktreeRoots in plugin-status)"
+
+
+_WORKTREE_GONE = "The registered worktree no longer exists"
+_WORKTREE_GONE_FORM = ("a worktree that exists: create it again, or remove it from the registry with "
+                       "plugin setup --prune-stale (plugin doctor prints the whole command)")
+
+
+def _registered_and_gone(value: str, registered: set[Path]) -> bool:
+    """Whether a path is a registered worktree root with nothing there any more.
+
+    Only a registered root is told apart: the registry already lists it, so the answer says
+    nothing of a path that nobody registered (SPEC-069 REQ-007).
+    """
+    try:
+        path = Path(value).expanduser().resolve(strict=False)
+    except (OSError, RuntimeError, ValueError):
+        return False
+    return path in registered and not path.exists()
 
 
 def _path_refusal(pointer: str, expected: str) -> analysis.InvalidAnalysis:
@@ -713,6 +736,8 @@ class ToolingService:
         if isinstance(exc, git_adapter.InvalidGitAnalysis) and _status_for_error(exc) == "unknown":
             # The text of the exception can hold Git output or a path, so it is not passed on.
             return "Git observation failed; no relationship was determined"
+        if isinstance(exc, git_adapter.InvalidGitAnalysis) and exc.fixed:
+            return str(exc)[:1024]  # a constant of the adapter: the reason, with no path and no Git output
         if isinstance(exc, OSError):
             return "The operation could not complete because an observation was unavailable"
         if isinstance(exc, UnicodeError):
@@ -759,6 +784,9 @@ class ToolingService:
         for index, operation in enumerate(request["operations"]):
             source = operation["source"]
             if source.get("kind") == "worktree" and not _permitted_path(source["path"], roots):
+                if _registered_and_gone(source["path"], roots | set(self.config.stale_worktree_roots)):
+                    raise analysis.InvalidAnalysis(_WORKTREE_GONE, pointer=f"/operations/{index}/source/path",
+                                                   expected=_WORKTREE_GONE_FORM)
                 raise _path_refusal(f"/operations/{index}/source/path", _WORKTREE_FORM)
         named = [(request["repository"], "/repository")]
         named += [(operation["source"]["path"], f"/operations/{index}/source/path")

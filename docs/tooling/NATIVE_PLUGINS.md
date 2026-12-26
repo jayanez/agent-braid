@@ -893,6 +893,30 @@ session.
 - **Path refusals name the field.** `... at /repository; expected the configured source root (sourceRoot in
   plugin-status)` or `... at /operations/<i>/source/path; expected the source root or a registered worktree root
   (worktreeRoots in plugin-status)`. The text is the same for a missing path and for one outside the roots.
+- **A registered worktree that was deleted says so.** A worktree root of the registry with nothing there any more is
+  answered `The registered worktree no longer exists at /operations/<i>/source/path; expected a worktree that
+  exists: create it again, or remove it from the registry with plugin setup --prune-stale (plugin doctor prints the
+  whole command)`, whether it was deleted before or after the connection started. Only a root that the registry
+  lists is told apart, so the answer still says nothing of a path that nobody registered.
+- **A working tree is asked for what Git does not compare.** An ignored file, an index entry marked assume-unchanged
+  or skip-worktree (with its file there), and a repository or worktree below the working tree are not changes of the
+  source. When another source of the request changes such a path, the pair is `unknown` and never
+  `independent-candidate`, its first reason names the cause and the remedy, and `sharedResources` holds the resource
+  of the other source, which is the path. Two worktrees that mark the same path are answered the same way. A hidden
+  file on a path that no other source changes is not looked at, so a build directory in every worktree changes no
+  answer. A sparse checkout is not such a case: its skip-worktree entries have no file. Stat settings of the
+  repository (`core.trustctime`, `core.checkStat`) and its submodule ignore settings do not hide a change. Not
+  observed: a change of the executable bit alone where `core.fileMode` is false, and a hidden file where nothing else
+  writes. Cost: two more Git commands for each observation of a worktree; one of them lists the index, so a worktree
+  of more than about 240,000 files (8 MB of listing) is answered `Git observation failed (output-limit)`.
+- **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
+  repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
+  one of those that Git does not read.
+- **A worktree with no change yet is `unknown`**, with the reason `A working-tree source shows no change yet`, as a
+  commit source that is `baseRevision` itself is. An empty footprint says nothing of the work that will be written.
+- **A refusal of the Git adapter shows its reason** when the text is made of constants of the adapter, for example
+  `changed file exceeds 8 MB`. What Git printed is never passed on: such a failure is answered `Git observation
+  failed; no relationship was determined`.
 - **Kind and argument refusals say what is accepted**: the three kinds, or the argument names of the tool. Names
   the caller sent are not echoed.
 - **Read-only evidence no longer fills the inventory.** When the 128 artifacts or 32 MiB of a connection are

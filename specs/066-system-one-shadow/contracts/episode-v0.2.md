@@ -144,11 +144,20 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 | `merge-base-ambiguous` | A source has more than one merge base with the base revision. |
 | `history-incomplete` | The Git history needed to compare a source with the base is incomplete. |
 | `source-ancestry` | One source commit is an ancestor of the other. |
+| `external-effect` | One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file there, and the other source changes that path or marks it too; clear the mark with git update-index --no-assume-unchanged or with git update-index --no-skip-worktree, then ask again. |
+| `external-effect` | One working-tree source holds an ignored file or a nested repository, which Git does not read, on a path that the other source changes; remove it, move it or commit it, then ask again. |
+| `no-effects` | A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work. |
 
 `dependency` is true only for `dependency-order`. A pair ordered by
 `source-ancestry` has `system2` `ordered` and `dependency` false. The DP-1 rule
 still answers `likely-independent` only when every code of the pair is
 `partial-coverage` or `read-version`, so no added code makes a pair eligible.
+
+The last three sentences were added on 2026-12-26 for what a working-tree
+source hides or does not hold yet. They add no code: a line that holds them is
+one that every build of this contract reads. Their codes, `external-effect`
+and `no-effects`, are outside the two that the DP-1 rule accepts, so a pair
+with such a sentence is never advised `likely-independent`.
 
 ## Path rules
 

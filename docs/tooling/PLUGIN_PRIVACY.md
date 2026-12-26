@@ -101,7 +101,8 @@ One value is taken from user configuration: the location of the user's ignore
 file (`core.excludesFile`, or Git's default location), read once with
 `git config --global` outside the analysis environment. It is applied to the
 untracked files of a working tree as Git applies it, so a file ignored only
-there is not reported as a change. An ignore file named in a file that the
+there is not reported as a change; when another source of the request changes
+its path, the pair is `unknown`. An ignore file named in a file that the
 user configuration includes unconditionally (`include.path`) is found too.
 Conditional includes (`includeIf`) are evaluated outside the analysed
 repository, where their conditions normally do not match: an ignore file named

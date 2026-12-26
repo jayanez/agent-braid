@@ -115,6 +115,13 @@ REASON_TABLE = {
     'A source has more than one merge base with the base revision.': 'merge-base-ambiguous',
     'The Git history needed to compare a source with the base is incomplete.': 'history-incomplete',
     'One source commit is an ancestor of the other.': 'source-ancestry',
+    'One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file '
+    'there, and the other source changes that path or marks it too; clear the mark with git update-index '
+    '--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again.': 'external-effect',
+    'One working-tree source holds an ignored file or a nested repository, which Git does not read, on a path that '
+    'the other source changes; remove it, move it or commit it, then ask again.': 'external-effect',
+    'A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work.':
+        'no-effects',
 }
 
 _UUID4 = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
