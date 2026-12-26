@@ -75,15 +75,18 @@ A registered directory is analysed only when its Git data is its own. A `.git`
 file can name any Git directory on the machine, and Git follows it; a directory
 that somebody else prepared could so make an analysis answer with the commit ids
 and file names of another repository of the user. Registration, each analysis and
-each hook check therefore read the links first, without starting Git
+each hook check therefore read the links from the file system
 (`agent_braid/git_place.py`), and accept a `.git` directory of the root itself,
 a linked worktree that its repository lists (both links are there), and a Git
 directory whose own configuration names the root (`core.worktree`, which Git
-writes for a submodule). Anything else is refused with its reason. What each
+writes for a submodule). In each of them the Git directory must borrow nothing:
+no `objects/info/alternates` file, and no symbolic link at or below its refs,
+objects and index. Anything else is refused with its reason. An analysis and a
+hook check start no Git before this check; `plugin register` and `plugin setup`
+ask Git once for the top level of the directory first, and apply the rule
+before the worktrees are listed and before anything is registered. What each
 command does with each kind is in
-[the plugin guide](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is). Object
-stores that a repository borrows (`objects/info/alternates`) are not followed
-by this check.
+[the plugin guide](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is).
 
 One value is taken from user configuration: the location of the user's ignore
 file (`core.excludesFile`, or Git's default location), read once with
