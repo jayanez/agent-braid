@@ -196,9 +196,25 @@ def _run_git(case: dict) -> dict:
         return git_adapter.analyze_git_with_provenance(request, env=env, **options)[0]
 
 
-def _working_tree(repo: Path, env: dict[str, str], path: Path, head: str, side: dict) -> Path:
-    """A linked working tree at ``head`` with the side's files written and nothing committed."""
+def _working_tree(repo: Path, env: dict[str, str], path: Path, head: str, side: dict, *, left: str | None = None,
+                  onto: str | None = None) -> Path:
+    """A linked working tree at ``head`` with the side's files written and nothing committed.
+
+    ``left`` is the commit of the left side, for a side that merges it; ``onto`` is the base
+    revision of the request, for a side whose rebase onto it stops.
+    """
+    stops = "stoppedRebase" in side
+    if stops:
+        head = _commit(repo, env, head, path.name + "-later", write=side["stoppedRebase"]["write"])
     _git(repo, env, "worktree", "add", "-q", "--detach", str(path), head)
+    if stops:
+        # The command after each replayed commit fails, so the rebase stops after the first: the later one waits.
+        stopped = subprocess.run(["git", "-C", str(path), "rebase", "-q", "-x", "exit 1", onto], capture_output=True,
+                                 env=env)
+        if stopped.returncode == 0:
+            raise ValueError("the rebase of the case did not stop")
+    if side.get("mergeLeft"):
+        _git(path, env, "merge", "-q", "--no-commit", "--no-ff", left)
     for nested in side.get("nested", ()):
         (path / nested).mkdir(parents=True)
         _git(path / nested, env, "init", "-q")
@@ -210,7 +226,7 @@ def _working_tree(repo: Path, env: dict[str, str], path: Path, head: str, side: 
             (path / name).parent.mkdir(parents=True, exist_ok=True)
             (path / name).write_text(text, encoding="utf-8")
         if key == "stage" and side.get(key):
-            _git(path, env, "add", "--", *side[key])
+            _git(path, env, "add", "-f", "--", *side[key])
     for name in side.get("remove", ()):
         (path / name).unlink()
     for name, target in side.get("rename", {}).items():
@@ -231,18 +247,19 @@ def _run_git_worktree(case: dict) -> dict:
         env = _git_env(home)
         _git(repo, env, "init", "-q", "-b", "main")
         base = _commit(repo, env, None, "base", write=case["base"])
+        tip = _commit(repo, env, base, "moved-base", write=case["movedBase"]["write"]) if "movedBase" in case else base
         sources, tips = {}, {}
         for name in ("left", "right"):
             side = case[name]
             parent = tips["left"] if side.get("onTopOfLeft") else base
             if side.get("worktree"):
                 tips[name] = _commit(repo, env, parent, name + "-head", write=side["head"]["write"]) if "head" in side else parent
-                tree = _working_tree(repo, env, Path(directory) / name, tips[name], side)
+                tree = _working_tree(repo, env, Path(directory) / name, tips[name], side, left=tips.get("left"),
+                                     onto=tip)
                 sources[name] = {"kind": "worktree", "path": str(tree)}
             else:
                 tips[name] = _commit(repo, env, parent, name, write=side["write"])
                 sources[name] = {"kind": "commit", "revision": tips[name]}
-        tip = _commit(repo, env, base, "moved-base", write=case["movedBase"]["write"]) if "movedBase" in case else base
         request = {
             "gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(repo), "baseRevision": tip,
             "operations": [{"instanceId": name, "attemptId": name + "-1", "source": sources[name],

@@ -150,7 +150,8 @@ class ReasonSourceTests(unittest.TestCase):
                                 "history-incomplete", "source-ancestry"}}
         # Sentences of the Git adapter about a working-tree source, under codes that the analyzer has too.
         git_only |= {analysis_reasons.HIDDEN_INDEX_MARK, analysis_reasons.HIDDEN_STAGED, analysis_reasons.HIDDEN_UNTRACKED,
-                     analysis_reasons.HIDDEN_NESTED, analysis_reasons.WORKTREE_UNCHANGED}
+                     analysis_reasons.HIDDEN_NESTED, analysis_reasons.WORKTREE_UNCHANGED,
+                     analysis_reasons.WORKTREE_MIDWAY}
         self.assertEqual(seen, set(analysis_reasons.REASON_CODES) - retired - git_only)
 
     def test_the_shadow_table_is_the_shared_table(self):

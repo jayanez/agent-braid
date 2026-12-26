@@ -125,12 +125,15 @@ REASON_TABLE = {
     'source changes that path or hides it in its own index; make the files and the index agree on it (commit '
     'it, or take it back with git restore --staged), then ask again.': 'external-effect',
     'One working-tree source holds an ignored file, which Git does not read, on a path that the other source '
-    'changes; remove it, move it or stop ignoring it, then ask again.': 'external-effect',
+    'changes or holds in its index only; remove it, move it or stop ignoring it, then ask again.': 'external-effect',
     'One working-tree source holds another repository or working tree, which Git does not read, on a path '
-    'that the other source changes; ask about that working tree as a source of its own, or move it, then ask '
-    'again.': 'external-effect',
+    'that the other source changes or holds in its index only; ask about that working tree as a source of its '
+    'own, or move it, then ask again.': 'external-effect',
     'A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the '
     'work.': 'no-effects',
+    'A working-tree source is in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a '
+    'bisect, so its HEAD and its files do not show the whole of its work; finish that command or abort it, then '
+    'ask again.': 'history-incomplete',
 }
 
 _UUID4 = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')

@@ -820,3 +820,112 @@ Most of what is left is not Git: the four commands take about 0.06 s there when 
 comparison. A build directory or `node_modules/` is one name and costs nothing of that. The last row costs about 0.25 s more than
 on `fc699c4f`: 150,000 lines are read and the directories that are not there are looked for once each. Not measured:
 several calls at once, several working trees in one request, and a host session.
+
+## 15. Corrections after the review of section 14 (2026-12-26)
+
+A model agent reviewed the change of section 14 and asked for changes: two important findings and nine minor
+ones. This section is the answer, by another model agent of the track under the owner's delegation of 2026-12-24;
+each item is reversible and says how. The review of this change belongs to the pull request and is not claimed
+here. Section 14 keeps its text and figures as dated; where this section says otherwise, this section holds.
+
+### 15.1 What changed
+
+| | After section 14 | Now | Undo |
+|---|---|---|---|
+| A working tree with a merge that is not committed, whose files back out what the merged source changed | `independent-candidate` against the merged source: its next commit has that source as a parent, and the change is lost when both are taken | `unknown`, `WORKTREE_MIDWAY`, for every pair of that working tree | `midway` in `_hidden` and its line in `_hidden_pairs`, `agent_braid/git_adapter.py` |
+| A working tree whose rebase stopped with no conflict (`rebase -x`, `edit`, `break`), against a branch that edits a path of a commit not yet replayed | `independent-candidate` | the same sentence. Also a patch series, a cherry-pick, a revert and a bisect that were started and not finished | the same |
+| A mark or an ignore rule taken away between the last diff and the listing of what the tree hides | `independent-candidate`: neither diff saw the edit, and the listing no longer showed the mark | the listing is taken between the two observations, so the second one sees the file as a change and the call is refused (`Git source changed during observation`), as for any source that changed | the order of the three calls in `_record` |
+| An ignored file of one working tree on a path that only the index of another holds (force-added, then deleted on disk) | `independent-candidate` | `unknown`, `HIDDEN_UNTRACKED`; a nested repository on such a path gives `HIDDEN_NESTED`. The two sentences now end "changes or holds in its index only" | the condition `cause in _IN_THE_INDEX` in `_hidden_pairs` |
+| A path below a wholly ignored directory, where the file system tells `out.o` from `Out.o` | read from the code only: the exact look finds nothing, so `independent-candidate` | the directory where the path stops is listed once and its names are folded as `footprint_overlap` folds them: a name in another letter case or normalization form holds the path, on every file system | `spellings` of `_Disk.holds` |
+| `core.sparseCheckout` true in the shared configuration with no sparse checkout, and a file deleted behind a hand-set skip-worktree mark | `independent-candidate` | `unknown`, `HIDDEN_INDEX_MARK`: the exemption of an absent entry also needs the pattern file of the working tree (`info/sparse-checkout` in its Git directory) | that condition in `_hidden` |
+| The other source adds files below a directory that the working tree ignores as a whole, and the working tree has ignored files outside any ignored directory | one index of all the ignored names was built for each such path: 36.6 s for 200 paths and 20,000 names, no answer for 2,000 paths | the names are indexed once for each source; a lookup that leaves the directory out costs the directory and not the index (`_Paths.meets(path, without)`): 1.81 s and 1.84 s (15.4) | the last line of the inner `meets` of `_hidden_pairs` |
+| The streamed `git ls-files -v` | inherited the standard input of the server; a Git that could not start was an invalid request; its processor time and memory were not added to the budget | no input (`DEVNULL`), `GitProcessStartFailure` under a budget, and the usage is sampled, as in `run_git` | `_git_stream` |
+| An `ordered` pair of two Git sources | carried "Complete path-aware footprints are disjoint." | does not. The texts say that the pair does not name the earlier source and how the caller finds it | the filter in `_amend` |
+
+### 15.2 Choices, and what was rejected
+
+- **One rule for every command that stopped, and `unknown`.** The review proposed to read `MERGE_HEAD` and to count
+  the pending parents among the commits of the working tree, with `ordered` when the other source is one of them.
+  Rejected for the coarser rule: a working tree that holds the file or the directory of an unfinished command in its
+  Git directory (`MERGE_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`, `REBASE_HEAD`, `BISECT_LOG`, `rebase-merge`,
+  `rebase-apply`, `sequencer`) is `unknown` against every source. It closes the pending merge and the stopped
+  rebase with one look and no parsing of a file of the repository, it needs no object that may not exist, and it is
+  true of an octopus merge too. `ordered` would say that an order is fixed, and a merge that is not committed can
+  still be given up; the sentence "One source commit is an ancestor of the other." would not be true of it. The
+  price is `unknown` for a working tree mid-merge against a branch it has nothing to do with, for as long as the
+  command is open; the sentence names the remedy. A conflict already gave `unknown` (partial coverage).
+- **The code of the new sentence is `history-incomplete`.** The set of codes is closed. What is missing is the
+  history that the next commit of the working tree will have; the code is outside the two that the DP-1 rule
+  accepts. The sentence is added to the table of the SPEC-066 episode contract, as the six of section 14 were, for
+  the reasons of 14.3; no `snapshot` was run and `assurance.json` is not touched.
+- **The listing between the observations, not inside both.** One listing, so the churn of ignored files still cannot
+  fail a call. A mark removed before it is a change that the second observation sees; one removed after it was
+  listed. No extra command.
+- **A counted index, not a cache for each directory.** The review proposed one index for each set of directories
+  left out. A branch that adds a file below each of 2,000 ignored `__pycache__/` directories would build 2,000 of
+  them. `_Paths` now counts how many paths stand behind each key, and a lookup subtracts the few paths left out. A
+  test holds `meets(path, without)` equal to the index of the rest, and another counts the indexes built for 2 and
+  for 60 paths of the other source.
+- **The spelling look only where the path stops, and not for the entries of a sparse checkout.** Git writes those
+  by their exact names; a look by spelling there would count `Lib/x` as checked out beside a `lib/`.
+- **The direction of an `ordered` pair is not added to the report.** The interaction has no field for it and the
+  provenance schema is bound by replay. The texts name `git merge-base --is-ancestor` on the two `resolvedSource`
+  commits. The sentence of `SOURCE_ANCESTRY` is stored by earlier episodes and is kept; `analysis_reasons` now says
+  that it also stands for equal commits and for a working tree checked out on the commit source.
+- **The sparse exemption does not match the pattern file.** Only its presence is asked. Matching the patterns would
+  be a second implementation of Git's own rules.
+
+### 15.3 What stays hidden
+
+Said in `UNOBSERVED_LIMIT`, in KU-06 and KU-09 of the corpus, in `docs/tooling/NATIVE_PLUGINS.md`, in
+`docs/pilot/EXAMPLES.md` and in the known limits of the release notes; the list of 14.4 holds, with these changes:
+
+- a working tree is known to be midway only by what the command leaves in its Git directory. A history changed by
+  other means (`git read-tree`, `git update-ref`, a file of the command removed by hand) is not told apart;
+- in a real sparse checkout, a file deleted behind a skip-worktree mark is still not observed;
+- a directory with more than 100,000 entries is not compared name by name: it counts as holding the path, so the
+  answer is `unknown` there;
+- an `ordered` pair does not name the earlier source;
+- the look by spelling was run on macOS with an `os.lstat` that tells the spellings apart, as a case-sensitive file
+  system does; no case-sensitive volume was used.
+
+### 15.4 Corpus and cost
+
+Four cases are added and none is removed or relaxed: 143 cases. The `git-worktree` route gains `mergeLeft` and
+`stoppedRebase`, and `stage` now adds an ignored file too. KU-06 and KU-09 are rewritten.
+
+| Cases | |
+|---|---|
+| FS-WT-018 | a merge of the left source that is not committed, with its change backed out in index and files: `unknown` |
+| FS-WT-019, FS-WT-106 | an ignored file of one working tree on a path that only the index of the other holds: `unknown`; the same two trees with the index-only change elsewhere: `independent-candidate` |
+| FS-WT-020 | a rebase that stopped after its first commit, against a branch that adds the file of the commit not yet replayed: `unknown` |
+
+| | |
+|---|---|
+| SHA-256 | `8eb387c65dd6e269483f2cb0656824ef4762b109701c11b8c4a14f9df89222a2` |
+| Cases | 143: 78 `aim`, 26 `git`, 26 `git-worktree`, 4 `units`, 9 `units-tool`. 88 expect `unknown`, 27 `conflicting`, 22 `independent-candidate`, 6 `ordered` |
+
+With `_hidden` replaced by one that finds nothing, FS-WT-018, 019 and 020 are false-safe with the twelve of 14.6:
+`falseSafeCount` 15, exit 1 (a test of `tests/test_false_safe_corpus.py`). This change: 0 and 0, exit 0.
+
+Cost, measured on 2026-12-26 on macOS arm64 with Git 2.54 and Python 3.13, through `ToolingService.invoke`
+(`analyze-work`, kind `git`, so with a moved base and the textual merge): a repository of 20,000 tracked files, and
+a linked working tree with 30,000 ignored files below `node_modules/`, 20,000 ignored `*.o` beside the sources, an
+ignored `dist/` with one file, and one edited file. Best of three calls in one process, three processes for the
+first row, load average between 3.3 and 3.5.
+
+| Other source | `fc699c4f` | After section 14 (`72ae1d23`) | Now |
+|---|---|---|---|
+| a branch that edits one file elsewhere | 1.44 to 1.46 s, 50 commands | 1.71 to 1.72 s, 54 | 1.74 to 1.75 s, 55 |
+| a branch that adds 200 files below `dist/gen/` | 1.46 s | 36.64 s (one call) | 1.81 s |
+| a branch that adds 2,000 files below `dist/gen/` | 1.49 s | not answered in 600 s (the review) | 1.84 s |
+| the first row, four calls at once in one process | 1.79 s | 2.44 s | 2.43 s |
+
+So one working-tree source of that shape costs about 0.3 s more than on `fc699c4f`, and four calls at once about
+0.65 s more: the Git commands are five (one more than in section 14, the Git directory of the working tree), and
+the rest is Python that folds the 20,000 ignored names outside any ignored directory, once for each source,
+holding the interpreter while it does. That part grows with those names, about 9 microseconds each, and no longer
+with the paths of the other source: each of them costs a lookup and one `lstat`. It is under no Git budget; the
+limit of 8 MB of ignored names (about 200,000) bounds it at about 2 s. A directory where a path stops is listed
+once for each source, at most 100,000 names. Not measured: several working trees in one request, and a host
+session.

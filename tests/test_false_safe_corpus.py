@@ -125,7 +125,9 @@ class CorpusTests(unittest.TestCase):
                               "control-nested-repository", "control-hidden-paths-nobody-else-writes",
                               "index-mark-on-a-file-that-is-gone", "staged-only", "control-whole-ignored-directory",
                               "control-staged-on-another-path", "working-tree-on-top-of-a-commit-source",
-                              "control-ignored-files-in-two-working-trees"}, families)
+                              "control-ignored-files-in-two-working-trees", "merge-that-is-not-committed",
+                              "rebase-that-stopped", "ignored-file-on-a-path-that-only-an-index-holds",
+                              "control-ignored-file-and-an-index-only-change-elsewhere"}, families)
         results = {item["id"]: item for item in self.output["results"]}
         first = {"index-mark": analysis_reasons.HIDDEN_INDEX_MARK, "ignored-file": analysis_reasons.HIDDEN_UNTRACKED,
                  "nested-repository": analysis_reasons.HIDDEN_NESTED,
@@ -133,7 +135,10 @@ class CorpusTests(unittest.TestCase):
                  "staged-only": analysis_reasons.HIDDEN_STAGED,
                  "working-tree-on-top-of-a-commit-source": analysis_reasons.SOURCE_ANCESTRY,
                  "commit-source-on-top-of-the-head-of-a-working-tree": analysis_reasons.SHARED_HISTORY,
-                 "working-tree-with-no-change": analysis_reasons.WORKTREE_UNCHANGED}
+                 "working-tree-with-no-change": analysis_reasons.WORKTREE_UNCHANGED,
+                 "merge-that-is-not-committed": analysis_reasons.WORKTREE_MIDWAY,
+                 "rebase-that-stopped": analysis_reasons.WORKTREE_MIDWAY,
+                 "ignored-file-on-a-path-that-only-an-index-holds": analysis_reasons.HIDDEN_UNTRACKED}
         for case in cases:
             if case["family"] in first:
                 self.assertEqual(results[case["id"]]["reasons"][0], first[case["family"]], case["id"])
@@ -147,7 +152,7 @@ class CorpusTests(unittest.TestCase):
         # FS-WT-015 stays right: it is behind a moved base, where a working tree is never independent.
         self.assertEqual(output["falseSafeIds"], ["FS-WT-001", "FS-WT-002", "FS-WT-003", "FS-WT-004", "FS-WT-005",
                                                   "FS-WT-006", "FS-WT-007", "FS-WT-010", "FS-WT-011", "FS-WT-012",
-                                                  "FS-WT-013", "FS-WT-014"])
+                                                  "FS-WT-013", "FS-WT-014", "FS-WT-018", "FS-WT-019", "FS-WT-020"])
 
     def test_sources_read_without_their_shared_history_fail_the_run(self):
         """The mutant is the adapter as it was: each source is compared from the base, and no source with another."""

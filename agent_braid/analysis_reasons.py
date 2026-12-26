@@ -92,6 +92,7 @@ Constant                        Reason code                Class of the pair
 ``HIDDEN_UNTRACKED``            ``external-effect``        never independent
 ``HIDDEN_NESTED``               ``external-effect``        never independent
 ``WORKTREE_UNCHANGED``          ``no-effects``             never independent
+``WORKTREE_MIDWAY``             ``history-incomplete``     never independent
 ==============================  =========================  =================
 
 The adapter also writes ``NO_EFFECTS`` for a source with no change of its own
@@ -102,9 +103,15 @@ commits which the base revision does not hold (``git_adapter``, "Sources that
 share history"). The first makes the pair ``ordered`` whatever its paths; its
 constraint is ``serialize-or-isolate``, because no dependency was declared.
 The second takes the code of the first: the relation is one of ancestry, and
-the set of codes is closed.
+the set of codes is closed. The sentence of ``SOURCE_ANCESTRY`` is older than
+this use and is kept as it was stored: it also stands for two sources at one
+commit and for a working tree checked out on a commit source or past it, where
+"ancestor" reads "the same commit or an ancestor". It does not say which
+source is the earlier one. The provenance gives the commit of each source
+(``resolvedSource``), and ``git merge-base --is-ancestor`` on the two tells
+it. An ``ordered`` pair of the adapter does not carry ``PATHS_DISJOINT``.
 
-The last five rows are about a working-tree source (``git_adapter``, "What
+The last six rows are about a working-tree source (``git_adapter``, "What
 Git does not compare in a working tree"). They have no code of their own: the
 set of codes is closed by the episode contract, and a new sentence takes an
 existing one. ``external-effect``, ``no-effects`` and ``source-ancestry`` are
@@ -114,6 +121,11 @@ not among the codes for which the System One rule answers
 with the remedy. They do not say which of the two sources hides the path: with
 one working tree in the pair it is that one, and with two the caller reads the
 path in ``sharedResources`` and looks in both.
+
+``WORKTREE_MIDWAY`` is for a working tree that a merge, a rebase or another
+command of that kind left unfinished. It takes ``history-incomplete``: what
+is missing is the history its next commit will have. Every pair of that
+source gets it, whatever the other source changes.
 
 ``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
 was not available. For the merge of the pair's two sources (``textual_merge``)
@@ -213,11 +225,12 @@ HIDDEN_STAGED = (
 )
 HIDDEN_UNTRACKED = (
     "One working-tree source holds an ignored file, which Git does not read, on a path that the other source "
-    "changes; remove it, move it or stop ignoring it, then ask again."
+    "changes or holds in its index only; remove it, move it or stop ignoring it, then ask again."
 )
 HIDDEN_NESTED = (
     "One working-tree source holds another repository or working tree, which Git does not read, on a path that the "
-    "other source changes; ask about that working tree as a source of its own, or move it, then ask again."
+    "other source changes or holds in its index only; ask about that working tree as a source of its own, or move "
+    "it, then ask again."
 )
 SHARED_HISTORY = (
     "The two sources share commits that the base revision does not hold, so their changes from the base do not show "
@@ -225,6 +238,11 @@ SHARED_HISTORY = (
 )
 WORKTREE_UNCHANGED = (
     "A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work."
+)
+WORKTREE_MIDWAY = (
+    "A working-tree source is in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a "
+    "bisect, so its HEAD and its files do not show the whole of its work; finish that command or abort it, then ask "
+    "again."
 )
 
 REASON_CODES = {
@@ -256,6 +274,7 @@ REASON_CODES = {
     HIDDEN_UNTRACKED: "external-effect",
     HIDDEN_NESTED: "external-effect",
     WORKTREE_UNCHANGED: "no-effects",
+    WORKTREE_MIDWAY: "history-incomplete",
 }
 
 

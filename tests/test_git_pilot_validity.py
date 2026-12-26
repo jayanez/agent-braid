@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import threading
 import time
@@ -16,7 +17,7 @@ from agent_braid import analysis_reasons as reasons
 from agent_braid import git_adapter
 from agent_braid.git_adapter import analyze_git_with_provenance
 from agent_braid.git_analysis_env import UnsafeGitCommand
-from agent_braid.git_process import GitCommandBudget, GitExecutionCancelled
+from agent_braid.git_process import GitCommandBudget, GitExecutionCancelled, GitProcessStartFailure
 from agent_braid.tooling_mcp import ToolingConfig, ToolingService
 from scripts import run_false_safe_corpus as corpus_runner
 from tests.test_git_worktree_hidden import INDEPENDENT, HiddenTestCase
@@ -112,6 +113,49 @@ class StagedOnlyTests(ValidityTestCase):
         interaction, _ = self.pair(tree, edits)
         self.assertEqual((interaction["classification"], interaction["reasons"][0]),
                          ("conflicting", reasons.OVERLAPPING_WRITE))
+        self.assertNotIn(reasons.HIDDEN_STAGED, interaction["reasons"])  # the files show it: nothing is hidden
+
+    def test_a_working_tree_past_the_base_whose_files_undo_a_committed_change(self):
+        """The index is compared with the commit the source starts from, not with its ``HEAD``."""
+        edits = self.commit(self.base, "edits", {"a.txt": "a edited in the branch\n"})
+        ahead = self.commit(self.base, "ahead", {"a.txt": "a committed in the tree\n"}, branch=False)
+        tree = self.root / "ahead"
+        self.git("worktree", "add", "-q", "--detach", str(tree), ahead)
+        (tree / "a.txt").write_text("a\n")               # as in the base again, in the files only
+        (tree / "c.txt").write_text("visible\n")
+        self.assert_hidden(self.pair(tree, edits)[0], reasons.HIDDEN_STAGED, "a.txt")
+        plain, _ = self.pair(tree, edits, allow_moved_base=False, textual_merge=False)
+        self.assertEqual((plain["classification"], plain["reasons"][0]), ("unknown", reasons.HIDDEN_STAGED))
+
+    def test_an_ignored_file_of_one_working_tree_on_a_path_that_only_the_index_of_the_other_holds(self):
+        hides = self.tree("hides")
+        (hides / "ignored.txt").write_text("local\n")
+        (hides / "c.txt").write_text("visible\n")
+        stages = self.tree("stages")
+        (stages / "ignored.txt").write_text("to be tracked\n")
+        self.git("add", "-f", "ignored.txt", cwd=stages)
+        (stages / "ignored.txt").unlink()
+        (stages / "src" / "app.py").write_text("visible in the other\n")
+        for left, right in ((hides, stages), (stages, hides)):
+            for options in ({}, {"allow_moved_base": False, "textual_merge": False}):
+                with self.subTest(left=left.name, options=options):
+                    interaction, _ = self.pair(left, right, **options)
+                    self.assertEqual((interaction["classification"], interaction["reasons"][0]),
+                                     ("unknown", reasons.HIDDEN_UNTRACKED))
+        nested = self.tree("nested")
+        (nested / "vendor").mkdir()
+        self.git("init", "-q", str(nested / "vendor" / "lib"))  # another repository where the other stages a file
+        (nested / "c.txt").write_text("visible\n")
+        below = self.tree("below")
+        (below / "vendor" / "lib").mkdir(parents=True)
+        (below / "vendor" / "lib" / "f.txt").write_text("to be tracked\n")
+        self.git("add", "vendor/lib/f.txt", cwd=below)
+        (below / "vendor" / "lib" / "f.txt").unlink()
+        (below / "src" / "app.py").write_text("visible in the other\n")
+        interaction, _ = self.pair(nested, below)
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.HIDDEN_NESTED))
+        (hides / "ignored.txt").unlink()
+        self.assertEqual(self.pair(hides, stages)[0]["classification"], INDEPENDENT)
 
     def test_two_working_trees_that_stage_or_mark_one_path(self):
         one = self.staged("one", "a.txt", "staged in one\n")
@@ -143,6 +187,7 @@ class SharedHistoryTests(ValidityTestCase):
         self.assertNotIn("requires-execution-contract-before-parallelism", interaction["constraints"])
         self.assertEqual(interaction["evidence"]["assuranceClass"], 0)
         self.assertNotIn("completenessBasis", interaction)
+        self.assertNotIn(reasons.PATHS_DISJOINT, interaction["reasons"])  # no leave to run them side by side
 
     def test_a_commit_on_top_of_the_other_is_ordered_whatever_its_paths(self):
         for options in ({}, {"allow_moved_base": False, "textual_merge": False}):
@@ -209,7 +254,154 @@ class SharedHistoryTests(ValidityTestCase):
         self.assert_ordered(report["interactions"][0])
 
 
+class MidwayTests(ValidityTestCase):
+    """A working tree that a merge, a rebase or another stopped command left between two commits."""
+
+    def assert_midway(self, interaction):
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]),
+                         ("unknown", reasons.WORKTREE_MIDWAY), interaction)
+        self.assertEqual(interaction["constraints"], ["serialize-unless-stronger-evidence"])
+        self.assertEqual(interaction["evidence"]["assuranceClass"], 0)
+
+    def test_a_merge_that_is_not_committed_is_never_independent_of_the_merged_source(self):
+        first = self.commit(self.base, "first", {"a.txt": "a edited by first\n"})
+        apart = self.commit(self.base, "apart", {"src/app.py": "apart\n"})
+        tree = self.tree()
+        self.git("merge", "-q", "--no-commit", "--no-ff", first, cwd=tree)
+        self.git("checkout", "-q", self.base, "--", "a.txt", cwd=tree)  # backs the merged change out, index and file
+        (tree / "d.txt").write_text("added in the tree\n")
+        for options in ({}, {"allow_moved_base": False, "textual_merge": False}):
+            with self.subTest(options=options):
+                self.assert_midway(self.pair(tree, first, **options)[0])
+                self.assert_midway(self.pair(first, tree, **options)[0])
+        self.assert_midway(self.pair(tree, apart)[0])  # every pair of that tree, until the merge is made or given up
+        report, _ = analyze_git_with_provenance(self.request(first, apart), allow_moved_base=True, textual_merge=True)
+        self.assertEqual(report["interactions"][0]["classification"], INDEPENDENT)
+        self.git("merge", "--abort", cwd=tree)  # the remedy of the sentence
+        (tree / "d.txt").write_text("added in the tree\n")
+        self.assertEqual(self.pair(tree, first)[0]["classification"], INDEPENDENT)
+
+    def test_a_rebase_that_stopped_is_never_independent(self):
+        onto = self.commit(self.base, "onto", {"n.txt": "the base went on\n"}, branch=False)
+        one = self.commit(self.base, "one", {"c.txt": "c by one\n"}, branch=False)
+        two = self.commit(one, "two", {"z.txt": "z by two\n"}, branch=False)
+        branch = self.commit(onto, "branch", {"z.txt": "z by the branch\n"})
+        tree = self.root / "rebasing"
+        self.git("worktree", "add", "-q", "--detach", str(tree), two)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git("rebase", "-q", "-x", "exit 1", onto, cwd=tree)  # stops after the first commit: z.txt is not replayed
+        self.assertFalse((tree / "z.txt").exists())
+        for options in ({"allow_moved_base": True, "textual_merge": True}, {}):
+            with self.subTest(options=options):
+                report, _ = analyze_git_with_provenance(self.request(tree, branch, base=onto), **options)
+                self.assert_midway(report["interactions"][0])
+        self.git("rebase", "--abort", cwd=tree)  # the remedy of the sentence: the tree is on its two commits again
+        report, _ = analyze_git_with_provenance(self.request(tree, branch, base=onto), allow_moved_base=True,
+                                                textual_merge=True)
+        self.assertEqual((report["interactions"][0]["classification"], report["interactions"][0]["reasons"][0]),
+                         ("conflicting", reasons.OVERLAPPING_WRITE))
+
+    def test_every_mark_of_a_stopped_command_counts_and_nothing_else_in_the_git_directory(self):
+        branch = self.commit(self.base, "branch", {"src/app.py": "app edited\n"})
+        tree = self.tree()
+        (tree / "c.txt").write_text("visible\n")
+        directory = Path(self.git("rev-parse", "--absolute-git-dir", cwd=tree))
+        self.assertEqual(self.pair(tree, branch)[0]["classification"], INDEPENDENT)
+        for name in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "BISECT_LOG", "rebase-merge",
+                     "rebase-apply", "sequencer"):
+            with self.subTest(mark=name):
+                if "-" in name or name == "sequencer":
+                    (directory / name).mkdir()
+                else:
+                    (directory / name).write_text(self.base + "\n")
+                self.assert_midway(self.pair(tree, branch)[0])
+                plain, _ = self.pair(tree, branch, allow_moved_base=False, textual_merge=False)
+                self.assert_midway(plain)
+                if (directory / name).is_dir():
+                    (directory / name).rmdir()
+                else:
+                    (directory / name).unlink()
+        (directory / "ORIG_HEAD").write_text(self.base + "\n")  # left by a finished command
+        (directory / "SQUASH_MSG").write_text("squashed\n")
+        self.assertEqual(self.pair(tree, branch)[0]["classification"], INDEPENDENT)
+        self.assertEqual(reasons.REASON_CODES[reasons.WORKTREE_MIDWAY], "history-incomplete")
+        self.assertIn("then ask again", reasons.WORKTREE_MIDWAY)
+
+
+class SparseSettingTests(ValidityTestCase):
+    def test_the_setting_alone_is_no_sparse_checkout(self):
+        """``core.sparseCheckout`` left true in the shared configuration, and no pattern file in the working tree."""
+        self.git("config", "core.sparseCheckout", "true")
+        branch = self.commit(self.base, "branch", {"a.txt": "a edited in the branch\n"})
+        tree = self.tree()
+        self.git("update-index", "--skip-worktree", "a.txt", cwd=tree)
+        (tree / "a.txt").unlink()
+        (tree / "c.txt").write_text("visible\n")
+        self.assert_hidden(self.pair(tree, branch)[0], reasons.HIDDEN_INDEX_MARK, "a.txt")
+
+
 class WorkingTreeInUseTests(ValidityTestCase):
+    def test_what_a_tree_hides_is_listed_between_its_two_observations(self):
+        edits = self.commit(self.base, "edits", {"a.txt": "a edited in the branch\n"})
+        adds = self.commit(self.base, "adds", {"gen.dat": "added in the branch\n"})
+        exclude = Path(self.git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
+        exclude.parent.mkdir(exist_ok=True)
+        for moment, branch in (("mark", edits), ("rule", adds)):
+            tree = self.tree(moment)
+            if moment == "mark":
+                self.git("update-index", "--skip-worktree", "a.txt", cwd=tree)
+                (tree / "a.txt").write_text("a edited behind the mark\n")
+            else:
+                exclude.write_text("gen.dat\n")
+                (tree / "gen.dat").write_text("written in the tree\n")
+            (tree / "c.txt").write_text("visible\n")
+            original, order = git_adapter._hidden, []
+            snapshot = git_adapter._snapshot
+
+            def unhiding(place, *args, **options):
+                if place["worktree"] == tree:
+                    order.append("hidden")
+                    if moment == "mark":
+                        self.git("update-index", "--no-skip-worktree", "a.txt", cwd=tree)
+                    else:
+                        exclude.write_text("")
+                return original(place, *args, **options)
+
+            def recording(*args, **options):
+                order.append("snapshot")
+                return snapshot(*args, **options)
+            with self.subTest(moment=moment), patch.object(git_adapter, "_hidden", unhiding), \
+                    patch.object(git_adapter, "_snapshot", recording):
+                # What stopped being hidden just before the listing is seen by the observation that follows it.
+                with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "changed during observation"):
+                    self.pair(tree, branch)
+                self.assertEqual(order[:3], ["snapshot", "hidden", "snapshot"])
+
+    def test_the_stream_gives_git_no_input_and_its_failures_are_the_ones_of_any_command(self):
+        listing = ("ls-files", "-v", "-z")
+        started = []
+        popen = subprocess.Popen
+
+        def recording(command, **options):
+            started.append(options)
+            return popen(command, **options)
+        with patch.object(git_adapter.subprocess, "Popen", recording):
+            git_adapter._git_stream(self.repo, *listing, env=self.env, budget=None, sink=lambda _chunk: None)
+        self.assertEqual(started[0]["stdin"], subprocess.DEVNULL)  # never the input of the server that asks
+
+        def failing(command, **options):
+            raise OSError("no such program")
+        with patch.object(git_adapter.subprocess, "Popen", failing):
+            with self.assertRaises(git_adapter.InvalidGitAnalysis):
+                git_adapter._git_stream(self.repo, *listing, env=self.env, budget=None, sink=lambda _chunk: None)
+            with self.assertRaises(GitProcessStartFailure):
+                git_adapter._git_stream(self.repo, *listing, env=self.env, budget=GitCommandBudget(temp_root=self.root),
+                                        sink=lambda _chunk: None)
+        budget = GitCommandBudget(temp_root=self.root)
+        with patch.object(GitCommandBudget, "_sample_child_usage", autospec=True) as sampled:
+            git_adapter._git_stream(self.repo, *listing, env=self.env, budget=budget, sink=lambda _chunk: None)
+        self.assertEqual(sampled.call_count, 1)  # the time and memory of the command are counted like any other
+
     def test_an_ignored_file_that_appears_during_the_observation_does_not_fail_the_call(self):
         branch = self.commit(self.base, "branch", {"src/app.py": "app edited\n"})
         tree = self.tree()
@@ -378,6 +570,96 @@ class IgnoredDirectoryTests(ValidityTestCase):
                 else:
                     self.assertEqual(interaction["classification"], INDEPENDENT, interaction["reasons"])
                     self.assertEqual(interaction["sharedResources"], [])
+
+    def exact(self):
+        """``os.lstat`` as on a file system that tells letter cases and normalization forms apart."""
+        lstat = os.lstat
+
+        def exact_lstat(path, *args, **options):
+            name = os.fsdecode(path)
+            if os.path.basename(name) not in os.listdir(os.path.dirname(name) or "."):
+                raise FileNotFoundError(name)
+            return lstat(path, *args, **options)
+        return patch.object(git_adapter.os, "lstat", exact_lstat)
+
+    def test_a_name_in_another_spelling_below_a_whole_ignored_directory_is_there(self):
+        """Where the file system keeps ``Out.o`` and ``out.o`` apart, the look at one name finds nothing."""
+        tree = self.tree()
+        (tree / "build" / "Deep").mkdir(parents=True)
+        (tree / "build" / "Out.o").write_text("object\n")
+        (tree / "build" / "Deep" / "caf\u00e9.o").write_text("object\n")
+        (tree / "c.txt").write_text("visible\n")
+        with self.exact():
+            there = git_adapter._Disk(tree)
+            self.assertFalse(there.holds("build/out.o"))  # the exact look, as for the entries of a sparse checkout
+            self.assertTrue(there.holds("build/out.o", spellings=True))
+            self.assertTrue(there.holds("build/deep/new.o", spellings=True))
+            self.assertTrue(there.holds("build/Deep/cafe\u0301.o", spellings=True))
+            self.assertFalse(there.holds("build/Deep/other.o", spellings=True))
+            self.assertFalse(there.holds("build/gone/out.o", spellings=True))
+            with patch.object(git_adapter, "DIRECTORY_NAMES", 1):  # too many names to compare: taken as there
+                self.assertTrue(git_adapter._Disk(tree).holds("build/other.o", spellings=True))
+            for name, path, hidden in (("case", "build/out.o", True), ("above", "build/deep/new.o", True),
+                                       ("other", "build/Deep/new.o", False)):
+                with self.subTest(path=path):
+                    interaction, _ = self.pair(tree, self.commit(self.base, name, {path: "tracked in the branch\n"}))
+                    if hidden:
+                        self.assert_hidden(interaction, reasons.HIDDEN_UNTRACKED, path)
+                    else:
+                        self.assertEqual(interaction["classification"], INDEPENDENT, interaction["reasons"])
+
+    def test_an_ignored_name_beside_the_directory_that_meets_the_path_in_another_spelling(self):
+        """As a file system that keeps ``build`` and ``BUILD`` apart lists it: an ignored file below ``BUILD``."""
+        tree = self.tree()
+        (tree / "build").mkdir()
+        (tree / "build" / "o.txt").write_text("object\n")
+        (tree / "c.txt").write_text("visible\n")
+        branch = self.commit(self.base, "branch", {"build/new.txt": "tracked in the branch\n"})
+        self.assertEqual(self.pair(tree, branch)[0]["classification"], INDEPENDENT)
+        original = git_adapter._git
+
+        def with_another(cwd, *args, **options):
+            output = original(cwd, *args, **options)
+            return output + b"BUILD/new.txt\0" if "--ignored" in args else output
+        with patch.object(git_adapter, "_git", with_another):
+            self.assert_hidden(self.pair(tree, branch)[0], reasons.HIDDEN_UNTRACKED, "build/new.txt")
+
+    def test_the_ignored_names_are_indexed_once_whatever_the_other_source_adds_below_the_directory(self):
+        tree = self.tree()
+        (tree / "build").mkdir()
+        (tree / "build" / "keep.bin").write_text("object\n")
+        for number in range(300):
+            (tree / f"run{number}.log").write_text("log\n")
+        (tree / "c.txt").write_text("visible\n")
+        built = []
+
+        class Counting(git_adapter._Paths):
+            def __init__(self, paths):
+                built.append(1)
+                super().__init__(paths)
+        counts = []
+        for files in (2, 60):
+            branch = self.commit(self.base, f"adds{files}", {f"build/gen/f{number}.txt": "x\n" for number in range(files)})
+            built.clear()
+            with patch.object(git_adapter, "_Paths", Counting):
+                self.assertEqual(self.pair(tree, branch)[0]["classification"], INDEPENDENT)
+            counts.append(len(built))
+        self.assertEqual(counts[0], counts[1])  # not one index for each path of the other source
+        self.assertLessEqual(counts[1], 4)
+
+    def test_paths_without_some_of_them_is_the_index_of_the_others(self):
+        names = ["build", "Build", "build/o.txt", "dist", "lib/a", "Lib/b", "caf\u00e9", "cafe\u0301/x", "run.log",
+                 "a/b/c", "a/B/d", "x y", "node_modules"]
+        asked = names + ["build/new.txt", "BUILD/new.txt", "dist/gen/x", "lib/c", "a/b", "a", "other", "LIB/a",
+                         "node_modules/pkg/index.js", "cafe\u0301"]
+        whole = git_adapter._Paths(names)
+        for without in ([], ["build"], ["dist"], ["build", "Build"], ["lib/a"], ["a/b/c", "a/B/d"], ["node_modules"]):
+            rest = git_adapter._Paths([name for name in names if name not in without])
+            for path in asked:
+                with self.subTest(without=without, path=path):
+                    self.assertEqual(whole.meets(path, without), rest.meets(path))
+        self.assertTrue(whole.meets("dist/gen/x"))
+        self.assertFalse(whole.meets("dist/gen/x", ["dist"]))
 
     def test_the_layout_of_an_agent_host_keeps_its_answers(self):
         """`.claude/` ignored as a whole, with a linked worktree below it: a branch that adds a setting is independent."""

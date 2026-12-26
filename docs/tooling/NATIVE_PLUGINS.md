@@ -903,26 +903,45 @@ session.
   undone or deleted on disk), and a repository or worktree below the working tree are not changes of the source.
   When another source of the request changes such a path, the pair is `unknown` and never `independent-candidate`,
   its first reason names the cause and the remedy, and `sharedResources` holds the resource of the other source,
-  which is the path. The reason does not say which of two working trees hides the path. Two worktrees that hide one
-  path in their indexes are answered the same way; ignored files of two worktrees are not compared with each other.
-  A hidden file on a path that no other source changes is not looked at, so a build directory in every worktree
-  changes no answer. Inside a directory that is ignored as a whole (`node_modules/`, `.claude/`), a path is hidden
-  only when something is there on disk; no link is followed for that look. In a sparse checkout
-  (`core.sparseCheckout` true) a skip-worktree entry with no file is the normal state and is not counted, so a file
-  deleted behind its mark there is not observed. Stat settings of the repository (`core.trustctime`,
-  `core.checkStat`) and its submodule ignore settings do not hide a change. Not observed: a change of the executable
-  bit alone where `core.fileMode` is false, and a hidden file where nothing else writes. The hidden paths are listed
-  once for each worktree, after its two observations, so ignored files that appear or go while agents work do not
-  fail a call. Cost: four more Git commands for each worktree source. The index listing is read as a stream and only
-  marked entries are kept, so the size of the index is no limit; a list of ignored names past 8 MB (about 200,000
-  ignored files outside any ignored directory) is answered `Git observation failed (output-limit)`.
+  which is the path. The reason does not say which of two working trees hides the path. A path that the other
+  source holds in its index only (a mark, or a staged change that its files do not show) counts like a path it
+  changes: two worktrees that hide one path in their indexes are answered the same way, and so is an ignored file
+  or a nested repository of one worktree on such a path of the other. Ignored files of two worktrees are not
+  compared with each other. A hidden file on a path that no other source changes is not looked at, so a build
+  directory in every worktree changes no answer. Inside a directory that is ignored as a whole (`node_modules/`,
+  `.claude/`), a path is hidden only when something is there on disk; no link is followed for that look, and a name
+  in another letter case or normalization form where the path stops counts as there, on every file system (a
+  directory with more than 100,000 entries is not compared name by name and counts as holding it). In a sparse
+  checkout (`core.sparseCheckout` true and a pattern file of the worktree, `info/sparse-checkout` in its Git
+  directory) a skip-worktree entry with no file is the normal state and is not counted, so a file deleted behind
+  its mark there is not observed; the setting alone, left over or set for another worktree, is no sparse checkout.
+  Stat settings of the repository (`core.trustctime`, `core.checkStat`) and its submodule ignore settings do not
+  hide a change. Not observed: a change of the executable bit alone where `core.fileMode` is false, and a hidden
+  file where nothing else writes. The hidden paths are listed once for each worktree, between its two observations,
+  so ignored files that appear or go while agents work do not fail a call, and a mark or an ignore rule that is
+  taken away in that moment shows as a change of the source (`Git source changed during observation`). Cost: five
+  more Git commands for each worktree source, and time in Python that grows with the ignored names outside any
+  ignored directory (about 0.3 s for 20,000 of them) and with nothing else: the names are indexed once, whatever the
+  other sources change below an ignored directory. The index listing is read as a stream and only marked entries
+  are kept, so the size of the index is no limit; a list of ignored names past 8 MB (about 200,000 ignored files
+  outside any ignored directory) is answered `Git observation failed (output-limit)`.
+- **A worktree in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a bisect is
+  `unknown` against every other source**, with a reason that says so and its remedy: finish the command or abort
+  it, then ask again. A merge that is not committed has the merged commit as a parent to be, and a rebase that
+  stopped has commits it has not replayed; no diff shows either. The state is read from what the command leaves in
+  the Git directory of the worktree (`MERGE_HEAD`, `rebase-merge` and the like), so a history changed by other
+  means is not told apart.
 - **Sources that share history are ordered or `unknown`, never `independent-candidate`.** Every source is compared
   from `baseRevision`, so a branch made on another branch of the request, which undoes a change of it, shows no path
   in common with it. A source whose tip is the other's tip or one of the commits the other has past the base makes
   the pair `ordered`, first reason `One source commit is an ancestor of the other.`, constraint
-  `serialize-or-isolate`; for a worktree the tip is its `HEAD`. Any other pair with a commit in common that the base
-  does not hold (two branches on one unmerged commit, a commit made on the `HEAD` of a worktree) is `unknown` with
-  its reason. One more Git command for each request, `git rev-list`, lists those commits.
+  `serialize-or-isolate`; for a worktree the tip is its `HEAD`. The sentence also stands for two sources at one
+  commit and for a worktree checked out on the commit source. The pair does not say which source is the earlier
+  one: `resolvedSource` of the provenance gives the commit of each, and `git merge-base --is-ancestor <one>
+  <other>` tells it. Its reasons do not include `Complete path-aware footprints are disjoint.`. Any other pair
+  with a commit in common that the base does not hold (two branches on one unmerged commit, a commit made on the
+  `HEAD` of a worktree) is `unknown` with its reason. One more Git command for each request, `git rev-list`, lists
+  those commits.
 - **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
   repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
   one of those that Git does not read.

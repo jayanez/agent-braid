@@ -124,7 +124,7 @@ name:
 <!-- example: hidden -->
 ```text
 shop-tax / write-notes: unknown
-  - One working-tree source holds an ignored file, which Git does not read, on a path that the other source changes; remove it, move it or stop ignoring it, then ask again.
+  - One working-tree source holds an ignored file, which Git does not read, on a path that the other source changes or holds in its index only; remove it, move it or stop ignoring it, then ask again.
   - The textual merge check was not available.
   - Complete path-aware footprints are disjoint.
   constraints: serialize-unless-stronger-evidence
@@ -133,11 +133,13 @@ shop-tax / write-notes: unknown
 **Remove the file, move it or stop ignoring it, and ask again.** For a marked file, clear the mark; for a staged change, commit it or take it
 back; for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A hidden file on a path that nothing
 else changes, such as a build directory, changes no answer and is not looked at. Inside a directory that is ignored as a whole, such as
-`node_modules/` or `.claude/`, only a file that is really there at the path counts. A worktree where nothing is written yet is `unknown`
-too, because there is nothing to compare: ask again when it holds the work. A branch with no commit of its own is answered in the same way.
+`node_modules/` or `.claude/`, only a file that is really there at the path counts, in any letter case. A worktree where nothing is
+written yet is `unknown` too, because there is nothing to compare: ask again when it holds the work. A branch with no commit of its own is
+answered in the same way. A worktree in the middle of a merge, a rebase or a cherry-pick is `unknown` against everything: finish or abort
+that command, and ask again.
 
 A branch made on top of another branch of the same request is `ordered` after it, whatever files the two changed: the later one already
-holds the earlier one. Two branches that share a commit which the base does not have are `unknown`: give the base they both started from.
+holds the earlier one. The answer does not say which is the later one; `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `unknown`: give the base they both started from.
 
 ## Turn it off for now
 
