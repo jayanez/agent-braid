@@ -29,7 +29,8 @@ import sys
 import tempfile
 
 from .analysis import analyze
-from .git_adapter import InvalidGitAnalysis, _git, _git_result, _is_ancestor, _repo_root, _resolve, _text
+from . import git_adapter
+from .git_adapter import InvalidGitAnalysis, _is_ancestor, _repo_root, _resolve, _text
 from .git_process import (
     GitCommandBudget, GitCommandLimitExceeded, GitInfrastructureFailure, GitOutputLimitExceeded,
     GitScratchLimitExceeded,
@@ -84,6 +85,20 @@ def add_parser(subparsers):
 class _Refusal(Exception):
     def __init__(self, code: str, rule: str = "", unit_id: str | None = None):
         self.code, self.rule, self.unit_id = code, rule, unit_id
+
+
+def _git(*args, **options) -> bytes:
+    """The adapter's command runner without the rule for the analysis of a registered repository.
+
+    This audit is a command that the user runs on the user's own repository, under the user's own Git configuration
+    (``_environment``), like any other ``git`` there. It needs ``git ls-tree``, ``git worktree list`` and
+    ``git status``, which that rule (``git_analysis_env.analysis_command``) does not accept.
+    """
+    return git_adapter._git(*args, any_command=True, **options)
+
+
+def _git_result(*args, **options):
+    return git_adapter._git_result(*args, any_command=True, **options)
 
 
 def _environment() -> dict[str, str]:
