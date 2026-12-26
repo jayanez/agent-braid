@@ -23,24 +23,28 @@ of the place that the file names, or when ``HEAD``, ``index``, ``objects``, ``re
 ``reftable``, or anything below ``objects``, ``refs`` or ``reftable``, is a symbolic link. The Git directory
 of every kind is checked for that. Other links in it (``hooks``, ``info``) carry no Git data and are not read.
 
-Two settings of the repository's own configuration do the same without a link, and refuse a root too:
-``extensions.refStorage`` with a location (Git 2.54), which reads the refs of the place that it names, and, in a
-Git directory of the root itself, ``core.worktree`` with another directory. Git reads both from ``config``, and
-``core.worktree`` from ``config.worktree`` too, and follows no ``include`` for them. ``own_refs`` is the first of
-the two checks alone; for a ``worktree`` it is made only with ``configured=True``, because it opens a file of the
-place that is named, and a caller without that option makes it itself once it trusts the place.
+A setting of the repository's own configuration does the same without a link, and refuses a root too:
+``extensions.refStorage`` with a location (Git 2.54), which reads the refs of the place that it names. Git reads it
+from ``config`` only and follows no ``include`` for it. For a ``worktree`` this check (``own_refs``) is made only with
+``configured=True``, because it opens a file of the place that is named, and a caller without that option makes it
+itself once it trusts the place.
+
+These files are what the check can read without a program. Git can still use another place than they show: with a
+``core.worktree`` that names the checkout of another repository, or a ``.git`` directory that Git does not take for
+one, so that it goes on to the directories above. So a caller that runs Git in the root asks it first (``QUESTION``)
+and passes the answer to ``confirm``, which refuses when Git names another working tree or another Git directory
+than ``place``. The hook check does not ask: it reads no working tree, and its environment keeps Git from going up.
 
 Everything else raises ``Elsewhere`` with its reason, which names no path, and with ``remedy``: ``repair``
 for the entry of a worktree that does not name the root back, ``configure`` for a plain Git directory that
 does not, ``dissociate`` for borrowed objects, else None. The remedy is safe only for the person who made
-the directory. Nothing here proves more than these files, links and settings: the rest of the configuration
-and the environment of the process are not read (``git_analysis_env`` owns those). A caller that runs Git also
-compares Git's own answer (``git_adapter._repo_root``, ``plugin_registry._repository``).
+the directory. Nothing here proves more than that: the rest of the configuration and the environment of the
+process are not read (``git_analysis_env`` owns those).
 
 The files are not parsed as Git parses them. As a proof (``configured``) only the form that Git itself writes
 counts: a ``worktree = <path>`` line in a ``[core]`` section, plain or in quotes, without escapes. The other way
-round, every line that could set one of the two names counts, in whatever section it is, and must have a plainly good
-value: ``root``, or the name of a backend. Anything else refuses.
+round, every line that could set ``refStorage`` counts, in whatever section it is, and must have the name of a
+backend as its value. Anything else refuses.
 """
 from __future__ import annotations
 
@@ -50,15 +54,15 @@ import re
 import stat
 
 MAX_LINK = 4096 + 16  # a path and the `gitdir: ` in front of it
-MAX_CONFIG = 4 * 1024 * 1024  # thousands of branches have a section each
+MAX_CONFIG = 16 * 1024 * 1024  # thousands of branches have a section each
+QUESTION = ('rev-parse', '--show-toplevel', '--git-common-dir')  # for Git in the root; its output goes to `confirm`
 _OWN = ('HEAD', 'index', 'objects', 'refs', 'packed-refs', 'reftable')
 _WALKED = ('objects', 'refs', 'reftable')
 _SECTION = re.compile(r'\[\s*([A-Za-z0-9.-]+)\s*\]\s*')
 _WORKTREE = re.compile(r'worktree\s*=\s*(?:"([^"\\]*)"|([^"\\#;]*))', re.IGNORECASE)
-# A line that sets one of the names, also after a section header on the same line.
-_REDIRECT = re.compile(r'(?:^|\])\s*(worktree|refstorage)\s*(?:=\s*(.*))?$', re.IGNORECASE)
+# A line that sets the name, also after a section header on the same line.
+_REF_STORAGE = re.compile(r'(?:^|\])\s*refstorage\s*(?:=\s*(.*))?$', re.IGNORECASE)
 _BACKEND = re.compile(r'(?:files|reftable|"files"|"reftable")\s*(?:[#;].*)?', re.IGNORECASE)
-_VALUE = re.compile(r'(?:"([^"\\]*)"|([^"\\#;]*))\s*')
 _NO_FOLLOW = getattr(os, 'O_NOFOLLOW', None)  # absent on Windows: then no `.git` file is proved
 
 
@@ -117,6 +121,12 @@ def _core_worktree(config: Path) -> str | None:
     return value or None
 
 
+def _names(data: Path, root: Path) -> bool:
+    """Whether a configuration file of ``data`` names ``root``. A sparse checkout moves the setting to the second one."""
+    values = (_core_worktree(data / name) for name in ('config', 'config.worktree') if os.path.lexists(data / name))
+    return any(value and _same(_named(data, value), root) for value in values)
+
+
 def _links(directory: Path) -> bool:
     """Whether anything below ``directory`` is a symbolic link; no link is followed."""
     pending = [directory]
@@ -146,34 +156,18 @@ def _borrows_nothing(data: Path, *, shared: bool = True) -> None:
         raise Elsewhere('its Git directory holds links to the Git data of another place')
 
 
-def _settings(data: Path, name: str, key: str) -> list[str]:
-    """The value of each line of a configuration file of ``data`` that could set ``key``; none without the file.
+def own_refs(data: Path) -> None:
+    """Refuse a Git directory whose configuration reads the refs from a place that it names.
 
     A link is followed, as Git does: here the file proves nothing, it is only searched."""
     try:
-        lines = os.fsdecode(_bytes(data / name, MAX_CONFIG)).split('\n')
+        lines = os.fsdecode(_bytes(data / 'config', MAX_CONFIG)).split('\n')
     except FileNotFoundError:
-        return []
+        return
     except OSError:
         raise Elsewhere('the configuration of its Git directory cannot be read') from None
-    found = filter(None, map(_REDIRECT.search, lines))
-    return [(match.group(2) or '').strip() for match in found if match.group(1).lower() == key]
-
-
-def own_refs(data: Path) -> None:
-    """Refuse a Git directory whose configuration reads the refs from a place that it names."""
-    if not all(_BACKEND.fullmatch(value) for value in _settings(data, 'config', 'refstorage')):
+    if not all(_BACKEND.fullmatch((found.group(1) or '').strip()) for found in map(_REF_STORAGE.search, lines) if found):
         raise Elsewhere('its configuration reads the refs of another place (extensions.refStorage)')
-
-
-def _names_no_other_tree(data: Path, root: Path) -> bool:
-    """Whether every working tree that the configuration of ``data`` names is ``root``; also true if it names none."""
-    for value in (*_settings(data, 'config', 'worktree'), *_settings(data, 'config.worktree', 'worktree')):
-        match = _VALUE.fullmatch(value)
-        named = match and (match.group(1) or match.group(2) or '').strip()
-        if not named or not _same(_named(data, named), root):
-            return False
-    return True
 
 
 def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
@@ -187,8 +181,6 @@ def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
                 raise Elsewhere('its .git directory names the Git data of another place (commondir)')
             _borrows_nothing(entry)
             own_refs(entry)
-            if not _names_no_other_tree(entry, root):
-                raise Elsewhere('its configuration names another directory as the working tree (core.worktree)')
             return 'own', entry
         if not stat.S_ISREG(mode):
             raise Elsewhere('its .git entry is a link or a special file')
@@ -208,10 +200,9 @@ def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
                 if configured:
                     own_refs(shared)
                 return 'worktree', shared
-        elif configured and stat.S_ISDIR(target.lstat().st_mode):
+        elif configured and not os.path.lexists(common) and stat.S_ISDIR(target.lstat().st_mode):
             remedy = 'configure'
-            named = _core_worktree(target / 'config')
-            if named and _same(_named(target, named), root) and _names_no_other_tree(target, root):
+            if _names(target, root):
                 _borrows_nothing(target)
                 own_refs(target)
                 return 'configured', target
@@ -221,3 +212,14 @@ def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
         raise Elsewhere('its .git entry cannot be read as the link of a checkout') from None
     raise Elsewhere('its .git file names a Git directory that does not name it back, so it may belong to another '
                     'repository', remedy)
+
+
+def confirm(root: Path, shared: Path, answer: bytes) -> None:
+    """Refuse unless Git, asked ``QUESTION`` in ``root``, named ``root`` and the directory that ``place`` returned."""
+    lines = os.fsdecode(answer).split('\n')
+    try:
+        if len(lines) == 3 and _same(Path(lines[0]), root) and _same(Path(root, lines[1]), shared):
+            return
+    except OSError:
+        pass
+    raise Elsewhere('Git does not read it, or reads another working tree or other Git data there than its own')

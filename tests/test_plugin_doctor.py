@@ -302,7 +302,7 @@ class PluginDoctorTests(unittest.TestCase):
         (data / 'objects' / 'info' / 'alternates').unlink()
         self.assertEqual(self.codes(self.doctor()), [])
         config = (data / 'config').read_text()
-        for line, reason in ((f'[core] worktree = {other}', 'names another directory as the working tree'),
+        for line, reason in ((f'[core] worktree = {other}', 'Git does not read it, or reads another'),
                              (f'[extensions] refStorage = files://{other}/.git', 'reads the refs of another place')):
             (data / 'config').write_text(f'{config}{line}\n')
             named(reason)

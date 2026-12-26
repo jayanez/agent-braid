@@ -409,6 +409,23 @@ class WorkspaceTests(Base):
         for root in (named, beside):
             self.silent(root, private)
 
+    def test_git_does_not_go_on_to_a_repository_above_the_registered_root(self):
+        outer = self.repository('outer')
+        inside = outer / 'inside'
+        git('init', '-q', '-b', 'main', inside)
+        git('-C', inside, 'commit', '-q', '--allow-empty', '-m', 'first')
+        self.register(inside)
+        shutil.rmtree(inside / '.git')
+        (inside / '.git').mkdir()  # Git does not take it for a Git directory, and the one above is not registered
+        for handler in ('H1', 'H2'):
+            self.assertNotIn('additionalContext', self.hook(handler, value=self.input(handler, inside), where=inside))
+            self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(str(outer / '.git'))])
+            self.lines()
+        from agent_braid.plugin_hook_check import _environment, _own_data
+        found = subprocess.run(['git', '-C', inside, 'rev-parse', '--git-dir'], env=_environment(str(inside)), capture_output=True)
+        self.assertEqual((found.returncode, found.stdout), (128, b''))
+        self.assertFalse(_own_data(f'{inside}{os.pathsep}x', frozenset()))
+
     def test_a_linked_worktree_is_read_only_with_its_main_checkout_in_the_same_workspace(self):
         together, alone = self.user / 'together', self.user / 'alone'
         lone = self.repository('lone')

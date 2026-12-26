@@ -525,10 +525,18 @@ def place_remedy(exc: git_place.Elsewhere) -> str:
     return f'. Only if {remedy}. Never do that in a directory that you received' if remedy else ''
 
 
+def own_place(root: Path) -> tuple[str, Path]:
+    """The kind of `root` and its Git directory, by its files and by what Git answers; `git_place.Elsewhere` if not its own."""
+    kind, where = git_place.place(root, configured=True)
+    result = _git('-C', str(root), *git_place.QUESTION)
+    git_place.confirm(root, where, b'' if result.returncode else result.stdout)
+    return kind, where
+
+
 def _own_place(root: Path, label: str) -> tuple[str, Path]:
-    """The kind of `root` and its Git directory, or a refusal: a `.git` file can name the repository of somebody else."""
+    """The same as a refusal of the command: a `.git` file can name the repository of somebody else."""
     try:
-        return git_place.place(root, configured=True)
+        return own_place(root)
     except git_place.Elsewhere as exc:
         raise RegistryError(f'{label} was not accepted: {exc}{place_remedy(exc)}') from exc
 

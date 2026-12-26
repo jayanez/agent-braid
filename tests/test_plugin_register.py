@@ -438,6 +438,19 @@ class GitPlaceTests(Base):
         git('-C', named, 'config', 'extensions.refStorage', f'files://{private}/.git')
         err = self.refused('reads the refs of another place', repository=named)
         self.assertNotIn(str(private), err)
+        evil = self.pointer('data', 'evil')
+        (evil / 'data').mkdir()
+        (evil / 'data' / 'HEAD').write_text('ref: refs/heads/main\n')
+        (evil / 'data' / 'config').write_text(f'[core]\n\tworktree = {evil}\n')
+        (evil / 'data' / 'commondir').write_text(f'{private}/.git\n')
+        self.assertNotIn(str(private), self.refused('does not name it back', repository=evil))
+        # The files of a worktree entry look right, and only Git's answer shows the other working tree.
+        linked = self.worktree('linked')
+        git('-C', self.repo, 'config', 'extensions.worktreeConfig', 'true')
+        (self.repo / '.git' / 'worktrees' / 'linked' / 'config.worktree').write_text(f'[core]\n\tworktree = {private}\n')
+        code, output, err = self.setup('--source-root', self.repo, '--worktree-root', linked)
+        self.assertEqual((code, output), (2, None))
+        self.assertIn('Git does not read it, or reads another', err)
         self.assertFalse(self.home.exists())
 
     def test_a_root_that_becomes_a_pointer_after_the_preview_is_not_applied(self):

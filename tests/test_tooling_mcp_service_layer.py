@@ -455,7 +455,7 @@ class GitToolTests(ServiceTestCase):
         self.git("worktree", "add", "-q", "--detach", str(linked), "a")
         config = self.source / ".git" / "config"
         before = config.read_text()
-        for text, reason in ((f"[core] worktree = {private}", "names another directory as the working tree"),
+        for text, reason in ((f"[core] worktree = {private}", "Git does not read it, or reads another"),
                              (f"[extensions] refStorage = files://{private}/.git", "reads the refs of another place")):
             config.write_text(f"{before}{text}\n")
             with self.subTest(text), mock.patch.object(git_adapter, "analyze_git_with_provenance") as analyzed:
@@ -465,12 +465,29 @@ class GitToolTests(ServiceTestCase):
                 self.assertIn(reason, envelope["summary"])
                 self.assertNotIn(str(self.base), envelope["summary"])
         config.write_text(before)
-        # What the files do not show is refused by comparing the Git directories that Git itself answers with.
+        # An empty `.git` directory below another repository: Git goes on to that one.
+        inside, results = private / "inside", self.base / "inside-results"
+        (inside / ".git").mkdir(parents=True), results.mkdir()
+        envelope = self.call("git", {**self.request(), "repository": str(inside)},
+                             ToolingService(ToolingConfig(inside, results)))
+        self.assertEqual(envelope["status"], "refused")
+        self.assertIn("reads another working tree or other Git data there than its own at /repository", envelope["summary"])
+        # A Git directory of its own that names the root, and shares the data of the other repository.
+        evil, results = self.base / "evil", self.base / "evil-results"
+        (evil / "data").mkdir(parents=True), results.mkdir()
+        (evil / ".git").write_text("gitdir: data\n")
+        (evil / "data" / "HEAD").write_text("ref: refs/heads/main\n")
+        (evil / "data" / "config").write_text(f"[core]\n\tworktree = {evil}\n")
+        (evil / "data" / "commondir").write_text(f"{private}/.git\n")
+        envelope = self.call("git", {**self.request(), "repository": str(evil)}, ToolingService(ToolingConfig(evil, results)))
+        self.assertEqual(envelope["status"], "refused")
+        self.assertIn("does not name it back", envelope["summary"])
         self.git("config", "extensions.worktreeConfig", "true")
         (self.source / ".git" / "worktrees" / "linked" / "config.worktree").write_text(f"[core]\n\tworktree = {private}\n")
         service = ToolingService(ToolingConfig(self.source, self.results, worktree_roots=(linked,)))
         envelope = self.call("git", self.request(left={"kind": "worktree", "path": str(linked)}), service)
         self.assertEqual(envelope["status"], "refused")
+        self.assertIn("than its own at /operations/0/source/path", envelope["summary"])
         with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "working tree of another repository"):
             git_adapter._repo_root(linked)
 

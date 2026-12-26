@@ -285,8 +285,10 @@ def _doctor(args, home):
     for row in rows.values():
         for path in (row['sourceRoot'], *row['worktreeRoots']):
             try:
-                if os.path.lexists(Path(path, '.git')):
-                    git_place.place(Path(path), configured=True)
+                if git is not None and os.path.lexists(Path(path, '.git')):
+                    registry.own_place(Path(path))
+            except registry.GitTimeout as exc:
+                problem('git-timeout', str(exc), plugin('doctor'))
             except git_place.Elsewhere as exc:
                 reason = f'is not read: {exc}{registry.place_remedy(exc)}'
                 if path == row['sourceRoot']:

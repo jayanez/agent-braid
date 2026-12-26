@@ -110,7 +110,8 @@ def _integration_notice(workspace: Workspace):
 # With one of these the command of the model is about other commits, refs or files than the ones of the registered root:
 # Git obeys them, and `analysis_environment` drops them.
 _ELSEWHERE = ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_NAMESPACE', 'GIT_OBJECT_DIRECTORY',
-              'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_REPLACE_REF_BASE', 'GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE')
+              'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_REPLACE_REF_BASE', 'GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE',
+              'GIT_REFERENCE_BACKEND')
 
 # Handler -> check. A check returns None for nothing to say, or a reason code of the record and the notice (or None).
 CHECKS: dict = {'H1': _stop_report, 'H2': _integration_notice}
@@ -155,8 +156,11 @@ def _own_data(root: str, together: frozenset[str]) -> bool:
     That is a `.git` directory of `root` itself, or a linked worktree of a main checkout of that workspace, as the two
     links that Git wrote prove it (`git_place`). A `.git` file that names any other Git directory would make `git`
     read the refs and objects of a repository that nobody registered; so does a linked worktree that is registered
-    without its main checkout, a submodule and a separate Git directory. All of them are silent.
+    without its main checkout, a submodule and a separate Git directory. All of them are silent, and so is a root whose
+    path has the separator of `GIT_CEILING_DIRECTORIES` (`_environment`).
     """
+    if os.pathsep in root:
+        return False
     try:
         kind, where = git_place.place(Path(root))
         if kind == 'own':
@@ -167,6 +171,11 @@ def _own_data(root: str, together: frozenset[str]) -> bool:
         return True
     except git_place.Elsewhere:
         return False
+
+
+def _environment(root: str) -> dict[str, str]:
+    """The environment of `git` in `root`: where `.git` is no Git directory, Git does not go on to the directories above."""
+    return {**analysis_environment(), 'GIT_CEILING_DIRECTORIES': str(Path(root).parent)}
 
 
 def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> str | None:
@@ -258,7 +267,7 @@ class _Run:
         os.chdir(root)
         budget = GitCommandBudget(temp_root=self.temporary, wall_seconds=DEADLINE, max_commands=MAX_GIT_COMMANDS,
                                   cancel_event=self.stopped)
-        return check(Workspace(Path(root), fields, analysis_environment(), budget, self.until))
+        return check(Workspace(Path(root), fields, _environment(root), budget, self.until))
 
     def answer(self, home: Path | None) -> str:
         """The one line to print. It does not raise."""
@@ -360,7 +369,7 @@ class _InboxRun(_Run):
         """The branch of HEAD, also before its first commit; None when detached, or for a name that the inbox cannot show."""
         budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=1,
                                   cancel_event=self.stopped)  # this command writes nothing, so there is no directory
-        found = run_git(Path(root), analysis_command(('symbolic-ref', '--quiet', 'HEAD')), env=analysis_environment(),
+        found = run_git(Path(root), analysis_command(('symbolic-ref', '--quiet', 'HEAD')), env=_environment(root),
                         budget=budget, allow_failure=True)
         name = _output_or_none(found).removesuffix(b'\n')
         if not name.startswith(b'refs/heads/'):

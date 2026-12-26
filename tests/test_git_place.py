@@ -70,39 +70,92 @@ class PlaceTests(unittest.TestCase):
                     with self.assertRaisesRegex(Elsewhere, 'reads the refs of another place'):
                         git_place.own_refs(shared)
 
-    def test_a_configuration_that_names_the_working_tree_of_another_repository_is_refused(self):
+    def ask(self, root):
+        """What `git` answers in `root`, as a caller asks it; empty when it fails."""
+        try:
+            return (git('-C', root, *git_place.QUESTION) + '\n').encode()
+        except subprocess.CalledProcessError:
+            return b''
+
+    def confirmed(self, root):
+        kind, where = place(root, configured=True)
+        git_place.confirm(root, where, self.ask(root))
+        return kind
+
+    def test_git_confirms_every_accepted_kind(self):
+        linked, module = self.base / 'linked', self.repo / 'module'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        git('-C', self.repo, 'submodule', '--quiet', 'add', self.private, 'module')
+        beside, bare, one = self.base / 'beside', self.base / 'bare.git', self.base / 'one'
+        git('-C', module, 'worktree', 'add', '-q', '--detach', beside)
+        git('clone', '-q', '--bare', self.repo, bare)
+        git('-C', bare, 'worktree', 'add', '-q', '--detach', one)
+        self.assertEqual([self.confirmed(root) for root in (self.repo, linked, module, beside, one)],
+                         ['own', 'worktree', 'configured', 'worktree', 'worktree'])
+        for value in (self.repo, '..', f'{self.repo}/'):
+            git('-C', self.repo, 'config', 'core.worktree', value)
+            self.assertEqual(self.confirmed(self.repo), 'own')
+        git('-C', module, 'sparse-checkout', 'set', 'x')  # Git moves core.worktree to config.worktree
+        self.assertEqual(self.confirmed(module), 'configured')
+
+    def test_git_that_reads_another_place_than_the_files_show_is_refused(self):
+        def refused(root):
+            kind, where = place(root, configured=True)
+            with self.assertRaisesRegex(Elsewhere, 'Git does not read it, or reads another') as caught:
+                git_place.confirm(root, where, self.ask(root))
+            self.assertNotIn(str(self.base), str(caught.exception))
         for number, (name, text) in enumerate((
                 ('config', '[core]\n\tworktree = {}\n'), ('config', '[core] worktree = {}\n'),
-                ('config', '[core]\n\tWorkTree = "{}"\n'), ('config', '[core]\n\tworktree = {} ; a comment\n'),
-                ('config', '[core]\n\tworktree\n'), ('config.worktree', '[core]\n\tworktree = {}\n'))):
+                ('config', '[core]\n\tworktree = \\\n{}\n'), ('config.worktree', '[core]\n\tworktree = {}\n'))):
             with self.subTest(name=name, text=text):
                 root = self.repository(f'tree-{number}')
+                git('-C', root, 'config', 'extensions.worktreeConfig', 'true')
                 self.configure(root, text.format(self.private), name)
-                self.refused(root, 'names another directory as the working tree')
-        # The same line for a Git directory outside the root, after the one that proves the place.
+                refused(root)
+        # A blank that Git keeps in the value: the name of a directory inside `.git`, which can be a link.
+        root = self.repository('blank')
+        (root / '.git' / ' ..').symlink_to(self.private)
+        self.configure(root, '[core]\n\tworktree = " .."\n')
+        refused(root)
+        # Git does not take this for a Git directory, and goes on to the repository above.
+        inside = self.private / 'inside'
+        (inside / '.git').mkdir(parents=True)
+        refused(inside)
+        kind, where = place(self.repo)
+        for answer in (b'', b'\n\n', f'{self.repo}\n'.encode(), f'{self.repo}\n.git\nmore\n'.encode(),
+                       f'{self.repo}\n{self.private}/.git\n'.encode(), f'{self.private}\n{where}\n'.encode()):
+            with self.subTest(answer), self.assertRaises(Elsewhere):
+                git_place.confirm(self.repo, where, answer)
+
+    def test_a_git_directory_that_names_the_root_but_shares_another_repository_is_refused(self):
+        """Git reads the configuration, the refs and the objects from the place that `commondir` names."""
         data = self.base / 'data'
         apart = self.repository('apart', f'--separate-git-dir={data}')
         git('-C', apart, 'config', 'core.worktree', apart)
-        self.assertEqual(place(apart, configured=True), ('configured', data))
-        with (data / 'config').open('a') as stream:
-            stream.write(f'[core] worktree = {self.private}\n')
+        self.assertEqual(self.confirmed(apart), 'configured')
+        (data / 'commondir').write_text(f'{self.private}/.git\n')
         self.refused(apart, 'does not name it back', configured=True)
+        (data / 'commondir').unlink()
+        with (data / 'config').open('a') as stream:
+            stream.write(f'[extensions] refStorage = files://{self.private}/.git\n')
+        self.refused(apart, 'reads the refs of another place', configured=True)
 
     def test_an_ordinary_configuration_is_accepted(self):
-        for value in (self.repo, '..', f'{self.repo}/'):
-            git('-C', self.repo, 'config', 'core.worktree', value)
-            self.assertEqual(place(self.repo)[0], 'own')
         self.configure(self.repo, '[extensions]\n\trefStorage = files ; the default\n[branch "refstorage"]\n\tremote = o\n'
-                                  '[branch "worktree"]\n\tmerge = refs/heads/worktree\n' + '#' * 300_000 + '\n')
+                                  '[user]\n\tname = \xe9\n' + '#' * 300_000 + '\n')
+        with (self.repo / '.git' / 'config').open('ab') as stream:
+            stream.write(b'# not UTF-8: \xff\n')
         self.assertEqual(place(self.repo)[0], 'own')
+        with mock.patch.object(git_place, 'MAX_CONFIG', 1000):
+            self.refused(self.repo, 'configuration of its Git directory cannot be read')
         # A linked configuration file is read as Git reads it, so what it says counts too.
         config, elsewhere = self.repo / '.git' / 'config', self.base / 'shared-config'
         config.rename(elsewhere)
         config.symlink_to(elsewhere)
         self.assertEqual(place(self.repo)[0], 'own')
         with elsewhere.open('a') as stream:
-            stream.write(f'[core] worktree = {self.private}\n')
-        self.refused(self.repo, 'names another directory as the working tree')
+            stream.write(f'[extensions] refStorage = files://{self.private}/.git\n')
+        self.refused(self.repo, 'reads the refs of another place')
         config.unlink()
         os.mkfifo(config)
         self.refused(self.repo, 'configuration of its Git directory cannot be read')

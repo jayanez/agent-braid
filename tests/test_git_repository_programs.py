@@ -205,7 +205,8 @@ class OnePlaceTests(Fixture):
         for args in (("show", "HEAD"), ("log", "-1"), ("status",), ("submodule", "status"), ("fetch",), ("checkout", "x"),
                      ("gc",), ("-c", "a=b", "show"), (), ("-c",), ("diff", "--ext-diff"), ("diff", "--textconv"),
                      ("diff", "--submodule=diff"), ("diff-tree", "--submodule"), ("cat-file", "--textconv", "x"),
-                     ("cat-file", "--textcon", "x"), ("cat-file", "--filter", "x"), ("diff", "--subm=diff"),
+                     ("cat-file", "--textcon", "x"), ("cat-file", "--filter", "x"), ("cat-file", "--t", "x"),
+                     ("cat-file", "--f", "x"),
                      ("cat-file", "--filters", "x"), ("--exec-path=/tmp", "diff")):
             with self.subTest(args), self.assertRaises(UnsafeGitCommand):
                 analysis_command(args)
@@ -219,6 +220,7 @@ class OnePlaceTests(Fixture):
         # After `--` an argument is a path, whatever it looks like.
         self.assertEqual(analysis_command(("diff", "--", "--textconv"))[-2:], ("--", "--textconv"))
         self.assertEqual(analysis_command(("rev-parse", "HEAD")), ("rev-parse", "HEAD"))
+        self.assertIn("--text", analysis_command(("diff", "--text", "a", "b")))  # not the start of a refused option there
 
     def test_the_ownership_audit_keeps_its_three_commands_in_their_exact_forms(self):
         """`ownership_cli` is bound by recorded evidence and runs under the user's own configuration."""

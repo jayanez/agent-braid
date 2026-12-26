@@ -81,13 +81,14 @@ a linked worktree that its repository lists (both links are there), and a Git
 directory whose own configuration names the root (`core.worktree`, which Git
 writes for a submodule). In each of them the Git directory must borrow nothing:
 no `objects/info/alternates` file, and no symbolic link at or below its refs,
-objects and index. Its configuration must not send Git elsewhere either: no
-`core.worktree` that names another directory, and no `extensions.refStorage` with
-a location. Anything else is refused with its reason. An analysis and a
-hook check start no Git before this check. `plugin setup` asks Git once for the
-top level of the directory first, and `plugin register` asks twice, for the top
-level and for the shared Git directory; both apply the rule before the worktrees
-are listed and before anything is registered. What each
+objects and index, and no `extensions.refStorage` with a location in its
+configuration. Anything else is refused with its reason. An analysis and a hook
+check start no Git before this check. Registration and each analysis then ask Git
+which working tree and which Git directory it uses there, and refuse if they are
+not the same ones, for example because `core.worktree` names another directory.
+`plugin setup` and `plugin register` ask Git for the top level of the directory
+before the check; both apply the rule before the worktrees are listed and before
+anything is registered. What each
 command does with each kind is in
 [the plugin guide](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is).
 
