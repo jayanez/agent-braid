@@ -61,7 +61,9 @@ checker that the repository's own configuration names, and a diff could run the
 external diff of a checked-out submodule; a plain clone does not carry such a
 configuration, a repository received as an archive or on a shared directory can.
 A tree entry that names a commit, a tag or a tree as a file counts as a binary
-change, so its pairs are `unknown`. A working
+change, so its pairs are `unknown`. The command `agent-braid check-ownership`
+is not such an analysis: you run it on your own repository under your own Git
+configuration, and there Git starts what it starts for you anyway. A working
 tree whose repository configuration defines a clean or process filter is refused
 with that reason; commits of the same repository can still be analyzed. A working
 tree is read without entering its submodules, so nothing a submodule configures
