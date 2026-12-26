@@ -2,10 +2,14 @@
 """`git_place.place`: the kinds of checkout that Git itself links in both directions, and the ones it does not."""
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+
+from agent_braid import git_place
 
 from agent_braid.git_place import Elsewhere, place
 
@@ -106,11 +110,137 @@ class PlaceTests(unittest.TestCase):
         self.refused(apart, 'does not name it back')
         # The same Git directory proves nothing for another directory.
         self.refused(self.pointer(self.base / 'data'), 'does not name it back', configured=True)
-        for text in ('[core]\n\tworktree = "{}"\n', '[other]\n\tworktree = {}\n', '[core "x"]\n\tworktree = {}\n',
-                     '[core]\n\tworktree = {} # there\n', '[core]\n\tworktree = {}\n\tworktree = /\n'):
+        for text in ('[core]\n\tworktree = "{}\\n"\n', '[other]\n\tworktree = {}\n', '[core "x"]\n\tworktree = {}\n',
+                     '[core]\n\tworktree = {} # there\n', '[core]\n\tworktree = {}\n\tworktree = /\n',
+                     '[core]\n\tworktree = "{}" x\n', '[core]\n\tworktree = "{}\n'):
             with self.subTest(text):
                 (self.base / 'data' / 'config').write_text(text.format(apart))
                 self.refused(apart, 'does not name it back', configured=True)
+
+    def test_a_path_that_git_writes_in_quotes_is_read(self):
+        """Git quotes a value with `#` or `;` in it; a value with an escape stays "not proved"."""
+        apart = self.repository('a#part;x', '--separate-git-dir', self.base / 'data')
+        git('-C', apart, 'config', 'core.worktree', apart)
+        self.assertIn(f'worktree = "{apart}"', (self.base / 'data' / 'config').read_text())
+        self.assertEqual(place(apart, configured=True), ('configured', self.base / 'data'))
+
+    def test_a_git_directory_that_borrows_objects_is_refused(self):
+        """`objects/info/alternates` makes Git read the objects of the place that it names."""
+        for options in ((), ('--bare',)):
+            borrower = self.base / f'borrower{len(options)}'
+            git('clone', '-q', '--shared', *options, self.private, borrower)
+            data = borrower if options else borrower / '.git'
+            self.assertTrue((data / 'objects' / 'info' / 'alternates').is_file())
+            linked = self.base / f'of-borrower{len(options)}'
+            git('-C', borrower, 'worktree', 'add', '-q', '--detach', linked)
+            for root in ((linked,) if options else (borrower, linked)):
+                with self.subTest(root=root.name):
+                    self.refused(root, 'borrows the objects of another place')
+            # Git's own way to end the borrowing: copy the objects, then delete the file.
+            git('-C', borrower, 'repack', '-a', '-d', '-q')
+            (data / 'objects' / 'info' / 'alternates').unlink()
+            self.assertEqual(place(linked), ('worktree', data))
+        module_data = self.repo / '.git' / 'modules' / 'module'
+        git('-C', self.repo, 'submodule', '--quiet', 'add', self.private, 'module')
+        (module_data / 'objects' / 'info').mkdir(exist_ok=True)
+        (module_data / 'objects' / 'info' / 'alternates').write_text(f'{self.private}/.git/objects\n')
+        self.refused(self.repo / 'module', 'borrows the objects', configured=True)
+
+    def test_a_link_below_the_refs_or_the_objects_is_refused(self):
+        """Not only the four names at the top: `refs/heads` or `objects/pack` as a link reads another repository."""
+        donor = self.private / '.git'
+        git('-C', self.private, 'gc', '-q')
+        for name in ('refs/heads', 'refs/heads/main', 'refs/tags', 'refs/remotes/x/y', 'objects/pack', 'objects/info',
+                     'objects/ab', 'objects/pack/pack-1.pack', 'index', 'reftable', 'reftable/tables.list'):
+            with self.subTest(name):
+                borrowed = self.repository('sub-' + name.replace('/', '-'))
+                target = borrowed / '.git' / name
+                if target.is_dir():
+                    target.rename(target.with_name(target.name + '.own'))
+                else:
+                    target.unlink(missing_ok=True)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.symlink_to(donor / name)
+                self.refused(borrowed, 'links to the Git data')
+                linked = self.base / ('wt-' + name.replace('/', '-'))
+                (linked / '.git').parent.mkdir()
+                entry = borrowed / '.git' / 'worktrees' / 'w'
+                entry.mkdir(parents=True)
+                (linked / '.git').write_text(f'gitdir: {entry}\n')
+                (entry / 'gitdir').write_text(f'{linked}/.git\n')
+                (entry / 'commondir').write_text('../..\n')
+                (entry / 'HEAD').write_text('ref: refs/heads/main\n')
+                self.refused(linked, 'links to the Git data')
+        # A link in the entry of the worktree itself.
+        linked = self.base / 'own-entry'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        self.assertEqual(place(linked)[0], 'worktree')
+        head = self.repo / '.git' / 'worktrees' / 'own-entry' / 'HEAD'
+        head.unlink()
+        head.symlink_to(donor / 'HEAD')
+        self.refused(linked, 'links to the Git data')
+        # Links that do not carry Git data stay accepted: shared hooks are common.
+        hooks = self.repo / '.git' / 'hooks'
+        if hooks.is_dir():
+            hooks.rename(self.repo / '.git' / 'hooks.own')
+        hooks.symlink_to(self.base)
+        self.assertEqual(place(self.repo), ('own', self.repo / '.git'))
+
+    def test_the_refusal_says_which_remedy_fits(self):
+        def remedy(root):
+            with self.assertRaises(Elsewhere) as caught:
+                place(root, configured=True)
+            return caught.exception.remedy
+
+        first, second = self.base / 'first', self.base / 'second'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', first)
+        first.rename(second)
+        self.assertEqual(remedy(second), 'repair')
+        apart = self.repository('apart', '--separate-git-dir', self.base / 'data')
+        self.assertEqual(remedy(apart), 'configure')
+        borrower = self.base / 'borrower'
+        git('clone', '-q', '--shared', self.private, borrower)
+        self.assertEqual(remedy(borrower), 'dissociate')
+        linked = self.repository('linked')
+        (linked / '.git' / 'commondir').write_text(f'{self.private}/.git\n')
+        self.assertIsNone(remedy(linked))
+        whole = self.base / 'whole'
+        whole.mkdir()
+        (whole / '.git').symlink_to(self.private / '.git')
+        self.assertIsNone(remedy(whole))
+        (self.repo / '.git' / 'refs' / 'heads').rename(self.repo / '.git' / 'refs' / 'heads.own')
+        (self.repo / '.git' / 'refs' / 'heads').symlink_to(self.private / '.git' / 'refs' / 'heads')
+        self.assertIsNone(remedy(self.repo))
+        self.assertIsNone(remedy(self.pointer(self.base / 'nowhere', 'dangling')))
+
+    def test_a_pipe_in_place_of_a_link_file_does_not_block(self):
+        def late(*_):
+            raise AssertionError('the check waited on a pipe')
+
+        self.addCleanup(signal.signal, signal.SIGALRM, signal.signal(signal.SIGALRM, late))
+        self.addCleanup(signal.alarm, 0)
+        for name in ('gitdir', 'commondir', 'config'):
+            with self.subTest(name):
+                target = self.base / f'data-{name}'
+                target.mkdir()
+                for other in ('gitdir', 'commondir'):
+                    (target / other).write_text('x\n')
+                (target / name).unlink(missing_ok=True)
+                os.mkfifo(target / name)
+                if name == 'config':
+                    (target / 'gitdir').unlink(), (target / 'commondir').unlink()
+                signal.alarm(5)
+                with self.assertRaises(Elsewhere):
+                    place(self.pointer(target, f'pipe-{name}'), configured=True)
+                signal.alarm(0)
+
+    def test_without_a_way_to_refuse_links_a_git_file_is_refused(self):
+        """A platform whose Python has no `O_NOFOLLOW` cannot make the proof; that is a refusal, not an error."""
+        linked = self.base / 'linked-worktree'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        with mock.patch.object(git_place, '_NO_FOLLOW', None):
+            self.assertEqual(place(self.repo), ('own', self.repo / '.git'))
+            self.refused(linked, 'cannot be read')
 
     def test_a_git_directory_that_borrows_the_data_of_another_place_is_refused(self):
         linked = self.repository('linked')

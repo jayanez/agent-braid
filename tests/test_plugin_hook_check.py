@@ -389,6 +389,17 @@ class WorkspaceTests(Base):
         shutil.rmtree(whole / '.git')
         (whole / '.git').symlink_to(private / '.git')
         self.silent(whole, private)
+        # A `.git` directory of the root itself that borrows: objects by `alternates`, refs by a link below `refs`.
+        objects, refs, linked = self.repository('objects'), self.repository('refs'), self.user / 'objects-linked'
+        git('-C', objects, 'worktree', 'add', '-q', '--detach', linked)
+        self.register(objects, [linked])
+        self.register(refs)
+        (objects / '.git' / 'objects' / 'info').mkdir(exist_ok=True)
+        (objects / '.git' / 'objects' / 'info' / 'alternates').write_text(f'{private}/.git/objects\n')
+        shutil.rmtree(refs / '.git' / 'refs' / 'heads')
+        (refs / '.git' / 'refs' / 'heads').symlink_to(private / '.git' / 'refs' / 'heads')
+        for root in (objects, linked, refs):
+            self.silent(root, private)
 
     def test_a_linked_worktree_is_read_only_with_its_main_checkout_in_the_same_workspace(self):
         together, alone = self.user / 'together', self.user / 'alone'

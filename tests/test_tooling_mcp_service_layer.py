@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -401,6 +402,50 @@ class GitToolTests(ServiceTestCase):
                           f"{field}; expected a checkout whose Git data is its own", envelope["summary"])
             self.assertNotIn("payroll", json.dumps(envelope))
             self.assertNotIn(str(self.base), envelope["summary"])
+
+    def test_a_root_whose_own_git_directory_borrows_refs_or_objects_is_refused(self):
+        """A real `.git` directory can read another repository too: through borrowed objects or a link below `refs`."""
+        donor = self.base / "donor"
+        subprocess.run(["git", "init", "-q", "-b", "main", str(donor)], check=True, capture_output=True, env=self.env)
+        (donor / "payroll-names.txt").write_text("x")
+        subprocess.run(["git", "-C", str(donor), "add", "-A"], check=True, capture_output=True, env=self.env)
+        subprocess.run(["git", "-C", str(donor), "commit", "-q", "-m", "one"], check=True, capture_output=True, env=self.env)
+        tip = subprocess.run(["git", "-C", str(donor), "rev-parse", "HEAD"], check=True, capture_output=True,
+                             env=self.env).stdout.decode().strip()
+
+        def prepared(name):
+            root = self.base / name
+            subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True, capture_output=True, env=self.env)
+            subprocess.run(["git", "-C", str(root), "commit", "-q", "--allow-empty", "-m", "first"], check=True,
+                           capture_output=True, env=self.env)
+            (root / ".git" / "objects" / "info").mkdir(exist_ok=True)
+            (root / ".git" / "objects" / "info" / "alternates").write_text(f"{donor}/.git/objects\n")
+            return root
+
+        objects = prepared("objects")
+        (objects / ".git" / "refs" / "heads" / "b").write_text(tip + "\n")
+        refs = prepared("refs")
+        shutil.rmtree(refs / ".git" / "refs" / "heads")
+        (refs / ".git" / "refs" / "heads").symlink_to(donor / ".git" / "refs" / "heads")
+        cases = ((objects, "main", "b", "borrows the objects of another place"),
+                 (refs, "main", "main", "borrows the objects of another place"))
+        for root, base, right, reason in cases:
+            results = self.base / f"results-{root.name}"
+            results.mkdir()
+            request = {**self.request("main", right), "repository": str(root), "baseRevision": base}
+            with self.subTest(root=root.name), mock.patch.object(git_adapter, "analyze_git_with_provenance") as analyzed:
+                envelope = self.call("git", request, ToolingService(ToolingConfig(root, results)))
+                analyzed.assert_not_called()
+                self.assertEqual(envelope["status"], "refused")
+                self.assertIn(f"{reason} (objects/info/alternates) at /repository", envelope["summary"])
+                self.assertNotIn("payroll", json.dumps(envelope))
+                self.assertNotIn(str(self.base), envelope["summary"])
+        # The link alone, with objects that the directory copied: still not its own refs.
+        (refs / ".git" / "objects" / "info" / "alternates").unlink()
+        envelope = self.call("git", {**self.request("main", "main"), "repository": str(refs)},
+                             ToolingService(ToolingConfig(refs, self.base / "results-refs")))
+        self.assertEqual(envelope["status"], "refused")
+        self.assertIn("holds links to the Git data of another place at /repository", envelope["summary"])
 
     def test_a_linked_worktree_and_a_submodule_are_still_analyzed(self):
         linked = self.base / "linked"
