@@ -332,10 +332,11 @@ could so make Agent Braid answer with the commit ids and file names of another r
 `plugin setup`, each `analyze-work` call with kind `git` and each hook check of the notices companion therefore read
 the links of the directory from the file system and go on only when Git itself links the two places in both
 directions and the Git directory borrows nothing from a third place. An analysis and a hook check start no Git before
-that. `plugin register` and `plugin setup` first ask Git once for the top level of the directory
-(`git rev-parse --show-toplevel`), which reads the configuration and `HEAD` of the Git directory that is named; the
-rule is applied before the worktrees are listed and before anything is registered. `plugin status` and
-`plugin doctor` ask the same question in each registered root.
+that. `plugin setup` first asks Git once for the top level of the directory (`git rev-parse --show-toplevel`), and
+`plugin register` asks twice: for the top level and for the shared Git directory (`git rev-parse --git-common-dir`).
+These commands read the configuration and `HEAD` of the Git directory that is named. The rule is applied before the
+worktrees are listed and before anything is registered. `plugin doctor` applies the same rule to each registered root
+and starts no Git there.
 
 | The root is | `plugin register` | `plugin setup --source-root` | `analyze-work` | hook check (notices, inbox) |
 |---|---|---|---|---|
@@ -346,13 +347,14 @@ rule is applied before the worktrees are listed and before anything is registere
 | a directory made with `git init --separate-git-dir` | refused with the reason | refused with the reason | refused | silent |
 | a `.git` file that names a Git directory which does not name the root back | refused with the reason | refused with the reason | refused with the reason and the request field | silent |
 | a `.git` that is a link, a `.git` directory with a `commondir` file, or a Git directory with `HEAD`, `index`, `objects`, `refs`, `packed-refs` or `reftable` as links, or with a link anywhere below `objects`, `refs` or `reftable` (`git-new-workdir`, some checkouts of the `repo` tool) | refused with the reason | refused with the reason | refused | silent |
-| a Git directory with an `objects/info/alternates` file (`git clone --shared` or `--reference`): Git reads the objects of the place that the file names | refused with the reason | refused with the reason | refused | silent |
+| a Git directory with an `objects/info/alternates` file (`git clone --shared` or `--reference`, or a submodule added with `--reference`): Git reads the objects of the place that the file names | refused with the reason | refused with the reason | refused | silent |
 
 - **A separate Git directory.** Git writes no link back for it. If you made the directory yourself, run
   `git config core.worktree "$(pwd -P)"` in it once; then it is accepted like a submodule. Never do that in a directory
   that you received: the command writes into the Git directory that the `.git` file names.
 - **A worktree that was moved by hand** no longer matches the link in its repository and is refused until
-  `git worktree repair` is run in it. The refusal names that command. Do not run `git config core.worktree` there: in
+  `git worktree repair` is run in it (Git 2.29 or later). The refusal names that command. If the main checkout was
+  moved instead, run `git worktree repair <path of the worktree>` in the main checkout. Do not run `git config core.worktree` there: in
   a linked worktree it writes into the configuration that the main checkout shares.
 - **Borrowed objects.** If you cloned the directory yourself with `--shared` or `--reference`, run
   `git repack -a -d` in it and then delete the file `objects/info/alternates` of its Git directory, as Git documents
@@ -363,14 +365,16 @@ rule is applied before the worktrees are listed and before anything is registere
   directory of a linked worktree, and the Git directory of a submodule.
 - **A registry from `0.1.0-alpha.9` or earlier is not changed.** No row is removed, quarantined or rewritten, and the
   other rows work as before. A row of a kind that is now refused stays in the file and is refused when it is used, with
-  the reason; it works again as soon as the links are there. The check runs before each use, so a root that becomes
+  the reason; it works again after the remedy. The check runs before each use, so a root that becomes
   such a pointer after its registration is refused too. `plugin doctor` names each such root with its reason
-  (`git-data-elsewhere`).
+  and the remedy for its case, if there is one (`git-data-elsewhere`).
 - **What the check does not see.** It reads the `.git` entry of the root, the two link files of a worktree entry, the
   names below `objects`, `refs` and `reftable` (not their content) and, for registration and analysis only, the
   `config` file of the Git directory that is named. It does not read what the configuration of the repository or the
   environment of the process could name; the commands of an analysis set those themselves
   ([the command rule](PLUGIN_PRIVACY.md)). A hard link is not a symbolic link and is not seen.
+- **What the check costs.** It reads each name below `objects`, `refs` and `reftable` every time: a few milliseconds in
+  an ordinary repository, and about 0.2 s in one with 307,000 object files that Git had not packed (macOS, local disk).
 - **Layouts that Git accepts and this rule refuses**, besides the ones in the table: a `.git/HEAD` that is a symbolic
   link to its own refs (old repositories, `core.preferSymlinkRefs`); a `core.worktree` value that Git wrote with an
   escape (a path with a quote or a backslash; a value in plain quotes, as for a path with `#` or `;`, is read); a

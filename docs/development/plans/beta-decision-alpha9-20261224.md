@@ -56,6 +56,13 @@ hardening gap of the analyzer, which should not run them, and not a critical or 
 the author and the refuter, not a severity rating; the security review of pilot condition 13 rates it. The false answer alone is
 enough to withdraw. The refusal without a reason is a usability defect.
 
+**Correction of 2026-12-26.** The paragraph above is incomplete: it names only uncommitted work. The security review of the pilot build reproduced
+the same class of defect on commits, also in alpha.9. A repository whose own configuration names a program, and which holds a specially made tree, could
+make the analysis start that program; and a diff could start the external diff of a checked-out submodule. An independent Fable that did not write the
+review rated it medium, and not critical or high: a plain clone carries no such configuration, ordinary use of `git` in such a directory runs
+programs of the repository anyway, and [SECURITY.md](../../../SECURITY.md) takes the user's own file system and Git as trusted. So it is no new reason to withdraw, and alpha.9
+was withdrawn already. The safe use is the same: register only repositories that you trust. Fixed in the source for `0.1.0-alpha.10`.
+
 The tag and the files of the release are not deleted: the update and rollback tests need them. **To undo it:** remove the notice.
 
 ## 3. Are the unfixed defects described in public?

@@ -21,7 +21,9 @@ Four marks say how far each statement was checked:
 - Observed on an idle server: one process, no child process, no network socket, about 73 MiB of memory.
 - During an analysis it starts `git`. It ignores the user's Git configuration, except for the place of the ignore file, and hooks and
   `core.fsmonitor`. It does not fetch missing objects, and it refuses uncommitted work when the repository itself configures a
-  `clean` or `process` filter. To compare commits, it merges them in a temporary repository outside yours ([what is stored](#what-is-stored)).
+  `clean` or `process` filter. No program that the repository's own configuration names is started for committed work, and a registered
+  directory is read only when its Git data is its own ([the rule](../tooling/NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)). The separate
+  command `agent-braid check-ownership`, which the pilot does not use, runs `git` with the user's own configuration. To compare commits, it merges them in a temporary repository outside yours ([what is stored](#what-is-stored)).
 - There is no daemon, no login item and no hook. The release has one plugin. An experimental second one, with hooks, exists in the
   source and is **not in this release** ([why](README.md#no-automatic-notices)), so Agent Braid sends no automatic notice.
 - The code of that second plugin's checks is in the package, as the commands `hook-check` and `notices`. Nothing in this release calls
@@ -231,6 +233,17 @@ files checked. The path is **pending the published build**:
 ```
 
 This compares the files with the inventory in the same package. It finds a damaged or changed file. It does **not** prove who made it.
+
+**That it is the package of the release.** The tag is only a name: whoever controls the repository could move it to other files, and the check above
+would still pass, because the inventory comes with them. So compare the hash of the inventory with the one on the release page
+(**pending the published build**):
+
+```sh
+shasum -a 256 ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/package-inventory.json
+```
+
+Use `sha256sum` on Linux. With the same hash and the verdict of `plugin doctor`, the files are the ones of the release. It does not help if the
+release page was changed too: for that, keep the value when you approve the version, or build it yourself.
 
 **That the package comes from the public source.** Build it yourself and compare. The [pilot build](README.md#the-checks-of-the-pilot-build) was
 made twice on GitHub's Linux runners, and both have the `treeSha256` `267887f2…07be`. The build downloads pinned files with fixed hashes, so it

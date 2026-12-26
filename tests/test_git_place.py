@@ -234,6 +234,21 @@ class PlaceTests(unittest.TestCase):
                     place(self.pointer(target, f'pipe-{name}'), configured=True)
                 signal.alarm(0)
 
+        pipe = self.base / 'data-config' / 'config'
+        signal.alarm(5)
+        with self.subTest('the pipe takes the place of the file after the look at it'), \
+                mock.patch.object(Path, 'lstat', return_value=Path(__file__).stat()), self.assertRaises(OSError):
+            git_place._text(pipe)
+        signal.alarm(0)
+
+    @unittest.skipIf(os.name == 'nt' or not getattr(os, 'geteuid', lambda: 1)(), 'needs a directory it cannot read')
+    def test_a_directory_that_cannot_be_read_is_refused_with_that_reason(self):
+        closed = self.repo / '.git' / 'objects' / 'closed'
+        closed.mkdir()
+        closed.chmod(0)
+        self.addCleanup(closed.chmod, 0o700)
+        self.refused(self.repo, 'links in it cannot be ruled out')
+
     def test_without_a_way_to_refuse_links_a_git_file_is_refused(self):
         """A platform whose Python has no `O_NOFOLLOW` cannot make the proof; that is a refusal, not an error."""
         linked = self.base / 'linked-worktree'

@@ -286,11 +286,13 @@ class PluginDoctorTests(unittest.TestCase):
 
         (data / 'objects' / 'info' / 'alternates').write_text(f'{other}/.git/objects\n')
         named('borrows the objects of another place')
+        self.assertIn('`git repack -a -d`', self.doctor()['problems'][0]['summary'])  # a row of alpha.9 finds its way back
         (data / 'objects' / 'info' / 'alternates').unlink()
         self.assertEqual(self.codes(self.doctor()), [])
         shutil.rmtree(data / 'refs' / 'heads')
         (data / 'refs' / 'heads').symlink_to(other / '.git' / 'refs' / 'heads')
         named('links to the Git data of another place')
+        self.assertNotIn('Only if', self.doctor()['problems'][0]['summary'])  # no remedy helps here, so none is printed
 
     def test_deleted_results_ask_to_register_again_not_to_remove(self):
         self.install()

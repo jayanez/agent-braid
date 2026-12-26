@@ -10,7 +10,10 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
 
 - It could answer `independent-candidate` for work that conflicts. The cases of our test corpus are corrected, and it covers nothing else.
 - With `GIT_DIR` set, an analysis could read a repository that is not registered.
-- On uncommitted work, `git` ran commands that its configuration names, such as `clean` filters.
+- On uncommitted work, `git` ran commands that its configuration names, such as `clean` filters. On committed work it could run a program that
+  the repository's own configuration names, such as a text conversion. A plain clone carries no such configuration; an archive or a shared
+  directory can.
+- A directory whose `.git` names or borrows from another repository could be registered and analysed as if it were its own.
 - When the base branch had moved, it refused without a reason.
 
 ## What is new
@@ -24,6 +27,9 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
   `admission-busy`.
 - **Changed behaviour.** A plan (`units`) whose tasks share no file is refused, because a plan cannot show independence
   (#1626, #2079).
+- **Some repositories are refused now, with the reason:** those made with `git clone --shared`, `--reference` or `--separate-git-dir`, some
+  layouts with links inside `.git`, and a worktree that was moved by hand. `plugin doctor` names the remedy for each case that has one, and
+  your registration stays ([what is accepted](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)).
 - **Installer.** It checks the platform and the versions, and changes nothing if they do not fit (#2050).
 - **Data directory.** The opened repository cannot supply the registry. A relative path in `AGENT_BRAID_HOME` is refused: the server
   starts without repositories, and `plugin-status` says what to correct. A relative or empty `XDG_DATA_HOME` is ignored.
@@ -108,7 +114,10 @@ No check used a model session. A check that was not run is not a pass.
   call after the directory of the version was deleted.
 - **Not run yet:** the installation from the tag, and WSL. Codex and OpenCode were not run with this version. Managed settings were tried only with
   alpha.9, on a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
-- **Security review** of the difference between alpha.9 and this build: not done yet; required before the publication (condition 13 of the
-  [pilot gate](../development/plans/beta-progress.md#pilot-conditions)). Its low findings will be listed here.
+- **Security review** of the difference between alpha.9 and this build: made by independent models that did not write the code, not by a person.
+  No critical or high finding. One medium finding, the program that the repository's configuration names, was reproduced, is also in alpha.9 and is
+  corrected; so are the two low ones, the `.git` file above and a build step that could copy ignored files. **Open:** the tag, not a signature, says
+  which package you get, so whoever controls the repository on GitHub could change it. The [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build)
+  says how to compare what you installed with a value that is published apart. File names of a repository reach the model as they are.
 - `independent_validation`: `pending`. No external person has reproduced or audited this release, and no human observation was made.
 - This release does not declare the exit from research alpha.

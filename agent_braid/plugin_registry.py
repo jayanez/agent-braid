@@ -509,15 +509,20 @@ _REMEDIES = {
 }
 
 
+def place_remedy(exc: git_place.Elsewhere) -> str:
+    """What the person who made the directory can do, for the end of a message; empty where nothing helps."""
+    remedy = _REMEDIES.get(exc.remedy)
+    return f'. Only if {remedy}' if remedy else ''
+
+
 def _own_place(root: Path, label: str) -> tuple[str, Path]:
     """The kind of `root` and its Git directory, or a refusal: a `.git` file can name the repository of somebody else."""
     try:
         return git_place.place(root, configured=True)
     except git_place.Elsewhere as exc:
-        remedy = _REMEDIES.get(exc.remedy)
-        raise RegistryError(f'{label} was not accepted: {exc}' + (
-            f'. Only if {remedy} and select it again. Never do that in a directory that you received' if remedy else '')
-        ) from exc
+        remedy = place_remedy(exc)
+        raise RegistryError(f'{label} was not accepted: {exc}{remedy}' + (
+            ' and select it again. Never do that in a directory that you received' if remedy else '')) from exc
 
 
 def _existing_root(path, index: int) -> str:

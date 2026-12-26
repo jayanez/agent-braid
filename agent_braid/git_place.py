@@ -112,6 +112,8 @@ def _links(directory: Path) -> bool:
                         pending.append(Path(entry.path))
         except (FileNotFoundError, NotADirectoryError):
             pass  # `reftable` or `packed-refs` need not exist, and `refs` is a file in no layout that Git writes
+        except OSError:
+            raise Elsewhere('a directory of its Git data cannot be read, so links in it cannot be ruled out') from None
     return False
 
 
