@@ -113,7 +113,7 @@ writes down the reason.
 **Refusals by design count.** The tool also refuses on purpose when the tasks of a plan share no file. The usage counts put this under
 `other`, together with real errors, so it cannot be taken out. In the example above, 1 of 9 calls (11 %) was refused, and it was of this kind. After you change the registration of a repository, for example with a new worktree, an open session
 refuses the analyses of that repository until it reconnects; after a change of the counts, it refuses those of every repository. If the counts were on when that session started, these
-refusals count too, but under `reconnect-required`, so the owner can take them out. So read the 30 % with that in mind: when it is passed, the pilot stops, and the owner asks people what they
+refusals count too, under `reconnect-required`, so the owner can see how many they are. Nothing is taken out of the 30 %: when it is passed, the pilot stops, and the owner asks people what they
 were trying to do.
 
 The use per week and the refusals come from what people choose to tell or send. If too few do, the result is "not known", not "passed".

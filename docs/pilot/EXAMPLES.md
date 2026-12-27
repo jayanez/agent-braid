@@ -138,7 +138,7 @@ shop-tax / write-notes: unknown
 ```
 
 **Remove the file, move it or stop ignoring it, and ask again.** For a marked file, clear the mark; for a staged change, make the file and the index agree: `git restore <file>` puts the staged
-change back into the file, and `git restore --staged <file>` drops it (a commit of the staged change alone does not help); for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A directory that Git cannot open counts as hidden too. Two worktrees that
+change back into the file, and `git restore --staged <file>` drops it (a commit of the staged change alone does not help; for a staged deletion only the second command works); for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A directory that Git cannot open counts as hidden too. Two worktrees that
 have the same submodule checked out are never `independent-candidate`, because Git does not compare the work inside it: they are `unknown`, or `conflicting` when both change one path. A hidden file on a path that nothing
 else changes, such as a build directory, changes no answer and is not looked at. Inside a directory that is ignored as a whole, such as
 `node_modules/` or `.claude/`, only a file that is really there at the path counts, in any letter case. A worktree where nothing is
@@ -149,7 +149,8 @@ that command, and ask again.
 A branch made on top of another branch of the same request is `ordered` after it, whatever files the two changed: the later one already
 holds the earlier one. The answer does not say which is the later one; `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `conflicting`, because the files of that commit count for both, or `unknown` when that leaves no path
 that both changed. Ask again with the last commit that they share as the base (`git merge-base <one> <other>` prints it). This is the one exception to the rule about the base
-above, and that answer does not see what `main` changed after it. So keep the first answer too: if it says "rebase first" or names a conflict with the base tip, solve that before you rely on the second one.
+above, and that answer does not see what `main` changed after it. So keep the first answer too: if it says "rebase first" or names a conflict with the base tip, solve that before you rely on the second one. Once `main` is merged
+into both branches, or each is rebased by itself, the pair is `conflicting` with every base: then merge one after the other.
 
 ## Turn it off for now
 

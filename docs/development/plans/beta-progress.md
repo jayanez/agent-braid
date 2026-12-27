@@ -75,6 +75,9 @@ The pilot goes out without automatic notices, because their measurement was not 
 default installation still gives alpha.9. With the public tag, the slowest of three first answers took 9.7 s on Linux and 23.5 s on the Mac. An update from alpha.9, going back and uninstalling kept all data.
 **What is yours before the pilot starts** is in [your list](../../pilot/OWNER_TASKS.md): the approval of the company, the licence gaps, a support channel and the invitation. Nobody was contacted.
 
+**To do after the merge of #2097: the release page.** It still has two sentences that are corrected there (branches that share a commit, and managed settings), and its links go to the kit from
+before the publication, whose guide has no tag and no commit. The commands on the release page itself are complete.
+
 **To know: laboratory commands in the package of alpha.10.** It has the whole command line, so also `agent-braid trace`, with its export to a program on the same machine. They are off
 unless somebody runs them. Which alpha carries them (SPEC-086 OD-8) is still yours to decide.
 
