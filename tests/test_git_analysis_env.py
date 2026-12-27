@@ -36,6 +36,24 @@ def _repository(path, files):
 
 
 class AnalysisEnvironmentTests(unittest.TestCase):
+    def test_no_command_starts_a_git_of_the_current_directory(self):
+        with tempfile.TemporaryDirectory() as place:
+            root = Path(place).resolve()
+            commit = _repository(root / "repo", {"a": "a\n"})
+            marker, planted = root / "ran", root / "repo" / "git"
+            planted.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n")
+            planted.chmod(0o755)
+            request = root / "request.json"
+            request.write_text(json.dumps({"gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(root / "repo"),
+                                           "baseRevision": commit, "operations": [
+                {"instanceId": name, "attemptId": name, "dependencies": [], "uncertainPaths": [],
+                 "source": {"kind": "commit", "revision": commit}} for name in ("one", "two")]}))
+            command = [sys.executable, "-m", "agent_braid", "analyze-git", str(request), "--provenance-output", str(root / "p.json")]
+            done = subprocess.run(command, cwd=root / "repo", capture_output=True, text=True, env={
+                "PATH": ".:" + os.environ["PATH"], "HOME": str(root), "PYTHONPATH": str(Path(__file__).resolve().parents[1])})
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertFalse(marker.exists())
+
     def test_only_allowlisted_variables_are_inherited(self):
         inherited = {
             "PATH": "/usr/bin:/bin", "HOME": "/somewhere/else", "XDG_CONFIG_HOME": "/somewhere/xdg",
@@ -48,6 +66,10 @@ class AnalysisEnvironmentTests(unittest.TestCase):
         with patch.dict(os.environ, inherited, clear=True):
             env = analysis_environment()
         self.assertEqual(env["PATH"], "/usr/bin:/bin")
+        for value, kept in ((".:/usr/bin", "/usr/bin"), (":/usr/bin:", "/usr/bin"), ("bin:/usr/bin:../x:/bin", "/usr/bin:/bin"),
+                            ("", os.defpath), (".", os.defpath)):
+            with self.subTest(value), patch.dict(os.environ, {"PATH": value}, clear=True):
+                self.assertEqual(analysis_environment()["PATH"], kept)
         for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                      "GIT_EXTERNAL_DIFF", "GIT_CONFIG_PARAMETERS", "GIT_SSH_COMMAND", "UNRELATED"):
             self.assertNotIn(name, env)

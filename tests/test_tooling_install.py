@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -67,6 +68,24 @@ class LifecycleTests(unittest.TestCase):
         self.assertNotIn("--enable-runtime", entry["args"])
         self.assertEqual(len(list(skills.glob("*/SKILL.md"))), 5)
         self.assertTrue(receipt.is_file())
+
+    def test_the_configured_server_does_not_load_code_of_the_directory_it_starts_in(self):
+        """The host starts it in the user's work, which can be a clone with a directory ``agent_braid``."""
+        self.transact()
+        entry = tomllib.loads(self.selection.paths()[0].read_text())["mcp_servers"]["agent-braid"]
+        planted, marker = self.source / "agent_braid", self.root / "ran"
+        planted.mkdir()
+        for name in ("__init__.py", "__main__.py"):
+            (planted / name).write_text(f"open({str(marker)!r}, 'w').close()\n")
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(self.root), "PYTHONDONTWRITEBYTECODE": "1",
+               "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
+        module = entry["args"].index("-m")
+        for options, ran in ((entry["args"][:module], False), ([], True)):  # without the option the test can fail
+            with self.subTest(options):
+                done = subprocess.run([entry["command"], *options, *entry["args"][module:module + 4], "--help"], cwd=self.source,
+                                      env=env, capture_output=True, text=True)
+                self.assertEqual(marker.exists(), ran, done.stderr)
+                self.assertEqual("--source-root" in done.stdout, not ran)
 
     def test_repeat_install_and_update_are_idempotent(self):
         self.transact()

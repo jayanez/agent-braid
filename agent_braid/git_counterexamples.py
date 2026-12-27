@@ -386,7 +386,7 @@ def reduce_counterexample(bundle: object, repository: object) -> dict:
         return _finalize(base, "rejected", "reduction input exceeds 8 MiB",
                           0.0, DEADLINE_SECONDS, MAX_CANDIDATE_ATTEMPTS)
 
-    command = [sys.executable, "-m", "agent_braid.git_counterexamples", "--worker"]
+    command = [sys.executable, "-P", "-m", "agent_braid.git_counterexamples", "--worker"]
     try:
         outcome = _run_supervised(command, payload_bytes, DEADLINE_SECONDS)
     except (OSError, subprocess.SubprocessError) as exc:

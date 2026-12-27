@@ -346,7 +346,8 @@ class Selection:
         self.paths()
         executable = (self.executable or Path(sys.executable)).absolute()
         _require(executable.is_file() and os.access(executable, os.X_OK), "selected executable is unavailable")
-        args = ["-m", "agent_braid", "tooling", "serve", "--source-root", str(_canonical(self.source_root)),
+        # The host starts it in the directory of the user's work; without -P Python looks for agent_braid there first.
+        args = ["-P", "-m", "agent_braid", "tooling", "serve", "--source-root", str(_canonical(self.source_root)),
                 "--result-root", str(_canonical(self.result_root))]
         if self.telemetry == "local":
             args += ["--telemetry", "local"]

@@ -210,6 +210,6 @@ System One shadow mode is a separate default-off consent, never implied by
 telemetry consent. For the native plugin it is persisted with
 `plugin setup --system-one shadow`, previewed and applied with the shown digest,
 and takes effect after reconnect. For the standalone portable server it is
-`python -m agent_braid.tooling_mcp --system-one shadow`. The
+`python -P -m agent_braid.tooling_mcp --system-one shadow`. The
 [System One shadow guide](SYSTEM_ONE_SHADOW.md) covers what is recorded, report,
 purge and limits; [plugin privacy](PLUGIN_PRIVACY.md) states the data boundary.
