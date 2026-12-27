@@ -91,8 +91,12 @@ Constant                        Reason code                Class of the pair
 ``HIDDEN_STAGED``               ``external-effect``        never independent
 ``HIDDEN_UNTRACKED``            ``external-effect``        never independent
 ``HIDDEN_NESTED``               ``external-effect``        never independent
+``HIDDEN_COMMITTED``            ``external-effect``        never independent
+``HIDDEN_SUBMODULE``            ``external-effect``        never independent
+``HIDDEN_UNREADABLE``           ``external-effect``        never independent
 ``WORKTREE_UNCHANGED``          ``no-effects``             never independent
 ``WORKTREE_MIDWAY``             ``history-incomplete``     never independent
+``WORKTREE_UNREAD``             ``external-effect``        never independent
 ==============================  =========================  =================
 
 The adapter also writes ``NO_EFFECTS`` for a source with no change of its own
@@ -111,13 +115,13 @@ source is the earlier one. The provenance gives the commit of each source
 (``resolvedSource``), and ``git merge-base --is-ancestor`` on the two tells
 it. An ``ordered`` pair of the adapter does not carry ``PATHS_DISJOINT``.
 
-The last six rows are about a working-tree source (``git_adapter``, "What
+The last ten rows are about a working-tree source (``git_adapter``, "What
 Git does not compare in a working tree"). They have no code of their own: the
 set of codes is closed by the episode contract, and a new sentence takes an
 existing one. ``external-effect``, ``no-effects`` and ``source-ancestry`` are
 not among the codes for which the System One rule answers
 ``likely-independent`` (``system_one_dp1_rule.ALLOWED_REASON_CODES``);
-``partial-coverage`` is, so it was not used. The four ``HIDDEN`` sentences end
+``partial-coverage`` is, so it was not used. The seven ``HIDDEN`` sentences end
 with the remedy. They do not say which of the two sources hides the path: with
 one working tree in the pair it is that one, and with two the caller reads the
 path in ``sharedResources`` and looks in both.
@@ -125,7 +129,9 @@ path in ``sharedResources`` and looks in both.
 ``WORKTREE_MIDWAY`` is for a working tree that a merge, a rebase or another
 command of that kind left unfinished. It takes ``history-incomplete``: what
 is missing is the history its next commit will have. Every pair of that
-source gets it, whatever the other source changes.
+source gets it, whatever the other source changes. So does every pair of a
+source with ``WORKTREE_UNREAD``: Git wrote a message that names no directory
+the adapter can compare, and it is not dropped in silence.
 
 ``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
 was not available. For the merge of the pair's two sources (``textual_merge``)
@@ -232,6 +238,24 @@ HIDDEN_NESTED = (
     "other source changes or holds in its index only; ask about that working tree as a source of its own, or move "
     "it, then ask again."
 )
+HIDDEN_COMMITTED = (
+    "One working-tree source is on a commit that changes a path which its files and its index put back, and the other "
+    "source changes that path or hides it in its own index; commit the files as they are, or ask about that commit "
+    "as a source, then ask again."
+)
+HIDDEN_SUBMODULE = (
+    "One working-tree source holds a checked-out submodule, where Git is not asked for uncommitted work, on a path that "
+    "the other source changes or has checked out too; commit the work of the submodule and of the working tree, then "
+    "ask with the commits as sources."
+)
+HIDDEN_UNREADABLE = (
+    "One working-tree source holds a directory that Git could not open, on a path that the other source changes or "
+    "holds in its index only; give your user access to it or move it, then ask again."
+)
+WORKTREE_UNREAD = (
+    "Git reported a problem while it read a working-tree source, so its changes may not all show; run git status "
+    "there, correct what it names, then ask again."
+)
 SHARED_HISTORY = (
     "The two sources share commits that the base revision does not hold, so their changes from the base do not show "
     "what each did after those commits; order them, or ask with a base revision that holds those commits."
@@ -273,8 +297,12 @@ REASON_CODES = {
     HIDDEN_STAGED: "external-effect",
     HIDDEN_UNTRACKED: "external-effect",
     HIDDEN_NESTED: "external-effect",
+    HIDDEN_COMMITTED: "external-effect",
+    HIDDEN_SUBMODULE: "external-effect",
+    HIDDEN_UNREADABLE: "external-effect",
     WORKTREE_UNCHANGED: "no-effects",
     WORKTREE_MIDWAY: "history-incomplete",
+    WORKTREE_UNREAD: "external-effect",
 }
 
 

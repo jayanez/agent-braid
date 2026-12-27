@@ -151,6 +151,10 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 | `external-effect` | One working-tree source holds another repository or working tree, which Git does not read, on a path that the other source changes or holds in its index only; ask about that working tree as a source of its own, or move it, then ask again. |
 | `no-effects` | A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work. |
 | `history-incomplete` | A working-tree source is in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a bisect, so its HEAD and its files do not show the whole of its work; finish that command or abort it, then ask again. |
+| `external-effect` | One working-tree source is on a commit that changes a path which its files and its index put back, and the other source changes that path or hides it in its own index; commit the files as they are, or ask about that commit as a source, then ask again. |
+| `external-effect` | One working-tree source holds a checked-out submodule, where Git is not asked for uncommitted work, on a path that the other source changes or has checked out too; commit the work of the submodule and of the working tree, then ask with the commits as sources. |
+| `external-effect` | One working-tree source holds a directory that Git could not open, on a path that the other source changes or holds in its index only; give your user access to it or move it, then ask again. |
+| `external-effect` | Git reported a problem while it read a working-tree source, so its changes may not all show; run git status there, correct what it names, then ask again. |
 
 `dependency` is true only for `dependency-order`. A pair ordered by
 `source-ancestry` has `system2` `ordered` and `dependency` false. The DP-1 rule

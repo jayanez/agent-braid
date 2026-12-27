@@ -18,12 +18,13 @@ What the environment does
   therefore not defined for the analysis.
 - Overrides repository configuration through ``GIT_CONFIG_COUNT``:
   ``core.fsmonitor=false``, ``core.hooksPath`` and ``core.attributesFile`` set
-  to the null device.
+  to the null device, ``core.splitIndex=false``.
 - Treats every pathspec literally (``GIT_LITERAL_PATHSPECS=1``), ignores
   replace refs, fetches no missing object (and allows no transport protocol,
   for a Git that does not know that setting), takes no optional lock and
-  never prompts. ``git diff`` of a working tree can still write the index
-  again with the dates of files whose content did not change.
+  never prompts. ``git diff`` of a working tree writes the index again all
+  the same when only the dates of a file changed, so the adapter gives it a
+  private copy (``git_adapter._private_index``).
 
 What it does not do
 -------------------
@@ -108,6 +109,8 @@ CONFIG_OVERRIDES = (
     ("core.fsmonitor", "false"),
     ("core.hooksPath", os.devnull),
     ("core.attributesFile", os.devnull),
+    # An index is only written as a private copy; a split one would put its shared part in the Git directory.
+    ("core.splitIndex", "false"),
 )
 
 FIXED = {
@@ -133,8 +136,10 @@ READ_COMMANDS = frozenset({
     "cat-file", "config", "diff", "diff-tree", "for-each-ref", "init", "ls-files", "merge-base",
     "merge-tree", "rev-list", "rev-parse", "symbolic-ref", "version",
 })
-DIFF_OPTIONS = ("--no-ext-diff", "--no-textconv", "--submodule=short")
-_REFUSED_OPTIONS = ("--ext-diff", "--textconv", "--filters", "--submodule")
+# "dirty" compares the commit of a submodule, whatever `diff.ignoreSubmodules` or `submodule.<name>.ignore` say (also in
+# .gitmodules, which a clone brings), and starts nothing inside it. "none" would, for a diff of a working tree.
+DIFF_OPTIONS = ("--no-ext-diff", "--no-textconv", "--submodule=short", "--ignore-submodules=dirty")
+_REFUSED_OPTIONS = ("--ext-diff", "--textconv", "--filters", "--submodule", "--ignore-submodules")
 # The ownership audit only; `git status` enters submodules and is no command of an analysis.
 AUDIT_FORMS = (
     ("ls-tree", "-r", "-z", "--full-tree"),
@@ -163,11 +168,13 @@ def analysis_command(args) -> tuple[str, ...]:
         given = option.partition("=")[0]
         # `git cat-file` also accepts the first letters of a long option; the diff commands do not.
         short = name == "cat-file" and len(given) > 2 and any(full.startswith(given) for full in _REFUSED_OPTIONS)
-        if (short or given in _REFUSED_OPTIONS) and option not in DIFF_OPTIONS:
+        trees = name == "diff-tree" and option == "--ignore-submodules=none"  # two trees: no submodule is entered
+        if (short or given in _REFUSED_OPTIONS) and option not in DIFF_OPTIONS and not trees:
             raise UnsafeGitCommand(f"Git option is not allowed in an analysis: {option}")
     if name not in ("diff", "diff-tree"):
         return args
-    return (*args[:start + 1], *(option for option in DIFF_OPTIONS if option not in options), *args[start + 1:])
+    named = {option.partition("=")[0] for option in options}  # a value that was given and accepted above stays the only one
+    return (*args[:start + 1], *(option for option in DIFF_OPTIONS if option.partition("=")[0] not in named), *args[start + 1:])
 
 
 USER_LOCATION = ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "USERPROFILE", "HOMEDRIVE", "HOMEPATH")

@@ -13,11 +13,20 @@ allow_moved_base=False, textual_merge=False)`` returns ``(report, provenance)``.
     runtime and the integration prototype do that. The tool surface calls
     with ``env=None`` and passes the two options below as keywords.
 
+Submodules
+    Every diff has ``--ignore-submodules=dirty`` (``git_analysis_env``), which
+    goes before ``diff.ignoreSubmodules`` and ``submodule.<name>.ignore``: a
+    submodule at another commit is a change of its path in a commit source, a
+    worktree source and a base that moved, whatever the repository, or a
+    ``.gitmodules`` that came with a clone, says.
+
 Worktree sources
-    Read with ``--ignore-submodules=dirty``: Git does not run a status inside
-    a submodule, so nothing a submodule configures runs. A submodule checked
-    out at another commit is still a change of its path; uncommitted changes
-    inside a submodule are not observed. A repository clean or process filter
+    Git does not run a status inside a submodule, so nothing a submodule
+    configures runs, and uncommitted changes inside a submodule are not
+    observed: a submodule that is checked out is a hidden path (below).
+    Every command that reads the index reads a private copy of it
+    (``_private_index``), so no analysis writes in the Git directory of the
+    working tree or takes the lock of its index. A repository clean or process filter
     is refused. Every report with a worktree source carries
     ``WORKTREE_LIMIT``, the submodule sentence: it holds whatever environment
     is used. ``USER_CONFIGURATION_LIMIT`` is added only when the caller passed
@@ -48,7 +57,17 @@ What Git does not compare in a working tree
       ignore file when it applies;
     - another repository or worktree below the working tree
       (``HIDDEN_NESTED``), which Git names and does not read. It used to be
-      refused; now its path is hidden.
+      refused; now its path is hidden;
+    - a path that a commit of the working tree changes and that its index and
+      its files put back (``HIDDEN_COMMITTED``): the files show no change of
+      it, and a merge of the ``HEAD`` carries it;
+    - a submodule that is checked out (``HIDDEN_SUBMODULE``): it may hold
+      work that is not committed. Two working trees that both have it
+      checked out are not independent;
+    - a directory that Git could not open (``HIDDEN_UNREADABLE``). Git lists
+      nothing of it, writes a warning and succeeds. Any other message beside
+      a listing that succeeds, except the ones about line endings, makes
+      every pair of the source ``unknown`` (``WORKTREE_UNREAD``).
 
     These paths are no change of the source: the record, its digests and the
     provenance are as without them. When a changed path of the other source
@@ -94,10 +113,7 @@ What Git does not compare in a working tree
     merge that is not committed can still be given up.
 
     Stat data that the repository tells Git not to trust (``core.trustctime``,
-    ``core.checkStat``) is compared all the same. ``--ignore-submodules=dirty``
-    is given on the command line, where it goes before
-    ``diff.ignoreSubmodules`` and ``submodule.<name>.ignore``: a submodule at
-    another commit is a change whatever they say.
+    ``core.checkStat``) is compared all the same.
 
     Still not observed, and said in ``UNOBSERVED_LIMIT`` of every report with
     a worktree source: a hidden file on a path that no other source of the
@@ -231,10 +247,11 @@ Number of commands
     the index entries come from ``git ls-files --stage``, one command for each
     ``INDEX_PATH_BYTES`` of changed paths. Each source is still observed
     twice, by separate commands. What a working tree hides is asked once,
-    between the two, in five commands: ``core.sparseCheckout``, the Git
-    directory of the working tree, ``git ls-files -v``, ``git diff
-    --cached`` against the start commit, and the ignored files with a
-    directory of them as one name. ``git ls-files -v`` has one line
+    between the two, in seven commands: ``core.sparseCheckout``, the Git
+    directory of the working tree, the place of its index, ``git ls-files -v
+    --stage``, ``git diff --cached`` against the start commit, the ignored
+    files with a directory of them as one name, and, when the ``HEAD`` is not
+    the start commit, the diff of the two. ``git ls-files -v`` has one line
     for each index entry and is the only output that grows with the size of
     the repository; it is read as a stream of which only the marked entries
     are kept (``_Marks``), under no output limit, so a large index or a
@@ -265,14 +282,18 @@ before the options existed. Added reasons come from ``analysis_reasons``.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 from itertools import combinations
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
@@ -361,8 +382,12 @@ def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
 
 
 def _git(cwd: Path, *args: str, env: dict[str, str] | None = None,
-         budget: GitCommandBudget | None = None, input_bytes: bytes | None = None) -> bytes:
+         budget: GitCommandBudget | None = None, input_bytes: bytes | None = None,
+         messages: list[bytes] | None = None) -> bytes:
+    """The output of a command that succeeded; ``messages`` gets what it wrote beside it (``_unread``)."""
     process = _git_result(cwd, *args, env=env, budget=budget, input_bytes=input_bytes)
+    if messages is not None:
+        messages.extend(process.stderr.splitlines())
     if process.returncode:
         reason = process.stderr.decode("utf-8", "replace").strip()
         raise InvalidGitAnalysis(f"Git observation failed: {reason or args[0]}")
@@ -550,6 +575,62 @@ def _repo_root(path: Path, env: dict[str, str] | None = None,
     return root
 
 
+@contextmanager
+def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitCommandBudget | None):
+    """An environment in which Git reads and writes a private copy of the index of a working tree.
+
+    ``git diff`` writes the index again when only the dates of a file changed, whatever
+    ``GIT_OPTIONAL_LOCKS`` says, and holds its lock meanwhile: a ``git add`` of the user could fail.
+    The copy keeps the date of the index to the nanosecond, because Git reads again the files that
+    are not older than its index: a later date would hide an edit that kept the size of a file. A
+    working tree with no index has none here either. The Git directory gets no file: the shared part
+    of a split index is only read (``core.splitIndex`` is off, see ``git_analysis_env``).
+    """
+    env = dict(os.environ if env is None else env)
+    index = Path(_decode(_git(worktree, "rev-parse", "--git-path", "index", env=env, budget=budget),
+                         "index path").rstrip("\n"))
+    index = index if index.is_absolute() else worktree / index
+    with tempfile.TemporaryDirectory(prefix="agent-braid-index-") as scratch:
+        private = Path(scratch) / "index"
+        try:
+            # Git replaces an index and never writes in it, so what is open here is one whole index.
+            with open(os.open(index, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)), "rb") as stream:
+                seen = os.fstat(stream.fileno())
+                _require(stat.S_ISREG(seen.st_mode), "the index of the working tree is not a file")
+                with private.open("xb") as copy:
+                    shutil.copyfileobj(stream, copy, 1024 * 1024)
+            os.utime(private, ns=(seen.st_atime_ns, seen.st_mtime_ns))
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            error = InvalidGitAnalysis("the index of the working tree could not be copied")
+            error.fixed = True
+            raise error from exc
+        yield {**env, "GIT_INDEX_FILE": str(private)}
+
+
+# What Git writes beside a listing that succeeds: a directory it left out, and line endings, which hide nothing.
+_NOT_OPENED = re.compile(rb"warning: could not open directory '(.+)/': ")
+_LINE_ENDINGS = re.compile(rb"warning: (in the working copy of '.*', )?(LF|CRLF) will be replaced by |"
+                           rb"The file will have its original line endings ")
+
+
+def _unread(messages: list[bytes]) -> tuple[list[str], bool]:
+    """The directories that Git could not open, and whether it said anything else that may hide a change.
+
+    Git puts a question mark for a control character in a name, so a name with one is not
+    compared: it counts as "anything else", as every message does that is not known here.
+    """
+    closed, other = [], False
+    for message in messages:
+        found = _NOT_OPENED.match(message)
+        if found and b"?" not in found[1]:
+            closed.append(_name(found[1]))
+        elif not _LINE_ENDINGS.match(message):
+            other = True
+    return sorted(set(closed)), other
+
+
 def _git_directory(path: Path, env: dict[str, str] | None, budget: GitCommandBudget | None) -> Path:
     return Path(_text(_git(path, "rev-parse", "--absolute-git-dir", env=env, budget=budget),
                       "Git directory")).resolve()
@@ -573,9 +654,12 @@ def _resolve(root: Path, revision: str, env: dict[str, str] | None = None,
         # The revision is a request value: the refusal names its place, never the value or Git's message.
         found = {"pointer": pointer, "expected": "an existing local branch, tag or commit"}
         _require(not revision.startswith("-"), "revision not found", **found)
-        process = _git_result(root, "rev-parse", "--verify", f"{revision}^{{commit}}",
+        process = _git_result(root, "-c", "core.warnAmbiguousRefs=true", "rev-parse", "--verify", f"{revision}^{{commit}}",
                               env=env, budget=budget, allow_failure=True)
         _require(process.returncode == 0, "revision not found", **found)
+        # Git takes a tag before a branch of the same name and only warns; the caller most likely means the branch.
+        _require(b"ambiguous" not in process.stderr, "revision is ambiguous: more than one ref has this name",
+                 pointer=pointer, expected="a full name, such as refs/heads/ followed by the name of the branch")
         output = process.stdout
     value = _text(output, "revision")
     _require(len(value) == 40 and all(char in "0123456789abcdef" for char in value),
@@ -815,34 +899,44 @@ MIDWAY = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "BISEC
 
 
 class _Marks:
-    """The index entries that Git takes as unchanged without a look at the file, from ``git ls-files -v -z``.
+    """The index entries that Git takes as unchanged without a look at the file, from ``git ls-files -v --stage -z``.
 
     It is the sink of that listing, which has one line for each index entry: only the marked
     names are kept, so memory grows with the marks and not with the index. A lower-case tag is
     assume-unchanged and ``S`` is skip-worktree. ``disk`` is given for a sparse checkout, where
-    a skip-worktree entry with no file is the normal state and is left out.
+    a skip-worktree entry with no file is the normal state and is left out. ``submodules`` are the
+    entries of a submodule that is checked out, whatever their mark: a ``.git`` stands there.
     """
 
-    def __init__(self, disk: _Disk | None) -> None:
-        self.disk, self.rest, self.names, self.size = disk, b"", [], 0
+    def __init__(self, root: Path, disk: _Disk | None) -> None:
+        self.root, self.disk, self.rest, self.size = os.fsencode(root), disk, b"", 0
+        self.names, self.submodules = [], []
+
+    def _keep(self, names: list[str], name: bytes) -> None:
+        self.size += len(name)
+        _require(self.size <= MAX_GIT_OUTPUT, "the marked index entries exceed 8 MB")
+        names.append(_name(name))
 
     def __call__(self, chunk: bytes) -> None:
         entries = (self.rest + chunk).split(b"\0")
         self.rest = entries.pop()
         for entry in entries:
-            tag, name = entry[:1], entry[2:]  # "H name"
+            header, separator, name = entry.partition(b"\t")  # "H 100644 <object id> 0<TAB>name"
+            _require(bool(separator), "malformed index entry")
+            tag = header[:1]
             if tag.islower() or tag == b"S" and (self.disk is None or self.disk.holds(name)):
-                self.size += len(name)
-                _require(self.size <= MAX_GIT_OUTPUT, "the marked index entries exceed 8 MB")
-                self.names.append(_name(name))
+                self._keep(self.names, name)
+            if header[2:9] == b"160000 " and os.path.lexists(os.path.join(self.root, name, b".git")):
+                self._keep(self.submodules, name)
 
 
 def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
             budget: GitCommandBudget | None) -> dict:
-    """What a working tree holds that Git does not compare, by cause; five commands whatever the size.
+    """What a working tree holds that Git does not compare, by cause; seven commands whatever the size.
 
-    ``place`` is what ``_snapshot`` found: the working tree, the commit it is compared from, the
-    ignore options and the nested repositories. ``changed`` are the paths of its changes.
+    ``place`` is what ``_snapshot`` found: the working tree, the commit it is compared from, its
+    ``HEAD``, the ignore options, the nested repositories and what Git wrote beside its listings.
+    ``changed`` are the paths of its changes.
 
     ``marked``
         Index entries marked assume-unchanged or skip-worktree (``_Marks``). Outside a sparse
@@ -859,6 +953,16 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
         name, so a build directory costs one line; those names are also in ``directories``.
     ``nested``
         Other repositories and working trees below this one.
+    ``committed``
+        Paths that the commits of the working tree change and that its index and its files put
+        back: a merge of its ``HEAD`` carries them.
+    ``submodules``
+        Submodules that are checked out. Git is not asked for uncommitted work inside one,
+        because its own configuration could start a program, so it may hold some.
+    ``unreadable``
+        Directories that Git could not open: it writes a warning and lists nothing of them.
+    ``unread``
+        True when Git wrote anything else that may hide a change (``_unread``).
     ``midway``
         True when a merge, a rebase, a patch series, a cherry-pick, a revert or a bisect was
         started in the working tree and not finished (``MIDWAY``): its Git directory still holds
@@ -874,17 +978,30 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
     _require(sparse.returncode in {0, 1}, "Git configuration observation failed")
     directory = _git_directory(worktree, env, budget)
     disk = _Disk(worktree)
-    marks = _Marks(disk if sparse.stdout.strip() == b"true" and (directory / "info" / "sparse-checkout").is_file()
+    marks = _Marks(worktree, disk if sparse.stdout.strip() == b"true" and (directory / "info" / "sparse-checkout").is_file()
                    else None)
-    _git_stream(worktree, "ls-files", "-v", "-z", env=env, budget=budget, sink=marks)
-    staged = _git(worktree, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
-                  "--name-only", "-z", "--no-renames", place["start"], "--", env=env, budget=budget)
-    ignored = [_name(item) for item in _git(
-        worktree, *place["ignore"], "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory",
-        env=env, budget=budget).split(b"\0") if item]
+    messages = place["messages"]
+    with _private_index(worktree, env, budget) as private:
+        _git_stream(worktree, "ls-files", "-v", "--stage", "-z", env=private, budget=budget, sink=marks)
+        staged = _git(worktree, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
+                      "--name-only", "-z", "--no-renames", place["start"], "--", env=private, budget=budget,
+                      messages=messages)
+        ignored = [_name(item) for item in _git(
+            worktree, *place["ignore"], "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory",
+            env=private, budget=budget, messages=messages).split(b"\0") if item]
+    committed = b"" if place["head"] == place["start"] else _git(
+        worktree, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty", "--name-only", "-z",
+        "--no-renames", place["start"], place["head"], "--", env=env, budget=budget, messages=messages)
+    staged_only = [name for name in map(_name, staged.split(b"\0")) if name and name not in changed]
+    unreadable, unread = _unread(messages)
     return {
         "marked": marks.names,
-        "staged": [name for name in map(_name, staged.split(b"\0")) if name and name not in changed],
+        "staged": staged_only,
+        "committed": [name for name in map(_name, committed.split(b"\0"))
+                      if name and name not in changed and name not in set(staged_only)],
+        "submodules": marks.submodules,
+        "unreadable": unreadable,
+        "unread": unread,
         "ignored": [name.rstrip("/") for name in ignored],
         "directories": {name.rstrip("/") for name in ignored if name.endswith("/")},
         "nested": place["nested"],
@@ -989,10 +1106,19 @@ def _snapshot(root: Path, base: str, source: dict,
                    history=history, commit=False)
     if start is None:
         return [], f"worktree:{head}", _EMPTY_SNAPSHOT
+    with _private_index(worktree, env, budget) as private:
+        changes, fingerprint = _read_worktree(worktree, start, head, private, budget, excludes, place)
+    return changes, f"worktree:{head}", fingerprint
+
+
+def _read_worktree(worktree: Path, start: str, head: str, env: dict[str, str], budget: GitCommandBudget | None,
+                   excludes: str | None, place: dict | None) -> tuple[list[tuple[str, str]], str]:
+    """Changes and fingerprint of a working tree from the commit ``start``; ``env`` has its private index."""
+    messages: list[bytes] = []
     # Without --ignore-submodules Git runs a status in every checked-out submodule, under that
     # submodule's own configuration (its filters included). "dirty" still compares its commit.
     raw = _git(worktree, *_STRICT_STAT, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
-               "--name-status", "-z", "--no-renames", start, "--", env=env, budget=budget)
+               "--name-status", "-z", "--no-renames", start, "--", env=env, budget=budget, messages=messages)
     # The user's ignore file counts as in Git: only when the repository configuration names none.
     ignore: tuple[str, ...] = ()
     if excludes is not None:
@@ -1004,7 +1130,7 @@ def _snapshot(root: Path, base: str, source: dict,
     # No option against the cache of untracked files: `git ls-files` reads the directories whatever
     # `core.untrackedCache` says (only `git status` uses that cache), and a test holds it.
     untracked = _git(worktree, *ignore, "ls-files", "-z", "--others", "--exclude-standard",
-                     env=env, budget=budget)
+                     env=env, budget=budget, messages=messages)
     changes = _parse_name_status(raw)
     untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0") if item]
     # A name that ends in a slash is another repository or worktree below this one. Git does not read
@@ -1013,7 +1139,7 @@ def _snapshot(root: Path, base: str, source: dict,
     untracked_paths = [path for path in untracked_paths if not path.endswith("/")]
     if place is not None:
         place.clear()
-        place.update(worktree=worktree, start=start, ignore=ignore, nested=nested)
+        place.update(worktree=worktree, start=start, head=head, ignore=ignore, nested=nested, messages=messages)
     changes.extend(("A", path) for path in untracked_paths)
     modes = _index_modes(worktree, [path for status, path in changes if status in {"A", "M"}],
                          env, budget)
@@ -1048,8 +1174,7 @@ def _snapshot(root: Path, base: str, source: dict,
             data = _read_bounded(candidate)
         _require(len(data) <= MAX_GIT_OUTPUT, "untracked file exceeds 8 MB")
         hashes.append((name, hashlib.sha256(data).hexdigest()))
-    fingerprint = hashlib.sha256(payload + _canonical(hashes)).hexdigest()
-    return changes, f"worktree:{head}", fingerprint
+    return changes, hashlib.sha256(payload + _canonical(hashes)).hexdigest()
 
 
 def _record(operation: dict, repo_id: str, base: str, root: Path,
@@ -1169,8 +1294,10 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
 
 
 _HIDDEN = (("marked", reasons.HIDDEN_INDEX_MARK), ("staged", reasons.HIDDEN_STAGED),
-           ("ignored", reasons.HIDDEN_UNTRACKED), ("nested", reasons.HIDDEN_NESTED))
-_IN_THE_INDEX = ("marked", "staged")
+           ("ignored", reasons.HIDDEN_UNTRACKED), ("nested", reasons.HIDDEN_NESTED),
+           ("committed", reasons.HIDDEN_COMMITTED), ("submodules", reasons.HIDDEN_SUBMODULE),
+           ("unreadable", reasons.HIDDEN_UNREADABLE))
+_IN_THE_INDEX = ("marked", "staged", "committed", "submodules")
 
 
 def _hidden_pairs(report: dict, sources: dict[str, dict]) -> dict[tuple[str, str], list[str]]:
@@ -1215,8 +1342,9 @@ def _hidden_pairs(report: dict, sources: dict[str, dict]) -> dict[tuple[str, str
     found = {}
     for interaction in report["interactions"]:
         shared = set()
-        added = [reasons.WORKTREE_MIDWAY for name in (interaction["left"], interaction["right"])
-                 if sources[name]["hidden"].get("midway")]
+        added = [sentence for name in (interaction["left"], interaction["right"])
+                 for state, sentence in (("midway", reasons.WORKTREE_MIDWAY), ("unread", reasons.WORKTREE_UNREAD))
+                 if sources[name]["hidden"].get(state)]
         for mine, theirs in ((interaction["left"], interaction["right"]), (interaction["right"], interaction["left"])):
             for cause, sentence in _HIDDEN:
                 if not sources[mine]["hidden"].get(cause):

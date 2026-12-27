@@ -134,6 +134,16 @@ REASON_TABLE = {
     'A working-tree source is in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a '
     'bisect, so its HEAD and its files do not show the whole of its work; finish that command or abort it, then '
     'ask again.': 'history-incomplete',
+    'One working-tree source is on a commit that changes a path which its files and its index put back, and '
+    'the other source changes that path or hides it in its own index; commit the files as they are, or ask '
+    'about that commit as a source, then ask again.': 'external-effect',
+    'One working-tree source holds a checked-out submodule, where Git is not asked for uncommitted work, on a'
+    ' path that the other source changes or has checked out too; commit the work of the submodule and of the '
+    'working tree, then ask with the commits as sources.': 'external-effect',
+    'One working-tree source holds a directory that Git could not open, on a path that the other source '
+    'changes or holds in its index only; give your user access to it or move it, then ask again.': 'external-effect',
+    'Git reported a problem while it read a working-tree source, so its changes may not all show; run git '
+    'status there, correct what it names, then ask again.': 'external-effect',
 }
 
 _UUID4 = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')

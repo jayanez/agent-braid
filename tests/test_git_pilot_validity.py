@@ -574,17 +574,20 @@ class WorkingTreeInUseTests(ValidityTestCase):
         self.assertEqual(report["interactions"][0]["reasons"][0], reasons.HIDDEN_INDEX_MARK)
 
     def test_the_marks_are_read_from_pieces_and_are_bounded(self):
-        marks = git_adapter._Marks(None)
-        for piece in (b"H a.txt\0h mar", b"ked.txt\0S skip", b"ped.txt\0s both.txt\0H tail", b".txt\0"):
-            marks(piece)
+        def listed(names: bytes) -> bytes:  # as ``git ls-files -v --stage -z`` writes them
+            return b"".join(b"%s 100644 %s 0\t%s\0" % (name[:1], b"0" * 40, name[2:]) for name in names.split(b"\0") if name)
+        marks = git_adapter._Marks(self.repo, None)
+        whole = listed(b"H a.txt\0h marked.txt\0S skipped.txt\0s both.txt\0H tail.txt")
+        for start in range(0, len(whole), 37):
+            marks(whole[start:start + 37])
         self.assertEqual(marks.names, ["marked.txt", "skipped.txt", "both.txt"])
         self.assertEqual(marks.rest, b"")
-        sparse = git_adapter._Marks(git_adapter._Disk(self.repo))  # as in a sparse checkout: a.txt is there
-        sparse(b"S a.txt\0S gone/away.txt\0h gone/marked.txt\0S caf\xe9.txt\0")
+        sparse = git_adapter._Marks(self.repo, git_adapter._Disk(self.repo))  # as in a sparse checkout: a.txt is there
+        sparse(listed(b"S a.txt\0S gone/away.txt\0h gone/marked.txt\0S caf\xe9.txt"))
         self.assertEqual(sparse.names, ["a.txt", "gone/marked.txt"])
         with patch.object(git_adapter, "MAX_GIT_OUTPUT", 12):
             with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "marked index entries exceed") as caught:
-                git_adapter._Marks(None)(b"h 123456.txt\0h 7.txt\0")
+                git_adapter._Marks(self.repo, None)(listed(b"h 123456.txt\0h 7.txt"))
         self.assertTrue(caught.exception.fixed)
 
     def test_the_stream_stops_on_cancellation_on_a_refusal_of_its_sink_and_on_a_failure_of_git(self):
