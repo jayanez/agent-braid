@@ -115,6 +115,9 @@ CONFIG_OVERRIDES = (
     ("core.attributesFile", os.devnull),
     # An index is only written as a private copy; a split one would put its shared part in the Git directory.
     ("core.splitIndex", "false"),
+    # The names of a request are asked with it on, in ``git_adapter._resolve``. Elsewhere a commit id is given, and a ref of
+    # that name, which anybody can push, would only add a message that blocks the answer.
+    ("core.warnAmbiguousRefs", "false"),
 )
 
 FIXED = {

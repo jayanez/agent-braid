@@ -408,6 +408,17 @@ class UserIgnoreFileTests(unittest.TestCase):
         self.assertEqual(self.analyze()[1], [[".gitattributes", "a.txt"], [".gitattributes", "b.txt"]])
         self.assertFalse(marker.exists())
 
+    def test_the_question_for_the_user_ignore_file_starts_no_git_of_the_current_directory(self):
+        """Asked directly: ``cli.main`` cleans the search path too, and would hide it."""
+        marker, planted = self.root / "ran", self.root / "git"
+        planted.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n")
+        planted.chmod(0o755)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+        with patch.dict(os.environ, {"PATH": ".:" + os.environ["PATH"]}):
+            git_analysis_env.user_excludes_file()
+        self.assertFalse(marker.exists())
+
     def test_no_home_means_no_user_ignore_file(self):
         with patch.dict(os.environ, {"PATH": os.environ["PATH"]}, clear=True):
             self.assertIsNone(git_analysis_env.user_excludes_file())

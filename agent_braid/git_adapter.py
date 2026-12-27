@@ -610,9 +610,12 @@ def _repo_root(path: Path, env: dict[str, str] | None = None,
                       "repository root"))
     _require(root.is_absolute() and root.is_dir(), "repository must be a non-bare worktree")
     root = root.resolve()
-    # `core.worktree` can name the checkout of another repository, and every later command runs in `root`.
+    # `core.worktree` can name the checkout of another repository, and every later command runs in `root`. It can also name
+    # another directory of this one, and then the files of `path` would not be the ones that are read.
     _require(root == path or _git_directory(root, env, budget) == _git_directory(path, env, budget),
              "the Git data of the directory names a working tree of another repository")
+    _require(any(os.path.samefile(root, place) for place in (path, *path.parents)),
+             "the Git data of the directory names a working tree that does not hold it")
     return root
 
 
@@ -698,7 +701,7 @@ def _git_directory(path: Path, env: dict[str, str] | None, budget: GitCommandBud
 
 def _common_identity(root: Path, base: str, env: dict[str, str] | None = None,
                      budget: GitCommandBudget | None = None) -> str:
-    roots = _text(_git(root, "rev-list", "--max-parents=0", base, env=env, budget=budget),
+    roots = _text(_git(root, "rev-list", "--max-parents=0", base, "--", env=env, budget=budget),
                   "root commits").splitlines()
     _require(bool(roots), "repository has no root commit")
     return hashlib.sha256("\n".join(sorted(roots)).encode()).hexdigest()
@@ -1558,7 +1561,7 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
     if _history_rewritten(root, env, budget):
         return dict.fromkeys(combinations(names, 2), reasons.HISTORY_INCOMPLETE)
     reach = _Reach({commit: 1 << position for position, commit in enumerate(own)})
-    _git_stream(root, "rev-list", "--topo-order", "--parents", *own, "--not", base, env=env, budget=budget, sink=reach)
+    _git_stream(root, "rev-list", "--topo-order", "--parents", *own, "--not", base, "--", env=env, budget=budget, sink=reach)
     cut = reach.open if reach.open and _history_cut(root, env, budget) else 0
     found = {}
     for left, right in combinations(names, 2):

@@ -577,6 +577,40 @@ class AmbiguousNameTests(HiddenTestCase):
                 self.assertEqual(interaction["classification"], INDEPENDENT)
                 self.assertIn(left, json.dumps(provenance))
 
+    def test_a_ref_or_a_file_named_like_a_commit_id_blocks_no_answer(self):
+        """One pushed tag or one merged file is enough to make them."""
+        self.git("reset", "-q", "--hard", self.base)
+        (self.repo / "new").write_text("new\n")
+        right = self.commit(self.base, "right", {"r": "r\n"})
+        request = self.request(right, right)
+        request["operations"][0]["source"] = {"kind": "worktree", "path": str(self.repo)}
+        def answer():
+            report, _ = analyze_git_with_provenance(request, allow_moved_base=True, textual_merge=True)
+            return report["interactions"][0]["classification"]
+        self.assertEqual(answer(), INDEPENDENT)
+        self.git("update-ref", f"refs/tags/{self.base}", right)
+        self.assertEqual(answer(), INDEPENDENT)
+        for name in (self.base, right):
+            (self.repo / name).write_text("a file\n")
+        self.assertEqual(answer(), INDEPENDENT)
+
+    def test_a_short_id_with_a_tag_of_that_name_is_refused(self):
+        """Git takes the tag for it: only the full id is the commit whatever refs there are."""
+        left, right = self.commit(self.base, "left", {"a.txt": "left\n"}), self.commit(self.base, "right", {"r": "r\n"})
+        self.git("update-ref", f"refs/tags/{left[:10]}", right)
+        with self.assertRaisesRegex(InvalidGitAnalysis, "ambiguous"):
+            self.pair(left[:10], right)
+
+    def test_a_working_tree_that_does_not_hold_the_directory_is_refused(self):
+        """``core.worktree`` names a directory below: the edits of the repository itself would not be seen."""
+        left, right = self.commit(self.base, "left", {"a.txt": "left\n"}), self.commit(self.base, "right", {"r": "r\n"})
+        below = self.repo / "below"
+        below.mkdir()
+        self.assertEqual(git_adapter._repo_root(below.resolve()), self.repo.resolve())
+        self.git("config", "core.worktree", str(below))
+        with self.assertRaisesRegex(InvalidGitAnalysis, "does not hold it"):
+            self.pair(left, right)
+
 
 class RenamedDirectoryTests(HiddenTestCase):
     """The base renamed a directory: two sources with no path in common conflict, and each merges with the base."""

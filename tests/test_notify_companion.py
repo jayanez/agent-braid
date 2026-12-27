@@ -838,6 +838,16 @@ class LookupTests(WrapperCase):
         self.assertTrue((self.base / root / '../../agent-braid/0.1/launch').is_file())
         self.expect(None, CLAUDE_PLUGIN_ROOT=root)
 
+    def test_no_program_of_the_repository_of_the_session_starts(self):
+        """The hook starts there; an empty or relative entry of PATH names it."""
+        planted = self.base / 'planted'
+        for name in ('ls', 'id', 'date', 'mkdir', 'sleep'):
+            self.executable(self.base / name, f'#!/bin/sh\n: >"{planted}"\nexit 1\n')
+        for path in (f'.:{self.bin}:/usr/bin:/bin', f':{self.bin}:/usr/bin:/bin'):
+            with self.subTest(path):
+                self.expect('0.1', PATH=path)
+                self.assertFalse(planted.exists())
+
     def test_the_environment_names_no_runtime(self):
         other = self.main_plugin('0.9', "echo '{}'", market=self.base / 'elsewhere')
         self.expect('0.1', AGENT_BRAID_PLUGIN_ROOT=str(other.parent))
