@@ -855,10 +855,11 @@ other unit writes. The skill now says the dependency alone orders the units and 
 (`tests/test_spec069_guidance.py` `DependencyReadRuleTests`). The scoring rule is
 unchanged. The change ships in the next alpha; no host run has measured it yet.
 
-### Pending behaviour change: disjoint `units` refusal (SPEC-079, unreleased)
+### Behaviour change in 0.1.0-alpha.10: disjoint `units` refusal (SPEC-079)
 
-Not in any published alpha yet. Per SPEC-079 OD-D, it ships in the first alpha after the v4
-held-out result is recorded; that alpha's release record lists it
+It ships in `0.1.0-alpha.10`, which is not published yet and whose
+[release notes](RELEASE_NOTES_ALPHA10.md) list it. SPEC-079 OD-D asked for the v4 held-out result first; the owner's
+[decision 6 of 2026-12-24](../development/plans/beta-owner-delegation-20261224.md) replaces that condition
 ([SPEC-079](../../specs/079-kind-choice-tool-fix/spec.md) REQ-001 to REQ-005).
 
 - **Disjoint `units` requests are refused.** When no declared unit depends on another and
