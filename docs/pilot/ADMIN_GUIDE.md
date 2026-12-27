@@ -266,7 +266,7 @@ makes on the machine itself. It does not help if the release page was changed to
 package yourself as below.
 
 **That the package comes from the public source.** Build it yourself and compare. The [pilot build](README.md#the-checks-of-the-pilot-build) was
-made twice on GitHub's Linux runners, and both have the `treeSha256` `1b449653…e085`. The build downloads pinned files with fixed hashes, so it
+made twice on GitHub's Linux runners, and both have the `treeSha256` `4df4c43e…26a4`. The build downloads pinned files with fixed hashes, so it
 needs the network. Use Python 3.12, and no option of the build script beside the two below: the release is the default build. `<commit>` is the
 `sourceCommit` in the `provenance.json` of the installed plugin.
 
@@ -294,8 +294,8 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 105 synthetic cases, and 143 from the source
-of this text (on macOS only), with 0 wrong "independent" answers in both. It covers those cases only. On Linux the directory is `linux-x86_64`.
+Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 143 synthetic cases, with 0 wrong
+"independent" answers. It covers those cases only. On Linux the directory is `linux-x86_64`.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
 `provenance.json` and `package-inventory.json` list the source commit, the dependencies and the files, and

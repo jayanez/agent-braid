@@ -30,6 +30,9 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
 - **Some repositories are refused now, with the reason:** those made with `git clone --shared`, `--reference` or `--separate-git-dir`, some
   layouts with links inside `.git`, and a worktree that was moved by hand. `plugin register` or `plugin doctor` names the remedy where there is one, and
   your registration stays ([what is accepted](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)).
+- **Git 2.31 or later is needed**, and 2.45 or later is better ([why](../pilot/ADMIN_GUIDE.md#git-versions)). An older one is not refused.
+- **Uncommitted work is refused, with the reason,** in a repository that configures a `clean` or `process` filter or defines a hook in its configuration.
+  Its commits are analysed.
 - **Installer.** It checks the platform and the versions, and changes nothing if they do not fit (#2050).
 - **Data directory.** The opened repository cannot supply the registry. A relative path in `AGENT_BRAID_HOME` is refused: the server
   starts without repositories, and `plugin-status` says what to correct. A relative or empty `XDG_DATA_HOME` is ignored.
@@ -104,8 +107,8 @@ them. Agent Braid answers when it is asked, and warns nobody by itself.
 
 ## Checked on the pilot build
 
-One artifact, made on Linux by the build workflow from commit `fc699c4f` (run 51941780660). `treeSha256`:
-`1b449653dcce7614bdeb4fe219ddfbed93687a7e323fafd3a57c8f435f4ae085`. A second build of the same commit (run 51941803296) has the same digest.
+One artifact, made on Linux by the build workflow from commit `2c6bdc8d` (run 52050813689). `treeSha256`:
+`4df4c43eb331556691548657a65368765b6897ddec21fe73b9e802be4cd026a4`. A second build of the same commit (run 52050834019) has the same digest.
 No check used a model session. A check that was not run is not a pass.
 
 | Where | Passed | Failed | Not run |
@@ -113,13 +116,13 @@ No check used a model session. A check that was not run is not a pass.
 | macOS arm64, with Claude Code 2.1.358 | 26 | 0 | 4 |
 | Linux x86_64, on an `ubuntu-24.04` runner with Claude Code 2.1.358, without a login | 26 | 0 | 4 |
 
-- **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 105 cases with 0 false "independent" answers, eight
+- **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 143 cases with 0 false "independent" answers, eight
   parallel calls that all answered, the update from alpha.9, going back and the deletion, without a loss of data.
   Also the installation, the update, going back and the removal with the release installer and the command line of Claude Code. The marketplace was a
   local one, not GitHub. The check that a removal keeps the data removed alpha.9, because it ran after going back; the removal of this version was
   checked only together with a new installation, and by following the guide.
 - **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download, measured on a local copy, is one shallow clone of about 109 MiB, and Claude Code
-  keeps about 920 MiB on disk. On one Mac the commands took 6.5 to 6.6 s from a local copy, with a script that asked in place of a person. **That is not the
+  keeps about 920 MiB on disk. On one Mac the commands took 7.6 to 10.1 s from a local copy, with a script that asked in place of a person. **That is not the
   time of an installation from the network,** which is **pending the published build**. No time is promised.
 
 ## Not validated
@@ -128,15 +131,13 @@ No check used a model session. A check that was not run is not a pass.
   call after the directory of the version was deleted.
 - **Not run yet:** the installation from the tag, and WSL. Codex and OpenCode were not run with this version. Managed settings were tried only with
   alpha.9, on a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
-- **Security review** of the difference between alpha.9 and this build: made by independent models that did not write the code, not by a person.
-  The first review had no critical or high finding. One medium finding, the program that the repository's configuration names, was reproduced, is also in alpha.9 and is
-  corrected; so are the three low ones: the `.git` file above, a test that did not cover it, and a build step that could copy ignored files. A later review of the correction found six more ways to
-  the same end: the settings `core.worktree` and `extensions.refStorage`, a `commondir` file, a table of refs that names another one, and two with a `.git` directory that
-  Git does not accept. All were reproduced and are corrected. The reviewer who found the `commondir` file rated it critical; another one, asked to judge the whole kind of defect as it is in alpha.9,
-  rated it low, medium at most: it needs a directory that somebody prepared and that you register, and the answer stays in your own session;
-  Git itself is now asked which repository it reads. **Open:** a
-  second medium finding, not reproduced: the tag, not a signature, says which package you get, so whoever controls the repository on GitHub could
-  change it. The [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit that this page will give (**pending the published build**). Four
-  notes for information stay open too; the one to know is that file names of a repository reach the model as they are.
+- **Security review** of the difference between alpha.9 and this source, made in five passes by independent models that did not write the code, not
+  by a person ([record](../development/plans/security-review-alpha10-20261227.md)). No critical and no high finding. What the passes found in the
+  way Git is used was corrected before this build. **Two medium findings stay open, and both need an old Git** ([versions](../pilot/ADMIN_GUIDE.md#git-versions)):
+  older than 2.31, an analysis can start the file system monitor or a hook of the repository; older than 2.45, `analyze` and `prepare` can start
+  the program that its configuration names to fetch a missing object. They matter only for a `.git` that somebody else prepared: no clone brings one.
+  Eight low findings and some notes stay open too. The ones to know: file names of a repository reach the model as they are, and the tag, not a signature,
+  says which package you get, so whoever controls the repository on GitHub could change it. The
+  [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit that this page will give (**pending the published build**).
 - `independent_validation`: `pending`. No external person has reproduced or audited this release, and no human observation was made.
 - This release does not declare the exit from research alpha.

@@ -398,7 +398,7 @@ class PilotText(unittest.TestCase):
         self.assertIn(f"pruned after {plugin_mcp.REPORT_COPY_DAYS} days, or above {plugin_mcp.REPORT_COPY_MAX_BYTES // 2 ** 20} MiB or "
                       f"{plugin_mcp.REPORT_COPY_MAX_COUNT:,} copies", guide)
         cases = json.loads(read(ROOT / "examples/analysis/false-safe-corpus.json"))["cases"]
-        self.assertIn(f"and {len(cases)} from the source", guide)
+        self.assertIn(f"on macOS and on Linux: {len(cases)} synthetic cases", guide)
 
     def test_the_data_note_and_the_administrator_guide_agree(self):
         note, guide = flat(read(NOTE)), flat(read(PILOT / "ADMIN_GUIDE.md"))
