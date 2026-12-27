@@ -12,13 +12,13 @@ umask 077
 # A hook starts in the repository of the session, and a relative or empty entry of PATH names a directory there. Only the absolute
 # ones stay, as in the packaged launch.
 rest=${PATH-}:
-path=
+kept=
 while [ -n "$rest" ]; do
     entry=${rest%%:*}
     rest=${rest#*:}
-    case "$entry" in /*) path=$path${path:+:}$entry ;; esac
+    case "$entry" in /*) kept=$kept${kept:+:}$entry ;; esac
 done
-export PATH="${path:-/usr/bin:/bin}"
+export PATH="${kept:-/usr/bin:/bin}"
 
 # setting NAME DEFAULT: the word in notify/NAME, DEFAULT without a file, "unreadable" otherwise. Built-ins only.
 setting() {

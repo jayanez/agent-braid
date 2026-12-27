@@ -614,7 +614,8 @@ def _repo_root(path: Path, env: dict[str, str] | None = None,
     # another directory of this one, and then the files of `path` would not be the ones that are read.
     _require(root == path or _git_directory(root, env, budget) == _git_directory(path, env, budget),
              "the Git data of the directory names a working tree of another repository")
-    _require(any(os.path.samefile(root, place) for place in (path, *path.parents)),
+    asked = path.resolve()  # "." has no parents
+    _require(any(os.path.samefile(root, place) for place in (asked, *asked.parents)),
              "the Git data of the directory names a working tree that does not hold it")
     return root
 

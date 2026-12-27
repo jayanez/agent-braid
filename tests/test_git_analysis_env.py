@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agent_braid import cli, git_adapter, git_replay, system_one_verified_acquisition
+from agent_braid import cli, git_adapter, git_counterexamples, git_replay, system_one_verified_acquisition, tooling_capture
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid import git_analysis_env
 from agent_braid.git_analysis_env import analysis_environment
@@ -68,6 +68,12 @@ class AnalysisEnvironmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as place, patch.dict(os.environ, {"PATH": ".:/usr/bin::bin:/bin"}):
             for made in (git_replay._sanitized_environment(Path(place) / "home"), system_one_verified_acquisition._env()):
                 self.assertEqual(made["PATH"], "/usr/bin:/bin")
+            script = "import os; print(os.environ['PATH'])"
+            done = git_counterexamples._run_supervised([sys.executable, "-c", script], b"", 20)
+            self.assertEqual(done["stdout"].decode().strip(), "/usr/bin:/bin")
+            with patch.object(tooling_capture.subprocess, "run") as run:
+                tooling_capture._git(Path(place), "status")
+            self.assertEqual(run.call_args.kwargs["env"]["PATH"], "/usr/bin:/bin")
 
     def test_only_allowlisted_variables_are_inherited(self):
         inherited = {

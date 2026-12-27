@@ -240,8 +240,13 @@ ISOLATED = ("-E", "-P")
 
 def _loads_from_start_directory(arguments: list[str]) -> bool:
     """Whether a configured server is one of an earlier version, which loads agent_braid from where it starts."""
-    options = arguments[:arguments.index("-m")] if "-m" in arguments else ISOLATED
-    return "-I" not in options and not set(ISOLATED) <= set(options)
+    if "-m" not in arguments[:-1]:
+        return False
+    place = arguments.index("-m")
+    before, module = arguments[:place], arguments[place + 1].partition(".")[0]
+    # Python takes several short options in one word, such as -IB; the word after -W or -X is a value.
+    letters = {letter for word in before if word[:1] == "-" and word[1:2] not in ("-", "W", "X") for letter in word[1:]}
+    return module == "agent_braid" and "I" not in letters and not {"E", "P"} <= letters
 
 
 def _pairs(pairs):
@@ -1221,10 +1226,12 @@ def doctor(selection: Selection, *, source_checkout: bool = False) -> dict:
                   and all(isinstance(value, str) for value in mapping[argument_key])):
                 arguments = mapping[argument_key]
                 if _loads_from_start_directory(arguments):
+                    step = (f"agent-braid tooling update --host {selection.host}, with the options of the installation"
+                            if checks["configuration"].get("receiptPresent") else
+                            "put -E -P before -m in the entry, which this tool did not write")
                     checks["configuration"].update(
                         status="outdated", code="loads_code_of_start_directory",
-                        nextStep=f"agent-braid tooling update --host {selection.host}, with the options of the installation: "
-                        "the entry of an earlier version can load code of the repository that you open")
+                        nextStep=f"{step}: the server can load code of the repository that you open")
                 modes = []
                 for index, value in enumerate(arguments):
                     if value == "--telemetry":

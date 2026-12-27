@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 from agent_braid import tooling_assets
 from agent_braid.cli import main
-from agent_braid.tooling_install import InstallationRefused, Selection, apply, doctor, plan
+from agent_braid.tooling_install import InstallationRefused, Selection, _loads_from_start_directory, apply, doctor, plan
 
 
 def _synthetic_older_bundle(current):
@@ -108,6 +108,25 @@ class LifecycleTests(unittest.TestCase):
                 after = doctor(selection)["checks"]["configuration"]
                 self.assertEqual(after["status"], "present")
                 self.assertNotIn("nextStep", after)
+
+    def test_only_a_server_of_ours_that_looks_in_its_start_directory_is_outdated(self):
+        serve = ["-m", "agent_braid", "tooling", "serve"]
+        for arguments, outdated in ((serve, True), (["-P", *serve], True), (["-E", *serve], True), (["-B", *serve], True),
+                                    (["-WIgnore", *serve], True), (["-m", "agent_braid.tooling_mcp"], True),
+                                    (["-E", "-P", *serve], False), (["-PE", *serve], False), (["-I", *serve], False), (["-IB", *serve], False),
+                                    (["tooling", "serve"], False), (["run", "-m", "512m", "image"], False), (["-m"], False), ([], False),
+                                    (["-m", "another_server"], False)):
+            with self.subTest(arguments):
+                self.assertEqual(_loads_from_start_directory(arguments), outdated)
+
+    def test_doctor_does_not_advise_an_update_for_an_entry_that_it_did_not_write(self):
+        config = self.selection.paths()[0]
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('[mcp_servers.agent-braid]\ncommand = "python3"\nargs = ["-m", "agent_braid", "tooling", "serve"]\n')
+        found = doctor(self.selection)["checks"]["configuration"]
+        self.assertEqual(found["status"], "outdated")
+        self.assertIn("put -E -P before -m", found["nextStep"])
+        self.assertNotIn("tooling update", found["nextStep"])
 
     def test_repeat_install_and_update_are_idempotent(self):
         self.transact()

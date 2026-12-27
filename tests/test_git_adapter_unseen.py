@@ -590,9 +590,11 @@ class AmbiguousNameTests(HiddenTestCase):
         self.assertEqual(answer(), INDEPENDENT)
         self.git("update-ref", f"refs/tags/{self.base}", right)
         self.assertEqual(answer(), INDEPENDENT)
-        for name in (self.base, right):
+        left = self.commit(self.base, "left", {"l": "l\n"})
+        for name in (self.base, left, right):
             (self.repo / name).write_text("a file\n")
         self.assertEqual(answer(), INDEPENDENT)
+        self.assertEqual(self.pair(left, right)[0]["classification"], INDEPENDENT)
 
     def test_a_short_id_with_a_tag_of_that_name_is_refused(self):
         """Git takes the tag for it: only the full id is the commit whatever refs there are."""
@@ -607,6 +609,10 @@ class AmbiguousNameTests(HiddenTestCase):
         below = self.repo / "below"
         below.mkdir()
         self.assertEqual(git_adapter._repo_root(below.resolve()), self.repo.resolve())
+        other = below.resolve().with_name("BELOW")
+        if other.exists():  # a file system that does not tell letter cases apart
+            self.assertEqual(git_adapter._repo_root(other), self.repo.resolve())
+            self.assertTrue(os.path.samefile(git_adapter._repo_root(Path(str(self.repo.resolve()).upper())), self.repo))
         self.git("config", "core.worktree", str(below))
         with self.assertRaisesRegex(InvalidGitAnalysis, "does not hold it"):
             self.pair(left, right)

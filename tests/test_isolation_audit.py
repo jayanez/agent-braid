@@ -68,6 +68,21 @@ class AuditCommandTests(unittest.TestCase):
         self.assertEqual((status, err), (0, ""), out)
         return json.loads(out), out
 
+    def test_the_repository_can_be_named_from_below_or_through_a_link(self):
+        """The commands of this family take ``--repository`` as it was typed, and ``.`` is a default."""
+        link = self.fx.dir / "link"
+        link.symlink_to(self.fx.repo / "src")
+        declaration = str(self.fx.declaration())
+        for number, (cwd, name) in enumerate(((self.fx.repo / "src", "."), (self.fx.repo / "src", ".."), (self.fx.repo, "src"),
+                                              (self.fx.dir, str(link)))):
+            with self.subTest(cwd=cwd.name, name=name), contextlib.chdir(cwd):
+                status, out, err = self.fx.run("audit-isolation", "--repository", name)
+                self.assertEqual((status, err), (0, ""), out)
+                self.assertEqual(observation(json.loads(out), "working-tree-layout")["outcome"], "observed")
+                status, out, err = self.fx.run("check-ownership", declaration, "--repository", name,
+                                               "--output", str(self.fx.out / f"{number}.json"))
+                self.assertNotIn("ERR-UNOBSERVABLE-SOURCE", out + err)
+
     def write(self, name, text):
         path = self.fx.dir / name
         path.write_text(text)

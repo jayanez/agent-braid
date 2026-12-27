@@ -176,10 +176,11 @@ class HostAdapterTests(unittest.TestCase):
 
     def test_a_server_that_could_load_code_of_the_workspace_is_refused(self):
         admission, config = _inputs(self.with_temp())
-        old = tuple(value.replace('"-P", ', "") for value in config.codex_config_overrides)
-        self.assertNotEqual(old, config.codex_config_overrides)
-        with self.assertRaisesRegex(HostPreparationError, "with -E -P before -m"):
-            prepare_host_launch(admission, config.__class__(**{**config.__dict__, "codex_config_overrides": old}))
+        for missing in ('"-E", ', '"-P", ', '"-E", "-P", '):
+            old = tuple(value.replace(missing, "") for value in config.codex_config_overrides)
+            self.assertNotEqual(old, config.codex_config_overrides)
+            with self.subTest(missing), self.assertRaisesRegex(HostPreparationError, "with -E -P before -m"):
+                prepare_host_launch(admission, config.__class__(**{**config.__dict__, "codex_config_overrides": old}))
 
     def test_accepts_only_registered_runtime_and_grant_store_arguments(self):
         tmp_path = self.with_temp()
