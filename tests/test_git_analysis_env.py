@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -9,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agent_braid import git_adapter, git_replay, system_one_verified_acquisition
+from agent_braid import cli, git_adapter, git_replay, system_one_verified_acquisition
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid import git_analysis_env
 from agent_braid.git_analysis_env import analysis_environment
@@ -53,6 +55,13 @@ class AnalysisEnvironmentTests(unittest.TestCase):
                 "PATH": ".:" + os.environ["PATH"], "HOME": str(root), "PYTHONPATH": str(Path(__file__).resolve().parents[1])})
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertFalse(marker.exists())
+
+    def test_the_command_line_cleans_the_search_path_for_what_it_starts(self):
+        """The analysis cleans its own, so the test above does not hold this line."""
+        with tempfile.TemporaryDirectory() as place, patch.dict(os.environ, {"PATH": ".:/usr/bin::/bin"}), \
+                contextlib.redirect_stderr(io.StringIO()):
+            cli.main(["analyze-git", f"{place}/missing.json", "--provenance-output", f"{place}/p.json"])
+            self.assertEqual(os.environ["PATH"], "/usr/bin:/bin")
 
     def test_no_private_environment_keeps_a_relative_entry_of_the_search_path(self):
         """The servers that do not start through ``cli.main`` use them for ``analyze`` and ``prepare``."""
