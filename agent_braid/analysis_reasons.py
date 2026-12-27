@@ -78,10 +78,12 @@ Sentences of the Git adapter (``kind`` ``git``)
 Constant                        Reason code                Class of the pair
 ==============================  =========================  =================
 ``BASE_DRIFT``                  ``base-drift``             never independent
+``DIRECTORY_REMOVED``           ``base-drift``             never independent
 ``BASE_TEXTUAL_CONFLICT``       ``base-textual-conflict``  never independent
 ``TEXTUAL_CONFLICT``            ``textual-conflict``       ``conflicting``
 ``TEXTUAL_CLEAN``               ``textual-clean``          unchanged
 ``TEXTUAL_UNAVAILABLE``         ``textual-unavailable``    unchanged
+``BASE_BETWEEN``                ``base-drift``             never independent
 ``SOURCE_MERGED``               ``source-merged``          ``unknown``
 ``MERGE_BASE_AMBIGUOUS``        ``merge-base-ambiguous``   ``unknown``
 ``HISTORY_INCOMPLETE``          ``history-incomplete``     ``unknown``
@@ -91,8 +93,13 @@ Constant                        Reason code                Class of the pair
 ``HIDDEN_STAGED``               ``external-effect``        never independent
 ``HIDDEN_UNTRACKED``            ``external-effect``        never independent
 ``HIDDEN_NESTED``               ``external-effect``        never independent
+``HIDDEN_COMMITTED``            ``external-effect``        never independent
+``HIDDEN_SUBMODULE``            ``external-effect``        never independent
+``HIDDEN_UNREADABLE``           ``external-effect``        never independent
+``HIDDEN_ON_DISK``              ``external-effect``        never independent
 ``WORKTREE_UNCHANGED``          ``no-effects``             never independent
 ``WORKTREE_MIDWAY``             ``history-incomplete``     never independent
+``WORKTREE_UNREAD``             ``external-effect``        never independent
 ==============================  =========================  =================
 
 The adapter also writes ``NO_EFFECTS`` for a source with no change of its own
@@ -111,27 +118,29 @@ source is the earlier one. The provenance gives the commit of each source
 (``resolvedSource``), and ``git merge-base --is-ancestor`` on the two tells
 it. An ``ordered`` pair of the adapter does not carry ``PATHS_DISJOINT``.
 
-The last six rows are about a working-tree source (``git_adapter``, "What
+The last eleven rows are about a working-tree source (``git_adapter``, "What
 Git does not compare in a working tree"). They have no code of their own: the
 set of codes is closed by the episode contract, and a new sentence takes an
 existing one. ``external-effect``, ``no-effects`` and ``source-ancestry`` are
 not among the codes for which the System One rule answers
 ``likely-independent`` (``system_one_dp1_rule.ALLOWED_REASON_CODES``);
-``partial-coverage`` is, so it was not used. The four ``HIDDEN`` sentences end
+``partial-coverage`` is, so it was not used. The eight ``HIDDEN`` sentences end
 with the remedy. They do not say which of the two sources hides the path: with
 one working tree in the pair it is that one, and with two the caller reads the
-path in ``sharedResources`` and looks in both.
+path in ``sharedResources`` and looks in both. That list has the changed paths
+only: it is empty when both sources hide the path and neither changes it.
 
 ``WORKTREE_MIDWAY`` is for a working tree that a merge, a rebase or another
 command of that kind left unfinished. It takes ``history-incomplete``: what
 is missing is the history its next commit will have. Every pair of that
-source gets it, whatever the other source changes.
+source gets it, whatever the other source changes. So does every pair of a
+source with ``WORKTREE_UNREAD``: Git wrote a message that names no directory
+the adapter can compare, and it is not dropped in silence.
 
 ``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
 was not available. For the merge of the pair's two sources (``textual_merge``)
-the class is unchanged, as the table says. For the merge of a source with the
-base tip (a moved base) no pair with that source is ``independent-candidate``:
-it becomes ``unknown``. The sentence does not say which one applied; the
+the class is unchanged, as the table says. For the merge of a source with the base tip (a moved base) no pair with that source is
+``independent-candidate``: it becomes ``unknown``. The sentence does not say which one applied; the
 provenance does: ``operations[].baseTextualMerge`` with status
 ``MERGE_UNAVAILABLE`` is the second effect, and ``textualMerge`` (of the pair)
 is the first.
@@ -205,22 +214,31 @@ AMBIGUOUS_PATH = {
 UNDECIDED_PATH = {"case-or-unicode": PATH_COLLISION, **AMBIGUOUS_PATH}
 
 BASE_DRIFT = "The base changed paths that a source changes; rebase first."
+DIRECTORY_REMOVED = (
+    "A source adds a file to a directory that the base has removed since that source started, so merging one source can "
+    "change how Git merges the other; bring that source up to date with the base, then ask again."
+)
 BASE_TEXTUAL_CONFLICT = "Git reports a textual merge conflict between a source and the base tip."
 TEXTUAL_CONFLICT = "Git reports a textual merge conflict between the two sources."
 TEXTUAL_CLEAN = "Git reports a clean textual merge; that does not show the operations are independent."
 TEXTUAL_UNAVAILABLE = "The textual merge check was not available."
+BASE_BETWEEN = (
+    "The two sources started at different commits of the base, and what the base did since the first of them can hide a "
+    "conflict, also one that the merge of the two does not show; bring both up to date with the base, then ask again."
+)
 SOURCE_MERGED = "A source is already merged into the base and shows no change of its own."
 MERGE_BASE_AMBIGUOUS = "A source has more than one merge base with the base revision."
 HISTORY_INCOMPLETE = "The Git history needed to compare a source with the base is incomplete."
 SOURCE_ANCESTRY = "One source commit is an ancestor of the other."
 HIDDEN_INDEX_MARK = (
     "One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file "
-    "there, and the other source changes that path or marks it too; clear the mark with git update-index "
+    "there, and the other source changes that path, marks it too or can meet it through a renamed directory; clear "
+    "the mark with git update-index "
     "--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again."
 )
 HIDDEN_STAGED = (
     "One working-tree source holds a change of a path in its index that its files do not show, and the other source "
-    "changes that path or hides it in its own index; make the files and the index agree on it (commit the "
+    "changes that path, hides it in its own index or can meet it through a renamed directory; make the files and the index agree on it (commit the "
     "files as they are, or take a staged change back with git restore --staged), then ask again."
 )
 HIDDEN_UNTRACKED = (
@@ -229,8 +247,30 @@ HIDDEN_UNTRACKED = (
 )
 HIDDEN_NESTED = (
     "One working-tree source holds another repository or working tree, which Git does not read, on a path that the "
-    "other source changes or holds in its index only; ask about that working tree as a source of its own, or move "
-    "it, then ask again."
+    "other source changes, holds in its index only or holds one on too; ask about that working tree as a source of its "
+    "own, or move it, then ask again."
+)
+HIDDEN_COMMITTED = (
+    "One working-tree source is on a commit that changes a path which its files and its index put back, and the other "
+    "source changes that path, hides it in its own index or can meet it through a renamed directory; commit the files "
+    "as they are, or ask about that commit as a source, then ask again."
+)
+HIDDEN_SUBMODULE = (
+    "One working-tree source holds files in the directory of a submodule, where Git is not asked for uncommitted work, "
+    "and the other source changes that submodule or holds files there too; commit the work of the submodule and of the "
+    "working tree, then ask with the commits as sources."
+)
+HIDDEN_UNREADABLE = (
+    "One working-tree source holds a directory that Git could not open, on a path that the other source changes, "
+    "holds in its index only or cannot show either; give your user access to it or move it, then ask again."
+)
+HIDDEN_ON_DISK = (
+    "One working-tree source holds something that no listing of Git names, such as an empty directory, a named pipe or "
+    "a name in another letter case, on a path that the other source changes; move it or remove it, then ask again."
+)
+WORKTREE_UNREAD = (
+    "Git reported a problem while it read a working-tree source, so its changes may not all show; run git status "
+    "there, correct what it names, then ask again."
 )
 SHARED_HISTORY = (
     "The two sources share commits that the base revision does not hold, so their changes from the base do not show "
@@ -260,10 +300,12 @@ REASON_CODES = {
     PATH_COLLISION: "path-collision",
     **{sentence: "ambiguous-path" for sentence in AMBIGUOUS_PATH.values()},
     BASE_DRIFT: "base-drift",
+    DIRECTORY_REMOVED: "base-drift",
     BASE_TEXTUAL_CONFLICT: "base-textual-conflict",
     TEXTUAL_CONFLICT: "textual-conflict",
     TEXTUAL_CLEAN: "textual-clean",
     TEXTUAL_UNAVAILABLE: "textual-unavailable",
+    BASE_BETWEEN: "base-drift",
     SOURCE_MERGED: "source-merged",
     MERGE_BASE_AMBIGUOUS: "merge-base-ambiguous",
     HISTORY_INCOMPLETE: "history-incomplete",
@@ -273,8 +315,13 @@ REASON_CODES = {
     HIDDEN_STAGED: "external-effect",
     HIDDEN_UNTRACKED: "external-effect",
     HIDDEN_NESTED: "external-effect",
+    HIDDEN_COMMITTED: "external-effect",
+    HIDDEN_SUBMODULE: "external-effect",
+    HIDDEN_UNREADABLE: "external-effect",
+    HIDDEN_ON_DISK: "external-effect",
     WORKTREE_UNCHANGED: "no-effects",
     WORKTREE_MIDWAY: "history-incomplete",
+    WORKTREE_UNREAD: "external-effect",
 }
 
 

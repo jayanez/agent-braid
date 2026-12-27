@@ -774,5 +774,7 @@ async def serve(home=None, plugin_root=None):
         print(f"plugin refused: {router.start_problem['reason']}; serving plugin-status only", file=sys.stderr)
     server = create_server(router)  # an SDK mismatch raises here: that start served nothing and is not counted
     router.record_start()
-    async with stdio_server(stdin=core._BoundedInput(getattr(sys.stdin, 'buffer', sys.stdin))) as (reader, writer):
+    bounded = core._BoundedInput(getattr(sys.stdin, 'buffer', sys.stdin))
+    async with stdio_server(stdin=bounded) as (reader, writer):
+        bounded.output = writer
         await server.run(reader, writer, server.create_initialization_options())

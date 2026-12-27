@@ -1308,6 +1308,7 @@ async def serve_stdio(config: ToolingConfig, stdin: Any = None, stdout: Any = No
     default_stdin = getattr(sys.stdin, "buffer", sys.stdin)
     bounded_stdin = _BoundedInput(stdin if stdin is not None else default_stdin)
     async with stdio_server(stdin=bounded_stdin, stdout=stdout) as (reader, writer):
+        bounded_stdin.output = writer
         await server.run(reader, writer, server.create_initialization_options())
 
 
@@ -1333,6 +1334,11 @@ _RESPONSE_HEAD = re.compile(rb'^\s*\{\s*(?:"(?:jsonrpc|id)"\s*:\s*(?:"[^"\\]*"|-
 _TAIL_BYTES = 512
 
 
+def _refusal(types: Any, cause: str) -> Any:
+    return types.ErrorData(code=INVALID_REQUEST, data=cause,
+                           message=f"Invalid Request: the frame was not served because {_FRAME_REFUSALS[cause]}")
+
+
 def answer_refused_frames(server: Any, types: Any) -> None:
     """Give `server` the handler that answers the requests `_refused_frame` writes.
 
@@ -1343,9 +1349,7 @@ def answer_refused_frames(server: Any, types: Any) -> None:
         cause: str = ""
 
     async def refused(_ctx: Any, params: Any) -> Any:
-        cause = params.cause if params.cause in _FRAME_REFUSALS else "frame-malformed"
-        return types.ErrorData(code=INVALID_REQUEST, data=cause,
-                               message=f"Invalid Request: the frame was not served because {_FRAME_REFUSALS[cause]}")
+        return _refusal(types, params.cause if params.cause in _FRAME_REFUSALS else "frame-malformed")
 
     server.add_request_handler(REFUSED_FRAME_METHOD, RefusedFrame, refused)
 
@@ -1360,11 +1364,32 @@ def _reply_id(value: Any) -> int | str | None:
 
 
 def _frame_id(raw: bytes) -> int | str | None:
-    """The id of a request frame that is JSON and has one `id` and one `method` at its top level."""
+    """The id of a request frame that this server can echo."""
+    return _reply_id(_request_id(raw))
+
+
+def _null_id_reply(raw: bytes) -> bool:
+    """Whether a refused frame is a request whose id is no Unicode text: half of a surrogate pair.
+
+    No JSON text in UTF-8 can carry that id back, so its reply has the id `null`, which JSON-RPC 2.0
+    keeps for a request whose id could not be read.
+    """
+    identifier = _request_id(raw)
+    if not isinstance(identifier, str):
+        return False
+    try:
+        identifier.encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
+def _request_id(raw: bytes) -> Any:
+    """The id, as it was written, of a frame that is JSON and has one `id` and one `method` at its top level."""
     class Members(list):
         pass
     try:
-        value = json.loads(raw, object_pairs_hook=Members)
+        value = json.loads(raw.decode("utf-8", "surrogatepass"), object_pairs_hook=Members)
     except (ValueError, UnicodeError, RecursionError):
         return None
     if not isinstance(value, Members):
@@ -1373,7 +1398,7 @@ def _frame_id(raw: bytes) -> int | str | None:
     methods = [item for key, item in value if key == "method"]
     if len(identifiers) != 1 or len(methods) != 1 or not isinstance(methods[0], str):
         return None  # a response or a notification gets no reply
-    return _reply_id(identifiers[0])
+    return identifiers[0]
 
 
 def _oversize_id(head: bytes, tail: bytes) -> int | str | None:
@@ -1406,13 +1431,16 @@ class _BoundedInput:
     A line this iterator refuses never reaches a handler. When the id of the request can be read,
     the client gets an error reply for it (`_refused_frame`); otherwise the SDK gets one malformed
     frame, which it drops. A line that is not UTF-8, or that writes a lone surrogate as an escape,
-    is refused that way too: the SDK would drop it without a reply. A line over `MAX_FRAME_BYTES` is read up to its newline and dropped, so
+    is refused that way too: the SDK would drop it without a reply. When the id itself is such text, the
+    reply has the id `null`. A line over `MAX_FRAME_BYTES` is read up to its newline and dropped, so
     the next line is served; past `MAX_DRAIN_BYTES` the input is closed.
     """
 
     def __init__(self, stream: Any):
         self.stream = stream
         self.closed = False
+        self.output: Any = None  # the writer of the SDK, for a reply with no id (`_null_id_reply`)
+        self._undecoded = b""
 
     def __aiter__(self) -> "_BoundedInput":
         return self
@@ -1429,9 +1457,16 @@ class _BoundedInput:
             _scan_depth(raw)
             _validate_wire_json(raw)
         except ToolingError as exc:
+            if self.output is not None and _null_id_reply(self._undecoded or raw):
+                await self._refuse_with_no_id()
             # No tool handler sees this line. The SDK owns the JSON-RPC response.
             return _refused_frame(_frame_id(raw), exc.code)
         return line
+
+    async def _refuse_with_no_id(self) -> None:
+        import mcp_types as types
+        from mcp.shared.message import SessionMessage
+        await self.output.send(SessionMessage(types.JSONRPCError(jsonrpc="2.0", id=None, error=_refusal(types, "frame-malformed"))))
 
     def _read(self, size: int) -> bytes:
         """The next part of the current line. Text that is not UTF-8 gives bytes that do not decode."""
@@ -1441,6 +1476,7 @@ class _BoundedInput:
     def _read_line(self) -> str | None:
         if self.closed:
             return None
+        self._undecoded = b""
         pieces: list[bytes] = []
         total = 0
         while True:
@@ -1459,6 +1495,7 @@ class _BoundedInput:
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError:
+            self._undecoded = raw
             # Not UTF-8, a lone surrogate among it: the id is read from the bytes, as for an oversize frame.
             return _refused_frame(_oversize_id(raw[:_TAIL_BYTES], raw[-_TAIL_BYTES:]), "frame-malformed")
 

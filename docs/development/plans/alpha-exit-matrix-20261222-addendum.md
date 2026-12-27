@@ -116,3 +116,13 @@ Two obligations of the matrix changed state. O1 and O2: the owner reviewed SPEC-
 `advise` go, so DP-1 is in `shadow` (same record). That record also says that a go of 2026-12-16 existed when O2 said that none
 was recorded. O3 and O4: decision 2 can end the SPEC-065 qualification, and with it SPEC-048 T008-15, before
 2027-01-14T14:51:03Z. If its record is never written, both lapse on that date as before.
+
+## 2026-12-27
+
+### Corpus of false independent answers, added to AXM-05
+
+The corpus is `examples/analysis/false-safe-corpus.json`: 157 cases, SHA-256
+`b73f85ca9ae0ca671716bed59b7768796946c1b16ab05c21091dd65e9a250db4`. The command is
+`python3.13 scripts/run_false_safe_corpus.py`, and the same with `--service` for the MCP service. The threshold does not change.
+The count on a candidate belongs to the record of that candidate and is not written here. A later version of the corpus only adds
+cases, and gets a line of its own with its hash.

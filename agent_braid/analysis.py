@@ -214,6 +214,7 @@ def _bases(value: object, count: int) -> list[str]:
 
 
 EFFECT_FORM = "an object with exactly the properties kind, resource"
+EFFECTS_FORM = "an array of objects {kind, resource}"
 RECORD_FIELDS = {
     "aimVersion", "instanceId", "attemptId", "definition", "inputDigest",
     "dependencies", "readVersions", "effects", "evidence",
@@ -239,6 +240,10 @@ def _validate_record(record: dict, base: str = "", errors: _Structural | None = 
                       _check_effects, _check_evidence):
             with own:
                 check(record, base)
+    elif "effects" not in record:  # the list of the fields does not say what an effect looks like
+        with own:
+            _require(False, "missing effects", pointer=f"{base}/effects",
+                     expected="an object with coverage, and declared, inferred and observed, each " + EFFECTS_FORM)
     if errors is None:
         own.finish()
 
@@ -282,12 +287,13 @@ def _check_read_versions(record: dict, base: str) -> None:
 
 def _check_effects(record: dict, base: str) -> None:
     effects = record["effects"]
-    _require(isinstance(effects, dict), "invalid effects", pointer=f"{base}/effects",
-             expected="an object with exactly the properties coverage, declared, inferred, observed")
+    _require(isinstance(effects, dict) and bool(effects), "invalid effects", pointer=f"{base}/effects",
+             expected="an object with exactly the properties coverage, declared, inferred, observed; each of the "
+                      "last three is " + EFFECTS_FORM)
     exact_keys(effects, {"declared", "inferred", "observed", "coverage"}, "invalid effects", f"{base}/effects")
     for channel in ("declared", "inferred", "observed"):
         _require(isinstance(effects[channel], list), f"{channel} effects must be an array",
-                 pointer=f"{base}/effects/{channel}", expected="an array of effects")
+                 pointer=f"{base}/effects/{channel}", expected=EFFECTS_FORM)
         for index, effect in enumerate(effects[channel]):
             where = f"{base}/effects/{channel}/{index}"
             _require(isinstance(effect, dict), "invalid effect", pointer=where, expected=EFFECT_FORM)

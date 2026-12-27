@@ -136,33 +136,42 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 | `ambiguous-path` | At least one resource path has a backslash. |
 | `ambiguous-path` | At least one resource path has a number sign that may start a fragment. |
 | `base-drift` | The base changed paths that a source changes; rebase first. |
+| `base-drift` | A source adds a file to a directory that the base has removed since that source started, so merging one source can change how Git merges the other; bring that source up to date with the base, then ask again. |
 | `base-textual-conflict` | Git reports a textual merge conflict between a source and the base tip. |
 | `textual-conflict` | Git reports a textual merge conflict between the two sources. |
 | `textual-clean` | Git reports a clean textual merge; that does not show the operations are independent. |
 | `textual-unavailable` | The textual merge check was not available. |
+| `base-drift` | The two sources started at different commits of the base, and what the base did since the first of them can hide a conflict, also one that the merge of the two does not show; bring both up to date with the base, then ask again. |
 | `source-merged` | A source is already merged into the base and shows no change of its own. |
 | `merge-base-ambiguous` | A source has more than one merge base with the base revision. |
 | `history-incomplete` | The Git history needed to compare a source with the base is incomplete. |
 | `source-ancestry` | One source commit is an ancestor of the other. |
 | `source-ancestry` | The two sources share commits that the base revision does not hold, so their changes from the base do not show what each did after those commits; order them, or ask with a base revision that holds those commits. |
-| `external-effect` | One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file there, and the other source changes that path or marks it too; clear the mark with git update-index --no-assume-unchanged or with git update-index --no-skip-worktree, then ask again. |
-| `external-effect` | One working-tree source holds a change of a path in its index that its files do not show, and the other source changes that path or hides it in its own index; make the files and the index agree on it (commit the files as they are, or take a staged change back with git restore --staged), then ask again. |
+| `external-effect` | One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file there, and the other source changes that path, marks it too or can meet it through a renamed directory; clear the mark with git update-index --no-assume-unchanged or with git update-index --no-skip-worktree, then ask again. |
+| `external-effect` | One working-tree source holds a change of a path in its index that its files do not show, and the other source changes that path, hides it in its own index or can meet it through a renamed directory; make the files and the index agree on it (commit the files as they are, or take a staged change back with git restore --staged), then ask again. |
 | `external-effect` | One working-tree source holds an ignored file, which Git does not read, on a path that the other source changes or holds in its index only; remove it, move it or stop ignoring it, then ask again. |
-| `external-effect` | One working-tree source holds another repository or working tree, which Git does not read, on a path that the other source changes or holds in its index only; ask about that working tree as a source of its own, or move it, then ask again. |
+| `external-effect` | One working-tree source holds another repository or working tree, which Git does not read, on a path that the other source changes, holds in its index only or holds one on too; ask about that working tree as a source of its own, or move it, then ask again. |
 | `no-effects` | A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the work. |
 | `history-incomplete` | A working-tree source is in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a bisect, so its HEAD and its files do not show the whole of its work; finish that command or abort it, then ask again. |
+| `external-effect` | One working-tree source is on a commit that changes a path which its files and its index put back, and the other source changes that path, hides it in its own index or can meet it through a renamed directory; commit the files as they are, or ask about that commit as a source, then ask again. |
+| `external-effect` | One working-tree source holds files in the directory of a submodule, where Git is not asked for uncommitted work, and the other source changes that submodule or holds files there too; commit the work of the submodule and of the working tree, then ask with the commits as sources. |
+| `external-effect` | One working-tree source holds a directory that Git could not open, on a path that the other source changes, holds in its index only or cannot show either; give your user access to it or move it, then ask again. |
+| `external-effect` | One working-tree source holds something that no listing of Git names, such as an empty directory, a named pipe or a name in another letter case, on a path that the other source changes; move it or remove it, then ask again. |
+| `external-effect` | Git reported a problem while it read a working-tree source, so its changes may not all show; run git status there, correct what it names, then ask again. |
 
 `dependency` is true only for `dependency-order`. A pair ordered by
 `source-ancestry` has `system2` `ordered` and `dependency` false. The DP-1 rule
 still answers `likely-independent` only when every code of the pair is
 `partial-coverage` or `read-version`, so no added code makes a pair eligible.
 
-The last seven sentences were added on 2026-12-26 for what a working-tree
-source hides or does not hold yet, for one that a merge or a rebase left
-unfinished, and for two sources that share commits which the base revision
-does not hold. They add no code: a line that holds them is one that every
+The sentences about what a working-tree source hides or does not hold yet, about
+one that a command left unfinished, and about two sources that share commits which
+the base revision does not hold were added on 2026-12-26 and 2026-12-27; the
+two `base-drift` sentences about a removed directory and about two sources that started
+at different commits of the base, on 2026-12-27. They add no
+code: a line that holds them is one that every
 build of this contract reads. Their codes, `external-effect`, `no-effects`,
-`history-incomplete` and `source-ancestry`, are outside the two that the DP-1
+`history-incomplete`, `source-ancestry` and `base-drift`, are outside the two that the DP-1
 rule accepts, so a pair with such a sentence is never advised
 `likely-independent`. A pair with the second `source-ancestry` sentence has
 `system2` `unknown`.

@@ -468,7 +468,7 @@ not run with this change.
   reserve the whole inventory. Before section 10 it was refused with `inventory-full`; now the code is `admission-busy`.
 - A result delivered as a reference is safe until the next result of its workspace exists; after that it goes when
   the inventory fills, oldest first.
-- A request frame whose id is a lone surrogate still gets no reply.
+- A request frame whose id is a lone surrogate still gets no reply (closed in section 18).
 - None of this was observed in a host session.
 
 ## 12. Slots of a full inventory, and the number of Git commands (2026-12-25)
@@ -975,6 +975,49 @@ listed in `PROGRAM_SETTINGS` at once.
 
 Not corrected: the laboratory command for parallel integration, which the MCP server does not use, keeps its own
 environment; with a Git older than 2.45, `analyze` and `prepare` can still start that program, because a replay needs
-the `file` protocol; `git diff` can write the index of the analysed working tree again with new dates. The
-administrator guide says both. A Git older than 2.31 does not know the variables that turn off the monitor and the hooks
+the `file` protocol; `git diff` can write the index of the analysed working tree again with new dates (corrected in
+section 18). The administrator guide says both. A Git older than 2.31 does not know the variables that turn off the monitor and the hooks
 (run as a simulation): the pilot guides ask for 2.31 or later, and nothing refuses an older one. One more Git command for each observation of a working tree.
+
+## 18. Corrections after the pilot gate refused `2c6bdc8d` (2026-12-27)
+
+The independent review of the pilot build found a false `independent-candidate` and a written step of the task that was
+not done; a line-by-line audit of the written acceptance and a new search found more. All of them are closed here, by a
+model agent of the track. The review of this change belongs to its pull request and is not claimed here. Where this section says
+otherwise than an earlier one, this section holds.
+
+| | On `2c6bdc8d` | Now | Undo |
+|---|---|---|---|
+| A submodule that `ignore = all` hides, in a committed `.gitmodules`, in `submodule.<name>.ignore` or in `diff.ignoreSubmodules`; the two sources are commits, or the base moved | the change of the submodule was not seen: `independent-candidate` | every diff of an analysis has `--ignore-submodules=dirty` | `DIFF_OPTIONS` of `git_analysis_env.py` |
+| A working tree in which only the date of a file changed | `git diff` wrote the index again, and held its lock meanwhile: a `git add` of the user could fail | every command reads a private copy of the index that keeps its date. New objects go beside the copy: Git writes some when it expands a sparse index. An index above 512 MB is refused, and the copy ends when the call is cancelled or late | `_private_index` |
+| Two sources start at different commits of the base. The later one carries what the base changed between the two, and the base puts it back or goes on from it | `independent-candidate`: a conflict that only their own merge shows, when that merge is not available (more than 64 in one request, or a timeout); one that only the third merge shows, when the two are merged first and then the base; or a file of the earlier source that is lost there with every merge clean | `unknown` (`BASE_BETWEEN`), with the merge of the pair, without it and when nobody asked for it: the base changed and put back a path that the earlier source changes too; it removed, after the later start, a directory that the earlier source adds to; or the two starts are not in line. Without the merge also: between the two the base deleted a path, and the earlier source adds a file. When one source starts at the tip of the base, or both at one commit, the paths are enough and the answer is as before | `_base_in_doubt` |
+| The base removed a directory since one source started, that source adds a file to it, and the other source adds a file like one that was there | `independent-candidate`: each merge of two is clean, and only the third stops | `unknown` (`DIRECTORY_REMOVED`) for every pair of a source that adds to a removed directory | the end of the drift check in `_record` |
+| A file marked `assume-unchanged` or `skip-worktree` that was deleted or moved on disk | only its own path was hidden | every pair of the source is `unknown` (`HIDDEN_INDEX_MARK`), because a move can rename a directory; what a sparse checkout left out does not count | `gone` in `_hidden` |
+| A tag, or another ref, with the name of a branch | Git takes the tag and its warning was dropped | refused; the answer asks for a full name such as `refs/heads/<name>` | `_resolve` |
+| A directory that Git cannot open | listed as empty, and the warning was dropped | hidden paths (`HIDDEN_UNREADABLE`). Any other message makes the pairs of the source `unknown` (`WORKTREE_UNREAD`), except those that hide nothing: advice, line endings, a bad line in an attributes file, and an ignore or attributes file that Git does not read | `_unread` |
+| A commit of the working tree that its index and its files put back | not seen | hidden paths (`HIDDEN_COMMITTED`). When the commits delete a path that the files hold, as it was or edited, every pair of the source is `unknown`: the commits can have renamed a directory that the other source adds to. The same for a path that only the index deletes (`HIDDEN_STAGED`) | `committed`, `undone` and `displaced` in `_hidden` |
+| Work in the directory of one submodule, in a nested repository or in a directory that Git cannot open, on one path in two working trees | not compared | `unknown` (`HIDDEN_SUBMODULE`, `HIDDEN_NESTED`, `HIDDEN_UNREADABLE`). Two working trees that both have a submodule checked out are never `independent-candidate`, also when both are clean | `_BELOW` |
+| An empty directory, a named pipe or a name in another letter case where the other source adds a file | not seen | looked for on the disk (`HIDDEN_ON_DISK`); `core.ignoreCase` does not count where the file system tells letter cases apart | the end of `_hidden_pairs` |
+| A cherry-pick or a revert that stopped, in a repository with the `reftable` format | not recognised | recognised | `midway` in `_hidden` |
+| A listing that is read once, when the thread that reads it is more than a second late | could be cut without a failure (seen only with an artificial delay) | read to its end | `_listing` |
+| The command that finds the user's ignore file | did not stop when the call was cancelled | under the budget of the call | `user_excludes_file` |
+| A refusal for missing effects | named the field | also names the form `{kind, resource}` | `EFFECTS_FORM` |
+| A request whose own id is a lone surrogate | no reply | the error `Invalid Request` with the id `null`: no UTF-8 text can carry that id back | `_null_id_reply` |
+| `run_software_benchmark.py` | stopped at the first mismatch | counts them all, and fails at the end | the script |
+
+The corpus gains fourteen cases and loses none: 157 (78 `aim`, 32 `git`, 34 `git-worktree`, 4 `units`, 9 `units-tool`), 100 expect
+`unknown`, 28 `conflicting`, 23 `independent-candidate` and 6 `ordered`. Count here: 0 false `independent-candidate`. On `2c6bdc8d` eleven of the
+new cases are false. With `--service` the script sends every case through `analyze-work` of the MCP service: 0 false too,
+and four pairs that the merge as text decides are `conflicting` there (`expectedByService`). SHA-256 of the file:
+`b73f85ca9ae0ca671716bed59b7768796946c1b16ab05c21091dd65e9a250db4`.
+
+Decided on this date, by the tech lead agent under the owner's delegation of 2026-12-24:
+
+- the paths of a resource with another scheme, such as `tool://`, are compared by containment and by folding too, and not
+  only as equal strings: it is stricter, and an operation on a part of a tool resource touches the whole;
+- no common ancestor is refused at the source, `/operations/<n>/source/...`, and not at `/baseRevision`: the source is what
+  the caller has to change.
+
+Still not observed: uncommitted work inside a submodule when the other source neither changes it nor holds files in it; a
+change that Git takes away on commit (line endings, the text inside `$Id$`); a revision that is no ref but that Git still
+resolves (`no-such-branch-1-g<id>`, a remote name alone): compare the commit in the provenance with the one you meant.

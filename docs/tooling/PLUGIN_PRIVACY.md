@@ -46,8 +46,12 @@ Git analysis (`analyze-work` with kind `git`, and `agent-braid analyze-git`) run
 local Git commands in the selected repository. They get an environment built from
 an allowlist: inherited `GIT_*` variables are dropped, system and user Git
 configuration and the user attributes file are not read, pathspecs are literal,
-replace refs are ignored and no missing object is fetched. When a working tree is
-analysed, Git can write its index again with new dates. With Git 2.31 or later
+replace refs are ignored and no missing object is fetched. `analyze-work` and
+`analyze-git` write nothing in the repository: `git diff` would write the index of a
+working tree again when only the dates of a file changed, so every command of an
+analysis reads a private copy of that index, and writes any object that Git makes
+meanwhile beside it, in a temporary directory, which is deleted afterwards.
+The date of a shared index or of an object file can change. With Git 2.31 or later
 ([why](../pilot/ADMIN_GUIDE.md#git-versions)), no hook, file-system monitor, external diff, text conversion program
 or signature checker runs. The repository's own configuration is still read, so
 this does not rest on the environment alone: the analysis, the merge as text and
@@ -69,7 +73,10 @@ tree whose repository configuration defines a clean or process filter is refused
 with that reason; commits of the same repository can still be analyzed. A working
 tree is read without entering its submodules, so nothing a submodule configures
 runs: a submodule checked out at another commit counts as a change of its path,
-and uncommitted changes inside a submodule are not observed. To compare that
+and uncommitted changes inside a submodule are not observed; a pair is `unknown`
+when the other source changes that submodule or holds files in it too. No setting
+that hides a submodule (`ignore` in `.gitmodules` or in the configuration) hides a
+change of it, in a branch, a working tree or the base. To compare that
 commit Git reads the `HEAD` of the Git directory that the `.git` of the submodule
 names, wherever it is; the answer says only that the path changed. A repository that
 Git accepts only through a user-level `safe.directory` entry is refused.
@@ -113,8 +120,8 @@ filter or line-ending setting defined only there, such as a standard Git LFS
 installation or a user-level `core.autocrlf`, is therefore not applied, and a
 working-tree file it would normalize can count as changed.
 
-A report with a working-tree source carries two limit sentences. The submodule
-sentence is in every such report. The user-configuration sentence is added
+A report with a working-tree source carries three limit sentences. The one about
+submodules and the one about what Git does not compare are in every such report. The user-configuration sentence is added
 only for the default environment: a caller that passes its own environment
 (replay and the runtime) gets no user ignore file, and its report does not
 carry that sentence, which says nothing of an environment the caller built.
@@ -126,7 +133,8 @@ repository that only reads the selected repository's objects. It writes no
 object, ref or file to the selected repository and deletes the temporary
 repository, with the merged file content in it, afterwards. An analysis that is killed
 leaves its directories in the system temporary directory, maybe with repository content:
-`agent-braid-merge-*` and `agent-braid-analysis-*`. `plugin delete-data` does not list
+`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` (a copy of the
+index, with the names of all files) and the empty `agent-braid-config-*`. `plugin delete-data` does not list
 them; delete them by hand. The check applies no `.gitattributes`, merge driver or
 repository merge setting, so its result can differ from a merge in the
 repository; a clean result is not evidence that two changes are independent,

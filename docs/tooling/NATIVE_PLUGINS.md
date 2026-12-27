@@ -909,7 +909,9 @@ session.
   `baseRevision`. Every pair carries `textualMerge` (`clean`, `conflict` or `unavailable` with a reason), and the
   provenance carries `textualMerge`, and per operation `mergeBase` and `baseTextualMerge` when they apply. A
   textual conflict makes a pair `conflicting`; a clean merge never makes a pair independent. A source whose files
-  the base changed is never `independent-candidate`. A commit source that is `baseRevision` itself is now
+  the base changed is never `independent-candidate`, and neither is one that adds a file to a directory that the base
+  has removed. Two sources that start at different commits of the base are `unknown` when what the base did since
+  the first of them can hide a conflict: for example, it changed a file that the earlier one changes, and put it back. A commit source that is `baseRevision` itself is now
   `unknown`. The textual merge applies no `.gitattributes` and no merge driver.
 - **A cancelled or timed-out Git analysis** returns `status: unknown` with
   `Git observation failed (<cause>); no relationship was determined`.
@@ -931,7 +933,9 @@ session.
   changes: two worktrees that hide one path in their indexes are answered the same way, and so is an ignored file
   or a nested repository of one worktree on such a path of the other. Ignored files of two worktrees are not
   compared with each other. A hidden file on a path that no other source changes is not looked at, so a build
-  directory in every worktree changes no answer. Inside a directory that is ignored as a whole (`node_modules/`,
+  directory in every worktree changes no answer. A marked file that is not on disk, and a path that the commits or
+  the index delete while the files hold it, make every pair of that worktree `unknown`, because a directory may have
+  been renamed. Inside a directory that is ignored as a whole (`node_modules/`,
   `.claude/`), a path is hidden only when something is there on disk; no link is followed for that look, and a name
   in another letter case or normalization form where the path stops counts as there, on every file system (a
   directory with more than 100,000 entries is not compared name by name and counts as holding it). In a sparse
@@ -943,8 +947,10 @@ session.
   file where nothing else writes. The hidden paths are listed once for each worktree, between its two observations,
   so ignored files that appear or go while agents work do not fail a call, and a mark or an ignore rule that is
   taken away in that moment shows as a change of the source (`Git source changed during observation; ask again when
-  nothing writes to it`). One that is not there at that moment is not observed. Cost: five
-  more Git commands for each worktree source, and time in Python that grows with the ignored names outside any
+  nothing writes to it`). One that is not there at that moment is not observed. Two
+  worktrees that both have one submodule checked out, or one nested repository or unreadable directory on the same
+  path, are `unknown`: commit the work and ask about the commits. Cost: up to seven
+  more Git commands for each worktree source, two more when a pair of it is independent until then, and time in Python that grows with the ignored names outside any
   ignored directory (about 0.3 s for 20,000 of them) and with nothing else: the names are indexed once, whatever the
   other sources change below an ignored directory. The index listing is read as a stream and only marked entries
   are kept, so the size of the index is no limit; a list of ignored names past 8 MB (about 200,000 ignored files
@@ -972,10 +978,8 @@ session.
   parents are missing.
 - **A Git analysis writes no index, and hides less.** No analysis writes the index of a working tree: each command reads
   a private copy. A setting that hides a submodule does not hide a change of it, in a branch, a working tree or the base.
-  A name that is both a tag and a branch is refused: give `refs/heads/<name>`. Without a merge of the pair itself, as with
-  uncommitted work, the pair is `unknown` when the base deleted or renamed a path after one of the two started, because a
-  renamed directory can hide a conflict. A directory of a working tree that Git cannot open counts as hidden: the answer
-  says so, with the path of the other source.
+  A name that is both a tag and a branch is refused: give `refs/heads/<name>`. A directory of a working tree that Git
+  cannot open counts as hidden: the answer says so, with the path of the other source.
 - **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
   repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
   one of those that Git does not read.
@@ -1174,7 +1178,7 @@ and what blocks the deletion.
 | Local telemetry and the tokens of the activity viewer | yes |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
 | Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
-| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*` and `agent-braid-analysis-*` in the system temporary directory) | no, and not listed: delete them by hand |
+| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` with a copy of the index, and `agent-braid-config-*` in the system temporary directory) | no, and not listed: delete them by hand |
 | The settings of the companion, in the directory of its record | no: without them, a companion that you turned off would be on again |
 | Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
 | Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |

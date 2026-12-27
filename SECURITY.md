@@ -21,6 +21,16 @@ Do not include credentials, private repositories, proprietary code, personal dat
 - Certificates must bind to versions and hashes to prevent evidence substitution.
 - Adapters follow least privilege and restrict effect domains where possible.
 
+## What the Git analysis still trusts
+
+A Git analysis starts the user's own Git in a repository that the user registered. It reads no user or system configuration except the place of the user's ignore file, and it starts no program that the repository names (Git 2.31 or later). It still trusts these. A report with a working-tree source names the first two in its `limits`:
+
+- the repository's own configuration, for what neither starts a program nor hides a submodule, such as line endings and `core.fileMode`: with `core.fileMode` false, a change of the executable bit alone is not seen;
+- ignored files: they are looked at only on the paths that the other source changes;
+- the Git program that the `PATH` of the session names.
+
+The details, and what leaves the machine, are in [the privacy document of the plugin](docs/tooling/PLUGIN_PRIVACY.md).
+
 ## Anticipated threat model
 
 The project expects to address:

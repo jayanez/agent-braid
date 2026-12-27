@@ -368,19 +368,21 @@ class OnePlaceTests(Fixture):
     def test_commands_that_can_start_a_program_are_refused(self):
         for args in (("show", "HEAD"), ("log", "-1"), ("status",), ("submodule", "status"), ("fetch",), ("checkout", "x"),
                      ("gc",), ("-c", "a=b", "show"), (), ("-c",), ("diff", "--ext-diff"), ("diff", "--textconv"),
-                     ("diff", "--submodule=diff"), ("diff-tree", "--submodule"), ("cat-file", "--textconv", "x"),
+                     ("diff", "--submodule=diff"), ("diff-tree", "--submodule"), ("diff", "--ignore-submodules=none"),
+                     ("diff", "--ignore-submodules=all"), ("diff-tree", "--ignore-submodules"), ("cat-file", "--textconv", "x"),
                      ("cat-file", "--textcon", "x"), ("cat-file", "--filter", "x"), ("cat-file", "--t", "x"),
                      ("cat-file", "--f", "x"),
                      ("cat-file", "--filters", "x"), ("--exec-path=/tmp", "diff")):
             with self.subTest(args), self.assertRaises(UnsafeGitCommand):
                 analysis_command(args)
 
-    def test_every_diff_gets_the_three_options(self):
+    def test_every_diff_gets_the_four_options(self):
         self.assertEqual(analysis_command(("diff", "--raw", "a", "b", "--")),
-                         ("diff", "--no-ext-diff", "--no-textconv", "--submodule=short", "--raw", "a", "b", "--"))
+                         ("diff", "--no-ext-diff", "--no-textconv", "--submodule=short", "--ignore-submodules=dirty",
+                          "--raw", "a", "b", "--"))
         self.assertEqual(analysis_command(("-c", "core.excludesFile=x", "diff-tree", "--no-textconv", "-r", "a")),
                          ("-c", "core.excludesFile=x", "diff-tree", "--no-ext-diff", "--submodule=short",
-                          "--no-textconv", "-r", "a"))
+                          "--ignore-submodules=dirty", "--no-textconv", "-r", "a"))
         built = analysis_command(("diff", "--raw", "a", "b", "--"))
         self.assertEqual(analysis_command(built), built)
         # After `--` an argument is a path, whatever it looks like.

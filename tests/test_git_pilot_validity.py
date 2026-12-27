@@ -574,17 +574,20 @@ class WorkingTreeInUseTests(ValidityTestCase):
         self.assertEqual(report["interactions"][0]["reasons"][0], reasons.HIDDEN_INDEX_MARK)
 
     def test_the_marks_are_read_from_pieces_and_are_bounded(self):
-        marks = git_adapter._Marks(None)
-        for piece in (b"H a.txt\0h mar", b"ked.txt\0S skip", b"ped.txt\0s both.txt\0H tail", b".txt\0"):
-            marks(piece)
+        def listed(names: bytes) -> bytes:  # as ``git ls-files -v --stage -z`` writes them
+            return b"".join(b"%s 100644 %s 0\t%s\0" % (name[:1], b"0" * 40, name[2:]) for name in names.split(b"\0") if name)
+        marks = git_adapter._Marks(self.repo, None)
+        whole = listed(b"H a.txt\0h marked.txt\0S skipped.txt\0s both.txt\0H tail.txt")
+        for start in range(0, len(whole), 37):
+            marks(whole[start:start + 37])
         self.assertEqual(marks.names, ["marked.txt", "skipped.txt", "both.txt"])
         self.assertEqual(marks.rest, b"")
-        sparse = git_adapter._Marks(git_adapter._Disk(self.repo))  # as in a sparse checkout: a.txt is there
-        sparse(b"S a.txt\0S gone/away.txt\0h gone/marked.txt\0S caf\xe9.txt\0")
+        sparse = git_adapter._Marks(self.repo, git_adapter._Disk(self.repo))  # as in a sparse checkout: a.txt is there
+        sparse(listed(b"S a.txt\0S gone/away.txt\0h gone/marked.txt\0S caf\xe9.txt"))
         self.assertEqual(sparse.names, ["a.txt", "gone/marked.txt"])
         with patch.object(git_adapter, "MAX_GIT_OUTPUT", 12):
             with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "marked index entries exceed") as caught:
-                git_adapter._Marks(None)(b"h 123456.txt\0h 7.txt\0")
+                git_adapter._Marks(self.repo, None)(listed(b"h 123456.txt\0h 7.txt"))
         self.assertTrue(caught.exception.fixed)
 
     def test_the_stream_stops_on_cancellation_on_a_refusal_of_its_sink_and_on_a_failure_of_git(self):
@@ -635,30 +638,33 @@ class WorkingTreeInUseTests(ValidityTestCase):
     def test_the_hidden_paths_of_a_source_are_listed_once(self):
         tree = self.tree()
         (tree / "c.txt").write_text("visible\n")
-        seen = []
-        original = git_adapter._git
+        seen, streamed = [], []
 
-        def recording(cwd, *args, **options):
-            seen.append(args)
-            return original(cwd, *args, **options)
-        with patch.object(git_adapter, "_git", recording):
+        def recording(original, found):
+            def run(cwd, *args, **options):
+                found.append(args)
+                return original(cwd, *args, **options)
+            return run
+        with patch.object(git_adapter, "_git", recording(git_adapter._git, seen)), \
+                patch.object(git_adapter, "_git_stream", recording(git_adapter._git_stream, streamed)):
             self.pair(tree, self.commit(self.base, "branch", {"src/app.py": "app edited\n"}))
-        self.assertEqual(sum("--ignored" in args for args in seen), 1)
-        self.assertEqual(sum("--cached" in args for args in seen), 1)
-        self.assertFalse(any("core.untrackedCache=false" in args for args in seen))
+        # What is read once is read to its end, so not through `_git`: see `_listing`.
+        for option in ("--ignored", "--cached"):
+            self.assertEqual([sum(option in args for args in found) for found in (seen, streamed)], [0, 1], option)
+        self.assertFalse(any("core.untrackedCache=false" in args for args in (*seen, *streamed)))
 
     def test_a_name_that_is_not_utf8_among_the_hidden_ones_does_not_fail_the_call(self):
         tree = self.tree()
         (tree / "c.txt").write_text("visible\n")
         (tree / "ignored.txt").write_text("local\n")
-        original = git_adapter._git
+        original = git_adapter._listing
 
         def with_bytes(cwd, *args, **options):
-            output = original(cwd, *args, **options)
-            return output + b"caf\xe9.log\0build\xff/\0" if "--ignored" in args else output
+            names = original(cwd, *args, **options)
+            return [*names, b"caf\xe9.log", b"build\xff/"] if "--ignored" in args else names
         branch = self.commit(self.base, "branch", {"src/app.py": "app edited\n"})
         tracks = self.commit(self.base, "tracks", {"ignored.txt": "tracked\n"})
-        with patch.object(git_adapter, "_git", with_bytes):
+        with patch.object(git_adapter, "_listing", with_bytes):
             self.assertEqual(self.pair(tree, branch)[0]["classification"], INDEPENDENT)
             self.assert_hidden(self.pair(tree, tracks)[0], reasons.HIDDEN_UNTRACKED, "ignored.txt")
 
@@ -729,12 +735,12 @@ class IgnoredDirectoryTests(ValidityTestCase):
         (tree / "c.txt").write_text("visible\n")
         branch = self.commit(self.base, "branch", {"build/new.txt": "tracked in the branch\n"})
         self.assertEqual(self.pair(tree, branch)[0]["classification"], INDEPENDENT)
-        original = git_adapter._git
+        original = git_adapter._listing
 
         def with_another(cwd, *args, **options):
-            output = original(cwd, *args, **options)
-            return output + b"BUILD/new.txt\0" if "--ignored" in args else output
-        with patch.object(git_adapter, "_git", with_another):
+            names = original(cwd, *args, **options)
+            return [*names, b"BUILD/new.txt"] if "--ignored" in args else names
+        with patch.object(git_adapter, "_listing", with_another):
             self.assert_hidden(self.pair(tree, branch)[0], reasons.HIDDEN_UNTRACKED, "build/new.txt")
 
     def test_the_ignored_names_are_indexed_once_whatever_the_other_source_adds_below_the_directory(self):
