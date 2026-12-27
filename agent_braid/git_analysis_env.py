@@ -100,8 +100,11 @@ merge or hook check uses them (``tests/test_git_repository_programs.py``).
 from __future__ import annotations
 
 import os
-import subprocess
+from pathlib import Path
 import tempfile
+import time
+
+from .git_process import GitCommandBudget, GitExecutionTimeout, GitProcessStartFailure, run_git
 
 INHERITED = ("PATH", "TMPDIR", "TEMP", "TMP", "SystemRoot", "PATHEXT")
 
@@ -180,17 +183,25 @@ def analysis_command(args) -> tuple[str, ...]:
 USER_LOCATION = ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "USERPROFILE", "HOMEDRIVE", "HOMEPATH")
 
 
-def user_excludes_file() -> str | None:
-    """Absolute path of the user's Git ignore file, or ``None`` when there is none to apply."""
+def user_excludes_file(budget: GitCommandBudget | None = None) -> str | None:
+    """Absolute path of the user's Git ignore file, or ``None`` when there is none to apply.
+
+    A cancellation or a limit of the caller's ``budget`` is raised; a command of its own that
+    fails or takes more than ten seconds gives ``None``, and then more files count as changed.
+    """
     env = {name: os.environ[name] for name in (*INHERITED, *USER_LOCATION) if name in os.environ}
     env.setdefault("PATH", os.defpath)
     env.update({"LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
     try:
-        process = subprocess.run(
-            ["git", "config", "--global", "--includes", "--type=path", "--get", "core.excludesFile"],
-            cwd=tempfile.gettempdir(), env=env, capture_output=True, check=False, timeout=10,
-        )
-    except (OSError, subprocess.SubprocessError):
+        with tempfile.TemporaryDirectory(prefix="agent-braid-config-") as place:
+            process = run_git(Path(place), ("config", "--global", "--includes", "--type=path", "--get", "core.excludesFile"),
+                              env=env, budget=budget or GitCommandBudget(temp_root=Path(place)), allow_failure=True,
+                              command_timeout=10.0)
+    except GitProcessStartFailure:
+        return None
+    except GitExecutionTimeout:
+        if budget is not None and time.monotonic() - budget.started_at >= budget.wall_seconds:
+            raise
         return None
     if process.returncode == 0:
         path = os.fsdecode(process.stdout).rstrip("\n")

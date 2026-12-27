@@ -5,14 +5,19 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
 from agent_braid import analysis_reasons as reasons
-from agent_braid import git_adapter, git_textual_merge
+from agent_braid import git_adapter, git_analysis_env, git_textual_merge
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid.git_analysis_env import DIFF_OPTIONS, UnsafeGitCommand, analysis_command
+from agent_braid.git_process import GitCommandBudget, GitExecutionCancelled
 from tests.test_git_worktree_hidden import INDEPENDENT, HiddenTestCase
 
 
@@ -227,6 +232,52 @@ class MessageTests(HiddenTestCase):
         tree, right = self.tree(), self.commit(self.base, "right", {"r": "r\n"})
         (tree / "a.txt").write_bytes(b"edited\n")
         self.assertEqual(self.pair(tree, right)[0]["classification"], INDEPENDENT)
+
+
+class CancellationTests(HiddenTestCase):
+    """A cancelled call stops in each kind of command, the merges as text and the user's ignore file among them."""
+
+    def slow(self, word: str) -> tuple[dict, Path]:
+        """An environment whose `git` waits when an argument is `word`, and says that it started."""
+        real, tools = shutil.which("git"), self.root / f"tools-{word}"
+        tools.mkdir()
+        program = tools / "git"
+        program.write_text(f'#!/bin/sh\nfor each in "$@"; do\n  if [ "$each" = {word} ]; then\n    : > "{tools}/started"\n'
+                           f'    exec sleep 60\n  fi\ndone\nexec "{real}" "$@"\n')
+        program.chmod(0o755)
+        return {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}, tools / "started"
+
+    def test_a_cancelled_call_ends_within_two_seconds(self):
+        left, right = self.commit(self.base, "left", {"l": "l\n"}), self.commit(self.base, "right", {"r": "r\n"})
+        for word in ("merge-tree", "core.excludesFile", "diff"):
+            environment, started = self.slow(word)
+            cancel = threading.Event()
+            with self.subTest(word), tempfile.TemporaryDirectory() as scratch, patch.dict(os.environ, environment), \
+                    patch.object(git_adapter, "user_excludes_file", git_analysis_env.user_excludes_file):
+                def cancelling():
+                    while not started.exists():
+                        time.sleep(0.01)
+                    self.moment = time.monotonic()
+                    cancel.set()
+                threading.Thread(target=cancelling, daemon=True).start()
+                with self.assertRaises(GitExecutionCancelled):
+                    analyze_git_with_provenance(self.request(left, right), allow_moved_base=True, textual_merge=True,
+                                                budget=GitCommandBudget(temp_root=Path(scratch), cancel_event=cancel))
+                self.assertLess(time.monotonic() - self.moment, 2)
+
+
+class LimitTextTests(HiddenTestCase):
+    def test_an_executable_bit_that_the_repository_does_not_track_is_a_limit_that_the_report_names(self):
+        self.git("config", "core.fileMode", "false")
+        tree = self.tree()
+        (tree / "own").write_text("own\n")
+        (tree / "a.txt").chmod(0o755)
+        interaction, provenance = self.pair(tree, self.commit(self.base, "right", {"a.txt": "x\n"}))
+        self.assertEqual([change["path"] for change in provenance["operations"][0]["changes"]], ["own"])
+        self.assertEqual(interaction["classification"], INDEPENDENT)
+        text = " ".join(self.report["limits"])
+        for words in ("core.fileMode to false", "ignored files", "The repository's own Git configuration is still read"):
+            self.assertIn(words, text)
 
 
 class CommittedAndUndoneTests(HiddenTestCase):

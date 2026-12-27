@@ -341,7 +341,8 @@ UNOBSERVED_LIMIT = (
     "a rebase, a patch series, a cherry-pick, a revert or a bisect is unknown against every other source. In a "
     "sparse checkout (the setting and a pattern file of the working tree) a skip-worktree entry with no file counts "
     "as not checked out. Where the repository sets core.fileMode to false, a change of the executable bit alone is "
-    "not observed either, and neither is a change that Git itself takes away on commit, such as line endings."
+    "not observed either, and neither is a change that Git itself takes away on commit, such as line endings. The "
+    "repository's own Git configuration is still read, except what would start a program or hide a submodule."
 )
 # What the repository tells Git not to compare of a file's stat data is compared all the same: a
 # difference only makes Git read the file, so a setting can no longer hide an edit that kept size and time.
@@ -1581,7 +1582,7 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     and the runtime leave them off.
     """
     own_environment = env is None
-    excludes = user_excludes_file() if own_environment else None
+    excludes = user_excludes_file(budget) if own_environment else None
     env = analysis_environment() if own_environment else env
     _require(isinstance(value, dict), "Git analysis request must be an object",
              pointer="", expected="an object")

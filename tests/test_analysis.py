@@ -116,6 +116,39 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual(len(result["baselineComparisons"]), 5)
         self.assertEqual(result["classificationAgreement"], result["scenarioCount"])
 
+    def test_software_benchmark_counts_every_mismatch_and_fails(self):
+        from unittest.mock import patch
+        from scripts import run_software_benchmark
+
+        def always_independent(records):
+            interaction = analyze(records)["interactions"][0]
+            return {"interactions": [{**interaction, "classification": "independent-candidate"}]}
+        with patch.object(run_software_benchmark, "analyze", always_independent), patch("builtins.print"):
+            result = run()
+            self.assertEqual(run_software_benchmark.main(), 1)
+        wrong = [item["id"] for item in result["results"] if item["expected"] != "independent-candidate"]
+        self.assertEqual(result["falseSafeCount"], len(wrong))
+        self.assertEqual([text.partition(":")[0] for text in result["mismatches"]], wrong)
+        self.assertEqual(result["classificationAgreement"], result["scenarioCount"] - len(wrong))
+
+    def test_a_refusal_for_missing_effects_names_the_form_of_one(self):
+        from agent_braid import units
+        form = "{kind, resource}"
+        for unit in ({"id": "a"}, {"id": "a", "effects": []}, {"id": "a", "effects": "x"}):
+            with self.subTest(unit), self.assertRaises(InvalidAnalysis) as caught:
+                units.analyze({"unitsRequestVersion": units.UNITS_REQUEST_VERSION, "units": [unit]}, "0" * 32)
+            self.assertIn(form, caught.exception.expected)
+            self.assertEqual(caught.exception.pointer, "/units/0/effects")
+        record = json.loads((ROOT / "examples/analysis/file-edits.json").read_text(encoding="utf-8"))
+        record = (record["operations"] if isinstance(record, dict) else record)[0]
+        for effects in (None, {}, {**record["effects"], "declared": None}):
+            changed = {key: value for key, value in record.items() if key != "effects"}
+            if effects is not None:
+                changed["effects"] = effects
+            with self.subTest(effects=effects), self.assertRaises(InvalidAnalysis) as caught:
+                analyze([changed])
+            self.assertIn(form, " ".join(error.expected for error in caught.exception.errors))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -56,6 +56,7 @@ def run(path=BENCHMARK):
     benchmark = json.loads(path.read_text(encoding="utf-8"))
     results = []
     false_safe = 0
+    mismatches = []
     for scenario in benchmark["scenarios"]:
         left, right = scenario["left"], scenario["right"]
         records = [
@@ -70,10 +71,10 @@ def run(path=BENCHMARK):
         if actual == "independent-candidate" and scenario["expected"] != actual:
             false_safe += 1
         if actual != scenario["expected"]:
-            raise AssertionError(f"{scenario['id']}: expected {scenario['expected']}, got {actual}")
+            mismatches.append(f"{scenario['id']}: expected {scenario['expected']}, got {actual}")
         required = scenario.get("requiredConstraint")
         if required and required not in interaction["constraints"]:
-            raise AssertionError(f"{scenario['id']}: missing constraint {required}")
+            mismatches.append(f"{scenario['id']}: missing constraint {required}")
         result = {"id": scenario["id"], "family": scenario["family"],
                   "expected": scenario["expected"], "actual": actual}
         if required:
@@ -88,7 +89,7 @@ def run(path=BENCHMARK):
         "benchmarkVersion": benchmark["benchmarkVersion"],
         "scenarioCount": total,
         "falseSafeCount": false_safe,
-        "classificationAgreement": total,
+        "classificationAgreement": sum(item["actual"] == item["expected"] for item in results),
         "unknownRate": unknown / total,
         "candidateRate": independent / total,
         "classificationCoverage": len(results) / total,
@@ -99,13 +100,16 @@ def run(path=BENCHMARK):
         "analysisCost": {"unit": "pair evaluations", "value": total},
         "baselineComparisons": benchmark["baselineComparisons"],
         "results": results,
+        **({"mismatches": mismatches} if mismatches else {}),
         "limits": benchmark["limits"],
     }
 
 
 def main():
-    print(json.dumps(run(), indent=2, sort_keys=True))
+    output = run()
+    print(json.dumps(output, indent=2, sort_keys=True))
+    return 1 if "mismatches" in output else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

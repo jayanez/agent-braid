@@ -118,6 +118,7 @@ def normalize_resource(value: object, pointer: str) -> str:
 def _validate_unit(unit: object, base: str) -> dict:
     _need(isinstance(unit, dict), "units must be objects", base,
           "an object with the properties effects, id and optionally coverage, dependencies")
+    _need("effects" in unit, "missing effects", f"{base}/effects", analysis.EFFECTS_FORM)
     _keys(unit, UNIT_REQUIRED, UNIT_OPTIONAL, "invalid unit", base)
     identifier = unit["id"]
     _need(_nonblank(identifier), "invalid unit id", f"{base}/id", analysis.NONBLANK)
@@ -132,7 +133,7 @@ def _validate_unit(unit: object, base: str) -> dict:
           "an array of unique unit ids")
     effects = unit["effects"]
     _need(isinstance(effects, list) and bool(effects), "effects must be a nonempty array", f"{base}/effects",
-          "a nonempty array of effects")
+          analysis.EFFECTS_FORM)
     normalized = []
     for index, effect in enumerate(effects):
         where = f"{base}/effects/{index}"

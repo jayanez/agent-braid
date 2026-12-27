@@ -975,6 +975,52 @@ listed in `PROGRAM_SETTINGS` at once.
 
 Not corrected: the laboratory command for parallel integration, which the MCP server does not use, keeps its own
 environment; with a Git older than 2.45, `analyze` and `prepare` can still start that program, because a replay needs
-the `file` protocol; `git diff` can write the index of the analysed working tree again with new dates. The
-administrator guide says both. A Git older than 2.31 does not know the variables that turn off the monitor and the hooks
+the `file` protocol; `git diff` can write the index of the analysed working tree again with new dates (corrected in
+section 18). The administrator guide says both. A Git older than 2.31 does not know the variables that turn off the monitor and the hooks
 (run as a simulation): the pilot guides ask for 2.31 or later, and nothing refuses an older one. One more Git command for each observation of a working tree.
+
+## 18. Corrections after the pilot gate refused `2c6bdc8d` (2026-12-27)
+
+The independent review of the pilot build found a false `independent-candidate` and a written step of the task that was
+not done; a line-by-line audit of the written acceptance and a new search found more. All of them are closed here, by a
+model agent of the track. The review of this change belongs to its pull request and is not claimed here. Where this section says
+otherwise than an earlier one, this section holds.
+
+| | On `2c6bdc8d` | Now | Undo |
+|---|---|---|---|
+| A submodule that `ignore = all` hides, in a committed `.gitmodules`, in `submodule.<name>.ignore` or in `diff.ignoreSubmodules`; the two sources are commits, or the base moved | the change of the submodule was not seen: `independent-candidate` | every diff of an analysis has `--ignore-submodules=dirty` | `DIFF_OPTIONS` of `git_analysis_env.py` |
+| A working tree in which only the date of a file changed | `git diff` wrote the index again, and held its lock meanwhile: a `git add` of the user could fail | every command reads a private copy of the index that keeps its date | `_private_index` |
+| The merge of the pair itself is not available, and a source is behind a moved base | `independent-candidate`, also when the base renamed a directory that the other source adds to, which is a conflict | `unknown`. So is a merge that stopped at a limit or failed. A working tree on the base itself keeps its answer | `_PATHS_ARE_ENOUGH` |
+| More than 64 merges in one request | the rest were not available | 528, the pairs and the sources of the largest request | `MAX_MERGES` |
+| A tag, or another ref, with the name of a branch | Git takes the tag and its warning was dropped | refused; the answer asks for a full name such as `refs/heads/<name>` | `_resolve` |
+| A directory that Git cannot open | listed as empty, and the warning was dropped | hidden paths (`HIDDEN_UNREADABLE`). Any other message, except advice and line endings, makes the pairs of the source `unknown` (`WORKTREE_UNREAD`) | `_unread` |
+| A commit of the working tree that its index and its files put back | not seen | hidden paths (`HIDDEN_COMMITTED`) | `committed` in `_hidden` |
+| Work in the directory of one submodule, or in a nested repository on one path, in two working trees | not compared | `unknown` (`HIDDEN_SUBMODULE`, `HIDDEN_NESTED`). Two working trees that both have a submodule checked out are never `independent-candidate`, also when both are clean | `_BELOW` |
+| An empty directory, a named pipe or a name in another letter case where the other source adds a file | not seen | looked for on the disk (`HIDDEN_ON_DISK`); `core.ignoreCase` does not count where the file system tells letter cases apart | the end of `_hidden_pairs` |
+| A cherry-pick or a revert that stopped, in a repository with the `reftable` format | not recognised | recognised | `midway` in `_hidden` |
+| A listing that is read once, when the thread that reads it is more than a second late | could be cut without a failure (seen only with an artificial delay) | read to its end | `_listing` |
+| The command that finds the user's ignore file | did not stop when the call was cancelled | under the budget of the call | `user_excludes_file` |
+| A refusal for missing effects | named the field | also names the form `{kind, resource}` | `EFFECTS_FORM` |
+| `run_software_benchmark.py` | stopped at the first mismatch | counts them all, and fails at the end | the script |
+
+The corpus gains twelve cases and loses none: 155 (78 `aim`, 31 `git`, 33 `git-worktree`, 4 `units`, 9 `units-tool`), 98 expect
+`unknown`, 28 `conflicting`, 23 `independent-candidate` and 6 `ordered`. Count here: 0 false `independent-candidate`. On `2c6bdc8d` nine of the
+new cases are false. With `--service` the script sends every case through `analyze-work` of the MCP service: 0 false too,
+and four pairs that the merge as text decides are `conflicting` there (`expectedByService`). SHA-256 of the file:
+`48416d262597abdfaffb2069c7c653a5e9f63745243d985ec4ede375d10fb2c9`.
+
+Decided on this date, by the tech lead agent under the owner's delegation of 2026-12-24:
+
+- the paths of a resource with another scheme, such as `tool://`, are compared by containment and by folding too, and not
+  only as equal strings: it is stricter, and an operation on a part of a tool resource touches the whole;
+- a request whose own id is a lone surrogate gets no answer. JSON-RPC answers a request by its id, and no answer can carry
+  that one; an answer with the id `null` would belong to no request of the client. The rest of the written line holds: the
+  same text anywhere else in the frame is answered;
+- no common ancestor is refused at the source, `/operations/<n>/source/...`, and not at `/baseRevision`: the source is what
+  the caller has to change.
+
+Still not observed: uncommitted work inside a submodule when the other source neither changes it nor holds files in it; a
+change that Git takes away on commit (line endings, the text inside `$Id$`); a revision that is no ref but that Git still
+resolves (`no-such-branch-1-g<id>`, a remote name alone): compare the commit in the provenance with the one you meant. The
+two options of the tool surface go together: a library caller that accepts a moved base and does not ask for the merge as
+text gets no answer about a directory that the base renamed.
