@@ -958,7 +958,7 @@ session.
 - **A worktree source of a repository that defines a hook in its own configuration (`hook.<name>.command` or `hook.command`) is refused**, as one with a
   `clean` or `process` filter: Git would start that program when it writes its index. Its commits are analysed.
 - **Paths in too many nested directories are refused** with that reason, when the estimate of one index passes 500 MB. 100,000
-  files 8 directories deep, in shared directories, take about 100 MB.
+  files 8 directories deep, in shared directories, took 131 and 166 MB in two layouts.
 - **Kind and argument refusals say what is accepted**: the three kinds, or the argument names of the tool. Names
   the caller sent are not echoed.
 - **A malformed `aim` request names the place and the accepted form.** A missing `analysisInputVersion` is

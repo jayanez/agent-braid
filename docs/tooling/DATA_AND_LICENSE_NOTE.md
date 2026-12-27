@@ -28,7 +28,7 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
   update the date of an object file in `.git`.
 - **The `git` commands of an analysis** (Git 2.31 or later, [why](../pilot/ADMIN_GUIDE.md#git-versions)) ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
   command is the exception: it reads the place of the ignore file from the user's configuration, and follows
-  `GIT_CONFIG_GLOBAL`. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
+  `GIT_CONFIG_GLOBAL`. They fetch nothing; for `analyze` and `prepare` that needs Git 2.45. They do read the repository's own Git configuration. If it has a `clean`
   or `process` filter, or defines a hook, uncommitted work is refused. No command of an
   analysis shows a commit, and every diff is asked for without an external diff, without text conversion and without
   entering a submodule, so a program that the repository's configuration names is not started for committed work
