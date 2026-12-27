@@ -677,6 +677,10 @@ def _spellings(path: str):
             yield (tuple(segments[:position]), name), segments[position]
 
 
+# How much memory one ``_Paths`` may take, in bytes as ``__init__`` estimates them.
+INDEX_SIZE = 500_000_000
+
+
 class _Paths:
     """Git paths, indexed to ask whether a path is not disjoint from one of them under ``footprint_overlap``.
 
@@ -690,13 +694,23 @@ class _Paths:
 
     def __init__(self, paths) -> None:
         self.files, self.above, self.spelled = {}, {}, {}
+        self.size = 0  # an estimate of the memory that the tables take, meant to stay above the real use
         for path in paths:
-            self._count(path, self.files, self.above, self.spelled)
+            # A name can fold to many segments (U+FF0F is a slash there), so the key decides and not the text.
+            key = _folded(path)
+            known, depth = len(self.above) + len(self.spelled), max(len(key), path.count("/") + 1)
+            fits = self.size + 8 * depth ** 2 <= INDEX_SIZE  # the keys of this path alone can take gigabytes
+            if fits:
+                self._count(path, key, self.files, self.above, self.spelled)
+                # A directory, or a spelling of one, not seen before is a key as long as its depth; a shared one is there once.
+                self.size += (200 + 60 * depth + 4 * (len(path) + sum(map(len, key)))
+                              + (len(self.above) + len(self.spelled) - known) * (500 + 8 * depth))
+            _require(fits and self.size <= INDEX_SIZE,
+                     "the changed or ignored paths of a source lie in too many nested directories")
 
     @staticmethod
-    def _count(path: str, files: dict, above: dict, spelled: dict) -> None:
-        """Add what one path puts in the three tables: how many paths stand behind each key."""
-        key = _folded(path)
+    def _count(path: str, key: tuple[str, ...], files: dict, above: dict, spelled: dict) -> None:
+        """Add what one path, folded to ``key``, puts in the three tables: how many paths stand behind each key."""
         files[key] = files.get(key, 0) + 1
         for length in range(len(key)):
             above[key[:length]] = above.get(key[:length], 0) + 1
@@ -712,7 +726,7 @@ class _Paths:
         """
         files, above, spelled = {}, {}, {}
         for name in without:
-            self._count(name, files, above, spelled)
+            self._count(name, _folded(name), files, above, spelled)
         key = _folded(path)
         if (self.above.get(key, 0) > above.get(key, 0)
                 or any(self.files.get(key[:length], 0) > files.get(key[:length], 0) for length in range(len(key) + 1))):
@@ -961,13 +975,16 @@ def _snapshot(root: Path, base: str, source: dict,
     _require(common_root_path == common_worktree_path,
              "worktree does not belong to the declared repository", pointer=at_path,
              expected="a worktree of the declared repository")
-    # Git runs clean and process filters when it reads working-tree files; commit sources never do.
-    filters = _git_result(worktree, "config", "-z", "--get-regexp", r"^filter\..*\.(clean|process)$",
-                          env=env, budget=budget, allow_failure=True)
-    _require(filters.returncode in {0, 1}, "Git configuration observation failed")
-    _require(not any(entry.partition(b"\n")[2].strip() for entry in filters.stdout.split(b"\0")),
-             "worktree source has a repository clean or process filter", pointer=at_path,
-             expected="a commit source, or a repository without such a filter")
+    # Git runs clean and process filters when it reads working-tree files, and a hook that the
+    # configuration defines when it writes the index; commit sources do neither.
+    for setting, label, thing in ((r"^filter\..*\.(clean|process)$", "clean or process filter", "filter"),
+                                  (r"^hook\.(.*\.)?command$", "hook command", "hook in its configuration")):
+        programs = _git_result(worktree, "config", "-z", "--get-regexp", setting,
+                               env=env, budget=budget, allow_failure=True)
+        _require(programs.returncode in {0, 1}, "Git configuration observation failed")
+        _require(not any(entry.partition(b"\n")[2].strip() for entry in programs.stdout.split(b"\0")),
+                 f"worktree source has a repository {label}", pointer=at_path,
+                 expected=f"a commit source, or a repository without such a {thing}")
     start = _start(worktree, base, head, "worktree HEAD", env=env, budget=budget, pointer=at_path,
                    history=history, commit=False)
     if start is None:

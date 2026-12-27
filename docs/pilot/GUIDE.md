@@ -8,7 +8,7 @@ means that there is no conflict. It is alpha software, this version was not trie
 
 ## Install and register
 
-You need Git, Claude Code 2.1.292 or later, 1 GiB of disk, and macOS on Apple silicon or Linux x86_64. Run this line by line, inside
+You need [Git 2.31 or later](ADMIN_GUIDE.md#git-versions), Claude Code 2.1.292 or later, 1 GiB of disk, and macOS on Apple silicon or Linux x86_64. Run this line by line, inside
 your repository (**pending the published build**; [try it first without a change](EXAMPLES.md#before-you-install)):
 
 ```sh
@@ -24,7 +24,7 @@ to run work. Then reconnect `agent-braid` in `/mcp`, or start a new session. Aft
 
 ## Ask for it by its name
 
-Claude often does not call it if you do not say "Agent Braid" ([53 calls in 300 test requests](../../specs/091-invocation-gate/spec.md)).
+Claude often does not call it unless you say "Agent Braid" ([53 calls in 300 test requests](../../specs/091-invocation-gate/spec.md)).
 
 - **Before you merge:** *"Use Agent Braid to compare the branches add-discount, add-tax and write-guide with main."*
 - **While agents work:** *"Use Agent Braid: does my work in ../shop-tax touch what write-guide changes?"*
@@ -42,21 +42,21 @@ add-tax / write-guide: independent-candidate
 | Word | What it means, and what to do |
 |---|---|
 | `conflicting` | Both touch one path, and at least one writes. Do one after the other, or look at both |
-| `unknown` | There is not enough information. Treat it as a possible conflict |
+| `unknown` | Not enough information. Treat it as a conflict |
 | `independent-candidate` | No shared path was found. Not a proof: different files can still break each other. Review and test |
 
 **If `main` has moved** and changed a file of a branch, the answer is `unknown`: rebase it and ask again. Give `main` as the base, not an older commit.
 
 ## Turn it off, or leave
 
-`claude plugin disable agent-braid@agent-braid --scope user` turns it off, and the same with `enable` turns it on. To leave, close
+`claude plugin disable agent-braid@agent-braid --scope user` turns it off; `enable` turns it on. To leave, close
 your sessions and delete the data **first**. This shows the list and asks once; it cannot be undone (**pending the published build**):
 
 ```sh
 ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch plugin delete-data
 ```
 
-**Go on only if its `status` is `deleted` or `nothing-to-delete`.** Then remove the plugin and its files (**pending the published build**):
+**Go on only if `status` is `deleted` or `nothing-to-delete`.** Then remove the plugin and its files (**pending the published build**):
 
 ```sh
 claude plugin uninstall agent-braid@agent-braid --scope user && claude plugin marketplace remove agent-braid

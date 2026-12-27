@@ -11,10 +11,11 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from agent_braid import git_adapter, git_analysis_env
+from agent_braid import git_adapter, git_analysis_env, git_replay, git_runtime
 from agent_braid.git_adapter import analyze_git_with_provenance
 from agent_braid.git_analysis_env import UnsafeGitCommand, analysis_command, analysis_environment
 from agent_braid.git_process import GitCommandBudget
@@ -158,7 +159,7 @@ class SmuggledObjectTests(Fixture):
                 self.assertFalse(self.marker.exists())
 
 
-class SubmoduleTests(Fixture):
+class SubmoduleFixture(Fixture):
     """``diff.submodule=diff`` makes Git start a second ``git diff`` inside the submodule, under its configuration."""
 
     def setUp(self):
@@ -174,6 +175,8 @@ class SubmoduleTests(Fixture):
         _git(self.repo, "config", "diff.submodule", "diff")
         _git(self.submodule, "config", "diff.external", str(self.tool))
 
+
+class SubmoduleTests(SubmoduleFixture):
     def test_a_moved_gitlink_between_commits_runs_nothing(self):
         _git(self.repo, "checkout", "-q", "-b", "moved")
         _git(self.repo, "add", "sm")
@@ -188,6 +191,18 @@ class SubmoduleTests(Fixture):
         self.assertEqual(provenance["operations"][0]["changes"], [{"status": "B", "path": "sm"}])
         self.assertEqual(report["interactions"][0]["classification"], "unknown")
 
+    def test_a_moved_gitlink_runs_nothing_in_a_replay(self):
+        _git(self.repo, "checkout", "-q", "-b", "moved")
+        _git(self.repo, "add", "sm")
+        _git(self.repo, "commit", "-q", "-m", "move the submodule")
+        _git(self.repo, "checkout", "-q", "main")
+        _git(self.repo, "branch", "other", self.with_submodule)
+        self.marker.unlink(missing_ok=True)
+        with self.assertRaises(git_replay.InvalidGitReplay):
+            git_replay.produce(self.request({"kind": "commit", "revision": "moved"},
+                                            {"kind": "commit", "revision": "other"}, base=self.with_submodule))
+        self.assertFalse(self.marker.exists(), "the external diff of the submodule ran")
+
     def test_a_moved_gitlink_in_the_working_tree_runs_nothing(self):
         _git(self.repo, "branch", "other", self.with_submodule)
         self.marker.unlink(missing_ok=True)
@@ -196,6 +211,155 @@ class SubmoduleTests(Fixture):
         _, provenance = analyze_git_with_provenance(request)
         self.assertFalse(self.marker.exists(), "the external diff of the submodule ran")
         self.assertEqual(provenance["operations"][0]["changes"], [{"status": "B", "path": "sm"}])
+
+
+# Settings that name a program and that a repository can hold. Not all of them: a missing object, the hook forms and
+# the filters have their own tests.
+PROGRAM_SETTINGS = """
+[core]
+\taskPass = {tool}
+\talternateRefsCommand = {tool}
+\teditor = {tool}
+\tfsmonitor = {tool}
+\tgitProxy = {tool}
+\thooksPath = {hooks}
+\tpager = {tool}
+\tsshCommand = {tool}
+[alias]
+\tcat-file = !{tool}
+\tdiff = !{tool}
+\tremote-file = !{tool}
+[credential]
+\thelper = !{tool}
+[diff]
+\texternal = {tool}
+\tsubmodule = diff
+\ttool = mine
+[diff "mine"]
+\tcommand = {tool}
+\ttextconv = {tool}
+[difftool "mine"]
+\tcmd = {tool}
+[filter "mine"]
+\tclean = {tool}
+\tprocess = {tool}
+\tsmudge = {tool}
+[gc]
+\trecentObjectsHook = {tool}
+[gpg]
+\tprogram = {tool}
+[gpg "ssh"]
+\tdefaultKeyCommand = {tool}
+\tprogram = {tool}
+[hook]
+\tevent = post-index-change
+\tcommand = {tool}
+[hook "mine"]
+\tevent = post-index-change
+\tevent = reference-transaction
+\tcommand = {tool}
+[interactive]
+\tdiffFilter = {tool}
+[log]
+\tshowSignature = true
+[merge]
+\tdefault = mine
+\ttool = mine
+[merge "mine"]
+\tdriver = {tool}
+[mergetool "mine"]
+\tcmd = {tool}
+[pager]
+\tdiff = {tool}
+\tconfig = {tool}
+[remote "origin"]
+\turl = ssh://localhost/none
+\treceivepack = {tool}
+\tuploadpack = {tool}
+\tvcs = ext
+[sequence]
+\teditor = {tool}
+[trailer "mine"]
+\tcmd = {tool}
+[uploadpack]
+\tpackObjectsHook = {tool}
+"""
+
+
+class EveryProgramTests(SubmoduleFixture):
+    """All of ``PROGRAM_SETTINGS`` at once, in the repository and in its submodule, for the tools that read commits."""
+
+    def setUp(self):
+        super().setUp()
+        self.branch("left", "a.txt", "left\n")
+        _git(self.repo, "checkout", "-q", "-b", "moved")
+        _git(self.repo, "add", "sm")
+        _git(self.repo, "commit", "-q", "-m", "move the submodule")
+        _git(self.repo, "checkout", "-q", "main")
+        hooks = self.root / "hooks"
+        hooks.mkdir()
+        for name in ("post-index-change", "reference-transaction", "post-checkout", "pre-auto-gc"):
+            (hooks / name).symlink_to(self.tool)
+        for directory in (self.repo / ".git", self.repo / ".git" / "modules" / "sm"):
+            with open(directory / "config", "a", encoding="utf-8") as config:
+                config.write(PROGRAM_SETTINGS.format(tool=self.tool, hooks=hooks))
+            (directory / "info").mkdir(exist_ok=True)
+            (directory / "info" / "attributes").write_text("* diff=mine merge=mine filter=mine\n")
+        subprocess.run(["git", "-C", str(self.repo), "status"], capture_output=True, check=False)
+        self.assertTrue(self.marker.exists(), "the settings start nothing, so the tests below would prove nothing")
+        self.marker.unlink()
+
+    def prepare(self, left, right, base, writes):
+        tree = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(self.repo), "merge-tree", "--write-tree",
+                               left, right], capture_output=True, check=True).stdout.decode().split()[0]
+        self.marker.unlink(missing_ok=True)
+        return git_runtime.prepare_run({
+            "gitRuntimeRequestVersion": git_runtime.VERSION, "repository": str(self.repo), "baseRevision": base,
+            "expectedFinalTree": tree, "order": ["left", "right"],
+            "operations": [{"instanceId": name, "attemptId": name + "-1", "source": {"kind": "commit", "revision": commit},
+                            "dependencies": [], "uncertainPaths": [], "declaredWrites": [path]}
+                           for name, commit, path in zip(("left", "right"), (left, right), writes)]}, self.root / "run")
+
+    def test_ordinary_commits_are_answered_and_nothing_starts(self):
+        left, right = (_git(self.repo, "rev-parse", name) for name in ("left", "right"))
+        request = self.request({"kind": "commit", "revision": left}, {"kind": "commit", "revision": right}, base=self.base)
+        for options in ({}, {"allow_moved_base": True, "textual_merge": True}):
+            report, _ = analyze_git_with_provenance(request, **options)
+            self.assertEqual(report["interactions"][0]["classification"], "independent-candidate")
+        self.assertEqual(git_replay.produce(request)[0]["result"], "equivalent-observed")
+        self.assertFalse(self.marker.exists())
+        self.prepare(left, right, self.base, ("a.txt", "b.txt"))
+        self.assertFalse(self.marker.exists())
+
+    def test_a_moved_submodule_starts_nothing(self):
+        moved = _git(self.repo, "rev-parse", "moved")
+        _git(self.repo, "branch", "-f", "right", self.with_submodule)
+        self.marker.unlink(missing_ok=True)
+        request = self.request({"kind": "commit", "revision": "moved"}, base=self.with_submodule)
+        for options in ({}, {"allow_moved_base": True, "textual_merge": True}):
+            analyze_git_with_provenance(request, **options)
+        with self.assertRaises(git_replay.InvalidGitReplay):
+            git_replay.produce(request)
+        self.assertFalse(self.marker.exists())
+        with self.assertRaises(ValueError):
+            self.prepare(moved, self.with_submodule, self.with_submodule, ("sm", "a.txt"))
+        self.assertFalse(self.marker.exists())
+
+    def test_uncommitted_work_is_refused_and_nothing_starts(self):
+        with self.assertRaises(git_adapter.InvalidGitAnalysis):
+            analyze_git_with_provenance(self.request({"kind": "worktree", "path": str(self.repo)}))
+        self.assertFalse(self.marker.exists())
+
+    def test_uncommitted_work_without_the_refused_settings_starts_nothing(self):
+        for name in ("filter.mine", "hook.mine", "hook"):
+            _git(self.repo, "-c", "core.fsmonitor=false", "config", "--remove-section", name)
+        for path in (self.repo / "a.txt", self.repo / "b.txt"):
+            os.utime(path, (1, 1))
+        (self.repo / "a.txt").write_text("edited\n")
+        self.marker.unlink(missing_ok=True)
+        report, _ = analyze_git_with_provenance(self.request({"kind": "worktree", "path": str(self.repo)}, base=self.base))
+        self.assertEqual(len(report["interactions"]), 1)
+        self.assertFalse(self.marker.exists())
 
 
 class OnePlaceTests(Fixture):
@@ -279,6 +443,84 @@ class OnePlaceTests(Fixture):
             with TextualMerge(self.repo) as merge:
                 self.assertEqual(merge.merge(self.base, self.base)["status"], "clean")
         self.assertEqual([call.args[0][0] for call in built.call_args_list], ["version", "rev-parse", "init", "merge-tree"])
+
+
+
+class ConfiguredCommandTests(Fixture):
+    """Programs that the configuration of the repository names for a command that only reads."""
+
+    def edited(self):
+        (self.repo / "a.txt").write_text("edited a\n")
+        os.utime(self.repo / "b.txt", (1, 1))  # only its date differs, so Git writes its index again
+        return {"kind": "worktree", "path": str(self.repo)}
+
+    def missing(self):
+        """``b.txt`` of ``right`` is not here, and a remote that promises it names the program that sends it."""
+        blob = _git(self.repo, "rev-parse", "right:b.txt")
+        (self.repo / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+        for name, value in (("core.repositoryFormatVersion", "1"), ("extensions.partialClone", "promise"),
+                            ("remote.promise.url", self.repo.as_uri()), ("remote.promise.promisor", "true"),
+                            ("remote.promise.uploadpack", str(self.tool))):
+            _git(self.repo, "config", name, value)
+
+    def test_a_hook_that_the_configuration_defines_refuses_the_working_tree_and_not_its_commits(self):
+        source = self.edited()
+        config = self.repo / ".git" / "config"
+        before = config.read_text()
+        for section in ('[hook "mine"]', "[hook]", "[HOOK]", '[hook ""]', "[hook.mine]"):
+            config.write_text(f'{before}{section}\n\tevent = post-index-change\n\tcommand = "{self.tool}"\n\tcommand =\n')
+            for options in ({}, {"allow_moved_base": True, "textual_merge": True}):
+                with self.subTest(section=section, options=options):
+                    self.marker.unlink(missing_ok=True)
+                    with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "hook command") as caught:
+                        analyze_git_with_provenance(self.request(source), **options)
+                    self.assertEqual(caught.exception.pointer, "/operations/0/source/path")
+                    self.assertTrue(caught.exception.fixed)
+                    self.assertFalse(self.marker.exists())
+        config.write_text(f"{before}[hook]\n\tevent = post-index-change\n\tcommand = \"{self.tool}\"\n")
+        self.branch("left", "a.txt", "left\n")
+        self.marker.unlink(missing_ok=True)  # `git checkout` of the test may have started it
+        report, _ = analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}))
+        self.assertEqual(report["interactions"][0]["classification"], "independent-candidate")
+        self.assertFalse(self.marker.exists())
+
+    def test_no_missing_object_is_asked_for(self):
+        self.branch("left", "a.txt", "left\n")
+        self.missing()
+        request = self.request({"kind": "commit", "revision": "left"})
+        with self.assertRaises(git_adapter.InvalidGitAnalysis):
+            analyze_git_with_provenance(request)
+        with self.assertRaises(git_replay.InvalidGitReplay):
+            git_replay.produce(request)
+        self.assertFalse(self.marker.exists())
+
+    def test_a_git_that_does_not_know_the_setting_starts_no_transport_either(self):
+        self.branch("left", "a.txt", "left\n")
+        self.missing()
+        env = analysis_environment()
+        del env["GIT_NO_LAZY_FETCH"]  # as a Git before 2.45 reads it
+        allowed = env["GIT_ALLOW_PROTOCOL"]
+        self.assertIn("\n", allowed)  # a word, or words, would allow a helper, or an alias, of that name
+        for helper in (None, allowed, *allowed.split()):
+            if helper is not None:
+                _git(self.repo, "config", "remote.promise.vcs", helper)
+                name = f"remote-{helper}"
+                if "\n" not in name:  # Git accepts no such section
+                    _git(self.repo, "config", f"alias.{name}", f"!{self.tool}")
+                    _git(self.repo, "config", f"alias.{name}.command", f"!{self.tool}")
+            with self.subTest(helper=helper), self.assertRaises(git_adapter.InvalidGitAnalysis):
+                analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}), env=env)
+            self.assertFalse(self.marker.exists())
+
+    def test_a_configuration_that_cannot_be_read_refuses_the_working_tree(self):
+        source, real = self.edited(), git_adapter._git_result
+
+        def failing(cwd, *args, **options):
+            result = real(cwd, *args, **options)
+            return SimpleNamespace(returncode=2, stdout=b"") if "--get-regexp" in args else result
+        with patch.object(git_adapter, "_git_result", side_effect=failing), \
+                self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "configuration observation failed"):
+            analyze_git_with_provenance(self.request(source))
 
 
 if __name__ == "__main__":

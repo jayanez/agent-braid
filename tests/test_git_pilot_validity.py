@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+import tracemalloc
 import unittest
 from unittest.mock import patch
 
@@ -792,6 +793,45 @@ class IgnoredDirectoryTests(ValidityTestCase):
                     self.assertEqual(whole.meets(path, without), rest.meets(path))
         self.assertTrue(whole.meets("dist/gen/x"))
         self.assertFalse(whole.meets("dist/gen/x", ["dist"]))
+
+    def test_paths_in_too_many_nested_directories_are_refused_before_they_fill_the_memory(self):
+        deep = ["/".join([f"d{number}"] * 480 + ["f"]) for number in range(200)]
+        with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "too many nested directories") as caught:
+            git_adapter._Paths(deep)
+        self.assertTrue(caught.exception.fixed)
+        self.assertTrue(git_adapter._Paths(deep[:50]).meets("d0/d0"))
+        with patch.object(git_adapter, "INDEX_SIZE", 20_000):  # a directory that paths share counts once
+            git_adapter._Paths([f"a/b/c/{number}" for number in range(10)])
+            spellings = ["/".join("dD"[number >> bit & 1] for bit in range(4)) + "/f" for number in range(16)]
+            for names in ([f"{number}/b/c/d" for number in range(10)], spellings, [f"{number}" * 100 for number in range(60)]):
+                with self.assertRaises(git_adapter.InvalidGitAnalysis):
+                    git_adapter._Paths(names)
+
+    def test_the_estimate_of_an_index_stays_above_its_memory(self):
+        shapes = {
+            "own directories": ["/".join([f"d{number}"] * 60 + ["f"]) for number in range(60)],
+            "shared directories": [f"packages/p{number // 20}/src/lib/file-{number}.js" for number in range(3000)],
+            "one directory": [f"dir/{number}" for number in range(3000)],
+            "spellings": ["/".join(("A" if number >> bit & 1 else "a") for bit in range(7)) + "/d" * 40 + "/f"
+                          for number in range(100)],
+            "folded slash": ["\uff0f".join(["ab"] * 60) + str(number) for number in range(60)],
+            "one folded name": ["\uff0f".join(["a"] * 1500)],
+            "expanding letters": ["/".join(["\ufdfa" * 20] * 5) + str(number) for number in range(200)],
+        }
+        for shape, names in shapes.items():
+            with self.subTest(shape=shape):
+                tracemalloc.start()
+                index = git_adapter._Paths(names)
+                used = tracemalloc.get_traced_memory()[0]
+                tracemalloc.stop()
+                self.assertGreater(index.size, used)
+                self.assertLess(index.size, 8 * used)  # and near enough to refuse no ordinary repository
+
+    def test_one_name_that_folds_to_many_segments_is_refused_before_it_is_indexed(self):
+        with patch.object(git_adapter._Paths, "_count") as counted, \
+                self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "too many nested directories"):
+            git_adapter._Paths(["\uff0f".join(["a"] * 20_000)])
+        counted.assert_not_called()
 
     def test_the_layout_of_an_agent_host_keeps_its_answers(self):
         """`.claude/` ignored as a whole, with a linked worktree below it: a branch that adds a setting is independent."""
