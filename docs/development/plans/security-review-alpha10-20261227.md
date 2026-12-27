@@ -7,7 +7,7 @@
 - **Files:** `agent_braid`, `integrations`, the build script, the locks, `pyproject.toml` and `.github`: about 215 files, 29,916 lines added, 1,001 removed.
 - **Who:** model agents (Claude Opus 5.6). None of them wrote the code. This is not a human review, not an audit by an independent company, and not a proof.
 
-There were five passes:
+There were six passes:
 
 | Pass | Up to | What it did and found |
 |---|---|---|
@@ -16,6 +16,7 @@ There were five passes:
 | Third | `53c29e52` | The reviewer of the second pass. Corrections 1, 2, 5, 21 and 23 hold. Correction 4 could be avoided in one shape. New: 24 and 25 |
 | Fourth | `fcbcd81c` | Two new reviewers attacked the last corrections; a third repeated their main findings, set the severities and wrote the record. Correction 24 holds. Correction 4 could still be avoided in one shape. New: 26 to 30. Changes needed, only in sentences of the pilot documents |
 | Fifth | `f70a901b` | One new reviewer checked the difference `fcbcd81c..f70a901b`: the corrected sentences and the new memory estimate. 4, 26, 27 and 29 are closed. New: 31 to 33, all information. Approved |
+| Sixth | `2c6bdc8d` | One new reviewer, for the part that the pilot gate names and that no pass had read: `install.sh`, `hook-check` with the modules that do its work, and the wrapper and hooks of the notices companion. New: 34 to 40, two low and five information. Nothing critical, high or medium. Approved for this part |
 
 **Severity.** Critical: code execution, loss of credentials or loss of data without an unusual act of the user. High: the same with an ordinary but specific condition, or reading data of a place that was not registered. Medium, low and information are below that.
 
@@ -63,7 +64,7 @@ Evidence marks: **run** (reproduced in passes two to five), **read**, **first pa
 | 19 | information | Test jobs install packages without hashes (first pass) | Open |
 | 20 | information | A named pipe as ignore or attributes file makes a call wait up to 30 s (first pass) | Open |
 | 21 | medium | `analyze` and `prepare` started the external diff of a checked-out submodule that a branch moves. Also in alpha.9 | **Corrected** (run in the third pass; the tests for it pass) |
-| 22 | information | A setting that hides submodule changes also hides them in commit sources (run). The pairs tried were still `conflicting` or `unknown` | Open |
+| 22 | ~~information~~ high | A setting that hides submodule changes also hides them in commit sources (run). The pairs tried were still `conflicting` or `unknown` | Open. **The severity was wrong**, see [the correction](#correction-of-2026-12-27) |
 | 23 | information | A request that is not an object gave an internal error in `analyze` and `prepare` | **Corrected** (run in the third pass) |
 | 24 | medium | For commits, `analyze` and `prepare` started the program that the repository's own configuration names as file system monitor, when a source commit moves a submodule entry. Also in alpha.9 | **Corrected** (run). Both tools analyse the repository under the environment of `analyze-work`. With a Git older than 2.31, see 26 |
 | 25 | information | The name of the only allowed transport, meant for an old Git, could be matched by an alias (simulation) | **Corrected** (read, and the test for it passes). The name now has a line break. It was not attacked again |
@@ -139,3 +140,66 @@ Of 33 findings, none is critical or high. Ten are corrected completely: 1, 2 (wi
 No open finding gives a wrong answer or a false independence, or starts a program of the repository in the pilot's tools with a current Git, as far as these passes could see. The open findings can wait for a later version.
 
 This verdict is for this commit only. A commit that changes code needs its own check.
+
+The [sixth pass](#sixth-pass-installer-hook-check-and-companion) and the [correction of 2026-12-27](#correction-of-2026-12-27) came after this verdict and limit it.
+
+## Sixth pass: installer, `hook-check` and companion
+
+- **Who:** a model agent (Claude Opus 5.6) that wrote none of the code. Not a human review and not a proof.
+- **Range:** `1b9e15c9157efe97f269378991a84a42f20d28de` to `2c6bdc8d`. The five Python files that carry `hook-check` are the same bytes in the packaged build (tree digest `4df4c43e...26a4`).
+- **This build ships no hook and no companion.** `hook-check` is in the package, but nothing calls it by itself. The findings about it matter for a later build.
+
+**Read completely:** `install.sh` (all 340 lines, not only the difference), the packaged `launch`, `notify-hook.sh`, `hooks.json`, the manifest and README of the companion, the laboratory hook, `plugin_hook_check.py`, `plugin_notices.py`, `plugin_notice_checks.py`, `git_place.py`, `git_textual_merge.py`, `git_analysis_env.py`, `view_forward.py`, `view_hooks.py`, `view_inbox.py`, `view_ingest.py`, and `scripts/check_notices_release.py`.
+
+**Read in part:** `git_process.py` (everything but its start), `plugin_registry.py` (reading and checking of the registry), `view_serve.py` (tokens, owner files, runtime directory), `view_cli.py`, `plugin_cli.py`, `build_native_plugin.py` (companion part), `spec094_measure.py` (how a session is started, environment, places, preflight, latency; not the statistics or the ledger).
+
+**Not read, only loaded:** `view_loom.py`, `view_model.py`, `view_store.py`, `host_registry.py`, `plugin_data.py`.
+
+**Run (macOS arm64, Git 2.54.0, synthetic repositories, isolated homes):**
+
+- **Installer, quoting:** 528 runs with 22 hostile values for `--ref`, `--marketplace` and `--host`, under the macOS `sh` and `dash`. Nothing was executed, and each accepted value arrived as one unchanged argument.
+- **Installer, environment:** 16 hostile variables, among them `IFS`, `ENV`, `BASH_ENV`, `CDPATH`, `PS4` and `HOME`. One, `GREP_OPTIONS`, made it refuse; the others changed nothing.
+- **Installer, partial failure:** a failure at each of the six host calls gave exit 2, or 3 for the companion, with a true message. 536 cut versions of the script ran no changed command (see 40).
+- **Installer with the real Claude Code 2.1.358, native commands only:** a pinned release does not change into another one; a missing tag installs nothing; a home with a space, a quote and `$(...)` works; exported `GIT_*` variables change nothing. A prepared repository as current directory, with its own marketplace, settings and Git address rewriting, did not change what was installed.
+- **Installer, printed `chmod` command:** correct for six hostile paths.
+- **`hook-check`, where it answers:** silent for an unregistered repository, a link, a missing directory, a nested repository and a `.git` file that names another repository. A log of all file calls shows what it touches there (see 35).
+- **`hook-check`, programs:** about 30 program settings, hook files, a transport helper and a missing object started nothing. Prepared Python files in the current directory were not loaded. A relative `PATH` does start a program (see 34).
+- **`hook-check`, limits:** a Git that hangs, ignores `TERM`, floods its output or fills the temporary directory ended in at most 2.4 s and left no process of its own. Named pipes in ten places and 15,000 directories did not hold it longer. After `KILL` a temporary directory and the child stay, as documented.
+- **What reaches a model:** only the fixed notice with 12 digits of a commit id. Twenty-eight other command forms and a branch name with instructions put nothing into it. The wrapper rejected a decision to allow, an extra member, an escape, 601 characters, two lines and a zero byte.
+- **Wrapper:** hostile `HOME`, `AGENT_BRAID_HOME`, `CLAUDE_PLUGIN_ROOT` and handler names were silent with exit 0. A child that never stops was ended after 4.1 s.
+- **Inbox events, with a stand-in for the viewer:** only the closed fields left, only to `127.0.0.1` and not through a proxy. An unregistered repository sent nothing. The token was not in the record. A token file that others can read, a redirect and a silent server were handled.
+- **Release check:** it accepts this build as `none` and refused four changed builds, with a hook, a link, a hidden directory and a manifest with hooks.
+- **Tests:** ten modules passed (320 tests). In `test_check_notices_release`, 18 failures and 1 error came with a temporary directory inside the home, a place that the measurement script refuses on purpose. It was not repeated elsewhere, so it does not count as passed.
+- **Changes made on purpose:** 6 of 7 made a test fail (see 37).
+
+**New findings:**
+
+| | Severity | Finding | State |
+|---|---|---|---|
+| 34 | low | With a relative or empty entry in `PATH`, the analysis tools, `hook-check` and the launcher start a program that the repository carries, also after a plain clone (run: 43 starts in one `analyze-work`). With an absolute `PATH` nothing started. Every `git` typed there starts the same file | Open. Keep only absolute entries; until then say it in the administrator guide |
+| 35 | information | `hook-check` opens two link files and lists the directories of a repository that is not registered, when a registered root is a worktree of it. Nothing comes out. A comment says otherwise (run) | Open. Correct the comment; compare the place first |
+| 36 | low | The exchange of finding 6 also works against `hook-check`: 7 of 80 attempts gave 12 digits of a commit id of another repository (run) | Open, together with 6 |
+| 37 | information | The test for reads outside the workspace does not see metadata or directory listings (run) | Open |
+| 38 | information | The checks for a private place see mode bits only, not an access list of macOS, and only three places of the plugin (run) | Open |
+| 39 | information | The installer compares the version only for a `--ref` that begins with `agent-braid--v`; following the branch can go back to an older version with exit 0 (run) | Open. The pilot guide uses the checked form |
+| 40 | information | A download that is cut in the pipe form can end with exit 0 and nothing installed (run) | Open. The pilot guide does not use the pipe |
+
+**Not checked in this pass:** Linux (only `dash` on macOS), any other Git, real sessions, Codex and OpenCode (only simulated commands), files of another owner, network disks, the real download from GitHub, and the correction of finding 9, which changes code and needs its own check.
+
+**Verdict of the sixth pass:** approved for the pilot, for this part and this commit only. The sentence of the verdict that no open finding starts a program of the repository with a current Git needs the addition: "with a `PATH` that has only absolute entries".
+
+## Correction of 2026-12-27
+
+The independent judges of the gate refuted the build of `2c6bdc8d`, and an audit of the written acceptance then found wrong answers. The
+verdict above says that no open finding gives a wrong answer or a false independence. That is false for that build:
+
+- **Finding 22 is high as a wrong answer, not information** (severity of the audit). With `ignore = all` in a committed `.gitmodules`, two
+  branches that both move the same submodule and add one file each were `independent-candidate` (run on the packaged server). The replay behind
+  `analyze` and `prepare` had the same fault. The pairs that the second pass tried did not show it.
+- **Two more false `independent-candidate` that no pass had found** (run): a pair whose own merge was not available while the base had renamed a
+  directory (high), and a branch name that a tag or another ref also has (medium).
+- **Finding 9 is more than new dates.** `git diff` also holds the lock of the index meanwhile, so a `git add` of the user can fail.
+
+The build of `2c6bdc8d` was not published. alpha.9, which was already withdrawn, was not tried for these three. The passes above stay as
+they were written, and this section holds where they differ. The corrections are in section 18 of the
+[path rules](analyzer-path-rule-set-20261224.md); the build that has them needs its own pass.
