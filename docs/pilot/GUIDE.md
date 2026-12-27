@@ -42,7 +42,7 @@ add-tax / write-guide: independent-candidate
 | Word | What it means, and what to do |
 |---|---|
 | `conflicting` | Both touch one path, and at least one writes. Do one after the other, or look at both |
-| `unknown` | Not enough information. Treat it as a possible conflict |
+| `unknown` | Not enough information. Treat it as a conflict |
 | `independent-candidate` | No shared path was found. Not a proof: different files can still break each other. Review and test |
 
 **If `main` has moved** and changed a file of a branch, the answer is `unknown`: rebase it and ask again. Give `main` as the base, not an older commit.
