@@ -7,7 +7,7 @@
 - **Files:** `agent_braid`, `integrations`, the build script, the locks, `pyproject.toml` and `.github`: about 215 files, 29,916 lines added, 1,001 removed.
 - **Who:** model agents (Claude Opus 5.6). None of them wrote the code. This is not a human review, not an audit by an independent company, and not a proof.
 
-There were six passes:
+There were seven passes:
 
 | Pass | Up to | What it did and found |
 |---|---|---|
@@ -17,6 +17,7 @@ There were six passes:
 | Fourth | `fcbcd81c` | Two new reviewers attacked the last corrections; a third repeated their main findings, set the severities and wrote the record. Correction 24 holds. Correction 4 could still be avoided in one shape. New: 26 to 30. Changes needed, only in sentences of the pilot documents |
 | Fifth | `f70a901b` | One new reviewer checked the difference `fcbcd81c..f70a901b`: the corrected sentences and the new memory estimate. 4, 26, 27 and 29 are closed. New: 31 to 33, all information. Approved |
 | Sixth | `2c6bdc8d` | One new reviewer, for the part that the pilot gate names and that no pass had read: `install.sh`, `hook-check` with the modules that do its work, and the wrapper and hooks of the notices companion. New: 34 to 40, two low and five information. Nothing critical, high or medium. Approved for this part |
+| Seventh | `dae9381b` | Two new reviewers read the difference `2c6bdc8d..dae9381b`, one for the Git analysis and one for the installer, launcher, registry, telemetry, build and workflows; two others tried to refute what they found. New: 41 to 48, one of them high and outside the packaged plugin. Both parts approved; the high one is corrected in #2096 |
 
 **Severity.** Critical: code execution, loss of credentials or loss of data without an unusual act of the user. High: the same with an ordinary but specific condition, or reading data of a place that was not registered. Medium, low and information are below that.
 
@@ -207,3 +208,41 @@ verdict above says that no open finding gives a wrong answer or a false independ
 The build of `2c6bdc8d` was not published. alpha.9, which was already withdrawn, was not tried for these three. The passes above stay as
 they were written, and this section holds where they differ. The corrections are in section 18 of the
 [path rules](analyzer-path-rule-set-20261224.md); the build that has them needs its own pass.
+
+## Seventh pass: `2c6bdc8d` to `dae9381b`
+
+Independent model agents (Claude Opus 5.6) that did not write the code. This is not a human review and not a proof.
+
+**Git analysis, approved.** Read completely: the difference of the adapter, the analysis environment, the reasons and the server router, and the current text of the modules
+that they use. Run on macOS arm64 with Git 2.54.0 and synthetic repositories:
+
+- About 27 settings that name a program or change what Git does, and hook files, with a submodule, a linked worktree and three forms of index: nothing started. The same
+  repository started four markers under plain `git status` and `git diff`.
+- No file in `.git` or in the working tree changed, except the date of a shared index file, which is documented.
+- Twelve hostile forms of the index (a pipe, a directory, a link, 513 MB, a false header, a cut file) were refused or gave `unknown`.
+- 138 independent pairs of 296 random histories merged cleanly in three orders. This search is weak: it also found nothing on `2c6bdc8d`. The project's own cases carry that point.
+
+**Installer, launcher, registry, telemetry, build, workflows and runbook, approved.** Among the runs: 1,945 cut lengths of the installer, of which none ran a command that
+changes a host; 5,568 printed lines to run again, with nothing injected; a hard stop at every file operation of the registry, after which the registry was the old or the new
+one; the package of `dae9381b` with `.` in `PATH` inside a repository with five programs of its own, of which none started; the tests that `hook-check` reads nothing outside a
+registered workspace.
+
+**State of the earlier findings.** Closed (run): 9 and 22, and 34 for the packaged plugin. Wider: 8, see 43. Partly corrected: 40 (a cut download installs nothing, but can still end with
+exit 0). Documented: 39. Open, run again: 6 (1 of 144 attempts), 7, 16 and 20. The others did not change.
+
+| | Severity | Finding | State |
+|---|---|---|---|
+| 41 | **high** | `agent-braid tooling install`, the standalone installation without the plugin, configured `python -m agent_braid`. Python looks in the current directory first, so a clone with a directory `agent_braid` ran its own code when the host started the server there (run). Also in alpha.9. **The packaged plugin is not affected:** `launch` uses `-I` | Corrected in #2096 with `-P`. An entry that exists changes with `agent-braid tooling update` |
+| 42 | low | A tag of a remote named like a full commit id made every analysis of that commit refuse (run). New since `2c6bdc8d`. Never a wrong answer | Corrected in #2096 |
+| 43 | low | A cancelled or late call went on through all pairs once the base had been asked: 12.0 s more for 66 large pairs (run) | Corrected in #2096. The time that a large request needs stays |
+| 44 | low | The rest of 34: `install.sh` and the Python installation still started programs of the current directory with a relative or empty entry in `PATH` (run) | Corrected in #2096 |
+| 45 | information | The script that measures the time to a first answer did not end when its shell ended, and did not check its values itself (run). It is not in the package | Corrected in #2091 |
+| 46 | information | `SECURITY.md` named Git 2.31 for `analyze` and `prepare` too, which need 2.45 | Corrected in #2096 |
+| 47 | information | No test held the check that the index is a regular file (run) | Corrected in #2096 |
+| 48 | information | After a stop at one moment only `registry.json.earlier` is left, and `doctor` does not name it (run). No data is lost, and the plugin document names the file | Open |
+
+**Not checked:** Linux, Windows, any other Git, a real session, a real download, the workflows on GitHub, a full disk during the copy of the index, and several calls at once with
+large indexes.
+
+**Verdict of the seventh pass:** approved for the pilot plugin at `dae9381b`. No finding of medium or higher is open in what it read. The correction of 41 to 44 changes code, so the
+build that has it needs its own check.
