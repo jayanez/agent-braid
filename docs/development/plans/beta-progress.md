@@ -53,10 +53,17 @@ judgement come before any publication.
 **Done on 2026-12-26 and 2026-12-27, on your word: Opus 5.6 in place of Fable.** You allowed Opus 5.6 for the corrections of validity, for every review and for the
 judgement of the gate. So "another independent Fable" in the gate is now an independent Opus that wrote none of the code.
 
-**To know (no answer needed): the pilot build was made a third time.** The build of `17a69311` passed its qualification and its review found nothing critical or high.
+**To know (no answer needed): the pilot build was made again after `17a69311`.** The build of `17a69311` passed its qualification and its review found nothing critical or high.
 But that build still let an analysis start a program that the configuration of a repository names, in four ways that the review rated medium, and the administrator guide said that this could not happen.
 The tech lead agent corrected them before the pilot (#2093) and made the build again. Two medium findings stay open, both only with an old Git: the guide asks
 for Git 2.31 or later. The [record](security-review-alpha10-20261227.md) has every finding.
+
+**Result of 2026-12-27: the pilot gate was refuted a second time, and nothing is published.** Three independent Opus judged the build of `2c6bdc8d`, the fourth one, and a
+fourth checked what they found. (1) The build could call conflicting work "independent": when a repository hides a submodule with `ignore = all`, a setting that
+a plain clone brings, the change of the submodule was not seen. (2) The analysis of a worktree could write the user's `.git/index`, and a `git add` at that moment could fail. (3) The record of
+the security review did not cover `install.sh` nor `hook-check`. (4) The time from the installation to a first answer is still not measured with a real download.
+**T2 was entered as ready to be judged, and that was wrong again:** its written acceptance names cases (1) and (2). So the way of working changed: every written line of the acceptance was
+checked one by one, and that found more wrong answers. All known ones are corrected in the code, and that code is under independent review. A new build and a new judgement come before any publication.
 
 **One reading of your words that you can change.** You wrote that the observation hooks of the inbox are published "aunque el piloto salga sin avisos". An
 independent agent read this as: together with the inbox, when the inbox is ready. It is not ready, and no session has run those hooks, so
@@ -88,7 +95,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Quota | available | the state only; account figures are not published |
 | Subagents | 188 at the entry of 2026-12-26; the later ones were not counted one by one. The repository cannot confirm it | none |
 | Pull requests of the plan merged | 27, with this one (#2046 to #2053, #2073 to #2076, #2079 to #2093) | none |
-| Pilot conditions met | 0 judged on the build of `2c6bdc8d`; the judgement is the next step. The build of `fc699c4f` was refuted, and the one of `17a69311` was replaced before a judgement | 14 that hold the pilot |
+| Pilot conditions met | 0 on a build that can be published. The builds of `fc699c4f` and `2c6bdc8d` were refuted, and the one of `17a69311` was replaced before a judgement | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (the pilot build exists; no row was judged on it) | 12; AXM-11 is waived, not met |
 
@@ -108,8 +115,8 @@ condition closer, the scope is reduced.
 | SPEC-094, notices companion | designed, probed on a host (10 of 12 sessions used), reviewed (#2053) and built (#2084); not measured, and not in `0.1.0-alpha.10` | see T8 |
 | T0, SPEC-079 freeze check | done (#2047) | none |
 | Shared contracts and ADR 0050, 0051 | code and schemas done (#2051); the two ADRs and SPEC-094 done (#2053) | none |
-| T1, analyzer: false "safe" answers | done (#2074); the two parts that the audit found open are done in #2092: each wrong `aim` request says what is wrong, and the corpus has cases of worktrees and of a moved base (143 cases) | the judgement of the gate |
-| T2, Git: environment, moved base, textual merge | merged (#2052), then **entered as done by mistake**. What a worktree hides, staged-only changes, shared history and unfinished work are corrected in #2092; the programs that a configuration names, in #2093 | the judgement of the gate |
+| T1, analyzer: false "safe" answers | done (#2074); the two parts that the audit found open are done in #2092: each wrong `aim` request says what is wrong, and the corpus has cases of worktrees and of a moved base (143 cases) | the judgement of the gate, on the new build |
+| T2, Git: environment, moved base, textual merge | merged (#2052), then **entered as done by mistake**. What a worktree hides, staged-only changes, shared history and unfinished work are corrected in #2092; the programs that a configuration names, in #2093. **Not complete on `2c6bdc8d`** (judgement of 2026-12-27): a hidden change of a submodule, and the written index. Corrected in a branch that is not merged yet | the review and the merge of the correction, then a new build |
 | T3, server: parallel calls and start | done (#2073). Eight parallel calls all answer only while the queue empties within 30 s | the checks in a session, listed under T7: not in this cycle |
 | T4, `doctor` and registry | pilot part done (#2049) | the rest after the pilot |
 | T5, installer, build and CI | pilot part done (#2050, #2074) | the rest after the pilot |
@@ -134,7 +141,7 @@ Conditions 1 to 14 hold the pilot.
 | # | Condition | State |
 |---|---|---|
 | 1 | T1 complete | to be judged on the build of `2c6bdc8d`. The two open parts are done in #2092: six different errors of an `aim` request get six texts, and the corpus has worktrees and moved bases. 143 cases, 0 false "safe" answers. History: refuted by the audit on 2026-12-26 |
-| 2 | T2 complete | to be judged on the build of `2c6bdc8d`. The ways to a false "independent" of 2026-12-26 (index marks, ignored files, staged-only changes, a branch that undoes another) answer `unknown` or `ordered` since #2092, with tests and corpus cases. History: entered as met by mistake (#2052), refuted |
+| 2 | T2 complete | **not met on the build of `2c6bdc8d`** (judged 2026-12-27): a submodule that a setting hides gave a false "independent", and the analysis of a worktree could write `.git/index`. The ways to a false "independent" of 2026-12-26 (index marks, ignored files, staged-only changes, a branch that undoes another) answer `unknown` or `ordered` since #2092, with tests and corpus cases. History: entered as met by mistake (#2052), refuted twice |
 | 3 | T3 complete | over stdio, to be judged again on the build of `2c6bdc8d`; not observed in a session |
 | 4 | T6 complete | to be judged on the build of `2c6bdc8d`. The refusal without a reason (a main checkout that holds a worktree) is corrected in #2092. Not observed in a session |
 | 5 | T4 and T5: the parts for Claude Code, the build and CI | to be judged on the build of `2c6bdc8d`. The tests of the server that need the MCP SDK run in CI since #2092 |
@@ -145,8 +152,8 @@ Conditions 1 to 14 hold the pilot.
 | 10 | Eight parallel calls all answer, on both platforms | passes on the build of `2c6bdc8d`, over stdio, to be judged: 8 of 8 on macOS arm64 and on Linux x86_64 (run 52053720157). With long calls the queue of 30 s refuses some. Eight calls from a host session: not observed in a session |
 | 11 | Notices find the seeded conflicts, block nothing and fail open. When the commits exist, a `warn` notice appears only if `git merge-tree` gives a textual conflict (`textualMerge`); pairs that share files and merge cleanly get one line that says this does not prove independence. False notice rate published. Observed on macOS only; on Linux declared "not observed in a session" | **not met, and not measured**: the preflight was not confirmed, so there is no detection figure and no rate of false notices. Linux: not observed in a session. The fallback below applies |
 | 12 | CI green on the exact build | on `2c6bdc8d`: `Validate repository` (run 52050813679) and the two runs of the build are green. The required workflows of the commit with the final texts are missing |
-| 13 | Security review of alpha.9 to the pilot build with no critical or high finding open, and the two required tests | to be judged. Five passes by independent models that did not write the code, up to `f70a901b`, whose tree is the one of `2c6bdc8d`: 0 critical, 0 high; open are 2 medium that need an old Git, 8 low and 12 notes; a thirteenth, two sentences of the documents, is corrected in #2091 ([record](security-review-alpha10-20261227.md)). The two required tests exist and pass. History: the review of 2026-12-26 had no record that another person could read, and was refuted for that |
-| 14 | A second independent reviewer does not refute these points (Opus by the owner's permission of 2026-12-26) | not met: the judgement on the build of `2c6bdc8d` is the next step |
+| 13 | Security review of alpha.9 to the pilot build with no critical or high finding open, and the two required tests | **not met on `2c6bdc8d`**: the record did not cover `install.sh` nor `hook-check`, and it called finding 22 information. A sixth pass now covers both, and a dated correction says what was wrong. The new build needs a pass of its own. Before that: five passes by independent models that did not write the code, up to `f70a901b`, whose tree is the one of `2c6bdc8d`: 0 critical, 0 high; open are 2 medium that need an old Git, 8 low and 12 notes; a thirteenth, two sentences of the documents, is corrected in #2091 ([record](security-review-alpha10-20261227.md)). The two required tests exist and pass. History: the review of 2026-12-26 had no record that another person could read, and was refuted for that |
+| 14 | A second independent reviewer does not refute these points (Opus by the owner's permission of 2026-12-26) | **not met**: refuted on `fc699c4f` (2026-12-26) and on `2c6bdc8d` (2026-12-27) |
 | T11 | Inbox accepted. It counts as progress but does not hold the pilot. The beta candidate does need it, or a published negative result with an open issue | not met |
 
 What the gate allows if a part fails. Each case is stated in the publication:

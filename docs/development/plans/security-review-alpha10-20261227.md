@@ -200,6 +200,10 @@ verdict above says that no open finding gives a wrong answer or a false independ
   directory (high), and a branch name that a tag or another ref also has (medium).
 - **Finding 9 is more than new dates.** `git diff` also holds the lock of the index meanwhile, so a `git add` of the user can fail.
 
+- **One finding of an earlier review was left out of the 33: the release is not signed.** The tag says which package you get, so whoever controls the
+  repository on GitHub could change it. The review of 2026-12-26 rated it medium. No reason was recorded for leaving it out, so it stays medium and open. What
+  limits it: compare the commit of the package with the one that the release page names.
+
 The build of `2c6bdc8d` was not published. alpha.9, which was already withdrawn, was not tried for these three. The passes above stay as
 they were written, and this section holds where they differ. The corrections are in section 18 of the
 [path rules](analyzer-path-rule-set-20261224.md); the build that has them needs its own pass.
