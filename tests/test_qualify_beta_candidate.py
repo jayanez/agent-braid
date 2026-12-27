@@ -24,7 +24,7 @@ from unittest import mock
 from scripts import qualify_beta_candidate as module
 from scripts import spec094_measure as measure
 from scripts.beta_session_ledger import Ledger
-from scripts.build_native_plugin import tree_digest
+from scripts.build_native_plugin import VERSION, tree_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = next((name for name, system in module.PLATFORMS.items() if system == (platform.system(), platform.machine())), None)
@@ -216,7 +216,7 @@ class Case(unittest.TestCase):
     def arguments(self, **changes: object) -> list[str]:
         for name in ("build", "baseline"):
             (self.directory / name).mkdir(exist_ok=True)
-        values = {"version": "0.1.0-alpha.10", "platform": HERE, "host": "none", "build": self.directory / "build",
+        values = {"version": VERSION, "platform": HERE, "host": "none", "build": self.directory / "build",
                   "build-sha256": "0" * 64, "baseline": self.directory / "baseline", "baseline-sha256": "1" * 64,
                   "work": self.directory / "work", "output": self.directory / "record.json", **changes}
         return [word for name, value in values.items() if value is not None

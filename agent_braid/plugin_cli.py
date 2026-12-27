@@ -252,7 +252,7 @@ def _doctor(args, home):
     try:
         registry.inspect_registry(home)
     except registry.MigrationRequired:
-        pass  # the router reports it as a status
+        output = PluginRouter(home, root).status()  # a status of its own, answered below
     except registry.RegistryError as exc:
         newer = isinstance(exc, registry.RegistryNewer)
         problem('registry-newer' if newer else 'registry-unusable', f"{exc}: {exc.repair['path']}; {exc.repair['note']}",
@@ -306,7 +306,8 @@ def _doctor(args, home):
     if output['status'] == 'setup-required':
         problem('no-usable-workspace' if rows or output['unsafeWorkspaces'] else 'setup-required',
                 'No registered repository can be used; from a repository, preview its registration, then apply its digest. '
-                'plugin register does it in one step, worktrees included, with one question', register)
+                'plugin register does it in one step, worktrees included, with one question'
+                + (f'. {registry.COPY_NOTE}' if registry.copy_without_registry(home) else ''), register)
 
     output['notChecked'] = ['host-connection']
     if root:

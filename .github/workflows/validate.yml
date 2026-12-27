@@ -132,7 +132,7 @@ jobs:
       # The wheel and sdist build tests (tests/test_view_packaging.py) need the declared build backend;
       # requiring them makes a missing backend or a packaging regression fail instead of skip.
       - name: Install the package build backend
-        run: python3 -m pip install 'setuptools>=68'
+        run: python3 -m pip install 'setuptools>=77'
 
       - name: Check that the shards partition every test module
         run: python3 -m scripts.test_shards --check --total 6
