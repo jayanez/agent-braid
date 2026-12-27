@@ -122,9 +122,10 @@ AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch
 
 ## Managed settings
 
-**Tried on a runner:** the files and results of this section, on 2026-12-25 with Claude Code 2.1.358 on Ubuntu 24.04 x86_64
-([run](https://github.com/jayanez/agent-braid/actions/runs/51731331296), [script](../../scripts/try_managed_settings.py)). The script
-takes the examples from this page and fails when a result differs. It used the published `0.1.0-alpha.10`. It had no login and started no session, so some things [were not seen](#not-seen-without-a-session). The
+**Tried on a runner:** the files and results of this section, on 2026-12-27 with Claude Code 2.1.358 on Ubuntu 24.04 x86_64
+([run](https://github.com/jayanez/agent-braid/actions/runs/52153145540), [script](../../scripts/try_managed_settings.py)). The script
+takes the examples from this page and fails when a result differs. It used the published
+`0.1.0-alpha.10`. It had no login and started no session, so some things [were not seen](#not-seen-without-a-session). The
 statements outside the table that it also checks have the word "checked". What has the word "documented" was only read. Test your own
 file on one machine first. Files:
 `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS (not tried) and `/etc/claude-code/managed-settings.json` on Linux.

@@ -42,7 +42,8 @@ All of it without a session of a model host.
   back to alpha.9, to alpha.10 again and uninstalled. After each change every earlier data file was there with the same content, except the usage counters, which only
   grew. Both workspaces answered with each version ([record](evidence/version-changes-alpha10.json)).
 - **The installation without `--ref`** gave alpha.9, as said above.
-- **Managed settings:** see the [administrator guide](../../docs/pilot/ADMIN_GUIDE.md#managed-settings), which names its run.
+- **Managed settings** on a disposable Linux runner with Claude Code 2.1.358: the 11 examples gave what the
+  [administrator guide](../../docs/pilot/ADMIN_GUIDE.md#managed-settings) says, with no difference (run [52153145540](https://github.com/jayanez/agent-braid/actions/runs/52153145540)).
 
 ## Not observed
 

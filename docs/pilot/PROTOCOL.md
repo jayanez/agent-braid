@@ -63,17 +63,17 @@ mkdir -m 700 ~/braid-export
 
 The export writes a file only if something was counted since the last one. If not, it answers `"status": "empty"` and there is no file.
 
-The counts are totals for each day: calls, answers, refusals and rough duration. These are real lines of a report, from a pre-release commit and
-pending a run on the published build:
+The counts are totals for each day: calls, answers, refusals and rough duration. These are some of the lines of a real report of the
+published `0.1.0-alpha.10`:
 
 <!-- example: counts -->
 ```text
-2026-12-25 mcp analyze-work ok calls all 8
-2026-12-25 mcp analyze-work ok classification conflicting 6
-2026-12-25 mcp analyze-work ok classification independent-candidate 6
-2026-12-25 mcp analyze-work ok classification unknown 3
-2026-12-25 mcp analyze-work refused calls all 1
-2026-12-25 mcp analyze-work refused refusal-reason other 1
+2026-12-27 mcp analyze-work ok calls all 8
+2026-12-27 mcp analyze-work ok classification conflicting 6
+2026-12-27 mcp analyze-work ok classification independent-candidate 6
+2026-12-27 mcp analyze-work ok classification unknown 3
+2026-12-27 mcp analyze-work refused calls all 1
+2026-12-27 mcp analyze-work refused refusal-reason other 1
 ```
 
 They have no names, paths or content. They do have dates, and in a group of five the owner can know who sent a file, so they are
@@ -111,7 +111,8 @@ since then, or two different files that broke each other. The example in the tab
 writes down the reason.
 
 **Refusals by design count.** The tool also refuses on purpose when the tasks of a plan share no file. The usage counts put this under
-`other`, together with real errors, so it cannot be taken out. In the example above, 1 of 9 calls (11 %) was refused, and it was of this kind. So read the 30 % with that in mind: when it is passed, the pilot stops, and the owner asks people what they
+`other`, together with real errors, so it cannot be taken out. In the example above, 1 of 9 calls (11 %) was refused, and it was of this kind. After a change of the registration or of the counts, an open session
+refuses every analysis until it reconnects, and those refusals count too. So read the 30 % with that in mind: when it is passed, the pilot stops, and the owner asks people what they
 were trying to do.
 
 The use per week and the refusals come from what people choose to tell or send. If too few do, the result is "not known", not "passed".

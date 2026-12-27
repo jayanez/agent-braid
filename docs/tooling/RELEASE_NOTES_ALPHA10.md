@@ -94,8 +94,8 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
 - The tool `analyze` needs full commit ids. For branch names and worktrees, use `analyze-work`.
 - A worktree where nothing is written yet is `unknown`, like a branch with no commit of its own.
 - A branch made on another branch of the same request is `ordered` after it. The answer does not say which of the two is first:
-  `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `unknown`: give the
-  base they both started from.
+  `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `conflicting`,
+  because the files of that commit count for both, or `unknown` when that leaves no path that both changed: give the base they both started from.
 - A worktree with more than about 200,000 ignored files that lie outside any ignored directory is not answered (`output-limit`): commit the
   work and give the branch. The number of tracked files is no limit. Ignored files outside any ignored directory cost time: about 0.3 s
   more for 20,000 of them, for each working tree in the request.
@@ -152,8 +152,8 @@ No check used a model session. A check that was not run is not a pass.
 
 - **Not observed in a session, on any system:** an analysis that the model asks for, eight parallel calls from Claude Code, a long call, and a
   call after the directory of the version was deleted.
-- **Not run:** WSL. The installation from the tag was run by the script of the time measurement, not by a person. Codex and OpenCode were not run with this version. Managed settings were tried only with
-  alpha.9, on a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
+- **Not run:** WSL. The installation from the tag was run by the script of the time measurement, not by a person. Codex and OpenCode were not run with this version. Managed settings were tried only on
+  a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
 - **Security review** of the difference between alpha.9 and this source, installer included, made in eight passes by independent models that did not write the code, not
   by a person ([record](../development/plans/security-review-alpha10-20261227.md)). No critical and no high finding is open. What the passes found in the
   way Git is used, and a high one in the [installation without the plugin](INSTALL.md), was corrected before this build. **Two medium findings stay open, and both depend on the version of Git** ([versions](../pilot/ADMIN_GUIDE.md#git-versions)):

@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Full answers and details
 
-The long half of the [guide](GUIDE.md). Every answer below is real, but it comes from a **pre-release commit** and is **pending a run on the
-published build** ([what was run](README.md#what-was-run)). The answers are the engine's own, on a small example repository. How Claude words
+The long half of the [guide](GUIDE.md). Every answer below is real: it was run on 2026-12-27 on the published `0.1.0-alpha.10`, on macOS arm64
+and without a session ([what was run](README.md#what-was-run)). The answers are the engine's own, on a small example repository. How Claude words
 them in a session was not tried. Agent Braid answers only when you ask; it sends no automatic notices.
 
 ## Before you install
@@ -147,7 +147,8 @@ answered in the same way. A worktree in the middle of a merge, a rebase or a che
 that command, and ask again.
 
 A branch made on top of another branch of the same request is `ordered` after it, whatever files the two changed: the later one already
-holds the earlier one. The answer does not say which is the later one; `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `unknown`: give the base they both started from.
+holds the earlier one. The answer does not say which is the later one; `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `conflicting`, because the files of that commit count for both, or `unknown` when that leaves no path
+that both changed: give the base they both started from.
 
 ## Turn it off for now
 
