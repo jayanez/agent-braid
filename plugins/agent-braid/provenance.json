@@ -1,62 +1,63 @@
 {
+  "buildToolsLockSha256": "7445d6295df91775dd65bc8065f48b2e98bfe28be4d090eae3f9b0a20fe51426",
   "canonicalSkills": {
-    "bundleSha256": "413b13e44af8677e0ded5c45cdbcf76e46a26485a12a9c11990ad9d39e1417ea",
+    "bundleSha256": "7ed0ce40dc6666bc706d743c1a6925cec60888a15b2652d6d24449d365a4e8b2",
     "bundleVersion": "0.1.0",
     "skills": [
       {
         "description": "Use when inspecting proposed work for interactions, dependencies, conflicts, conditions, or unknowns.",
         "license": "CC-BY-SA-4.0",
         "name": "agent-braid-analyze",
-        "sha256": "70e5ea781ac055bb5cdc653fad943c6c3d7c4d951085f57cdf1e949bf3d5f83f",
-        "sizeBytes": 8981
+        "sha256": "514868f6016cdfee1b062aa6ed4714f9641280460767bc664a733783252788e7",
+        "sizeBytes": 11186
       },
       {
         "description": "Use when preparing an advisory order for bounded work and explaining constraints or missing operator authority.",
         "license": "CC-BY-SA-4.0",
         "name": "agent-braid-plan",
-        "sha256": "90970a2d5930400dcb5344389c28ab18236086a5dd194379ea2f329f37e4cfb3",
-        "sizeBytes": 2466
+        "sha256": "f410e026d70006cf632d51ee8bf195ae56998006738c2eb41dfa61cc1b7dc7cc",
+        "sizeBytes": 2571
       },
       {
         "description": "Use only when executing an exact prepared batch that already has a matching operator grant.",
         "license": "CC-BY-SA-4.0",
         "name": "agent-braid-execute",
-        "sha256": "d2f2a4598ab498663bd9854ee9cfa854a77ee64167adca39adeced33bd0b5f43",
-        "sizeBytes": 2456
+        "sha256": "f94a4a6aaf8f40bd2cb554a942a92dd8b6d1ab03016d9bb3ae5829426e3dc10d",
+        "sizeBytes": 2719
       },
       {
         "description": "Use when inspecting an interrupted owned run and deciding whether existing authority permits bounded recovery.",
         "license": "CC-BY-SA-4.0",
         "name": "agent-braid-recover",
-        "sha256": "0d2d02c291514c6c09a456791bf1521fa12719efe8ada608e3566b422586e27f",
-        "sizeBytes": 2038
+        "sha256": "4c40d1c74293a4d08578a96293e65361783734e394aec374ad07484279cb1bc0",
+        "sizeBytes": 2214
       },
       {
         "description": "Use when explaining or exporting a bounded Agent Braid result with its provenance, uncertainty, and observation limits.",
         "license": "CC-BY-SA-4.0",
         "name": "agent-braid-evidence",
-        "sha256": "3618f553971f85b51fb90e465b30a6423e2cb52dfcbfecdea4c320429771cba1",
-        "sizeBytes": 3072
+        "sha256": "052877cbeddb905e017f0a6f42e28afce1fbe0843caed96a7c2a1400b62b204a",
+        "sizeBytes": 3084
       }
     ]
   },
   "correspondingSource": {
-    "path": "sources/agent-braid-0.1.0-alpha.9-source.tar.gz",
-    "sha256": "294e487f552d11e8343b1097f6c543dd021075f6edd214b2c70f7660e13cd6d0"
+    "path": "sources/agent-braid-0.1.0-alpha.10-source.tar.gz",
+    "sha256": "f3df3fca64fba7a956a81af38d6dd13274fc7430dd5e92de0491bf8769b19a7e"
   },
   "dependencies": {
     "linux-x86_64": [
       {
         "license": "AGPL-3.0-only",
         "licenseFiles": [
-          "agent_braid-0.1.0a2.dist-info/licenses/LICENSE",
-          "agent_braid-0.1.0a2.dist-info/licenses/NOTICE",
+          "agent_braid-0.1.0a3.dist-info/licenses/LICENSE",
+          "agent_braid-0.1.0a3.dist-info/licenses/NOTICE",
           "agent_braid/tooling_assets/licenses/AGPL-3.0-only.txt",
           "agent_braid/tooling_assets/licenses/CC-BY-SA-4.0.txt",
           "agent_braid/view_assets/web/vendor/three/LICENSE"
         ],
         "name": "agent-braid",
-        "version": "0.1.0a2"
+        "version": "0.1.0a3"
       },
       {
         "license": "MIT",
@@ -175,10 +176,10 @@
       {
         "license": "Apache-2.0",
         "licenseFiles": [
-          "opentelemetry_api-1.45.1.dist-info/licenses/LICENSE"
+          "opentelemetry_api-1.45.2.dist-info/licenses/LICENSE"
         ],
         "name": "opentelemetry-api",
-        "version": "1.45.1"
+        "version": "1.45.2"
       },
       {
         "license": "BSD-3-Clause",
@@ -291,14 +292,14 @@
       {
         "license": "AGPL-3.0-only",
         "licenseFiles": [
-          "agent_braid-0.1.0a2.dist-info/licenses/LICENSE",
-          "agent_braid-0.1.0a2.dist-info/licenses/NOTICE",
+          "agent_braid-0.1.0a3.dist-info/licenses/LICENSE",
+          "agent_braid-0.1.0a3.dist-info/licenses/NOTICE",
           "agent_braid/tooling_assets/licenses/AGPL-3.0-only.txt",
           "agent_braid/tooling_assets/licenses/CC-BY-SA-4.0.txt",
           "agent_braid/view_assets/web/vendor/three/LICENSE"
         ],
         "name": "agent-braid",
-        "version": "0.1.0a2"
+        "version": "0.1.0a3"
       },
       {
         "license": "MIT",
@@ -417,10 +418,10 @@
       {
         "license": "Apache-2.0",
         "licenseFiles": [
-          "opentelemetry_api-1.45.1.dist-info/licenses/LICENSE"
+          "opentelemetry_api-1.45.2.dist-info/licenses/LICENSE"
         ],
         "name": "opentelemetry-api",
-        "version": "1.45.1"
+        "version": "1.45.2"
       },
       {
         "license": "BSD-3-Clause",
@@ -530,7 +531,7 @@
       }
     ]
   },
-  "dependencyLockSha256": "edea0fa7a788ce6c94ef2576d9244cbc26fb2caff4e779f7070c3d9425ab542f",
+  "dependencyLockSha256": "9d007f24d22c421b9aec0570c495ebc6e7f3e7b18a3974d0e9aa9a42fdd02409",
   "hosts": [
     "codex",
     "claude",
@@ -543,54 +544,136 @@
     "linux-x86_64": {
       "build": "20261013",
       "bytecode": {
-        "compiler": "3.12.13 (main, Jun 23 2026, 15:44:24) [Clang 22.1.3 ]",
+        "compiler": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
         "mode": "checked-hash",
         "optimization": 0,
         "reason": "Core subprocesses use sys.executable without -B; hash caches survive Git/relocation mtimes"
       },
+      "libraries": [
+        {
+          "license": "PSF-2.0",
+          "name": "CPython",
+          "text": "LICENSES/runtime/LICENSE.cpython.txt",
+          "version": "3.12.15"
+        },
+        {
+          "license": "Apache-2.0",
+          "name": "OpenSSL",
+          "text": "LICENSES/runtime/LICENSE.openssl-3.txt",
+          "version": "3.5.9"
+        },
+        {
+          "license": "public domain",
+          "name": "SQLite",
+          "text": "LICENSES/runtime/LICENSE.sqlite.txt",
+          "version": "3.53.1"
+        },
+        {
+          "license": "MIT",
+          "name": "Expat",
+          "text": "LICENSES/runtime/LICENSE.expat.txt",
+          "version": "2.9.0"
+        },
+        {
+          "license": "MIT",
+          "name": "libffi",
+          "text": "LICENSES/runtime/LICENSE.libffi.txt",
+          "version": "3.8.0"
+        },
+        {
+          "license": "bzip2-1.0.6",
+          "name": "bzip2",
+          "text": "LICENSES/runtime/LICENSE.bzip2.txt",
+          "version": "1.0.8"
+        },
+        {
+          "license": "0BSD",
+          "name": "liblzma (XZ Utils)",
+          "text": "LICENSES/runtime/LICENSE.liblzma.txt",
+          "version": "5.8.4"
+        },
+        {
+          "license": "BSD-2-Clause",
+          "name": "mpdecimal",
+          "text": "LICENSES/runtime/LICENSE.mpdecimal.txt",
+          "version": "4.0.0"
+        },
+        {
+          "license": "BSD-3-Clause",
+          "name": "libuuid",
+          "text": "LICENSES/runtime/LICENSE.libuuid.txt",
+          "version": "1.0.3"
+        },
+        {
+          "license": "Zlib",
+          "name": "zlib",
+          "text": "LICENSES/runtime/LICENSE.zlib.txt",
+          "version": "1.3.2"
+        },
+        {
+          "license": "X11",
+          "name": "ncurses",
+          "text": "LICENSES/runtime/LICENSE.ncurses.txt",
+          "version": "6.5"
+        },
+        {
+          "license": "BSD-3-Clause",
+          "name": "libedit",
+          "text": "LICENSES/runtime/LICENSE.libedit.txt",
+          "version": "20240808-3.1"
+        },
+        {
+          "license": "Apache-2.0",
+          "name": "OpenSSL in the cryptography wheel",
+          "text": "LICENSES/runtime/LICENSE.openssl-3.txt",
+          "version": "4.0.3"
+        },
+        {
+          "license": "MIT",
+          "name": "libffi in the cffi wheel",
+          "text": "LICENSES/runtime/LICENSE.libffi.txt",
+          "version": "not stated by the wheel"
+        }
+      ],
       "materializedAliases": [
         {
           "path": "bin/2to3",
           "target": "bin/2to3-3.12"
         },
         {
-          "path": "bin/python3",
-          "target": "bin/python3.12"
+          "path": "bin/pydoc3",
+          "target": "bin/pydoc3.12"
         },
         {
           "path": "bin/python",
           "target": "bin/python3.12"
         },
         {
-          "path": "bin/idle3",
-          "target": "bin/idle3.12"
+          "path": "bin/python3",
+          "target": "bin/python3.12"
         },
         {
           "path": "bin/python3-config",
           "target": "bin/python3.12-config"
         },
         {
-          "path": "bin/pydoc3",
-          "target": "bin/pydoc3.12"
-        },
-        {
           "path": "lib/libpython3.12.so",
           "target": "lib/libpython3.12.so.1.0"
-        },
-        {
-          "path": "lib/pkgconfig/python3.pc",
-          "target": "lib/pkgconfig/python-3.12.pc"
         },
         {
           "path": "lib/pkgconfig/python3-embed.pc",
           "target": "lib/pkgconfig/python-3.12-embed.pc"
         },
         {
-          "path": "share/man/man1/python3.1",
-          "target": "share/man/man1/python3.12.1"
+          "path": "lib/pkgconfig/python3.pc",
+          "target": "lib/pkgconfig/python-3.12.pc"
         },
         {
           "path": "share/man/man1/python.1",
+          "target": "share/man/man1/python3.12.1"
+        },
+        {
+          "path": "share/man/man1/python3.1",
           "target": "share/man/man1/python3.12.1"
         }
       ],
@@ -606,50 +689,108 @@
     "macos-arm64": {
       "build": "20261013",
       "bytecode": {
-        "compiler": "3.12.13 (main, Jun 23 2026, 15:44:24) [Clang 22.1.3 ]",
+        "compiler": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
         "mode": "checked-hash",
         "optimization": 0,
         "reason": "Core subprocesses use sys.executable without -B; hash caches survive Git/relocation mtimes"
       },
+      "libraries": [
+        {
+          "license": "PSF-2.0",
+          "name": "CPython",
+          "text": "LICENSES/runtime/LICENSE.cpython.txt",
+          "version": "3.12.15"
+        },
+        {
+          "license": "Apache-2.0",
+          "name": "OpenSSL",
+          "text": "LICENSES/runtime/LICENSE.openssl-3.txt",
+          "version": "3.5.9"
+        },
+        {
+          "license": "public domain",
+          "name": "SQLite",
+          "text": "LICENSES/runtime/LICENSE.sqlite.txt",
+          "version": "3.53.1"
+        },
+        {
+          "license": "MIT",
+          "name": "Expat",
+          "text": "LICENSES/runtime/LICENSE.expat.txt",
+          "version": "2.9.0"
+        },
+        {
+          "license": "MIT",
+          "name": "libffi",
+          "text": "LICENSES/runtime/LICENSE.libffi.txt",
+          "version": "3.8.0"
+        },
+        {
+          "license": "bzip2-1.0.6",
+          "name": "bzip2",
+          "text": "LICENSES/runtime/LICENSE.bzip2.txt",
+          "version": "1.0.8"
+        },
+        {
+          "license": "0BSD",
+          "name": "liblzma (XZ Utils)",
+          "text": "LICENSES/runtime/LICENSE.liblzma.txt",
+          "version": "5.8.4"
+        },
+        {
+          "license": "BSD-2-Clause",
+          "name": "mpdecimal",
+          "text": "LICENSES/runtime/LICENSE.mpdecimal.txt",
+          "version": "4.0.0"
+        },
+        {
+          "license": "BSD-3-Clause",
+          "name": "libuuid",
+          "text": "LICENSES/runtime/LICENSE.libuuid.txt",
+          "version": "1.0.3"
+        },
+        {
+          "license": "Apache-2.0",
+          "name": "OpenSSL in the cryptography wheel",
+          "text": "LICENSES/runtime/LICENSE.openssl-3.txt",
+          "version": "4.0.3"
+        }
+      ],
       "materializedAliases": [
         {
           "path": "bin/2to3",
           "target": "bin/2to3-3.12"
         },
         {
-          "path": "bin/python3",
-          "target": "bin/python3.12"
+          "path": "bin/pydoc3",
+          "target": "bin/pydoc3.12"
         },
         {
           "path": "bin/python",
           "target": "bin/python3.12"
         },
         {
-          "path": "bin/idle3",
-          "target": "bin/idle3.12"
+          "path": "bin/python3",
+          "target": "bin/python3.12"
         },
         {
           "path": "bin/python3-config",
           "target": "bin/python3.12-config"
         },
         {
-          "path": "bin/pydoc3",
-          "target": "bin/pydoc3.12"
+          "path": "lib/pkgconfig/python3-embed.pc",
+          "target": "lib/pkgconfig/python-3.12-embed.pc"
         },
         {
           "path": "lib/pkgconfig/python3.pc",
           "target": "lib/pkgconfig/python-3.12.pc"
         },
         {
-          "path": "lib/pkgconfig/python3-embed.pc",
-          "target": "lib/pkgconfig/python-3.12-embed.pc"
-        },
-        {
-          "path": "share/man/man1/python3.1",
+          "path": "share/man/man1/python.1",
           "target": "share/man/man1/python3.12.1"
         },
         {
-          "path": "share/man/man1/python.1",
+          "path": "share/man/man1/python3.1",
           "target": "share/man/man1/python3.12.1"
         }
       ],
@@ -662,38 +803,39 @@
     }
   },
   "schema": "agent-braid-plugin-provenance/v1",
+  "setuptoolsVersion": "84.2.1",
   "skillNaming": {
     "policy": "SPEC-054",
     "skills": [
       {
         "canonicalName": "agent-braid-analyze",
-        "canonicalSha256": "70e5ea781ac055bb5cdc653fad943c6c3d7c4d951085f57cdf1e949bf3d5f83f",
+        "canonicalSha256": "514868f6016cdfee1b062aa6ed4714f9641280460767bc664a733783252788e7",
         "packagedName": "analyze",
-        "packagedSha256": "310b237010e43bda6549d8022d25c9dbf8a93a846e55688ab21183e5b971eddb"
+        "packagedSha256": "b457542d683b596e3d24050f8add3f18c07225a03908e73615bb20ad3b9f1bce"
       },
       {
         "canonicalName": "agent-braid-plan",
-        "canonicalSha256": "90970a2d5930400dcb5344389c28ab18236086a5dd194379ea2f329f37e4cfb3",
+        "canonicalSha256": "f410e026d70006cf632d51ee8bf195ae56998006738c2eb41dfa61cc1b7dc7cc",
         "packagedName": "plan",
-        "packagedSha256": "0d0009806e4f3e89bab2db30d28c384085d3297e4f61c49a8afd9ac534f8e16b"
+        "packagedSha256": "e94a2be0b1362e83861fc09eb72dddc982846ac81af011c4f60d61525f265c70"
       },
       {
         "canonicalName": "agent-braid-execute",
-        "canonicalSha256": "d2f2a4598ab498663bd9854ee9cfa854a77ee64167adca39adeced33bd0b5f43",
+        "canonicalSha256": "f94a4a6aaf8f40bd2cb554a942a92dd8b6d1ab03016d9bb3ae5829426e3dc10d",
         "packagedName": "execute",
-        "packagedSha256": "733050c4db5cafc8639aa7569d1961b3384c17ba86ec3861e3772c5aabf5bb17"
+        "packagedSha256": "eaea4dc55438266fa90c198c7e0cdccf0f32e1b606623396bbd4f9404c0549fb"
       },
       {
         "canonicalName": "agent-braid-recover",
-        "canonicalSha256": "0d2d02c291514c6c09a456791bf1521fa12719efe8ada608e3566b422586e27f",
+        "canonicalSha256": "4c40d1c74293a4d08578a96293e65361783734e394aec374ad07484279cb1bc0",
         "packagedName": "recover",
-        "packagedSha256": "88b340a74a6458fe03599010efac1b181771fd76e40218ed1d49a84016e65355"
+        "packagedSha256": "055abd7fa8c07c815be716e07f440c48a7380e4c0dd316107816f52aa20ff865"
       },
       {
         "canonicalName": "agent-braid-evidence",
-        "canonicalSha256": "3618f553971f85b51fb90e465b30a6423e2cb52dfcbfecdea4c320429771cba1",
+        "canonicalSha256": "052877cbeddb905e017f0a6f42e28afce1fbe0843caed96a7c2a1400b62b204a",
         "packagedName": "evidence",
-        "packagedSha256": "b582bea80119e83fb902cda57d5a698c001621975af9e1dcf994488623eb7c41"
+        "packagedSha256": "42dd6ceb5110d88cb5ef93754ebb48c1bd6fd90c0a9522b29b081760623722ea"
       }
     ],
     "substitutions": {
@@ -704,8 +846,8 @@
       "agent-braid-recover": "recover"
     }
   },
-  "sourceCommit": "1b9e15c9157efe97f269378991a84a42f20d28de",
+  "sourceCommit": "10c36e9f445d19c93b0fae83f3f86e82452053f9",
   "sourceDirty": false,
-  "version": "0.1.0-alpha.9",
-  "wheelSha256": "6af7ddc86a777dedbb54f417cf359a2737659f23d228c0f0782f0d21a2882277"
+  "version": "0.1.0-alpha.10",
+  "wheelContentSha256": "65ce0242ce157e8e75f6948dce6bde85dedda4328e1e9849d76cb2e7072482ac"
 }

@@ -83,6 +83,8 @@ def _keys(value: dict, required: tuple[str, ...], optional: tuple[str, ...], mes
     form = "an object with the properties " + ", ".join(sorted(required))
     if optional:
         form += " and optionally " + ", ".join(sorted(optional))
+    if "effects" in missing:
+        form += "; effects is " + analysis.EFFECTS_FORM
     raise InvalidAnalysis(message, pointer=pointer, expected=f"{form} ({'; '.join(detail)})")
 
 
@@ -132,7 +134,7 @@ def _validate_unit(unit: object, base: str) -> dict:
           "an array of unique unit ids")
     effects = unit["effects"]
     _need(isinstance(effects, list) and bool(effects), "effects must be a nonempty array", f"{base}/effects",
-          "a nonempty array of effects")
+          analysis.EFFECTS_FORM)
     normalized = []
     for index, effect in enumerate(effects):
         where = f"{base}/effects/{index}"

@@ -21,6 +21,8 @@ import math
 import re
 from typing import Any
 
+from . import host_registry
+
 SCHEMA_VERSION = "agent-braid-loom/v0.1"  # what this package's adapters emit unless they set a v0.2 member
 SCHEMA_VERSION_V02 = "agent-braid-loom/v0.2"
 SCHEMA_VERSIONS = (SCHEMA_VERSION, SCHEMA_VERSION_V02)
@@ -50,7 +52,7 @@ ADAPTERS = (
     "ownership-notice", "ownership-receipt", "workflow-gate", "host-stream", "otlp-logs",
     "otlp-metrics", "claude-hook", "codex-notify", "codex-hook", "viewer",
 )
-HOSTS = ("braid", "claude", "codex", "other")
+HOSTS = ("braid", *host_registry.stored("viewer-hosts"), "other")
 VERIFICATIONS = ("rehashed", "unverified", "derived")
 
 IDENTIFIER_PATTERN = r"^(?:sha256:[0-9a-f]{64}|[A-Za-z0-9][A-Za-z0-9_.:-]{0,63})$"

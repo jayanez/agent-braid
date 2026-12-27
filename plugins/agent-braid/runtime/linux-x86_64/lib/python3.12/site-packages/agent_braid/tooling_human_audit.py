@@ -14,6 +14,8 @@ import json
 import re
 from typing import Any, Mapping, Sequence
 
+from . import host_registry
+
 
 POLICY_SCHEMA = "agent-braid-m45-human-audit-policy-v1"
 SELECTION_SCHEMA = "agent-braid-m45-human-audit-selection-v1"
@@ -26,7 +28,7 @@ ESCALATION = "cell-on-confirmed-discrepancy-cohort-on-critical-v1"
 REVIEW_MODEL = "gpt-6-luna"
 MODEL_ROLES = ("technical", "adversarial")
 # These are the fixed original design, rather than a caller-selected population.
-HOSTS = ("codex", "claude-code")
+HOSTS = host_registry.stored("tooling-measurement")
 ARMS = ("cli", "mcp-only", "mcp-plus-skills")
 JOURNEY_CLASSES = (
     "analyze-interactions", "prepare-advisory-plan", "refuse-missing-grant",

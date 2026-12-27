@@ -18,7 +18,10 @@
 # harness2/core/recursion.py (Stage, _run_stage, run_sequential) and the candidate
 # comparison that includes the unchanged base from
 # harness2/core/selection.py (assign_ids, selection_pool) at
-# 1cfe254e8d25b15f37048c3730134686abe60335. Changes: one fixed round, injected
+# 1cfe254e8d25b15f37048c3730134686abe60335; later upstream fixes were reviewed through
+# 6868817518876de8fd170c6a8354daca273b6191 on 2026-12-13 (dispositions in SPEC-048
+# research-evidence/source-identity.json, reviewedThrough; this module is unchanged by
+# that review). Changes: one fixed round, injected
 # proposer/prober callbacks instead of model sessions or thread pools, a frozen
 # hash-bound selection policy, explicit keep-base/inconclusive/refused outcomes,
 # strict untrusted-output validation, protected-surface checks reused from

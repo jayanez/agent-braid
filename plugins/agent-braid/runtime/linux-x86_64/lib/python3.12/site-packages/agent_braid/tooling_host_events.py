@@ -13,7 +13,9 @@ import re
 import signal
 from typing import Any, Literal
 
-Host = Literal["codex", "claude"]
+from . import host_registry
+
+Host = Literal[host_registry.stored("host-events")]
 MAX_STREAM_BYTES = 2 * 1024 * 1024
 MAX_LINE_BYTES = 128 * 1024
 MAX_DEPTH = 32
@@ -180,7 +182,7 @@ def parse_host_events(
     Claude callers must pass a version new enough for isolated ``--bare`` use
     and should supply expected model/server names from the capture plan.
     """
-    if host not in ("codex", "claude"):
+    if host not in host_registry.stored("host-events"):
         raise HostEventError("unsupported host")
     parsed_version = _version(version, host)
     if type(exit_code) is not int:
