@@ -52,8 +52,8 @@ def run(args) -> int:
     if args.telemetry_command == 'audit-logs':
         return _run_audit(args)
     from .tooling_telemetry import Store
+    store = Store()
     try:
-        store = Store()
         method = getattr(store, args.telemetry_command)
         output = method(args.file) if args.telemetry_command in {'export', 'merge'} else method()
         if args.format == 'json':
@@ -71,6 +71,7 @@ def run(args) -> int:
             print(json.dumps(output, sort_keys=True, indent=2))
         return 0
     except (ValueError, OSError, ImportError):
-        # No exception payload, source data or paths enter diagnostics.
-        print('local telemetry refused: invalid batch, unsafe/unavailable storage or local capacity limit', file=sys.stderr)
+        # No exception payload or source data. The store directory is named here only: this command runs in the user's terminal.
+        print('local telemetry refused: invalid batch, unsafe/unavailable storage or local capacity limit; '
+              f'store directory: {store.directory}', file=sys.stderr)
         return 2

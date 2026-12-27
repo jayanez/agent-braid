@@ -118,7 +118,8 @@ Git and the selected host (Claude Code, Codex or OpenCode) must already be insta
 > **⚡ One command, every host on your PATH**
 >
 > For **macOS arm64** and **Linux x86_64 (glibc 2.28+)**, with the bundled
-> runtime: no Python needed. The installer stops with a message on other platforms
+> runtime: no Python needed. For Claude Code, a build of 0.1.0-alpha.10 needed a download of
+> about 109 MiB and about 920 MiB on disk. The installer stops with a message on other platforms
 > (macOS x86_64, Linux arm64), and the plugin has not been observed on WSL yet.
 > There, use the [Python fallback install](docs/tooling/INSTALL.md).
 >
@@ -259,8 +260,9 @@ can be re-run independently.*
 
 **Status of this install path.** Which host and platform combinations have been
 observed, and which have not, is recorded with dates and evidence in
-[STATUS](docs/STATUS.md#native-plugin-release). Always install the latest release;
-the commands above do.
+[STATUS](docs/STATUS.md#native-plugin-release). The commands above follow the branch
+`plugin-dist`, which stays on the withdrawn `0.1.0-alpha.9`. A pilot version is
+installed only by its tag: add `--ref` and that tag to the installer.
 
 <details>
 <summary><strong>Use the CLI directly (Python 3.12+)</strong></summary>

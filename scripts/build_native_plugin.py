@@ -8,6 +8,7 @@ import compileall
 import gzip
 import hashlib
 from importlib import metadata
+import importlib.util
 import json
 import os
 import py_compile
@@ -575,11 +576,26 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
         launch = plugin / 'launch'
         launch.write_text('''#!/bin/sh
 set -eu
-plugin_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-case "$(uname -s):$(uname -m)" in
-  Darwin:arm64) plugin_platform=macos-arm64 ;;
-  Linux:x86_64) plugin_platform=linux-x86_64 ;;
-  *) echo 'Agent Braid: unsupported platform; use a supported local host' >&2; exit 2 ;;
+# Before the first program starts: a relative or empty entry of PATH names a directory below the current one, which can be
+# a repository that carries a `git` of its own. Only the absolute entries stay, here and in every program started below.
+plugin_rest=${PATH-}:
+plugin_path=
+while [ -n "$plugin_rest" ]; do
+  plugin_entry=${plugin_rest%%:*}
+  plugin_rest=${plugin_rest#*:}
+  case "$plugin_entry" in /*) plugin_path=$plugin_path${plugin_path:+:}$plugin_entry ;; esac
+done
+export PATH="${plugin_path:-/usr/bin:/bin}"
+case "$0" in */*) ;; *) echo 'Agent Braid: start launch by its path' >&2; exit 2 ;; esac
+plugin_root=$(CDPATH= cd -- "${0%/*}/" && pwd -P)
+plugin_system="$(uname -s) $(uname -m)"
+case "$plugin_system" in
+  'Darwin arm64') plugin_platform=macos-arm64 ;;
+  'Linux x86_64') plugin_platform=linux-x86_64 ;;
+  *)
+    [ "$plugin_system" != 'Darwin x86_64' ] || plugin_system="$plugin_system (on an Apple silicon Mac, use a terminal that does not run under Rosetta)"
+    printf '%s\\n' "Agent Braid: Unsupported platform: $plugin_system. The native plugin runs on macOS on Apple silicon (arm64) and on Linux x86_64 with glibc 2.28 or later. On other platforms use the Python fallback install: https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md" >&2
+    exit 2 ;;
 esac
 plugin_python="$plugin_root/runtime/$plugin_platform/bin/python3.12"
 [ -x "$plugin_python" ] || { echo 'Agent Braid: runtime missing; reinstall the native plugin' >&2; exit 2; }
@@ -629,7 +645,9 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         _json(plugin / 'provenance.json', {'schema': 'agent-braid-plugin-provenance/v1', 'version': VERSION,
             'sourceCommit': candidate, 'sourceDirty': dirty, 'wheelContentSha256': wheel_digest(wheel),
             'dependencyLockSha256': file_hash(ROOT / 'requirements-native-plugin.txt'),
-            'buildToolsLockSha256': file_hash(BUILD_TOOLS_LOCK), 'runtimes': runtime_provenance,
+            'buildToolsLockSha256': file_hash(BUILD_TOOLS_LOCK),
+            # The one version that PIP_CONSTRAINT lets the wheel build use.
+            'setuptoolsVersion': re.search(r'^setuptools==(\S+)', BUILD_TOOLS_LOCK.read_text(), re.M)[1], 'runtimes': runtime_provenance,
             'dependencies': package_licenses, 'canonicalSkills': bundle.inventory(),
             'skillNaming': {'policy': 'SPEC-054', 'substitutions': SKILL_SUBSTITUTIONS, 'skills': skill_provenance},
             **({'hosts': ['codex', 'claude', 'opencode']} if include_opencode else {}),
@@ -682,6 +700,12 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
             'lightningPromotionWarnings': promotion_warnings}
 
 
+def require_build_package():
+    # A directory named `build` in the checkout is found too, but it has no origin.
+    if getattr(importlib.util.find_spec('build'), 'origin', None) is None:
+        raise SystemExit('The Python package build is missing; run: python3 -m pip install --require-hashes -r requirements-build.txt')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
@@ -703,4 +727,5 @@ def main():
 
 
 if __name__ == '__main__':
+    require_build_package()
     main()

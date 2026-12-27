@@ -27,7 +27,8 @@ OPTIONAL_KEYS = {'systemOne', 'lightning'}
 MAX_BYTES = 256 * 1024
 MAX_WORKSPACES = 64
 REGISTRY_NAME = 'registry.json'
-BACKUP_NAME = 'registry.json.bak'  # the registry the last applied change replaced; no reader serves it
+BACKUP_NAME = 'registry.json.bak'  # a copy of the last registry that `apply` wrote; no reader serves it
+EARLIER_NAME = 'registry.json.earlier'  # that copy, when `apply` found no registry beside it; no reader serves it either
 
 
 class RegistryError(ValueError):
@@ -322,22 +323,37 @@ def _damage_repair(home: Path) -> dict:
                        'export', f'AGENT_BRAID_HOME={home.resolve(strict=False)}')
     if home.exists() and not home.is_dir():
         return _repair(home, 'the plugin home must be a directory', 'ls', '-ld', home)
-    aside = path.with_name(f'{REGISTRY_NAME}.damaged')
-    while os.path.lexists(aside):
-        aside = aside.with_name(f'{aside.name}-next')
     repair = _repair(path, 'move it aside and set up again: results are kept, and consent and runtime start off',
-                     'mv', path, aside)
-    try:
-        backup = _raw(home, BACKUP_NAME)
-        if backup is None:
-            return repair
-        _inspect(backup, home)
-    except (RegistryError, OSError):
-        return repair
+                     'mv', path, _free_name(path.with_name(f'{REGISTRY_NAME}.damaged')))
     # Never the command: a copy skips the preview and digest that every other change of consent needs.
-    return dict(repair, note=f"{repair['note']}. {BACKUP_NAME} beside it is the registry from before the last change; it "
-                             'can hold consent, runtime or repositories which that change withdrew, so read it first and '
-                             f'copy it to {REGISTRY_NAME} only to have all of it back')
+    return dict(repair, note=f"{repair['note']}. After the move: {COPY_NOTE}") if _copy_is_valid(home) else repair
+
+
+COPY_NOTE = (f'{BACKUP_NAME} is a copy of the last registry that this plugin wrote; copy it to {REGISTRY_NAME} to have its '
+             'repositories, consent and runtime back. What you or an older version of the plugin changed after that is not '
+             'in it, so a consent that was withdrawn then would come back: check the consents afterwards')
+
+
+def _free_name(path: Path) -> Path:
+    while os.path.lexists(path):
+        path = path.with_name(f'{path.name}-next')
+    return path
+
+
+def _copy_is_valid(home: Path) -> bool:
+    try:
+        copy = _raw(home, BACKUP_NAME)
+        if copy is None:
+            return False
+        _inspect(copy, home)
+    except (RegistryError, OSError):
+        return False
+    return True
+
+
+def copy_without_registry(home: Path) -> bool:
+    """Whether the registry is gone and its copy is valid: somebody moved a damaged one aside, or deleted it."""
+    return not os.path.lexists(home / REGISTRY_NAME) and _copy_is_valid(home)
 
 
 def _read(home: Path, *, migrate: bool = False) -> tuple[bytes | None, dict]:
@@ -621,9 +637,9 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
         raise RegistryError('Registry would exceed its 256 KiB limit; remove workspaces or --prune-stale first')
     _decode(after, selected)
     effects = ['Replace only the private workspace registry',
-               'Create missing private result directories; never delete source/results', *apart]
-    if before is not None and not migrated and before != _bytes(value):
-        effects.append(f'Keep the replaced registry as private {BACKUP_NAME} beside it, replacing any earlier copy')
+               'Create missing private result directories; never delete source/results',
+               f'Write a copy of the new registry as private {BACKUP_NAME} beside it, replacing any earlier copy '
+               f'(kept as {EARLIER_NAME} when there is no registry)', *apart]
     kept_stale = sum(found['declared'][e['workspaceId']][e['rootIndex']] in rows[e['workspaceId']]['worktreeRoots']
                      for e in found['stale'] if e['workspaceId'] in rows)
     if prune_stale and (found['stale'] or found['quarantined']):
@@ -631,7 +647,7 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
         for entry in found['quarantined']:
             effects.append(f"Drop unsafe workspace registration {entry['workspaceId'] or '(unidentified)'} "
                            f"(row {entry['index']}): {entry['reason']}; its runtimeEnabled and grantStore "
-                           'configuration is removed and cannot be restored except from a backup')
+                           'configuration is removed and cannot be restored except from a backup of your own')
     elif kept_stale:
         effects.append(f'Keep {kept_stale} stale (missing) worktree root(s) registered but inactive; '
                        'use --prune-stale to remove them')
@@ -678,17 +694,36 @@ def _locked(home: Path):
         os.close(fd)
 
 
-def _replace(home: Path, name: str, raw: bytes) -> None:
-    """Write a private file of the plugin home whole or not at all."""
-    fd, temporary = tempfile.mkstemp(prefix='.registry-', dir=home)
+def _write(home: Path, raw: bytes) -> None:
+    """Replace the registry whole or not at all, and then its copy.
+
+    Both are complete on disk before the first change. The earlier copy goes before the registry changes, because it can
+    hold a consent that this change withdraws: a stop in between leaves no copy, never an old one. With no registry to
+    change, the copy is the only thing left of the earlier one, so it is kept under another name, also when this version
+    cannot use it: another mode, or the schema of a newer version. Once the registry is
+    replaced the change is made: a copy that cannot be written then is a missing copy, not a refusal.
+    """
+    copy = home / BACKUP_NAME
+    staged = []
     try:
-        with os.fdopen(fd, 'wb') as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, home / name)
+        for _ in range(2):
+            fd, temporary = tempfile.mkstemp(prefix='.registry-', dir=home)
+            staged.append(Path(temporary))
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+        if os.path.lexists(copy) and not os.path.lexists(home / REGISTRY_NAME):
+            os.replace(copy, _free_name(home / EARLIER_NAME))
+        copy.unlink(missing_ok=True)
+        os.replace(staged[0], home / REGISTRY_NAME)
+        try:
+            os.replace(staged[1], copy)
+        except OSError:
+            staged[1].unlink(missing_ok=True)
     except BaseException:
-        Path(temporary).unlink(missing_ok=True)
+        for temporary in staged:
+            temporary.unlink(missing_ok=True)
         raise
 
 
@@ -724,13 +759,11 @@ def apply(home: Path | None, preview: dict, digest: str) -> dict:
                     directory.mkdir(mode=0o700)
                     created.append(directory)
                 _owned(directory, directory=True)
-            # A v0.1 registry keeps no backup (SPEC-046): the migration is one-way.
-            if before is not None and before != raw and not _legacy(before):
-                _replace(selected, BACKUP_NAME, before)
-            _replace(selected, REGISTRY_NAME, raw)
+            _write(selected, raw)
         except BaseException:
-            for directory in reversed(created):
-                directory.rmdir()
+            if _hash(_raw(selected)) == preview['beforeSha256']:  # a registry that did change needs its directories
+                for directory in reversed(created):
+                    directory.rmdir()
             raise
     return {'status': 'configured', 'workspaces': value['workspaces'], 'reconnectRequired': preview['reconnectRequired']}
 
