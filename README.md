@@ -112,13 +112,15 @@ Git and the selected host (Claude Code, Codex or OpenCode) must already be insta
 > **⚠️ `0.1.0-alpha.9` is withdrawn for new installations (2026-12-24).** The commands below still
 > install it. It can answer `independent-candidate` for work that conflicts, so do not use that answer
 > as permission to merge or to run work in parallel. See the
-> [known defects](docs/tooling/DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9). A fixed version is
-> not published yet.
+> [known defects](docs/tooling/DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9). They are corrected in
+> [`0.1.0-alpha.10`](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.10),
+> a pre-release for a small pilot with Claude Code. Install it by its tag, as the
+> [one-page guide](docs/pilot/GUIDE.md) says.
 
 > **⚡ One command, every host on your PATH**
 >
 > For **macOS arm64** and **Linux x86_64 (glibc 2.28+)**, with the bundled
-> runtime: no Python needed. For Claude Code, a build of 0.1.0-alpha.10 needed a download of
+> runtime: no Python needed. For Claude Code, `0.1.0-alpha.10` needed a download of
 > about 109 MiB and about 920 MiB on disk. The installer stops with a message on other platforms
 > (macOS x86_64, Linux arm64), and the plugin has not been observed on WSL yet.
 > There, use the [Python fallback install](docs/tooling/INSTALL.md).
@@ -261,8 +263,8 @@ can be re-run independently.*
 **Status of this install path.** Which host and platform combinations have been
 observed, and which have not, is recorded with dates and evidence in
 [STATUS](docs/STATUS.md#native-plugin-release). The commands above follow the branch
-`plugin-dist`, which stays on the withdrawn `0.1.0-alpha.9`. A pilot version is
-installed only by its tag: add `--ref` and that tag to the installer.
+`plugin-dist`, which stays on the withdrawn `0.1.0-alpha.9`. The pilot version is
+installed only by its tag: add `--ref agent-braid--v0.1.0-alpha.10` to the installer.
 
 <details>
 <summary><strong>Use the CLI directly (Python 3.12+)</strong></summary>

@@ -748,7 +748,9 @@ when the base branch has moved. It is published only when the
 [pilot gate](docs/development/plans/beta-owner-delegation-20261224.md#6-pilot-gate) holds.
 It does not end the research alpha.
 
-**Status:** planned on 2026-12-24 ([plan](docs/development/plans/beta-plan-20261224.md),
+**Status:** published on 2026-12-27, without automatic notices and not observed in a session
+([record](specs/046-native-ai-plugins/release-acceptance-alpha10.md)). No pilot has started: inviting people is the
+owner's step ([plan](docs/development/plans/beta-plan-20261224.md),
 [progress](docs/development/plans/beta-progress.md)).
 
 ## BETA — Operational beta

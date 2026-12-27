@@ -1,8 +1,12 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Release notes for 0.1.0-alpha.10
 
-**Draft: not published yet.** A research alpha for a small, voluntary team pilot with Claude Code on macOS arm64 and Linux x86_64
-([pilot kit](../pilot/README.md)). `<tag>` and `<commit>` are the release tag and its source commit: **pending the published build**.
+Published as a pre-release on 2026-12-27. A research alpha for a small, voluntary team pilot with Claude Code on macOS arm64 and Linux x86_64
+([pilot kit](../pilot/README.md)).
+
+- Tag: `agent-braid--v0.1.0-alpha.10`
+- Source commit, which has the installer: `10c36e9f445d19c93b0fae83f3f86e82452053f9`
+- Package commit, which the tag names: `d5d036186f9dd9d551e0acbdc0aaf701175769f8`
 
 ## Why update from alpha.9
 
@@ -47,11 +51,11 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
 
 ## Install, update, go back, delete
 
-In a terminal, inside your repository (**pending the published build**):
+In a terminal, inside your repository:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/<commit>/install.sh -o ~/braid.sh
-sh ~/braid.sh --host claude --ref <tag>
+curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/10c36e9f445d19c93b0fae83f3f86e82452053f9/install.sh -o ~/braid.sh
+sh ~/braid.sh --host claude --ref agent-braid--v0.1.0-alpha.10
 ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch plugin register
 ```
 
@@ -137,17 +141,18 @@ No check used a model session. A check that was not run is not a pass.
   parallel calls that all answered, the update from alpha.9, going back and the deletion, without a loss of data.
   Also the installation, the update, going back and the removal with the release installer and the command line of Claude Code. The marketplace was a
   local one, not GitHub. The check that a removal keeps the data removed alpha.9, because it ran after going back; the removal of this version was
-  checked only together with a new installation, and by following the guide.
+  checked only together with a new installation, and by following the guide. After the publication the same changes were run on macOS with the public tags, with the
+  removal of this version, and all data stayed ([record](../../specs/046-native-ai-plugins/release-acceptance-alpha10.md)).
 - **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download is one shallow clone of about 109 MiB, and Claude Code
   keeps about 920 MiB on disk. Over the network, from the first command to the first answer of `analyze-work`, the slowest of three runs took 8.4 s on a Linux
   runner of GitHub and 14.0 s on one Mac. **That is not a person's time:** a script typed the commands and asked the installed server itself, without a session and
-  without the model, and the package came from a candidate branch. No time is promised. The figure with the published tag is **pending the published build**.
+  without the model, and the package came from a candidate branch. With the published tag the slowest of three took 9.7 s on Linux and 23.5 s on the Mac. No time is promised.
 
 ## Not validated
 
 - **Not observed in a session, on any system:** an analysis that the model asks for, eight parallel calls from Claude Code, a long call, and a
   call after the directory of the version was deleted.
-- **Not run yet:** the installation from the tag, and WSL. Codex and OpenCode were not run with this version. Managed settings were tried only with
+- **Not run:** WSL. The installation from the tag was run by the script of the time measurement, not by a person. Codex and OpenCode were not run with this version. Managed settings were tried only with
   alpha.9, on a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
 - **Security review** of the difference between alpha.9 and this source, installer included, made in eight passes by independent models that did not write the code, not
   by a person ([record](../development/plans/security-review-alpha10-20261227.md)). No critical and no high finding is open. What the passes found in the
@@ -157,6 +162,6 @@ No check used a model session. A check that was not run is not a pass.
   Ten low findings and some notes stay open too. To know: file names of a repository reach the model as they are, and two variables of OpenTelemetry can
   [stop the server at its start](../pilot/ADMIN_GUIDE.md#variables-that-stop-the-server).
 - **The tag is not signed.** The tag, not a signature, says which package you get, so whoever controls the repository on GitHub could change it. A review rated this medium. The
-  [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit that this page will give (**pending the published build**).
+  [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit `d5d036186f9dd9d551e0acbdc0aaf701175769f8`.
 - `independent_validation`: `pending`. No external person has reproduced or audited this release, and no human observation was made.
 - This release does not declare the exit from research alpha.
