@@ -148,7 +148,7 @@ No check used a model session. A check that was not run is not a pass.
   older than 2.31, an analysis can start the file system monitor or a hook of the repository; older than 2.45, such as the Git of Ubuntu 24.04
   and Debian 12, `analyze` and `prepare` can start the program that its configuration names to fetch a missing object. They matter only for a `.git` that somebody else prepared: no clone brings one.
   Eight low findings and some notes stay open too. The one to know: file names of a repository reach the model as they are.
-- **The tag is not signed.** The tag, not a signature, says which package you get, so whoever controls the repository on GitHub could change it. The
+- **The tag is not signed.** The tag, not a signature, says which package you get, so whoever controls the repository on GitHub could change it. A review rated this medium. The
   [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit that this page will give (**pending the published build**).
 - `independent_validation`: `pending`. No external person has reproduced or audited this release, and no human observation was made.
 - This release does not declare the exit from research alpha.
