@@ -291,12 +291,47 @@ class MessageTests(HiddenTestCase):
         away, _ = self.pair(tree, self.commit(self.base, "away", {"other": "x\n"}))
         self.assertEqual(away["classification"], INDEPENDENT)
 
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "root opens every directory")
+    def test_two_working_trees_with_one_unreadable_directory_are_not_compared(self):
+        trees = [self.tree("one"), self.tree("two")]
+        for number, tree in enumerate(trees):
+            (tree / f"own{number}").write_text("own\n")
+            (tree / "data").mkdir()
+            (tree / "data" / "f").write_text(f"{number}\n")
+            (tree / "data").chmod(0)
+            self.addCleanup((tree / "data").chmod, 0o700)
+        interaction, _ = self.pair(*trees)
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.HIDDEN_UNREADABLE))
+
+    def test_a_bad_line_in_a_file_of_the_project_changes_no_answer(self):
+        """The file is committed, so with an answer of `unknown` no working tree of the project would get another one."""
+        for number, (name, content) in enumerate(((".gitattributes", "!lib/** text\n"), (".gitattributes", "*.png binary,-diff\n"),
+                                                  (".gitattributes", None), (".gitignore", None))):
+            with self.subTest(name=name, content=content):
+                tree = self.tree(f"tree{number}")
+                (tree / name).unlink(missing_ok=True)
+                if content is None:
+                    (tree / name).symlink_to("a.txt")
+                else:
+                    (tree / name).write_text(content)
+                self.git("add", "-f", name, cwd=tree)
+                self.git("commit", "-q", "-m", "project", cwd=tree)
+                base = self.git("rev-parse", "HEAD", cwd=tree).strip()
+                (tree / "own").write_text("own\n")
+                read = []
+                original = git_adapter._unread
+                with patch.object(git_adapter, "_unread", lambda messages: read.extend(messages) or original(messages)):
+                    report, _ = analyze_git_with_provenance(self.request(tree, self.commit(base, f"right{number}", {"r": "r\n"}), base))
+                self.assertTrue(read, "the case would make Git write a message")
+                self.assertEqual(report["interactions"][0]["classification"], INDEPENDENT, read)
+
     def test_an_unknown_message_of_git_makes_every_pair_unknown(self):
         self.assertEqual(git_adapter._unread([]), ([], False))
         self.assertEqual(git_adapter._unread([b"warning: could not open directory 'q dir'x/in/': Permission denied"] * 2),
                          (["q dir'x/in"], False))
         self.assertEqual(git_adapter._unread([b"warning: could not open directory 'a?b/': Permission denied"]), ([], True))
-        self.assertEqual(git_adapter._unread([b"warning: unable to access '.gitignore': Permission denied"]), ([], True))
+        self.assertEqual(git_adapter._unread([b"warning: unable to access 'sub/dir/.git': Permission denied"]), ([], True))
+        self.assertEqual(git_adapter._unread([b"warning: unable to access 'x.gitignore': Permission denied"]), ([], True))
         for harmless in (b"warning: in the working copy of 'a', LF will be replaced by CRLF the next time Git touches it",
                          b"warning: LF will be replaced by CRLF in a.",
                          b"The file will have its original line endings in your working directory"):
@@ -377,6 +412,26 @@ class CommittedAndUndoneTests(HiddenTestCase):
         self.assert_hidden(interaction, reasons.HIDDEN_COMMITTED, "a.txt")
         away, _ = self.pair(tree, self.commit(self.base, "away", {"other": "x\n"}))
         self.assertEqual(away["classification"], INDEPENDENT)
+
+
+    def test_a_directory_that_the_commit_renamed_and_the_files_put_back_leaves_no_pair_independent(self):
+        base = self.commit(self.base, "directory", {"old/f": "f\n" * 20, "old/h": "h\n" * 20})
+        tree = self.tree()
+        self.git("checkout", "-q", "--detach", base, cwd=tree)
+        self.git("mv", "old", "new", cwd=tree)
+        self.git("commit", "-q", "-m", "renamed", cwd=tree)
+        head = self.git("rev-parse", "HEAD", cwd=tree).strip()
+        self.git("rm", "-q", "-r", "--cached", "new", cwd=tree)
+        shutil.rmtree(tree / "new")
+        self.git("checkout", "-q", base, "--", "old", cwd=tree)
+        (tree / "a.txt").write_text("edited\n")
+        right = self.commit(base, "right", {"old/g": "g\n"})
+        self.assertNotEqual(subprocess.run(["git", "-C", str(self.repo), "merge-tree", "--write-tree", head, right],
+                                           capture_output=True).returncode, 0)
+        report, provenance = analyze_git_with_provenance(self.request(tree, right, base))
+        self.assertEqual([change["path"] for change in provenance["operations"][0]["changes"]], ["a.txt"])
+        interaction, = report["interactions"]
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.HIDDEN_COMMITTED))
 
 
 class AmbiguousNameTests(HiddenTestCase):

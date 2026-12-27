@@ -247,8 +247,8 @@ HIDDEN_NESTED = (
 )
 HIDDEN_COMMITTED = (
     "One working-tree source is on a commit that changes a path which its files and its index put back, and the other "
-    "source changes that path or hides it in its own index; commit the files as they are, or ask about that commit "
-    "as a source, then ask again."
+    "source changes that path, hides it in its own index or can meet it through a renamed directory; commit the files "
+    "as they are, or ask about that commit as a source, then ask again."
 )
 HIDDEN_SUBMODULE = (
     "One working-tree source holds files in the directory of a submodule, where Git is not asked for uncommitted work, "

@@ -132,8 +132,8 @@ REASON_TABLE = {
     'bisect, so its HEAD and its files do not show the whole of its work; finish that command or abort it, then '
     'ask again.': 'history-incomplete',
     'One working-tree source is on a commit that changes a path which its files and its index put back, and '
-    'the other source changes that path or hides it in its own index; commit the files as they are, or ask '
-    'about that commit as a source, then ask again.': 'external-effect',
+    'the other source changes that path, hides it in its own index or can meet it through a renamed '
+    'directory; commit the files as they are, or ask about that commit as a source, then ask again.': 'external-effect',
     'One working-tree source holds a directory that Git could not open, on a path that the other source '
     'changes or holds in its index only; give your user access to it or move it, then ask again.': 'external-effect',
     'Git reported a problem while it read a working-tree source, so its changes may not all show; run git '

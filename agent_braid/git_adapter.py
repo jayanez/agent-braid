@@ -656,10 +656,13 @@ def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitComman
                "GIT_ALTERNATE_OBJECT_DIRECTORIES": f'"{alternate}"'}
 
 
-# What Git writes beside a listing that succeeds: a directory it left out; advice and line endings, which hide nothing.
+# What Git writes beside a listing that succeeds: a directory it left out; and what hides nothing: advice, line endings, a
+# bad line in an attributes file, and an ignore or attributes file that it does not read, without which more files show.
 _NOT_OPENED = re.compile(rb"warning: could not open directory '(.+)/': ")
 _HARMLESS = re.compile(rb"hint: |warning: (in the working copy of '.*', )?(LF|CRLF) will be replaced by |"
-                           rb"The file will have its original line endings ")
+                           rb"The file will have its original line endings |"
+                           rb"warning: Negative patterns are ignored in git attributes|Use '\\!' for literal leading exclamation|"
+                           rb".* is not a valid attribute name: |warning: unable to access '(.*/)?\.git(ignore|attributes)': ")
 
 
 def _unread(messages: list[bytes]) -> tuple[list[str], bool]:
@@ -1013,6 +1016,9 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
     ``committed``
         Paths that the commits of the working tree change and that its index and its files put
         back: a merge of its ``HEAD`` carries them.
+    ``undone``
+        True when one of them is a deleted path: the commits can have renamed a directory, and then
+        a file that the other source adds to it conflicts at a path that is in neither list.
     ``submodules``
         Submodules whose directory is not empty. Git is not asked for uncommitted work inside one,
         because its own configuration could start a program, so it may hold some. Nor does it name
@@ -1046,7 +1052,8 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
             worktree, *place["ignore"], "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory",
             env=private, budget=budget)]
     committed = [] if place["head"] == place["start"] else _listing(
-        worktree, "diff", "--name-only", "-z", "--no-renames", place["start"], place["head"], "--", env=env, budget=budget)
+        worktree, "diff", "--name-status", "-z", "--no-renames", place["start"], place["head"], "--", env=env, budget=budget)
+    put_back = {_name(name): status for status, name in zip(committed[::2], committed[1::2]) if _name(name) not in changed}
     staged_only = [name for name in map(_name, staged) if name not in changed]
     unreadable, unread = _unread(place["messages"])
     midway = any(os.path.lexists(directory / name) for name in MIDWAY)
@@ -1057,7 +1064,8 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
     return {
         "marked": marks.names,
         "staged": staged_only,
-        "committed": sorted(set(map(_name, committed)) - changed - set(staged_only)),
+        "committed": sorted(set(put_back) - set(staged_only)),
+        "undone": b"D" in put_back.values(),
         "submodules": marks.submodules,
         "unreadable": unreadable,
         "unread": unread,
@@ -1360,7 +1368,7 @@ _HIDDEN = (("marked", reasons.HIDDEN_INDEX_MARK), ("staged", reasons.HIDDEN_STAG
            ("committed", reasons.HIDDEN_COMMITTED), ("submodules", reasons.HIDDEN_SUBMODULE),
            ("unreadable", reasons.HIDDEN_UNREADABLE))
 _IN_THE_INDEX = ("marked", "staged", "committed")
-_BELOW = ("nested", "submodules")  # what one holds there Git does not list, so two of them on one path are not compared
+_BELOW = ("nested", "submodules", "unreadable")  # what one holds there Git does not list, so two of them on one path are not compared
 
 
 def _hidden_pairs(report: dict, sources: dict[str, dict], env: dict[str, str] | None,
@@ -1425,7 +1433,8 @@ def _hidden_pairs(report: dict, sources: dict[str, dict], env: dict[str, str] | 
     for interaction in report["interactions"]:
         shared = set()
         added = [sentence for name in (interaction["left"], interaction["right"])
-                 for state, sentence in (("midway", reasons.WORKTREE_MIDWAY), ("unread", reasons.WORKTREE_UNREAD))
+                 for state, sentence in (("midway", reasons.WORKTREE_MIDWAY), ("unread", reasons.WORKTREE_UNREAD),
+                                         ("undone", reasons.HIDDEN_COMMITTED))
                  if sources[name]["hidden"].get(state)]
         for mine, theirs in ((interaction["left"], interaction["right"]), (interaction["right"], interaction["left"])):
             for cause, sentence in _HIDDEN:
