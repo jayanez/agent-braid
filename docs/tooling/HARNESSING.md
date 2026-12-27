@@ -39,7 +39,7 @@ Spend: EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021
 | Harness skill an agent can discover | not released (SPEC-080) | not released (SPEC-080) | not released (SPEC-080) | planned (SPEC-081) |
 | Harness MCP tool | no (ADR 0043 rejected) | no | no | no |
 | Native harness sessions | laboratory only (SPEC-065), run by the owner | refused | none | none |
-| Harness telemetry | after the next release (#1405) | same | same | — |
+| Harness telemetry | from `0.1.0-alpha.10` (#1405), off by default | same code; alpha.10 not qualified on this host | same code; alpha.10 not qualified on this host | — |
 
 The CLI through the plugin `launch` is the only shipped path: an agent uses the harness only
 when told to run `launch` from a shell.
@@ -110,8 +110,8 @@ decision.
 
 #### Pointer view: `--pointers JOURNAL [--corpus-manifest MANIFEST]`
 
-SPEC-085 (read-only; decided on 2026-12-13 to ship in the next alpha, not yet
-released: no plugin release carries it yet). With `--pointers`, the command
+SPEC-085 (read-only; in the plugin from `0.1.0-alpha.10`, published on 2026-12-27; not observed
+in a host session). With `--pointers`, the command
 also reads a `braid-harness-pointers/v0.1` journal of the same scope (same file
 rules and 1 MiB bound) and adds a `pointers` object:
 
@@ -251,10 +251,11 @@ OpenTelemetry GenAI spans on request; it adds nothing to a harness run.
 
 Every result keeps `executionAuthorization: false`; no span grants, promotes or
 decides. The owner adopted the metadata mapping on 2026-12-17 (SPEC-086 T015, ADR 0047
-Accepted) for the measured records only: one machine, Claude Haiku. It stays opt-in, with no
-default and no release. The SPEC-086 parent is still open, because its evidence check found
+Accepted) for the measured records only: one machine, Claude Haiku. It stays opt-in and off by default. The code is in the plugin package
+from `0.1.0-alpha.10`, because the package has the whole command line. ADR 0047 authorizes no default, activation or release,
+and the owner has not named the alpha that carries it (SPEC-086 OD-8). The SPEC-086 parent is still open, because its evidence check found
 gaps ([decision](../../specs/086-harness-otel-telemetry/evidence/delegated-decisions-20261223.md#spec-086)). See
-[local telemetry](TELEMETRY.md#harness-spans-spec-086-experimental-unreleased).
+[local telemetry](TELEMETRY.md#harness-spans-spec-086-experimental).
 
 ## Limits and what is not provided
 

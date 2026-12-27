@@ -27,12 +27,12 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs/pilot/ADMIN_GUIDE.md"
 POLICY = Path("/etc/claude-code")
 URL = "https://github.com/jayanez/agent-braid.git"
-TAG, OTHER_TAG = "agent-braid--v0.1.0-alpha.9", "agent-braid--v0.1.0-alpha.8"
-COMMIT = "fb6db542f547db28df41ea34e7bbe997ed09c81a"  # the commit of TAG
+TAG, OTHER_TAG = "agent-braid--v0.1.0-alpha.10", "agent-braid--v0.1.0-alpha.9"
+COMMIT = "d5d036186f9dd9d551e0acbdc0aaf701175769f8"  # the commit of TAG
 OTHER_MARKETPLACE = "https://github.com/anthropics/claude-plugins-official.git"
 PLUGIN = "agent-braid@agent-braid"
 # The columns of the table of results, in the words of the guide.
-COLUMNS = ("Add `<tag>`", "Add another tag", "Add another marketplace", "Install", "Its server",
+COLUMNS = ("Add this tag", "Add another tag", "Add another marketplace", "Install", "Its server",
            "Before: loads", "Before: its server", "Before: user turns it off")
 WORDS = ("yes", "no")
 ROWS = 11  # of the table. Change it with the table, so that a row cannot get lost

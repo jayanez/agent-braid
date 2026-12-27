@@ -9,11 +9,11 @@ means no conflict. This alpha version was not tried in a session of Claude Code,
 ## Install and register
 
 You need [Git 2.31 or later](ADMIN_GUIDE.md#git-versions), Claude Code 2.1.292 or later, 1 GiB of disk, and macOS on Apple silicon or Linux x86_64. Run this line by line, inside
-your repository (**pending the published build**; [try it first without a change](EXAMPLES.md#before-you-install)):
+your repository ([try it first without a change](EXAMPLES.md#before-you-install)):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/<commit>/install.sh -o ~/braid.sh
-sh ~/braid.sh --host claude --ref <tag>
+curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/10c36e9f445d19c93b0fae83f3f86e82452053f9/install.sh -o ~/braid.sh
+sh ~/braid.sh --host claude --ref agent-braid--v0.1.0-alpha.10
 AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch
 "$AB" plugin register
 ```
@@ -51,13 +51,13 @@ add-tax / write-guide: independent-candidate
 ## Turn it off, or leave
 
 `claude plugin disable agent-braid@agent-braid --scope user` turns it off, `enable` on. To leave, close
-your sessions and delete the data **first**. This shows the list and asks once; it cannot be undone (**pending the published build**):
+your sessions and delete the data **first**. This shows the list and asks once; it cannot be undone:
 
 ```sh
 ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch plugin delete-data
 ```
 
-**Go on only if `status` is `deleted` or `nothing-to-delete`.** Then remove the plugin and its files (**pending the published build**):
+**Go on only if `status` is `deleted` or `nothing-to-delete`.** Then remove the plugin and its files:
 
 ```sh
 claude plugin uninstall agent-braid@agent-braid --scope user && claude plugin marketplace remove agent-braid

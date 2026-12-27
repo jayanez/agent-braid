@@ -14,11 +14,8 @@ No agent does any of this, contacts anybody or marks it as done. None of it is r
       pieces that the lists leave out ([the gaps](../tooling/DATA_AND_LICENSE_NOTE.md#7-third-party-components)). The data and licence note states both. Have
       them closed before you invite anybody, or accept them in writing.
 - [ ] Approve the published build.
-- [ ] Before you use the kit, have it brought up to date with that build. An agent or a maintainer can do this, and you check that it was done:
-  - [ ] replace `<tag>` and `<commit>`; the commit is the `sourceCommit` of the release, because the tag has no installer;
-  - [ ] run again **every** observed value and example answer, not only the marked steps, and correct what changed
-        ([what was run](README.md#what-was-run));
-  - [ ] remove the marks.
+- [ ] Check that the kit is up to date with that build. An agent put in the tag and the commit, ran the observed values and example answers again on
+      2026-12-27 and corrected what changed; [what was run](README.md#what-was-run) says it, with what could not be run.
 - [ ] Choose a support channel, and decide who answers when you are away.
 - [ ] Accept or change the [protocol](PROTOCOL.md): the dates, the stop criteria and the 30 days for deleting what people send. Note that refusals by design count
   for the 30 % criterion, because the usage counts cannot tell them apart.

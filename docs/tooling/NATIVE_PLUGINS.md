@@ -29,9 +29,14 @@ page is reference:
 | Maintainer build of a local distribution | [Build a local distribution](#build-a-local-distribution-maintainers) |
 | Cut and publish a release (maintainers) | [RELEASE_RUNBOOK.md](RELEASE_RUNBOOK.md) |
 | Alpha.9 release notes | [RELEASE_NOTES_ALPHA9.md](RELEASE_NOTES_ALPHA9.md) |
-| Alpha.10 release notes, a draft (not published) | [RELEASE_NOTES_ALPHA10.md](RELEASE_NOTES_ALPHA10.md) |
+| Alpha.10 release notes | [RELEASE_NOTES_ALPHA10.md](RELEASE_NOTES_ALPHA10.md) |
 
 ## Published experimental marketplace
+
+**The latest release is `0.1.0-alpha.10`,** published on 2026-12-27 as a pre-release for a pilot with Claude Code. It is installed only by its
+tag, `agent-braid--v0.1.0-alpha.10`: see the [pilot guide](../pilot/GUIDE.md), the [release notes](RELEASE_NOTES_ALPHA10.md) and the
+[alpha.10 record](../../specs/046-native-ai-plugins/release-acceptance-alpha10.md). It was not qualified on Codex or OpenCode. The default
+installation did not move and still gives alpha.9, which is withdrawn for new installations.
 
 The own GitHub marketplace is published on `plugin-dist`, with version
 `0.1.0-alpha.9` pinned by tag `agent-braid--v0.1.0-alpha.9` (published 2026-11-16 as a
@@ -89,7 +94,7 @@ claude plugin install agent-braid \
 ```
 
 **Size.** With Claude Code the download is about 109 MiB, and about 920 MiB stay on disk: the plugin with a runtime for each platform,
-and the host's copy of the marketplace. Measured on a build of `0.1.0-alpha.10` from a local copy; other hosts were not measured.
+and the host's copy of the marketplace. Measured on `0.1.0-alpha.10`; other hosts were not measured.
 
 The host's plugin interface offers the equivalent marketplace and installation
 operations. Skills are discovered from the installed plugin; no copying to global
@@ -186,7 +191,7 @@ output and rerun the same selection; native managers own idempotency.
 
 ### Update, pin, roll back, uninstall
 
-`<version>` is a published version, such as `0.1.0-alpha.9`; the installer is the file from the section above. Restart the host
+`<version>` is a published version, such as `0.1.0-alpha.10`; the installer is the file from the section above. Restart the host
 or reconnect MCP afterwards.
 
 | | Claude Code | Codex (not qualified for the pilot) | OpenCode (not qualified for the pilot) |
@@ -205,7 +210,7 @@ or reconnect MCP afterwards.
 
 `agent-braid-notify` is a second plugin, for Claude Code only. Its hooks are to tell the model about a textual conflict,
 together with the result of `git merge <branch>` or `git rebase <branch>`. **No published release has it**, and its checks
-were tested on synthetic repositories only, never in a session. `0.1.0-alpha.10` will not have it either
+were tested on synthetic repositories only, never in a session. `0.1.0-alpha.10` does not have it either
 ([why](RELEASE_NOTES_ALPHA10.md#no-automatic-notices)). The `agent-braid` plugin has no hook, never installs the
 companion and works without it. What it does, when it is silent, what it stores and what was observed are in its
 [README](../../integrations/agent-braid-notify/README.md).
@@ -310,7 +315,7 @@ not observed (it needs a model turn).
 
 ## One step for one repository
 
-Unreleased: this command is in the source and not in `0.1.0-alpha.9`. Run it in a terminal, inside the repository:
+From `0.1.0-alpha.10`. Run it in a terminal, inside the repository:
 
 ```sh
 "/installed/plugin/launch" plugin register
@@ -348,7 +353,7 @@ already open (in Claude Code, `/mcp`).
 
 ### Where the Git data of a root is
 
-Unreleased: this rule is in the source and not in `0.1.0-alpha.9`.
+From `0.1.0-alpha.10`.
 
 A `.git` file can name any Git directory on the machine, and Git follows it. A directory that somebody else prepared
 could so make Agent Braid answer with the commit ids and file names of another repository of yours. `plugin register`,
@@ -471,7 +476,7 @@ are already running in other sessions. A connection compares the *effective
 configuration* (the consents and the normalized workspace rows) with the
 one it snapshotted at start. An idempotent re-apply, a reordering or a raw
 byte-level rewrite is not a change; an added, removed or changed workspace,
-grant or consent is. After `0.1.0-alpha.9` (unreleased), each call is judged on its own workspace and the
+grant or consent is. From `0.1.0-alpha.10`, each call is judged on its own workspace and the
 consents: a change to another workspace no longer refuses it, although `plugin-status` still reports
 `reconnectRequired: true`, because it compares the whole configuration.
 
@@ -494,7 +499,7 @@ The other refusals the router raises itself return a fixed summary that names th
 cause, and its closed code in `result.code`: `arguments-invalid`,
 `workspace-unregistered`, `admission-busy`, `inventory-full`, or the reason a
 registered workspace is unavailable. Any other error keeps the generic summary
-with `result: null`, because its text can name a path. Unreleased.
+with `result: null`, because its text can name a path. From `0.1.0-alpha.10`.
 
 Registration is not execution authority and the stale connection keeps its
 original immutable roots and grants until it is replaced.
@@ -545,7 +550,7 @@ treats each row on its own so one stale entry never disables the plugin:
 
 ### Reading the status
 
-The fields in this section are unreleased, except where `0.1.0-alpha.9` is named. `plugin-status` is an MCP tool, so it
+The fields in this section are in `0.1.0-alpha.10`, and in `0.1.0-alpha.9` only where it is named. `plugin-status` is an MCP tool, so it
 describes the connection of that session. `plugin doctor` runs in a terminal, reads the registry at that moment and cannot
 see open sessions.
 
@@ -562,8 +567,8 @@ As the code of a refused call, `reconnect-required` stops only the calls to that
 | Field of `plugin-status` | Content |
 |---|---|
 | `registryProblem` | `null`, or `code`, `reason` and `repair` (what to do, in words) for an unusable registry |
-| `evidenceInventory` | what this connection keeps in memory: `count` and `sizeBytes`, with their limits `maxCount` (128) and `maxSizeBytes` (32 MiB). A full inventory still serves calls: the oldest results that can be produced again go first. Only when what is never removed leaves no room is a new call refused with `inventory-full` ([details](#service-changes-after-010-alpha9-unreleased)); then reconnect to empty it |
-| `systemOne.promotion` | the owner decisions for System One advice. It is `null` when the registry cannot be used, because nothing is read then |
+| `evidenceInventory` | what this connection keeps in memory: `count` and `sizeBytes`, with their limits `maxCount` (128) and `maxSizeBytes` (32 MiB). A full inventory still serves calls: the oldest results that can be produced again go first. Only when what is never removed leaves no room is a new call refused with `inventory-full` ([details](#service-changes-in-010-alpha10)); then reconnect to empty it |
+| `systemOne.promotion` | the owner decisions for System One advice (also in `0.1.0-alpha.9`). From `0.1.0-alpha.10` it is `null` when the registry cannot be used, because nothing is read then |
 | `reconnectRequired`, `baselineDigest`, `currentDigest` | whether the whole configuration changed since the connection started (also in `0.1.0-alpha.9`) |
 
 **Parallel calls.** Up to two `analyze-work` calls run at once in a connection, and any other tool runs alone. The rest
@@ -853,11 +858,11 @@ dependency rule, which told every waiting unit to declare a `read` of the file t
 other unit writes. The skill now says the dependency alone orders the units and a
 `read` is declared only when the unit uses that file's content
 (`tests/test_spec069_guidance.py` `DependencyReadRuleTests`). The scoring rule is
-unchanged. The change ships in the next alpha; no host run has measured it yet.
+unchanged. The change is in `0.1.0-alpha.10`; no host run has measured it yet.
 
 ### Behaviour change in 0.1.0-alpha.10: disjoint `units` refusal (SPEC-079)
 
-It ships in `0.1.0-alpha.10`, which is not published yet and whose
+It is in `0.1.0-alpha.10`, whose
 [release notes](RELEASE_NOTES_ALPHA10.md) list it. SPEC-079 OD-D asked for the v4 held-out result first; the owner's
 [decision 6 of 2026-12-24](../development/plans/beta-owner-delegation-20261224.md) replaces that condition
 ([SPEC-079](../../specs/079-kind-choice-tool-fix/spec.md) REQ-001 to REQ-005).
@@ -881,9 +886,9 @@ It ships in `0.1.0-alpha.10`, which is not published yet and whose
 - **Telemetry.** The refusal reason is counted in the `other` bucket, because the
   `refusal-reason` vocabulary is unchanged.
 
-### Service changes after 0.1.0-alpha.9 (unreleased)
+### Service changes in 0.1.0-alpha.10
 
-Not in any published alpha yet (`tests/test_tooling_mcp_service_layer.py`). None of them was measured in a host
+(`tests/test_tooling_mcp_service_layer.py`.) None of them was measured in a host
 session.
 
 - **`units` uses the analyzer's path rule.** A path inside another path of a different unit is a conflict when
@@ -1160,7 +1165,7 @@ exact host version. OpenCode's own cache behavior is described in the OpenCode s
 
 ### Delete all local data
 
-Unreleased: this command is in the source and not in `0.1.0-alpha.9`. For that version, use the manual steps that the
+From `0.1.0-alpha.10`. For `0.1.0-alpha.9`, use the manual steps that the
 [data note](DATA_AND_LICENSE_NOTE.md#4-known-defects-of-alpha9) links. Close every session that uses Agent Braid, and run
 it **before** you uninstall the plugin, because the command is part of the plugin. The first line shows only the list. The second shows it, asks one
 question and then deletes:

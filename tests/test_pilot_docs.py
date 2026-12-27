@@ -34,8 +34,8 @@ LICENSES = ROOT / "integrations/agent-braid/plugin/runtime-licenses"
 INSTALLER = (ROOT / "install.sh").read_text(encoding="utf-8")
 PENDING = "pending the published build"
 PENDING_RUN = "pending a run on the published build"
-TAG = r"<tag>|agent-braid--v\d+\.\d+\.\d+-[a-z]+\.\d+"
-COMMIT = r"<commit>|[0-9a-f]{40}"
+TAG = r"agent-braid--v\d+\.\d+\.\d+-[a-z]+\.\d+"
+COMMIT = r"[0-9a-f]{40}"
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 BLOCK = re.compile(r"^```(sh|json)\n(.*?)^```$", re.S | re.M)
 EXAMPLE = re.compile(r"<!-- (example|pairs): (\w+) -->\n```text\n(.*?)\n```\n", re.S)
@@ -207,18 +207,24 @@ class PilotCommands(unittest.TestCase):
         self.assertEqual(named["server"], {"allowedMcpServers": [
             {"serverCommand": [f"{root}/launch", "plugin", "serve", "--plugin-root", root]}]})
 
-    def test_what_needs_the_published_build_says_so(self):
-        """While the kit has the placeholder <tag>: every step on the tag, on Claude Code or on its cache, and every observed value."""
-        if not any("<tag>" in body for _, _, body in blocks("sh")):
-            self.skipTest("the kit names a published tag")
-        for name, before, body in blocks("sh"):
-            if re.search(r"<tag>|install\.sh|^claude |\.claude/plugins", body, re.M):
-                with self.subTest(file=name, block=body):
-                    self.assertIn(PENDING, flat(before[-250:] + body).lower())
-        for path in KIT:
-            if re.search(r"\bObserved\b|<!-- example: ", read(path)):
-                self.assertIn(PENDING_RUN, flat(read(path)), path.name)
-                self.assertIn("pre-release commit", flat(read(path)), path.name)
+    def test_the_kit_names_the_published_release(self):
+        """One tag, one source commit and one package commit, the ones of the release notes, and nothing that still waits for them."""
+        notes = read(RELEASE_NOTES)
+        tag, source, package = (re.search(rf"^- {name}[^\n]*: `([^`]+)`$", notes, re.M).group(1)
+                                for name in ("Tag", "Source commit", "Package commit"))
+        for path in (*KIT, NOTE):
+            text = read(path)
+            with self.subTest(file=path.name):
+                self.assertNotRegex(text, r"<tag>|<commit>")
+                self.assertNotIn(PENDING, flat(text).lower())
+                self.assertNotIn(PENDING_RUN, flat(text).lower())
+                self.assertLessEqual(set(re.findall(r"agent-braid--v[\w.-]*\w", text)), {tag})
+                self.assertLessEqual(set(re.findall(r"(?<!/blob/)\b[0-9a-f]{40}\b", text)), {source, package})
+        self.assertIn(f"must print `{package}`", read(PILOT / "ADMIN_GUIDE.md"))
+        for name, _, line in commands():
+            with self.subTest(file=name, line=line):
+                self.assertLessEqual(set(re.findall(r"agent-braid--v[\w.-]+", line)), {tag})
+                self.assertLessEqual(set(re.findall(r"\b[0-9a-f]{40}\b", line)), {source})
 
 
 class PilotExamples(unittest.TestCase):

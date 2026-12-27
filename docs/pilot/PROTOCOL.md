@@ -45,7 +45,7 @@ Agent Braid does not send anything to the owner. Nobody looks at your machine or
 - **Usage counts.** They are off. If you want, turn them on, look at them and send the file yourself.
 
 To turn them on: the first `setup` line shows the change and its `previewDigest`. Put that value in the place of `DIGEST` in the second one, and then
-reconnect `agent-braid` in `/mcp`. The path is **pending the published build**:
+reconnect `agent-braid` in `/mcp`. In a terminal:
 
 ```sh
 AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch
@@ -63,17 +63,17 @@ mkdir -m 700 ~/braid-export
 
 The export writes a file only if something was counted since the last one. If not, it answers `"status": "empty"` and there is no file.
 
-The counts are totals for each day: calls, answers, refusals and rough duration. These are real lines of a report, from a pre-release commit and
-pending a run on the published build:
+The counts are totals for each day: calls, answers, refusals and rough duration. These are some of the lines of a real report of the
+published `0.1.0-alpha.10`:
 
 <!-- example: counts -->
 ```text
-2026-12-25 mcp analyze-work ok calls all 8
-2026-12-25 mcp analyze-work ok classification conflicting 6
-2026-12-25 mcp analyze-work ok classification independent-candidate 6
-2026-12-25 mcp analyze-work ok classification unknown 3
-2026-12-25 mcp analyze-work refused calls all 1
-2026-12-25 mcp analyze-work refused refusal-reason other 1
+2026-12-27 mcp analyze-work ok calls all 8
+2026-12-27 mcp analyze-work ok classification conflicting 6
+2026-12-27 mcp analyze-work ok classification independent-candidate 6
+2026-12-27 mcp analyze-work ok classification unknown 3
+2026-12-27 mcp analyze-work refused calls all 1
+2026-12-27 mcp analyze-work refused refusal-reason other 1
 ```
 
 They have no names, paths or content. They do have dates, and in a group of five the owner can know who sent a file, so they are
@@ -111,7 +111,9 @@ since then, or two different files that broke each other. The example in the tab
 writes down the reason.
 
 **Refusals by design count.** The tool also refuses on purpose when the tasks of a plan share no file. The usage counts put this under
-`other`, together with real errors, so it cannot be taken out. In the example above, 1 of 9 calls (11 %) was refused, and it was of this kind. So read the 30 % with that in mind: when it is passed, the pilot stops, and the owner asks people what they
+`other`, together with real errors, so it cannot be taken out. In the example above, 1 of 9 calls (11 %) was refused, and it was of this kind. After you change the registration of a repository, for example with a new worktree, an open session
+refuses the analyses of that repository until it reconnects; after a change of the counts, it refuses those of every repository. If the counts were on when that session started, these
+refusals count too, under `reconnect-required`, so the owner can see how many they are. Nothing is taken out of the 30 %: when it is passed, the pilot stops, and the owner asks people what they
 were trying to do.
 
 The use per week and the refusals come from what people choose to tell or send. If too few do, the result is "not known", not "passed".

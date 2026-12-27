@@ -64,7 +64,7 @@ pre-release `v0.1.0-alpha.2` (no PyPI; see the
 [release record](../../specs/060-portable-prompt-names/evidence/release-0.1.0a2.md)); no plugin release
 accompanied it, because the plugin publishes no prompts. The source tree is `0.1.0a3`, which is
 not published. The native plugin has its own version line
-(latest published `0.1.0-alpha.9`, rollback target `0.1.0-alpha.8`; see [Native AI plugins](NATIVE_PLUGINS.md)). To update, update the
+(latest published `0.1.0-alpha.10`, only by its tag; `plugin-dist` still has the withdrawn `0.1.0-alpha.9`; see [Native AI plugins](NATIVE_PLUGINS.md)). To update, update the
 package and reconnect the host. **An entry that a version before 2026-12-27 wrote must be replaced too:** it can load code of the
 repository that you open. Run `agent-braid tooling update` once for each host, with the options of the installation (preview, then
 apply); `agent-braid tooling doctor` says `outdated` until then. To roll back, reinstall the

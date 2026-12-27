@@ -1,0 +1,72 @@
+{
+  "from": "https://github.com/jayanez/agent-braid.git",
+  "claude": "2.1.358",
+  "system": "macOS arm64",
+  "session": "none",
+  "steps": [
+    {
+      "step": "install alpha.9 from its tag, register and use",
+      "ok": true,
+      "seconds": 20.5,
+      "result": {
+        "installed": "0.1.0-alpha.9",
+        "workspaces": 2
+      }
+    },
+    {
+      "step": "update to alpha.10",
+      "ok": true,
+      "seconds": 17.2,
+      "result": {
+        "to": "0.1.0-alpha.10",
+        "keptPaths": 18,
+        "grownFiles": 1,
+        "newResults": 2,
+        "workspacesUsed": 2
+      }
+    },
+    {
+      "step": "go back to alpha.9",
+      "ok": true,
+      "seconds": 21.5,
+      "result": {
+        "to": "0.1.0-alpha.9",
+        "keptPaths": 22,
+        "grownFiles": 1,
+        "newResults": 2,
+        "workspacesUsed": 2
+      }
+    },
+    {
+      "step": "update to alpha.10 again",
+      "ok": true,
+      "seconds": 24.3,
+      "result": {
+        "to": "0.1.0-alpha.10",
+        "keptPaths": 26,
+        "grownFiles": 1,
+        "newResults": 2,
+        "workspacesUsed": 2
+      }
+    },
+    {
+      "step": "uninstall alpha.10, the data stays",
+      "ok": true,
+      "seconds": 0.2,
+      "result": {
+        "dataPaths": 30,
+        "dataSha256": "e82cbc980bc5d3a7c630f04d38e40928e2865140c48125d204dd6e8775aec80e"
+      }
+    },
+    {
+      "step": "install without --ref",
+      "ok": true,
+      "seconds": 11.0,
+      "result": {
+        "installed": [
+          "0.1.0-alpha.9"
+        ]
+      }
+    }
+  ]
+}

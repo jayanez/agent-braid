@@ -8,7 +8,7 @@
 > - If the host starts with `GIT_DIR` set, a Git analysis can read a repository that is not registered.
 >
 > Alpha.8 has the same analyzer and Git adapter files, and alpha.7 shows both defects, so going back does not help. Both are corrected in the source on `develop`, and no
-> version with the corrections is published yet. The reasons are in the
+> version with the corrections was published until [0.1.0-alpha.10](RELEASE_NOTES_ALPHA10.md), of 2026-12-27. The reasons are in the
 > [record of the withdrawal](../development/plans/beta-decision-alpha9-20261224.md).
 
 Release notes for plugin version `0.1.0-alpha.9`, published on 2026-11-16 as pre-release tag

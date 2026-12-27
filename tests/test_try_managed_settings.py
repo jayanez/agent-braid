@@ -107,7 +107,7 @@ class Guide(unittest.TestCase):
             "strictKnownMarketplaces", "extraKnownMarketplaces", "enabledPlugins", "blockedMarketplaces", "allowManagedHooksOnly",
             "allowedMcpServers"})
         self.assertEqual([example["content"] for example in examples if example["file"] == "managed-mcp.json"], [{"mcpServers": {}}])
-        self.assertNotRegex(json.dumps([example["content"] for example in examples]), r"<|alpha\.\d\d")
+        self.assertNotRegex(json.dumps([example["content"] for example in examples]), r"<|alpha\.(?!(?:9|10)\b)")
         self.assertEqual(set(messages.values()), {"strictKnownMarketplaces", "extraKnownMarketplaces", "enabledPlugins", "blockedMarketplaces"})
         # Without a managed file everything works: a refusal in another row comes from its file.
         self.assertEqual(set(examples[0]["expected"].values()), {"yes"})

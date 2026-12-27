@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Full answers and details
 
-The long half of the [guide](GUIDE.md). Every answer below is real, but it comes from a **pre-release commit** and is **pending a run on the
-published build** ([what was run](README.md#what-was-run)). The answers are the engine's own, on a small example repository. How Claude words
+The long half of the [guide](GUIDE.md). Every answer below is real: it was run on 2026-12-27 on the published `0.1.0-alpha.10`, on macOS arm64
+and without a session ([what was run](README.md#what-was-run)). The answers are the engine's own, on a small example repository. How Claude words
 them in a session was not tried. Agent Braid answers only when you ask; it sends no automatic notices.
 
 ## Before you install
@@ -10,12 +10,11 @@ them in a session was not tried. Agent Braid answers only when you ask; it sends
 - On Linux you need glibc 2.28 or later. WSL was not tried. On any other system the installer stops, installs nothing and says why.
 - On the [pilot build](README.md#the-checks-of-the-pilot-build), the download was about 109 MiB, and Claude Code kept
   about 920 MiB on disk.
-- `<tag>` is the release, and `<commit>` is the source commit that it was built from. The tag does not contain the installer, so the two differ.
-- To see what the installer would do, without a change, run this after the `curl` line of the guide and before the next one
-  (**pending the published build**):
+- In the commands, `agent-braid--v0.1.0-alpha.10` is the release, and `10c36e9f…` is the source commit that it was built from. The tag does not contain the installer, so the two differ.
+- To see what the installer would do, without a change, run this after the `curl` line of the guide and before the next one:
 
 ```sh
-sh ~/braid.sh --host claude --ref <tag> --dry-run
+sh ~/braid.sh --host claude --ref agent-braid--v0.1.0-alpha.10 --dry-run
 ```
 
 - The installer ends with "Next: open Agent Braid setup in your selected local host". `plugin register` in the guide does that setup, so you do not
@@ -138,8 +137,8 @@ shop-tax / write-notes: unknown
   constraints: serialize-unless-stronger-evidence
 ```
 
-**Remove the file, move it or stop ignoring it, and ask again.** For a marked file, clear the mark; for a staged change, commit it or take it
-back; for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A directory that Git cannot open counts as hidden too. Two worktrees that
+**Remove the file, move it or stop ignoring it, and ask again.** For a marked file, clear the mark; for a staged change, make the file and the index agree: `git restore <file>` puts the staged
+change back into the file, and `git restore --staged <file>` drops it (a commit of the staged change alone does not help; for a staged deletion only the second command works); for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A directory that Git cannot open counts as hidden too. Two worktrees that
 have the same submodule checked out are never `independent-candidate`, because Git does not compare the work inside it: they are `unknown`, or `conflicting` when both change one path. A hidden file on a path that nothing
 else changes, such as a build directory, changes no answer and is not looked at. Inside a directory that is ignored as a whole, such as
 `node_modules/` or `.claude/`, only a file that is really there at the path counts, in any letter case. A worktree where nothing is
@@ -148,11 +147,14 @@ answered in the same way. A worktree in the middle of a merge, a rebase or a che
 that command, and ask again.
 
 A branch made on top of another branch of the same request is `ordered` after it, whatever files the two changed: the later one already
-holds the earlier one. The answer does not say which is the later one; `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `unknown`: give the base they both started from.
+holds the earlier one. The answer does not say which is the later one; `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `conflicting`, because the files of that commit count for both, or `unknown` when that leaves no path
+that both changed. Ask again with the last commit that they share as the base (`git merge-base <one> <other>` prints it). This is the one exception to the rule about the base
+above, and that answer does not see what `main` changed after it. So keep the first answer too: if it says "rebase first" or names a conflict with the base tip, solve that before you rely on the second one. Once `main` is merged
+into both branches, or each is rebased by itself, the pair is `conflicting` with every base: then merge one after the other.
 
 ## Turn it off for now
 
-This keeps the plugin and its data. The same line with `enable` turns it on again (**pending the published build**):
+This keeps the plugin and its data. The same line with `enable` turns it on again:
 
 ```sh
 claude plugin disable agent-braid@agent-braid --scope user

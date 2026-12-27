@@ -1,29 +1,29 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Data and licence note for security and IT reviewers
 
-For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
+For the plugin `0.1.0-alpha.10`, a research alpha, published as a pre-release on 2026-12-27.
 
 - **Short answer.** It runs on the user's machine. There is no Agent Braid server, account or automatic upload. It
-  stores file names, commit IDs and local paths; the stored reports have no file contents. One command lists its data, asks
+  stores file names, digests and local paths; the stored reports have no file contents. One command lists its data, asks
   once and deletes it, with [some exceptions](#5-how-to-delete-everything). The host (Claude Code, Codex or OpenCode) sends the
   plugin's answers to its model provider.
 - **Main gaps.** The release is not signed. There is no SBOM for the whole product. The lists of third-party
   licences leave out some small pieces ([section 7](#7-third-party-components)). Nobody independent has audited it.
 - **How to read it.** This is not a security audit. It was prepared by a model agent; no person has reviewed it.
-  **Observed** means: run on 2026-12-25 on macOS arm64, in an empty home directory, without a host session, on a local build of a
-  pre-release commit, and pending a run on the published build. What says "on the pilot build" was run on macOS arm64 and on Linux x86_64
+  **Observed** means: run on 2026-12-27 on macOS arm64, in an empty home directory, without a host session, with the published
+  `0.1.0-alpha.10`. What says "on the pilot build" was run on macOS arm64 and on Linux x86_64
   ([the checks](../pilot/README.md#the-checks-of-the-pilot-build)). The rest was read in the source.
 
 ## 1. What runs
 
 | Item | Alpha.10 |
 |---|---|
-| Release | tag `<tag>`, built from commit `<commit>`: **pending the published build** |
+| Release | tag `agent-braid--v0.1.0-alpha.10` (package commit `d5d036186f9dd9d551e0acbdc0aaf701175769f8`), built from source commit `10c36e9f445d19c93b0fae83f3f86e82452053f9`, published on 2026-12-27 as a pre-release |
 | Platforms | macOS arm64 and Linux x86_64 with glibc 2.28 or later. Elsewhere the installer and `plugin register` stop before any change |
 | Processes | one local MCP server per host session, over standard input and output. It starts `git` |
 | Hooks | none. The release has no companion plugin with hooks either |
 | Privileges | those of the user, with no background service |
-| Size | observed on the [pilot build](../pilot/README.md#the-checks-of-the-pilot-build): 381 MiB for the plugin, with a Python runtime for each platform, and 539 MiB for the copy of the marketplace that Claude Code keeps, with its Git objects |
+| Size | observed: 381 MiB for the plugin, with a Python runtime for each platform, and 538 MiB for the copy of the marketplace that Claude Code keeps, with its Git objects |
 
 - **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. An analysis of
   uncommitted work reads a private copy of the index, in the system temporary directory, and never writes the index of the repository. Git can
@@ -65,7 +65,7 @@ Nothing is stored before the user registers a repository or starts an optional f
 | Data | Place | When |
 |---|---|---|
 | Registry, with a backup copy: full paths of the repositories and worktrees, options | `DATA/registry.json` | after registration |
-| Analysis reports: names of work items, paths of changed files inside the repository, commit IDs and digests. Execution runs, if enabled | `DATA/results/<workspace id>/` | each successful `analyze-work` |
+| Analysis reports: names of work items, paths of changed files inside the repository, and digests. The commit IDs are in the answers; a report has one only if the request used it as a name. Execution runs, if enabled | `DATA/results/<workspace id>/` | each successful `analyze-work` |
 | [Local telemetry](TELEMETRY.md): daily counters, no paths and no content | `~/.local/share/agent-braid/telemetry/` | only with opt-in |
 | [System One shadow](SYSTEM_ONE_SHADOW.md): features, counters and salted pseudonyms, no paths | `~/.local/share/agent-braid/system-one/` | only with opt-in |
 | Activity viewer: access tokens | `~/.local/share/agent-braid-view/`, or `$XDG_RUNTIME_DIR/agent-braid-view/` if set | only if it is started |
@@ -86,7 +86,7 @@ Nothing is stored before the user registers a repository or starts an optional f
 |---|---|---|
 | Agent Braid itself | nothing. There is no upload code in the MCP server. Observed: registration, analysis and deletion work with all network access denied | nobody |
 | The host's model | the answers of the tools, with file names and full local paths (these can contain the user name of the machine), and the skill texts | the model provider of the host, under that contract |
-| Installation and updates | an ordinary download by the host or by `install.sh` | GitHub |
+| Installation and updates | an ordinary download by the host or by `install.sh`. The plugin commands of Claude Code also connect to its own service: observed on the network, content not seen | GitHub, and `api.anthropic.com` for Claude Code |
 | Laboratory commands | `agent-braid lightning run` starts host sessions with the user's account and sends them prompts | the host's model provider. Only with opt-in |
 
 The viewer listens only on the loopback address. Telemetry is exported only by hand, to a file. The laboratory command
@@ -193,7 +193,8 @@ The libraries inside the runtimes and inside the packages with native code:
 
 - **Where.** The package has this list and the texts in `LICENSES/runtime/`. The list comes from the build data of the same
   upstream release. The build stops when a library that is linked in, or a Rust crate that an SBOM names, has no text there, and when a
-  text is not the one of the list. **Pending a run on the published build.**
+  text is not the one of the list. Observed with the published package: the check accepted its lists, and stopped for a changed text, a missing text, and a library or a
+  crate without an entry.
 - **Rust libraries.** cryptography, pydantic_core and rpds-py contain compiled Rust libraries (crates), and name them in their SBOMs.
   `crates.json` lists 139 crates of the public registry, each with the licence that it declares, and `crates/` has the licence files
   from their archives. A file with the same bytes is there once, and `crates.json` says which files belong to each crate. The licences
@@ -217,8 +218,8 @@ derived from Harness2 (Apache-2.0), Agent Lightning (MIT), Spec Kit (MIT) and a 
   packages, and `package-inventory.json` the SHA-256 of every file.
 - **`plugin doctor`** compares the files with that inventory. It does not prove who made the package: for that,
   [build it yourself and compare](../pilot/ADMIN_GUIDE.md#verify-a-build).
-- **Fixed version.** Install with `--ref <tag>`. Without it you get the `plugin-dist` branch, which still has alpha.9. Take
-  `install.sh` at `<commit>`, because the tag has no installer.
+- **Fixed version.** Install with `--ref agent-braid--v0.1.0-alpha.10`. Without it you get the `plugin-dist` branch, which still has alpha.9. Take
+  `install.sh` at `10c36e9f445d19c93b0fae83f3f86e82452053f9`, because the tag has no installer.
 
 ## 9. More detail
 
