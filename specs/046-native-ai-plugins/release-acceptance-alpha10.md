@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Native plugin release record: alpha.10
 
-`0.1.0-alpha.10` is the build of the team pilot with Claude Code. It was published on 2026-12-27 at 18:30 UTC as an annotated tag and a
-[GitHub pre-release](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.10). **`plugin-dist` did not move:** the default
+`0.1.0-alpha.10` is the build of the team pilot with Claude Code. It was published on 2026-12-27: the annotated tag first, public before
+18:29 UTC, and then the [GitHub pre-release](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.10) at 18:30 UTC. **`plugin-dist` did not move:** the default
 installation still gives the withdrawn `0.1.0-alpha.9`, and alpha.10 is installed only by its tag. This record says what was published and what was
 seen. It is not a human acceptance, and it closes no task.
 
@@ -30,7 +30,7 @@ The owner delegated the publication of the pilot as a tag and a pre-release
 ([delegation](../../docs/development/plans/beta-owner-delegation-20261224.md)). The tech lead agent decided it on 2026-12-27, after three independent
 model reviews did not refute the pilot gate ([ledger](../../docs/development/plans/beta-progress.md#decision-log)). No person reviewed the build.
 
-## Observed after the publication
+## Observed with the public tag
 
 All of it without a session of a model host.
 
@@ -52,6 +52,9 @@ All of it without a session of a model host.
 - The version changes from the public tags on Linux. There they were run with the same files from a local marketplace (run 52127732571).
 - The time of a person who follows the guide.
 - A signature: the release has none. An SBOM of the whole product does not exist.
+
+**Open at the publication:** no critical or high security finding, three medium ones (two only with an old Git, and the missing signature) and ten low ones. The licence
+texts have [two small gaps](../../docs/tooling/DATA_AND_LICENSE_NOTE.md#7-third-party-components). The owner was asked about them and has not answered, so they are not accepted.
 
 Known faults and limits: [release notes](../../docs/tooling/RELEASE_NOTES_ALPHA10.md#not-validated) and
 [security review](../../docs/development/plans/security-review-alpha10-20261227.md).

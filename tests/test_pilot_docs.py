@@ -217,7 +217,9 @@ class PilotCommands(unittest.TestCase):
             with self.subTest(file=path.name):
                 self.assertNotRegex(text, r"<tag>|<commit>")
                 self.assertNotIn(PENDING, flat(text).lower())
-                self.assertNotIn(PENDING_RUN, flat(text))
+                self.assertNotIn(PENDING_RUN, flat(text).lower())
+                self.assertLessEqual(set(re.findall(r"agent-braid--v[\w.-]*\w", text)), {tag})
+                self.assertLessEqual(set(re.findall(r"(?<!/blob/)\b[0-9a-f]{40}\b", text)), {source, package})
         self.assertIn(f"must print `{package}`", read(PILOT / "ADMIN_GUIDE.md"))
         for name, _, line in commands():
             with self.subTest(file=name, line=line):

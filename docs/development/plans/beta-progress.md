@@ -75,6 +75,9 @@ The pilot goes out without automatic notices, because their measurement was not 
 default installation still gives alpha.9. With the public tag, the slowest of three first answers took 9.7 s on Linux and 23.5 s on the Mac. An update from alpha.9, going back and uninstalling kept all data.
 **What is yours before the pilot starts** is in [your list](../../pilot/OWNER_TASKS.md): the approval of the company, the licence gaps, a support channel and the invitation. Nobody was contacted.
 
+**To know: laboratory commands in the package of alpha.10.** It has the whole command line, so also `agent-braid trace`, with its export to a program on the same machine. They are off
+unless somebody runs them. Which alpha carries them (SPEC-086 OD-8) is still yours to decide.
+
 **Open for you: the licence gaps.** [Your list](../../pilot/OWNER_TASKS.md) asked you to have two small gaps of the licence texts closed, or accepted in writing, before the build is published. You have not answered, and
 the build still has them. Your decision 15 allows the pre-release and does not name them. So the pilot is published with both gaps stated in the [data and licence note](../../tooling/DATA_AND_LICENSE_NOTE.md#7-third-party-components),
 nobody marks them as accepted, and the point of your list is now "before you invite anybody".

@@ -95,7 +95,7 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
 - A worktree where nothing is written yet is `unknown`, like a branch with no commit of its own.
 - A branch made on another branch of the same request is `ordered` after it. The answer does not say which of the two is first:
   `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `conflicting`,
-  because the files of that commit count for both, or `unknown` when that leaves no path that both changed: give the base they both started from.
+  because the files of that commit count for both, or `unknown` when that leaves no path that both changed ([what to do](../pilot/EXAMPLES.md#what-git-hides-in-a-worktree)).
 - A worktree with more than about 200,000 ignored files that lie outside any ignored directory is not answered (`output-limit`): commit the
   work and give the branch. The number of tracked files is no limit. Ignored files outside any ignored directory cost time: about 0.3 s
   more for 20,000 of them, for each working tree in the request.

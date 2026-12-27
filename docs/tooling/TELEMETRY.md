@@ -68,7 +68,7 @@ The packaged `telemetry-audit` plugin skill, or `agent-braid telemetry audit-log
 
 It reports startup refusals by class and distinct session (the same refusal is logged twice by the host and counted once), connection failures, ok/refused/error per operation per day, and a per-day, per-operation reconciliation of log `Calling MCP tool` events against the store's `calls`, flagging every gap inside the 30-day retention. Without a host log cache the comparison is `unavailable`, not a gap. Alerts are `startup-refusals`, `reconciliation-gap` and `store-empty`. Log classes are matched on fixed phrases and may mis-bucket; the audit takes the exact refusal bucket only from the store. A gap is a prompt to inspect, not a cause: it can come from consent being off, a session that predates consent, a build that did not yet count `plugin-status`/`workspaces`, or a death before the store write. It also lists what telemetry cannot see. Run it before each wave next to `analyze-work`; it grants nothing.
 
-## Harness spans (SPEC-086, experimental, unreleased)
+## Harness spans (SPEC-086, experimental)
 
 Harness spans are a separate, opt-in path with its own private store. They are not
 part of the store above and never enter it: the SPEC-047 store, batch v4, vocabulary
@@ -76,8 +76,9 @@ and consent rules are unchanged, and no span id, hash or sub-day time is written
 there. The mapping contract is `agent-braid-otel-genai/v0.1`, pinned to one
 OpenTelemetry GenAI convention revision (status Development, so expect it to change).
 The owner adopted the metadata mapping on 2026-12-17 (SPEC-086 T015, ADR 0047 Accepted) for
-the measured records only: one machine, Claude Haiku. It stays opt-in, with no default and no
-release.
+the measured records only: one machine, Claude Haiku. It stays opt-in and off by default. The code is in the plugin package
+from `0.1.0-alpha.10`, because the package has the whole command line. ADR 0047 authorizes no default, activation or release,
+and the owner has not named the alpha that carries it (SPEC-086 OD-8).
 
 **Emission.** Off by default. The only writer is the offline command
 `agent-braid trace derive`: running it is the explicit local mode and its consent.

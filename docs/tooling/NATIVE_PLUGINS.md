@@ -568,7 +568,7 @@ As the code of a refused call, `reconnect-required` stops only the calls to that
 |---|---|
 | `registryProblem` | `null`, or `code`, `reason` and `repair` (what to do, in words) for an unusable registry |
 | `evidenceInventory` | what this connection keeps in memory: `count` and `sizeBytes`, with their limits `maxCount` (128) and `maxSizeBytes` (32 MiB). A full inventory still serves calls: the oldest results that can be produced again go first. Only when what is never removed leaves no room is a new call refused with `inventory-full` ([details](#service-changes-in-010-alpha10)); then reconnect to empty it |
-| `systemOne.promotion` | the owner decisions for System One advice. It is `null` when the registry cannot be used, because nothing is read then |
+| `systemOne.promotion` | the owner decisions for System One advice (also in `0.1.0-alpha.9`). From `0.1.0-alpha.10` it is `null` when the registry cannot be used, because nothing is read then |
 | `reconnectRequired`, `baselineDigest`, `currentDigest` | whether the whole configuration changed since the connection started (also in `0.1.0-alpha.9`) |
 
 **Parallel calls.** Up to two `analyze-work` calls run at once in a connection, and any other tool runs alone. The rest
@@ -858,7 +858,7 @@ dependency rule, which told every waiting unit to declare a `read` of the file t
 other unit writes. The skill now says the dependency alone orders the units and a
 `read` is declared only when the unit uses that file's content
 (`tests/test_spec069_guidance.py` `DependencyReadRuleTests`). The scoring rule is
-unchanged. The change ships in the next alpha; no host run has measured it yet.
+unchanged. The change is in `0.1.0-alpha.10`; no host run has measured it yet.
 
 ### Behaviour change in 0.1.0-alpha.10: disjoint `units` refusal (SPEC-079)
 

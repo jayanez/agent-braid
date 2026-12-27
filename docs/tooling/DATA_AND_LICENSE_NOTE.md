@@ -193,7 +193,8 @@ The libraries inside the runtimes and inside the packages with native code:
 
 - **Where.** The package has this list and the texts in `LICENSES/runtime/`. The list comes from the build data of the same
   upstream release. The build stops when a library that is linked in, or a Rust crate that an SBOM names, has no text there, and when a
-  text is not the one of the list. **Pending a run on the published build.**
+  text is not the one of the list. Observed with the published package: the check accepted its lists, and stopped for a changed text, a missing text, and a library or a
+  crate without an entry.
 - **Rust libraries.** cryptography, pydantic_core and rpds-py contain compiled Rust libraries (crates), and name them in their SBOMs.
   `crates.json` lists 139 crates of the public registry, each with the licence that it declares, and `crates/` has the licence files
   from their archives. A file with the same bytes is there once, and `crates.json` says which files belong to each crate. The licences
