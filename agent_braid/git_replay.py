@@ -13,6 +13,7 @@ import re
 import tempfile
 
 from .analysis import _canonical, _digest
+from .git_analysis_env import analysis_command
 from .git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from .utility_budget_observer import observe_git_budget
 from .git_process import (
@@ -205,9 +206,8 @@ def _patches(request: dict, provenance: dict, env: dict[str, str],
     patches: dict[str, bytes] = {}
     aggregate = 0
     for item in provenance["operations"]:
-        patch = _git(root, env, "diff", "--binary", "--no-ext-diff", "--no-textconv",
-                     "--no-renames", request["baseRevision"], item["resolvedSource"], "--",
-                     budget=budget)
+        patch = _git(root, env, *analysis_command(("diff", "--binary", "--no-renames", request["baseRevision"],
+                                                   item["resolvedSource"], "--")), budget=budget)
         expected = item["snapshot"]
         _require(expected == "sha256:" + hashlib.sha256(patch).hexdigest(),
                  "patch bytes do not match read-only Git provenance")

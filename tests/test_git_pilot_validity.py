@@ -774,15 +774,15 @@ class IgnoredDirectoryTests(ValidityTestCase):
         self.assertFalse(whole.meets("dist/gen/x", ["dist"]))
 
     def test_paths_in_too_many_nested_directories_are_refused_before_they_fill_the_memory(self):
-        deep = ["/".join(["d"] * 480 + [f"f{number}"]) for number in range(200)]
+        deep = ["/".join([f"d{number}"] * 480 + ["f"]) for number in range(200)]
         with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "too many nested directories") as caught:
             git_adapter._Paths(deep)
         self.assertTrue(caught.exception.fixed)
-        self.assertTrue(git_adapter._Paths(deep[:50]).meets("d/d"))
-        with patch.object(git_adapter, "INDEX_SIZE", 9 + 4):  # the depth counts, not the number of paths alone
-            git_adapter._Paths(["a/b/c", "x/y"])
+        self.assertTrue(git_adapter._Paths(deep[:50]).meets("d0/d0"))
+        with patch.object(git_adapter, "INDEX_SIZE", 20_000):  # a directory that paths share counts once
+            git_adapter._Paths([f"a/b/c/{number}" for number in range(10)])
             with self.assertRaises(git_adapter.InvalidGitAnalysis):
-                git_adapter._Paths(["a/b/c", "x/y", "z"])
+                git_adapter._Paths([f"{number}/b/c/d" for number in range(10)])
 
     def test_the_layout_of_an_agent_host_keeps_its_answers(self):
         """`.claude/` ignored as a whole, with a linked worktree below it: a branch that adds a setting is independent."""

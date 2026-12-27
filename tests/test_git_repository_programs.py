@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -188,6 +189,18 @@ class SubmoduleTests(Fixture):
         self.assertEqual(provenance["operations"][0]["changes"], [{"status": "B", "path": "sm"}])
         self.assertEqual(report["interactions"][0]["classification"], "unknown")
 
+    def test_a_moved_gitlink_runs_nothing_in_a_replay(self):
+        _git(self.repo, "checkout", "-q", "-b", "moved")
+        _git(self.repo, "add", "sm")
+        _git(self.repo, "commit", "-q", "-m", "move the submodule")
+        _git(self.repo, "checkout", "-q", "main")
+        _git(self.repo, "branch", "other", self.with_submodule)
+        self.marker.unlink(missing_ok=True)
+        with self.assertRaises(git_replay.InvalidGitReplay):
+            git_replay.produce(self.request({"kind": "commit", "revision": "moved"},
+                                            {"kind": "commit", "revision": "other"}, base=self.with_submodule))
+        self.assertFalse(self.marker.exists(), "the external diff of the submodule ran")
+
     def test_a_moved_gitlink_in_the_working_tree_runs_nothing(self):
         _git(self.repo, "branch", "other", self.with_submodule)
         self.marker.unlink(missing_ok=True)
@@ -301,13 +314,19 @@ class ConfiguredCommandTests(Fixture):
 
     def test_a_hook_that_the_configuration_defines_refuses_the_working_tree_and_not_its_commits(self):
         source = self.edited()
-        _git(self.repo, "config", "hook.mine.event", "post-index-change")
-        _git(self.repo, "config", "hook.mine.command", str(self.tool))
-        for options in ({}, {"allow_moved_base": True, "textual_merge": True}):
-            with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "hook command") as caught:
-                analyze_git_with_provenance(self.request(source), **options)
-            self.assertEqual(caught.exception.pointer, "/operations/0/source/path")
-            self.assertTrue(caught.exception.fixed)
+        config = self.repo / ".git" / "config"
+        before = config.read_text()
+        for section in ('[hook "mine"]', "[hook]", "[HOOK]", '[hook ""]', "[hook.mine]"):
+            config.write_text(f'{before}{section}\n\tevent = post-index-change\n\tcommand = "{self.tool}"\n\tcommand =\n')
+            for options in ({}, {"allow_moved_base": True, "textual_merge": True}):
+                with self.subTest(section=section, options=options):
+                    self.marker.unlink(missing_ok=True)
+                    with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "hook command") as caught:
+                        analyze_git_with_provenance(self.request(source), **options)
+                    self.assertEqual(caught.exception.pointer, "/operations/0/source/path")
+                    self.assertTrue(caught.exception.fixed)
+                    self.assertFalse(self.marker.exists())
+        config.write_text(f"{before}[hook]\n\tevent = post-index-change\n\tcommand = \"{self.tool}\"\n")
         self.branch("left", "a.txt", "left\n")
         self.marker.unlink(missing_ok=True)  # `git checkout` of the test may have started it
         report, _ = analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}))
@@ -329,16 +348,25 @@ class ConfiguredCommandTests(Fixture):
         self.missing()
         env = analysis_environment()
         del env["GIT_NO_LAZY_FETCH"]  # as a Git before 2.45 reads it
-        with self.assertRaises(git_adapter.InvalidGitAnalysis):
-            analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}), env=env)
-        self.assertFalse(self.marker.exists())
+        allowed = env["GIT_ALLOW_PROTOCOL"]
+        self.assertIn(" ", allowed)  # one word would allow a helper, or an alias, of that name
+        for helper in (None, allowed, *allowed.split()):
+            if helper is not None:
+                _git(self.repo, "config", "remote.promise.vcs", helper)
+                _git(self.repo, "config", "alias.remote-" + helper.replace(" ", "-"), f"!{self.tool}")
+            with self.subTest(helper=helper), self.assertRaises(git_adapter.InvalidGitAnalysis):
+                analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}), env=env)
+            self.assertFalse(self.marker.exists())
 
-    def test_the_file_system_monitor_of_the_repository_does_not_start_in_a_replay(self):
-        source = self.edited()
-        _git(self.repo, "config", "core.fsmonitor", str(self.tool))
-        with self.assertRaises(git_replay.InvalidGitReplay):  # a replay takes commits only
-            git_replay.produce(self.request(source))
-        self.assertFalse(self.marker.exists())
+    def test_a_configuration_that_cannot_be_read_refuses_the_working_tree(self):
+        source, real = self.edited(), git_adapter._git_result
+
+        def failing(cwd, *args, **options):
+            result = real(cwd, *args, **options)
+            return SimpleNamespace(returncode=2, stdout=b"") if "--get-regexp" in args else result
+        with patch.object(git_adapter, "_git_result", side_effect=failing), \
+                self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "configuration observation failed"):
+            analyze_git_with_provenance(self.request(source))
 
 
 if __name__ == "__main__":

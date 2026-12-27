@@ -413,6 +413,27 @@ class GitToolTests(ServiceTestCase):
                 self.assertEqual(envelope["status"], "refused")
                 self.assertIn("at /repository; expected a checkout whose Git data is its own", envelope["summary"])
                 self.assertNotIn(str(self.base), envelope["summary"])
+                for request in ([], None, "text", 1, {}):  # refused by the runtime with its own reason
+                    refused = ToolingService(ToolingConfig(pointer, results)).invoke(
+                        tool, {"request": request, **more}, threading.Event())
+                    self.assertEqual(refused["status"], "refused", request)
+        # The root became a link to the other repository, or its configuration names another working tree.
+        service = ToolingService(ToolingConfig(self.source, self.results))
+        config = self.source / ".git" / "config"
+        before = config.read_text()
+        config.write_text(f"{before}[core]\n\tworktree = {private}\n")
+        with mock.patch.object(service.runtime, "invoke") as started:
+            envelope = service.invoke("analyze", {"request": self.request()}, threading.Event())
+        started.assert_not_called()
+        self.assertIn("Git reads another working tree", envelope["summary"])
+        config.write_text(before)
+        self.source.rename(self.base / "moved")
+        self.source.symlink_to(private)
+        with mock.patch.object(service.runtime, "invoke") as started:
+            envelope = service.invoke("analyze", {"request": self.request()}, threading.Event())
+        started.assert_not_called()
+        self.assertEqual(envelope["status"], "refused")
+        self.assertIn("at /repository", envelope["summary"])
 
     def test_a_root_whose_own_git_directory_borrows_refs_or_objects_is_refused(self):
         """A real `.git` directory can read another repository too: through borrowed objects or a link below `refs`."""

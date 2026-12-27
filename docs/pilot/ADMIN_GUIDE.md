@@ -21,7 +21,7 @@ Four marks say how far each statement was checked:
 - Observed on an idle server: one process, no child process, no network socket, about 73 MiB of memory.
 - During an analysis it starts `git`. It ignores the user's Git configuration, except for the place of the ignore file, and hooks and
   `core.fsmonitor`. It does not fetch missing objects, and it refuses uncommitted work when the repository itself configures a
-  `clean` or `process` filter or defines a hook in its configuration (`hook.<name>.command`). No program that the repository's own configuration names is started for committed work, and a registered
+  `clean` or `process` filter or defines a hook in its configuration (`hook.<name>.command` or `hook.command`). No program that the repository's own configuration names is started for committed work, and a registered
   directory is analysed only when its Git data is its own ([the rule](../tooling/NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)). The separate
   command `agent-braid check-ownership`, which the pilot does not use, runs `git` with the user's own configuration. To compare commits, it merges them in a temporary repository outside yours ([what is stored](#what-is-stored)).
 - There is no daemon, no login item and no hook. The release has one plugin. An experimental second one, with hooks, exists in the

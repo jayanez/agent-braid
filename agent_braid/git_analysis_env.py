@@ -32,7 +32,7 @@ The repository's own configuration is still read. A clean or process filter
 defined there would run when Git reads working-tree files, so the adapter
 refuses a worktree source of such a repository (``git_adapter``); commit
 sources never read the working tree. The same holds for a hook that the
-configuration itself defines (``hook.<name>.command``), which
+configuration itself defines (``hook.<name>.command``, or ``hook.command``), which
 ``core.hooksPath`` does not turn off: Git starts it when it writes the index. A repository that Git accepts only
 through a user-level ``safe.directory`` entry fails its first command.
 
@@ -122,7 +122,9 @@ FIXED = {
     "GIT_NO_REPLACE_OBJECTS": "1",
     "GIT_NO_LAZY_FETCH": "1",
     "GIT_LITERAL_PATHSPECS": "1",
-    "GIT_ALLOW_PROTOCOL": "none",  # no transport at all, also with a Git that does not know GIT_NO_LAZY_FETCH
+    # A list of the transports that may run, so any word here allows a helper or an alias of that name. No helper and no
+    # alias can have a space. For a Git that does not know GIT_NO_LAZY_FETCH.
+    "GIT_ALLOW_PROTOCOL": "no transport",
     "GIT_PROTOCOL_FROM_USER": "0",
 }
 

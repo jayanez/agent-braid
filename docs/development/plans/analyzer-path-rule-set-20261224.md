@@ -957,15 +957,16 @@ sources reaches a commit with no parent. A history of 120,000 commits past the b
 ## 17. Corrections of the security review of alpha.9 to `17a69311` (2026-12-27)
 
 The review found nothing critical or high and approved the commit. These findings were corrected all the same before
-the pilot, because each correction is small. The first three were reproduced again on `17a69311` by the new tests,
-which fail there.
+the pilot, because each correction is small. A second independent review showed that three of the first corrections could
+be avoided, and found the submodule row; the table shows the state after both. The new tests fail on `17a69311`.
 
 | | On `17a69311` | Now | Undo |
 |---|---|---|---|
-| A hook that the repository's configuration defines (`hook.<name>.command`) and a working-tree source | Git started it when it wrote the index | the source is refused, as with a `clean` filter; its commits are analysed | the second setting of the loop in `_snapshot` |
+| A hook that the repository's configuration defines (`hook.<name>.command`, or `hook.command` without a name) and a working-tree source | Git started it when it wrote the index | the source is refused, as with a `clean` filter; its commits are analysed | the second setting of the loop in `_snapshot` |
 | A missing object of a partial clone, in `analyze` and `prepare` | Git started the program of `remote.<name>.uploadpack` | not asked for (`GIT_NO_LAZY_FETCH`), as in `analyze-work` | `_build_evidence` of `git_replay.py` |
-| The same in `analyze-work` with a Git older than 2.45 | as above; simulated without the variable | no transport protocol is allowed at all (`GIT_ALLOW_PROTOCOL=none`) | `FIXED` in `git_analysis_env.py` |
-| Many paths in hundreds of nested directories | about 2.3 MB of memory for each path 480 deep | refused with its reason past a fixed size, about 250 MB | `INDEX_SIZE` |
+| The same in `analyze-work` with a Git older than 2.45 | as above; simulated without the variable | the only transport allowed has a name that no helper and no alias can have (`GIT_ALLOW_PROTOCOL`) | `FIXED` in `git_analysis_env.py` |
+| Many paths in hundreds of nested directories | about 2.3 MB of memory for each path 480 deep | refused with its reason when the estimate of one index passes 500 MB; in four measured shapes the estimate was above the real use | `INDEX_SIZE` |
+| A branch that moves a checked-out submodule, in `analyze` and `prepare` | Git started the external diff that the submodule's configuration names | the patch step uses the fixed options of every analysis command | `_patches` of `git_replay.py` |
 | `analyze` and `prepare` on a root that became a pointer to another repository | answered with commit ids of that repository | the check of `analyze-work` runs first | `_confirm_source` of `tooling_mcp.py` |
 
 Not corrected: with a Git older than 2.45, `analyze` and `prepare` can still start that program, because a replay needs

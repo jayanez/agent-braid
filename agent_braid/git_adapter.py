@@ -677,8 +677,8 @@ def _spellings(path: str):
             yield (tuple(segments[:position]), name), segments[position]
 
 
-# The names that the keys of one ``_Paths`` may hold together: about 250 MB. 200,000 paths may lie 11 deep each.
-INDEX_SIZE = 25_000_000
+# How much memory one ``_Paths`` may take, in bytes as ``__init__`` estimates them.
+INDEX_SIZE = 500_000_000
 
 
 class _Paths:
@@ -696,9 +696,11 @@ class _Paths:
         self.files, self.above, self.spelled = {}, {}, {}
         size = 0
         for path in paths:
-            size += (path.count("/") + 1) ** 2  # every directory above a path is a key as long as its depth
-            _require(size <= INDEX_SIZE, "the changed or ignored paths of a source lie in too many nested directories")
+            known, depth = len(self.above), path.count("/") + 1
             self._count(path, self.files, self.above, self.spelled)
+            # A directory not seen before is a key as long as its depth; one that paths share is there once.
+            size += 200 * depth + (len(self.above) - known) * (600 + 20 * depth)
+            _require(size <= INDEX_SIZE, "the changed or ignored paths of a source lie in too many nested directories")
 
     @staticmethod
     def _count(path: str, files: dict, above: dict, spelled: dict) -> None:
@@ -971,7 +973,7 @@ def _snapshot(root: Path, base: str, source: dict,
     # Git runs clean and process filters when it reads working-tree files, and a hook that the
     # configuration defines when it writes the index; commit sources do neither.
     for setting, label, thing in ((r"^filter\..*\.(clean|process)$", "clean or process filter", "filter"),
-                                  (r"^hook\..*\.command$", "hook command", "hook in its configuration")):
+                                  (r"^hook\.(.*\.)?command$", "hook command", "hook in its configuration")):
         programs = _git_result(worktree, "config", "-z", "--get-regexp", setting,
                                env=env, budget=budget, allow_failure=True)
         _require(programs.returncode in {0, 1}, "Git configuration observation failed")

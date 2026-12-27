@@ -766,11 +766,13 @@ class ToolingService:
             return "The operation encountered invalid text data"
         return "The bounded operation was refused"
 
-    def _confirm_source(self, request: dict[str, Any], cancelled: threading.Event) -> None:
-        """The check of `analyze-work` for `analyze` and `prepare`, whose own scope check refuses any other place."""
-        repository = request.get("repository")
-        if not isinstance(repository, str) or not _permitted_path(repository, {self.config.source_root}):
+    def _confirm_source(self, request: Any, cancelled: threading.Event) -> None:
+        """The check of `analyze-work` for `analyze` and `prepare`; the runtime refuses a request without a repository."""
+        repository = request.get("repository") if isinstance(request, dict) else None
+        if not isinstance(repository, str):
             return
+        if not _permitted_path(repository, {self.config.source_root}):
+            raise _path_refusal("/repository", _REPOSITORY_FORM)
         checkouts = _own_checkouts([(repository, "/repository")])
         with tempfile.TemporaryDirectory(prefix="agent-braid-analysis-") as scratch:
             _confirm_checkouts(checkouts, GitCommandBudget(temp_root=Path(scratch), wall_seconds=GIT_WALL_SECONDS,
