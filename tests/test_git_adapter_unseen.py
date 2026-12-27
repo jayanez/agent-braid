@@ -130,11 +130,13 @@ class PrivateIndexTests(HiddenTestCase):
     def test_an_analysis_leaves_the_index_and_every_other_file_of_git_as_they_were(self):
         """A file that was saved again with the same text makes `git diff` write the index."""
         right = self.commit(self.base, "right", {"r": "r\n"})
-        for name in ("main", "linked", "split"):
+        for name in ("main", "linked", "split", "split by a setting"):
             with self.subTest(name=name):
                 tree = self.repo if name == "main" else self.tree(name)
                 if name == "split":
                     self.git("update-index", "--split-index", cwd=tree)
+                elif name == "split by a setting":
+                    self.git("config", "core.splitIndex", "true")
                 (tree / "a.txt").write_text("edited\n")
                 saved = tree / "c.txt"
                 saved.write_text(BASE_TEXT := saved.read_text())
@@ -213,6 +215,7 @@ class PrivateIndexTests(HiddenTestCase):
     def test_the_copy_keeps_the_date_so_an_edit_of_the_same_size_is_seen(self):
         """Git trusts the size and date of a file older than its index; a copy with a new date would hide this one."""
         tree, right = self.tree(), self.commit(self.base, "right", {"a.txt": "z\n"})
+        (tree / "own").write_text("own\n")  # without another change the source would be empty, and so never independent
         moment = (1_700_000_000, 1_700_000_000)
         file, index = tree / "a.txt", self.index(tree)
         file.write_text("a\n")
@@ -222,7 +225,7 @@ class PrivateIndexTests(HiddenTestCase):
         file.write_text("b\n")
         os.utime(file, moment)
         with patch.object(git_adapter, "_STRICT_STAT", ("-c", "core.trustctime=false")):
-            self.assertNotEqual(self.pair(tree, right)[0]["classification"], INDEPENDENT)
+            self.assertEqual(self.pair(tree, right)[0]["classification"], "conflicting")
 
     def test_the_copies_are_deleted(self):
         tree, right = self.tree(), self.commit(self.base, "right", {"r": "r\n"})
@@ -318,6 +321,7 @@ class MessageTests(HiddenTestCase):
                 self.git("commit", "-q", "-m", "project", cwd=tree)
                 base = self.git("rev-parse", "HEAD", cwd=tree).strip()
                 (tree / "own").write_text("own\n")
+                os.utime(tree / "c.txt", (1_000_000_000, 1_000_000_000))  # so Git compares it, and reads the attributes
                 read = []
                 original = git_adapter._unread
                 with patch.object(git_adapter, "_unread", lambda messages: read.extend(messages) or original(messages)):
@@ -338,16 +342,17 @@ class MessageTests(HiddenTestCase):
             self.assertEqual(git_adapter._unread([harmless]), ([], False), harmless)
         original = git_adapter._git_result
 
-        def warned(cwd, *args, **options):
-            found = original(cwd, *args, **options)
-            if "--others" in args and "--ignored" not in args:
-                return subprocess.CompletedProcess(args, 0, found.stdout, b"warning: something new\n")
-            return found
         tree, right = self.tree(), self.commit(self.base, "right", {"r": "r\n"})
         (tree / "own").write_text("own\n")
-        with patch.object(git_adapter, "_git_result", warned):
-            interaction, _ = self.pair(tree, right)
-        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.WORKTREE_UNREAD))
+        for option in ("--others", "--name-status"):  # the two listings of what changed
+            def warned(cwd, *args, **options):
+                found = original(cwd, *args, **options)
+                if cwd == tree and option in args and "--ignored" not in args:
+                    return subprocess.CompletedProcess(args, 0, found.stdout, b"warning: something new\n")
+                return found
+            with self.subTest(option), patch.object(git_adapter, "_git_result", warned):
+                interaction, _ = self.pair(tree, right)
+                self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.WORKTREE_UNREAD))
 
     def test_a_line_ending_message_hides_nothing(self):
         self.git("config", "core.autocrlf", "true")
@@ -368,6 +373,11 @@ class CancellationTests(HiddenTestCase):
                            f'    exec sleep 60\n  fi\ndone\nexec "{real}" "$@"\n')
         program.chmod(0o755)
         return {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}, tools / "started"
+
+    def test_the_time_limit_of_the_call_is_not_taken_as_no_ignore_file(self):
+        budget = GitCommandBudget(temp_root=self.root, wall_seconds=0)
+        with self.assertRaises(GitExecutionTimeout):
+            git_analysis_env.user_excludes_file(budget)
 
     def test_a_cancelled_call_ends_within_two_seconds(self):
         left, right = self.commit(self.base, "left", {"l": "l\n"}), self.commit(self.base, "right", {"r": "r\n"})
@@ -413,6 +423,15 @@ class CommittedAndUndoneTests(HiddenTestCase):
         away, _ = self.pair(tree, self.commit(self.base, "away", {"other": "x\n"}))
         self.assertEqual(away["classification"], INDEPENDENT)
 
+    def test_two_working_trees_that_both_put_a_commit_back_are_not_independent(self):
+        trees = []
+        for name in ("one", "two"):
+            tree = self.tree(name)
+            self.git("reset", "-q", "--hard", self.commit(self.base, f"work-{name}", {"a.txt": f"{name}\n", name: "w\n"}), cwd=tree)
+            self.git("checkout", "-q", self.base, "--", "a.txt", cwd=tree)
+            trees.append(tree)
+        interaction, _ = self.pair(*trees)
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.HIDDEN_COMMITTED))
 
     def test_a_directory_that_the_commit_renamed_and_the_files_put_back_leaves_no_pair_independent(self):
         base = self.commit(self.base, "directory", {"old/f": "f\n" * 20, "old/h": "h\n" * 20})
@@ -562,8 +581,9 @@ class NotListedTests(HiddenTestCase):
         (tree / "empty" / "below").mkdir(parents=True)
         for number, path in enumerate(("run/pipe", "empty")):
             with self.subTest(path):
-                self.assert_hidden(self.pair(tree, self.commit(self.base, f"r{number}", {path: "x\n"}))[0],
-                                   reasons.HIDDEN_ON_DISK, path)
+                other = self.commit(self.base, f"r{number}", {path: "x\n"})
+                self.assert_hidden(self.pair(tree, other)[0], reasons.HIDDEN_ON_DISK, path)
+                self.assert_hidden(self.pair(other, tree)[0], reasons.HIDDEN_ON_DISK, path)
         # A tracked file that the other source edits is on the disk too, and says nothing.
         self.assertEqual(self.pair(tree, self.commit(self.base, "edit", {"a.txt": "x\n"}))[0]["classification"], INDEPENDENT)
 

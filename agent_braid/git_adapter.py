@@ -223,7 +223,7 @@ A source with no change
       unavailable merge with the base tip (``TEXTUAL_UNAVAILABLE``) apply as
       for any other source;
     - the pair's own merge (``textual_merge``) that is not available counts
-      for an empty source as for any other (below).
+      for an empty source as for any other (above).
 
     One empty source gets two answers by option. A commit source that is
     ``baseRevision`` itself is an observed fact without ``allow_moved_base``,
@@ -1060,7 +1060,7 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
     if not midway and (directory / "reftable").is_dir():
         # There a cherry-pick or a revert that stopped is a ref and not a file.
         midway = any(_git_result(worktree, "rev-parse", "--verify", "--quiet", name, env=env, budget=budget,
-                                 allow_failure=True).returncode == 0 for name in MIDWAY[1:3])
+                                 allow_failure=True).returncode == 0 for name in ("CHERRY_PICK_HEAD", "REVERT_HEAD"))
     return {
         "marked": marks.names,
         "staged": staged_only,
@@ -1438,13 +1438,13 @@ def _hidden_pairs(report: dict, sources: dict[str, dict], env: dict[str, str] | 
                  if sources[name]["hidden"].get(state)]
         for mine, theirs in ((interaction["left"], interaction["right"]), (interaction["right"], interaction["left"])):
             for cause, sentence in _HIDDEN:
+                others = (*_IN_THE_INDEX, *(_BELOW if cause in _BELOW else ()))
                 if not sources[mine]["hidden"].get(cause):
                     continue
                 met = [resource for path, resource in sources[theirs]["resources"].items() if meets(mine, cause, path)]
                 shared.update(met)
-                if met or any(meets(mine, cause, path) for other in _IN_THE_INDEX
-                              for path in sources[theirs]["hidden"].get(other, ())) or cause in _BELOW and any(
-                        meets(mine, cause, path) for other in _BELOW for path in sources[theirs]["hidden"].get(other, ())):
+                if met or any(meets(mine, cause, path) for other in others
+                              for path in sources[theirs]["hidden"].get(other, ())):
                     added.append(sentence)
             if not added and interaction["classification"] == "independent-candidate" and sources[mine]["hidden"]:
                 paths = sources[theirs]["resources"]

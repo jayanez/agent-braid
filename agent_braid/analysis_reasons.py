@@ -126,7 +126,8 @@ not among the codes for which the System One rule answers
 ``partial-coverage`` is, so it was not used. The eight ``HIDDEN`` sentences end
 with the remedy. They do not say which of the two sources hides the path: with
 one working tree in the pair it is that one, and with two the caller reads the
-path in ``sharedResources`` and looks in both.
+path in ``sharedResources`` and looks in both. That list has the changed paths
+only: it is empty when both sources hide the path and neither changes it.
 
 ``WORKTREE_MIDWAY`` is for a working tree that a merge, a rebase or another
 command of that kind left unfinished. It takes ``history-incomplete``: what

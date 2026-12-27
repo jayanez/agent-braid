@@ -120,8 +120,8 @@ filter or line-ending setting defined only there, such as a standard Git LFS
 installation or a user-level `core.autocrlf`, is therefore not applied, and a
 working-tree file it would normalize can count as changed.
 
-A report with a working-tree source carries two limit sentences. The submodule
-sentence is in every such report. The user-configuration sentence is added
+A report with a working-tree source carries three limit sentences. The one about
+submodules and the one about what Git does not compare are in every such report. The user-configuration sentence is added
 only for the default environment: a caller that passes its own environment
 (replay and the runtime) gets no user ignore file, and its report does not
 carry that sentence, which says nothing of an environment the caller built.

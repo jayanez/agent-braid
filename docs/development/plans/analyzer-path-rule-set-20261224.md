@@ -1007,7 +1007,7 @@ The corpus gains twelve cases and loses none: 155 (78 `aim`, 31 `git`, 33 `git-w
 `unknown`, 28 `conflicting`, 23 `independent-candidate` and 6 `ordered`. Count here: 0 false `independent-candidate`. On `2c6bdc8d` nine of the
 new cases are false. With `--service` the script sends every case through `analyze-work` of the MCP service: 0 false too,
 and four pairs that the merge as text decides are `conflicting` there (`expectedByService`). SHA-256 of the file:
-`48416d262597abdfaffb2069c7c653a5e9f63745243d985ec4ede375d10fb2c9`.
+`102c2dbb6930778f41a5af97ca8291e31f6f9b44cab5174b021caa16daf9dc18`.
 
 Decided on this date, by the tech lead agent under the owner's delegation of 2026-12-24:
 

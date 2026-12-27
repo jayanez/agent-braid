@@ -83,7 +83,8 @@ hook check:
   (``git cat-file``), which applies no attribute. ``git show``, ``git log``
   and ``git status`` are not among them;
 - ``git diff`` and ``git diff-tree`` always get ``DIFF_OPTIONS``: no external
-  diff, no textconv, and a submodule as the two commit ids of its entry;
+  diff, no textconv, and a submodule as the two commit ids of its entry,
+  whatever an ignore setting of that submodule says;
 - an option that would undo that is refused (``UnsafeGitCommand``).
 
 A repository that needs such a program for an honest answer gets ``unknown``

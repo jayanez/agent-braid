@@ -638,19 +638,20 @@ class WorkingTreeInUseTests(ValidityTestCase):
     def test_the_hidden_paths_of_a_source_are_listed_once(self):
         tree = self.tree()
         (tree / "c.txt").write_text("visible\n")
-        seen = []
+        seen, streamed = [], []
 
-        def recording(original):
+        def recording(original, found):
             def run(cwd, *args, **options):
-                seen.append(args)
+                found.append(args)
                 return original(cwd, *args, **options)
             return run
-        with patch.object(git_adapter, "_git", recording(git_adapter._git)), \
-                patch.object(git_adapter, "_git_stream", recording(git_adapter._git_stream)):
+        with patch.object(git_adapter, "_git", recording(git_adapter._git, seen)), \
+                patch.object(git_adapter, "_git_stream", recording(git_adapter._git_stream, streamed)):
             self.pair(tree, self.commit(self.base, "branch", {"src/app.py": "app edited\n"}))
-        self.assertEqual(sum("--ignored" in args for args in seen), 1)
-        self.assertEqual(sum("--cached" in args for args in seen), 1)
-        self.assertFalse(any("core.untrackedCache=false" in args for args in seen))
+        # What is read once is read to its end, so not through `_git`: see `_listing`.
+        for option in ("--ignored", "--cached"):
+            self.assertEqual([sum(option in args for args in found) for found in (seen, streamed)], [0, 1], option)
+        self.assertFalse(any("core.untrackedCache=false" in args for args in (*seen, *streamed)))
 
     def test_a_name_that_is_not_utf8_among_the_hidden_ones_does_not_fail_the_call(self):
         tree = self.tree()

@@ -163,12 +163,13 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 still answers `likely-independent` only when every code of the pair is
 `partial-coverage` or `read-version`, so no added code makes a pair eligible.
 
-The last seven sentences were added on 2026-12-26 for what a working-tree
-source hides or does not hold yet, for one that a merge or a rebase left
-unfinished, and for two sources that share commits which the base revision
-does not hold. They add no code: a line that holds them is one that every
+The sentences about what a working-tree source hides or does not hold yet, about
+one that a command left unfinished, and about two sources that share commits which
+the base revision does not hold were added on 2026-12-26 and 2026-12-27; the
+`textual-unavailable` sentence about a renamed path, on 2026-12-27. They add no
+code: a line that holds them is one that every
 build of this contract reads. Their codes, `external-effect`, `no-effects`,
-`history-incomplete` and `source-ancestry`, are outside the two that the DP-1
+`history-incomplete`, `source-ancestry` and `textual-unavailable`, are outside the two that the DP-1
 rule accepts, so a pair with such a sentence is never advised
 `likely-independent`. A pair with the second `source-ancestry` sentence has
 `system2` `unknown`.
