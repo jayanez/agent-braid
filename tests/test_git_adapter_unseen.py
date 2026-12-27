@@ -17,7 +17,7 @@ from agent_braid import analysis_reasons as reasons
 from agent_braid import git_adapter, git_analysis_env
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid.git_analysis_env import DIFF_OPTIONS, UnsafeGitCommand, analysis_command
-from agent_braid.git_process import GitCommandBudget, GitExecutionCancelled
+from agent_braid.git_process import GitCommandBudget, GitExecutionCancelled, GitExecutionTimeout
 from tests.test_git_worktree_hidden import INDEPENDENT, HiddenTestCase
 
 
@@ -149,6 +149,59 @@ class PrivateIndexTests(HiddenTestCase):
                 self.assertNotEqual(listing(self.repo / ".git"), before, "the case would write the index")
                 self.git("checkout", "-q", "--", ".", cwd=tree)
 
+    def test_a_sparse_index_with_staged_work_leaves_no_object_in_the_repository(self):
+        """Git expands a sparse index to list it, and writes a tree object for each directory it had to build."""
+        for place in ("plain", 'a "quoted": place', "a\nline"):
+            with self.subTest(place):
+                repo = self.root / place
+                subprocess.run(["git", "clone", "-q", "--no-local", str(self.repo), str(repo)], check=True, capture_output=True)
+                for directory in ("d0/sub", "d1", "d2"):
+                    (repo / directory).mkdir(parents=True)
+                    (repo / directory / "f").write_text("f\n")
+                self.git("add", "-A", cwd=repo)
+                self.git("commit", "-q", "-m", "directories", cwd=repo)
+                base = self.git("rev-parse", "HEAD", cwd=repo).strip()
+                self.git("sparse-checkout", "set", "--cone", "--sparse-index", "d0", cwd=repo)
+                (repo / "d0/sub/f").write_text("staged\n")
+                self.git("add", "d0/sub/f", cwd=repo)
+                before = listing(repo / ".git")
+                _, provenance = analyze_git_with_provenance({**self.request(repo, base, base), "repository": str(repo)})
+                self.assertIn("d0/sub/f", str(provenance["operations"][0]))
+                self.assertEqual(listing(repo / ".git"), before)
+        # The case would write them: Git itself does, with the same listing.
+        subprocess.run(["git", "-C", str(repo), "ls-files", "-v", "--stage"], check=True, capture_output=True)
+        self.assertNotEqual(set(listing(repo / ".git/objects")), {name[8:] for name in before if name.startswith("objects/")})
+
+    def test_an_index_of_any_size_is_bounded_and_its_copy_can_be_cancelled(self):
+        tree, scratch = self.tree(), self.root / "scratch"
+        scratch.mkdir()
+        index, cancel = self.index(tree), threading.Event()
+        with index.open("r+b") as stream:
+            stream.truncate(git_adapter.INDEX_BYTES)
+        cancelled = GitCommandBudget(temp_root=self.root / "empty", cancel_event=cancel)
+        late = GitCommandBudget(temp_root=self.root / "empty", wall_seconds=60)
+        original = git_adapter._git
+
+        def after(event):
+            def run(*arguments, **options):
+                output = original(*arguments, **options)
+                event()
+                return output
+            return run
+
+        for budget, event, error in ((cancelled, cancel.set, GitExecutionCancelled),
+                                     (late, lambda: setattr(late, "wall_seconds", 0), GitExecutionTimeout)):
+            with self.subTest(error.__name__), patch("tempfile.tempdir", str(scratch)), \
+                    patch.object(git_adapter, "_git", after(event)), self.assertRaises(error):
+                with git_adapter._private_index(tree, None, budget):
+                    self.fail("the copy went on")
+            self.assertEqual(list(scratch.iterdir()), [])
+        with index.open("r+b") as stream:
+            stream.truncate(git_adapter.INDEX_BYTES + 1)
+        with self.assertRaisesRegex(InvalidGitAnalysis, "exceeds 512 MB"):
+            with git_adapter._private_index(tree, None, None):
+                self.fail("it was copied")
+
     def test_an_analysis_does_not_take_or_need_the_lock_of_the_index(self):
         tree, right = self.tree(), self.commit(self.base, "right", {"r": "r\n"})
         (tree / "a.txt").write_text("edited\n")
@@ -187,6 +240,40 @@ class PrivateIndexTests(HiddenTestCase):
         os.mkfifo(index)
         with patch.object(git_adapter, "COMMAND_SECONDS", 2.0), self.assertRaises(InvalidGitAnalysis):
             self.pair(tree, right)
+
+
+class DiskTests(HiddenTestCase):
+    def test_the_index_is_asked_once_for_each_working_tree_and_only_in_its_copy(self):
+        tree = self.tree()
+        (tree / "own").write_text("own\n")
+        others = [self.commit(self.base, f"other{number}", {"a.txt": f"{number}\n", f"new{number}": "x\n"}) for number in range(3)]
+        seen = []
+        original = git_adapter._index_modes
+
+        def modes(worktree, paths, env=None, budget=None):
+            seen.append((paths, "GIT_INDEX_FILE" in (env or {})))
+            return original(worktree, paths, env, budget)
+
+        with patch.object(git_adapter, "_index_modes", modes):
+            request = self.request(tree, others[0])
+            request["operations"] += [{**request["operations"][1], "instanceId": f"more-{commit}", "attemptId": f"{commit}-1", "source": {
+                "kind": "commit", "revision": commit}} for commit in others[1:]]
+            report, _ = analyze_git_with_provenance(request)
+        self.assertEqual([item["classification"] for item in report["interactions"] if "left" in (item["left"], item["right"])],
+                         [INDEPENDENT] * 3, report["interactions"])
+        self.assertEqual([paths for paths, _ in seen if paths == ["a.txt"]], [["a.txt"]])
+        self.assertTrue(all(private for _, private in seen))
+
+    def test_a_submodule_behind_a_link_is_hidden_and_not_looked_at(self):
+        tree, outside = self.tree(), self.root / "outside"
+        (outside / "lib").mkdir(parents=True)
+        (tree / "d").symlink_to(outside)
+        marks = git_adapter._Marks(tree, None)
+        with patch("os.scandir", side_effect=AssertionError("it was listed")):
+            self.assertTrue(marks._filled(b"d/lib"))
+        (tree / "empty").mkdir()
+        self.assertFalse(marks._filled(b"empty"))
+        self.assertFalse(marks._filled(b"absent/lib"))
 
 
 class MessageTests(HiddenTestCase):

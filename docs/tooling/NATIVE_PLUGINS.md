@@ -1142,7 +1142,7 @@ and what blocks the deletion.
 | Local telemetry and the tokens of the activity viewer | yes |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
 | Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
-| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*` and `agent-braid-analysis-*` in the system temporary directory) | no, and not listed: delete them by hand |
+| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` with a copy of the index, and `agent-braid-config-*` in the system temporary directory) | no, and not listed: delete them by hand |
 | The settings of the companion, in the directory of its record | no: without them, a companion that you turned off would be on again |
 | Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
 | Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |

@@ -26,7 +26,7 @@ Worktree sources
     observed: a submodule that is checked out is a hidden path (below).
     Every command that reads the index reads a private copy of it
     (``_private_index``), so no analysis writes in the Git directory of the
-    working tree or takes the lock of its index. A repository clean or process filter
+    working tree, its objects included, or takes the lock of its index. A repository clean or process filter
     is refused. Every report with a worktree source carries
     ``WORKTREE_LIMIT``, the submodule sentence: it holds whatever environment
     is used. ``USER_CONFIGURATION_LIMIT`` is added only when the caller passed
@@ -255,10 +255,12 @@ Number of commands
     ``INDEX_PATH_BYTES`` of changed paths. Each source is still observed
     twice, by separate commands. What a working tree hides is asked once,
     between the two, in seven commands: ``core.sparseCheckout``, the Git
-    directory of the working tree, the place of its index, ``git ls-files -v
+    directory of the working tree, the place of its index and its objects, ``git ls-files -v
     --stage``, ``git diff --cached`` against the start commit, the ignored
     files with a directory of them as one name, and, when the ``HEAD`` is not
-    the start commit, the diff of the two. ``git ls-files -v`` has one line
+    the start commit, the diff of the two. A working tree in a pair that is
+    ``independent-candidate`` until then has its index asked once more for the
+    paths of the other sources that are on its disk. ``git ls-files -v`` has one line
     for each index entry and is the only output that grows with the size of
     the repository; it is read as a stream of which only the marked entries
     are kept (``_Marks``), under no output limit, so a large index or a
@@ -296,7 +298,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import stat
 import subprocess
 import sys
@@ -318,6 +319,7 @@ REQUEST_VERSION = "0.1.0-alpha"
 MAX_GIT_OUTPUT = 8_000_000
 BATCH_BYTES = 4_000_000  # contents that one `git cat-file --batch` returns
 INDEX_PATH_BYTES = 64_000  # path bytes on the command line of one `git ls-files --stage`
+INDEX_BYTES = 512 * 1024 * 1024  # of the index of a working tree: about five million files
 MOVED_BASE_LIMIT = (
     "A moved base is accepted for analysis only; replay and execution need a base revision "
     "that is an ancestor of every source."
@@ -613,21 +615,35 @@ def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitComman
     The copy keeps the date of the index to the nanosecond, because Git reads again the files that
     are not older than its index: a later date would hide an edit that kept the size of a file. A
     working tree with no index has none here either. The Git directory gets no file: the shared part
-    of a split index is only read (``core.splitIndex`` is off, see ``git_analysis_env``).
+    of a split index is only read (``core.splitIndex`` is off, see ``git_analysis_env``). Git also
+    writes the directories of an index as tree objects when it expands a sparse one, so new objects
+    go to a private directory too, and the ones of the repository are read as its alternate.
+
+    The copy ends with the call: it is made in pieces, with a look at the cancellation and the time
+    before each one, and an index above ``INDEX_BYTES`` is refused before any copy.
     """
     env = dict(os.environ if env is None else env)
-    index = Path(_decode(_git(worktree, "rev-parse", "--git-path", "index", env=env, budget=budget),
-                         "index path").rstrip("\n"))
-    index = index if index.is_absolute() else worktree / index
+    places = re.fullmatch(r"(.*/index)\n(.*/objects)\n", _decode(
+        _git(worktree, "rev-parse", "--git-path", "index", "--git-path", "objects", env=env, budget=budget), "index path"),
+        re.DOTALL)
+    _require(places is not None, "the index of the working tree has no known place")
+    index, objects = (worktree / place for place in places.groups())  # an absolute one stays as it is
     with tempfile.TemporaryDirectory(prefix="agent-braid-index-") as scratch:
         private = Path(scratch) / "index"
+        (Path(scratch) / "objects").mkdir()
         try:
             # Git replaces an index and never writes in it, so what is open here is one whole index.
             with open(os.open(index, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)), "rb") as stream:
                 seen = os.fstat(stream.fileno())
                 _require(stat.S_ISREG(seen.st_mode), "the index of the working tree is not a file")
+                _require(seen.st_size <= INDEX_BYTES, "the index of the working tree exceeds 512 MB")
                 with private.open("xb") as copy:
-                    shutil.copyfileobj(stream, copy, 1024 * 1024)
+                    while piece := stream.read(1024 * 1024):
+                        if budget is not None and budget.cancel_event is not None and budget.cancel_event.is_set():
+                            raise GitExecutionCancelled("Git execution was cancelled")
+                        if budget is not None and time.monotonic() - budget.started_at > budget.wall_seconds:
+                            raise GitExecutionTimeout(f"end-to-end Git budget exceeded ({budget.wall_seconds:g} seconds)")
+                        copy.write(piece)
             os.utime(private, ns=(seen.st_atime_ns, seen.st_mtime_ns))
         except FileNotFoundError:
             pass
@@ -635,7 +651,9 @@ def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitComman
             error = InvalidGitAnalysis("the index of the working tree could not be copied")
             error.fixed = True
             raise error from exc
-        yield {**env, "GIT_INDEX_FILE": str(private)}
+        alternate = os.fspath(objects).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+        yield {**env, "GIT_INDEX_FILE": str(private), "GIT_OBJECT_DIRECTORY": str(Path(scratch) / "objects"),
+               "GIT_ALTERNATE_OBJECT_DIRECTORIES": f'"{alternate}"'}
 
 
 # What Git writes beside a listing that succeeds: a directory it left out; advice and line endings, which hide nothing.
@@ -947,7 +965,9 @@ class _Marks:
         names.append(_name(name))
 
     def _filled(self, name: bytes) -> bool:
-        path = os.path.join(self.root, name)
+        path, above = os.path.join(self.root, name), os.path.dirname(name)
+        if os.path.realpath(os.path.dirname(path)) != os.path.normpath(os.path.join(os.path.realpath(self.root), above)):
+            return True  # behind a link: what is there is not of this working tree, and it is not looked at
         try:
             with os.scandir(path) as entries:
                 return any(True for _ in entries)
@@ -1367,12 +1387,25 @@ def _hidden_pairs(report: dict, sources: dict[str, dict], env: dict[str, str] | 
     nothing on disk is still hidden when it meets another ignored name; the ignored names of a
     source are indexed once for that, not once for each path.
 
-    A pair that is ``independent-candidate`` after all this gets one more look, which asks the disk
-    and not Git: a path that the other source changes, that the index of a working tree does not hold
+    A pair that is ``independent-candidate`` after all this gets one more look, at the disk (and at the
+    index, once for each working tree): a path that the other source changes, that the index of a working tree does not hold
     and that is there all the same is something no listing named (an empty directory, a named pipe,
     a name that the file system joins with another).
     """
     indexes: dict[tuple[str, str], _Paths] = {}
+    untracked: dict[str, set[str]] = {}
+
+    def beside(name: str) -> set[str]:
+        """The paths of all the other sources that are on disk in this working tree and not in its index, asked once."""
+        if name not in untracked:
+            hidden = sources[name]["hidden"]
+            there = sorted({path for other, source in sources.items() if other != name for path in source["resources"]
+                            if hidden["disk"].holds(path)})
+            if there:
+                with _private_index(hidden["worktree"], env, budget) as private:
+                    there = set(there) - set(_index_modes(hidden["worktree"], there, private, budget))
+            untracked[name] = set(there)
+        return untracked[name]
 
     def meets(name: str, cause: str, path: str) -> bool:
         hidden = sources[name]["hidden"]
@@ -1405,11 +1438,10 @@ def _hidden_pairs(report: dict, sources: dict[str, dict], env: dict[str, str] | 
                         meets(mine, cause, path) for other in _BELOW for path in sources[theirs]["hidden"].get(other, ())):
                     added.append(sentence)
             if not added and interaction["classification"] == "independent-candidate" and sources[mine]["hidden"]:
-                hidden, paths = sources[mine]["hidden"], sources[theirs]["resources"]
-                there = [path for path in paths if hidden["disk"].holds(path)]
-                tracked = _index_modes(hidden["worktree"], there, env, budget) if there else {}
-                if len(tracked) < len(there):
-                    shared.update(paths[path] for path in there if path not in tracked)
+                paths = sources[theirs]["resources"]
+                there = beside(mine) & set(paths)
+                if there:
+                    shared.update(paths[path] for path in there)
                     added.append(reasons.HIDDEN_ON_DISK)
         if added:
             found[interaction["left"], interaction["right"]] = list(dict.fromkeys(added))

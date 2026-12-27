@@ -49,8 +49,9 @@ configuration and the user attributes file are not read, pathspecs are literal,
 replace refs are ignored and no missing object is fetched. `analyze-work` and
 `analyze-git` write nothing in the repository: `git diff` would write the index of a
 working tree again when only the dates of a file changed, so every command of an
-analysis reads a private copy of that index in a temporary directory, which is
-deleted afterwards. With Git 2.31 or later
+analysis reads a private copy of that index, and writes any object that Git makes
+meanwhile beside it, in a temporary directory, which is deleted afterwards.
+The date of a shared index or of an object file can change. With Git 2.31 or later
 ([why](../pilot/ADMIN_GUIDE.md#git-versions)), no hook, file-system monitor, external diff, text conversion program
 or signature checker runs. The repository's own configuration is still read, so
 this does not rest on the environment alone: the analysis, the merge as text and
@@ -132,7 +133,8 @@ repository that only reads the selected repository's objects. It writes no
 object, ref or file to the selected repository and deletes the temporary
 repository, with the merged file content in it, afterwards. An analysis that is killed
 leaves its directories in the system temporary directory, maybe with repository content:
-`agent-braid-merge-*` and `agent-braid-analysis-*`. `plugin delete-data` does not list
+`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` (a copy of the
+index, with the names of all files) and the empty `agent-braid-config-*`. `plugin delete-data` does not list
 them; delete them by hand. The check applies no `.gitattributes`, merge driver or
 repository merge setting, so its result can differ from a merge in the
 repository; a clean result is not evidence that two changes are independent,
