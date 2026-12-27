@@ -510,7 +510,7 @@ treats each row on its own so one stale entry never disables the plugin:
   without it, setup keeps stale roots registered but inactive and refuses to
   rewrite a registry that holds unsafe rows; the preview lists each dropped
   workspace id and reason and warns that its `runtimeEnabled`/`grantStore`
-  configuration is removed and cannot be restored except from a backup.
+  configuration is removed and cannot be restored except from a backup of your own.
   `plugin doctor` and setup read the
   registry tolerantly, so diagnosis and repair work in these states.
 - A registered workspace whose source repository was deleted still has a valid
@@ -530,7 +530,7 @@ Two values of `status` mean that every call of the session stops. `doctor` expla
 
 | `status` | Meaning | What to do |
 |---|---|---|
-| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version, or the data directory is not an absolute path (`registryHome` is then `null`). No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. Then reconnect. Results are not affected. |
+| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version, or the data directory is not an absolute path (`registryHome` is then `null`). No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. `registry.json.bak` beside the file is a private copy of the last registry that the plugin wrote: after a failed edit by hand, copy it over `registry.json` to have your repositories and the current consent back. Then reconnect. Results are not affected. |
 | `reconnect-required` | The session is older than the registry: either the registry could not be used when the session connected and is repaired now (`status` of plugin-status), or the workspace or a consent changed after that (code of a refused call). | Reconnect the Agent Braid MCP server in that session (in Claude Code, `/mcp`) or start a new one. |
 
 As the code of a refused call, `reconnect-required` stops only the calls to that workspace, as in the section above; the
@@ -539,7 +539,7 @@ As the code of a refused call, `reconnect-required` stops only the calls to that
 | Field of `plugin-status` | Content |
 |---|---|
 | `registryProblem` | `null`, or `code`, `reason` and `repair` (what to do, in words) for an unusable registry |
-| `evidenceInventory` | what this connection keeps in memory: `count` and `sizeBytes`, with their limits `maxCount` (128) and `maxSizeBytes` (32 MiB). A full inventory refuses new calls with `inventory-full`; reconnect to empty it |
+| `evidenceInventory` | what this connection keeps in memory: `count` and `sizeBytes`, with their limits `maxCount` (128) and `maxSizeBytes` (32 MiB). A full inventory still serves calls: the oldest results that can be produced again go first. Only when what is never removed leaves no room is a new call refused with `inventory-full` ([details](#service-changes-after-010-alpha9-unreleased)); then reconnect to empty it |
 | `systemOne.promotion` | the owner decisions for System One advice. It is `null` when the registry cannot be used, because nothing is read then |
 | `reconnectRequired`, `baselineDigest`, `currentDigest` | whether the whole configuration changed since the connection started (also in `0.1.0-alpha.9`) |
 

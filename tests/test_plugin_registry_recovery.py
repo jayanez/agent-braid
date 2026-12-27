@@ -71,23 +71,60 @@ class RegistryRecoveryTests(unittest.TestCase):
         with self.assertRaises(alpha9.RegistryError):
             alpha9.load(self.home)
 
-    def test_apply_keeps_the_replaced_registry_as_a_private_backup(self):
+    def test_the_copy_restores_every_workspace_and_the_current_consent_after_a_damage(self):
+        path, backup = self.home / 'registry.json', self.home / 'registry.json.bak'
+        steps = (dict(sources=[self.repo]), dict(sources=[self.second_repo()]), dict(sources=[], telemetry='local'),
+                 dict(sources=[], telemetry='off'))
+        for count, step in zip((1, 2, 2, 2), steps):
+            with self.subTest(step):
+                preview = plan_setup(self.home, **step)
+                self.assertTrue(any('registry.json.bak' in effect for effect in preview['effects']))
+                apply(self.home, preview, preview['previewDigest'])
+                written = path.read_bytes()
+                path.write_bytes(written[:40])  # an edit by hand that failed
+                with self.assertRaises(RegistryError) as caught:
+                    load(self.home)
+                self.assertIn('registry.json.bak', caught.exception.repair['note'])
+                self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+                shutil.copyfile(backup, path)
+                self.assertEqual(path.read_bytes(), written)
+                restored = load(self.home)
+                self.assertEqual((len(restored['workspaces']), restored['telemetry']), (count, step.get('telemetry', 'off')))
+                self.assertEqual(list(self.home.glob('.registry-*')), [])
+
+    def test_a_damaged_registry_never_becomes_the_copy(self):
         path, backup = self.home / 'registry.json', self.home / 'registry.json.bak'
         self.install()
-        self.assertFalse(backup.exists())
-        first = path.read_bytes()
-        preview = plan_setup(self.home, [self.second_repo()])
-        self.assertTrue(any('registry.json.bak' in effect for effect in preview['effects']))
+        self.install([self.second_repo()])
+        value = json.loads(path.read_text())
+        value['workspaces'][0]['resultRoot'] = '/elsewhere'
+        path.write_text(json.dumps(value))
+        preview = plan_setup(self.home, [], prune_stale=True)
         apply(self.home, preview, preview['previewDigest'])
-        self.assertEqual(backup.read_bytes(), first)
-        self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
-        self.install()  # an identical registry does not displace the useful copy
-        self.assertEqual(backup.read_bytes(), first)
-        self.assertEqual(list(self.home.glob('.registry-*')), [])
+        self.assertEqual(backup.read_bytes(), path.read_bytes())
+        self.assertEqual(plugin_registry.inspect_registry(self.home)['quarantined'], [])
+
+    def test_a_stop_between_the_two_files_leaves_no_older_copy(self):
+        self.install()
+        preview = plan_setup(self.home, [], telemetry='local')
+        apply(self.home, preview, preview['previewDigest'])
+        replace = os.replace
+
+        def stopped(source, target):
+            if Path(target).name == 'registry.json.bak':
+                raise KeyboardInterrupt
+            replace(source, target)
+
+        preview = plan_setup(self.home, [], telemetry='off')
+        with mock.patch.object(plugin_registry.os, 'replace', stopped), self.assertRaises(KeyboardInterrupt):
+            apply(self.home, preview, preview['previewDigest'])
+        self.assertEqual(load(self.home)['telemetry'], 'off')
+        self.assertFalse((self.home / 'registry.json.bak').exists())
 
     def test_a_backup_that_cannot_be_written_leaves_the_registry_as_it_was(self):
         self.install()
         before = (self.home / 'registry.json').read_bytes()
+        (self.home / 'registry.json.bak').unlink()
         (self.home / 'registry.json.bak').mkdir()
         preview = plan_setup(self.home, [], telemetry='local')
         with self.assertRaises(OSError):
@@ -95,15 +132,15 @@ class RegistryRecoveryTests(unittest.TestCase):
         self.assertEqual((self.home / 'registry.json').read_bytes(), before)
         self.assertEqual(list(self.home.glob('.registry-*')), [])
 
-    def test_v01_migration_keeps_no_backup(self):
+    def test_v01_migration_keeps_no_v01_copy(self):
         self.install()
         path = self.home / 'registry.json'
         rows = json.loads(path.read_text())['workspaces']
         path.write_text(json.dumps({'schema': 'agent-braid-plugin-registry/v0.1', 'workspaces': rows}))
         preview = plan_setup(self.home, [], telemetry='off')
-        self.assertFalse(any('registry.json.bak' in effect for effect in preview['effects']))
         apply(self.home, preview, preview['previewDigest'])
-        self.assertFalse((self.home / 'registry.json.bak').exists())
+        self.assertEqual((self.home / 'registry.json.bak').read_bytes(), path.read_bytes())
+        self.assertEqual(json.loads(path.read_text())['schema'], plugin_registry.SCHEMA)
 
     def test_a_deleted_repository_does_not_block_registering_another(self):
         self.install()

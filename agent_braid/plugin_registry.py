@@ -27,7 +27,7 @@ OPTIONAL_KEYS = {'systemOne', 'lightning'}
 MAX_BYTES = 256 * 1024
 MAX_WORKSPACES = 64
 REGISTRY_NAME = 'registry.json'
-BACKUP_NAME = 'registry.json.bak'  # the registry the last applied change replaced; no reader serves it
+BACKUP_NAME = 'registry.json.bak'  # a copy of the last registry that `apply` wrote; no reader serves it
 
 
 class RegistryError(ValueError):
@@ -335,9 +335,9 @@ def _damage_repair(home: Path) -> dict:
     except (RegistryError, OSError):
         return repair
     # Never the command: a copy skips the preview and digest that every other change of consent needs.
-    return dict(repair, note=f"{repair['note']}. {BACKUP_NAME} beside it is the registry from before the last change; it "
-                             'can hold consent, runtime or repositories which that change withdrew, so read it first and '
-                             f'copy it to {REGISTRY_NAME} only to have all of it back')
+    return dict(repair, note=f"{repair['note']}. {BACKUP_NAME} beside it is a copy of the last registry that this plugin "
+                             f'wrote: after the move, copy it to {REGISTRY_NAME} to have its repositories, consent and '
+                             'runtime back. What you or an older version of the plugin changed after that is not in it')
 
 
 def _read(home: Path, *, migrate: bool = False) -> tuple[bytes | None, dict]:
@@ -621,9 +621,8 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
         raise RegistryError('Registry would exceed its 256 KiB limit; remove workspaces or --prune-stale first')
     _decode(after, selected)
     effects = ['Replace only the private workspace registry',
-               'Create missing private result directories; never delete source/results', *apart]
-    if before is not None and not migrated and before != _bytes(value):
-        effects.append(f'Keep the replaced registry as private {BACKUP_NAME} beside it, replacing any earlier copy')
+               'Create missing private result directories; never delete source/results',
+               f'Write a copy of the new registry as private {BACKUP_NAME} beside it, replacing any earlier copy', *apart]
     kept_stale = sum(found['declared'][e['workspaceId']][e['rootIndex']] in rows[e['workspaceId']]['worktreeRoots']
                      for e in found['stale'] if e['workspaceId'] in rows)
     if prune_stale and (found['stale'] or found['quarantined']):
@@ -631,7 +630,7 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
         for entry in found['quarantined']:
             effects.append(f"Drop unsafe workspace registration {entry['workspaceId'] or '(unidentified)'} "
                            f"(row {entry['index']}): {entry['reason']}; its runtimeEnabled and grantStore "
-                           'configuration is removed and cannot be restored except from a backup')
+                           'configuration is removed and cannot be restored except from a backup of your own')
     elif kept_stale:
         effects.append(f'Keep {kept_stale} stale (missing) worktree root(s) registered but inactive; '
                        'use --prune-stale to remove them')
@@ -678,17 +677,27 @@ def _locked(home: Path):
         os.close(fd)
 
 
-def _replace(home: Path, name: str, raw: bytes) -> None:
-    """Write a private file of the plugin home whole or not at all."""
-    fd, temporary = tempfile.mkstemp(prefix='.registry-', dir=home)
+def _write(home: Path, raw: bytes) -> None:
+    """Replace the registry whole or not at all, and then its copy.
+
+    Both are complete on disk before the first change. The earlier copy goes before the registry changes, because it can
+    hold a consent that this change withdraws: a stop in between leaves no copy, never an old one.
+    """
+    staged = []
     try:
-        with os.fdopen(fd, 'wb') as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, home / name)
+        for _ in range(2):
+            fd, temporary = tempfile.mkstemp(prefix='.registry-', dir=home)
+            staged.append(Path(temporary))
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(raw)
+                stream.flush()
+                os.fsync(stream.fileno())
+        (home / BACKUP_NAME).unlink(missing_ok=True)
+        os.replace(staged[0], home / REGISTRY_NAME)
+        os.replace(staged[1], home / BACKUP_NAME)
     except BaseException:
-        Path(temporary).unlink(missing_ok=True)
+        for temporary in staged:
+            temporary.unlink(missing_ok=True)
         raise
 
 
@@ -724,10 +733,7 @@ def apply(home: Path | None, preview: dict, digest: str) -> dict:
                     directory.mkdir(mode=0o700)
                     created.append(directory)
                 _owned(directory, directory=True)
-            # A v0.1 registry keeps no backup (SPEC-046): the migration is one-way.
-            if before is not None and before != raw and not _legacy(before):
-                _replace(selected, BACKUP_NAME, before)
-            _replace(selected, REGISTRY_NAME, raw)
+            _write(selected, raw)
         except BaseException:
             for directory in reversed(created):
                 directory.rmdir()

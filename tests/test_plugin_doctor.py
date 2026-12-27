@@ -136,6 +136,7 @@ class PluginDoctorTests(unittest.TestCase):
         self.install()
         registry = self.home / 'registry.json'
         (self.home / 'registry.json.damaged').write_text('an earlier one')
+        (self.home / 'registry.json.bak').unlink()
         registry.write_text(registry.read_text()[:40])
         damaged = registry.read_bytes()
         plugin = self.package()
@@ -153,20 +154,20 @@ class PluginDoctorTests(unittest.TestCase):
         for mode in ('local', 'off'):
             preview = plan_setup(self.home, [], telemetry=mode)
             apply(self.home, preview, preview['previewDigest'])
-        withdrawn = backup.read_bytes()
-        self.assertEqual(json.loads(withdrawn)['telemetry'], 'local')
+        copy = backup.read_bytes()
+        self.assertEqual(json.loads(copy)['telemetry'], 'off')
         registry.write_text('{')
         found, = self.doctor(code=1)['problems']
-        # The copy is named as a separate choice with its risk; the command does not use it.
+        # The copy is named as a separate choice; the command does not use it.
         self.assertIn('registry.json.bak', found['summary'])
-        self.assertIn('withdrew', found['summary'])
         self.assertNotIn('.bak', found['next'])
         self.shell(found['next'])
         self.assertEqual(load(self.home), {'schema': 'agent-braid-plugin-registry/v0.2', 'telemetry': 'off', 'workspaces': []})
-        self.assertEqual(backup.read_bytes(), withdrawn)
-        # The user can still choose the copy, and then has the earlier configuration back.
+        self.assertEqual(backup.read_bytes(), copy)
+        # The user can still choose the copy, and then has the repositories back with the consent as it was.
         shutil.copy2(backup, registry)
-        self.assertEqual(load(self.home)['telemetry'], 'local')
+        restored = load(self.home)
+        self.assertEqual((restored['telemetry'], len(restored['workspaces'])), ('off', 1))
         self.assertEqual(self.doctor()['verdict'], 'ok')
         # A copy that cannot be read is not named.
         registry.write_text('{')
