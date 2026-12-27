@@ -24,7 +24,7 @@ and for the qualification on macOS an official copy of the host. Keep one privat
 In one pull request to `develop`:
 
 1. `VERSION` in `scripts/build_native_plugin.py`; the same text in `integrations/agent-braid-notify/.claude-plugin/plugin.json`, in the
-   example of `--ref` in `install.sh`, in `tests/test_plugin_package.py`, the one literal of the tests, and in every installed path, example and
+   example of `--ref` in `install.sh`, in `tests/test_plugin_package.py` and, with the name of the new notes, in `tests/test_pilot_docs.py`, and in every installed path, example and
    statement about the current version that `git grep -n '<old version>' -- docs/pilot docs/tooling install.sh integrations scripts` shows.
    A record of what was measured or observed on the old version keeps its number, and so do the notes of that version.
 2. The Python package has a version of its own (`pyproject.toml`, `agent_braid/__init__.py`). Change it only for a release of that package.
@@ -32,7 +32,7 @@ In one pull request to `develop`:
    limits, what was checked on which system, and what [GOVERNANCE.md](../../GOVERNANCE.md) asks of every release, with its `independent_validation` state. Link them from
    `NATIVE_PLUGINS.md`.
 4. If the published version to update from is another one now: `BASELINE_VERSION` and `BASELINE_SHA256` in
-   `.github/workflows/plugin-qualification.yml`.
+   `.github/workflows/plugin-qualification.yml`, and the default of `--baseline-version` in `scripts/qualify_beta_candidate.py`.
 
 Merge it when the CI is green. No product file may change between this commit, the source commit, and the publication: each change needs a new build and
 every later step again.
@@ -63,10 +63,11 @@ diff -r "$RUN_ID/build" "$SECOND_RUN_ID/build" && echo identical
 `gh` must run inside a clone of the repository, or with `--repo OWNER/NAME`. Any difference stops the release. `plugin doctor` must say that
 `package.status` is `verified` and show the new `pluginVersion`.
 
-To check the package by hand as the workflow does, without a host (`macos-arm64` or `linux-x86_64`):
+To check the package by hand as the workflow does, without a host (`macos-arm64` or `linux-x86_64`; `CHECKOUT` is a clone at the source commit):
 
 ```sh
-"$RUN_ID/build/plugins/agent-braid/runtime/macos-arm64/bin/python3.12" -I -B CHECKOUT/scripts/reproduce_native_plugin.py \
+RUN_ID=<first run> CHECKOUT=<absolute path of the clone>
+"$RUN_ID/build/plugins/agent-braid/runtime/macos-arm64/bin/python3.12" -I -B "$CHECKOUT/scripts/reproduce_native_plugin.py" \
   --marketplace "$PWD/$RUN_ID/build" --state-root "$PWD/reproduction" --output "$PWD/reproduction.json" --context "maintainer, no host"
 ```
 
@@ -86,15 +87,18 @@ Whoever decides about the release now judges the records of steps 2 and 3. Witho
 
 ## 4. Prepare the publication
 
-- Put the figures of this build into the release notes: source commit, run numbers, digest and results. Merge them. Only texts may differ from the source commit.
+- Put the figures of this build into the release notes: source commit, run numbers, digest and results. Merge them. Only files that are not in the build may differ from the source commit:
+  texts, tests, and workflows or scripts that do not make the build.
 - `NOTES` is a file with the text of the release page: the release notes with the real tag and commit, without draft marks, and with every
-  relative link turned into a full address at a fixed commit, because a release page does not resolve relative links. It has no local path.
+  relative link turned into a full address at a fixed commit, the one that merged the final texts, because a release page does not resolve relative links. It has no local path.
+  `<commit>` is the **source** commit: the tag has no `install.sh`. The page also gives the **package** commit, which step 5 makes and prints:
+  write it in then, and run the check below again before step 7. A reader compares an installed package with it.
 - The tag must not exist yet, and an existing tag is never moved. If something is wrong after step 6, use the next version.
 
 This must print nothing but `ok`:
 
 ```sh
-if [ ! -s "$NOTES" ] || grep -nEi 'draft: not published|pending the published build|<tag>|<commit>|/Users/|/home/|/private/' "$NOTES" ||
+if [ ! -s "$NOTES" ] || grep -nEi 'draft: not published|pending the published build|<tag>|<[a-z ]*commit>|/Users/|/home/|/private/' "$NOTES" ||
   grep -noE '\]\([^)]*\)|^ *\[[^]]*\]: .*' "$NOTES" | grep -vE '\]\(https://|\]: https://'; then echo 'NOT READY'; else echo ok; fi
 ```
 
@@ -113,7 +117,7 @@ SOURCE=<source commit, 40 characters>
 DIGEST=<treeSha256 of the build>
 RUN_ID=<first run>
 SECOND_RUN_ID=<second run>
-PUBLISHER_NAME=<name in the commit and the tag>
+PUBLISHER_NAME='<name in the commit and the tag>'
 PUBLISHER_EMAIL=<public address of the publisher, for example the noreply address of GitHub>
 REMOTE=$(git -C "$CHECKOUT" remote get-url origin)
 TAG=agent-braid--v$VERSION
@@ -128,6 +132,9 @@ python3 -B "$CHECKOUT/scripts/check_notices_release.py" "$BUILD" --variant "$VAR
 ```
 
 ## 5. Make the commit and the tag locally
+
+A first try that stopped leaves `$PUB`: delete it before the next. For a release that is to be the default, read [step 9](#9-move-plugin-dist-only-when-that-is-decided) first: what the
+branch needs besides the build must be in this commit, and a published tag cannot get it later.
 
 A new bare repository, so that no identity and no object of another checkout is used. The commit has the build as its whole tree and the tip of
 `plugin-dist` as its parent, so that the branch can move to it later as a fast-forward. It is on no branch.
@@ -170,7 +177,7 @@ the values and the second part first: they say whether the tag arrived.
 git --git-dir="$PUB/publish.git" -c http.postBuffer=524288000 push "$REMOTE" "refs/tags/${TAG}:refs/tags/${TAG}"
 ```
 
-Then compare what everybody gets with the qualified build:
+Then compare what everybody gets with the qualified build (before a second run, delete `$PUB/after` and `$PUB/after.git`):
 
 <!-- step: public-check -->
 ```sh
@@ -196,9 +203,10 @@ gh release view "$TAG" --json tagName,isPrerelease,isDraft,assets,publishedAt,ur
 
 ## 8. Check it as a user
 
-In a new home directory, from the network and without a session:
+In a new home directory (`HOME=<new directory>` before each command), from the network and without a session. On macOS, Claude Code asks for the Keychain also with
+a new home; `scripts/qualify_beta_candidate.py` shows how to close it (`SHIELD`).
 
-1. Install: `sh install.sh --host claude --ref agent-braid--v<version>`, with the `install.sh` of the source commit. It ends with 2 if the host reports another version.
+1. Install: `sh install.sh --host claude --ref agent-braid--v<version>`, with the `install.sh` of the source commit (`git show <source commit>:install.sh`). It ends with 2 if the host reports another version.
 2. `plugin doctor` with the installed root verifies the package; `plugin workspaces` is empty; `plugin register --dry-run` works.
 3. Update: install the previous version by its tag, register a repository (alpha.9 has no `plugin register`: use the preview of `plugin setup`), then
    [change to the new tag](NATIVE_PLUGINS.md#update-pin-roll-back-uninstall). The registration and the results stay.
@@ -207,7 +215,8 @@ In a new home directory, from the network and without a session:
 6. The links of the release page open.
 
 Then write the acceptance record of the release in the repository: tag object, commit, tree, digest, run numbers, what was observed and what was not.
-Update `README.md`, `docs/STATUS.md` and `NATIVE_PLUGINS.md`. Delete `$PUB`.
+The [record of alpha.9](../../specs/066-system-one-shadow/release-acceptance-alpha9.md) is an example. Update `README.md`, `docs/STATUS.md`, `NATIVE_PLUGINS.md`, the pages of
+`docs/pilot` and `DATA_AND_LICENSE_NOTE.md`: replace `<tag>`, `<commit>` and every "pending the published build". Delete `$PUB`.
 
 ## 9. Move `plugin-dist`, only when that is decided
 
@@ -223,8 +232,8 @@ git --git-dir="$MOVE" push "$REMOTE" "refs/tags/$TAG^{commit}:refs/heads/plugin-
 ```
 
 The build has no `README.md`, and the branch has one that tells how to install. Moving the branch as above takes it away. Before a release that is to be the
-default, put a `README.md` for that version beside `plugins/` in the commit of step 5, and compare the rest of the tree with the build. There is no
-template for it yet.
+default, put a `README.md` for that version beside `plugins/` in the commit of step 5. The comparisons of steps 5 and 6 then stop at that file: they must leave it
+out, and compare everything else. There is no template for it and no such option yet. Delete `$MOVE` afterwards.
 
 GitHub refuses it when it is not a fast-forward; then stop. Repeat step 8 without `--ref`. The branch cannot go back without a force push: a bad
 release is corrected by a new version.
@@ -233,13 +242,12 @@ release is corrected by a new version.
 
 Withdraw it **before** anything else when a false `independent-candidate`, a critical or high security finding, or a loss of data in an update is
 reproduced on the published build. The tag and its files stay: people may need them to update and to go back. In a new directory outside the repository, with
-`gh` told the repository by `--repo OWNER/NAME` or `GH_REPO`:
+`gh` told the repository by `--repo OWNER/NAME` or `GH_REPO`. `withdrawn.md` is a warning with the date, the reason, and what to do now:
 
 ```sh
 VERSION=<version>
 TAG=agent-braid--v$VERSION
 gh release view "$TAG" --json body --jq .body > body.md
-# withdrawn.md: a warning with the date, the reason, and what to do now
 [ -s withdrawn.md ] && [ -s body.md ] && cat withdrawn.md body.md > new-body.md &&
   gh release edit "$TAG" --title "Agent Braid $VERSION (withdrawn)" --notes-file new-body.md --prerelease
 ```

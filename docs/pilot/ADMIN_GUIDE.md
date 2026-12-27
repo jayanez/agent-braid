@@ -267,7 +267,7 @@ makes on the machine itself. It does not help if the release page was changed to
 package yourself as below.
 
 **That the package comes from the public source.** Build it yourself and compare. The [pilot build](README.md#the-checks-of-the-pilot-build) was
-made twice on GitHub's Linux runners, and both have the `treeSha256` `4df4c43e…26a4`. The build downloads pinned files with fixed hashes, so it
+made twice on GitHub's Linux runners, and both have the `treeSha256` `64d0940f…77be`. The build downloads pinned files with fixed hashes, so it
 needs the network. Use Python 3.12, and no option of the build script beside the two below: the release is the default build. `<commit>` is the
 `sourceCommit` in the `provenance.json` of the installed plugin.
 
