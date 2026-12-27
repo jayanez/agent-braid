@@ -1,5 +1,7 @@
 # Local telemetry data contract v1 / batch v4
 
+> **Amended 2026-12-27: `telemetry purge` removes the database file.** It takes the store lock, makes the same private-file checks and unlinks `metrics.sqlite3` and its journal without opening them, so a damaged, oversized or foreign database goes too. It no longer rewrites the cells inside the file. `store.lock` stays. The consent is not in the store and does not change. The refusal of a `telemetry` command names the store directory, in that local command only. The store format and the batch schema are unchanged.
+
 > **Amended by HAR wave 1 (2026-11-16): batch schema v4.** Export writes `agent-braid-local-telemetry-batch/v4`; the store format is unchanged. v4 adds the harness CLI vocabulary in [Batch v4 additions](#batch-v4-additions-har-wave-1). Everything else is unchanged.
 
 > **Amended by SPEC-061 (2026-11-05): batch schema v3.** Export writes `agent-braid-local-telemetry-batch/v3`; the store format is unchanged. v3 adds the activity-viewer vocabulary in [Batch v3 additions](#batch-v3-additions-spec-061). Everything else, including the v2 rules below, is unchanged.
