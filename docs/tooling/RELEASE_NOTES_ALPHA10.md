@@ -133,9 +133,10 @@ No check used a model session. A check that was not run is not a pass.
   Also the installation, the update, going back and the removal with the release installer and the command line of Claude Code. The marketplace was a
   local one, not GitHub. The check that a removal keeps the data removed alpha.9, because it ran after going back; the removal of this version was
   checked only together with a new installation, and by following the guide.
-- **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download, measured on a local copy, is one shallow clone of about 109 MiB, and Claude Code
-  keeps about 920 MiB on disk. On one Mac the commands took 8.0 to 10.1 s from a local copy, with a script that asked in place of a person. **That is not the
-  time of an installation from the network,** which is **pending the published build**. No time is promised.
+- **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download is one shallow clone of about 109 MiB, and Claude Code
+  keeps about 920 MiB on disk. Over the network, from the first command to the first answer of `analyze-work`, the slowest of three runs took 8.4 s on a Linux
+  runner of GitHub and 14.0 s on one Mac. **That is not a person's time:** a script typed the commands and asked the installed server itself, without a session and
+  without the model, and the package came from a candidate branch. No time is promised. The figure with the published tag is **pending the published build**.
 
 ## Not validated
 

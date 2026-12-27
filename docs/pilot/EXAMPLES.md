@@ -8,7 +8,7 @@ them in a session was not tried. Agent Braid answers only when you ask; it sends
 ## Before you install
 
 - On Linux you need glibc 2.28 or later. WSL was not tried. On any other system the installer stops, installs nothing and says why.
-- On the [pilot build](README.md#the-checks-of-the-pilot-build), the download was about 109 MiB, measured on a local copy, and Claude Code kept
+- On the [pilot build](README.md#the-checks-of-the-pilot-build), the download was about 109 MiB, and Claude Code kept
   about 920 MiB on disk.
 - `<tag>` is the release, and `<commit>` is the source commit that it was built from. The tag does not contain the installer, so the two differ.
 - To see what the installer would do, without a change, run this after the `curl` line of the guide and before the next one

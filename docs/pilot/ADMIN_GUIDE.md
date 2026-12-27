@@ -332,6 +332,6 @@ also lists what is stored, what leaves the machine and the third-party component
 - Eight calls at the same time all answer only while the queue empties within 30 seconds. With long calls, some are refused with
   `admission-busy`; send them again.
 - Not observed for this kit: a real installation from the published tag, a session of Claude Code, WSL, managed
-  settings inside a session ([what was tried](#managed-settings)), and how long the first answer takes. On Linux the package was checked on a
+  settings inside a session ([what was tried](#managed-settings)), and how long a person needs to a first answer. On Linux the package was checked on a
   runner with Claude Code and without a login, and nothing was observed in a session ([figures](README.md#the-checks-of-the-pilot-build)).
 - Report a vulnerability in private: [security policy](../../SECURITY.md).

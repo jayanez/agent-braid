@@ -56,11 +56,24 @@ tag and without a session. The registration preview and the example answers, ask
 files, the deletion left no data and the last line left no plugin file. The four lines that check the package commit gave what the
 [administrator guide](ADMIN_GUIDE.md#verify-a-build) says. The commands were also pasted, line by line, in an interactive zsh, the default shell of macOS, and all ended without an error.
 
-**Steps, time and size to a first answer.** Six steps: get the installer, run it, set `AB`, register and answer `y`, reconnect or open a new session, and ask. The
-commands of the three runs, with a script that asked over stdio in place of the last two steps, took 8.0 to 10.1 s on a Mac that was busy with other work. **That is not the time of
-an installation:** nothing came from the network, and nobody had to read, type or sign in. The download, also
-measured on that local copy, is one shallow clone of 114,239,533 bytes (about 109 MiB). On
-disk Claude Code keeps about 920 MiB. The time from the network is pending the published build.
+**Steps, time and size to a first answer.** Six steps: get the installer, run it, set `AB`, register and answer `y`, reconnect or open a new session, and ask.
+On 2026-12-27 the four commands were run over the network, from GitHub, in a new home directory for each run. The clock went from the `curl` line until
+`analyze-work` of the installed server gave the three pairs of the guide. Three runs on each system; none failed and none is left out:
+
+| System | Slowest run | The three runs | Download and installation alone | Speed seen |
+|---|---|---|---|---|
+| Linux x86_64, an `ubuntu-24.04` runner of GitHub, Git 2.56.1 | **8.4 s** | 8.4, 8.3 and 7.8 s | 6.4 to 6.9 s | 16 to 17 MiB/s |
+| macOS arm64, one Mac busy with other work, Git 2.54.0 | **14.0 s** | 14.0, 13.5 and 12.3 s | 9.8 to 10.8 s | 10 to 11 MiB/s |
+
+**This is not a person's time, and no time is promised.** A script typed the four commands and answered `y` at once. Two of the six steps were replaced: nobody opened a
+session, and the question went to the installed server over stdio, not in words through Claude, so reading, typing, the time of the model and its choice of the tool are
+not in the figure. Claude Code 2.1.358 was there before the clock started, without a login. The package came from a candidate branch, because the tag did not
+exist yet; every run installed the commit that the tag is to name. The Mac kept its keychain closed to the commands. A slower network needs longer: the
+download is one shallow clone of 114,159,499 to 114,212,262 bytes (about 109 MiB). On disk Claude Code keeps about 920 MiB.
+
+The records have the time of each phase: [Linux](../development/evidence/pilot-first-answer-20261227/linux-x86_64.json) and
+[macOS](../development/evidence/pilot-first-answer-20261227/macos-arm64.json). The [script](../../scripts/measure_first_answer.py) and the text of the guide were fixed by their
+hashes [before the first run](../development/plans/beta-progress.md#decision-log). The same measurement with the published tag is **pending the published build**.
 
 ## No automatic notices
 
