@@ -19,7 +19,7 @@ Four marks say how far each statement was checked:
 - Claude Code starts one process for each session: `launch plugin serve`, which runs the Python that is inside the plugin. It
   runs as the user and talks to Claude Code through standard input and output.
 - Observed on an idle server: one process, no child process, no network socket, about 73 MiB of memory.
-- During an analysis it starts `git`. It ignores the user's Git configuration, except for the place of the ignore file, and hooks and
+- During an analysis it starts `git`, version 2.31 or later ([an older one](#git-versions) is not safe here). It ignores the user's Git configuration, except for the place of the ignore file, and hooks and
   `core.fsmonitor`. It does not fetch missing objects, and it refuses uncommitted work when the repository itself configures a
   `clean` or `process` filter or defines a hook in its configuration (`hook.<name>.command` or `hook.command`). No program that the repository's own configuration names is started for committed work, and a registered
   directory is analysed only when its Git data is its own ([the rule](../tooling/NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)). The separate
@@ -44,8 +44,16 @@ An analysis changes no file of your work, no commit and no branch. Observed: `gi
 can write its index again with new dates, as `git diff` does, and can update the date of an object file.
 
 **Register only repositories that you cloned or made.** A directory that came with its own `.git`, such as an archive or a shared folder, has a
-configuration that somebody else wrote. Agent Braid refuses or turns off the programs that we know such a configuration can start; with a Git
-older than 2.45, `analyze` and `prepare` (not `analyze-work`) can still start the program that it names to fetch a missing object.
+configuration that somebody else wrote. Agent Braid refuses or turns off the programs that we know such a configuration can start.
+
+### Git versions
+
+What Agent Braid turns off depends on the version of Git, and it does not refuse an old one. `git --version` shows yours.
+
+- **2.45 or later:** all of the above holds. We ran it with 2.54.
+- **2.31 to 2.44:** `analyze` and `prepare` (not `analyze-work`) can start the program that the configuration names to fetch a missing object.
+- **Older than 2.31: do not use it with Agent Braid.** That Git does not know the variables that turn off `core.fsmonitor` and hooks, so an
+  analysis can start those of the repository. Seen in a simulation with a newer Git; no old Git was tried.
 
 ## Network
 

@@ -217,7 +217,7 @@ def _prepare(request: object, run_directory: str | Path, temp: Path,
     common_path = (source / common).resolve()
     _require(not dest.is_relative_to(common_path), "run destination is inside source Git storage")
     analysis = _analysis_request(req)
-    source_env = analysis_environment()  # what reads the source runs as every other analysis
+    source_env = analysis_environment()  # the diffs of the source run as in every other analysis
     _, provenance = analyze_git_with_provenance(analysis, env=source_env, budget=budget)
     supported, reasons, count = _supported_operations(provenance)
     patches = _patches(analysis, provenance, source_env, budget)

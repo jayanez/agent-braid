@@ -694,19 +694,23 @@ class _Paths:
 
     def __init__(self, paths) -> None:
         self.files, self.above, self.spelled = {}, {}, {}
-        size = 0
+        self.size = 0  # an estimate of the memory that the tables take, meant to stay above the real use
         for path in paths:
-            known, depth = len(self.above) + len(self.spelled), path.count("/") + 1
-            self._count(path, self.files, self.above, self.spelled)
-            # A directory, or a spelling of one, not seen before is a key as long as its depth; a shared one is there once.
-            size += (200 + 60 * depth + 4 * len(path)
-                     + (len(self.above) + len(self.spelled) - known) * (500 + 8 * depth))
-            _require(size <= INDEX_SIZE, "the changed or ignored paths of a source lie in too many nested directories")
+            # A name can fold to many segments (U+FF0F is a slash there), so the key decides and not the text.
+            key = _folded(path)
+            known, depth = len(self.above) + len(self.spelled), max(len(key), path.count("/") + 1)
+            fits = self.size + 8 * depth ** 2 <= INDEX_SIZE  # the keys of this path alone can take gigabytes
+            if fits:
+                self._count(path, key, self.files, self.above, self.spelled)
+                # A directory, or a spelling of one, not seen before is a key as long as its depth; a shared one is there once.
+                self.size += (200 + 60 * depth + 4 * (len(path) + sum(map(len, key)))
+                              + (len(self.above) + len(self.spelled) - known) * (500 + 8 * depth))
+            _require(fits and self.size <= INDEX_SIZE,
+                     "the changed or ignored paths of a source lie in too many nested directories")
 
     @staticmethod
-    def _count(path: str, files: dict, above: dict, spelled: dict) -> None:
-        """Add what one path puts in the three tables: how many paths stand behind each key."""
-        key = _folded(path)
+    def _count(path: str, key: tuple[str, ...], files: dict, above: dict, spelled: dict) -> None:
+        """Add what one path, folded to ``key``, puts in the three tables: how many paths stand behind each key."""
         files[key] = files.get(key, 0) + 1
         for length in range(len(key)):
             above[key[:length]] = above.get(key[:length], 0) + 1
@@ -722,7 +726,7 @@ class _Paths:
         """
         files, above, spelled = {}, {}, {}
         for name in without:
-            self._count(name, files, above, spelled)
+            self._count(name, _folded(name), files, above, spelled)
         key = _folded(path)
         if (self.above.get(key, 0) > above.get(key, 0)
                 or any(self.files.get(key[:length], 0) > files.get(key[:length], 0) for length in range(len(key) + 1))):

@@ -334,8 +334,9 @@ def _build_evidence(request: dict, *, order_selector=None,
     with tempfile.TemporaryDirectory(prefix="agent-braid-git-replay-",
                                      dir=budget.temp_root if budget is not None else None) as directory:
         temp_root = Path(directory)
-        # What reads the user's repository runs as every other analysis, so that nothing its configuration names starts.
-        # The scratch repository has no configuration of its own; it fetches the commits through the `file` protocol.
+        # What reads the index, the files or a diff of the user's repository runs as every other analysis, so that nothing
+        # its configuration names starts. The scratch repository has no configuration of its own. Its fetch is the
+        # exception: it needs the `file` protocol, and `git upload-pack` in the user's repository reads only objects.
         source_env = analysis_environment()
         env = {**_sanitized_environment(temp_root / "home"), "GIT_NO_LAZY_FETCH": "1"}
         budget = budget if budget is not None else GitCommandBudget(

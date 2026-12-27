@@ -213,7 +213,8 @@ class SubmoduleTests(SubmoduleFixture):
         self.assertEqual(provenance["operations"][0]["changes"], [{"status": "B", "path": "sm"}])
 
 
-# Settings of `git help --config` that name a program and that a repository can hold, with a value for each kind.
+# Settings that name a program and that a repository can hold. Not all of them: a missing object, the hook forms and
+# the filters have their own tests.
 PROGRAM_SETTINGS = """
 [core]
 \taskPass = {tool}

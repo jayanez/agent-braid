@@ -46,8 +46,9 @@ Git analysis (`analyze-work` with kind `git`, and `agent-braid analyze-git`) run
 local Git commands in the selected repository. They get an environment built from
 an allowlist: inherited `GIT_*` variables are dropped, system and user Git
 configuration and the user attributes file are not read, pathspecs are literal,
-replace refs are ignored, no missing object is fetched and the index is not
-rewritten. No hook, file-system monitor, external diff, text conversion program
+replace refs are ignored and no missing object is fetched. When a working tree is
+analysed, Git can write its index again with new dates. With Git 2.31 or later
+([why](../pilot/ADMIN_GUIDE.md#git-versions)), no hook, file-system monitor, external diff, text conversion program
 or signature checker runs. The repository's own configuration is still read, so
 this does not rest on the environment alone: the analysis, the merge as text and
 the hook check build every Git command in one place
