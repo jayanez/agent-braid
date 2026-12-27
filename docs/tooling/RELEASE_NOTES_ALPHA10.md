@@ -78,8 +78,9 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
 - A worktree in the middle of a merge, a rebase, a cherry-pick, a revert or a bisect is `unknown` against everything: finish or abort the
   command and ask again. Agent Braid knows that state only by what the command leaves in `.git`.
 - Uncommitted work in a worktree that is behind the base is always `unknown`.
-- When the base deleted or renamed a file after a source started, a pair is `unknown` unless Git can try the merge of the two. It cannot with
-  uncommitted work, nor for more than 64 merges in one request: commit the work, bring it up to date with the base, or ask with fewer sources.
+- Two branches that were cut from different commits of the base can be `unknown` although they share no path: when, since the first of the two,
+  the base changed a path and put it back, or removed a directory. A branch that adds a file to a directory that the base removed is `unknown`
+  too. Bring the branches up to date with the base and ask again.
 - Two worktrees that have the same submodule checked out are always `unknown`. Changes that Git normalises away, such as line endings, are not seen.
 - The tool `analyze` needs full commit ids. For branch names and worktrees, use `analyze-work`.
 - A worktree where nothing is written yet is `unknown`, like a branch with no commit of its own.
