@@ -1,0 +1,141 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+# Security review of the pilot build: alpha.9 to f70a901b
+
+## Scope
+
+- **Range:** `1b9e15c9157efe97f269378991a84a42f20d28de` (alpha.9) to `f70a901b46ec90c9874a002076959caea9fd0815`.
+- **Files:** `agent_braid`, `integrations`, the build script, the locks, `pyproject.toml` and `.github`: about 215 files, 29,916 lines added, 1,001 removed.
+- **Who:** model agents (Claude Opus 5.6). None of them wrote the code. This is not a human review, not an audit by an independent company, and not a proof.
+
+There were five passes:
+
+| Pass | Up to | What it did and found |
+|---|---|---|
+| First | `17a69311` | Three reviewers by area (Git, server, install and build); others tried to refute their findings; one covered the whole range. Findings 1 to 20. Approved |
+| Second | `13339a31` | One new reviewer. Corrections 1 and 3 could be avoided; 4 and 5 were only partly closed. New: 21, 22, 23 |
+| Third | `53c29e52` | The reviewer of the second pass. Corrections 1, 2, 5, 21 and 23 hold. Correction 4 could be avoided in one shape. New: 24 and 25 |
+| Fourth | `fcbcd81c` | Two new reviewers attacked the last corrections; a third repeated their main findings, set the severities and wrote the record. Correction 24 holds. Correction 4 could still be avoided in one shape. New: 26 to 30. Changes needed, only in sentences of the pilot documents |
+| Fifth | `f70a901b` | One new reviewer checked the difference `fcbcd81c..f70a901b`: the corrected sentences and the new memory estimate. 4, 26, 27 and 29 are closed. New: 31 to 33, all information. Approved |
+
+**Severity.** Critical: code execution, loss of credentials or loss of data without an unusual act of the user. High: the same with an ordinary but specific condition, or reading data of a place that was not registered. Medium, low and information are below that.
+
+**Threats considered:** a registered directory whose `.git/config` somebody else wrote (a clone or a fetch never brings one); a local process that exchanges `.git`; hostile fetched branches; use of memory and time.
+
+## What was read and run
+
+- **Read completely in the fifth pass:** the whole difference `fcbcd81c..f70a901b`, the user guide and the administrator guide of the pilot, the analysis environment, the path index and the folding of names.
+- **Taken from the fourth pass:** the complete reading of `53c29e52..fcbcd81c` and of the replay step.
+- **Taken from passes two and three:** the complete reading of the Git adapter, the place check and the textual merge, and the reading of the replay, MCP runtime and server, plugin router, registry, deletion, plugin commands, package check, path comparison, analyzer, activity viewer, build script, locks, workflows and packaged skills (most of each, or the changes).
+- **Read in part:** private Git runtime, laboratory integration prototype, span export, notices companion.
+- **Taken from the first pass:** telemetry audit, OpenCode adapter, the discovery part of the registry, and all evidence marked "first pass".
+- **Not read line by line by anyone:** much laboratory code (`lightning_*`, many `harness_*`, `forecast_*`, evaluation), and the style sheet, texts and timeline of the viewer page. Their added lines were searched for dangerous calls. There is no `eval`, `pickle`, `os.system` or `shell=True`. Network calls go only to the own computer. The laboratory also starts programs through `/bin/sh -c`; its sessions need an opt-in.
+- **Runs:** synthetic repositories, Git 2.54.0, macOS on arm64, Python 3.13. An older Git was only simulated, by a wrapper that removes the variables that such a Git does not know.
+
+Evidence marks: **run** (reproduced in passes two to five), **read**, **first pass**. "Run, area reviewer" means run by one of the two area reviewers of the fourth pass and not repeated by the reviewer who signed that pass.
+
+## Findings 1 to 5
+
+| | Severity | Finding | State at `f70a901b` |
+|---|---|---|---|
+| 1 | medium | A hook that the repository's configuration defines started when a working tree was analysed | **Corrected** (run). Such a working tree is refused, also when the section has no name. Commits are still analysed |
+| 2 | medium | `analyze` and `prepare` started the program that the configuration names to fetch a missing object | **Corrected for a Git that knows `GIT_NO_LAZY_FETCH`** (run in the third pass; the tests for it pass) |
+| 3 | medium | The same with a Git older than 2.45 | **Partly corrected, and documented** (run as a simulation in the third pass). `analyze-work` allows no usable transport. `analyze` and `prepare` stay open, because a replay needs the `file` protocol. The administrator guide says so |
+| 4 | low | Many paths, or paths with very many parts, fill the memory | **Corrected** (run in the fifth pass). The size is now counted from the parts after Unicode normalization, and a path is checked before it is added. A commit with one such name was refused in 0.3 s at 14 MB; the commit before needed 694 MB. With lists at the limit of 8 MB for one Git listing, no index that was tried took more than about 480 MB. See 31 for the precision of the estimate |
+| 5 | low | `analyze` and `prepare` answered for a root that had become a pointer to another repository | **Corrected** (run in the third pass) |
+
+## Other findings
+
+| | Severity | Finding | State and possible fix |
+|---|---|---|---|
+| 6 | low | A process that exchanges `.git` after the place check can get a file name of a repository that is not registered (first pass, run: 6 of 60 attempts) | Open. Give Git the checked directories and repeat the check at the end |
+| 7 | low | A big file of very short lines needs much memory in Git: 10, 30 and 60 MB gave 275, 814 and 1,097 MB (first pass) | Open. Look at sizes first; set a memory limit |
+| 8 | low | Many names that differ only in letter case take long (8,000 names each: 20.6 s) and cancel late (first pass). Lists of very deep names also take long: 17 to 32 s for one index at the 8 MB limit (run in the fifth pass; the same before this commit) | Open. Check the deadline inside the loops; limit the entries |
+| 9 | low | `git diff` can write the index of the working tree again with new dates (run) | Open, and documented in the administrator guide and the privacy document. Switch off the automatic refresh; compare by content |
+| 10 | low | `delete-data` can be led to another place if somebody can exchange the data directory at the right moment (first pass, run). New since alpha.9 | Open. Delete relative to open directories; refuse a directory that others can write |
+| 11 | low | An open session goes on counting after consent is withdrawn or data is deleted (first pass) | Open. Read the consent before each write |
+| 12 | low | A local build can take old files from an ignored `build/lib` (first pass and read). CI is not affected | Open. Build from an export, or refuse |
+| 13 | low | The setup skill does not ask for quoting of paths (first pass and read; no model was run) | Open |
+| 14 | information | Names that come from Git reach the model without a mark | Open |
+| 15 | information | Some MCP messages with unusual numbers are refused as a whole (first pass) | Open |
+| 16 | information | `plugin register` prints control characters in a refusal (first pass). New since alpha.9 | Open |
+| 17 | information | `delete-data` does not name temporary directories left by a killed analysis; the guide does (first pass). New since alpha.9 | Open |
+| 18 | information | The source archive is not checked for paths of the builder (first pass) | Open |
+| 19 | information | Test jobs install packages without hashes (first pass) | Open |
+| 20 | information | A named pipe as ignore or attributes file makes a call wait up to 30 s (first pass) | Open |
+| 21 | medium | `analyze` and `prepare` started the external diff of a checked-out submodule that a branch moves. Also in alpha.9 | **Corrected** (run in the third pass; the tests for it pass) |
+| 22 | information | A setting that hides submodule changes also hides them in commit sources (run). The pairs tried were still `conflicting` or `unknown` | Open |
+| 23 | information | A request that is not an object gave an internal error in `analyze` and `prepare` | **Corrected** (run in the third pass) |
+| 24 | medium | For commits, `analyze` and `prepare` started the program that the repository's own configuration names as file system monitor, when a source commit moves a submodule entry. Also in alpha.9 | **Corrected** (run). Both tools analyse the repository under the environment of `analyze-work`. With a Git older than 2.31, see 26 |
+| 25 | information | The name of the only allowed transport, meant for an old Git, could be matched by an alias (simulation) | **Corrected** (read, and the test for it passes). The name now has a line break. It was not attacked again |
+| 26 | medium | With a Git older than 2.31, the three tools can still start the repository's file system monitor, and a working-tree source can also start a hook file of the repository | **Closed by the documents; the code does not refuse such a Git.** The user guide asks for Git 2.31 or later. The administrator guide says what each range of versions can start, and says not to use an older one. Simulated again in the fifth pass: with a working tree nothing starts as with 2.31, and both start as with an older one. A refusal in the code would be stronger |
+| 27 | information | The plan said that `EveryProgramTests` sets every program setting that Git documents | **Corrected** (read). The plan and the test now say that it is a list, and what has its own tests |
+| 28 | information | A few Git commands of `analyze` and `prepare` still run without the closed environment: the question for the shared Git directory, and the fetch into the temporary repository. They started no program (read; run by an area reviewer) | The comments and the plan now describe this (read). Open: use the closed environment for the question |
+| 29 | information | Sentences outside the pilot guides were wrong about the index, the memory limit, a table of defects and the refusal because of a hook | **Corrected** (read). Two smaller points are in 32 |
+| 30 | information | The tests do not hold all terms of the memory estimate, nor the cancellation of the new place check | **Partly corrected** (run). A new test measures seven shapes, and another holds the check before a path is added. Of 16 changes made on purpose to the new conditions, 10 made a test fail. The other 6 only move the limit; none can give a wrong answer |
+| 31 | information | The memory estimate can be below the real use when many files share a deep directory whose names are one or two non-Latin letters: up to 1.5 times by the memory of Python objects, about 1.8 times by the memory of the process (run) | Open. No practical effect was found, because the 8 MB limit of a Git listing holds first. Count more for each level, or correct the comment in the code |
+| 32 | information | The data note says for Git 2.31 or later that nothing is fetched and that no program is started for committed work; for `analyze` and `prepare` this needs 2.45, as the guide that it links says. The plugin document says about 100 MB for 100,000 files in 8 levels; 131 and 166 MB were measured | Open. Correct both sentences |
+| 33 | information | Not a security finding. The replay behind `analyze` refuses sources given as branch names and accepts full commit ids (run). alpha.9 also refuses names. It is a refusal, not a wrong answer | Open. Resolve the names first, or say that commit ids are needed |
+
+The laboratory command for parallel integration, which the MCP server does not use, has neither the correction of 2 nor that of 24 (read). Section 17 of the plan says that it keeps its own environment.
+
+## What held
+
+- **Run in the fifth pass, answers of the path index:** 17,896 random indexes and 143,168 questions gave the same answers as `fcbcd81c`, and the same as an index made without the excluded paths.
+- **Run in the fifth pass, ordinary sizes:** 200,000 files were accepted in five layouts. A working tree with 120,000 ignored files was answered correctly in about 2 s with 137 MB. A layout with 200,000 names of about 150 characters is refused; the 8 MB limit of a Git listing already refused it.
+- **Run in the fifth pass, programs, Git 2.54.0:** with a file system monitor and a hook file in the repository, the analysis of commits, the analysis of a working tree and the replay started nothing.
+- **Run in the fourth pass, with Git 2.54.0:** the same for `analyze-work`, `analyze` and `prepare` with ordinary commits and with a branch that moves a submodule.
+- **Run, area reviewer, commits:** about 30 kinds of program settings that plain Git starts were put into the configuration, the worktree configuration, included files and a submodule. Nothing started in the three tools. Linked worktrees, a merge in progress, sparse checkouts, a partial clone without its objects and the `reftable` format were among the shapes.
+- **Run, area reviewer, working trees:** 12 forms of a filter section and 5 forms of a hook section were refused before Git read the files.
+- **Run, area reviewer, commands:** registration, setup, discovery, `doctor` and the dry run of the deletion started nothing.
+- **Run, area reviewer, answers:** 55 synthetic repositories gave the same classification on `17a69311` and on `fcbcd81c`, and no false `independent-candidate`. In 52 the whole result was the same. The other three differ on purpose: replace refs and a configured attributes file are now ignored, as in `analyze-work`.
+- **Run, area reviewer:** the plan of `prepare` was accepted by `execute` and confirmed by `verify` in the ordinary cases, called directly and not through the server.
+- **First pass:** links, foreign owners and unknown names stop the deletion of data.
+- **Read:** the viewer's sender uses only the own computer and checks that the viewer still runs. The new workflows fix their actions by commit, have read-only rights, and use no `pull_request_target` and no stored secret.
+
+## Findings that were refuted or lowered
+
+- **1, 2, 3, 21, 24 and 26 are medium and not high.** No clone, fetch or pull brings such a `.git/config` or hook file. Ordinary Git commands start such programs there too. The guide tells users to register only what they cloned or made. Finding 26 also needs a Git from before March 2021.
+- **26 was narrowed:** ordinary commits are not affected.
+- **27** was lowered from low to information: it was a gap in a test and a wrong sentence, and no program starts because of it.
+- **4** was low: only the user's own process suffers.
+- **5** was low: only commit ids and digests came out, and the caller had to know full commit ids.
+- **6, 7 and 8** stay low.
+- **31** is information: the real use stayed under the limit in all shapes that a Git listing can hold and that were tried.
+- **Refuted:** "the user cannot compare the installed bytes with a published value". The guide has a section for it; the check is manual.
+
+## The four points open from before
+
+1. File names reach the model as they are: information, agreed.
+2. An optional file can add text to the server's instructions: information. It is read only from the plugin's own directory (read).
+3. `delete-data --home` takes any directory that has the right names: low, together with 10.
+4. The step from the build to the tag is done by hand: low, on condition that the package commit and the tree digest are published and compared before the announcement. Not tested.
+
+## What was not checked
+
+- The built package and its launcher.
+- Real sessions of Claude Code, Codex and OpenCode, and install, update and removal in them. In the fourth and fifth passes the tools were called inside a Python process and not through the MCP connection.
+- Linux and Windows. Any real Git other than 2.54.0. The release notes of Git confirm that 2.31 added configuration through the environment and that 2.45 added the option against lazy fetching; those of 2.45 do not name the variable.
+- `execute`, `recover`, `status` and `verify` through the server with a real grant.
+- Repositories of another owner. Repositories with SHA-256 are refused (run in the third pass).
+- `check-ownership`, which the pilot does not use. It runs Git under the user's own configuration (read).
+- Several large path indexes in one request: the limit is for each index, so the sum can be higher (read).
+- A process that changes the configuration between the check and the reading.
+- The notices companion, beyond reading in part.
+- Known vulnerabilities in the bundled Python and packages.
+- Publication steps, tag, qualification and managed-settings scripts. The statements of the administrator guide about managed settings and about the pilot build were not repeated.
+- Findings 6, 7, 10 to 20 were not reproduced again after the first pass. For 8, only the time of deep names was measured again.
+- The complete test suite was not run. In the fifth pass the tests on programs (20), on the pilot documents and moved bases (52) and on ignored directories passed.
+
+## Verdict
+
+Of 33 findings, none is critical or high. Ten are corrected completely: 1, 2 (with a current Git), 4, 5, 21, 23, 24, 25, 27 and 29. Open or partly open are:
+
+- **Medium, 2, both only with an old Git and both documented:** 3 (older than 2.45) and 26 (older than 2.31).
+- **Low, 8:** 6 to 13.
+- **Information, 13:** 14 to 20, 22, 28, and 30 to 33.
+
+**Approved for the pilot, with Git 2.31 or later, and 2.45 or later recommended.** The statement that stopped the build in the fourth pass is corrected: the pilot guides now name the Git version and what an older Git can start. In the fifth pass no false sentence was found in the pilot guides about Git versions, programs, hooks, the index or memory.
+
+No open finding gives a wrong answer or a false independence, or starts a program of the repository in the pilot's tools with a current Git, as far as these passes could see. The open findings can wait for a later version.
+
+This verdict is for this commit only. A commit that changes code needs its own check.
