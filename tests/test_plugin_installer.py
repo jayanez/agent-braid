@@ -261,6 +261,8 @@ class ClaudeUpdateTests(InstallerCase):
                 line = lines[lines.index('  claude plugin marketplace remove agent-braid') + 1].strip()
                 self.assertEqual(line.startswith(piped), source is not None)
                 self.assertEqual(shlex.split(line.removeprefix(piped)), start + options)
+        # zsh reads `=ls` as the path of `ls`.
+        self.assertIn(" '=ls'", self.run_installer('--host', 'claude', '--ref', '=ls').stderr)
 
     def test_a_pinned_release_must_be_the_version_the_host_reports(self):
         for version, code in ((VERSION, 0), ('0.1.0-alpha.9', 2)):

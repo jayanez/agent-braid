@@ -147,7 +147,7 @@ run() {
 # quote WORD: as it is, or in single quotes when a shell would read something else.
 quote() {
     case $1 in
-        ''|*[!A-Za-z0-9_./:@=+,-]*) printf "'%s'" "$(printf '%s\n' "$1" | sed "s/'/'\\\\''/g")" ;;
+        ''|=*|*[!A-Za-z0-9_./:@=+,-]*) printf "'%s'" "$(printf '%s\n' "$1" | sed "s/'/'\\\\''/g")" ;;
         *) printf '%s' "$1" ;;
     esac
 }
@@ -161,7 +161,7 @@ rerun_line() {
     printf '\n'
 }
 # Everything that acts is in main, and only the last line calls it, inside braces that must close: a download that was cut in
-# the pipe form does nothing.
+# the pipe form installs nothing.
 main() {
     plugin_rerun=$(rerun_line "$@")
     while [ "$#" -gt 0 ]; do
