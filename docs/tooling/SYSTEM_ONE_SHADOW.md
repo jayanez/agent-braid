@@ -167,7 +167,7 @@ The rule never says `likely-conflicting` and never changes a classification.
 - The rule is `not verified`: no accuracy or false-independence rate has been
   measured for it, and `executionAuthorization` does not change.
 
-The standalone portable server takes `python -m agent_braid.tooling_mcp
+The standalone portable server takes `python -E -P -m agent_braid.tooling_mcp
 --system-one shadow` instead (it has no `advise`). See [native plugins](NATIVE_PLUGINS.md) and
 [install](INSTALL.md) for the surrounding setup.
 

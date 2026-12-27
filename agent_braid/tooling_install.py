@@ -235,6 +235,20 @@ def _json(value) -> bytes:
                        allow_nan=False) + "\n").encode("utf-8")
 
 
+ISOLATED = ("-E", "-P")
+
+
+def _loads_from_start_directory(arguments: list[str]) -> bool:
+    """Whether a configured server is one of an earlier version, which loads agent_braid from where it starts."""
+    if "-m" not in arguments[:-1]:
+        return False
+    place = arguments.index("-m")
+    before, module = arguments[:place], arguments[place + 1].partition(".")[0]
+    # Python takes several short options in one word, such as -IB; the word after -W or -X is a value.
+    letters = {letter for word in before if word[:1] == "-" and word[1:2] not in ("-", "W", "X") for letter in word[1:]}
+    return module == "agent_braid" and "I" not in letters and not {"E", "P"} <= letters
+
+
 def _pairs(pairs):
     result = {}
     for key, value in pairs:
@@ -346,7 +360,9 @@ class Selection:
         self.paths()
         executable = (self.executable or Path(sys.executable)).absolute()
         _require(executable.is_file() and os.access(executable, os.X_OK), "selected executable is unavailable")
-        args = ["-m", "agent_braid", "tooling", "serve", "--source-root", str(_canonical(self.source_root)),
+        # The host starts it in the directory of the user's work, which can hold a directory agent_braid. Without -P
+        # Python looks there first; without -E a relative or empty entry of PYTHONPATH also names that directory.
+        args = [*ISOLATED, "-m", "agent_braid", "tooling", "serve", "--source-root", str(_canonical(self.source_root)),
                 "--result-root", str(_canonical(self.result_root))]
         if self.telemetry == "local":
             args += ["--telemetry", "local"]
@@ -1209,6 +1225,13 @@ def doctor(selection: Selection, *, source_checkout: bool = False) -> dict:
             elif (isinstance(mapping, dict) and isinstance(mapping.get(argument_key), list)
                   and all(isinstance(value, str) for value in mapping[argument_key])):
                 arguments = mapping[argument_key]
+                if _loads_from_start_directory(arguments):
+                    step = (f"agent-braid tooling update --host {selection.host}, with the options of the installation"
+                            if checks["configuration"].get("receiptPresent") else
+                            "put -E -P before -m in the entry, which this tool did not write")
+                    checks["configuration"].update(
+                        status="outdated", code="loads_code_of_start_directory",
+                        nextStep=f"{step}: the server can load code of the repository that you open")
                 modes = []
                 for index, value in enumerate(arguments):
                     if value == "--telemetry":

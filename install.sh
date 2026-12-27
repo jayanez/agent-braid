@@ -163,6 +163,16 @@ rerun_line() {
 # Everything that acts is in main, and only the last line calls it, inside braces that must close: a download that was cut in
 # the pipe form installs nothing.
 main() {
+    # Before the first program starts: a relative or empty entry of PATH names a directory below the current one, which can
+    # be a repository that carries a program of this name. Only the absolute entries stay, as in the packaged launch.
+    plugin_rest=${PATH-}:
+    plugin_path=
+    while [ -n "$plugin_rest" ]; do
+        plugin_entry=${plugin_rest%%:*}
+        plugin_rest=${plugin_rest#*:}
+        case "$plugin_entry" in /*) plugin_path=$plugin_path${plugin_path:+:}$plugin_entry ;; esac
+    done
+    export PATH="${plugin_path:-/usr/bin:/bin}"
     plugin_rerun=$(rerun_line "$@")
     while [ "$#" -gt 0 ]; do
         case "$1" in

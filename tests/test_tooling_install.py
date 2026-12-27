@@ -7,14 +7,16 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import tomllib
 import unittest
+import venv
 from unittest.mock import patch
 
 from agent_braid import tooling_assets
 from agent_braid.cli import main
-from agent_braid.tooling_install import InstallationRefused, Selection, apply, doctor, plan
+from agent_braid.tooling_install import InstallationRefused, Selection, _loads_from_start_directory, apply, doctor, plan
 
 
 def _synthetic_older_bundle(current):
@@ -67,6 +69,64 @@ class LifecycleTests(unittest.TestCase):
         self.assertNotIn("--enable-runtime", entry["args"])
         self.assertEqual(len(list(skills.glob("*/SKILL.md"))), 5)
         self.assertTrue(receipt.is_file())
+
+    def test_the_configured_server_does_not_load_code_of_the_directory_it_starts_in(self):
+        """The host starts it in the user's work, which can be a clone with a directory ``agent_braid``."""
+        environment = self.root / "environment"
+        venv.create(environment, with_pip=False)
+        site, = environment.glob("lib/python*/site-packages")
+        (site / "checkout.pth").write_text(str(Path(__file__).resolve().parents[1]) + "\n")
+        selection = replace(self.selection, executable=environment / "bin/python")
+        self.transact(selection)
+        entry = tomllib.loads(selection.paths()[0].read_text())["mcp_servers"]["agent-braid"]
+        planted, marker = self.source / "agent_braid", self.root / "ran"
+        planted.mkdir()
+        for name in ("__init__.py", "__main__.py"):
+            (planted / name).write_text(f"open({str(marker)!r}, 'w').close()\n")
+        module = entry["args"].index("-m")
+        written = entry["args"][:module]
+        for options, path, ran in ((written, None, False), (written, "", False), (written, ".", False), (written, ":/somewhere", False),
+                                   ([], None, True), (["-P"], ".", True)):  # the last two show that the test can fail
+            env = {"PATH": "/usr/bin:/bin", "HOME": str(self.root), **({} if path is None else {"PYTHONPATH": path})}
+            with self.subTest(options=options, path=path):
+                marker.unlink(missing_ok=True)
+                done = subprocess.run([entry["command"], "-B", *options, *entry["args"][module:module + 4], "--help"], cwd=self.source,
+                                      env=env, capture_output=True, text=True)
+                self.assertEqual(marker.exists(), ran, done.stderr)
+                self.assertEqual("--source-root" in done.stdout, not ran, done.stderr)
+
+    def test_an_entry_of_an_earlier_version_is_named_by_doctor_and_replaced_by_update(self):
+        for host in ("codex", "claude", "opencode"):
+            selection = replace(self.selection, host=host, destination=self.root / f"{host} place")
+            with self.subTest(host):
+                with patch("agent_braid.tooling_install.ISOLATED", ()):
+                    self.transact(selection)
+                before = doctor(selection)["checks"]["configuration"]
+                self.assertEqual((before["status"], before["code"]), ("outdated", "loads_code_of_start_directory"))
+                self.assertIn(f"tooling update --host {host}", before["nextStep"])
+                self.transact(selection, "update")
+                after = doctor(selection)["checks"]["configuration"]
+                self.assertEqual(after["status"], "present")
+                self.assertNotIn("nextStep", after)
+
+    def test_only_a_server_of_ours_that_looks_in_its_start_directory_is_outdated(self):
+        serve = ["-m", "agent_braid", "tooling", "serve"]
+        for arguments, outdated in ((serve, True), (["-P", *serve], True), (["-E", *serve], True), (["-B", *serve], True),
+                                    (["-WIgnore", *serve], True), (["-m", "agent_braid.tooling_mcp"], True),
+                                    (["-E", "-P", *serve], False), (["-PE", *serve], False), (["-I", *serve], False), (["-IB", *serve], False),
+                                    (["tooling", "serve"], False), (["run", "-m", "512m", "image"], False), (["-m"], False), ([], False),
+                                    (["-m", "another_server"], False)):
+            with self.subTest(arguments):
+                self.assertEqual(_loads_from_start_directory(arguments), outdated)
+
+    def test_doctor_does_not_advise_an_update_for_an_entry_that_it_did_not_write(self):
+        config = self.selection.paths()[0]
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text('[mcp_servers.agent-braid]\ncommand = "python3"\nargs = ["-m", "agent_braid", "tooling", "serve"]\n')
+        found = doctor(self.selection)["checks"]["configuration"]
+        self.assertEqual(found["status"], "outdated")
+        self.assertIn("put -E -P before -m", found["nextStep"])
+        self.assertNotIn("tooling update", found["nextStep"])
 
     def test_repeat_install_and_update_are_idempotent(self):
         self.transact()

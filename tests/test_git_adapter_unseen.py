@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -253,7 +254,7 @@ class PrivateIndexTests(HiddenTestCase):
         index = self.index(tree)
         index.unlink()
         os.mkfifo(index)
-        with patch.object(git_adapter, "COMMAND_SECONDS", 2.0), self.assertRaises(InvalidGitAnalysis):
+        with patch.object(git_adapter, "COMMAND_SECONDS", 2.0), self.assertRaisesRegex(InvalidGitAnalysis, "is not a file"):
             self.pair(tree, right)
 
 
@@ -565,6 +566,56 @@ class AmbiguousNameTests(HiddenTestCase):
         self.assertNotIn("a.txt", str(caught.exception))
         self.assertEqual(self.pair("refs/heads/work", right)[0]["classification"], INDEPENDENT)
 
+    def test_a_tag_named_like_a_commit_id_does_not_take_the_id(self):
+        """Whoever can push a tag to a remote could else refuse every analysis of a commit."""
+        left, right = self.commit(self.base, "left", {"a.txt": "left\n"}), self.commit(self.base, "right", {"r": "r\n"})
+        self.git("update-ref", f"refs/tags/{left}", right)
+        self.git("update-ref", f"refs/tags/{self.base}", right)
+        for name in (left, left.upper()):
+            with self.subTest(name):
+                interaction, provenance = self.pair(name, right)
+                self.assertEqual(interaction["classification"], INDEPENDENT)
+                self.assertIn(left, json.dumps(provenance))
+
+    def test_a_ref_or_a_file_named_like_a_commit_id_blocks_no_answer(self):
+        """One pushed tag or one merged file is enough to make them."""
+        self.git("reset", "-q", "--hard", self.base)
+        (self.repo / "new").write_text("new\n")
+        right = self.commit(self.base, "right", {"r": "r\n"})
+        request = self.request(right, right)
+        request["operations"][0]["source"] = {"kind": "worktree", "path": str(self.repo)}
+        def answer():
+            report, _ = analyze_git_with_provenance(request, allow_moved_base=True, textual_merge=True)
+            return report["interactions"][0]["classification"]
+        self.assertEqual(answer(), INDEPENDENT)
+        self.git("update-ref", f"refs/tags/{self.base}", right)
+        self.assertEqual(answer(), INDEPENDENT)
+        left = self.commit(self.base, "left", {"l": "l\n"})
+        for name in (self.base, left, right):
+            (self.repo / name).write_text("a file\n")
+        self.assertEqual(answer(), INDEPENDENT)
+        self.assertEqual(self.pair(left, right)[0]["classification"], INDEPENDENT)
+
+    def test_a_short_id_with_a_tag_of_that_name_is_refused(self):
+        """Git takes the tag for it: only the full id is the commit whatever refs there are."""
+        left, right = self.commit(self.base, "left", {"a.txt": "left\n"}), self.commit(self.base, "right", {"r": "r\n"})
+        self.git("update-ref", f"refs/tags/{left[:10]}", right)
+        with self.assertRaisesRegex(InvalidGitAnalysis, "ambiguous"):
+            self.pair(left[:10], right)
+
+    def test_a_working_tree_that_does_not_hold_the_directory_is_refused(self):
+        """``core.worktree`` names a directory below: the edits of the repository itself would not be seen."""
+        left, right = self.commit(self.base, "left", {"a.txt": "left\n"}), self.commit(self.base, "right", {"r": "r\n"})
+        below = self.repo / "below"
+        below.mkdir()
+        self.assertEqual(git_adapter._repo_root(below.resolve()), self.repo.resolve())
+        other = below.resolve().with_name("BELOW")
+        if other.exists():  # a file system that does not tell letter cases apart
+            self.assertEqual(git_adapter._repo_root(other), self.repo.resolve())
+            self.assertTrue(os.path.samefile(git_adapter._repo_root(Path(str(self.repo.resolve()).upper())), self.repo))
+        self.git("config", "core.worktree", str(below))
+        with self.assertRaisesRegex(InvalidGitAnalysis, "does not hold it"):
+            self.pair(left, right)
 
 
 class RenamedDirectoryTests(HiddenTestCase):
@@ -590,6 +641,26 @@ class RenamedDirectoryTests(HiddenTestCase):
         report, _ = analyze_git_with_provenance(self.request(left, right, self.moved), allow_moved_base=True,
                                                 textual_merge=True, **options)
         return report["interactions"][0]
+
+    def test_a_cancelled_or_late_call_stops_between_two_pairs(self):
+        """The base is asked once for two starts, so no Git command stops the pairs after the first."""
+        sources = [self.commit(start, f"{number}-{start}", {f"new/n{number}": "n\n"}) for start in (self.fork, self.moved) for number in range(3)]
+        asked, cancel = [], threading.Event()
+        budget = GitCommandBudget(temp_root=self.root, cancel_event=cancel, wall_seconds=300)
+        original = git_adapter._base_in_doubt
+        for stop, error in ((cancel.set, GitExecutionCancelled), (lambda: setattr(budget, "wall_seconds", 0), GitExecutionTimeout)):
+            def ask(*args):
+                asked.append(args)
+                stop()
+                return original(*args)
+            asked.clear()
+            cancel.clear()
+            request = self.request(*sources[:2], self.moved)
+            request["operations"] = [{**request["operations"][0], "instanceId": f"s{number}", "attemptId": f"s{number}",
+                                      "source": {"kind": "commit", "revision": source}} for number, source in enumerate(sources)]
+            with self.subTest(error.__name__), patch.object(git_adapter, "_base_in_doubt", ask), self.assertRaises(error):
+                analyze_git_with_provenance(request, allow_moved_base=True, budget=budget)
+            self.assertEqual(len(asked), 1)
 
     def test_the_merge_of_the_pair_finds_it(self):
         self.assertEqual(self.analysis(self.ahead, self.behind)["classification"], "conflicting")

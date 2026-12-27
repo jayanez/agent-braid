@@ -115,6 +115,9 @@ CONFIG_OVERRIDES = (
     ("core.attributesFile", os.devnull),
     # An index is only written as a private copy; a split one would put its shared part in the Git directory.
     ("core.splitIndex", "false"),
+    # The names of a request are asked with it on, in ``git_adapter._resolve``. Elsewhere a commit id is given, and a ref of
+    # that name, which anybody can push, would only add a message that blocks the answer.
+    ("core.warnAmbiguousRefs", "false"),
 )
 
 FIXED = {
@@ -184,6 +187,12 @@ def analysis_command(args) -> tuple[str, ...]:
 USER_LOCATION = ("HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "USERPROFILE", "HOMEDRIVE", "HOMEPATH")
 
 
+def absolute_search_path(value: str | None) -> str:
+    """``PATH`` without its relative and empty entries: they name a directory below the current one, which can be a
+    repository that carries a ``git`` of its own. The packaged ``launch`` and ``install.sh`` do the same."""
+    return os.pathsep.join(entry for entry in (value or "").split(os.pathsep) if os.path.isabs(entry)) or os.defpath
+
+
 def user_excludes_file(budget: GitCommandBudget | None = None) -> str | None:
     """Absolute path of the user's Git ignore file, or ``None`` when there is none to apply.
 
@@ -191,7 +200,7 @@ def user_excludes_file(budget: GitCommandBudget | None = None) -> str | None:
     fails or takes more than ten seconds gives ``None``, and then more files count as changed.
     """
     env = {name: os.environ[name] for name in (*INHERITED, *USER_LOCATION) if name in os.environ}
-    env.setdefault("PATH", os.defpath)
+    env["PATH"] = absolute_search_path(env.get("PATH"))
     env.update({"LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
     try:
         with tempfile.TemporaryDirectory(prefix="agent-braid-config-") as place:
@@ -218,7 +227,7 @@ def user_excludes_file(budget: GitCommandBudget | None = None) -> str | None:
 def analysis_environment() -> dict[str, str]:
     """Return a new environment for the Git commands of one analysis."""
     env = {name: os.environ[name] for name in INHERITED if name in os.environ}
-    env.setdefault("PATH", os.defpath)
+    env["PATH"] = absolute_search_path(env.get("PATH"))
     env.update(FIXED)
     env["GIT_CONFIG_COUNT"] = str(len(CONFIG_OVERRIDES))
     for index, (key, value) in enumerate(CONFIG_OVERRIDES):
