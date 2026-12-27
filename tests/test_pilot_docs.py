@@ -166,7 +166,7 @@ class PilotCommands(unittest.TestCase):
                     self.assertIn(words[1], saved + ["~/braid.sh"])
                     self.assertIn(words[words.index("--host") + 1], hosts)
                     self.assertRegex(words[words.index("--ref") + 1], rf"^(?:{TAG})$")
-                    for option in re.findall(r"--[a-z][a-z-]*", line):
+                    for option in re.findall(r"(?<!\S)--[a-z][a-z-]*", line):
                         self.assertIn(f"[{option}", text)
         self.assertEqual((saved, runs), (["~/braid.sh"], 2))
 

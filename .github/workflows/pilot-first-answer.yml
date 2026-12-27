@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       ref_commit:
-        description: "The full commit that this ref must give"
+        description: "The full commit that this ref must give: for a tag the line with ^{} of git ls-remote, not the tag object"
         required: true
         type: string
       source:
@@ -34,7 +34,7 @@ jobs:
   measure:
     name: First answer on Linux
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)

@@ -73,7 +73,7 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
 - In a worktree, Git does not compare ignored files, files marked assume-unchanged or skip-worktree, a change that is staged and no longer
   in the files, and a repository inside it. When another branch or worktree changes such a path, the answer is `unknown` and says what to
   do ([example](../pilot/EXAMPLES.md#what-git-hides-in-a-worktree)). Inside a directory that is ignored as a whole, also when it holds a
-  repository or a worktree, only a file that is really there at the path counts. Such a file on a path that nothing else changes is not seen. Neither is
+  repository or a worktree, only a file that is really there at the path counts. A hidden file of any of these kinds on a path that nothing else changes is not seen. Neither is
   a change of the executable bit alone where the repository sets `core.fileMode` to false, nor, in a sparse checkout, a file deleted behind
   its skip-worktree mark. Ignored files of two worktrees are not compared with each other.
 - A worktree in the middle of a merge, a rebase, a cherry-pick, a revert or a bisect is never `independent-candidate`: it is `unknown`, or

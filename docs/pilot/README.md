@@ -56,7 +56,7 @@ tag and without a session. The registration preview and the example answers, ask
 files, the deletion left no data and the last line left no plugin file. The four lines that check the package commit gave what the
 [administrator guide](ADMIN_GUIDE.md#verify-a-build) says. The commands were also pasted, line by line, in an interactive zsh, the default shell of macOS, and all ended without an error.
 
-**Steps, time and size to a first answer.** Six steps: get the installer, run it, set `AB`, register and answer `y`, reconnect or open a new session, and ask.
+**Steps, time and size to a first answer.** Six steps: get the installer, run it, set `AB`, register and answer `y`, open a new session or run `/reload-plugins`, and ask.
 On 2026-12-27 the four commands were run over the network, from GitHub, in a new home directory for each run. The clock went from the `curl` line until
 `analyze-work` of the installed server gave the three pairs of the guide. The repository was the small example of the guide, two files and three branches, made before the clock started, and the automatic updates of Claude Code were
 turned off. Three runs on each system; none failed and none is left out:
@@ -75,7 +75,7 @@ download is one shallow clone of 114,159,499 to 114,212,262 bytes (about 109 MiB
 
 The records have the time of each phase: [Linux](../development/evidence/pilot-first-answer-20261227/linux-x86_64.json) and
 [macOS](../development/evidence/pilot-first-answer-20261227/macos-arm64.json). The [script](../../scripts/measure_first_answer.py) and the text of the guide were fixed by their
-hashes [before the first run](../development/plans/beta-progress.md#decision-log). After the runs, two sentences of the guide outside its commands were corrected; the commands are the same. The same measurement with the published tag is **pending the published build**.
+hashes [before the first run](../development/plans/beta-progress.md#decision-log). After the runs, some sentences of the guide outside its commands were corrected, among them the one about opening a session, and the script got a stricter check of its values and a better end of failed runs. The commands of the guide are the same, and each record has the hashes of its run. The same measurement with the published tag is **pending the published build**.
 
 ## No automatic notices
 

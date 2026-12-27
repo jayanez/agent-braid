@@ -27,6 +27,7 @@ import pty
 import re
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -46,6 +47,8 @@ def commands(guide: str, commit: str, ref: str) -> list[str]:
     lines = [line for line in block.replace("<commit>", commit).replace("<tag>", ref).splitlines() if line.strip()]
     if len(lines) != 4 or not lines[0].startswith("curl ") or not lines[2].startswith("AB=") or "<" in "".join(lines):
         raise SystemExit("the first block of the guide is not the four commands that this script knows")
+    if f"/{commit}/install.sh " not in lines[0] or not lines[1].endswith(f" --ref {ref}"):
+        raise SystemExit("the guide names another commit or another tag than --commit and --ref")
     return lines
 
 
@@ -87,6 +90,13 @@ class Shell:
         return int(end[1]), text[:end.start()].decode(errors="replace").replace("\r\n", "\n")
 
     def close(self) -> None:
+        # A command that never ended is in the group of the shell (zsh here) or in one of its own (bash), and outlives the shell.
+        for group in (lambda: os.tcgetpgrp(self.ours), lambda: self.process.pid):
+            try:
+                if (number := group()) > 1:
+                    os.killpg(number, signal.SIGKILL)
+            except OSError:  # nothing runs there any more
+                pass
         self.process.kill()
         self.process.wait()
         os.close(self.ours)
@@ -192,7 +202,7 @@ def main() -> int:
     parser.add_argument("--claude", type=Path, required=True, help="the executable of Claude Code")
     parser.add_argument("--commit", required=True, help="what the guide says as <commit>: the commit of install.sh")
     parser.add_argument("--ref", required=True, help="what the guide says as <tag>: a tag, or the branch of a candidate")
-    parser.add_argument("--expect-commit", required=True, help="the commit that --ref must give")
+    parser.add_argument("--expect-commit", required=True, help="the commit that --ref must give; for an annotated tag, not the id of the tag object")
     parser.add_argument("--build", type=Path, help="a copy of the build, to compare every installed file")
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--output", type=Path, required=True)
@@ -200,6 +210,8 @@ def main() -> int:
     # They are typed into a shell.
     if not (re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", args.ref) and all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (args.commit, args.expect_commit))):
         parser.error("--ref is a plain name, and --commit and --expect-commit are full commit ids")
+    if args.runs < 1:
+        parser.error("--runs is at least 1")
     path = ROOT / "docs/pilot/GUIDE.md"
     guide = path.read_text(encoding="utf-8")
     record = {"schema": "agent-braid-first-answer/v1", "platform": f"{platform.system()} {platform.machine()}", "system": platform.release(),
@@ -211,9 +223,10 @@ def main() -> int:
     for number in range(args.runs):
         record["runs"].append(one_run(args, guide))
         print(json.dumps({"run": number + 1, **record["runs"][-1]}), flush=True)
-    times = [run.get("secondsToFirstAnswer") for run in record["runs"]]
-    record["slowestSeconds"] = max(times) if times and None not in times else None
-    args.output.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        times = [run.get("secondsToFirstAnswer") for run in record["runs"]]
+        record["slowestSeconds"] = max(times) if None not in times else None
+        # After each run, so that a run that hangs does not lose the ones before it.
+        args.output.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     good = all(run["answered"] and run.get("isTheExpectedCommit") and run.get("isTheBuild", True) for run in record["runs"])
     print(f"slowest: {record['slowestSeconds']} s; all runs answered with the expected build: {good}")
     return 0 if good else 1

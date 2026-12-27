@@ -136,6 +136,10 @@ python3 -B "$CHECKOUT/scripts/check_notices_release.py" "$BUILD" --variant "$VAR
 A first try that stopped leaves `$PUB`: delete it before the next. For a release that is to be the default, read [step 9](#9-move-plugin-dist-only-when-that-is-decided) first: what the
 branch needs besides the build must be in this commit, and a published tag cannot get it later.
 
+**If the package commit was already made, and pushed or measured as a candidate, do not run this block again:** the time is part of a commit, so it would make
+another one, and the records would name a commit that the tag does not. Use the `$PUB` of that time. Check that `git --git-dir="$PUB/publish.git" rev-parse "$TAG^{commit}"`
+is the commit of the record, write `git --git-dir="$PUB/publish.git" rev-parse "$TAG^{commit}^"` into `$PUB/parent`, and go on with step 6.
+
 A new bare repository, so that no identity and no object of another checkout is used. The commit has the build as its whole tree and the tip of
 `plugin-dist` as its parent, so that the branch can move to it later as a fast-forward. It is on no branch.
 
@@ -213,6 +217,10 @@ a new home; `scripts/qualify_beta_candidate.py` shows how to close it (`SHIELD`)
 4. Go back with the same steps and the previous tag. If the previous version has known defects, say so in the release notes.
 5. The default installation, without `--ref`, still gives the version of `plugin-dist`.
 6. The links of the release page open.
+7. Measure the time to a first answer with the tag, on Linux, and with `scripts/measure_first_answer.py` by hand on macOS. The package commit is the line with
+   `^{}` of `git ls-remote`, not the tag object:
+   `gh workflow run pilot-first-answer.yml --ref develop -f ref=agent-braid--v<version> -f ref_commit=<package commit> -f source=<source commit>`.
+   Publish every run, also a failed one.
 
 Then write the acceptance record of the release in the repository: tag object, commit, tree, digest, run numbers, what was observed and what was not.
 The [record of alpha.9](../../specs/066-system-one-shadow/release-acceptance-alpha9.md) is an example. Update `README.md`, `docs/STATUS.md`, `NATIVE_PLUGINS.md`, the pages of
