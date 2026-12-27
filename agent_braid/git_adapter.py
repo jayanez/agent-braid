@@ -199,12 +199,12 @@ Sources that share history
 ``textual_merge``
     Every pair gets a ``textualMerge`` result and its reason. A conflict
     makes the pair ``conflicting`` unless a dependency orders it. A clean
-    result never changes a classification. An unavailable one makes an
-    ``independent-candidate`` pair ``unknown`` when a source is behind a moved
-    base, where two sources with no path in common can conflict (the base
-    renamed a directory that one of them adds to), and when the merge stopped
-    at a limit or failed. With a working tree or an old Git, and both sources
-    made on the base revision, the paths are enough (``_PATHS_ARE_ENOUGH``). The provenance gains a ``textualMerge`` list.
+    result never changes a classification. Neither does an unavailable
+    one, except where two sources with no path in common can conflict: the base
+    deleted a path since one of them started, for instance because it renamed a
+    directory that this source adds to. An ``independent-candidate`` pair is
+    then ``unknown`` (``_rename_in_doubt``, ``RENAME_UNCHECKED``), and so it is
+    when nobody asked for the merge. The provenance gains a ``textualMerge`` list.
 
 A source with no change
     The adapter tells the analyzer that its records are observations
@@ -1270,8 +1270,10 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
         history["commit"] = None if resolved.startswith("worktree:") else resolved
         history["baseMoved"] = merge_base not in {None, base}
         if history["baseMoved"]:
-            drift = _listing(root, "diff", "--name-only", "-z", "--no-renames", merge_base, base, "--", env=env, budget=budget)
-            if _paths_overlap([_decode(item, "changed path") for item in drift], [path for _, path in changes]):
+            drift = _listing(root, "diff", "--name-status", "-z", "--no-renames", merge_base, base, "--", env=env,
+                             budget=budget)
+            history["baseDeletes"] = b"D" in drift[::2]
+            if _paths_overlap([_decode(item, "changed path") for item in drift[1::2]], [path for _, path in changes]):
                 history["reasons"].append(reasons.BASE_DRIFT)
             if not changes:
                 # Nothing of its own behind a base that moved: not a fact about the base tip.
@@ -1488,10 +1490,17 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
     return found
 
 
-# Why a merge of two sources can be missing without a doubt about the pair. Both sources start from the base revision,
-# and a path that is deleted or renamed is ``unknown`` already, so files that are only added or edited on disjoint
-# paths merge. Behind a moved base that does not hold: the base can have renamed the directory that a source adds to.
-_PATHS_ARE_ENOUGH = ("worktree-source", "git-too-old")
+def _rename_in_doubt(left: dict, right: dict) -> bool:
+    """Whether two sources with no path in common can still conflict, so that only their merge as text settles it.
+
+    Files that are added or edited on disjoint paths merge; a conflict between them needs a rename, and a rename
+    needs a deleted path. One that a source deletes makes its pairs ``unknown`` already. The base can have deleted
+    one too, since the commit where a source starts: it renamed a directory, and that source adds to the old one.
+    Two sources that start at different commits are in doubt whatever the base holds now: it can have put it back.
+    """
+    behind = [history for history in (left, right) if history.get("baseMoved")]
+    return any(history["baseDeletes"] for history in behind) or (
+        len(behind) == 2 and left["mergeBase"] != right["mergeBase"])
 
 
 def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
@@ -1537,9 +1546,9 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
         added = shared + hidden.get(pair, []) + [
             reason for name in pair for reason in histories.get(name, {}).get("reasons", [])]
         merge = interaction.get("textualMerge")
-        if merge is not None and merge["status"] == "unavailable" and (
-                merge["reason"] not in _PATHS_ARE_ENOUGH or any(histories.get(name, {}).get("baseMoved") for name in pair)):
-            added.append(reasons.TEXTUAL_UNAVAILABLE)
+        if (merge is None or merge["status"] == "unavailable") and _rename_in_doubt(
+                *(histories.get(name, {}) for name in pair)):
+            added.append(reasons.RENAME_UNCHECKED)
         current = interaction["classification"]
         changed = None
         if related.get(pair) == reasons.SOURCE_ANCESTRY and current != "ordered":

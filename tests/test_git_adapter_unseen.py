@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from agent_braid import analysis_reasons as reasons
-from agent_braid import git_adapter, git_analysis_env, git_textual_merge
+from agent_braid import git_adapter, git_analysis_env
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid.git_analysis_env import DIFF_OPTIONS, UnsafeGitCommand, analysis_command
 from agent_braid.git_process import GitCommandBudget, GitExecutionCancelled
@@ -346,18 +346,44 @@ class RenamedDirectoryTests(HiddenTestCase):
         (tree / "new" / "f").write_text(self.text)
         interaction = self.analysis(tree, self.behind)
         self.assertEqual(interaction["textualMerge"], {"status": "unavailable", "reason": "worktree-source"})
-        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.TEXTUAL_UNAVAILABLE))
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
 
-    def test_a_merge_that_stopped_at_a_limit_or_failed_leaves_no_pair_independent(self):
-        left, right = self.commit(self.base, "one", {"one": "1\n"}), self.commit(self.base, "two", {"two": "2\n"})
-        for reason, expected in (("merge-limit", "unknown"), ("timeout", "unknown"), ("git-failed", "unknown"),
-                                 ("git-too-old", INDEPENDENT)):
-            with self.subTest(reason=reason), patch.object(git_adapter.TextualMerge, "merge", lambda *_: {
-                    "status": "unavailable", "reason": reason}):
-                self.assertEqual(self.pair(left, right)[0]["classification"], expected)
+    def test_so_is_a_pair_beyond_the_limit_of_merges_and_one_that_nobody_asked_to_merge(self):
+        original = git_adapter.TextualMerge
+        with patch.object(git_adapter, "TextualMerge", lambda *arguments, **options: original(
+                *arguments, max_merges=1, **options)):  # the one of the source behind the base
+            interaction = self.analysis(self.ahead, self.behind)
+        self.assertEqual(interaction["textualMerge"]["reason"], "merge-limit")
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+        report, _ = analyze_git_with_provenance(self.request(self.ahead, self.behind, self.moved), allow_moved_base=True)
+        self.assertEqual(report["interactions"][0]["reasons"][0], reasons.RENAME_UNCHECKED)
 
-    def test_a_request_of_the_largest_size_does_not_reach_the_limit_of_merges(self):
-        self.assertGreaterEqual(git_textual_merge.MAX_MERGES, 32 * 31 // 2 + 32)
+    def test_a_base_that_deleted_nothing_leaves_a_working_tree_and_an_older_branch_independent(self):
+        """The most common question: work on the tip of the base against a branch from before it."""
+        branch = self.commit(self.base, "older", {"old-work": "x\n"})
+        tip = self.commit(self.base, "tip", {"unrelated": "x\n", "a.txt": "edited in the base\n"})
+        tree = self.tree()
+        self.git("reset", "-q", "--hard", tip, cwd=tree)
+        (tree / "own").write_text("own\n")
+        for left in (tree, self.commit(tip, "newer", {"own": "own\n"})):
+            report, _ = analyze_git_with_provenance(self.request(left, branch, tip), allow_moved_base=True, textual_merge=True)
+            self.assertEqual(report["interactions"][0]["classification"], INDEPENDENT)
+
+    def test_two_sources_from_different_commits_are_in_doubt_without_their_merge(self):
+        """The base renamed the directory and put it back: its diff shows nothing, and one source starts in between."""
+        again = self.commit(self.moved, "again", {"old/f": self.git("show", f"{self.fork}:old/f")})
+        self.git("read-tree", again)
+        self.git("rm", "-q", "--cached", "new/f")
+        back = self.git("commit-tree", "-p", again, "-m", "back", self.git("write-tree").strip()).strip()
+        self.git("read-tree", "HEAD")
+        histories = [{"baseMoved": True, "baseDeletes": False, "mergeBase": commit} for commit in (self.fork, self.moved)]
+        self.assertTrue(git_adapter._rename_in_doubt(*histories))
+        self.assertFalse(git_adapter._rename_in_doubt(histories[0], dict(histories[0])))
+        self.assertFalse(git_adapter._rename_in_doubt(histories[0], {}))
+        with patch.object(git_adapter.TextualMerge, "merge", lambda *_: {"status": "unavailable", "reason": "timeout"}):
+            report, _ = analyze_git_with_provenance(self.request(self.behind, self.ahead, back), allow_moved_base=True,
+                                                    textual_merge=True)
+        self.assertNotEqual(report["interactions"][0]["classification"], INDEPENDENT)
 
 
 class NotListedTests(HiddenTestCase):

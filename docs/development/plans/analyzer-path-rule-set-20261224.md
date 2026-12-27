@@ -990,8 +990,7 @@ otherwise than an earlier one, this section holds.
 |---|---|---|---|
 | A submodule that `ignore = all` hides, in a committed `.gitmodules`, in `submodule.<name>.ignore` or in `diff.ignoreSubmodules`; the two sources are commits, or the base moved | the change of the submodule was not seen: `independent-candidate` | every diff of an analysis has `--ignore-submodules=dirty` | `DIFF_OPTIONS` of `git_analysis_env.py` |
 | A working tree in which only the date of a file changed | `git diff` wrote the index again, and held its lock meanwhile: a `git add` of the user could fail | every command reads a private copy of the index that keeps its date | `_private_index` |
-| The merge of the pair itself is not available, and a source is behind a moved base | `independent-candidate`, also when the base renamed a directory that the other source adds to, which is a conflict | `unknown`. So is a merge that stopped at a limit or failed. A working tree on the base itself keeps its answer | `_PATHS_ARE_ENOUGH` |
-| More than 64 merges in one request | the rest were not available | 528, the pairs and the sources of the largest request | `MAX_MERGES` |
+| The base deleted or renamed a path after one source started, and the merge of the pair is not available (a working tree, or more than 64 merges in one request) | `independent-candidate`, also when the base renamed a directory that the other source adds to, which is a conflict | `unknown` (`RENAME_UNCHECKED`), also when nobody asked for the merge. Where the base deleted nothing since, the paths are enough and the answer is as before | `_rename_in_doubt` |
 | A tag, or another ref, with the name of a branch | Git takes the tag and its warning was dropped | refused; the answer asks for a full name such as `refs/heads/<name>` | `_resolve` |
 | A directory that Git cannot open | listed as empty, and the warning was dropped | hidden paths (`HIDDEN_UNREADABLE`). Any other message, except advice and line endings, makes the pairs of the source `unknown` (`WORKTREE_UNREAD`) | `_unread` |
 | A commit of the working tree that its index and its files put back | not seen | hidden paths (`HIDDEN_COMMITTED`) | `committed` in `_hidden` |
@@ -1019,6 +1018,4 @@ Decided on this date, by the tech lead agent under the owner's delegation of 202
 
 Still not observed: uncommitted work inside a submodule when the other source neither changes it nor holds files in it; a
 change that Git takes away on commit (line endings, the text inside `$Id$`); a revision that is no ref but that Git still
-resolves (`no-such-branch-1-g<id>`, a remote name alone): compare the commit in the provenance with the one you meant. The
-two options of the tool surface go together: a library caller that accepts a moved base and does not ask for the merge as
-text gets no answer about a directory that the base renamed.
+resolves (`no-such-branch-1-g<id>`, a remote name alone): compare the commit in the provenance with the one you meant.

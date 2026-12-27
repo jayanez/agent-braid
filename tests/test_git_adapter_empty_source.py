@@ -151,15 +151,13 @@ class EmptySourceTests(unittest.TestCase):
         self.assertIn(reasons.SOURCE_MERGED, interaction["reasons"])
 
     def test_an_unavailable_pair_merge_does_not_change_an_observed_empty_source(self):
-        # On the base itself the paths are enough when Git cannot merge; a merge that stopped at a limit is a doubt.
+        # The pair's own merge is extra evidence: without it the class is the one of the paths.
         self.commit("left", start=self.first)
         self.commit("right", "y.txt", "right\n", self.first)
-        for reason, expected in (("git-too-old", INDEPENDENT), ("merge-limit", "unknown")):
-            with self.subTest(reason), patch.object(git_adapter.TextualMerge, "merge",
-                                                    return_value={"status": "unavailable", "reason": reason}):
-                interaction, _ = self.pair("left", "right", textual_merge=True)
-            self.assertEqual(interaction["classification"], expected)
-            self.assertIn(reasons.TEXTUAL_UNAVAILABLE, interaction["reasons"])
+        with patch.object(git_adapter.TextualMerge, "merge", return_value={"status": "unavailable", "reason": "limit"}):
+            interaction, _ = self.pair("left", "right", textual_merge=True)
+        self.assertEqual(interaction["classification"], INDEPENDENT)
+        self.assertIn(reasons.TEXTUAL_UNAVAILABLE, interaction["reasons"])
 
 
 class ObservedKeywordTests(unittest.TestCase):

@@ -140,6 +140,7 @@ share a code. `analyzer.ruleSet` tells which rule set produced a line, so
 | `textual-conflict` | Git reports a textual merge conflict between the two sources. |
 | `textual-clean` | Git reports a clean textual merge; that does not show the operations are independent. |
 | `textual-unavailable` | The textual merge check was not available. |
+| `textual-unavailable` | The base deleted or renamed a path after one of the two sources started, and the two were not merged as text, so a conflict through a renamed directory is not ruled out; commit the work of both, bring them up to date with the base or ask with fewer sources, then ask again. |
 | `source-merged` | A source is already merged into the base and shows no change of its own. |
 | `merge-base-ambiguous` | A source has more than one merge base with the base revision. |
 | `history-incomplete` | The Git history needed to compare a source with the base is incomplete. |

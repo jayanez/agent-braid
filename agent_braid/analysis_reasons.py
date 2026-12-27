@@ -81,7 +81,8 @@ Constant                        Reason code                Class of the pair
 ``BASE_TEXTUAL_CONFLICT``       ``base-textual-conflict``  never independent
 ``TEXTUAL_CONFLICT``            ``textual-conflict``       ``conflicting``
 ``TEXTUAL_CLEAN``               ``textual-clean``          unchanged
-``TEXTUAL_UNAVAILABLE``         ``textual-unavailable``    see below
+``TEXTUAL_UNAVAILABLE``         ``textual-unavailable``    unchanged
+``RENAME_UNCHECKED``            ``textual-unavailable``    never independent
 ``SOURCE_MERGED``               ``source-merged``          ``unknown``
 ``MERGE_BASE_AMBIGUOUS``        ``merge-base-ambiguous``   ``unknown``
 ``HISTORY_INCOMPLETE``          ``history-incomplete``     ``unknown``
@@ -136,11 +137,8 @@ the adapter can compare, and it is not dropped in silence.
 
 ``TEXTUAL_UNAVAILABLE`` is one sentence with two effects, by the merge that
 was not available. For the merge of the pair's two sources (``textual_merge``)
-the class is unchanged where the paths are enough: with a working tree, or a
-Git that has no such merge, when both sources start from the base revision
-itself. Behind a moved base, or when the merge stopped at a limit or failed,
-an ``independent-candidate`` pair becomes ``unknown``. For the merge of a
-source with the base tip (a moved base) no pair with that source is
+the class is unchanged, as the table says, unless ``RENAME_UNCHECKED`` stands
+beside it. For the merge of a source with the base tip (a moved base) no pair with that source is
 ``independent-candidate``: it becomes ``unknown``. The sentence does not say which one applied; the
 provenance does: ``operations[].baseTextualMerge`` with status
 ``MERGE_UNAVAILABLE`` is the second effect, and ``textualMerge`` (of the pair)
@@ -219,6 +217,11 @@ BASE_TEXTUAL_CONFLICT = "Git reports a textual merge conflict between a source a
 TEXTUAL_CONFLICT = "Git reports a textual merge conflict between the two sources."
 TEXTUAL_CLEAN = "Git reports a clean textual merge; that does not show the operations are independent."
 TEXTUAL_UNAVAILABLE = "The textual merge check was not available."
+RENAME_UNCHECKED = (
+    "The base deleted or renamed a path after one of the two sources started, and the two were not merged as text, so "
+    "a conflict through a renamed directory is not ruled out; commit the work of both, bring them up to date with the "
+    "base or ask with fewer sources, then ask again."
+)
 SOURCE_MERGED = "A source is already merged into the base and shows no change of its own."
 MERGE_BASE_AMBIGUOUS = "A source has more than one merge base with the base revision."
 HISTORY_INCOMPLETE = "The Git history needed to compare a source with the base is incomplete."
@@ -296,6 +299,7 @@ REASON_CODES = {
     TEXTUAL_CONFLICT: "textual-conflict",
     TEXTUAL_CLEAN: "textual-clean",
     TEXTUAL_UNAVAILABLE: "textual-unavailable",
+    RENAME_UNCHECKED: "textual-unavailable",
     SOURCE_MERGED: "source-merged",
     MERGE_BASE_AMBIGUOUS: "merge-base-ambiguous",
     HISTORY_INCOMPLETE: "history-incomplete",
