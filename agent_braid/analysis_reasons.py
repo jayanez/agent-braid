@@ -224,9 +224,9 @@ TEXTUAL_CONFLICT = "Git reports a textual merge conflict between the two sources
 TEXTUAL_CLEAN = "Git reports a clean textual merge; that does not show the operations are independent."
 TEXTUAL_UNAVAILABLE = "The textual merge check was not available."
 RENAME_UNCHECKED = (
-    "Since one of the two sources started, the base deleted or renamed a path, or changed a path of that source and put"
-    " it back, and the two were not merged as text, so a conflict is not ruled out; commit the work of both, bring them"
-    " up to date with the base or ask with fewer sources, then ask again."
+    "The two sources started at different commits of the base, between which it deleted or renamed a path or changed one"
+    " and put it back, or which are not in line, and the two were not merged as text, so a conflict is not ruled out;"
+    " bring both up to date with the base or ask with fewer sources, then ask again."
 )
 SOURCE_MERGED = "A source is already merged into the base and shows no change of its own."
 MERGE_BASE_AMBIGUOUS = "A source has more than one merge base with the base revision."
@@ -240,7 +240,7 @@ HIDDEN_INDEX_MARK = (
 )
 HIDDEN_STAGED = (
     "One working-tree source holds a change of a path in its index that its files do not show, and the other source "
-    "changes that path or hides it in its own index; make the files and the index agree on it (commit the "
+    "changes that path, hides it in its own index or can meet it through a renamed directory; make the files and the index agree on it (commit the "
     "files as they are, or take a staged change back with git restore --staged), then ask again."
 )
 HIDDEN_UNTRACKED = (

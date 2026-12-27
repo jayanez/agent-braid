@@ -125,8 +125,9 @@ REASON_TABLE = {
     'through a renamed directory; clear the mark with git update-index '
     '--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again.': 'external-effect',
     'One working-tree source holds a change of a path in its index that its files do not show, and the other '
-    'source changes that path or hides it in its own index; make the files and the index agree on it (commit '
-    'the files as they are, or take a staged change back with git restore --staged), then ask again.': 'external-effect',
+    'source changes that path, hides it in its own index or can meet it through a renamed directory; make the '
+    'files and the index agree on it (commit the files as they are, or take a staged change back with git '
+    'restore --staged), then ask again.': 'external-effect',
     'One working-tree source holds an ignored file, which Git does not read, on a path that the other source '
     'changes or holds in its index only; remove it, move it or stop ignoring it, then ask again.': 'external-effect',
     'A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the '
@@ -151,9 +152,9 @@ REASON_TABLE = {
     'One working-tree source holds something that no listing of Git names, such as an empty directory, a '
     'named pipe or a name in another letter case, on a path that the other source changes; move it or remove '
     'it, then ask again.': 'external-effect',
-    'Since one of the two sources started, the base deleted or renamed a path, or changed a path of that '
-    'source and put it back, and the two were not merged as text, so a conflict is not ruled out; commit the '
-    'work of both, bring them up to date with the base or ask with fewer sources, then ask again.': 'textual-unavailable',
+    'The two sources started at different commits of the base, between which it deleted or renamed a path or '
+    'changed one and put it back, or which are not in line, and the two were not merged as text, so a conflict '
+    'is not ruled out; bring both up to date with the base or ask with fewer sources, then ask again.': 'textual-unavailable',
 }
 
 _UUID4 = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')

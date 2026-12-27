@@ -886,7 +886,9 @@ session.
   `baseRevision`. Every pair carries `textualMerge` (`clean`, `conflict` or `unavailable` with a reason), and the
   provenance carries `textualMerge`, and per operation `mergeBase` and `baseTextualMerge` when they apply. A
   textual conflict makes a pair `conflicting`; a clean merge never makes a pair independent. A source whose files
-  the base changed is never `independent-candidate`. A commit source that is `baseRevision` itself is now
+  the base changed is never `independent-candidate`, and neither is one that adds a file to a directory that the base
+  has removed. Two sources that start at different commits of the base and could not be merged as text are `unknown`
+  when what the base did between the two can hide a conflict. A commit source that is `baseRevision` itself is now
   `unknown`. The textual merge applies no `.gitattributes` and no merge driver.
 - **A cancelled or timed-out Git analysis** returns `status: unknown` with
   `Git observation failed (<cause>); no relationship was determined`.
@@ -908,7 +910,9 @@ session.
   changes: two worktrees that hide one path in their indexes are answered the same way, and so is an ignored file
   or a nested repository of one worktree on such a path of the other. Ignored files of two worktrees are not
   compared with each other. A hidden file on a path that no other source changes is not looked at, so a build
-  directory in every worktree changes no answer. Inside a directory that is ignored as a whole (`node_modules/`,
+  directory in every worktree changes no answer. A marked file that is not on disk, and a path that the commits or
+  the index delete while the files hold it, make every pair of that worktree `unknown`, because a directory may have
+  been renamed. Inside a directory that is ignored as a whole (`node_modules/`,
   `.claude/`), a path is hidden only when something is there on disk; no link is followed for that look, and a name
   in another letter case or normalization form where the path stops counts as there, on every file system (a
   directory with more than 100,000 entries is not compared name by name and counts as holding it). In a sparse
