@@ -152,9 +152,9 @@ REASON_TABLE = {
     'One working-tree source holds something that no listing of Git names, such as an empty directory, a '
     'named pipe or a name in another letter case, on a path that the other source changes; move it or remove '
     'it, then ask again.': 'external-effect',
-    'The two sources started at different commits of the base, between which it deleted or renamed a path or '
-    'changed one and put it back, or which are not in line, and the two were not merged as text, so a conflict '
-    'is not ruled out; bring both up to date with the base or ask with fewer sources, then ask again.': 'textual-unavailable',
+    'The two sources started at different commits of the base, and what the base did since the first of them '
+    'can hide a conflict, also one that the merge of the two does not show; bring both up to date with the '
+    'base, then ask again.': 'base-drift',
 }
 
 _UUID4 = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')

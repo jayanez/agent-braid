@@ -676,7 +676,9 @@ class RenamedDirectoryTests(HiddenTestCase):
         self.assertEqual(self.limited(adds, other, tip, 2)["classification"], INDEPENDENT)
         after = self.commit(gone, "after", {"new": "x\n"})
         self.assertEqual(self.limited(self.commit(start, "edits", {"a.txt": "mine\n"}), after, tip, 2)["classification"], INDEPENDENT)
-        self.assertEqual(self.limited(adds, after, tip, 2)["reasons"][0], reasons.RENAME_UNCHECKED)
+        self.assertEqual(self.limited(adds, after, tip, 2)["reasons"][0], reasons.BASE_BETWEEN)
+        report, _ = analyze_git_with_provenance(self.request(adds, after, tip), allow_moved_base=True, textual_merge=True)
+        self.assertEqual(report["interactions"][0]["classification"], INDEPENDENT)  # their merge settles it
 
     def limited(self, left, right, base, merges):
         original = git_adapter.TextualMerge
@@ -693,7 +695,7 @@ class RenamedDirectoryTests(HiddenTestCase):
         between = self.commit(self.moved, "between", {"own": "own\n"})
         for pair in ((self.behind, between), (between, self.behind)):
             interaction = self.limited(*pair, back, 2)
-            self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+            self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.BASE_BETWEEN))
 
     def test_branches_cut_one_after_another_from_a_base_that_deleted_nothing_keep_their_answer(self):
         second = self.commit(self.fork, "second", {"second": "x\n"})
@@ -710,7 +712,7 @@ class RenamedDirectoryTests(HiddenTestCase):
                                            env=self.env, capture_output=True).returncode, 0)
         for pair in ((earlier, later), (later, earlier)):
             interaction = self.limited(*pair, back, 2)
-            self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+            self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.BASE_BETWEEN))
 
     def test_so_is_a_path_that_the_base_added_and_took_away_again_where_the_earlier_source_adds(self):
         """The later source only edits, so nothing but the change of the base meets the earlier one."""
@@ -722,7 +724,44 @@ class RenamedDirectoryTests(HiddenTestCase):
                 self.assertNotEqual(subprocess.run(["git", "-C", str(self.repo), "merge-tree", "--write-tree", earlier, later],
                                                    env=self.env, capture_output=True).returncode, 0)
                 interaction = self.limited(earlier, later, back, 2)
-                self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+                self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.BASE_BETWEEN))
+
+    def merges(self, *order):
+        """Merge commits one after another; the contents at the end, or ``None`` at a conflict."""
+        head = order[0]
+        for other in order[1:]:
+            done = subprocess.run(["git", "-C", str(self.repo), "merge-tree", "--write-tree", head, other], env=self.env,
+                                  capture_output=True, text=True)
+            if done.returncode:
+                return None
+            head = self.git("commit-tree", "-p", head, "-p", other, "-m", "merge", done.stdout.split()[0]).strip()
+        return self.git("ls-tree", "-r", head)
+
+    def test_a_directory_that_the_base_made_and_renamed_since_the_earlier_start_leaves_no_pair_independent(self):
+        """Every merge of two is clean. The two sources first and then the base is a conflict."""
+        made = self.commit(self.fork, "made", {"d/f": self.text})
+        tip = self.commit(self.without(made, "d/f"), "tip", {"e/f": self.text})
+        earlier = self.commit(self.fork, "earlier", {"d/j": "j\n"})
+        for name, files in (("edits", {"a.txt": "mine\n"}), ("adds", {"own": "own\n"})):
+            later = self.commit(made, name, files)
+            self.assertIsNotNone(self.merges(tip, earlier, later))
+            self.assertIsNone(self.merges(earlier, later, tip))
+            for options in ({"textual_merge": True}, {}):
+                report, _ = analyze_git_with_provenance(self.request(earlier, later, tip), allow_moved_base=True, **options)
+                self.assertEqual((report["interactions"][0]["classification"], report["interactions"][0]["reasons"][0]),
+                                 ("unknown", reasons.BASE_BETWEEN))
+
+    def test_a_file_that_the_base_took_in_and_reverted_and_a_source_still_brings_leaves_no_pair_independent(self):
+        """Every merge is clean, and the file is lost when the two sources are merged first."""
+        took = self.commit(self.fork, "took", {"feature": "feature\n"})
+        tip = self.without(took, "feature")
+        earlier, later = self.commit(self.fork, "earlier", {"feature": "feature\n"}), self.commit(took, "later", {"own": "own\n"})
+        self.assertIn("feature", self.merges(tip, earlier, later))
+        self.assertNotIn("feature", self.merges(earlier, later, tip))
+        report, _ = analyze_git_with_provenance(self.request(earlier, later, tip), allow_moved_base=True, textual_merge=True)
+        interaction, = report["interactions"]
+        self.assertEqual(interaction["textualMerge"]["status"], "clean")
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.BASE_BETWEEN))
 
     def test_the_base_between_two_sources_is_read_only_for_a_pair_with_no_other_reason(self):
         changed = self.commit(self.fork, "changed", {"a.txt": "of the base\n"})
@@ -737,7 +776,7 @@ class RenamedDirectoryTests(HiddenTestCase):
         tip = self.git("commit-tree", "-p", sides[0], "-p", sides[1], "-m", "both", tree).strip()
         sources = [self.commit(side, f"from-{number}", {f"own{number}": "x\n"}) for number, side in enumerate(sides)]
         interaction = self.limited(*sources, tip, 2)
-        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.BASE_BETWEEN))
 
 
 class NotListedTests(HiddenTestCase):

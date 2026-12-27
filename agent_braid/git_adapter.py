@@ -203,15 +203,11 @@ Sources that share history
 ``textual_merge``
     Every pair gets a ``textualMerge`` result and its reason. A conflict
     makes the pair ``conflicting`` unless a dependency orders it. A clean
-    result never changes a classification. Neither does an unavailable
-    one, except where two sources with no path in common can conflict: they
-    start at different commits of the base, and between the two the base
-    deleted a path, for instance because it renamed a directory, and the
-    earlier source adds a file; or the base changed a path of the earlier
-    source and put it back; or the two commits are not in line. An
-    ``independent-candidate`` pair is then ``unknown`` (``_merge_in_doubt``,
-    ``RENAME_UNCHECKED``), and so it is when nobody asked for the merge. The
-    provenance gains a ``textualMerge`` list.
+    result never changes a classification, and neither does an unavailable
+    one: two sources that start at different commits of the base are asked
+    about what the base did since, with the merge or without it
+    (``_base_in_doubt``, ``BASE_BETWEEN``). The provenance gains a
+    ``textualMerge`` list.
 
 A source with no change
     The adapter tells the analyzer that its records are observations
@@ -268,8 +264,8 @@ Number of commands
     the start commit, the diff of the two. A working tree in a pair that is
     ``independent-candidate`` until then has its index asked once more for the
     paths of the other sources that are on its disk. A source behind a moved base costs a
-    diff of the base, and one more when it deletes a path. Each pair of such sources
-    that starts at two different commits, was not merged and is
+    diff of the base, and one more when it deletes a path. Each pair of such
+    sources that starts at two different commits and is
     ``independent-candidate`` until then costs up to three between them, so
     this grows with the number of pairs. ``git ls-files -v`` has one line
     for each index entry and is the only output that grows with the size of
@@ -1332,17 +1328,17 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
                              budget=budget)
             # Only a file that is added can meet a directory that the base renamed: one that is edited is still there.
             added = [path for status, path in changes if status == "A"] + hidden.get("committed", []) + hidden.get("staged", [])
-            history["adds"], history["paths"], history["drift"] = bool(added), [path for _, path in changes], frozenset(drift[1::2])
+            history["added"], history["paths"], history["drift"] = added, [path for _, path in changes], frozenset(drift[1::2])
+            # With -t a directory that is gone is an entry of its own, beside its files.
+            history["gone"] = {_name(item) for item in _listing(
+                root, "diff-tree", "-r", "-t", "-z", "--name-only", "--no-renames", "--diff-filter=D", merge_base, base, "--",
+                env=env, budget=budget)} if b"D" in drift[::2] else set()
             if _paths_overlap([_decode(item, "changed path") for item in drift[1::2]], history["paths"]):
                 history["reasons"].append(reasons.BASE_DRIFT)
-            if added and b"D" in drift[::2]:
-                # With -t a directory that is gone is an entry of its own, beside its files.
-                gone = {_name(item) for item in _listing(root, "diff-tree", "-r", "-t", "-z", "--name-only", "--no-renames",
-                                                         "--diff-filter=D", merge_base, base, "--", env=env, budget=budget)}
-                if any(str(above) in gone for path in added for above in PurePosixPath(path).parents):
-                    # The files that were there are the first half of a rename. When the other source brings the second
-                    # half, a file like one of them, Git moves what this one adds, or stops: only the third merge shows it.
-                    history["reasons"].append(reasons.DIRECTORY_REMOVED)
+            if _below(added, history["gone"]):
+                # The files that were there are the first half of a rename. When the other source brings the second
+                # half, a file like one of them, Git moves what this one adds, or stops: only the third merge shows it.
+                history["reasons"].append(reasons.DIRECTORY_REMOVED)
             if not changes:
                 # Nothing of its own behind a base that moved: not a fact about the base tip.
                 history["reasons"].append(reasons.NO_EFFECTS)
@@ -1572,6 +1568,11 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
     return found
 
 
+def _below(paths: list[str], directories: set[str]) -> bool:
+    """Whether a path is inside one of the directories."""
+    return any(str(above) in directories for path in paths for above in PurePosixPath(path).parents)
+
+
 def _base_between(root: Path, one: str, other: str, env: dict[str, str] | None,
                   budget: GitCommandBudget | None) -> tuple[str, list[bytes]] | None:
     """The earlier of two commits and what changes from it to the other, or ``None`` when they are not in line."""
@@ -1582,17 +1583,22 @@ def _base_between(root: Path, one: str, other: str, env: dict[str, str] | None,
     return None
 
 
-def _merge_in_doubt(left: dict, right: dict, base_between) -> bool:
-    """Whether two sources with no path in common can still conflict, so that only their merge as text settles it.
+def _base_in_doubt(left: dict, right: dict, merged: bool, base_between) -> bool:
+    """Whether what the base did since the first of two starts can hide a conflict of sources with no path in common.
 
     It is asked for a pair with no other reason, so neither source meets what the base changed up to its tip, adds to
     a directory that is gone there (``DIRECTORY_REMOVED``) or deletes a path. Files that are added or edited on
-    disjoint paths then merge, also when one source starts at the tip or both start at one commit.
-    What the base holds now can hide a change: it can have put it back, and a source can start in between and carry
-    it. So for two sources that start at different commits ``base_between`` tells what the base changed from one to
-    the other. A path that the earlier source changes too leaves the pair in doubt, and so does a deleted path when
-    that source adds a file: the base can have renamed the directory of it. What is still changed at the tip was
-    compared with that source already. Two starts that are not in line leave it in doubt too.
+    disjoint paths then merge, in any order with the base, when one source starts at the tip or both at one commit.
+    Otherwise the later source carries what the base changed between the two starts (``base_between``), and the base
+    can have put it back or gone on from it. The pair is in doubt
+
+    - when a path that changed there is one that the earlier source changes too. What is still changed at the tip was
+      compared with that source already, so only what was put back is;
+    - when the earlier source adds a file to a directory that the base removed after the later start: the directory
+      can be one that was not there yet where the earlier source starts;
+    - when a path was deleted there and the earlier source adds a file, which can go to a directory that was renamed.
+      The merge of the pair shows that one, so it counts only without it;
+    - when the two starts are not in line.
     """
     if not (left.get("baseMoved") and right.get("baseMoved")) or left["mergeBase"] == right["mergeBase"]:
         return False
@@ -1600,8 +1606,8 @@ def _merge_in_doubt(left: dict, right: dict, base_between) -> bool:
     if found is None:
         return True
     older, changes = found
-    earlier = left if left["mergeBase"] == older else right
-    if earlier["adds"] and b"D" in changes[::2]:
+    earlier, later = (left, right) if left["mergeBase"] == older else (right, left)
+    if _below(earlier["added"], later["gone"]) or not merged and earlier["added"] and b"D" in changes[::2]:
         return True
     put_back = set(changes[1::2]) - earlier["drift"]
     return _paths_overlap([_decode(item, "changed path") for item in put_back], earlier["paths"])
@@ -1652,9 +1658,9 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
             reason for name in pair for reason in histories.get(name, {}).get("reasons", [])]
         merge = interaction.get("textualMerge")
         current = interaction["classification"]
-        if current == "independent-candidate" and not added and (merge is None or merge["status"] == "unavailable") and (
-                _merge_in_doubt(*(histories.get(name, {}) for name in pair), base_between)):
-            added.append(reasons.RENAME_UNCHECKED)
+        if current == "independent-candidate" and not added and _base_in_doubt(
+                *(histories.get(name, {}) for name in pair), merge is not None and merge["status"] == "clean", base_between):
+            added.append(reasons.BASE_BETWEEN)
         changed = None
         if related.get(pair) == reasons.SOURCE_ANCESTRY and current != "ordered":
             changed = ("ordered", "serialize-or-isolate")

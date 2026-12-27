@@ -887,8 +887,8 @@ session.
   provenance carries `textualMerge`, and per operation `mergeBase` and `baseTextualMerge` when they apply. A
   textual conflict makes a pair `conflicting`; a clean merge never makes a pair independent. A source whose files
   the base changed is never `independent-candidate`, and neither is one that adds a file to a directory that the base
-  has removed. Two sources that start at different commits of the base and could not be merged as text are `unknown`
-  when what the base did between the two can hide a conflict. A commit source that is `baseRevision` itself is now
+  has removed. Two sources that start at different commits of the base are `unknown` when what the base did since
+  the first of them can hide a conflict: for example, it changed a file that the earlier one changes, and put it back. A commit source that is `baseRevision` itself is now
   `unknown`. The textual merge applies no `.gitattributes` and no merge driver.
 - **A cancelled or timed-out Git analysis** returns `status: unknown` with
   `Git observation failed (<cause>); no relationship was determined`.
