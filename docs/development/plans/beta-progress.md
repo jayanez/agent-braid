@@ -66,7 +66,7 @@ the security review did not cover `install.sh` nor `hook-check`. (4) The time fr
 checked one by one, and that found more wrong answers. All known ones are corrected in the code, which was reviewed and merged (#2094 to #2096). The new build is the one of `10c36e9f`, and the time is now measured with a real download. Its judgement comes before any publication.
 
 **Result of 2026-12-27, third judgement: the pilot gate was not refuted on the build of `10c36e9f`.** Three independent Opus that wrote none of it judged the exact build: one from the
-product, one from the texts and one as an attacker. A fourth checked what they found. They asked about more than 10,900 generated pairs. The 2,957 that were answered `independent-candidate` were compared with real merges or with the changed paths, and none was false. They found
+product, one from the texts and one as an attacker. A fourth checked what they found. They asked about more than 10,900 generated pairs. About 2,950 were answered `independent-candidate`; these were compared with real merges or with the changed paths, and none was false. They found
 sentences to correct, one of them about the deletion of a user's file; they are corrected in #2091. All three read the clause of the time as met, and all three name the same reservation: **"siguiendo solo la
 guía" can also mean a person who opens a session and asks Claude, and only you can close that reading.** If you follow the page once by hand with a clock, the figure is published beside the other one.
 The pilot goes out without automatic notices, because their measurement was not confirmed.

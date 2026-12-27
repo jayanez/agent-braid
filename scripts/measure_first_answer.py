@@ -56,6 +56,15 @@ def expected(guide: str) -> list[str]:
     return re.search(r"<!-- pairs: branches -->\n```text\n(.*?)\n```", guide, re.S)[1].splitlines()
 
 
+def checked_pairs(value: dict, guide: str) -> list[str]:
+    if value["status"] != "ok":
+        raise RuntimeError(f"analyze-work answered {value['status']}: {value['summary']}")
+    pairs = [f"{item['left']} / {item['right']}: {item['classification']}" for item in value["result"]["report"]["interactions"]]
+    if pairs != expected(guide):
+        raise RuntimeError(f"the answer is not the one of the guide: {pairs}")
+    return pairs
+
+
 class Shell:
     """One interactive shell on a terminal of its own; ``type`` waits for the next prompt."""
 
@@ -164,12 +173,7 @@ def one_run(args: argparse.Namespace, guide: str) -> dict:
                  "source": {"kind": "commit", "revision": name}} for name in BRANCHES]}))
         lap("startServerAndAsk")
         total = round(last - started, 1)
-        if value["status"] != "ok":
-            raise RuntimeError(f"analyze-work answered {value['status']}: {value['summary']}")
-        pairs = [f"{item['left']} / {item['right']}: {item['classification']}" for item in value["result"]["report"]["interactions"]]
-        if pairs != expected(guide):
-            raise RuntimeError(f"the answer is not the one of the guide: {pairs}")
-        out.update(answered=True, secondsToFirstAnswer=total, pairs=pairs)
+        out.update(pairs=checked_pairs(value, guide), answered=True, secondsToFirstAnswer=total)
         # The clock has stopped. What follows only says which package answered, and how much was downloaded.
         market = home / ".claude/plugins/marketplaces/agent-braid"
         code, text = shell.type('"$AB" plugin doctor --host claude')

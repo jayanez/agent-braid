@@ -38,6 +38,17 @@ class FirstAnswerTests(unittest.TestCase):
         branches = list(measure.BRANCHES)
         self.assertEqual(names, [f"{left} / {right}" for index, left in enumerate(branches) for right in branches[index + 1:]])
 
+    def test_only_the_answer_of_the_guide_counts(self):
+        def answer(classifications):
+            return {"status": "ok", "summary": "s", "result": {"report": {"interactions": [
+                {"left": line.split(" / ")[0], "right": line.split(" / ")[1].split(":")[0], "classification": value}
+                for line, value in zip(measure.expected(GUIDE), classifications)]}}}
+        right = [line.split(": ")[1] for line in measure.expected(GUIDE)]
+        self.assertEqual(measure.checked_pairs(answer(right), GUIDE), measure.expected(GUIDE))
+        for value in (answer(["unknown", *right[1:]]), answer(right[:2]), {**answer(right), "status": "error"}):
+            with self.subTest(value=value), self.assertRaises(RuntimeError):
+                measure.checked_pairs(value, GUIDE)
+
     def test_one_shell_keeps_its_variables_answers_a_question_and_gives_exit_codes(self):
         for argv in (["/bin/bash", "-i"], ["/bin/zsh", "-i"]):
             if not shutil.which(argv[0]):
@@ -83,7 +94,7 @@ class FirstAnswerTests(unittest.TestCase):
                 shell = measure.Shell(argv, {"HOME": home, "PATH": "/usr/bin:/bin", "TERM": "dumb"}, Path(home))
                 try:
                     with mock.patch.object(measure, "LINE_SECONDS", 1), self.assertRaisesRegex(RuntimeError, "no prompt"):
-                        shell.type("(sleep 2; echo late > late) ")
+                        shell.type("(trap '' HUP; sleep 2; echo late > late) ")
                 finally:
                     shell.close()
                 time.sleep(2)
