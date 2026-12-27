@@ -638,7 +638,8 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
     _decode(after, selected)
     effects = ['Replace only the private workspace registry',
                'Create missing private result directories; never delete source/results',
-               f'Write a copy of the new registry as private {BACKUP_NAME} beside it, replacing any earlier copy', *apart]
+               f'Write a copy of the new registry as private {BACKUP_NAME} beside it, replacing any earlier copy '
+               f'(kept as {EARLIER_NAME} when there is no registry)', *apart]
     kept_stale = sum(found['declared'][e['workspaceId']][e['rootIndex']] in rows[e['workspaceId']]['worktreeRoots']
                      for e in found['stale'] if e['workspaceId'] in rows)
     if prune_stale and (found['stale'] or found['quarantined']):
@@ -698,7 +699,8 @@ def _write(home: Path, raw: bytes) -> None:
 
     Both are complete on disk before the first change. The earlier copy goes before the registry changes, because it can
     hold a consent that this change withdraws: a stop in between leaves no copy, never an old one. With no registry to
-    change, the copy is the only thing left of the earlier one, so it is kept under another name. Once the registry is
+    change, the copy is the only thing left of the earlier one, so it is kept under another name, also when this version
+    cannot use it: another mode, or the schema of a newer version. Once the registry is
     replaced the change is made: a copy that cannot be written then is a missing copy, not a refusal.
     """
     copy = home / BACKUP_NAME
@@ -711,7 +713,7 @@ def _write(home: Path, raw: bytes) -> None:
                 stream.write(raw)
                 stream.flush()
                 os.fsync(stream.fileno())
-        if copy_without_registry(home):
+        if os.path.lexists(copy) and not os.path.lexists(home / REGISTRY_NAME):
             os.replace(copy, _free_name(home / EARLIER_NAME))
         copy.unlink(missing_ok=True)
         os.replace(staged[0], home / REGISTRY_NAME)

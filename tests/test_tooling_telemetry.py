@@ -93,7 +93,8 @@ class TelemetryTests(unittest.TestCase):
 
     def test_a_file_of_the_finder_blocks_nothing_and_a_journal_left_alone_is_purged(self):
         (self.directory).mkdir(mode=0o700, exist_ok=True)
-        (self.directory / '.DS_Store').write_bytes(b'finder')
+        with (self.directory / '.DS_Store').open('wb') as finder:
+            finder.truncate(telemetry.MAX_BYTES + 1)
         self.record()
         self.assertTrue(self.store.report()['rows'])
         self.store.purge()

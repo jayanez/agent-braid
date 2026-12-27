@@ -237,7 +237,7 @@ class BuildWorkflowTests(unittest.TestCase):
     BUILDER = """#!/bin/sh
 printf '%s %s %s\\n' "$HOME" "$1" "$5" >> "$BUILD_LOG"
 mkdir -p "$3"
-case "$HOME" in *second*) file=$SECOND_FILE digest=$SECOND_DIGEST ;; *) file=a digest=a ;; esac
+case "$HOME" in */second/home) file=$SECOND_FILE digest=$SECOND_DIGEST ;; *) file=a digest=a ;; esac
 echo "$file" > "$3/file"
 shift 5
 echo "$*" >> "$BUILD_LOG.options"

@@ -108,6 +108,15 @@ def _canonical(value) -> bytes:
     return (json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False) + '\n').encode('utf-8')
 
 
+def _files(root: Path) -> list[Path]:
+    """The files of a store. macOS writes a ``.DS_Store`` where its user looks, which is none of them."""
+    return [path for path in root.iterdir() if path.name != '.DS_Store']
+
+
+def _size(root: Path) -> int:
+    return sum(path.stat().st_size for path in _files(root))
+
+
 def _path(path: Path, *, directory=False):
     path = Path(path).expanduser().absolute()
     _require(path == path.resolve(strict=False), 'telemetry paths must be canonical')
@@ -237,7 +246,7 @@ class Store:
                     if time.monotonic() >= deadline:
                         raise ValueError('telemetry store is busy') from None
                     time.sleep(0.001)
-            files = [p for p in root.iterdir() if p.name != '.DS_Store']  # macOS writes one where its user looks
+            files = _files(root)
             _require(all(p.name in {'store.lock', *DATABASE_FILES} for p in files), 'unknown telemetry auxiliary file')
             for p in files:
                 _path(p)
@@ -261,7 +270,7 @@ class Store:
         import sqlite3
         db = None
         try:
-            _require(sum(p.stat().st_size for p in root.iterdir()) <= MAX_BYTES, 'telemetry store exceeds 10 MiB')
+            _require(_size(root) <= MAX_BYTES, 'telemetry store exceeds 10 MiB')
             path = _path(root / 'metrics.sqlite3')
             if not path.exists() and not create:
                 yield None
@@ -312,7 +321,7 @@ class Store:
                 db.execute('DELETE FROM pending')
             yield db
             db.commit()
-            _require(sum(p.stat().st_size for p in root.iterdir()) <= MAX_BYTES, 'telemetry store exceeds 10 MiB')
+            _require(_size(root) <= MAX_BYTES, 'telemetry store exceeds 10 MiB')
         except sqlite3.Error:
             raise ValueError('telemetry database unavailable or capacity exhausted') from None
         finally:

@@ -24,8 +24,9 @@ and for the qualification on macOS an official copy of the host. Keep one privat
 In one pull request to `develop`:
 
 1. `VERSION` in `scripts/build_native_plugin.py`; the same text in `integrations/agent-braid-notify/.claude-plugin/plugin.json`, in the
-   example of `--ref` in `install.sh`, in `tests/test_plugin_package.py`, the one literal of the tests, and in every other place that
-   `git grep -n '<old version>' -- docs/pilot docs/tooling install.sh integrations scripts` shows, except the notes of the old version.
+   example of `--ref` in `install.sh`, in `tests/test_plugin_package.py`, the one literal of the tests, and in every installed path, example and
+   statement about the current version that `git grep -n '<old version>' -- docs/pilot docs/tooling install.sh integrations scripts` shows.
+   A record of what was measured or observed on the old version keeps its number, and so do the notes of that version.
 2. The Python package has a version of its own (`pyproject.toml`, `agent_braid/__init__.py`). Change it only for a release of that package.
 3. New release notes, `docs/tooling/RELEASE_NOTES_ALPHA<N>.md`, marked as a draft: what changed, how to install, update and go back, the known
    limits, what was checked on which system, and what [GOVERNANCE.md](../../GOVERNANCE.md) asks of every release, with its `independent_validation` state. Link them from
@@ -94,7 +95,7 @@ This must print nothing but `ok`:
 
 ```sh
 if [ ! -s "$NOTES" ] || grep -nEi 'draft: not published|pending the published build|<tag>|<commit>|/Users/|/home/|/private/' "$NOTES" ||
-  grep -noE '\]\([^)]*\)|^\[[^]]*\]: .*' "$NOTES" | grep -vE '\]\(https://|\]: https://'; then echo 'NOT READY'; else echo ok; fi
+  grep -noE '\]\([^)]*\)|^ *\[[^]]*\]: .*' "$NOTES" | grep -vE '\]\(https://|\]: https://'; then echo 'NOT READY'; else echo ok; fi
 ```
 
 Put the next block and the ones of step 5 in one file and run it with `bash`. Put the next block and the ones of step 6 in a **second** file, which you
@@ -166,7 +167,7 @@ the values and the second part first: they say whether the tag arrived.
 
 <!-- step: push -->
 ```sh
-git --git-dir="$PUB/publish.git" -c http.postBuffer=524288000 push "$REMOTE" "refs/tags/$TAG:refs/tags/$TAG"
+git --git-dir="$PUB/publish.git" -c http.postBuffer=524288000 push "$REMOTE" "refs/tags/${TAG}:refs/tags/${TAG}"
 ```
 
 Then compare what everybody gets with the qualified build:
@@ -216,7 +217,7 @@ A candidate stops before this step. When a release is to be the default, move th
 REMOTE=<address of the repository> TAG=agent-braid--v<version>
 MOVE=$(mktemp -d)/move.git
 git init -q --bare "$MOVE"
-git --git-dir="$MOVE" fetch -q "$REMOTE" "refs/tags/$TAG:refs/tags/$TAG" refs/heads/plugin-dist:refs/heads/plugin-dist
+git --git-dir="$MOVE" fetch -q "$REMOTE" "refs/tags/${TAG}:refs/tags/${TAG}" refs/heads/plugin-dist:refs/heads/plugin-dist
 git ls-remote "$REMOTE" refs/heads/plugin-dist "refs/tags/$TAG^{}"
 git --git-dir="$MOVE" push "$REMOTE" "refs/tags/$TAG^{commit}:refs/heads/plugin-dist"
 ```
@@ -235,8 +236,8 @@ VERSION=<version>
 TAG=agent-braid--v$VERSION
 gh release view "$TAG" --json body --jq .body > body.md
 # withdrawn.md: a warning with the date, the reason, and what to do now
-cat withdrawn.md body.md > new-body.md
-gh release edit "$TAG" --title "Agent Braid $VERSION (withdrawn)" --notes-file new-body.md --prerelease
+[ -s withdrawn.md ] && [ -s body.md ] && cat withdrawn.md body.md > new-body.md &&
+  gh release edit "$TAG" --title "Agent Braid $VERSION (withdrawn)" --notes-file new-body.md --prerelease
 ```
 
 Then change every page that names the tag, publish the negative result, and correct it in a new version. A user can turn the plugin off with

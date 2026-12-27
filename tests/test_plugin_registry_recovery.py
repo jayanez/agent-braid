@@ -136,11 +136,23 @@ class RegistryRecoveryTests(unittest.TestCase):
                 self.assertEqual(name.read_bytes(), good)
                 self.assertEqual(name.stat().st_mode & 0o777, 0o600)
                 self.assertEqual((self.home / 'registry.json.bak').read_bytes(), path.read_bytes())
-        path.unlink()
-        (self.home / 'registry.json.bak').write_text('damaged too')
-        self.install()  # a copy that nobody can use is replaced
-        self.assertEqual(sorted(item.name for item in self.home.glob('registry.json*')),
-                         ['registry.json', 'registry.json.bak', 'registry.json.earlier', 'registry.json.earlier-next'])
+
+    def test_a_copy_that_this_version_cannot_use_is_kept_too(self):
+        path, backup, earlier = (self.home / f'registry.json{end}' for end in ('', '.bak', '.earlier'))
+        for case in ('mode', 'newer', 'damaged'):
+            with self.subTest(case):
+                self.install()
+                if case == 'mode':
+                    backup.chmod(0o644)
+                else:
+                    backup.write_bytes(b'damaged' if case == 'damaged' else path.read_bytes().replace(b'/v0.2', b'/v0.3'))
+                content = backup.read_bytes()
+                path.unlink()
+                self.assertFalse(plugin_registry.copy_without_registry(self.home))
+                self.install()
+                self.assertEqual(earlier.read_bytes(), content)
+                self.assertEqual(backup.read_bytes(), path.read_bytes())
+                earlier.unlink()
 
     def test_an_unchanged_registry_gets_its_copy_too(self):
         self.install()
