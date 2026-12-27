@@ -38,6 +38,10 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
 - **Installer.** It checks the platform and the versions, and changes nothing if they do not fit (#2050).
 - **Data directory.** The opened repository cannot supply the registry. A relative path in `AGENT_BRAID_HOME` is refused: the server
   starts without repositories, and `plugin-status` says what to correct. A relative or empty `XDG_DATA_HOME` is ignored.
+- **`launch` uses only the absolute entries of `PATH`.** A relative or empty one could name a `git` that the opened repository carries.
+- **`registry.json.bak` is a copy of the last registry that this version wrote.** After a damage you can copy it back. What you changed by hand
+  or with an older version since then is not in it: check the consents afterwards ([details](NATIVE_PLUGINS.md#reading-the-status)).
+- **`telemetry purge` deletes the store without opening it,** so it also removes a damaged one.
 - **Licence texts.** The package lists the libraries inside the Python runtimes and the Rust libraries inside three Python packages, with
   their texts, and leaves out Tcl/Tk and other parts that nothing uses. [Small gaps remain](DATA_AND_LICENSE_NOTE.md#7-third-party-components).
 
