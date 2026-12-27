@@ -6,9 +6,9 @@ personal open-source project: no support contract, no service level, no independ
 
 Three marks say how far each statement was checked:
 
-- **Observed:** run on a local build of a **pre-release commit**, on macOS arm64 only ([what was run](README.md#what-was-run)). Where the text
-  names the **pilot build**, it was run on [that one](README.md#the-checks-of-the-pilot-build). Every observed value is pending a run on the
-  published build and can change.
+- **Observed:** run on 2026-12-27 with the published `0.1.0-alpha.10`, installed from its tag, on macOS arm64 and without a session of Claude Code
+  ([what was run](README.md#what-was-run)). Where the text names Linux or the **pilot build**, it was run on
+  [that build](README.md#the-checks-of-the-pilot-build), which has the same files.
 - **Tried on a runner:** run with the published `0.1.0-alpha.10` on a disposable Linux machine, without a login and without a session.
   Only for the [managed settings](#managed-settings).
 - **Documented:** read in the Claude Code documentation on 2026-12-24 and 2026-12-25, not tried.
@@ -17,7 +17,7 @@ Three marks say how far each statement was checked:
 
 - Claude Code starts one process for each session: `launch plugin serve`, which runs the Python that is inside the plugin. It
   runs as the user and talks to Claude Code through standard input and output.
-- Observed on an idle server: one process, no child process, no network socket, about 73 MiB of memory.
+- Observed on an idle server: one process, no child process, no network socket, 57 to 72 MiB of memory in ten starts.
 - During an analysis it starts `git`, version 2.31 or later ([an older one](#git-versions) is not safe here). It ignores the user's Git configuration, except for the place of the ignore file, and hooks and
   `core.fsmonitor`. It does not fetch missing objects, and it refuses uncommitted work when the repository itself configures a
   `clean` or `process` filter or defines a hook in its configuration (`hook.<name>.command` or `hook.command`). No program that the repository's own configuration names is started for committed work, and a registered
@@ -35,7 +35,7 @@ Three marks say how far each statement was checked:
 
 | Where | What |
 |---|---|
-| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the [pilot build](README.md#the-checks-of-the-pilot-build): 539 MiB for the marketplace copy, with its Git objects, and 381 MiB for the plugin. The plugin files stay after `claude plugin uninstall` ([how to remove them](EXAMPLES.md#after-you-leave)) |
+| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed: 538 MiB for the marketplace copy, with its Git objects, and 381 MiB for the plugin. The plugin files stay after `claude plugin uninstall` ([how to remove them](EXAMPLES.md#after-you-leave)) |
 | the [data directories](#what-is-stored) | the registry and the reports |
 | `mcp-logs-plugin-agent-braid-agent-braid/` of each project, in `~/Library/Caches/claude-cli-nodejs/` or `~/.cache/claude-cli-nodejs/` | the logs that Claude Code writes about this plugin. Only read, by the packaged skill `telemetry-audit`, whose answer goes to the model ([details](../tooling/DATA_AND_LICENSE_NOTE.md#1-what-runs)) |
 
@@ -56,8 +56,9 @@ What Agent Braid turns off depends on the version of Git, and it does not refuse
 
 ### Variables that stop the server
 
-If the user's shell sets `OTEL_PROPAGATORS` to a propagator that the package does not have, such as `b3`, or sets `OTEL_PYTHON_TRACER_PROVIDER`, the server ends at its
-start and Claude Code shows it as failed, while `plugin doctor` says `ok`. Start Claude Code without these two variables.
+If the user's shell sets `OTEL_PROPAGATORS` to a propagator that the package does not have, such as `b3`, or sets `OTEL_PYTHON_TRACER_PROVIDER`, and the variable reaches the server,
+the server ends at its start, while `plugin doctor` says `ok`. Claude Code 2.1.358 did not pass them on: with each of them set, `claude mcp list` showed the server as
+connected (observed; not tried in a session). If your version shows it as failed, start Claude Code without these two variables.
 
 ## Network
 
@@ -65,7 +66,8 @@ start and Claude Code shows it as failed, while `plugin doctor` says `ok`. Start
   the server answered analyses in the same condition. The optional activity viewer listens on the loopback address only. The
   laboratory command `agent-braid lightning run` starts sessions of Claude Code; it needs its own opt-in, and the pilot does not use it.
 - **At installation and updates:** `raw.githubusercontent.com` for `install.sh`, and `github.com` for
-  the clone that Claude Code makes. Nothing else is fetched by the installer. The Python runtimes are inside the package.
+  the clone that Claude Code makes. The installer itself fetches nothing else. Observed through a proxy that wrote down host names: the `claude` commands that it runs, and the
+  ones of an update, also connect to `api.anthropic.com`. With `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` the update did not. The Python runtimes are inside the package.
 - **The installer is not in the release tag.** The tag holds only the built package (checked on the tag), so
   `install.sh` cannot be fetched at `agent-braid--v0.1.0-alpha.10`. The guide fetches it at `10c36e9f445d19c93b0fae83f3f86e82452053f9`, the full source commit of the release
   (`sourceCommit` in the `provenance.json` of the tag), and not from the `develop` branch, which moves.
@@ -79,7 +81,7 @@ Observed on macOS; the Linux paths were read in the code.
 | Data | macOS | Linux |
 |---|---|---|
 | Registry: paths of the registered repositories and worktrees, options, one backup copy | `~/Library/Application Support/AgentBraid/` | `$XDG_DATA_HOME/agent-braid/`, or `~/.local/share/agent-braid/` |
-| Reports: names of work items, paths of changed files inside the repository, commit IDs and digests | `results/` in that directory | the same |
+| Reports: names of work items, paths of changed files inside the repository, and digests. The commit IDs are in the answers; a report has one only if the request used it as a name | `results/` in that directory | the same |
 | Usage counts, only if the user turns them on | `~/.local/share/agent-braid/telemetry/` | the same |
 | Access tokens of the activity viewer, only if the user starts it | `~/.local/share/agent-braid-view/` | the same, or `$XDG_RUNTIME_DIR/agent-braid-view/` |
 
@@ -243,7 +245,7 @@ More about these settings:
 
 ## Verify a build
 
-**What the user has installed.** Observed answer on the [pilot build](README.md#the-checks-of-the-pilot-build): `"verdict": "ok"` after registration, with 7498
+**What the user has installed.** Observed answer: `"verdict": "ok"` after registration, with 7498
 files checked:
 
 ```sh
@@ -330,7 +332,7 @@ also lists what is stored, what leaves the machine and the third-party component
   released hook sends to it.
 - Eight calls at the same time all answer only while the queue empties within 30 seconds. With long calls, some are refused with
   `admission-busy`; send them again.
-- Not observed for this kit: a real installation from the published tag, a session of Claude Code, WSL, managed
+- Not observed for this kit: a session of Claude Code, WSL, managed
   settings inside a session ([what was tried](#managed-settings)), and how long a person needs to a first answer. On Linux the package was checked on a
   runner with Claude Code and without a login, and nothing was observed in a session ([figures](README.md#the-checks-of-the-pilot-build)).
 - Report a vulnerability in private: [security policy](../../SECURITY.md).

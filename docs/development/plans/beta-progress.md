@@ -146,8 +146,8 @@ condition closer, the scope is reduced.
 | T11, inbox | panel done (#2076); the sender done (#2084). The sender is not in `0.1.0-alpha.10`, so the panel stays empty there | an inbox event from a real session, in a later cycle; its security review |
 | Pilot kit 1: one-page guide | done (#2081), reviewed three times; without notices since #2089, which also corrects the command lines that failed in an interactive zsh; it has the tag and the commit (#2097) | none |
 | Pilot kit 2: administrator guide | done (#2081), corrected against the code in #2086; its managed settings were tried in a disposable runner, the last time with the published alpha.10 (run 52153145540, no difference) | none |
-| Pilot kit 3: data and licence note | written for the pilot build in #2086, with the deletion command and the licences of the bundled libraries | the values of the published build |
-| Pilot kit 4: protocol with stop criteria | done (#2081), reviewed three times | the values of the published build |
+| Pilot kit 3: data and licence note | written for the pilot build in #2086, with the deletion command and the licences of the bundled libraries; run again on the published build and corrected (#2097) | none |
+| Pilot kit 4: protocol with stop criteria | done (#2081), reviewed three times; its values were run again on the published build (#2097) | none |
 | Pilot kit 5: invitation, draft | done (#2081), reviewed three times | only the owner sends it |
 | Decision 2, SPEC-065 withdrawal | **not in effect** | a dated record, just before the pr-1049 and pr-1363 fixes |
 

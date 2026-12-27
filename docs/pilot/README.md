@@ -17,7 +17,8 @@ Everything that a small, voluntary team pilot of Agent Braid needs. It is for `0
 
 Every command, example answer and observed value of the kit was run again on 2026-12-27 with the published `0.1.0-alpha.10`, installed from its public tag,
 in new home directories on macOS arm64 with Claude Code 2.1.358. Only the home directory is shortened to `~`. No session of Claude Code was started: the
-questions went to the installed server over stdio. The example answers were the same, character by character. What was only read, or could not be run, says so where it stands.
+questions went to the installed server over stdio. The example answers were the same, character by character. One sentence of the answers page and some values of the administrator guide and the data note were wrong or had changed, and are
+corrected. **Not run:** a session, Linux (its figures come from the runner below), a Git older than 2.31 (only simulated) and WSL.
 
 `tests/test_pilot_docs.py` runs without a host. It checks that the commands, options and links exist, and that the registration preview, the example
 answers, the refusals and the usage-count lines are what the product prints. It does not check sizes, times, digests or anything of Claude Code.
