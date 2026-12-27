@@ -66,7 +66,7 @@ jobs:
               printf -v "$name" '%s' "$(sed -n "s/^$name=//p" docs/pilot/first-answer.env)"
             done
           fi
-          [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$REF_COMMIT" =~ ^[0-9a-f]{40}$ && "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$REF_COMMIT" =~ ^[0-9a-f]{40}$ && "$SOURCE" =~ ^[0-9a-f]{40}$ ]] || exit 2
           python3 -I -c 'import sys; print(sys.version)'
           python3 scripts/measure_first_answer.py --claude "$RUNNER_TEMP/claude" --ref "$REF" --expect-commit "$REF_COMMIT" \
             --commit "$SOURCE" --output "$RUNNER_TEMP/first-answer.json"

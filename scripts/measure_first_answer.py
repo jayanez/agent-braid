@@ -62,7 +62,11 @@ class Shell:
         os.close(theirs)
         code = "%?" if "zsh" in argv[-2] else "$?"
         # In two pieces, so that the echo of this line is not taken for a prompt.
-        self.type(f"PS1='@@''{code}@@ '")
+        try:
+            self.type(f"PS1='@@''{code}@@ '")
+        except BaseException:
+            self.close()
+            raise
 
     def type(self, line: str, answers: tuple[tuple[str, str], ...] = ()) -> tuple[int, str]:
         os.write(self.ours, line.encode() + b"\n")
@@ -70,9 +74,16 @@ class Shell:
         while not (end := re.search(rb"@@(\d+)@@ (\x1b\[\?2004h)?$", text)):
             if left and text.endswith(left[0][0].encode()):
                 os.write(self.ours, left.pop(0)[1].encode() + b"\n")
-            if not select.select([self.ours], [], [], max(0, deadline - time.monotonic()))[0]:
+            left_seconds = deadline - time.monotonic()
+            if left_seconds <= 0 or not select.select([self.ours], [], [], left_seconds)[0]:
                 raise RuntimeError(f"no prompt after {LINE_SECONDS} s")
-            text += os.read(self.ours, 65536)
+            try:
+                more = os.read(self.ours, 65536)
+            except OSError:  # Linux says so where macOS gives no bytes
+                more = b""
+            if not more:
+                raise RuntimeError(f"the shell ended: {text[-1500:].decode(errors='replace')}")
+            text += more
         return int(end[1]), text[:end.start()].decode(errors="replace").replace("\r\n", "\n")
 
     def close(self) -> None:
@@ -115,12 +126,12 @@ def one_run(args: argparse.Namespace, guide: str) -> dict:
         shield = root / "keychain.sb"
         shield.write_text("".join(line for line in qualify.SHIELD.splitlines(True) if "network-outbound" not in line))
         argv = ["/usr/bin/sandbox-exec", "-f", str(shield), "/bin/zsh", "-i"]
-    shop = repository(home / "work/shop", env)
     lines, out, server, shell = commands(guide, args.commit, args.ref), {"answered": False, "seconds": {}}, None, None
 
     def hide(text: str) -> str:
         return text.replace(str(home), "~").replace(str(root), "<work>")
     try:
+        shop = repository(home / "work/shop", env)
         shell = Shell(argv, env, shop)
         started = last = time.monotonic()
 
@@ -186,6 +197,9 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    # They are typed into a shell.
+    if not (re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", args.ref) and all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (args.commit, args.expect_commit))):
+        parser.error("--ref is a plain name, and --commit and --expect-commit are full commit ids")
     path = ROOT / "docs/pilot/GUIDE.md"
     guide = path.read_text(encoding="utf-8")
     record = {"schema": "agent-braid-first-answer/v1", "platform": f"{platform.system()} {platform.machine()}", "system": platform.release(),
