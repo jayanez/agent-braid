@@ -978,10 +978,8 @@ session.
   parents are missing.
 - **A Git analysis writes no index, and hides less.** No analysis writes the index of a working tree: each command reads
   a private copy. A setting that hides a submodule does not hide a change of it, in a branch, a working tree or the base.
-  A name that is both a tag and a branch is refused: give `refs/heads/<name>`. Without a merge of the pair itself, as with
-  uncommitted work, the pair is `unknown` when the base deleted or renamed a path after one of the two started, because a
-  renamed directory can hide a conflict. A directory of a working tree that Git cannot open counts as hidden: the answer
-  says so, with the path of the other source.
+  A name that is both a tag and a branch is refused: give `refs/heads/<name>`. A directory of a working tree that Git
+  cannot open counts as hidden: the answer says so, with the path of the other source.
 - **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
   repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
   one of those that Git does not read.

@@ -167,11 +167,11 @@ still answers `likely-independent` only when every code of the pair is
 The sentences about what a working-tree source hides or does not hold yet, about
 one that a command left unfinished, and about two sources that share commits which
 the base revision does not hold were added on 2026-12-26 and 2026-12-27; the
-`textual-unavailable` sentence about a renamed path and the `base-drift` one about a
-removed directory, on 2026-12-27. They add no
+two `base-drift` sentences about a removed directory and about two sources that started
+at different commits of the base, on 2026-12-27. They add no
 code: a line that holds them is one that every
 build of this contract reads. Their codes, `external-effect`, `no-effects`,
-`history-incomplete`, `source-ancestry`, `textual-unavailable` and `base-drift`, are outside the two that the DP-1
+`history-incomplete`, `source-ancestry` and `base-drift`, are outside the two that the DP-1
 rule accepts, so a pair with such a sentence is never advised
 `likely-independent`. A pair with the second `source-ancestry` sentence has
 `system2` `unknown`.
