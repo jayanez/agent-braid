@@ -56,18 +56,18 @@ def load_build_support():
 
 
 def setuptools_available():
-    """True when this interpreter can run the project's declared build backend (Python 3.12+, setuptools 68+)."""
+    """True when this interpreter can run the project's declared build backend (Python 3.12+, setuptools 77+)."""
     try:
         import setuptools.build_meta  # noqa: F401
         from setuptools import __version__
     except ImportError:
         return False
-    return sys.version_info >= (3, 12) and int(__version__.split(".")[0]) >= 68
+    return sys.version_info >= (3, 12) and int(__version__.split(".")[0]) >= 77
 
 
 REQUIRE_BUILD_ENV = "AGENT_BRAID_REQUIRE_BUILD_TESTS"
-BUILD_BACKEND_MISSING = ("the wheel and sdist build tests need Python 3.12+ and setuptools 68+ (the declared build "
-                         "backend): run `python -m pip install 'setuptools>=68'` to run them. Set "
+BUILD_BACKEND_MISSING = ("the wheel and sdist build tests need Python 3.12+ and setuptools 77+ (the declared build "
+                         "backend): run `python -m pip install 'setuptools>=77'` to run them. Set "
                          f"{REQUIRE_BUILD_ENV}=1 to fail instead of skip, as an environment that claims the wheel "
                          "evidence (SC-012) must.")
 
@@ -344,7 +344,7 @@ class BuildBackendGateTests(unittest.TestCase):
             environment.pop(REQUIRE_BUILD_ENV, None)
             with self.assertRaises(unittest.SkipTest) as raised:
                 require_build_backend()
-        self.assertIn("setuptools>=68", str(raised.exception))
+        self.assertIn("setuptools>=77", str(raised.exception))
         self.assertIn(REQUIRE_BUILD_ENV, str(raised.exception))
 
     def test_a_missing_backend_fails_when_the_environment_requires_the_build_tests(self):

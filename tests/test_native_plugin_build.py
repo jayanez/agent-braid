@@ -6,10 +6,13 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 import zipfile
@@ -102,6 +105,63 @@ class OpenCodeBuildTests(unittest.TestCase):
         files = json.loads((self.plugin / 'package-inventory.json').read_text())['files']
         provenance = json.loads((self.plugin / 'provenance.json').read_text())
         self.assertEqual(provenance['hosts'], ['codex', 'claude', 'opencode'])
+
+    def launched(self, path, system='Darwin arm64'):
+        """Run `launch` of the package in a repository that carries programs, with a runtime that shows its PATH."""
+        market = self.copy_marketplace()
+        plugin, tools, repository = market / 'plugins/agent-braid', market.parent / 'the tools', market.parent / 'repository'
+        python = plugin / 'runtime/macos-arm64/bin/python3.12'
+        python.write_text('#!/bin/sh\nprintf "%s\\n" "$PATH"\n')
+        name, machine = system.split()
+        tools.mkdir()
+        (tools / 'uname').write_text(f'#!/bin/sh\ncase "$1" in -s) echo {name} ;; -m) echo {machine} ;; esac\n')
+        for directory in (repository, repository / 'bin'):
+            directory.mkdir()
+            for program in ('dirname', 'uname', 'git', 'sh', 'printf'):
+                (directory / program).write_text(f'#!/bin/sh\necho {program} >> "{market.parent}/started"\n')
+        for program in (python, *tools.iterdir(), *repository.glob('*'), *repository.glob('bin/*')):
+            program.chmod(0o755)
+        result = subprocess.run([str(plugin / 'launch'), 'plugin', 'doctor'], cwd=repository, capture_output=True, text=True,
+                                env={'PATH': path.format(tools=tools)})
+        return result, (market.parent / 'started').exists(), str(tools)
+
+    def test_launch_starts_no_program_from_a_relative_entry_of_path(self):
+        for path in ('.:{tools}:/usr/bin:/bin', ':{tools}:/usr/bin:/bin', './bin:{tools}:/usr/bin:/bin', 'bin:{tools}::/usr/bin:/bin:',
+                     '~/bin:{tools}:.:/usr/bin:/bin:..', '{tools}:/usr/bin:/bin'):
+            with self.subTest(path):
+                result, started, tools = self.launched(path)
+                self.assertEqual((result.returncode, result.stdout, started), (0, f'{tools}:/usr/bin:/bin\n', False), result.stderr)
+        if (os.uname().sysname, os.uname().machine) == ('Darwin', 'arm64'):  # the system's own `uname` answers
+            for path in ('', '.', 'bin:.:'):
+                with self.subTest(path):
+                    result, started, _ = self.launched(path)
+                    self.assertEqual((result.stdout, started), ('/usr/bin:/bin\n', False), result.stderr)
+
+    def test_launch_names_an_unsupported_platform_and_the_fallback(self):
+        for system in ('Darwin x86_64', 'Linux aarch64', 'MINGW64_NT-10.0 x86_64'):
+            with self.subTest(system):
+                result, _, _ = self.launched('{tools}:/usr/bin:/bin', system)
+                self.assertEqual((result.returncode, result.stdout), (2, ''))
+                for text in (f'Unsupported platform: {system}', 'Apple silicon', 'glibc 2.28', 'docs/tooling/INSTALL.md'):
+                    self.assertIn(text, result.stderr)
+                self.assertEqual('Rosetta' in result.stderr, system == 'Darwin x86_64')
+
+    def test_the_provenance_names_the_build_tools(self):
+        provenance = json.loads((self.plugin / 'provenance.json').read_text())
+        lock = (ROOT / 'requirements-build.txt').read_bytes()
+        self.assertEqual(provenance['buildToolsLockSha256'], hashlib.sha256(lock).hexdigest())
+        self.assertIn(f"\nsetuptools=={provenance['setuptoolsVersion']} ".encode(), lock)
+
+    def test_a_missing_build_package_is_one_line(self):
+        with tempfile.TemporaryDirectory() as name:  # -S: no installed package is found
+            result = _REAL_RUN([sys.executable, '-S', '-B', str(ROOT / 'scripts/build_native_plugin.py'), '--output', f'{name}/o',
+                                '--cache', f'{name}/c'], capture_output=True, text=True)
+            self.assertEqual(os.listdir(name), [])
+        self.assertEqual((result.returncode, result.stdout), (1, ''))
+        self.assertRegex(result.stderr, r'\AThe Python package build is missing; run: .*requirements-build\.txt\n\Z')
+        with mock.patch.object(build_native_plugin.importlib.util, 'find_spec', return_value=mock.Mock(origin=None)), \
+                self.assertRaises(SystemExit):  # a directory named `build`
+            build_native_plugin.require_build_package()
 
     def test_d12_host_read_files_are_byte_identical_without_the_target(self):
         self.assertEqual(host_read_differences(self.with_target, self.without_target), [])
@@ -625,6 +685,14 @@ class ReproducibleBuildTests(unittest.TestCase):
     def _files(tree):
         return {path.relative_to(tree).as_posix(): path.read_bytes()
                 for path in sorted(tree.rglob('*')) if path.is_file()}
+
+    def test_the_licence_is_an_expression_that_the_pinned_setuptools_accepts(self):
+        value = tomllib.loads((ROOT / 'pyproject.toml').read_text())
+        self.assertEqual(value['project']['license'], 'AGPL-3.0-only')
+        self.assertFalse([item for item in value['project']['classifiers'] if item.startswith('License')])  # refused beside it
+        self.assertEqual(value['build-system']['requires'], ['setuptools>=77'])  # the first with an expression
+        pinned = re.search(r'(?m)^setuptools==(\d+)', (ROOT / 'requirements-build.txt').read_text())[1]
+        self.assertGreaterEqual(int(pinned), 77)
 
     def test_two_builds_at_different_paths_are_byte_identical_and_name_no_local_path(self):
         first, first_env, first_digest = self._build('first-builder')

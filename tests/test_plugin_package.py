@@ -307,8 +307,47 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
         for path in ('agent_braid/**', 'integrations/agent-braid/**', 'integrations/agent-braid-notify/**', 'integrations/agent-braid-view/web/**',
                      'scripts/build_native_plugin.py', 'build_support.py', 'MANIFEST.in', 'pyproject.toml',
                      'requirements-build.txt', 'requirements-native-plugin.txt', '.github/workflows/plugin-build.yml',
-                     'scripts/run_false_safe_corpus.py', 'examples/analysis/false-safe-corpus.json'):
+                     'scripts/run_false_safe_corpus.py', 'examples/analysis/false-safe-corpus.json',
+                     'scripts/reproduce_native_plugin.py', 'examples/analysis/file-edits.json'):
             self.assertIn(f'      - "{path}"\n', filters[0])
+
+    def test_the_package_is_reproduced_without_a_host_before_the_upload(self):
+        steps = re.findall(r'      - name: (.*)\n', self.TEXT)
+        self.assertLess(steps.index('Reproduce the package without a host'), steps.index('Pack the build'))
+        block = self.TEXT.split('      - name: Reproduce the package without a host\n', 1)[1]
+        body = block.split('        run: |\n', 1)[1].split('\n\n      #', 1)[0]
+        script = '\n'.join(line[10:] for line in body.splitlines())
+        platform = {('Darwin', 'arm64'): 'macos-arm64', ('Linux', 'x86_64'): 'linux-x86_64'}.get(
+            (os.uname().sysname, os.uname().machine))
+        if platform is None:
+            self.skipTest('no packaged runtime for this platform')
+        for body, passes in (('exit 0', True), ('exit 1', False), ('echo changed >> "$0"', False),
+                             ('touch "${0%/*}/added"', False)):
+            with self.subTest(body), tempfile.TemporaryDirectory() as name:
+                base = Path(name)
+                build = base / 'plugin/first/build'
+                python = build / 'plugins/agent-braid/runtime' / platform / 'bin/python3.12'
+                python.parent.mkdir(parents=True)
+                python.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/arguments"\n{body}\n')
+                python.chmod(0o755)
+                files = subprocess.run('find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256', shell=True,
+                                       cwd=build, capture_output=True, check=True).stdout
+                (base / 'plugin/first/files.sha256').write_bytes(files)
+                result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', script], cwd=base,
+                                        env={**os.environ, 'RUNNER_TEMP': name}, capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, passes, result.stderr)
+                arguments = (base / 'arguments').read_text().splitlines()
+                self.assertEqual(arguments[:3], ['-I', '-B', 'scripts/reproduce_native_plugin.py'])
+                self.assertEqual(arguments[arguments.index('--marketplace') + 1], str(build))
+                self.assertFalse([item for item in arguments if item.endswith('-executable')])
+
+    def test_the_macos_leg_runs_the_modules_that_need_the_mcp_sdk(self):
+        block = self.TEXT.split('      - name: Run the tests of the server that need the MCP SDK on macOS\n', 1)[1]
+        step = block.split('\n\n', 1)[0]
+        self.assertIn("if: ${{ runner.os == 'macOS' && matrix.variant == 'none' }}\n", step)
+        self.assertIn("pip install '.[tooling]' -r requirements-dev.txt\n", step)
+        self.assertIn('tooling = ["mcp==2.3.0"]\n', (ROOT / 'pyproject.toml').read_text())
+        self.assertIn('-m unittest tests.test_plugin_mcp tests.test_plugin_mcp_connection tests.test_reproduce_native_plugin -v', step)
 
     # Stands in for the runtime of the build: records its HOME and arguments, prints a corpus result.
     RUNTIME = """#!/bin/sh
@@ -556,7 +595,7 @@ class WorkflowPackagingTests(unittest.TestCase):
             self.assertEqual(json.loads((plugin / '.claude-plugin/plugin.json').read_text())['version'], VERSION)
             self.assertEqual(json.loads((plugin / 'plugin.json').read_text())['version'], VERSION)
             self.assertEqual(json.loads((plugin / 'package-inventory.json').read_text())['version'], VERSION)
-        self.assertEqual(VERSION, '0.1.0-alpha.10')
+        self.assertEqual(VERSION, '0.1.0-alpha.10')  # the one literal of the tests; a new version changes it here
 
     def test_plugin_status_reports_the_version_the_build_stamps(self):
         from agent_braid.plugin_mcp import PluginRouter

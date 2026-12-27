@@ -16,6 +16,8 @@ on:
       - "requirements-native-plugin.txt"
       - "scripts/run_false_safe_corpus.py"
       - "examples/analysis/false-safe-corpus.json"
+      - "scripts/reproduce_native_plugin.py"
+      - "examples/analysis/file-edits.json"
       - ".github/workflows/plugin-build.yml"
   push:
     branches: [develop]
@@ -33,6 +35,8 @@ on:
       - "requirements-native-plugin.txt"
       - "scripts/run_false_safe_corpus.py"
       - "examples/analysis/false-safe-corpus.json"
+      - "scripts/reproduce_native_plugin.py"
+      - "examples/analysis/file-edits.json"
       - ".github/workflows/plugin-build.yml"
   workflow_dispatch:
 
@@ -123,6 +127,31 @@ jobs:
           echo "false-safe corpus on ${{ matrix.os }}: exit $status, cases $(summary caseCount), falseSafeCount $(summary falseSafeCount), mismatchCount $(summary mismatchCount), corpus $(summary corpusSha256)" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$(summary falseSafeCount)" = 0
           exit "$status"
+
+      # The packaged server over stdio, with the runtime and the MCP SDK of the build: two workspaces, both protocol modes and two
+      # connections at once. No host is started. The build must be the same bytes afterwards.
+      - name: Reproduce the package without a host
+        shell: bash
+        run: |
+          case "$(uname -s):$(uname -m)" in
+            Darwin:arm64) platform=macos-arm64 ;;
+            Linux:x86_64) platform=linux-x86_64 ;;
+            *) echo "no packaged runtime for this runner" >&2; exit 2 ;;
+          esac
+          build="$RUNNER_TEMP/plugin/first/build"
+          "$build/plugins/agent-braid/runtime/$platform/bin/python3.12" -I -B scripts/reproduce_native_plugin.py \
+            --marketplace "$build" --state-root "$RUNNER_TEMP/plugin/reproduction" \
+            --output "$RUNNER_TEMP/plugin/reproduction.json" --context "GitHub runner, no host"
+          (cd "$build" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | diff "$RUNNER_TEMP/plugin/first/files.sha256" -
+
+      # validate.yml runs these modules on Linux only. They test the checkout and not the build, so one variant is enough.
+      - name: Run the tests of the server that need the MCP SDK on macOS
+        if: ${{ runner.os == 'macOS' && matrix.variant == 'none' }}
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/plugin/sdk"
+          "$RUNNER_TEMP/plugin/sdk/bin/python" -m pip install '.[tooling]' -r requirements-dev.txt
+          "$RUNNER_TEMP/plugin/sdk/bin/python" -m unittest tests.test_plugin_mcp tests.test_plugin_mcp_connection tests.test_reproduce_native_plugin -v
 
       # A tar file keeps the executable bits, which an artifact upload drops.
       - name: Pack the build
