@@ -25,8 +25,8 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
   (#2049, #2073).
 - **Parallel calls** wait up to 30 seconds instead of being refused at once (#2073). With long calls, some are still refused with
   `admission-busy`.
-- **Changed behaviour.** A plan (`units`) whose tasks share no file is refused, because a plan cannot show independence
-  (#1626, #2079).
+- **Changed behaviour.** A plan (`units`) whose tasks share no file is refused with the code
+  `units-cannot-answer-independence`, because a plan cannot show independence (#1626, #2079).
 - **Some repositories are refused now, with the reason:** those made with `git clone --shared`, `--reference` or `--separate-git-dir`, some
   layouts with links inside `.git`, and a worktree that was moved by hand. `plugin register` or `plugin doctor` names the remedy where there is one, and
   your registration stays ([what is accepted](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)).
