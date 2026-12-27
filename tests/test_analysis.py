@@ -138,7 +138,7 @@ class AnalyzerTests(unittest.TestCase):
             with self.subTest(unit), self.assertRaises(InvalidAnalysis) as caught:
                 units.analyze({"unitsRequestVersion": units.UNITS_REQUEST_VERSION, "units": [unit]}, "0" * 32)
             self.assertIn(form, caught.exception.expected)
-            self.assertEqual(caught.exception.pointer, "/units/0/effects")
+            self.assertEqual(caught.exception.pointer, "/units/0/effects" if "effects" in unit else "/units/0")
         record = json.loads((ROOT / "examples/analysis/file-edits.json").read_text(encoding="utf-8"))
         record = (record["operations"] if isinstance(record, dict) else record)[0]
         for effects in (None, {}, {**record["effects"], "declared": None}):

@@ -468,7 +468,7 @@ not run with this change.
   reserve the whole inventory. Before section 10 it was refused with `inventory-full`; now the code is `admission-busy`.
 - A result delivered as a reference is safe until the next result of its workspace exists; after that it goes when
   the inventory fills, oldest first.
-- A request frame whose id is a lone surrogate still gets no reply.
+- A request frame whose id is a lone surrogate still gets no reply (closed in section 18).
 - None of this was observed in a host session.
 
 ## 12. Slots of a full inventory, and the number of Git commands (2026-12-25)
@@ -1001,6 +1001,7 @@ otherwise than an earlier one, this section holds.
 | A listing that is read once, when the thread that reads it is more than a second late | could be cut without a failure (seen only with an artificial delay) | read to its end | `_listing` |
 | The command that finds the user's ignore file | did not stop when the call was cancelled | under the budget of the call | `user_excludes_file` |
 | A refusal for missing effects | named the field | also names the form `{kind, resource}` | `EFFECTS_FORM` |
+| A request whose own id is a lone surrogate | no reply | the error `Invalid Request` with the id `null`: no UTF-8 text can carry that id back | `_null_id_reply` |
 | `run_software_benchmark.py` | stopped at the first mismatch | counts them all, and fails at the end | the script |
 
 The corpus gains twelve cases and loses none: 155 (78 `aim`, 31 `git`, 33 `git-worktree`, 4 `units`, 9 `units-tool`), 98 expect
@@ -1013,9 +1014,6 @@ Decided on this date, by the tech lead agent under the owner's delegation of 202
 
 - the paths of a resource with another scheme, such as `tool://`, are compared by containment and by folding too, and not
   only as equal strings: it is stricter, and an operation on a part of a tool resource touches the whole;
-- a request whose own id is a lone surrogate gets no answer. JSON-RPC answers a request by its id, and no answer can carry
-  that one; an answer with the id `null` would belong to no request of the client. The rest of the written line holds: the
-  same text anywhere else in the frame is answered;
 - no common ancestor is refused at the source, `/operations/<n>/source/...`, and not at `/baseRevision`: the source is what
   the caller has to change.
 
