@@ -148,6 +148,24 @@ class PluginDoctorTests(unittest.TestCase):
         self.assertEqual((self.home / 'registry.json.damaged').read_text(), 'an earlier one')
         self.assertEqual((self.home / 'registry.json.damaged-next').read_bytes(), damaged)
 
+    def test_a_registry_that_was_moved_aside_still_names_its_copy(self):
+        self.install()
+        registry = self.home / 'registry.json'
+        registry.rename(self.home / 'registry.json.damaged')
+        found = self.doctor()['problems']
+        self.assertEqual([item['code'] for item in found], ['setup-required'])
+        for text in ('registry.json.bak', 'an older version of the plugin', 'check the consents'):
+            self.assertIn(text, found[0]['summary'])
+        (self.home / 'registry.json.bak').unlink()
+        self.assertNotIn('registry.json.bak', self.doctor()['problems'][0]['summary'])
+
+    def test_a_registry_of_the_first_format_is_a_migration_and_not_an_error(self):
+        self.install()
+        registry = self.home / 'registry.json'
+        registry.write_text(json.dumps({'schema': 'agent-braid-plugin-registry/v0.1',
+                                        'workspaces': json.loads(registry.read_text())['workspaces']}))
+        self.assertIn('migration-required', [item['code'] for item in self.doctor()['problems']])
+
     def test_damaged_registry_does_not_bring_back_withdrawn_consent(self):
         registry, backup = self.home / 'registry.json', self.home / 'registry.json.bak'
         self.install()

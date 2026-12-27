@@ -192,8 +192,8 @@ or reconnect MCP afterwards.
 | | Claude Code | Codex (not qualified for the pilot) | OpenCode (not qualified for the pilot) |
 |---|---|---|---|
 | **Update** from the same source | `claude plugin marketplace update agent-braid && claude plugin update agent-braid@agent-braid --scope user` | no observed command: see `codex plugin --help` | `opencode plugin update`; a source pinned to a tag reports no update |
-| **Pin** one version, or change to another one | `claude plugin marketplace remove agent-braid`, then `sh agent-braid-install.sh --host claude --ref agent-braid--v<version>` | `sh agent-braid-install.sh --host codex --ref agent-braid--v<version>` | [remove it](#opencode-from-010-alpha7), then `sh agent-braid-install.sh --host opencode --ref agent-braid--v<version>` |
-| **Roll back** | as **Pin**, with the earlier version | as **Pin**, with the earlier version | as **Pin**, with the earlier version (`0.1.0-alpha.7` or later) |
+| **Pin** one version, or change to another one | `claude plugin marketplace remove agent-braid`, then `sh agent-braid-install.sh --host claude --ref agent-braid--v<version>` | not observed; `sh agent-braid-install.sh --host codex --ref agent-braid--v<version>`, then check the version with `codex plugin list` | [remove it](#opencode-from-010-alpha7), then `sh agent-braid-install.sh --host opencode --ref agent-braid--v<version>` |
+| **Roll back** | as **Pin**, with the earlier version | as **Pin**, with the earlier version; not observed | as **Pin**, with the earlier version (`0.1.0-alpha.7` or later) |
 | **Uninstall** | `claude plugin uninstall agent-braid@agent-braid --scope user && claude plugin marketplace remove agent-braid` | `codex plugin remove agent-braid@agent-braid` | `opencode plugin remove '<the exact source in its configuration>'` |
 
 - None of these commands changes your registry, results and consents. To delete them too, run [`plugin delete-data`](#delete-all-local-data)
@@ -553,7 +553,7 @@ Two values of `status` mean that every call of the session stops. `doctor` expla
 
 | `status` | Meaning | What to do |
 |---|---|---|
-| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version, or the data directory is not an absolute path (`registryHome` is then `null`). No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. `registry.json.bak` beside the file is a private copy of the last registry that the plugin wrote: after a failed edit by hand, copy it over `registry.json` to have your repositories and the current consent back. Then reconnect. Results are not affected. |
+| `registry-unusable` | The registry file is damaged, is not private to you, or was written by a newer version, or the data directory is not an absolute path (`registryHome` is then `null`). No workspace is served. The server still starts and answers `plugin-status` and `workspaces`. | Read `registryProblem`, or run `plugin doctor`, which gives the repair command. `registry.json.bak` beside the file is a private copy of the last registry that this version wrote: after a failed edit by hand, copy it over `registry.json` to have the repositories and consents of that write back. What you, or an older version of the plugin after a roll back, changed since then is not in it, so **a consent that you withdrew then would come back: check the consents after the copy**. After an update from alpha.9 there is no copy before the first change. If you register again instead, the copy is kept as `registry.json.earlier`. Then reconnect. Results are not affected. |
 | `reconnect-required` | The session is older than the registry: either the registry could not be used when the session connected and is repaired now (`status` of plugin-status), or the workspace or a consent changed after that (code of a refused call). | Reconnect the Agent Braid MCP server in that session (in Claude Code, `/mcp`) or start a new one. |
 
 As the code of a refused call, `reconnect-required` stops only the calls to that workspace, as in the section above; the
@@ -972,9 +972,10 @@ session.
   parents are missing.
 - **A Git analysis writes no index, and hides less.** No analysis writes the index of a working tree: each command reads
   a private copy. A setting that hides a submodule does not hide a change of it, in a branch, a working tree or the base.
-  A name that is both a tag and a branch is refused: give `refs/heads/<name>`. A pair with a source behind a moved base
-  is `unknown` when the merge of the pair itself is not available. A directory of a working tree that Git cannot open
-  counts as hidden, and the answer names it.
+  A name that is both a tag and a branch is refused: give `refs/heads/<name>`. Without a merge of the pair itself, as with
+  uncommitted work, the pair is `unknown` when the base deleted or renamed a path after one of the two started, because a
+  renamed directory can hide a conflict. A directory of a working tree that Git cannot open counts as hidden: the answer
+  says so, with the path of the other source.
 - **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
   repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
   one of those that Git does not read.

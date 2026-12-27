@@ -237,8 +237,9 @@ class Store:
                     if time.monotonic() >= deadline:
                         raise ValueError('telemetry store is busy') from None
                     time.sleep(0.001)
-            _require(all(p.name in {'store.lock', *DATABASE_FILES} for p in root.iterdir()), 'unknown telemetry auxiliary file')
-            for p in root.iterdir():
+            files = [p for p in root.iterdir() if p.name != '.DS_Store']  # macOS writes one where its user looks
+            _require(all(p.name in {'store.lock', *DATABASE_FILES} for p in files), 'unknown telemetry auxiliary file')
+            for p in files:
                 _path(p)
             yield
         finally:

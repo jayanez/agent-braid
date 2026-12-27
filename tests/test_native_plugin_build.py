@@ -137,6 +137,14 @@ class OpenCodeBuildTests(unittest.TestCase):
                     result, started, _ = self.launched(path)
                     self.assertEqual((result.stdout, started), ('/usr/bin:/bin\n', False), result.stderr)
 
+    def test_launch_finds_its_own_directory_without_a_program(self):
+        """Without `dirname` the directory was the current one, which can be a repository that carries a runtime."""
+        result, started, tools = self.launched('{tools}')  # `uname` and nothing else
+        self.assertEqual((result.returncode, result.stdout, started), (0, f'{tools}\n', False), result.stderr)
+        launch = self.copy_marketplace() / 'plugins/agent-braid/launch'
+        result = subprocess.run(['/bin/sh', 'launch'], cwd=launch.parent, capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stderr), (2, 'Agent Braid: start launch by its path\n'))
+
     def test_launch_names_an_unsupported_platform_and_the_fallback(self):
         for system in ('Darwin x86_64', 'Linux aarch64', 'MINGW64_NT-10.0 x86_64'):
             with self.subTest(system):

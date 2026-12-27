@@ -314,6 +314,8 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
     def test_the_package_is_reproduced_without_a_host_before_the_upload(self):
         steps = re.findall(r'      - name: (.*)\n', self.TEXT)
         self.assertLess(steps.index('Reproduce the package without a host'), steps.index('Pack the build'))
+        # It installs packages without hashes: never beside a build that is still to be packed.
+        self.assertLess(steps.index('Upload the build'), steps.index('Run the tests of the server that need the MCP SDK on macOS'))
         block = self.TEXT.split('      - name: Reproduce the package without a host\n', 1)[1]
         body = block.split('        run: |\n', 1)[1].split('\n\n      #', 1)[0]
         script = '\n'.join(line[10:] for line in body.splitlines())

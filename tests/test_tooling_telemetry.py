@@ -91,6 +91,18 @@ class TelemetryTests(unittest.TestCase):
         self.record()  # collection goes on: consent is not stored here
         self.assertTrue(self.store.report()['rows'])
 
+    def test_a_file_of_the_finder_blocks_nothing_and_a_journal_left_alone_is_purged(self):
+        (self.directory).mkdir(mode=0o700, exist_ok=True)
+        (self.directory / '.DS_Store').write_bytes(b'finder')
+        self.record()
+        self.assertTrue(self.store.report()['rows'])
+        self.store.purge()
+        journal = self.directory / 'metrics.sqlite3-journal'
+        journal.write_bytes(b'left by a purge that was interrupted')
+        journal.chmod(0o600)
+        self.store.purge()
+        self.assertEqual(sorted(p.name for p in self.directory.iterdir()), ['.DS_Store', 'store.lock'])
+
     def test_purge_keeps_the_lock_and_the_private_file_checks(self):
         import fcntl
         self.record()
@@ -631,7 +643,10 @@ class TelemetryFinalControls(unittest.TestCase):
         self.assertLessEqual((self.store.directory / 'metrics.sqlite3').stat().st_size, 32768)
 
     def test_private_store_header_and_free_pages_are_controlled(self):
-        self.store.record('cli', 'analyze', 'ok', 1)
+        with patch.object(telemetry, 'today', return_value=telemetry.today() - timedelta(days=30)):
+            for outcome in ('ok', 'refused', 'error'):
+                self.store.record('cli', 'analyze', outcome, 1)
+        self.store.record('cli', 'analyze', 'ok', 1)  # it deletes the expired cells
         connection = sqlite3.connect(self.store.directory / 'metrics.sqlite3')
         try:
             self.assertEqual(connection.execute('PRAGMA auto_vacuum').fetchone()[0], 1)

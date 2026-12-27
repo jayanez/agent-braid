@@ -144,15 +144,6 @@ jobs:
             --output "$RUNNER_TEMP/plugin/reproduction.json" --context "GitHub runner, no host"
           (cd "$build" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | diff "$RUNNER_TEMP/plugin/first/files.sha256" -
 
-      # validate.yml runs these modules on Linux only. They test the checkout and not the build, so one variant is enough.
-      - name: Run the tests of the server that need the MCP SDK on macOS
-        if: ${{ runner.os == 'macOS' && matrix.variant == 'none' }}
-        shell: bash
-        run: |
-          python3 -m venv "$RUNNER_TEMP/plugin/sdk"
-          "$RUNNER_TEMP/plugin/sdk/bin/python" -m pip install '.[tooling]' -r requirements-dev.txt
-          "$RUNNER_TEMP/plugin/sdk/bin/python" -m unittest tests.test_plugin_mcp tests.test_plugin_mcp_connection tests.test_reproduce_native_plugin -v
-
       # A tar file keeps the executable bits, which an artifact upload drops.
       - name: Pack the build
         shell: bash
@@ -166,3 +157,13 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+      # validate.yml runs these modules on Linux only. They test the checkout and not the build, so one variant is enough. After
+      # the upload, because they install packages without hashes, which must not run beside a build that is still to be packed.
+      - name: Run the tests of the server that need the MCP SDK on macOS
+        if: ${{ runner.os == 'macOS' && matrix.variant == 'none' }}
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/plugin/sdk"
+          "$RUNNER_TEMP/plugin/sdk/bin/python" -m pip install '.[tooling]' -r requirements-dev.txt
+          "$RUNNER_TEMP/plugin/sdk/bin/python" -m unittest tests.test_plugin_mcp tests.test_plugin_mcp_connection tests.test_reproduce_native_plugin -v

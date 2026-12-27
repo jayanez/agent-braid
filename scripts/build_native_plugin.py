@@ -586,7 +586,8 @@ while [ -n "$plugin_rest" ]; do
   case "$plugin_entry" in /*) plugin_path=$plugin_path${plugin_path:+:}$plugin_entry ;; esac
 done
 export PATH="${plugin_path:-/usr/bin:/bin}"
-plugin_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+case "$0" in */*) ;; *) echo 'Agent Braid: start launch by its path' >&2; exit 2 ;; esac
+plugin_root=$(CDPATH= cd -- "${0%/*}/" && pwd -P)
 plugin_system="$(uname -s) $(uname -m)"
 case "$plugin_system" in
   'Darwin arm64') plugin_platform=macos-arm64 ;;

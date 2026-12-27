@@ -28,6 +28,7 @@ MAX_BYTES = 256 * 1024
 MAX_WORKSPACES = 64
 REGISTRY_NAME = 'registry.json'
 BACKUP_NAME = 'registry.json.bak'  # a copy of the last registry that `apply` wrote; no reader serves it
+EARLIER_NAME = 'registry.json.earlier'  # that copy, when `apply` found no registry beside it; no reader serves it either
 
 
 class RegistryError(ValueError):
@@ -322,22 +323,37 @@ def _damage_repair(home: Path) -> dict:
                        'export', f'AGENT_BRAID_HOME={home.resolve(strict=False)}')
     if home.exists() and not home.is_dir():
         return _repair(home, 'the plugin home must be a directory', 'ls', '-ld', home)
-    aside = path.with_name(f'{REGISTRY_NAME}.damaged')
-    while os.path.lexists(aside):
-        aside = aside.with_name(f'{aside.name}-next')
     repair = _repair(path, 'move it aside and set up again: results are kept, and consent and runtime start off',
-                     'mv', path, aside)
-    try:
-        backup = _raw(home, BACKUP_NAME)
-        if backup is None:
-            return repair
-        _inspect(backup, home)
-    except (RegistryError, OSError):
-        return repair
+                     'mv', path, _free_name(path.with_name(f'{REGISTRY_NAME}.damaged')))
     # Never the command: a copy skips the preview and digest that every other change of consent needs.
-    return dict(repair, note=f"{repair['note']}. {BACKUP_NAME} beside it is a copy of the last registry that this plugin "
-                             f'wrote: after the move, copy it to {REGISTRY_NAME} to have its repositories, consent and '
-                             'runtime back. What you or an older version of the plugin changed after that is not in it')
+    return dict(repair, note=f"{repair['note']}. After the move: {COPY_NOTE}") if _copy_is_valid(home) else repair
+
+
+COPY_NOTE = (f'{BACKUP_NAME} is a copy of the last registry that this plugin wrote; copy it to {REGISTRY_NAME} to have its '
+             'repositories, consent and runtime back. What you or an older version of the plugin changed after that is not '
+             'in it, so a consent that was withdrawn then would come back: check the consents afterwards')
+
+
+def _free_name(path: Path) -> Path:
+    while os.path.lexists(path):
+        path = path.with_name(f'{path.name}-next')
+    return path
+
+
+def _copy_is_valid(home: Path) -> bool:
+    try:
+        copy = _raw(home, BACKUP_NAME)
+        if copy is None:
+            return False
+        _inspect(copy, home)
+    except (RegistryError, OSError):
+        return False
+    return True
+
+
+def copy_without_registry(home: Path) -> bool:
+    """Whether the registry is gone and its copy is valid: somebody moved a damaged one aside, or deleted it."""
+    return not os.path.lexists(home / REGISTRY_NAME) and _copy_is_valid(home)
 
 
 def _read(home: Path, *, migrate: bool = False) -> tuple[bytes | None, dict]:
@@ -681,8 +697,11 @@ def _write(home: Path, raw: bytes) -> None:
     """Replace the registry whole or not at all, and then its copy.
 
     Both are complete on disk before the first change. The earlier copy goes before the registry changes, because it can
-    hold a consent that this change withdraws: a stop in between leaves no copy, never an old one.
+    hold a consent that this change withdraws: a stop in between leaves no copy, never an old one. With no registry to
+    change, the copy is the only thing left of the earlier one, so it is kept under another name. Once the registry is
+    replaced the change is made: a copy that cannot be written then is a missing copy, not a refusal.
     """
+    copy = home / BACKUP_NAME
     staged = []
     try:
         for _ in range(2):
@@ -692,9 +711,14 @@ def _write(home: Path, raw: bytes) -> None:
                 stream.write(raw)
                 stream.flush()
                 os.fsync(stream.fileno())
-        (home / BACKUP_NAME).unlink(missing_ok=True)
+        if copy_without_registry(home):
+            os.replace(copy, _free_name(home / EARLIER_NAME))
+        copy.unlink(missing_ok=True)
         os.replace(staged[0], home / REGISTRY_NAME)
-        os.replace(staged[1], home / BACKUP_NAME)
+        try:
+            os.replace(staged[1], copy)
+        except OSError:
+            staged[1].unlink(missing_ok=True)
     except BaseException:
         for temporary in staged:
             temporary.unlink(missing_ok=True)
@@ -735,8 +759,9 @@ def apply(home: Path | None, preview: dict, digest: str) -> dict:
                 _owned(directory, directory=True)
             _write(selected, raw)
         except BaseException:
-            for directory in reversed(created):
-                directory.rmdir()
+            if _hash(_raw(selected)) == preview['beforeSha256']:  # a registry that did change needs its directories
+                for directory in reversed(created):
+                    directory.rmdir()
             raise
     return {'status': 'configured', 'workspaces': value['workspaces'], 'reconnectRequired': preview['reconnectRequired']}
 
