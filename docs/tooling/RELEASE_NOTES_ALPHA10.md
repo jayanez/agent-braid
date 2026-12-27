@@ -143,12 +143,13 @@ No check used a model session. A check that was not run is not a pass.
   call after the directory of the version was deleted.
 - **Not run yet:** the installation from the tag, and WSL. Codex and OpenCode were not run with this version. Managed settings were tried only with
   alpha.9, on a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
-- **Security review** of the difference between alpha.9 and this source, installer included, made in six passes by independent models that did not write the code, not
-  by a person ([record](../development/plans/security-review-alpha10-20261227.md)). No critical and no high finding. What the passes found in the
-  way Git is used was corrected before this build. **Two medium findings stay open, and both depend on the version of Git** ([versions](../pilot/ADMIN_GUIDE.md#git-versions)):
+- **Security review** of the difference between alpha.9 and this source, installer included, made in eight passes by independent models that did not write the code, not
+  by a person ([record](../development/plans/security-review-alpha10-20261227.md)). No critical and no high finding is open. What the passes found in the
+  way Git is used, and a high one in the [installation without the plugin](INSTALL.md), was corrected before this build. **Two medium findings stay open, and both depend on the version of Git** ([versions](../pilot/ADMIN_GUIDE.md#git-versions)):
   older than 2.31, an analysis can start the file system monitor or a hook of the repository; older than 2.45, such as the Git of Ubuntu 24.04
   and Debian 12, `analyze` and `prepare` can start the program that its configuration names to fetch a missing object. They matter only for a `.git` that somebody else prepared: no clone brings one.
-  Eight low findings and some notes stay open too. The one to know: file names of a repository reach the model as they are.
+  Ten low findings and some notes stay open too. To know: file names of a repository reach the model as they are, and two variables of OpenTelemetry can
+  [stop the server at its start](../pilot/ADMIN_GUIDE.md#variables-that-stop-the-server).
 - **The tag is not signed.** The tag, not a signature, says which package you get, so whoever controls the repository on GitHub could change it. A review rated this medium. The
   [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit that this page will give (**pending the published build**).
 - `independent_validation`: `pending`. No external person has reproduced or audited this release, and no human observation was made.

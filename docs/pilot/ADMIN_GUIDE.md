@@ -48,12 +48,17 @@ configuration that somebody else wrote. Agent Braid refuses or turns off the pro
 
 ### Git versions
 
-What Agent Braid turns off depends on the version of Git, and it does not refuse an old one. `git --version` shows yours.
+What Agent Braid turns off depends on the version of Git, and it does not refuse an old one. `git --version` shows yours, and so does `plugin doctor`, which says `ok` for any version.
 
 - **2.45 or later:** all of the above holds. We ran it with 2.54 on macOS and 2.56 on Linux.
 - **2.31 to 2.44, such as the Git of Ubuntu 24.04 (2.43) and Debian 12 (2.39):** `analyze` and `prepare` (not `analyze-work`) can start the program that the configuration names to fetch a missing object.
 - **Older than 2.31: do not use it with Agent Braid.** That Git does not know the variables that turn off `core.fsmonitor` and hooks, so an
   analysis can start those of the repository. Seen in a simulation with a newer Git; no old Git was tried.
+
+### Variables that stop the server
+
+If the user's shell sets `OTEL_PROPAGATORS` to a propagator that the package does not have, such as `b3`, or sets `OTEL_PYTHON_TRACER_PROVIDER`, the server ends at its
+start and Claude Code shows it as failed, while `plugin doctor` says `ok`. Start Claude Code without these two variables.
 
 ## Network
 
@@ -92,7 +97,8 @@ refused: the server then serves no repository, and its `plugin-status` says what
   written, so an unused repository keeps its reports. Usage counts keep 30 dates.
 - **Deletion.** `plugin delete-data` lists the data of the table, asks once and deletes it. Add `--dry-run` to see only the list.
   Run it before the plugin is removed: removing the plugin does not delete this data. A file that Agent Braid did not write blocks
-  the whole deletion, and the command says which one.
+  the whole deletion, and the command says which one. **Except inside one analysis directory of the results:** there every file counts as a
+  result and is deleted too, so keep no file of yours there.
 - **Not covered by the deletion:**
   - transcripts and logs of Claude Code, and files that the user exported;
   - what a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*`,

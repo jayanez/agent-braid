@@ -7,7 +7,7 @@
 - **Files:** `agent_braid`, `integrations`, the build script, the locks, `pyproject.toml` and `.github`: about 215 files, 29,916 lines added, 1,001 removed.
 - **Who:** model agents (Claude Opus 5.6). None of them wrote the code. This is not a human review, not an audit by an independent company, and not a proof.
 
-There were seven passes:
+There were eight passes:
 
 | Pass | Up to | What it did and found |
 |---|---|---|
@@ -18,6 +18,7 @@ There were seven passes:
 | Fifth | `f70a901b` | One new reviewer checked the difference `fcbcd81c..f70a901b`: the corrected sentences and the new memory estimate. 4, 26, 27 and 29 are closed. New: 31 to 33, all information. Approved |
 | Sixth | `2c6bdc8d` | One new reviewer, for the part that the pilot gate names and that no pass had read: `install.sh`, `hook-check` with the modules that do its work, and the wrapper and hooks of the notices companion. New: 34 to 40, two low and five information. Nothing critical, high or medium. Approved for this part |
 | Seventh | `dae9381b` | Two new reviewers read the difference `2c6bdc8d..dae9381b`, one for the Git analysis and one for the installer, launcher, registry, telemetry, build and workflows; two others tried to refute what they found. New: 41 to 48, one of them high and outside the packaged plugin. Both parts approved; the high one is corrected in #2096 |
+| Eighth | `10c36e9f` | One new reviewer read the difference `dae9381b..10c36e9f`, and one attacked the finished package in what the gate names; two others tried to refute what they found. New: 56 to 61, three low and three information. Nothing critical, high or medium. Both parts approved |
 
 **Severity.** Critical: code execution, loss of credentials or loss of data without an unusual act of the user. High: the same with an ordinary but specific condition, or reading data of a place that was not registered. Medium, low and information are below that.
 
@@ -258,3 +259,39 @@ large indexes.
 
 **Verdict of the seventh pass:** approved for the pilot plugin at `dae9381b`. No finding of medium or higher is open in what it read. The correction of 41 to 44 changes code, so the
 build that has it needs its own check.
+
+## Eighth pass: `dae9381b` to `10c36e9f`, and the package
+
+Independent model agents (Claude Opus 5.6) that did not write the code. This is not a human review and not a proof.
+
+**The difference, approved.** The two packages differ only in the nine changed modules, their compiled files, the metadata, the inventories and the source archive, and every one equals the
+source commit. Run on the packaged server on macOS arm64 with Git 2.54.0: names, files and refs like commit ids; six hostile values of `PATH` in directories full of planted programs; a
+cancellation at seven moments; a redirected working tree. 1,275 random pairs gave the same classes as the build before; 359 independent pairs merged cleanly to one tree in all six orders. That search
+is weak evidence. Taking back each of seven corrections made a test fail.
+
+**The package as a whole, approved for what the gate names.** Among the runs:
+
+- `launch` in 20 hostile environments, inside a repository with planted modules and programs: nothing planted ran.
+- About 45 settings that name a program, 14 hook files, filters and a submodule, in registration, diagnosis and the three analyses: nothing started and no file of the repository changed.
+- After the one-step registration `execute` is not offered and is refused. With the runtime turned on it is refused without a grant and with a changed plan.
+- 24 forms of a repository that points to another one with marked names: no marked name came out of registration, analysis, `doctor` or `hook-check`.
+- `hook-check` can be started by hand in this variant, and nothing in the package calls it. For a directory that is not registered it opened no file and started no program.
+- 342 cut lengths of the installer ran no command that changes a host. 60 hard stops during a change of the registry left the old or the new file.
+- The real deletion (`delete-data`) ran in synthetic homes, in the check of the findings and in the qualification. `telemetry purge` and `system-one purge` were only read in this pass.
+
+| | Severity | Finding | State |
+|---|---|---|---|
+| 56 | low | Two variables of OpenTelemetry stop the server at its start, with the cause in the log of the host: `OTEL_PROPAGATORS` with a propagator that is not in the package, such as `b3`, and `OTEL_PYTHON_TRACER_PROVIDER`. `doctor` says `ok` (run). Also in alpha.9. Nothing is sent, run or lost | Open. The [administrator guide](../../pilot/ADMIN_GUIDE.md) and the release notes say it. Remove the variables before the server loads its library |
+| 57 | low | `doctor` shows the version of Git and says `ok` also below 2.31, which the guide says not to use (run with a stand-in). It weakens the documents that close 26 | Open. The administrator guide says it. Make it a problem in `doctor` |
+| 58 | low | The administrator guide said that every file that Agent Braid did not write blocks the deletion. Inside one analysis directory of the results every file counts as a result and is deleted after the question (run) | Corrected in #2091. `NATIVE_PLUGINS.md` had it right |
+| 59 | information | A revision with a zero byte gives an internal error and not a refusal (run) | Open |
+| 60 | information | `doctor` of the standalone installation does not see an old entry that somebody wrote by hand with `-m` joined to another option (run) | Open. The installer never wrote one |
+| 61 | information | Four helpers for synthetic repositories and laboratories keep a relative entry of `PATH` (two run, two read). No command of the plugin reaches them | Open |
+
+**Open after eight passes.** Critical and high: none. Medium: three. Two need an old Git (3, below 2.45; 26, below 2.31, closed only by the documents), and the release is not signed. Low: ten
+(6, 7, 8, 10, 11, 12, 13, 36, 56 and 57). The rest are notes.
+
+**Not checked:** Linux at run time in this pass, any other real Git, a real session, a real download, the activity viewer, known vulnerabilities of the bundled libraries, and most of the commits since
+alpha.9 line by line.
+
+**Verdict of the eighth pass:** approved for the pilot plugin at `10c36e9f`, with the three medium findings named above in the texts of the release.
