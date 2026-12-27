@@ -55,7 +55,7 @@ sh ~/braid.sh --host claude --ref <tag>
 ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch plugin register
 ```
 
-Then reconnect `agent-braid` in `/mcp`, or start a new session.
+Then start a new session of Claude Code, or run `/reload-plugins` in one that is open.
 
 - **Update from alpha.9.** Run `claude plugin marketplace remove agent-braid` first, because Claude Code keeps the old source. Then
   install as above. Your registration, reports and consents stay.
@@ -72,16 +72,21 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
 - Give the base branch itself: with an older commit, later changes of the base are not seen.
 - In a worktree, Git does not compare ignored files, files marked assume-unchanged or skip-worktree, a change that is staged and no longer
   in the files, and a repository inside it. When another branch or worktree changes such a path, the answer is `unknown` and says what to
-  do ([example](../pilot/EXAMPLES.md#what-git-hides-in-a-worktree)). Such a file on a path that nothing else changes is not seen. Neither is
+  do ([example](../pilot/EXAMPLES.md#what-git-hides-in-a-worktree)). Inside a directory that is ignored as a whole, also when it holds a
+  repository or a worktree, only a file that is really there at the path counts. Such a file on a path that nothing else changes is not seen. Neither is
   a change of the executable bit alone where the repository sets `core.fileMode` to false, nor, in a sparse checkout, a file deleted behind
   its skip-worktree mark. Ignored files of two worktrees are not compared with each other.
-- A worktree in the middle of a merge, a rebase, a cherry-pick, a revert or a bisect is `unknown` against everything: finish or abort the
-  command and ask again. Agent Braid knows that state only by what the command leaves in `.git`.
-- Uncommitted work in a worktree that is behind the base is always `unknown`.
+- A worktree in the middle of a merge, a rebase, a cherry-pick, a revert or a bisect is never `independent-candidate`: it is `unknown`, or
+  `conflicting` or `ordered` where the paths or the history already show it. Finish or abort the command and ask again. Agent Braid knows that state only by what the command leaves in `.git`.
+- Uncommitted work in a worktree that is behind the base is never `independent-candidate`: it is `unknown`, or `conflicting` or `ordered` where the
+  paths or the history already show it.
 - Two branches that were cut from different commits of the base can be `unknown` although they share no path: when, since the first of the two,
   the base changed a path and put it back, or removed a directory. A branch that adds a file to a directory that the base removed is `unknown`
   too. Bring the branches up to date with the base and ask again.
-- Two worktrees that have the same submodule checked out are always `unknown`. Changes that Git normalises away, such as line endings, are not seen.
+- Two worktrees that have the same submodule checked out are never `independent-candidate`: they are `unknown`, or `conflicting` when both change one
+  path. Changes that Git normalises away, such as line endings, are not seen.
+- In a plan, paths are compared as they are written: `~/shop/src/a.py` or `src/a.py;` is not seen as `src/a.py`. Write each path plainly, from the root of
+  the repository.
 - The tool `analyze` needs full commit ids. For branch names and worktrees, use `analyze-work`.
 - A worktree where nothing is written yet is `unknown`, like a branch with no commit of its own.
 - A branch made on another branch of the same request is `ordered` after it. The answer does not say which of the two is first:
@@ -104,8 +109,8 @@ Local usage counts are off too.
 No notice is sent because the checks for conflicts were never measured in a session, so this release leaves out the plugin that would send
 them. Agent Braid answers when it is asked, and warns nobody by itself.
 
-- **Not in this release.** The experimental companion plugin with hooks is not in the catalog of this release, and its installer option is not
-  offered. The `agent-braid` plugin has no hook and installs none. Its package has the commands `hook-check` and `notices`, which were made for
+- **Not in this release.** The experimental companion plugin with hooks is not in the catalog of this release. The installer still
+  lists an option for it: with this release that option adds no companion and ends with exit code 3. The `agent-braid` plugin has no hook and installs none. Its package has the commands `hook-check` and `notices`, which were made for
   the companion; nothing in this release calls `hook-check`, and `notices --status` answers `"mode": "warn"` by default, which here sends nothing.
 - **Not measured.** The one preflight of the measurement ran on 2026-12-26 and was not confirmed: 1 session of 1. The first event of Claude Code
   listed a set of plugins that was not exactly the three of the test, so the session was ended after one second, before any message of the

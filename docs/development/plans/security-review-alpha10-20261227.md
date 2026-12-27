@@ -1,9 +1,10 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
-# Security review of the pilot build: alpha.9 to f70a901b
+# Security review of the pilot build: alpha.9 to 10c36e9f
 
 ## Scope
 
-- **Range:** `1b9e15c9157efe97f269378991a84a42f20d28de` (alpha.9) to `f70a901b46ec90c9874a002076959caea9fd0815`.
+- **Range:** `1b9e15c9157efe97f269378991a84a42f20d28de` (alpha.9) to `f70a901b46ec90c9874a002076959caea9fd0815` for passes one to five, whose figures and verdict come first. The later passes go on to
+  `10c36e9f445d19c93b0fae83f3f86e82452053f9`, the pilot build; each has its range in the table and its own section below.
 - **Files:** `agent_braid`, `integrations`, the build script, the locks, `pyproject.toml` and `.github`: about 215 files, 29,916 lines added, 1,001 removed.
 - **Who:** model agents (Claude Opus 5.6). None of them wrote the code. This is not a human review, not an audit by an independent company, and not a proof.
 
@@ -97,7 +98,7 @@ The laboratory command for parallel integration, which the MCP server does not u
 
 ## Findings that were refuted or lowered
 
-- **1, 2, 3, 21, 24 and 26 are medium and not high.** No clone, fetch or pull brings such a `.git/config` or hook file. Ordinary Git commands start such programs there too. The guide tells users to register only what they cloned or made. Finding 26 also needs a Git from before March 2021.
+- **1, 2, 3, 21, 24 and 26 are medium and not high.** No clone, fetch or pull brings such a `.git/config` or hook file. Ordinary Git commands start such programs there too. The user guide and the administrator guide tell users to register only what they cloned or made. Finding 26 also needs a Git from before March 2021.
 - **26 was narrowed:** ordinary commits are not affected.
 - **27** was lowered from low to information: it was a gap in a test and a wrong sentence, and no program starts because of it.
 - **4** was low: only the user's own process suffers.
@@ -283,7 +284,7 @@ is weak evidence. Taking back each of seven corrections made a test fail.
 |---|---|---|---|
 | 56 | low | Two variables of OpenTelemetry stop the server at its start, with the cause in the log of the host: `OTEL_PROPAGATORS` with a propagator that is not in the package, such as `b3`, and `OTEL_PYTHON_TRACER_PROVIDER`. `doctor` says `ok` (run). Also in alpha.9. Nothing is sent, run or lost | Open. The [administrator guide](../../pilot/ADMIN_GUIDE.md) and the release notes say it. Remove the variables before the server loads its library |
 | 57 | low | `doctor` shows the version of Git and says `ok` also below 2.31, which the guide says not to use (run with a stand-in). It weakens the documents that close 26 | Open. The administrator guide says it. Make it a problem in `doctor` |
-| 58 | low | The administrator guide said that every file that Agent Braid did not write blocks the deletion. Inside one analysis directory of the results every file counts as a result and is deleted after the question (run) | Corrected in #2091. `NATIVE_PLUGINS.md` had it right |
+| 58 | low | The administrator guide said that every file that Agent Braid did not write blocks the deletion. Inside one analysis directory of the results every file counts as a result and is deleted after the question (run) | Corrected in #2091, in the administrator guide and in the data note, which had the same sentence. `NATIVE_PLUGINS.md` had it right |
 | 59 | information | A revision with a zero byte gives an internal error and not a refusal (run) | Open |
 | 60 | information | `doctor` of the standalone installation does not see an old entry that somebody wrote by hand with `-m` joined to another option (run) | Open. The installer never wrote one |
 | 61 | information | Four helpers for synthetic repositories and laboratories keep a relative entry of `PATH` (two run, two read). No command of the plugin reaches them | Open |

@@ -950,14 +950,14 @@ session.
   taken away in that moment shows as a change of the source (`Git source changed during observation; ask again when
   nothing writes to it`). One that is not there at that moment is not observed. Two
   worktrees that both have one submodule checked out, or one nested repository or unreadable directory on the same
-  path, are `unknown`: commit the work and ask about the commits. Cost: up to seven
+  path, are `unknown`, or `conflicting` when both change one path: commit the work and ask about the commits. Cost: up to seven
   more Git commands for each worktree source, two more when a pair of it is independent until then, and time in Python that grows with the ignored names outside any
   ignored directory (about 0.3 s for 20,000 of them) and with nothing else: the names are indexed once, whatever the
   other sources change below an ignored directory. The index listing is read as a stream and only marked entries
   are kept, so the size of the index is no limit; a list of ignored names past 8 MB (about 200,000 ignored files
   outside any ignored directory) is answered `Git observation failed (output-limit)`.
 - **A worktree in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a bisect is
-  `unknown` against every other source**, with a reason that says so and its remedy: finish the command or abort
+  never `independent-candidate`**: it is `unknown`, or `conflicting` or `ordered` where the paths or the history already show it, with a reason that says so and its remedy: finish the command or abort
   it, then ask again. A merge that is not committed has the merged commit as a parent to be, and a rebase that
   stopped has commits it has not replayed; no diff shows either. The state is read from what the command leaves in
   the Git directory of the worktree (`MERGE_HEAD`, `rebase-merge` and the like), so a history changed by other
@@ -1152,7 +1152,8 @@ repository or implicit filesystem permission is introduced. Removing a workspace
 only changes the registry; source files and results survive.
 
 Use each host's native plugin update and uninstall commands or UI. Removing the
-plugin removes its installed files; shared Agent Braid configuration and results
+plugin turns it off and unregisters it. Claude Code can leave its files in the plugin cache
+([how to remove them](../pilot/EXAMPLES.md#after-you-leave)). Shared Agent Braid configuration and results
 remain for reinstall/migration. Inspect `codex plugin --help`,
 `claude plugin --help` and `opencode plugin --help` for commands supported by your
 exact host version. OpenCode's own cache behavior is described in the OpenCode section above.

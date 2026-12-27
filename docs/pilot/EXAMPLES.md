@@ -112,7 +112,7 @@ Each branch is compared from the point where it left `main`. Here the two branch
 changed `docs/guide.md`, so the pair is `unknown`. **Rebase the branch, or merge `main` into it, and ask again.** In the example, the rebase of
 `write-guide` stops at a conflict in `docs/guide.md`. That is the problem you want to see.
 
-Uncommitted work in a worktree that is behind `main` is always `unknown`, because Git can only try a merge of commits. So is a branch that adds a file
+Uncommitted work in a worktree that is behind `main` is never `independent-candidate`, because Git can only try a merge of commits: it is `unknown`, or `conflicting` or `ordered` where the paths or the history already show it. `unknown` too is a branch that adds a file
 to a directory that `main` has removed. Two branches that were cut from different commits of `main` can be `unknown` too, when `main` changed a file
 in between and put it back. Commit the work, bring both up to date with `main`, and ask again.
 
@@ -140,11 +140,11 @@ shop-tax / write-notes: unknown
 
 **Remove the file, move it or stop ignoring it, and ask again.** For a marked file, clear the mark; for a staged change, commit it or take it
 back; for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A directory that Git cannot open counts as hidden too. Two worktrees that
-have the same submodule checked out are always `unknown`: Git does not compare the work inside it. A hidden file on a path that nothing
+have the same submodule checked out are never `independent-candidate`, because Git does not compare the work inside it: they are `unknown`, or `conflicting` when both change one path. A hidden file on a path that nothing
 else changes, such as a build directory, changes no answer and is not looked at. Inside a directory that is ignored as a whole, such as
 `node_modules/` or `.claude/`, only a file that is really there at the path counts, in any letter case. A worktree where nothing is
 written yet is `unknown` too, because there is nothing to compare: ask again when it holds the work. A branch with no commit of its own is
-answered in the same way. A worktree in the middle of a merge, a rebase or a cherry-pick is `unknown` against everything: finish or abort
+answered in the same way. A worktree in the middle of a merge, a rebase or a cherry-pick is `unknown`, or `conflicting` or `ordered` where the paths or the history already show it: finish or abort
 that command, and ask again.
 
 A branch made on top of another branch of the same request is `ordered` after it, whatever files the two changed: the later one already

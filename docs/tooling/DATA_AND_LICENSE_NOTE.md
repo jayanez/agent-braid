@@ -95,7 +95,7 @@ The viewer listens only on the loopback address. Telemetry is exported only by h
 ## 4. Known defects of alpha.9
 
 `0.1.0-alpha.9` was withdrawn on 2026-12-24. Each case was run on both packages, except the last
-three: their corrections were run in the source and not yet on a package:
+three: for them only the correction was run, on a package of alpha.10:
 
 | Defect of alpha.9 | In alpha.10 |
 |---|---|
@@ -129,7 +129,8 @@ Removing the plugin does **not** delete the data. Close every session and run th
 
 Observed: the dry run and a "no" delete nothing. A "yes" deleted the registry, the reports, the telemetry and the viewer's
 token. It cannot be undone. A file that Agent Braid did not write blocks the whole deletion, and the command names it
-([details](NATIVE_PLUGINS.md#delete-all-local-data)). "Everything" has the limits of the next table.
+([details](NATIVE_PLUGINS.md#delete-all-local-data)). **Except inside one analysis directory of the results:** there every file
+counts as a result and is deleted too, so keep no file of yours there. "Everything" has the limits of the next table.
 
 **What it does not reach:**
 
