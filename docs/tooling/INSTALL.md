@@ -37,7 +37,11 @@ contain canonical skills and host metadata; installed lookup uses package
 resources and works outside a source checkout. The legacy
 `python -m agent_braid.mcp_runtime` endpoint retains its six-tool contract.
 
+When `python3` is older than 3.12, the first line says so and no environment is made. Then use the name of a newer one, such as
+`python3.12`, in the first two lines.
+
 ```sh
+python3 -c 'import sys; sys.exit(None if sys.version_info >= (3, 12) else "Agent Braid needs Python 3.12 or later, and this is " + sys.version.split()[0])' &&
 python3 -m venv /absolute/private/tooling-environment
 /absolute/private/tooling-environment/bin/python -m pip install '/absolute/artifacts/agent_braid-0.1.0a3-py3-none-any.whl[tooling]'
 /absolute/private/tooling-environment/bin/agent-braid tooling --help

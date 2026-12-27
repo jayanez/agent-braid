@@ -17,6 +17,7 @@ page is reference:
 |---|---|
 | Which version is published, its tag and rollback target | [Published experimental marketplace](#published-experimental-marketplace) |
 | Install, update and per-host notes | [Install for your user](#install-for-your-user), [OpenCode](#opencode-from-010-alpha7) |
+| The commands to update, pin, go back and uninstall | [Update, pin, roll back, uninstall](#update-pin-roll-back-uninstall) |
 | Register one repository and its worktrees in one step | [One step for one repository](#one-step-for-one-repository) |
 | Register repositories, previews and digests, registry changes | [Setup and repository suggestions](#setup-and-repository-suggestions) |
 | What `plugin-status` and `doctor` report, and the two statuses that stop every call | [Reading the status](#reading-the-status) |
@@ -26,6 +27,7 @@ page is reference:
 | `analyze-work` request kinds and the alpha.8 release notes | [`analyze-work` request kinds](#analyze-work-request-kinds-spec-069) |
 | Where data lives, updating and removal | [Storage, updates and removal](#storage-updates-and-removal) |
 | Maintainer build of a local distribution | [Build a local distribution](#build-a-local-distribution-maintainers) |
+| Cut and publish a release (maintainers) | [RELEASE_RUNBOOK.md](RELEASE_RUNBOOK.md) |
 | Alpha.9 release notes | [RELEASE_NOTES_ALPHA9.md](RELEASE_NOTES_ALPHA9.md) |
 | Alpha.10 release notes, a draft (not published) | [RELEASE_NOTES_ALPHA10.md](RELEASE_NOTES_ALPHA10.md) |
 
@@ -85,6 +87,9 @@ Or, for Claude Code:
 claude plugin install agent-braid \
   --marketplace 'https://github.com/jayanez/agent-braid.git#plugin-dist' --scope user
 ```
+
+**Size.** With Claude Code the download is about 109 MiB, and about 920 MiB stay on disk: the plugin with a runtime for each platform,
+and the host's copy of the marketplace. Measured on a build of `0.1.0-alpha.10` from a local copy; other hosts were not measured.
 
 The host's plugin interface offers the equivalent marketplace and installation
 operations. Skills are discovered from the installed plugin; no copying to global
@@ -158,7 +163,8 @@ For Claude Code, a rerun also updates: when the `agent-braid` marketplace is alr
 the installer runs `claude plugin marketplace update agent-braid` and
 `claude plugin update agent-braid@agent-braid --scope user`, then prints the installed
 version. With `--ref agent-braid--v<version>` it ends with exit code 2 if the host reports
-another version, or if it cannot read the version that the host has at user scope.
+another version, or if it cannot read the version that the host has at user scope. Any other
+`--ref`, and no `--ref`, is not compared: read the version that it prints.
 Claude Code does not change the source of a marketplace it already has. To move between
 `plugin-dist` and a tag, or between two tags, remove it first and rerun the installer:
 
@@ -177,6 +183,23 @@ If a host has to ask something, run its native command from this page yourself.
 
 If a native manager fails after an earlier operation succeeds, inspect its
 output and rerun the same selection; native managers own idempotency.
+
+### Update, pin, roll back, uninstall
+
+`<version>` is a published version, such as `0.1.0-alpha.9`; the installer is the file from the section above. Restart the host
+or reconnect MCP afterwards.
+
+| | Claude Code | Codex (not qualified for the pilot) | OpenCode (not qualified for the pilot) |
+|---|---|---|---|
+| **Update** from the same source | `claude plugin marketplace update agent-braid && claude plugin update agent-braid@agent-braid --scope user` | no observed command: see `codex plugin --help` | `opencode plugin update`; a source pinned to a tag reports no update |
+| **Pin** one version, or change to another one | `claude plugin marketplace remove agent-braid`, then `sh agent-braid-install.sh --host claude --ref agent-braid--v<version>` | `sh agent-braid-install.sh --host codex --ref agent-braid--v<version>` | [remove it](#opencode-from-010-alpha7), then `sh agent-braid-install.sh --host opencode --ref agent-braid--v<version>` |
+| **Roll back** | as **Pin**, with the earlier version | as **Pin**, with the earlier version | as **Pin**, with the earlier version (`0.1.0-alpha.7` or later) |
+| **Uninstall** | `claude plugin uninstall agent-braid@agent-braid --scope user && claude plugin marketplace remove agent-braid` | `codex plugin remove agent-braid@agent-braid` | `opencode plugin remove '<the exact source in its configuration>'` |
+
+- None of these commands changes your registry, results and consents. To delete them too, run [`plugin delete-data`](#delete-all-local-data)
+  **before** you uninstall.
+- An earlier version has the defects that a later one corrected, and can refuse a consent that it does not know: read the
+  [notes of that version](#version-update-and-rollback-notes) first. `0.1.0-alpha.9` is withdrawn for new installations.
 
 ### Notices companion (experimental, unreleased)
 
@@ -947,6 +970,11 @@ session.
   to compare a source with the base is incomplete.`, and it is `unknown` unless a conflict or a declared dependency
   gives it another class. In a shallow clone the same holds for a pair of which one source reaches a commit whose
   parents are missing.
+- **A Git analysis writes no index, and hides less.** No analysis writes the index of a working tree: each command reads
+  a private copy. A setting that hides a submodule does not hide a change of it, in a branch, a working tree or the base.
+  A name that is both a tag and a branch is refused: give `refs/heads/<name>`. A pair with a source behind a moved base
+  is `unknown` when the merge of the pair itself is not available. A directory of a working tree that Git cannot open
+  counts as hidden, and the answer names it.
 - **A checkout with a worktree inside it is answered.** The main checkout as a worktree source, with an untracked
   repository or worktree below it such as `.claude/worktrees/<name>`, was refused with no reason. That path is now
   one of those that Git does not read.
@@ -959,6 +987,9 @@ session.
   `clean` or `process` filter: Git would start that program when it writes its index. Its commits are analysed.
 - **Paths in too many nested directories are refused** with that reason, when the estimate of one index passes 500 MB. 100,000
   files 8 directories deep, in shared directories, take about 100 MB.
+- **`launch` keeps only the absolute entries of `PATH`**, before it starts the first program and for all that it starts: a
+  relative or empty entry could name a `git` that the opened repository carries. With none left it uses `/usr/bin:/bin`.
+  On an unsupported platform it names the platform and the [Python installation](INSTALL.md).
 - **Kind and argument refusals say what is accepted**: the three kinds, or the argument names of the tool. Names
   the caller sent are not echoed.
 - **A malformed `aim` request names the place and the accepted form.** A missing `analysisInputVersion` is
@@ -1199,7 +1230,8 @@ both host catalogs, one plugin with both runtime targets, a complete file
 inventory, dependency/license metadata and corresponding source archive. Build
 outputs and executables belong in a dedicated reviewed distribution branch with
 versioned tags, never in development branches. `--allow-dirty` explicitly labels
-an engineering artifact and cannot establish clean release provenance. The clean
+an engineering artifact and cannot establish clean release provenance. How a build becomes
+a published tag is in the [release runbook](RELEASE_RUNBOOK.md). The clean
 check does not list files that Git ignores, so the skills, the workflows, the
 companion and the licence texts are copied from tracked regular files only: an
 ignored file in a source directory is not packaged, and a tracked link stops the
@@ -1290,8 +1322,8 @@ for requirements, validation boundaries and remaining acceptance.
 
 
 For offline reproduction, run `scripts/reproduce_native_plugin.py` using the
-candidate's bundled Python with an explicit new state root, fixture, output and
-native host executable paths. The script restricts PATH to Git and shell utilities,
+candidate's bundled Python with an explicit new state root, output and, for the native host
+controls, native host executable paths. The build workflow runs it without a host on both systems. The script restricts PATH to Git and shell utilities,
 creates disposable host profiles, runs actual native install/reinstall/remove and
 Claude component inventory, then exercises both MCP protocols and simultaneous
 workspace connections. It never starts a model/provider session. Linux container

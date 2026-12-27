@@ -1,0 +1,233 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+# Release runbook of the native plugin
+
+For the maintainer who cuts a candidate of the native plugin and publishes it as a tag with a GitHub pre-release. This page decides
+nothing: who may publish and what a release needs are in [GOVERNANCE.md](../../GOVERNANCE.md) and in the plan of that release. Background on the build
+and its checks is in [NATIVE_PLUGINS.md](NATIVE_PLUGINS.md#build-a-local-distribution-maintainers).
+
+**A candidate that is published by tag and pre-release does not move `plugin-dist`.** That branch is what everybody gets who installs
+without `--ref`, or updates such an installation. Moving it is a separate decision and a separate step ([step 9](#9-move-plugin-dist-only-when-that-is-decided)).
+
+| Term | Meaning |
+|---|---|
+| source commit | the commit of `develop` that the build is made from |
+| build | the directory that `scripts/build_native_plugin.py` writes: `plugins/`, `sources/`, the catalogs and `.gitattributes` |
+| digest | the `treeSha256` of the build: one hash over every path, content and executable bit |
+| candidate | the Linux artifact of the run of `plugin-build.yml` on the source commit. One artifact carries both runtimes, and exactly its bytes are qualified and published |
+| variant | whether the build has the notices companion: `none`, `inbox` or `full`. Only `none` is an ordinary release |
+
+You need: write access to the repository, `gh` with a login, Git 2.31 or later, `bash`, `shasum`, Python 3.12 or later, 5 GB of disk,
+and for the qualification on macOS an official copy of the host. Keep one private directory for the release, outside every repository.
+
+## 1. Set the version
+
+In one pull request to `develop`:
+
+1. `VERSION` in `scripts/build_native_plugin.py`; the same text in `integrations/agent-braid-notify/.claude-plugin/plugin.json`, in the
+   example of `--ref` in `install.sh`, and in `tests/test_plugin_package.py`, the one literal of the tests.
+2. The Python package has a version of its own (`pyproject.toml`, `agent_braid/__init__.py`). Change it only for a release of that package.
+3. New release notes, `docs/tooling/RELEASE_NOTES_ALPHA<N>.md`, marked as a draft: what changed, how to install, update and go back, the known
+   limits, what was checked on which system, and what [GOVERNANCE.md](../../GOVERNANCE.md) asks of every release, with its `independent_validation` state. Link them from
+   `NATIVE_PLUGINS.md`.
+4. If the published version to update from is another one now: `BASELINE_VERSION` and `BASELINE_SHA256` in
+   `.github/workflows/plugin-qualification.yml`.
+
+Merge it when the CI is green. No product file may change between this commit, the source commit, and the publication: each change needs a new build and
+every later step again.
+
+## 2. Build twice
+
+The merge starts `plugin-build.yml` on `develop` (or start it by hand: `gh workflow run plugin-build.yml --ref develop`). It builds each variant
+twice on both systems, compares the files, runs `plugin doctor`, the false-safe corpus and `scripts/reproduce_native_plugin.py` on the build, and uploads
+it for 14 days. The digest is in the summary of the run.
+
+Start the workflow a second time by hand on the same commit, so that you have two artifacts of two runs. Then, in the private directory:
+
+```sh
+set -eu
+VARIANT=none
+RUN_ID=<first run>
+SECOND_RUN_ID=<second run>
+for run in "$RUN_ID" "$SECOND_RUN_ID"; do
+  mkdir "$run"
+  gh run download "$run" --name "agent-braid-plugin-ubuntu-24.04-$VARIANT" --dir "$run"
+  tar -xzf "$run/agent-braid-plugin.tar.gz" -C "$run"
+done
+diff -r "$RUN_ID/build" "$SECOND_RUN_ID/build" && echo identical
+"$RUN_ID/build/plugins/agent-braid/launch" plugin doctor
+```
+
+`gh` must run inside a clone of the repository, or with `--repo OWNER/NAME`. Any difference stops the release. `plugin doctor` must say that
+`package.status` is `verified` and show the new `pluginVersion`.
+
+To check the package by hand as the workflow does, without a host (`macos-arm64` or `linux-x86_64`):
+
+```sh
+"$RUN_ID/build/plugins/agent-braid/runtime/macos-arm64/bin/python3.12" -I -B CHECKOUT/scripts/reproduce_native_plugin.py \
+  --marketplace "$PWD/$RUN_ID/build" --state-root "$PWD/reproduction" --output "$PWD/reproduction.json" --context "maintainer, no host"
+```
+
+## 3. Qualify that build
+
+1. Run `plugin-qualification.yml` from `develop` with the version, the number of the first run, the variant and its digest; once more with `host`
+   set to `claude-code` if the first had none. It installs, updates from the published version, goes back to it and uninstalls.
+2. On macOS run `scripts/qualify_beta_candidate.py` by hand with `--host claude-code`; its first lines and `--help` give the parameters. `--baseline` is a clone of the published
+   tag without its `.git`, and `--second-build` is the other artifact.
+3. Exit status 0 is complete, 3 means that a check was not run, 1 that one failed. Say in the release notes which were not run. The checks that need a
+   model session spend sessions of an account: start them only when that is decided.
+4. `python3 scripts/check_notices_release.py BUILD --variant none` must print `"status": "passed"` and the same digest.
+5. Follow the installation page that the release names, line by line, in a new home directory, against a local copy of the build.
+6. Have the difference since the last published version reviewed for security by somebody who did not write it.
+
+Whoever decides about the release now judges the records of steps 2 and 3. Without that decision, stop here.
+
+## 4. Prepare the publication
+
+- Put the figures of this build into the release notes: source commit, run numbers, digest and results. Merge them. Only texts may differ from the source commit.
+- `NOTES` is a file with the text of the release page: the release notes with the real tag and commit, without draft marks, and with every
+  relative link turned into a full address at a fixed commit, because a release page does not resolve relative links. It has no local path.
+- The tag must not exist yet, and an existing tag is never moved. If something is wrong after step 6, use the next version.
+
+This must print nothing but `ok`:
+
+```sh
+if grep -nEi 'draft: not published|pending the published build|<tag>|<commit>|/Users/|/home/|/private/' "$NOTES" ||
+  grep -noE '\]\([^)]*\)' "$NOTES" | grep -v '](https://'; then echo 'NOT READY'; else echo ok; fi
+```
+
+Put the next block and the ones of steps 5 and 6 in one file and run it with `bash`. Do not paste them: `set -e` closes an interactive shell at the first
+failed check. Replace the values in angle brackets.
+
+<!-- step: values -->
+```sh
+set -eu
+CHECKOUT=<absolute path of a clean checkout of develop with the final texts>
+BUILD=<absolute path of the build of the first run>
+PUB=<absolute path of a new directory outside every repository>
+VARIANT=none
+VERSION=<version, such as 0.1.0-alpha.11>
+SOURCE=<source commit, 40 characters>
+DIGEST=<treeSha256 of the build>
+RUN_ID=<first run>
+SECOND_RUN_ID=<second run>
+PUBLISHER_NAME=<name in the commit and the tag>
+PUBLISHER_EMAIL=<public address of the publisher, for example the noreply address of GitHub>
+REMOTE=$(git -C "$CHECKOUT" remote get-url origin)
+TAG=agent-braid--v$VERSION
+digest() { PYTHONPATH="$CHECKOUT" python3 -B -c 'import sys
+from pathlib import Path
+from scripts.build_native_plugin import tree_digest
+print(tree_digest(Path(sys.argv[1])))' "$1"; }
+mkdir -m 700 "$PUB"
+[ "$(digest "$BUILD")" = "$DIGEST" ]
+grep -q "\"sourceCommit\": \"$SOURCE\"" "$BUILD/plugins/agent-braid/provenance.json"
+grep -q "\"sourceDirty\": false" "$BUILD/plugins/agent-braid/provenance.json"
+python3 -B "$CHECKOUT/scripts/check_notices_release.py" "$BUILD" --variant "$VARIANT"
+```
+
+## 5. Make the commit and the tag locally
+
+A new bare repository, so that no identity and no object of another checkout is used. The commit has the build as its whole tree and the tip of
+`plugin-dist` as its parent, so that the branch can move to it later as a fast-forward. It is on no branch.
+
+<!-- step: commit -->
+```sh
+export GIT_DIR="$PUB/publish.git"
+git init -q --bare "$GIT_DIR"
+git config user.name "$PUBLISHER_NAME"
+git config user.email "$PUBLISHER_EMAIL"
+git fetch -q "$REMOTE" refs/heads/plugin-dist:refs/heads/plugin-dist
+PARENT=$(git rev-parse refs/heads/plugin-dist)
+[ -z "$(git ls-remote "$REMOTE" "refs/tags/$TAG")" ]          # the tag does not exist yet
+GIT_INDEX_FILE="$PUB/index" git --work-tree="$BUILD" add -A -f .
+TREE=$(GIT_INDEX_FILE="$PUB/index" git write-tree)
+COMMIT=$(git commit-tree "$TREE" -p "$PARENT" \
+  -m "dist: Agent Braid $VERSION (source $(printf %.7s "$SOURCE"))" \
+  -m "Built from $SOURCE (clean) on develop by run $RUN_ID; byte-identical rebuild in run $SECOND_RUN_ID.
+treeSha256 $DIGEST")
+git -c tag.gpgSign=false tag -a "$TAG" -m "Agent Braid $VERSION" "$COMMIT"
+git log -1 --format='%H%n%an <%ae>%n%cn <%ce>%n%P%n%n%B' "$COMMIT"
+unset GIT_DIR
+git -c advice.detachedHead=false clone -q --no-local --branch "$TAG" --depth 1 "file://$PUB/publish.git" "$PUB/before"
+mv "$PUB/before/.git" "$PUB/before.git"
+[ "$(digest "$PUB/before")" = "$DIGEST" ]
+diff -r "$BUILD" "$PUB/before" && echo "the local tag is the qualified build"
+printf '%s\n' "$PARENT" > "$PUB/parent"
+```
+
+Read the output: one parent, the public address twice, and no attribution line. A warning of Git that the tag "is not a commit" is harmless: an annotated tag is an object of its own. `.git` is moved out because the digest would count it.
+
+## 6. Push the tag, and only the tag
+
+**This is public and cannot be taken back.** The refspec names no branch, so `plugin-dist` cannot move. Never use `--force`. If the push is cut, run
+the second part first: it says whether the tag arrived.
+
+<!-- step: push -->
+```sh
+git --git-dir="$PUB/publish.git" -c http.postBuffer=524288000 push "$REMOTE" "refs/tags/$TAG:refs/tags/$TAG"
+```
+
+Then compare what everybody gets with the qualified build:
+
+<!-- step: public-check -->
+```sh
+PARENT=$(cat "$PUB/parent")
+[ "$(git ls-remote "$REMOTE" "refs/tags/$TAG^{}" | cut -f1)" = "$(git --git-dir="$PUB/publish.git" rev-parse "$TAG^{commit}")" ]
+[ "$(git ls-remote "$REMOTE" refs/heads/plugin-dist | cut -f1)" = "$PARENT" ]
+git -c advice.detachedHead=false clone -q --branch "$TAG" --depth 1 "$REMOTE" "$PUB/after"
+mv "$PUB/after/.git" "$PUB/after.git"
+[ "$(digest "$PUB/after")" = "$DIGEST" ]
+diff -r "$BUILD" "$PUB/after" && echo "the public tag is the qualified build"
+```
+
+## 7. Publish the pre-release
+
+Only after step 6, in a clone of the repository. No assets, and not "latest".
+
+```sh
+gh release create "$TAG" --verify-tag --prerelease --latest=false --title "Agent Braid $VERSION" --notes-file "$NOTES"
+gh release view "$TAG" --json tagName,isPrerelease,isDraft,assets,publishedAt,url
+```
+
+## 8. Check it as a user
+
+In a new home directory, from the network and without a session:
+
+1. Install: `sh install.sh --host claude --ref agent-braid--v<version>`, with the `install.sh` of the source commit. It ends with 2 if the host reports another version.
+2. `plugin doctor` with the installed root verifies the package; `plugin workspaces` is empty; `plugin register --dry-run` works.
+3. Update: install the previous version by its tag, register a repository, then
+   [change to the new tag](NATIVE_PLUGINS.md#update-pin-roll-back-uninstall). The registration and the results stay.
+4. Go back with the same steps and the previous tag. If the previous version has known defects, say so in the release notes.
+5. The default installation, without `--ref`, still gives the version of `plugin-dist`.
+6. The links of the release page open.
+
+Then write the acceptance record of the release in the repository: tag object, commit, tree, digest, run numbers, what was observed and what was not.
+Update `README.md`, `docs/STATUS.md` and `NATIVE_PLUGINS.md`. Delete `$PUB`.
+
+## 9. Move `plugin-dist`, only when that is decided
+
+A candidate stops before this step. When a release is to be the default, move the branch to the commit of its tag, as a fast-forward, with `REMOTE` and `TAG` from step 4:
+
+```sh
+git ls-remote "$REMOTE" refs/heads/plugin-dist "refs/tags/$TAG^{}"
+git --git-dir="$PUB/publish.git" push "$REMOTE" "refs/tags/$TAG^{commit}:refs/heads/plugin-dist"
+```
+
+GitHub refuses it when it is not a fast-forward; then stop. Repeat step 8 without `--ref`. The branch cannot go back without a force push: a bad
+release is corrected by a new version.
+
+## 10. Withdraw a release
+
+Withdraw it **before** anything else when a false `independent-candidate`, a critical or high security finding, or a loss of data in an update is
+reproduced on the published build. The tag and its files stay: people may need them to update and to go back.
+
+```sh
+gh release view "$TAG" --json body --jq .body > "$PUB/body.md"
+# withdrawn.md: a warning with the date, the reason, and what to do now
+cat withdrawn.md "$PUB/body.md" > "$PUB/new-body.md"
+gh release edit "$TAG" --title "Agent Braid $VERSION (withdrawn)" --notes-file "$PUB/new-body.md" --prerelease
+```
+
+Then change every page that names the tag, publish the negative result, and correct it in a new version. A user can turn the plugin off with
+`claude plugin disable agent-braid@agent-braid --scope user`. Delete a tag only when it holds something that must not be public, such as a secret or
+personal data; that does not take it from anybody who has it, and it breaks the update of their marketplace.
