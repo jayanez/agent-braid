@@ -50,8 +50,7 @@ when told to run `launch` from a shell.
   ([verdict](../../specs/080-harness-skill-every-host/evidence/t010-verdict-20261219.md)). The
   second cycle did not start, because the reserve for T023 is above the Codex cap; that is not
   a result about the skill ([stop record](../../specs/080-harness-skill-every-host/evidence/t021-stop-20261223.json)).
-  The default build packages an unreleased harness skill; no build of `develop` is published
-  until the owner decides.
+  The default build does not package this skill since 2026-12-24 (#2050).
 - SPEC-081, Pi and ThinkRail: planned, not installable.
 - HAR.4: task QA (SPEC-082), regression evaluations (SPEC-083), promotion pointers (SPEC-085),
   OTel telemetry (SPEC-086) and integrity guards (SPEC-092) have offline code. No task is

@@ -117,7 +117,7 @@ settings, and native-skill attestations remain external required evidence.
 Requested CLI flags and settings do not prove that these conditions hold.
 
 The current adapter accepts only the registered Agent Braid MCP stdio command
-shape: a pinned executable followed by `-P -m agent_braid tooling serve`, required
+shape: a pinned executable followed by `-E -P -m agent_braid tooling serve`, required
 `--source-root` and `--result-root` paths, and optional registered
 `--worktree-root` paths. `--enable-runtime` and `--grant-store` are accepted
 only when they exactly match the explicit frozen profile. It rejects wrappers,

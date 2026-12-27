@@ -152,7 +152,7 @@ jobs:
           .venv-tooling/bin/python -I -c 'from agent_braid.tooling_install import asset_provenance; value = asset_provenance(); assert len(value["skills"]) == 5; assert len(value["licenseFiles"]) == 2'
           .venv-tooling/bin/python -I -c 'from agent_braid.tooling_fixtures import load_inventory; value = load_inventory(); assert len(value.fixtures) == 18; assert len(value.prompts) == 6'
           .venv-tooling/bin/python -m pip install -r requirements-dev.txt
-          .venv-tooling/bin/python -m unittest tests.test_tooling_mcp tests.test_tooling_mcp_acceptance tests.test_tooling_mcp_service_layer tests.test_plugin_mcp tests.test_plugin_mcp_connection -v
+          .venv-tooling/bin/python -m unittest tests.test_tooling_mcp tests.test_tooling_mcp_acceptance tests.test_tooling_mcp_service_layer tests.test_plugin_mcp tests.test_plugin_mcp_connection tests.test_reproduce_native_plugin -v
 
   governance_science:
     name: Governance, contracts and scientific controls

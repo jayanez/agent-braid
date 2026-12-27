@@ -841,14 +841,14 @@ def _validate_agent_braid_server(command: Any, args: Any, config: HostLaunchConf
         raise HostPreparationError("MCP command executable lacks a content pin")
     if not isinstance(args, list) or any(not isinstance(arg, str) for arg in args):
         raise HostPreparationError("MCP command arguments must be a string list")
-    if len(args) < 8 or args[:5] != ["-P", "-m", "agent_braid", "tooling", "serve"]:
-        raise HostPreparationError("MCP command must use the registered Agent Braid tooling serve entry point, with -P before -m")
+    if len(args) < 9 or args[:6] != ["-E", "-P", "-m", "agent_braid", "tooling", "serve"]:
+        raise HostPreparationError("MCP command must use the registered Agent Braid tooling serve entry point, with -E -P before -m")
     source: str | None = None
     result: str | None = None
     grant: str | None = None
     worktrees: list[str] = []
     runtime = False
-    index = 5
+    index = 6
     while index < len(args):
         flag = args[index]
         if flag == "--enable-runtime":

@@ -62,7 +62,7 @@ def _inputs(tmp_path: Path, **updates) -> tuple[AttemptAdmission, HostLaunchConf
     mcp_executable = tmp_path / "agent-braid-mcp"
     mcp_executable.write_bytes(b"synthetic Agent Braid console executable")
     mcp_executable.chmod(0o755)
-    mcp_args = ["-P", "-m", "agent_braid", "tooling", "serve", "--source-root", str(source),
+    mcp_args = ["-E", "-P", "-m", "agent_braid", "tooling", "serve", "--source-root", str(source),
                 "--result-root", str(mcp_results)]
     args_toml = ", ".join(json.dumps(arg) for arg in mcp_args)
     admission = AttemptAdmission("attempt-123", "slot-123", tmp_path / "admission.json",
@@ -178,7 +178,7 @@ class HostAdapterTests(unittest.TestCase):
         admission, config = _inputs(self.with_temp())
         old = tuple(value.replace('"-P", ', "") for value in config.codex_config_overrides)
         self.assertNotEqual(old, config.codex_config_overrides)
-        with self.assertRaisesRegex(HostPreparationError, "with -P before -m"):
+        with self.assertRaisesRegex(HostPreparationError, "with -E -P before -m"):
             prepare_host_launch(admission, config.__class__(**{**config.__dict__, "codex_config_overrides": old}))
 
     def test_accepts_only_registered_runtime_and_grant_store_arguments(self):
@@ -186,7 +186,7 @@ class HostAdapterTests(unittest.TestCase):
         admission, config = _inputs(tmp_path)
         grant_store = tmp_path / "grants"
         grant_store.mkdir(mode=0o700)
-        args = ["-P", "-m", "agent_braid", "tooling", "serve", "--source-root",
+        args = ["-E", "-P", "-m", "agent_braid", "tooling", "serve", "--source-root",
                 str(config.source_roots[0]), "--result-root", str(config.mcp_result_root),
                 "--enable-runtime", "--grant-store", str(grant_store)]
         args_toml = ", ".join(json.dumps(arg) for arg in args)

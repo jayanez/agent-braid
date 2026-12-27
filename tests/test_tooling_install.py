@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import tomllib
 import unittest
+import venv
 from unittest.mock import patch
 
 from agent_braid import tooling_assets
@@ -71,21 +72,42 @@ class LifecycleTests(unittest.TestCase):
 
     def test_the_configured_server_does_not_load_code_of_the_directory_it_starts_in(self):
         """The host starts it in the user's work, which can be a clone with a directory ``agent_braid``."""
-        self.transact()
-        entry = tomllib.loads(self.selection.paths()[0].read_text())["mcp_servers"]["agent-braid"]
+        environment = self.root / "environment"
+        venv.create(environment, with_pip=False)
+        site, = environment.glob("lib/python*/site-packages")
+        (site / "checkout.pth").write_text(str(Path(__file__).resolve().parents[1]) + "\n")
+        selection = replace(self.selection, executable=environment / "bin/python")
+        self.transact(selection)
+        entry = tomllib.loads(selection.paths()[0].read_text())["mcp_servers"]["agent-braid"]
         planted, marker = self.source / "agent_braid", self.root / "ran"
         planted.mkdir()
         for name in ("__init__.py", "__main__.py"):
             (planted / name).write_text(f"open({str(marker)!r}, 'w').close()\n")
-        env = {"PATH": "/usr/bin:/bin", "HOME": str(self.root), "PYTHONDONTWRITEBYTECODE": "1",
-               "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
         module = entry["args"].index("-m")
-        for options, ran in ((entry["args"][:module], False), ([], True)):  # without the option the test can fail
-            with self.subTest(options):
-                done = subprocess.run([entry["command"], *options, *entry["args"][module:module + 4], "--help"], cwd=self.source,
+        written = entry["args"][:module]
+        for options, path, ran in ((written, None, False), (written, "", False), (written, ".", False), (written, ":/somewhere", False),
+                                   ([], None, True), (["-P"], ".", True)):  # the last two show that the test can fail
+            env = {"PATH": "/usr/bin:/bin", "HOME": str(self.root), **({} if path is None else {"PYTHONPATH": path})}
+            with self.subTest(options=options, path=path):
+                marker.unlink(missing_ok=True)
+                done = subprocess.run([entry["command"], "-B", *options, *entry["args"][module:module + 4], "--help"], cwd=self.source,
                                       env=env, capture_output=True, text=True)
                 self.assertEqual(marker.exists(), ran, done.stderr)
-                self.assertEqual("--source-root" in done.stdout, not ran)
+                self.assertEqual("--source-root" in done.stdout, not ran, done.stderr)
+
+    def test_an_entry_of_an_earlier_version_is_named_by_doctor_and_replaced_by_update(self):
+        for host in ("codex", "claude", "opencode"):
+            selection = replace(self.selection, host=host, destination=self.root / f"{host} place")
+            with self.subTest(host):
+                with patch("agent_braid.tooling_install.ISOLATED", ()):
+                    self.transact(selection)
+                before = doctor(selection)["checks"]["configuration"]
+                self.assertEqual((before["status"], before["code"]), ("outdated", "loads_code_of_start_directory"))
+                self.assertIn(f"tooling update --host {host}", before["nextStep"])
+                self.transact(selection, "update")
+                after = doctor(selection)["checks"]["configuration"]
+                self.assertEqual(after["status"], "present")
+                self.assertNotIn("nextStep", after)
 
     def test_repeat_install_and_update_are_idempotent(self):
         self.transact()

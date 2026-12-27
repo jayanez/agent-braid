@@ -23,6 +23,7 @@ from pathlib import Path
 
 from . import git_process
 from . import git_replay
+from .git_analysis_env import absolute_search_path
 
 
 REDUCER_VERSION = "0.1.0-alpha"
@@ -304,7 +305,7 @@ def _terminate_process_group(process: "subprocess.Popen[bytes]") -> None:
 def _run_supervised(command: list[str], payload_bytes: bytes, deadline_seconds: float) -> dict:
     """Run ``command`` as a private process group and kill it on timeout."""
     worker_env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "PATH": absolute_search_path(os.environ.get("PATH")),
         "HOME": os.devnull,
         "LC_ALL": "C",
         "PYTHONPATH": str(Path(__file__).resolve().parents[1]),

@@ -4,7 +4,8 @@
 The golden file was captured from the implementation before the OpenCode profile
 was added. Paths are normalized to ``<ROOT>`` and content digests are masked
 because they depend on the temporary root; lengths and byte ranges are kept by
-using a root of constant length.
+using a root of constant length. Changed once on purpose, on 2026-12-27: the
+server starts with ``-E -P``, because it loaded code of the directory it starts in.
 """
 from contextlib import redirect_stderr, redirect_stdout
 import hashlib

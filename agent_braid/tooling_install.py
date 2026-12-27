@@ -235,6 +235,15 @@ def _json(value) -> bytes:
                        allow_nan=False) + "\n").encode("utf-8")
 
 
+ISOLATED = ("-E", "-P")
+
+
+def _loads_from_start_directory(arguments: list[str]) -> bool:
+    """Whether a configured server is one of an earlier version, which loads agent_braid from where it starts."""
+    options = arguments[:arguments.index("-m")] if "-m" in arguments else ISOLATED
+    return "-I" not in options and not set(ISOLATED) <= set(options)
+
+
 def _pairs(pairs):
     result = {}
     for key, value in pairs:
@@ -346,8 +355,9 @@ class Selection:
         self.paths()
         executable = (self.executable or Path(sys.executable)).absolute()
         _require(executable.is_file() and os.access(executable, os.X_OK), "selected executable is unavailable")
-        # The host starts it in the directory of the user's work; without -P Python looks for agent_braid there first.
-        args = ["-P", "-m", "agent_braid", "tooling", "serve", "--source-root", str(_canonical(self.source_root)),
+        # The host starts it in the directory of the user's work, which can hold a directory agent_braid. Without -P
+        # Python looks there first; without -E a relative or empty entry of PYTHONPATH also names that directory.
+        args = [*ISOLATED, "-m", "agent_braid", "tooling", "serve", "--source-root", str(_canonical(self.source_root)),
                 "--result-root", str(_canonical(self.result_root))]
         if self.telemetry == "local":
             args += ["--telemetry", "local"]
@@ -1210,6 +1220,11 @@ def doctor(selection: Selection, *, source_checkout: bool = False) -> dict:
             elif (isinstance(mapping, dict) and isinstance(mapping.get(argument_key), list)
                   and all(isinstance(value, str) for value in mapping[argument_key])):
                 arguments = mapping[argument_key]
+                if _loads_from_start_directory(arguments):
+                    checks["configuration"].update(
+                        status="outdated", code="loads_code_of_start_directory",
+                        nextStep=f"agent-braid tooling update --host {selection.host}, with the options of the installation: "
+                        "the entry of an earlier version can load code of the repository that you open")
                 modes = []
                 for index, value in enumerate(arguments):
                     if value == "--telemetry":

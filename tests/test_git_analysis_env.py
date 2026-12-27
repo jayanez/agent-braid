@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agent_braid import git_adapter
+from agent_braid import git_adapter, git_replay, system_one_verified_acquisition
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid import git_analysis_env
 from agent_braid.git_analysis_env import analysis_environment
@@ -53,6 +53,12 @@ class AnalysisEnvironmentTests(unittest.TestCase):
                 "PATH": ".:" + os.environ["PATH"], "HOME": str(root), "PYTHONPATH": str(Path(__file__).resolve().parents[1])})
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertFalse(marker.exists())
+
+    def test_no_private_environment_keeps_a_relative_entry_of_the_search_path(self):
+        """The servers that do not start through ``cli.main`` use them for ``analyze`` and ``prepare``."""
+        with tempfile.TemporaryDirectory() as place, patch.dict(os.environ, {"PATH": ".:/usr/bin::bin:/bin"}):
+            for made in (git_replay._sanitized_environment(Path(place) / "home"), system_one_verified_acquisition._env()):
+                self.assertEqual(made["PATH"], "/usr/bin:/bin")
 
     def test_only_allowlisted_variables_are_inherited(self):
         inherited = {
