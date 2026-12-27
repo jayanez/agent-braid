@@ -20,6 +20,7 @@ SCHEMA_V2 = 'agent-braid-local-telemetry-batch/v2'
 SCHEMA_V3 = 'agent-braid-local-telemetry-batch/v3'
 SCHEMA = 'agent-braid-local-telemetry-batch/v4'  # exports; all versions merge. The store format stays user_version 1.
 APPLICATION_ID = 0x41425431  # ABT1, local aggregate database format v1
+DATABASE_FILES = ('metrics.sqlite3', 'metrics.sqlite3-journal')
 MAX_BYTES = 10 * 1024 * 1024
 MAX_DATABASE_BYTES = 4 * 1024 * 1024
 MAX_BATCH_BYTES = 1024 * 1024
@@ -105,6 +106,15 @@ def _number(value):
 
 def _canonical(value) -> bytes:
     return (json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False) + '\n').encode('utf-8')
+
+
+def _files(root: Path) -> list[Path]:
+    """The files of a store. macOS writes a ``.DS_Store`` where its user looks, which is none of them."""
+    return [path for path in root.iterdir() if path.name != '.DS_Store']
+
+
+def _size(root: Path) -> int:
+    return sum(path.stat().st_size for path in _files(root))
 
 
 def _path(path: Path, *, directory=False):
@@ -217,20 +227,14 @@ class Store:
         self.directory = directory if directory is not None else default_directory()
 
     @contextmanager
-    def _connect(self, *, create=True):
-        # No directory, file or lock is created by absent-store status/report.
-        root = _path(self.directory, directory=True)
-        if not create and (not root.exists() or not (root / 'metrics.sqlite3').exists()):
-            yield None
-            return
+    def _exclusive(self, root):
+        """The store directory under its lock: each file in it has a known name and is private to its user."""
         _require(hasattr(os, 'O_NOFOLLOW'), 'secure telemetry store opening is unsupported')
         import fcntl  # Optional telemetry fails closed on unsupported platforms.
-        import sqlite3  # Keep even a missing stdlib extension out of default-off analysis.
         root.mkdir(parents=True, mode=0o700, exist_ok=True)
         _path(root, directory=True)
         lock_path = _path(root / 'store.lock')
         descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-        db = None
         try:
             _path(lock_path)
             deadline = time.monotonic() + LOCK_WAIT_SECONDS
@@ -242,10 +246,31 @@ class Store:
                     if time.monotonic() >= deadline:
                         raise ValueError('telemetry store is busy') from None
                     time.sleep(0.001)
-            _require(all(p.name in {'store.lock', 'metrics.sqlite3', 'metrics.sqlite3-journal'} for p in root.iterdir()), 'unknown telemetry auxiliary file')
-            for p in root.iterdir():
+            files = _files(root)
+            _require(all(p.name in {'store.lock', *DATABASE_FILES} for p in files), 'unknown telemetry auxiliary file')
+            for p in files:
                 _path(p)
-            _require(sum(p.stat().st_size for p in root.iterdir()) <= MAX_BYTES, 'telemetry store exceeds 10 MiB')
+            yield
+        finally:
+            os.close(descriptor)
+
+    @contextmanager
+    def _connect(self, *, create=True):
+        # No directory, file or lock is created by absent-store status/report.
+        root = _path(self.directory, directory=True)
+        if not create and (not root.exists() or not (root / 'metrics.sqlite3').exists()):
+            yield None
+            return
+        import sqlite3  # Keep even a missing stdlib extension out of default-off analysis, and refuse it before any file.
+        with self._exclusive(root), self._database(root, create) as db:
+            yield db
+
+    @contextmanager
+    def _database(self, root, create):
+        import sqlite3
+        db = None
+        try:
+            _require(_size(root) <= MAX_BYTES, 'telemetry store exceeds 10 MiB')
             path = _path(root / 'metrics.sqlite3')
             if not path.exists() and not create:
                 yield None
@@ -296,7 +321,7 @@ class Store:
                 db.execute('DELETE FROM pending')
             yield db
             db.commit()
-            _require(sum(p.stat().st_size for p in root.iterdir()) <= MAX_BYTES, 'telemetry store exceeds 10 MiB')
+            _require(_size(root) <= MAX_BYTES, 'telemetry store exceeds 10 MiB')
         except sqlite3.Error:
             raise ValueError('telemetry database unavailable or capacity exhausted') from None
         finally:
@@ -304,7 +329,6 @@ class Store:
                 if db.in_transaction:
                     db.rollback()
                 db.close()
-            os.close(descriptor)
 
     @staticmethod
     def _add(db, kind, rows):
@@ -437,11 +461,12 @@ class Store:
         return {'status': 'merged'}
 
     def purge(self):
-        with self._connect(create=False) as db:
-            if db is not None:
-                for table in ('cells', 'batches', 'pending', 'losses'):
-                    db.execute(f'DELETE FROM {table}')
-                db.commit()
+        """Remove the database without opening it, so a damaged or oversized one goes too. Consent is not kept here."""
+        root = _path(self.directory, directory=True)
+        if any(os.path.lexists(root / name) for name in DATABASE_FILES):
+            with self._exclusive(root):
+                for name in DATABASE_FILES:
+                    (root / name).unlink(missing_ok=True)
         return {'status': 'purged', 'externalCopies': 'not-removed', 'deduplication': 'reset'}
 
 

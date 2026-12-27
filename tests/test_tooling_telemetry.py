@@ -73,11 +73,59 @@ class TelemetryTests(unittest.TestCase):
         self.record()
         self.store.purge()
         self.assertEqual(self.store.report()['rows'], [])
-        connection = sqlite3.connect(self.directory / 'metrics.sqlite3')
-        try:
-            self.assertEqual(connection.execute('select count(*) from batches').fetchone()[0], 0)
-        finally:
-            connection.close()
+        self.assertEqual([p.name for p in self.directory.iterdir()], ['store.lock'])
+
+    def test_purge_removes_a_damaged_database_without_opening_it(self):
+        database, journal = (self.directory / name for name in telemetry.DATABASE_FILES)
+        for damage in (b'CORRUPT', b'x' * (telemetry.MAX_DATABASE_BYTES + 1)):
+            with self.subTest(size=len(damage)):
+                self.record()
+                database.write_bytes(damage)
+                journal.write_bytes(damage)
+                journal.chmod(0o600)
+                with self.assertRaises(ValueError):
+                    self.store.report()
+                with patch('sqlite3.connect', side_effect=AssertionError('opened')):
+                    self.store.purge()
+                self.assertEqual([p.name for p in self.directory.iterdir()], ['store.lock'])
+        self.record()  # collection goes on: consent is not stored here
+        self.assertTrue(self.store.report()['rows'])
+
+    def test_a_file_of_the_finder_blocks_nothing_and_a_journal_left_alone_is_purged(self):
+        (self.directory).mkdir(mode=0o700, exist_ok=True)
+        with (self.directory / '.DS_Store').open('wb') as finder:
+            finder.truncate(telemetry.MAX_BYTES + 1)
+        self.record()
+        self.assertTrue(self.store.report()['rows'])
+        self.store.purge()
+        journal = self.directory / 'metrics.sqlite3-journal'
+        journal.write_bytes(b'left by a purge that was interrupted')
+        journal.chmod(0o600)
+        self.store.purge()
+        self.assertEqual(sorted(p.name for p in self.directory.iterdir()), ['.DS_Store', 'store.lock'])
+
+    def test_purge_keeps_the_lock_and_the_private_file_checks(self):
+        import fcntl
+        self.record()
+        database = self.directory / 'metrics.sqlite3'
+        with (self.directory / 'store.lock').open('rb') as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            with self.assertRaisesRegex(ValueError, 'busy'):
+                self.store.purge()
+        database.chmod(0o644)
+        with self.assertRaisesRegex(ValueError, 'private'):
+            self.store.purge()
+        database.chmod(0o600)
+        (self.directory / 'notes.txt').write_text('mine')
+        with self.assertRaisesRegex(ValueError, 'unknown'):
+            self.store.purge()
+        (self.directory / 'notes.txt').unlink()
+        self.assertTrue(database.exists())
+        database.rename(self.root / 'target')
+        database.symlink_to(self.root / 'target')
+        with self.assertRaisesRegex(ValueError, 'canonical'):
+            self.store.purge()
+        self.assertTrue((self.root / 'target').exists())
 
     def test_concurrent_writes_are_transactional(self):
         # Correctness of concurrent writes, not the fail-closed policy: wait long enough that a loaded CI
@@ -493,7 +541,8 @@ class TelemetryRegressionTests(unittest.TestCase):
                         code = main(['telemetry', *command])
                     self.assertEqual(code, 2)
                     self.assertEqual(out.getvalue(), '')
-                    self.assertEqual(error.getvalue(), 'local telemetry refused: invalid batch, unsafe/unavailable storage or local capacity limit\n')
+                    self.assertEqual(error.getvalue(), 'local telemetry refused: invalid batch, unsafe/unavailable storage '
+                                     f'or local capacity limit; store directory: {directory}\n')
                     self.assertFalse((root / 'target').exists())
                     self.assertFalse((root / 'output.json').exists())
 
@@ -595,7 +644,10 @@ class TelemetryFinalControls(unittest.TestCase):
         self.assertLessEqual((self.store.directory / 'metrics.sqlite3').stat().st_size, 32768)
 
     def test_private_store_header_and_free_pages_are_controlled(self):
-        self.store.record('cli', 'analyze', 'ok', 1)
+        with patch.object(telemetry, 'today', return_value=telemetry.today() - timedelta(days=30)):
+            for outcome in ('ok', 'refused', 'error'):
+                self.store.record('cli', 'analyze', outcome, 1)
+        self.store.record('cli', 'analyze', 'ok', 1)  # it deletes the expired cells
         connection = sqlite3.connect(self.store.directory / 'metrics.sqlite3')
         try:
             self.assertEqual(connection.execute('PRAGMA auto_vacuum').fetchone()[0], 1)
@@ -603,7 +655,6 @@ class TelemetryFinalControls(unittest.TestCase):
             self.assertEqual(connection.execute('PRAGMA application_id').fetchone()[0], telemetry.APPLICATION_ID)
         finally:
             connection.close()
-        self.store.purge()
         connection = sqlite3.connect(self.store.directory / 'metrics.sqlite3')
         try:
             self.assertEqual(connection.execute('PRAGMA freelist_count').fetchone()[0], 0)

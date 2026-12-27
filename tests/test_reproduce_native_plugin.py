@@ -2,8 +2,10 @@
 import asyncio
 import importlib.util
 from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 HAVE_MCP = importlib.util.find_spec('mcp') is not None
 
@@ -22,6 +24,31 @@ class StubClient:
         if self.error:
             raise self.error
         return SimpleNamespace(prompts=[])
+
+
+class CheckTests(unittest.TestCase):
+    def test_the_loaded_skills_are_compared_with_the_ones_of_the_package(self):
+        with tempfile.TemporaryDirectory() as name:
+            for skill in ('analyze', 'setup', 'harness'):
+                (Path(name) / 'skills' / skill).mkdir(parents=True)
+            loaded = [{'name': f'agent-braid:{skill}', 'enabled': True} for skill in ('setup', 'harness', 'analyze')]
+            script.check_skills(loaded, Path(name))
+            for wrong in (loaded[1:], [*loaded, {'name': 'agent-braid:other', 'enabled': True}],
+                          [dict(loaded[0], enabled=False), *loaded[1:]]):
+                with self.subTest(wrong), self.assertRaisesRegex(AssertionError, 'agent-braid:analyze'):
+                    script.check_skills(wrong, Path(name))
+
+    def test_a_refused_analysis_shows_its_reason(self):
+        script.check_analysis({'status': 'ok', 'workspaceId': 'a'}, 'a')
+        with self.assertRaisesRegex(AssertionError, 'refused: the reason'):
+            script.check_analysis({'status': 'refused', 'summary': 'the reason', 'workspaceId': 'a'}, 'a')
+        with self.assertRaisesRegex(AssertionError, 'another workspace'):
+            script.check_analysis({'status': 'ok', 'workspaceId': 'b'}, 'a')
+
+    def test_the_fixture_has_a_default_that_exists(self):
+        with mock.patch.object(script, 'run') as run:
+            script.main(['--marketplace', 'm', '--state-root', 's', '--output', 'o', '--context', 'c'])
+        self.assertTrue(run.call_args.args[0].fixture.is_file())
 
 
 @unittest.skipUnless(HAVE_MCP, 'optional mcp==2.3.0 SDK is unavailable')

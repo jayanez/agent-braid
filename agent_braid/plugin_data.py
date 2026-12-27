@@ -29,7 +29,7 @@ def _names(area: str, name: str, inside: str | None = None) -> tuple:
 
 # A name in an Agent Braid directory, its area, and for a directory the names it can hold.
 _HOME = (
-    _names('registry', r'registry\.json(\.bak|\.damaged(-next)*)?|registry\.lock|\.registry-[a-z0-9_]{8}'),
+    _names('registry', r'registry\.json(\.bak|\.(damaged|earlier)(-next)*)?|registry\.lock|\.registry-[a-z0-9_]{8}'),
     _names('registry', r'system-one-promotion\.json|\.system-one-promotion-[a-z0-9_]{8}'),
     _names('results', r'results', r'[0-9a-f]{32}'),
     _names('notices', r'notify', r'notices\.log(\.1|\.started|\.size-rotated)?'),

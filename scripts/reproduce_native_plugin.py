@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 
+ROOT = Path(__file__).resolve().parents[1]
 
 
 async def assert_prompts_absent(client):
@@ -33,7 +34,20 @@ async def assert_prompts_absent(client):
     return 'absent'
 
 
-async def codex_inventory(executable, env, cwd, *, timeout_seconds=120):
+def check_skills(selected, plugin):
+    """The host loaded the skills that this package has, all enabled."""
+    packaged = sorted('agent-braid:' + path.name for path in (plugin / 'skills').iterdir())
+    loaded = sorted(skill['name'] for skill in selected if skill['enabled'])
+    assert loaded == packaged, f'Native Codex loaded the skills {loaded}, not {packaged}'
+
+
+def check_analysis(value, identifier):
+    """An `ok` answer for this workspace; otherwise the refusal that the server gave."""
+    assert value['status'] == 'ok', f"analyze-work answered {value['status']}: {value.get('summary')}"
+    assert value['workspaceId'] == identifier, 'analyze-work answered for another workspace'
+
+
+async def codex_inventory(executable, env, cwd, plugin, *, timeout_seconds=120):
     """Inspect actual host loading without starting a thread or model turn."""
     process = await asyncio.create_subprocess_exec(str(executable), 'app-server', '--stdio',
         env=env, cwd=cwd, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
@@ -66,7 +80,7 @@ async def codex_inventory(executable, env, cwd, *, timeout_seconds=120):
         listed = await request(1, 'skills/list', {'cwds': [str(cwd)], 'forceReload': True})
         selected = [skill for row in listed['data'] for skill in row['skills']
                     if skill.get('pluginId') == 'agent-braid@agent-braid']
-        assert len(selected) == 7 and all(skill['enabled'] for skill in selected), 'Native Codex did not load the seven plugin skills'
+        check_skills(selected, plugin)
         inventory = await request(2, 'mcpServerStatus/list', {'limit': 20})
         servers = [server for server in inventory['data'] if server.get('pluginId') == 'agent-braid@agent-braid']
         assert len(servers) == 1, 'Native Codex did not load plugin MCP (inspect manifest/loader diagnostics)'
@@ -178,7 +192,7 @@ def run(args):
                 for identifier in ids:
                     result = await client.call_tool('analyze-work', {'workspaceId': identifier, 'kind': 'aim', 'request': fixture})
                     value = result.structured_content
-                    assert value['status'] == 'ok' and value['workspaceId'] == identifier
+                    check_analysis(value, identifier)
                     assert value['result']['report']['interactions'][0]['classification'] == 'independent-candidate'
                     uri = value['evidenceRefs'][0]['uri']
                     assert uri.startswith('agent-braid-plugin://' + identifier + '/')
@@ -191,8 +205,7 @@ def run(args):
             params = StdioServerParameters(command=str(launch), args=['plugin', 'serve'], env=env, cwd=str(state))
             async with Client(params) as client:
                 result = await client.call_tool('analyze-work', {'workspaceId': identifier, 'kind': 'aim', 'request': fixture})
-                assert result.structured_content['status'] == 'ok'
-                assert result.structured_content['workspaceId'] == identifier
+                check_analysis(result.structured_content, identifier)
                 return identifier
         assert sorted(await asyncio.gather(*(session(identifier) for identifier in ids))) == sorted(ids)
         observations.append({'simultaneousIndependentConnections': 2, 'workspaceIsolation': 'passed'})
@@ -215,7 +228,7 @@ def run(args):
             check = json.loads(command([installed_root / 'launch', 'plugin', 'doctor', '--plugin-root', installed_root]))
             assert check['package']['status'] == 'verified', 'Installed Codex cache inventory failed'
             command([executable, 'plugin', 'list', '--json'])
-            commands.append({'nativeCodexInventory': asyncio.run(codex_inventory(executable, env, state))})
+            commands.append({'nativeCodexInventory': asyncio.run(codex_inventory(executable, env, state, plugin))})
             command([executable, 'plugin', 'remove', 'agent-braid@agent-braid'])
         else:
             command([executable, 'plugin', 'validate', plugin, '--strict'])
@@ -253,13 +266,17 @@ def run(args):
     print(json.dumps({'status': 'passed', 'record': str(args.output), 'commands': len(commands)}))
 
 
-if __name__ == '__main__':
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--marketplace', type=Path, required=True)
     parser.add_argument('--state-root', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--fixture', type=Path, required=True)
+    parser.add_argument('--fixture', type=Path, default=ROOT / 'examples/analysis/file-edits.json')
     parser.add_argument('--codex-executable', type=Path)
     parser.add_argument('--claude-executable', type=Path)
     parser.add_argument('--context', required=True, help='native-mac, container-linux-amd64, or actual observed context')
-    run(parser.parse_args())
+    run(parser.parse_args(argv))
+
+
+if __name__ == '__main__':
+    main()
