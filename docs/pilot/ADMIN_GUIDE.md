@@ -40,8 +40,8 @@ Four marks say how far each statement was checked:
 | the [data directories](#what-is-stored) | the registry and the reports |
 | `mcp-logs-plugin-agent-braid-agent-braid/` of each project, in `~/Library/Caches/claude-cli-nodejs/` or `~/.cache/claude-cli-nodejs/` | the logs that Claude Code writes about this plugin. Only read, by the packaged skill `telemetry-audit`, whose answer goes to the model ([details](../tooling/DATA_AND_LICENSE_NOTE.md#1-what-runs)) |
 
-An analysis changes no file of your work, no commit and no branch. Observed: `git status` was the same before and after. Inside `.git`, Git
-can write its index again with new dates, as `git diff` does, and can update the date of an object file.
+An analysis changes no file of your work, no commit, no branch and no index: it reads a private copy of the index. Observed: `git status` was the
+same before and after. Inside `.git`, Git can update the date of an object file.
 
 **Register only repositories that you cloned or made.** A directory that came with its own `.git`, such as an archive or a shared folder, has a
 configuration that somebody else wrote. Agent Braid refuses or turns off the programs that we know such a configuration can start.
@@ -50,8 +50,8 @@ configuration that somebody else wrote. Agent Braid refuses or turns off the pro
 
 What Agent Braid turns off depends on the version of Git, and it does not refuse an old one. `git --version` shows yours.
 
-- **2.45 or later:** all of the above holds. We ran it with 2.54.
-- **2.31 to 2.44:** `analyze` and `prepare` (not `analyze-work`) can start the program that the configuration names to fetch a missing object.
+- **2.45 or later:** all of the above holds. We ran it with 2.54 on macOS and 2.56 on Linux.
+- **2.31 to 2.44, such as the Git of Ubuntu 24.04 (2.43) and Debian 12 (2.39):** `analyze` and `prepare` (not `analyze-work`) can start the program that the configuration names to fetch a missing object.
 - **Older than 2.31: do not use it with Agent Braid.** That Git does not know the variables that turn off `core.fsmonitor` and hooks, so an
   analysis can start those of the repository. Seen in a simulation with a newer Git; no old Git was tried.
 
@@ -294,7 +294,7 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 143 synthetic cases, with 0 wrong
+Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 155 synthetic cases, with 0 wrong
 "independent" answers. It covers those cases only. On Linux the directory is `linux-x86_64`.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.

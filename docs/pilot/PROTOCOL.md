@@ -78,7 +78,7 @@ pending a run on the published build:
 
 They have no names, paths or content. They do have dates, and in a group of five the owner can know who sent a file, so they are
 **not anonymous**. A file that you sent cannot be taken back by deleting your data. To turn the counts off, use `--telemetry off` in the same two
-steps.
+steps, and then reconnect: a session that is open goes on counting until then.
 
 **What the owner does with it.** Keeps it in private, uses it only for the decision about this pilot, and deletes it 30 days after the
 pilot ends. Only group results are written down, with no name of a person or a company.

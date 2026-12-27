@@ -11,7 +11,8 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
   licences leave out some small pieces ([section 7](#7-third-party-components)). Nobody independent has audited it.
 - **How to read it.** This is not a security audit. It was prepared by a model agent; no person has reviewed it.
   **Observed** means: run on 2026-12-25 on macOS arm64, in an empty home directory, without a host session, on a local build of a
-  pre-release commit, and pending a run on the published build. The rest was read in the source. Linux was not observed.
+  pre-release commit, and pending a run on the published build. What says "on the pilot build" was run on macOS arm64 and on Linux x86_64
+  ([the checks](../pilot/README.md#the-checks-of-the-pilot-build)). The rest was read in the source.
 
 ## 1. What runs
 
@@ -24,7 +25,8 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 | Privileges | those of the user, with no background service |
 | Size | observed on the [pilot build](../pilot/README.md#the-checks-of-the-pilot-build): 381 MiB for the plugin, with a Python runtime for each platform, and 539 MiB for the copy of the marketplace that Claude Code keeps, with its Git objects |
 
-- **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. Git can
+- **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. An analysis of
+  uncommitted work reads a private copy of the index, in the system temporary directory, and never writes the index of the repository. Git can
   update the date of an object file in `.git`.
 - **The `git` commands of an analysis** (Git 2.31 or later, [why](../pilot/ADMIN_GUIDE.md#git-versions)) ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
   command is the exception: it reads the place of the ignore file from the user's configuration, and follows
@@ -98,7 +100,7 @@ three: their corrections were run in the source and not yet on a package:
 | Defect of alpha.9 | In alpha.10 |
 |---|---|
 | If the host starts with `GIT_DIR` set, it reads that repository instead of the registered one | fixed: the variable has no effect |
-| It can call conflicting work `independent-candidate`: a file in one branch, a directory with that name in another | fixed: `conflicting`. The 143 cases of the [corpus](../../examples/analysis/false-safe-corpus.json) give 0 false "independent" answers, and cover nothing else |
+| It can call conflicting work `independent-candidate`: a file in one branch, a directory with that name in another | fixed: `conflicting`. The 155 cases of the [corpus](../../examples/analysis/false-safe-corpus.json) give 0 false "independent" answers, and cover nothing else |
 | `git` runs commands that its configuration names when uncommitted work is analysed | fixed. If the repository itself configures a `clean` or `process` filter, uncommitted work is refused, with the reason |
 | A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
 | On committed work too, `git` can run a program that the repository's own configuration names. A plain clone does not carry such a configuration; an archive or a shared directory can | fixed |

@@ -8,7 +8,8 @@ them in a session was not tried. Agent Braid answers only when you ask; it sends
 ## Before you install
 
 - On Linux you need glibc 2.28 or later. WSL was not tried. On any other system the installer stops, installs nothing and says why.
-- 1 GiB of disk is an estimate from the size of the local build. The download was not measured.
+- On the [pilot build](README.md#the-checks-of-the-pilot-build), the download was about 109 MiB, measured on a local copy, and Claude Code kept
+  about 920 MiB on disk.
 - `<tag>` is the release, and `<commit>` is the source commit that it was built from. The tag does not contain the installer, so the two differ.
 - To see what the installer would do, without a change, run this after the `curl` line of the guide and before the next one
   (**pending the published build**):
@@ -89,7 +90,8 @@ discounts / release-notes: ordered
   constraints: preserve-dependency-order
 ```
 
-`ordered` means that you said that one depends on the other. Keep that order. A plan alone cannot show independence, so it never answers
+`ordered` means that one builds on the other: here because you said so, and between branches because one was made on top of the other. Keep that
+order. A plan alone cannot show independence, so it never answers
 `independent-candidate`, and a plan whose tasks share no file is refused.
 
 ## When `main` has moved
@@ -109,6 +111,11 @@ add-discount / write-guide: unknown
 Each branch is compared from the point where it left `main`. Here the two branches do not touch each other, but `main` and `write-guide` both
 changed `docs/guide.md`, so the pair is `unknown`. **Rebase the branch, or merge `main` into it, and ask again.** In the example, the rebase of
 `write-guide` stops at a conflict in `docs/guide.md`. That is the problem you want to see.
+
+If `main` deleted or renamed a file after a branch started, Git has to try the merge to rule out a conflict through a renamed directory. It cannot
+do that with uncommitted work, so such a pair is `unknown`: commit the work, or bring it up to date with `main`, and ask again.
+
+If a tag and a branch have the same name, the name alone is refused: give `refs/heads/<name>` for the branch.
 
 Always give the branch itself, such as `main`, as the base. If you give an older commit, the tool does not see what `main` changed after it, and
 the same pair comes back as `independent-candidate`.
@@ -131,7 +138,8 @@ shop-tax / write-notes: unknown
 ```
 
 **Remove the file, move it or stop ignoring it, and ask again.** For a marked file, clear the mark; for a staged change, commit it or take it
-back; for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A hidden file on a path that nothing
+back; for a worktree inside the worktree, ask about it as a source of its own. Each answer says which. A directory that Git cannot open counts as hidden too. Two worktrees that
+have the same submodule checked out are always `unknown`: Git does not compare the work inside it. A hidden file on a path that nothing
 else changes, such as a build directory, changes no answer and is not looked at. Inside a directory that is ignored as a whole, such as
 `node_modules/` or `.claude/`, only a file that is really there at the path counts, in any letter case. A worktree where nothing is
 written yet is `unknown` too, because there is nothing to compare: ask again when it holds the work. A branch with no commit of its own is

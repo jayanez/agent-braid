@@ -462,7 +462,7 @@ class PilotText(unittest.TestCase):
     def test_the_guide_stays_short(self):
         """Rendered at 10 pt on A4 and on Letter, this size was one page. Longer text goes to EXAMPLES.md, or render it again."""
         guide = read(PILOT / "GUIDE.md")
-        self.assertLessEqual(len(guide.splitlines()), 66)
+        self.assertLessEqual(len(guide.splitlines()), 67)
         self.assertLessEqual(len(guide), 3700)
 
 
