@@ -410,12 +410,15 @@ class PilotText(unittest.TestCase):
         self.assertNotRegex(guide, r"(?i)\bcontents? (of files )?(is|are) (not|never) stored")
 
     def test_every_text_names_the_leftovers_of_an_analysis_and_what_the_audit_reads(self):
-        for name, module in (("agent-braid-merge-", "git_textual_merge.py"), ("agent-braid-analysis-", "tooling_mcp.py")):
+        leftovers = (("agent-braid-merge-", "git_textual_merge.py"), ("agent-braid-analysis-", "tooling_mcp.py"),
+                     ("agent-braid-index-", "git_adapter.py"), ("agent-braid-config-", "git_analysis_env.py"))
+        for name, module in leftovers:
             self.assertIn(f'prefix="{name}"', read(ROOT / "agent_braid" / module))
         for path in (NOTE, PRIVACY, PILOT / "ADMIN_GUIDE.md"):
             with self.subTest(file=path.name):
                 text = " ".join(read(path).split())
-                self.assertIn("`agent-braid-merge-*` and `agent-braid-analysis-*`", text)
+                for name, _ in leftovers:
+                    self.assertIn(f"`{name}*`", text)
                 # The companion has directories with another name, and the command does list those.
                 self.assertNotIn("`agent-braid-*`", text)
                 self.assertIn(f"`{telemetry_audit.LOG_DIR_NAME}/", text)

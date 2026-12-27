@@ -639,12 +639,14 @@ class WorkingTreeInUseTests(ValidityTestCase):
         tree = self.tree()
         (tree / "c.txt").write_text("visible\n")
         seen = []
-        original = git_adapter._git
 
-        def recording(cwd, *args, **options):
-            seen.append(args)
-            return original(cwd, *args, **options)
-        with patch.object(git_adapter, "_git", recording):
+        def recording(original):
+            def run(cwd, *args, **options):
+                seen.append(args)
+                return original(cwd, *args, **options)
+            return run
+        with patch.object(git_adapter, "_git", recording(git_adapter._git)), \
+                patch.object(git_adapter, "_git_stream", recording(git_adapter._git_stream)):
             self.pair(tree, self.commit(self.base, "branch", {"src/app.py": "app edited\n"}))
         self.assertEqual(sum("--ignored" in args for args in seen), 1)
         self.assertEqual(sum("--cached" in args for args in seen), 1)
@@ -654,14 +656,14 @@ class WorkingTreeInUseTests(ValidityTestCase):
         tree = self.tree()
         (tree / "c.txt").write_text("visible\n")
         (tree / "ignored.txt").write_text("local\n")
-        original = git_adapter._git
+        original = git_adapter._listing
 
         def with_bytes(cwd, *args, **options):
-            output = original(cwd, *args, **options)
-            return output + b"caf\xe9.log\0build\xff/\0" if "--ignored" in args else output
+            names = original(cwd, *args, **options)
+            return [*names, b"caf\xe9.log", b"build\xff/"] if "--ignored" in args else names
         branch = self.commit(self.base, "branch", {"src/app.py": "app edited\n"})
         tracks = self.commit(self.base, "tracks", {"ignored.txt": "tracked\n"})
-        with patch.object(git_adapter, "_git", with_bytes):
+        with patch.object(git_adapter, "_listing", with_bytes):
             self.assertEqual(self.pair(tree, branch)[0]["classification"], INDEPENDENT)
             self.assert_hidden(self.pair(tree, tracks)[0], reasons.HIDDEN_UNTRACKED, "ignored.txt")
 
@@ -732,12 +734,12 @@ class IgnoredDirectoryTests(ValidityTestCase):
         (tree / "c.txt").write_text("visible\n")
         branch = self.commit(self.base, "branch", {"build/new.txt": "tracked in the branch\n"})
         self.assertEqual(self.pair(tree, branch)[0]["classification"], INDEPENDENT)
-        original = git_adapter._git
+        original = git_adapter._listing
 
         def with_another(cwd, *args, **options):
-            output = original(cwd, *args, **options)
-            return output + b"BUILD/new.txt\0" if "--ignored" in args else output
-        with patch.object(git_adapter, "_git", with_another):
+            names = original(cwd, *args, **options)
+            return [*names, b"BUILD/new.txt"] if "--ignored" in args else names
+        with patch.object(git_adapter, "_listing", with_another):
             self.assert_hidden(self.pair(tree, branch)[0], reasons.HIDDEN_UNTRACKED, "build/new.txt")
 
     def test_the_ignored_names_are_indexed_once_whatever_the_other_source_adds_below_the_directory(self):

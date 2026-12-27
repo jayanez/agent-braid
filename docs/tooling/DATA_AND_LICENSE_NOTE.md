@@ -137,7 +137,7 @@ token. It cannot be undone. A file that Agent Braid did not write blocks the who
 | Execution grants, forecasting state, `~/.agent-braid`, another Agent Braid home | listed when found; delete them by hand. For another home, run the command again with `--home` |
 | Exported files, backups, receipts of an old Python installation | not listed; delete them by hand |
 | Settings that the command `notices` wrote in `DATA/notify/`, if somebody ran it | listed as kept; run `plugin notices --reset` first to remove them |
-| What a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*` and `agent-braid-analysis-*`. Laboratory and execution commands, if you used them, can leave others there | not listed; delete them by hand |
+| What a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` (a copy of the index, with the names of all files) and `agent-braid-config-*`. Laboratory and execution commands, if you used them, can leave others there | not listed; delete them by hand |
 | The plugin, and the host's caches, logs and transcripts | the answer prints the commands that remove the plugin. Claude Code can leave its files in the plugin cache ([how to remove them](../pilot/EXAMPLES.md#after-you-leave)); the rest is the host's |
 
 ## 6. Licence in plain words

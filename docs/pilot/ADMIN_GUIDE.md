@@ -95,8 +95,9 @@ refused: the server then serves no repository, and its `plugin-status` says what
   the whole deletion, and the command says which one.
 - **Not covered by the deletion:**
   - transcripts and logs of Claude Code, and files that the user exported;
-  - what a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*` and
-    `agent-braid-analysis-*`. The command does not list them; delete them by hand;
+  - what a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*`,
+    `agent-braid-analysis-*`, `agent-braid-index-*` (a copy of the index, with the names of all files) and
+    `agent-braid-config-*`. The command does not list them; delete them by hand;
   - the stores of the laboratory features, unless you add `--include system-one`, `--include otel-spans` or `--include lightning`.
     These features are off, so a pilot user who turns nothing on has no such store;
   - execution grants, forecasting state, receipts of the capture laboratory and another Agent Braid home: listed as kept when they
