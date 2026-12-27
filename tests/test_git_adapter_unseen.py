@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from agent_braid import analysis_reasons as reasons
-from agent_braid import git_adapter
+from agent_braid import git_adapter, git_textual_merge
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid.git_analysis_env import DIFF_OPTIONS, UnsafeGitCommand, analysis_command
 from tests.test_git_worktree_hidden import INDEPENDENT, HiddenTestCase
@@ -259,6 +259,135 @@ class AmbiguousNameTests(HiddenTestCase):
                 self.assertTrue(caught.exception.fixed)
         self.assertNotIn("a.txt", str(caught.exception))
         self.assertEqual(self.pair("refs/heads/work", right)[0]["classification"], INDEPENDENT)
+
+
+
+class RenamedDirectoryTests(HiddenTestCase):
+    """The base renamed a directory: two sources with no path in common conflict, and each merges with the base."""
+
+    def setUp(self):
+        super().setUp()
+        def text(*groups):  # a similarity that Git finds for a rename, and one that it does not
+            return "".join(f"line {name} {number}\n" for name, count in groups for number in range(count))
+        self.fork = self.commit(self.base, "fork", {"old/f": text(("shared", 35), ("old", 65))})
+        self.git("read-tree", self.fork)
+        self.git("rm", "-q", "--cached", "old/f")
+        blob = subprocess.run(["git", "-C", str(self.repo), "hash-object", "-w", "--stdin"], env=self.env, check=True,
+                              input=text(("shared", 35), ("new", 65)).encode(), capture_output=True).stdout.decode().strip()
+        self.git("update-index", "--add", "--cacheinfo", f"100644,{blob},new/f")
+        self.moved = self.git("commit-tree", "-p", self.fork, "-m", "moved", self.git("write-tree").strip()).strip()
+        self.git("read-tree", "HEAD")
+        self.behind = self.commit(self.fork, "behind", {"old/g": "g\n"})
+        self.text = text(("shared", 35), ("old", 50), ("new", 15))
+        self.ahead = self.commit(self.moved, "ahead", {"new/f": self.text})
+
+    def analysis(self, left, right, **options):
+        report, _ = analyze_git_with_provenance(self.request(left, right, self.moved), allow_moved_base=True,
+                                                textual_merge=True, **options)
+        return report["interactions"][0]
+
+    def test_the_merge_of_the_pair_finds_it(self):
+        self.assertEqual(self.analysis(self.ahead, self.behind)["classification"], "conflicting")
+
+    def test_a_pair_behind_a_moved_base_is_unknown_without_that_merge(self):
+        tree = self.tree()
+        self.git("reset", "-q", "--hard", self.moved, cwd=tree)
+        (tree / "new" / "f").write_text(self.text)
+        interaction = self.analysis(tree, self.behind)
+        self.assertEqual(interaction["textualMerge"], {"status": "unavailable", "reason": "worktree-source"})
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.TEXTUAL_UNAVAILABLE))
+
+    def test_a_merge_that_stopped_at_a_limit_or_failed_leaves_no_pair_independent(self):
+        left, right = self.commit(self.base, "one", {"one": "1\n"}), self.commit(self.base, "two", {"two": "2\n"})
+        for reason, expected in (("merge-limit", "unknown"), ("timeout", "unknown"), ("git-failed", "unknown"),
+                                 ("git-too-old", INDEPENDENT)):
+            with self.subTest(reason=reason), patch.object(git_adapter.TextualMerge, "merge", lambda *_: {
+                    "status": "unavailable", "reason": reason}):
+                self.assertEqual(self.pair(left, right)[0]["classification"], expected)
+
+    def test_a_request_of_the_largest_size_does_not_reach_the_limit_of_merges(self):
+        self.assertGreaterEqual(git_textual_merge.MAX_MERGES, 32 * 31 // 2 + 32)
+
+
+class NotListedTests(HiddenTestCase):
+    """Two working trees with something on one path that Git does not name, and what only the disk shows."""
+
+    def test_two_nested_repositories_on_one_path(self):
+        trees = [self.tree(name) for name in ("one", "two")]
+        for tree in trees:
+            (tree / tree.name).write_text("own\n")
+            self.git("init", "-q", str(tree / "ven"))
+        self.assertEqual(self.pair(*trees)[0]["reasons"][0], reasons.HIDDEN_NESTED)
+
+    def test_files_in_the_directory_of_a_submodule_that_was_never_checked_out(self):
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{1:040x},lib")
+        base = self.git("commit-tree", "-p", self.base, "-m", "lib", self.git("write-tree").strip()).strip()
+        trees = [self.tree(name) for name in ("one", "two")]
+        for tree in trees:
+            self.git("reset", "-q", "--hard", base, cwd=tree)
+            (tree / tree.name).write_text("own\n")
+        def pair():
+            report, _ = analyze_git_with_provenance(self.request(*trees, base), allow_moved_base=True, textual_merge=True)
+            return report["interactions"][0]
+        self.assertEqual(pair()["classification"], INDEPENDENT)
+        for tree in trees:
+            (tree / "lib" / "x").write_text("own\n")
+        self.assertEqual(pair()["reasons"][0], reasons.HIDDEN_SUBMODULE)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "needs a named pipe")
+    def test_what_no_listing_names_is_found_on_the_disk(self):
+        tree = self.tree()
+        (tree / "own").write_text("own\n")
+        (tree / "run").mkdir()
+        os.mkfifo(tree / "run" / "pipe")
+        (tree / "empty" / "below").mkdir(parents=True)
+        for number, path in enumerate(("run/pipe", "empty")):
+            with self.subTest(path):
+                self.assert_hidden(self.pair(tree, self.commit(self.base, f"r{number}", {path: "x\n"}))[0],
+                                   reasons.HIDDEN_ON_DISK, path)
+        # A tracked file that the other source edits is on the disk too, and says nothing.
+        self.assertEqual(self.pair(tree, self.commit(self.base, "edit", {"a.txt": "x\n"}))[0]["classification"], INDEPENDENT)
+
+    def test_a_name_in_another_letter_case_is_not_lost(self):
+        self.git("config", "core.ignoreCase", "true")
+        tree = self.tree()
+        if (tree / "A.TXT").exists():  # here the disk joins the two names
+            (tree / "own").write_text("own\n")
+            self.assertNotEqual(self.pair(tree, self.commit(self.base, "right", {"A.TXT": "x\n"}))[0]["classification"],
+                                INDEPENDENT)
+            return
+        other = self.tree("other")
+        for each in (tree, other):
+            (each / "A.TXT").write_text(each.name)
+        self.assertNotEqual(self.pair(tree, other)[0]["classification"], INDEPENDENT)
+
+    def test_a_stopped_cherry_pick_in_a_repository_with_reftable(self):
+        made = subprocess.run(["git", "init", "-q", "-b", "main", "--ref-format=reftable", str(self.root / "reftable")],
+                              env=self.env, capture_output=True)
+        if made.returncode:
+            self.skipTest("this Git has no reftable")
+        self.repo = self.root / "reftable"
+        self.base = self.commit(None, "base", {"a.txt": "a\n"})
+        self.git("update-ref", "refs/heads/main", self.base)
+        self.git("reset", "-q", "--hard", self.base)
+        right = self.commit(self.base, "right", {"r": "r\n"})
+        for command in ("cherry-pick", "revert"):
+            with self.subTest(command):
+                tree = self.tree(command)
+                (tree / "own").write_text("own\n")
+                self.assertEqual(self.pair(tree, right)[0]["classification"], INDEPENDENT)
+                directory = self.git("rev-parse", "--absolute-git-dir", cwd=tree).strip()
+                self.assertTrue(Path(directory, "reftable").is_dir())
+                self.git("update-ref", command.upper().replace("-", "_") + "_HEAD", right, cwd=tree)
+                self.assertEqual(self.pair(tree, right)[0]["reasons"][0], reasons.WORKTREE_MIDWAY)
+
+    def test_a_listing_that_is_read_once_is_read_to_its_end(self):
+        """`run_git` gives its reader one second and then takes what it has; `_listing` waits for the end."""
+        self.commit(self.base, "many", {f"f{number}": "x\n" for number in range(40)})
+        names = git_adapter._listing(self.repo, "diff", "--name-only", "-z", self.base, "many", "--", env=self.env, budget=None)
+        self.assertEqual(len(names), 40)
+        with patch.object(git_adapter, "MAX_GIT_OUTPUT", 20), self.assertRaisesRegex(InvalidGitAnalysis, "exceeds 8 MB"):
+            git_adapter._listing(self.repo, "diff", "--name-only", "-z", self.base, "many", "--", env=self.env, budget=None)
 
 
 if __name__ == "__main__":

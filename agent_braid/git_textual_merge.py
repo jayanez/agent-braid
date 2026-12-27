@@ -56,7 +56,7 @@ from .git_process import (
 )
 
 MINIMUM_GIT = (2, 38)
-MAX_MERGES = 64
+MAX_MERGES = 528  # 32 sources: 496 pairs, and each source with the base tip
 WALL_SECONDS = 60.0
 
 REASONS = (
@@ -116,7 +116,7 @@ class TextualMerge:
     def __enter__(self) -> "TextualMerge":
         self._temporary = tempfile.TemporaryDirectory(prefix="agent-braid-merge-")
         root = Path(self._temporary.name)
-        self._budget = GitCommandBudget(temp_root=root, wall_seconds=self.wall_seconds,
+        self._budget = GitCommandBudget(temp_root=root, wall_seconds=self.wall_seconds, max_commands=self.max_merges + 8,
                                         cancel_event=self.cancel_event)
         try:
             self._down = self._prepare(root)
