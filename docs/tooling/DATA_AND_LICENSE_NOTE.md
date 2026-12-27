@@ -26,10 +26,10 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 
 - **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. Git can
   update the date of an object file in `.git`.
-- **The `git` commands of an analysis** ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
+- **The `git` commands of an analysis** (Git 2.31 or later, [why](../pilot/ADMIN_GUIDE.md#git-versions)) ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
   command is the exception: it reads the place of the ignore file from the user's configuration, and follows
   `GIT_CONFIG_GLOBAL`. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
-  or `process` filter, uncommitted work is refused. No command of an
+  or `process` filter, or defines a hook, uncommitted work is refused. No command of an
   analysis shows a commit, and every diff is asked for without an external diff, without text conversion and without
   entering a submodule, so a program that the repository's configuration names is not started for committed work
   either ([details](PLUGIN_PRIVACY.md)).
@@ -93,7 +93,7 @@ The viewer listens only on the loopback address. Telemetry is exported only by h
 ## 4. Known defects of alpha.9
 
 `0.1.0-alpha.9` was withdrawn on 2026-12-24. Each case was run on both packages, except the last
-three: the corrections of the two before the last were run in the source and not yet on a package, and the last was only read:
+three: their corrections were run in the source and not yet on a package:
 
 | Defect of alpha.9 | In alpha.10 |
 |---|---|
@@ -103,7 +103,7 @@ three: the corrections of the two before the last were run in the source and not
 | A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
 | On committed work too, `git` can run a program that the repository's own configuration names. A plain clone does not carry such a configuration; an archive or a shared directory can | fixed |
 | A directory whose `.git`, or the configuration in it, names or borrows from another repository can be registered, and the answers then have file names and commit ids of that one | fixed: refused, with the reason |
-| `git` can fetch missing objects in a partial clone | fixed; read in the source, not observed |
+| `git` can fetch missing objects in a partial clone, with a program that the configuration of the repository names | fixed in the three analysis tools with Git 2.45 or newer, with tests |
 
 **Open in alpha.10:**
 

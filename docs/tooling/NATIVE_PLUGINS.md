@@ -955,6 +955,10 @@ session.
 - **A refusal of the Git adapter shows its reason** when the text is made of constants of the adapter, for example
   `changed file exceeds 8 MB`, and says what to do where it knows it. What Git printed is never passed on: such a failure is answered `Git observation
   failed; no relationship was determined`.
+- **A worktree source of a repository that defines a hook in its own configuration (`hook.<name>.command` or `hook.command`) is refused**, as one with a
+  `clean` or `process` filter: Git would start that program when it writes its index. Its commits are analysed.
+- **Paths in too many nested directories are refused** with that reason, when the estimate of one index passes 500 MB. 100,000
+  files 8 directories deep, in shared directories, take about 100 MB.
 - **Kind and argument refusals say what is accepted**: the three kinds, or the argument names of the tool. Names
   the caller sent are not echoed.
 - **A malformed `aim` request names the place and the accepted form.** A missing `analysisInputVersion` is
