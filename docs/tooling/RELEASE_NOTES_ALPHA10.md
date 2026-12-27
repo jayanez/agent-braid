@@ -119,8 +119,8 @@ them. Agent Braid answers when it is asked, and warns nobody by itself.
 
 ## Checked on the pilot build
 
-One artifact, made on Linux by the build workflow from commit `2c6bdc8d` (run 52050813689). `treeSha256`:
-`4df4c43eb331556691548657a65368765b6897ddec21fe73b9e802be4cd026a4`. A second build of the same commit (run 52050834019) has the same digest.
+One artifact, made on Linux by the build workflow from commit `dae9381b` (run 52108090422). `treeSha256`:
+`64d0940f9b76a63828ff739b1b73a03d7ac12b2af2d2367f480f71c4288177be`. A second build of the same commit (run 52108154953) has the same digest.
 No check used a model session. A check that was not run is not a pass.
 
 | Where | Passed | Failed | Not run |
@@ -128,13 +128,13 @@ No check used a model session. A check that was not run is not a pass.
 | macOS arm64, with Claude Code 2.1.358 | 26 | 0 | 4 |
 | Linux x86_64, on an `ubuntu-24.04` runner with Claude Code 2.1.358, without a login | 26 | 0 | 4 |
 
-- **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 143 cases with 0 false "independent" answers, eight
+- **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 157 cases with 0 false "independent" answers, eight
   parallel calls that all answered, the update from alpha.9, going back and the deletion, without a loss of data.
   Also the installation, the update, going back and the removal with the release installer and the command line of Claude Code. The marketplace was a
   local one, not GitHub. The check that a removal keeps the data removed alpha.9, because it ran after going back; the removal of this version was
   checked only together with a new installation, and by following the guide.
 - **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download, measured on a local copy, is one shallow clone of about 109 MiB, and Claude Code
-  keeps about 920 MiB on disk. On one Mac the commands took 7.6 to 10.1 s from a local copy, with a script that asked in place of a person. **That is not the
+  keeps about 920 MiB on disk. On one Mac the commands took 7.8 to 9.3 s from a local copy, with a script that asked in place of a person. **That is not the
   time of an installation from the network,** which is **pending the published build**. No time is promised.
 
 ## Not validated

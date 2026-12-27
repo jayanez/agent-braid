@@ -296,7 +296,7 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 ```
 
 Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 157 synthetic cases, with 0 wrong
-"independent" answers (pending the run on the build of `dae9381b`; until then, run from the source). It covers those cases only. On Linux the directory is `linux-x86_64`.
+"independent" answers. It covers those cases only. On Linux the directory is `linux-x86_64`.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
 `provenance.json` and `package-inventory.json` list the source commit, the dependencies and the files, and
