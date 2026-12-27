@@ -45,7 +45,7 @@ Agent Braid does not send anything to the owner. Nobody looks at your machine or
 - **Usage counts.** They are off. If you want, turn them on, look at them and send the file yourself.
 
 To turn them on: the first `setup` line shows the change and its `previewDigest`. Put that value in the place of `DIGEST` in the second one, and then
-reconnect `agent-braid` in `/mcp`. The path is **pending the published build**:
+reconnect `agent-braid` in `/mcp`. In a terminal:
 
 ```sh
 AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch

@@ -10,12 +10,11 @@ them in a session was not tried. Agent Braid answers only when you ask; it sends
 - On Linux you need glibc 2.28 or later. WSL was not tried. On any other system the installer stops, installs nothing and says why.
 - On the [pilot build](README.md#the-checks-of-the-pilot-build), the download was about 109 MiB, and Claude Code kept
   about 920 MiB on disk.
-- `<tag>` is the release, and `<commit>` is the source commit that it was built from. The tag does not contain the installer, so the two differ.
-- To see what the installer would do, without a change, run this after the `curl` line of the guide and before the next one
-  (**pending the published build**):
+- In the commands, `agent-braid--v0.1.0-alpha.10` is the release, and `10c36e9f…` is the source commit that it was built from. The tag does not contain the installer, so the two differ.
+- To see what the installer would do, without a change, run this after the `curl` line of the guide and before the next one:
 
 ```sh
-sh ~/braid.sh --host claude --ref <tag> --dry-run
+sh ~/braid.sh --host claude --ref agent-braid--v0.1.0-alpha.10 --dry-run
 ```
 
 - The installer ends with "Next: open Agent Braid setup in your selected local host". `plugin register` in the guide does that setup, so you do not
@@ -152,7 +151,7 @@ holds the earlier one. The answer does not say which is the later one; `git merg
 
 ## Turn it off for now
 
-This keeps the plugin and its data. The same line with `enable` turns it on again (**pending the published build**):
+This keeps the plugin and its data. The same line with `enable` turns it on again:
 
 ```sh
 claude plugin disable agent-braid@agent-braid --scope user

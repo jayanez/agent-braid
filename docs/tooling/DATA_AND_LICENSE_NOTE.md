@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Data and licence note for security and IT reviewers
 
-For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
+For the plugin `0.1.0-alpha.10`, a research alpha, published as a pre-release on 2026-12-27.
 
 - **Short answer.** It runs on the user's machine. There is no Agent Braid server, account or automatic upload. It
   stores file names, commit IDs and local paths; the stored reports have no file contents. One command lists its data, asks
@@ -18,7 +18,7 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 
 | Item | Alpha.10 |
 |---|---|
-| Release | tag `<tag>`, built from commit `<commit>`: **pending the published build** |
+| Release | tag `agent-braid--v0.1.0-alpha.10` (package commit `d5d036186f9dd9d551e0acbdc0aaf701175769f8`), built from source commit `10c36e9f445d19c93b0fae83f3f86e82452053f9`, published on 2026-12-27 as a pre-release |
 | Platforms | macOS arm64 and Linux x86_64 with glibc 2.28 or later. Elsewhere the installer and `plugin register` stop before any change |
 | Processes | one local MCP server per host session, over standard input and output. It starts `git` |
 | Hooks | none. The release has no companion plugin with hooks either |
@@ -217,8 +217,8 @@ derived from Harness2 (Apache-2.0), Agent Lightning (MIT), Spec Kit (MIT) and a 
   packages, and `package-inventory.json` the SHA-256 of every file.
 - **`plugin doctor`** compares the files with that inventory. It does not prove who made the package: for that,
   [build it yourself and compare](../pilot/ADMIN_GUIDE.md#verify-a-build).
-- **Fixed version.** Install with `--ref <tag>`. Without it you get the `plugin-dist` branch, which still has alpha.9. Take
-  `install.sh` at `<commit>`, because the tag has no installer.
+- **Fixed version.** Install with `--ref agent-braid--v0.1.0-alpha.10`. Without it you get the `plugin-dist` branch, which still has alpha.9. Take
+  `install.sh` at `10c36e9f445d19c93b0fae83f3f86e82452053f9`, because the tag has no installer.
 
 ## 9. More detail
 
