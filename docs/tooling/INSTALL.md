@@ -35,7 +35,7 @@ in a user-owned virtual environment, selecting the optional `tooling` extra for
 MCP (`mcp==2.3.0`). Core analysis has no runtime dependencies. Both artifacts
 contain canonical skills and host metadata; installed lookup uses package
 resources and works outside a source checkout. The legacy
-`python -m agent_braid.mcp_runtime` endpoint retains its six-tool contract.
+`python -E -P -m agent_braid.mcp_runtime` endpoint retains its six-tool contract.
 
 When `python3` is older than 3.12, the first line says so and no environment is made. Then use the name of a newer one, such as
 `python3.12`, in the first two lines.
@@ -64,8 +64,10 @@ pre-release `v0.1.0-alpha.2` (no PyPI; see the
 [release record](../../specs/060-portable-prompt-names/evidence/release-0.1.0a2.md)); no plugin release
 accompanied it, because the plugin publishes no prompts. The source tree is `0.1.0a3`, which is
 not published. The native plugin has its own version line
-(latest published `0.1.0-alpha.9`, rollback target `0.1.0-alpha.8`; see [Native AI plugins](NATIVE_PLUGINS.md)). Updating needs no host configuration
-edit: update the package and reconnect the host. To roll back, reinstall the
+(latest published `0.1.0-alpha.9`, rollback target `0.1.0-alpha.8`; see [Native AI plugins](NATIVE_PLUGINS.md)). To update, update the
+package and reconnect the host. **An entry that a version before 2026-12-27 wrote must be replaced too:** it can load code of the
+repository that you open. Run `agent-braid tooling update` once for each host, with the options of the installation (preview, then
+apply); `agent-braid tooling doctor` says `outdated` until then. To roll back, reinstall the
 earlier package; it lists only the prefixed names.
 
 Key collision: if the portable server is registered under the key `agent-braid` next to
@@ -156,8 +158,8 @@ receipt-owned lifecycle (SPEC-068; contract
 [opencode-legacy-profile](../../specs/068-opencode-native-integration/contracts/opencode-legacy-profile.md)).
 `preview`, `apply`, `update`, `uninstall` and `doctor` behave as for the other
 hosts, and the Codex and Claude profiles are unchanged. It writes the server entry
-to `mcp.<name>` (default `agent-braid`) as a local `python -m agent_braid tooling
-serve` command with `codemode: false`, and copies the prefixed `agent-braid-*`
+to `mcp.<name>` (default `agent-braid`) as a local `python -E -P -m agent_braid
+tooling serve` command with `codemode: false`, and copies the prefixed `agent-braid-*`
 skills. It writes no `permission` configuration.
 
 | Scope | Configuration | Skills |
@@ -210,6 +212,6 @@ System One shadow mode is a separate default-off consent, never implied by
 telemetry consent. For the native plugin it is persisted with
 `plugin setup --system-one shadow`, previewed and applied with the shown digest,
 and takes effect after reconnect. For the standalone portable server it is
-`python -m agent_braid.tooling_mcp --system-one shadow`. The
+`python -E -P -m agent_braid.tooling_mcp --system-one shadow`. The
 [System One shadow guide](SYSTEM_ONE_SHADOW.md) covers what is recorded, report,
 purge and limits; [plugin privacy](PLUGIN_PRIVACY.md) states the data boundary.

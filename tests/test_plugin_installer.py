@@ -49,6 +49,20 @@ class InstallerCase(unittest.TestCase):
 
 
 class PluginInstallerTests(InstallerCase):
+    def test_a_program_of_the_current_directory_never_starts(self):
+        self.host('claude')
+        planted, marker = self.base / 'clone', self.base / 'ran'
+        planted.mkdir()
+        for name in ('uname', 'getconf', 'sed', 'awk', 'grep', 'claude', 'git'):
+            (planted / name).write_text(f"#!/bin/sh\n: > '{marker}'\n")
+            (planted / name).chmod(0o755)
+        for value in ('.:{}', ':{}', '{}:', 'relative/..:{}'):
+            with self.subTest(value):
+                result = subprocess.run(['/bin/sh', str(ROOT / 'install.sh'), '--host', 'claude', '--dry-run'], cwd=planted,
+                                        env=dict(self.env, PATH=value.format(self.env['PATH'])), capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(marker.exists())
+
     def test_no_host_refuses_without_installation(self):
         result = self.run_installer()
         self.assertEqual(result.returncode, 2)

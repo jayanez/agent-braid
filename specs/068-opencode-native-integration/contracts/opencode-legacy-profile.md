@@ -25,12 +25,15 @@ refuses with `ambiguous_configuration` and names both paths.
 "mcp": {
   "<name>": {
     "type": "local",
-    "command": ["<python>", "-m", "agent_braid", "tooling", "serve", ...],
+    "command": ["<python>", "-E", "-P", "-m", "agent_braid", "tooling", "serve", ...],
     "codemode": false
   }
 }
 ```
 
+- `-E -P` (added 2026-12-27) keeps the directory in which the host starts the server, which can be a repository with a
+  directory `agent_braid`, out of the places where Python looks for the server's code. `doctor` says `outdated` for an
+  entry without them, and `update` replaces it.
 - `<name>` defaults to `agent-braid`, as for the other hosts (D13). Tools appear
   as `agent-braid_<tool>` and prompts as `agent-braid:<prompt>` commands (D10).
   The same key as the native plugin means the legacy entry shadows the plugin's

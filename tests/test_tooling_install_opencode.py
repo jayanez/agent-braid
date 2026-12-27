@@ -81,7 +81,7 @@ class LifecycleTests(Base):
         self.assertEqual(list(entry), ["type", "command", "codemode"])
         self.assertEqual((entry["type"], entry["codemode"]), ("local", False))
         self.assertNotIn("protocol", entry)
-        self.assertEqual(entry["command"][1:5], ["-m", "agent_braid", "tooling", "serve"])
+        self.assertEqual(entry["command"][1:7], ["-E", "-P", "-m", "agent_braid", "tooling", "serve"])
         self.assertIn(str(self.source), entry["command"])
         self.assertEqual(len(list(self.skills.glob("agent-braid-*/SKILL.md"))), 5)
         receipt = json.loads(self.receipt.read_text())

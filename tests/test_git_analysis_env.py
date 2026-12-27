@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -9,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agent_braid import git_adapter
+from agent_braid import cli, git_adapter, git_counterexamples, git_replay, system_one_verified_acquisition, tooling_capture
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid import git_analysis_env
 from agent_braid.git_analysis_env import analysis_environment
@@ -36,6 +38,43 @@ def _repository(path, files):
 
 
 class AnalysisEnvironmentTests(unittest.TestCase):
+    def test_no_command_starts_a_git_of_the_current_directory(self):
+        with tempfile.TemporaryDirectory() as place:
+            root = Path(place).resolve()
+            commit = _repository(root / "repo", {"a": "a\n"})
+            marker, planted = root / "ran", root / "repo" / "git"
+            planted.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n")
+            planted.chmod(0o755)
+            request = root / "request.json"
+            request.write_text(json.dumps({"gitAnalysisRequestVersion": "0.1.0-alpha", "repository": str(root / "repo"),
+                                           "baseRevision": commit, "operations": [
+                {"instanceId": name, "attemptId": name, "dependencies": [], "uncertainPaths": [],
+                 "source": {"kind": "commit", "revision": commit}} for name in ("one", "two")]}))
+            command = [sys.executable, "-m", "agent_braid", "analyze-git", str(request), "--provenance-output", str(root / "p.json")]
+            done = subprocess.run(command, cwd=root / "repo", capture_output=True, text=True, env={
+                "PATH": ".:" + os.environ["PATH"], "HOME": str(root), "PYTHONPATH": str(Path(__file__).resolve().parents[1])})
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertFalse(marker.exists())
+
+    def test_the_command_line_cleans_the_search_path_for_what_it_starts(self):
+        """The analysis cleans its own, so the test above does not hold this line."""
+        with tempfile.TemporaryDirectory() as place, patch.dict(os.environ, {"PATH": ".:/usr/bin::/bin"}), \
+                contextlib.redirect_stderr(io.StringIO()):
+            cli.main(["analyze-git", f"{place}/missing.json", "--provenance-output", f"{place}/p.json"])
+            self.assertEqual(os.environ["PATH"], "/usr/bin:/bin")
+
+    def test_no_private_environment_keeps_a_relative_entry_of_the_search_path(self):
+        """The servers that do not start through ``cli.main`` use them for ``analyze`` and ``prepare``."""
+        with tempfile.TemporaryDirectory() as place, patch.dict(os.environ, {"PATH": ".:/usr/bin::bin:/bin"}):
+            for made in (git_replay._sanitized_environment(Path(place) / "home"), system_one_verified_acquisition._env()):
+                self.assertEqual(made["PATH"], "/usr/bin:/bin")
+            script = "import os; print(os.environ['PATH'])"
+            done = git_counterexamples._run_supervised([sys.executable, "-c", script], b"", 20)
+            self.assertEqual(done["stdout"].decode().strip(), "/usr/bin:/bin")
+            with patch.object(tooling_capture.subprocess, "run") as run:
+                tooling_capture._git(Path(place), "status")
+            self.assertEqual(run.call_args.kwargs["env"]["PATH"], "/usr/bin:/bin")
+
     def test_only_allowlisted_variables_are_inherited(self):
         inherited = {
             "PATH": "/usr/bin:/bin", "HOME": "/somewhere/else", "XDG_CONFIG_HOME": "/somewhere/xdg",
@@ -48,6 +87,10 @@ class AnalysisEnvironmentTests(unittest.TestCase):
         with patch.dict(os.environ, inherited, clear=True):
             env = analysis_environment()
         self.assertEqual(env["PATH"], "/usr/bin:/bin")
+        for value, kept in ((".:/usr/bin", "/usr/bin"), (":/usr/bin:", "/usr/bin"), ("bin:/usr/bin:../x:/bin", "/usr/bin:/bin"),
+                            ("", os.defpath), (".", os.defpath)):
+            with self.subTest(value), patch.dict(os.environ, {"PATH": value}, clear=True):
+                self.assertEqual(analysis_environment()["PATH"], kept)
         for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                      "GIT_EXTERNAL_DIFF", "GIT_CONFIG_PARAMETERS", "GIT_SSH_COMMAND", "UNRELATED"):
             self.assertNotIn(name, env)
@@ -378,6 +421,17 @@ class UserIgnoreFileTests(unittest.TestCase):
         for tree in self.trees:
             (tree / ".gitattributes").write_text("*.txt filter=probe\n")
         self.assertEqual(self.analyze()[1], [[".gitattributes", "a.txt"], [".gitattributes", "b.txt"]])
+        self.assertFalse(marker.exists())
+
+    def test_the_question_for_the_user_ignore_file_starts_no_git_of_the_current_directory(self):
+        """Asked directly: ``cli.main`` cleans the search path too, and would hide it."""
+        marker, planted = self.root / "ran", self.root / "git"
+        planted.write_text(f"#!/bin/sh\n: > '{marker}'\nexit 1\n")
+        planted.chmod(0o755)
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.root)
+        with patch.dict(os.environ, {"PATH": ".:" + os.environ["PATH"]}):
+            git_analysis_env.user_excludes_file()
         self.assertFalse(marker.exists())
 
     def test_no_home_means_no_user_ignore_file(self):

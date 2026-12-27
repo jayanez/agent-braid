@@ -45,7 +45,7 @@ The serial revision remains available by omitting --mode parallel.
 Configure canonical roots explicitly, without persistent host registration:
 
 ```sh
-python -m agent_braid.mcp_runtime --source-root /owned/source \
+python -E -P -m agent_braid.mcp_runtime --source-root /owned/source \
   --result-parent /owned/results --grant-store /owned/grants
 ```
 

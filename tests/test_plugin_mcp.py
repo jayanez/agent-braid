@@ -12,6 +12,7 @@ import importlib.util
 from tests import test_plugin_registry as registry_tests
 from agent_braid import plugin_mcp
 from agent_braid.plugin_mcp import PluginRouter
+from agent_braid.tooling_assets import SKILL_NAMES
 from agent_braid.plugin_registry import RegistryError, RegistryStale, load, plan_setup, apply
 from tests.spec060_golden import golden, normalize
 
@@ -710,6 +711,11 @@ class PluginSdkTests(unittest.IsolatedAsyncioTestCase):
                 definitions = {tool.name: tool for tool in (await client.list_tools()).tools}
                 names = set(definitions)
                 self.assertEqual(names, {'plugin-status', 'workspaces', 'analyze-work', 'analyze', 'prepare'})
+                # The plugin names its skills without the prefix of the standalone installation, which its user does not have.
+                for name, tool in definitions.items():
+                    texts = tool.model_dump_json()
+                    for skill in (*SKILL_NAMES, 'agent-braid-setup', 'agent-braid-telemetry-audit'):
+                        self.assertNotIn(skill, texts, name)
                 response = await client.call_tool('analyze-work', {'workspaceId': identifier, 'kind': 'aim', 'request': sample})
                 value = response.structured_content
                 self.assertEqual(value['status'], 'ok')

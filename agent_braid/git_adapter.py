@@ -610,9 +610,13 @@ def _repo_root(path: Path, env: dict[str, str] | None = None,
                       "repository root"))
     _require(root.is_absolute() and root.is_dir(), "repository must be a non-bare worktree")
     root = root.resolve()
-    # `core.worktree` can name the checkout of another repository, and every later command runs in `root`.
+    # `core.worktree` can name the checkout of another repository, and every later command runs in `root`. It can also name
+    # another directory of this one, and then the files of `path` would not be the ones that are read.
     _require(root == path or _git_directory(root, env, budget) == _git_directory(path, env, budget),
              "the Git data of the directory names a working tree of another repository")
+    asked = path.resolve()  # "." has no parents
+    _require(any(os.path.samefile(root, place) for place in (asked, *asked.parents)),
+             "the Git data of the directory names a working tree that does not hold it")
     return root
 
 
@@ -649,10 +653,7 @@ def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitComman
                 _require(seen.st_size <= INDEX_BYTES, "the index of the working tree exceeds 512 MB")
                 with private.open("xb") as copy:
                     while piece := stream.read(1024 * 1024):
-                        if budget is not None and budget.cancel_event is not None and budget.cancel_event.is_set():
-                            raise GitExecutionCancelled("Git execution was cancelled")
-                        if budget is not None and time.monotonic() - budget.started_at > budget.wall_seconds:
-                            raise GitExecutionTimeout(f"end-to-end Git budget exceeded ({budget.wall_seconds:g} seconds)")
+                        _check_budget(budget)
                         copy.write(piece)
             os.utime(private, ns=(seen.st_atime_ns, seen.st_mtime_ns))
         except FileNotFoundError:
@@ -701,10 +702,18 @@ def _git_directory(path: Path, env: dict[str, str] | None, budget: GitCommandBud
 
 def _common_identity(root: Path, base: str, env: dict[str, str] | None = None,
                      budget: GitCommandBudget | None = None) -> str:
-    roots = _text(_git(root, "rev-list", "--max-parents=0", base, env=env, budget=budget),
+    roots = _text(_git(root, "rev-list", "--max-parents=0", base, "--", env=env, budget=budget),
                   "root commits").splitlines()
     _require(bool(roots), "repository has no root commit")
     return hashlib.sha256("\n".join(sorted(roots)).encode()).hexdigest()
+
+
+def _check_budget(budget: GitCommandBudget | None) -> None:
+    """Stop work between two Git commands when the call was cancelled or its time is over."""
+    if budget is not None and budget.cancel_event is not None and budget.cancel_event.is_set():
+        raise GitExecutionCancelled("Git execution was cancelled")
+    if budget is not None and time.monotonic() - budget.started_at > budget.wall_seconds:
+        raise GitExecutionTimeout(f"end-to-end Git budget exceeded ({budget.wall_seconds:g} seconds)")
 
 
 def _resolve(root: Path, revision: str, env: dict[str, str] | None = None,
@@ -721,8 +730,10 @@ def _resolve(root: Path, revision: str, env: dict[str, str] | None = None,
                               env=env, budget=budget, allow_failure=True)
         _require(process.returncode == 0, "revision not found", **found)
         # Git takes a tag before a branch of the same name and only warns; the caller most likely means the branch.
-        _require(b"ambiguous" not in process.stderr, "revision is ambiguous: more than one ref has this name",
-                 pointer=pointer, expected="a full name, such as refs/heads/ followed by the name of the branch")
+        # A full commit id is always the commit, also when a ref has that name.
+        _require(b"ambiguous" not in process.stderr or re.fullmatch("[0-9a-fA-F]{40}", revision) is not None,
+                 "revision is ambiguous: more than one ref has this name", pointer=pointer,
+                 expected="a full commit id, or a full name such as refs/heads/ followed by the name of the branch")
         output = process.stdout
     value = _text(output, "revision")
     _require(len(value) == 40 and all(char in "0123456789abcdef" for char in value),
@@ -1551,7 +1562,7 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
     if _history_rewritten(root, env, budget):
         return dict.fromkeys(combinations(names, 2), reasons.HISTORY_INCOMPLETE)
     reach = _Reach({commit: 1 << position for position, commit in enumerate(own)})
-    _git_stream(root, "rev-list", "--topo-order", "--parents", *own, "--not", base, env=env, budget=budget, sink=reach)
+    _git_stream(root, "rev-list", "--topo-order", "--parents", *own, "--not", base, "--", env=env, budget=budget, sink=reach)
     cut = reach.open if reach.open and _history_cut(root, env, budget) else 0
     found = {}
     for left, right in combinations(names, 2):
@@ -1570,7 +1581,7 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
 
 def _below(paths: list[str], directories: set[str]) -> bool:
     """Whether a path is inside one of the directories."""
-    return any(str(above) in directories for path in paths for above in PurePosixPath(path).parents)
+    return bool(directories) and any(str(above) in directories for path in paths for above in PurePosixPath(path).parents)
 
 
 def _base_between(root: Path, one: str, other: str, env: dict[str, str] | None,
@@ -1610,7 +1621,7 @@ def _base_in_doubt(left: dict, right: dict, merged: bool, base_between) -> bool:
     if _below(earlier["added"], later["gone"]) or not merged and earlier["added"] and b"D" in changes[::2]:
         return True
     put_back = set(changes[1::2]) - earlier["drift"]
-    return _paths_overlap([_decode(item, "changed path") for item in put_back], earlier["paths"])
+    return bool(put_back) and _paths_overlap([_decode(item, "changed path") for item in put_back], earlier["paths"])
 
 
 def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
@@ -1652,6 +1663,7 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
     sentence = {"clean": reasons.TEXTUAL_CLEAN, "conflict": reasons.TEXTUAL_CONFLICT,
                 "unavailable": reasons.TEXTUAL_UNAVAILABLE}
     for interaction in report["interactions"]:
+        _check_budget(budget)
         pair = interaction["left"], interaction["right"]
         shared = [related[pair]] if pair in related else []
         added = shared + hidden.get(pair, []) + [

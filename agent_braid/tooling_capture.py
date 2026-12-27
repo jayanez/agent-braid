@@ -27,6 +27,7 @@ from . import tooling_subscription as subscription_policy
 from . import tooling_model_identity as model_identity_policy
 from . import tooling_subscription_estimate as estimate_policy
 from . import tooling_registration_v6 as source_registration
+from .git_analysis_env import absolute_search_path
 from .tooling_fixtures import FixtureInventoryError, load_inventory
 
 
@@ -675,7 +676,7 @@ def _git_dirty(root: Path) -> bool:
 
 
 def _git(root: Path, *args: str) -> str:
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C",
+    env = {"PATH": absolute_search_path(os.environ.get("PATH")), "LC_ALL": "C",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
            "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
     try:

@@ -15,6 +15,7 @@ import tempfile
 from .analysis import _canonical, _digest
 from .git_analysis_env import analysis_command, analysis_environment
 from .git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
+from .git_analysis_env import absolute_search_path
 from .utility_budget_observer import observe_git_budget
 from .git_process import (
     GitCommandBudget,
@@ -62,7 +63,7 @@ def _sanitized_environment(home: Path) -> dict[str, str]:
     """Build a bounded Git environment without inheriting config or remotes."""
     home.mkdir(parents=True, exist_ok=True)
     return_env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "PATH": absolute_search_path(os.environ.get("PATH")),
         "HOME": str(home),
         "TMPDIR": str(home),
         "LC_ALL": "C",

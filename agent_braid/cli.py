@@ -202,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
         if command == "recover-policy-run":
             policy_parser.add_argument("--action", choices=("resume", "abort"), required=True)
     args = parser.parse_args(argv)
+    from .git_analysis_env import absolute_search_path
+    os.environ["PATH"] = absolute_search_path(os.environ.get("PATH"))
     if args.command == "telemetry":
         from .tooling_telemetry_cli import run
         return run(args)
