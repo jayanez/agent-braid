@@ -1,11 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 import os
 from pathlib import Path
+import re
+import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
 
+from scripts.build_native_plugin import VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
+TAG = f'agent-braid--v{VERSION}'
 
 
 class InstallerCase(unittest.TestCase):
@@ -205,13 +211,13 @@ class ClaudeUpdateTests(InstallerCase):
                 + '",\n "scope": "user" }, { "id": "agent-braid@agent-braid", "version": "0.0.1", "scope": "project" } ]')
 
     def test_a_rerun_from_the_same_source_updates_and_prints_the_version(self):
-        self.host('claude', marketplaces=self.KNOWN, plugins=self.installed('0.1.0-alpha.10'))
+        self.host('claude', marketplaces=self.KNOWN, plugins=self.installed(VERSION))
         result = self.run_installer('--host', 'claude')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text().splitlines(), [
             self.INSTALL + 'plugin-dist --scope user', 'claude plugin marketplace update agent-braid',
             'claude plugin update agent-braid@agent-braid --scope user'])
-        self.assertIn('Installed for Claude Code: agent-braid 0.1.0-alpha.10\n', result.stdout)
+        self.assertIn(f'Installed for Claude Code: agent-braid {VERSION}\n', result.stdout)
 
     def test_a_first_install_runs_no_update(self):
         self.host('claude', marketplaces='[{ "name": "agent-braid-other" }]')
@@ -232,17 +238,35 @@ class ClaudeUpdateTests(InstallerCase):
 
     def test_a_refused_source_prints_the_exact_remove_command_and_stops(self):
         self.host('claude', marketplaces=self.KNOWN, refuses_install=True)
-        result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
+        result = self.run_installer('--host', 'claude', '--ref', TAG)
         self.assertEqual(result.returncode, 2)
-        self.assertIn('\n  claude plugin marketplace remove agent-braid\n', result.stderr)
+        self.assertIn('\n  claude plugin marketplace remove agent-braid\n'
+                      f"  sh {ROOT / 'install.sh'} --host claude --ref {TAG}\n", result.stderr)
         self.assertIn('the installed plugin was not changed', result.stderr)
-        self.assertEqual(self.log.read_text().splitlines(), [self.INSTALL + 'agent-braid--v0.1.0-alpha.10 --scope user'])
+        self.assertEqual(self.log.read_text().splitlines(), [self.INSTALL + TAG + ' --scope user'])
+
+    def test_the_rerun_line_gives_every_option_back_to_a_shell(self):
+        self.host('claude', marketplaces=self.KNOWN, refuses_install=True)
+        copy = self.base / "it's $(touch ran) here" / 'agent-braid-install.sh'
+        copy.parent.mkdir()
+        shutil.copyfile(ROOT / 'install.sh', copy)
+        options = ['--host', 'claude', '--marketplace', "https://example.test/a b'$HOME;*#", '--ref', 'x y']
+        piped = 'curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/develop/install.sh | '
+        for command, source, start in ((['/bin/sh', str(copy)], None, ['sh', str(copy)]),
+                                       (['/bin/sh', '-s', '--'], copy.read_text(), ['sh', '-s', '--'])):
+            with self.subTest(start=start):
+                result = subprocess.run([*command, *options], env=self.env, capture_output=True, text=True, input=source or '')
+                self.assertEqual(result.returncode, 2)
+                lines = result.stderr.splitlines()
+                line = lines[lines.index('  claude plugin marketplace remove agent-braid') + 1].strip()
+                self.assertEqual(line.startswith(piped), source is not None)
+                self.assertEqual(shlex.split(line.removeprefix(piped)), start + options)
 
     def test_a_pinned_release_must_be_the_version_the_host_reports(self):
-        for version, code in (('0.1.0-alpha.10', 0), ('0.1.0-alpha.9', 2)):
+        for version, code in ((VERSION, 0), ('0.1.0-alpha.9', 2)):
             with self.subTest(version):
                 self.host('claude', plugins=self.installed(version))
-                result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
+                result = self.run_installer('--host', 'claude', '--ref', TAG)
                 self.assertEqual(result.returncode, code, result.stderr)
                 self.assertEqual('not the requested' in result.stderr, code == 2)
 
@@ -255,22 +279,22 @@ class ClaudeUpdateTests(InstallerCase):
                 '"args": [ "plugin", "serve" ] } }, "version": "%s", "scope": "user", "projectEnabled": false }]',
                 '[{ "id": "agent-braid@agent-braid", "version": "0.0.1", "scope": "project" }, '
                 '{ "version": "%s", "id": "agent-braid@agent-braid", "scope": "user" }]'):
-            for version, code in (('0.1.0-alpha.10', 0), ('0.1.0-alpha.9', 2)):
+            for version, code in ((VERSION, 0), ('0.1.0-alpha.9', 2)):
                 with self.subTest(layout=layout, version=version):
                     self.host('claude', plugins=layout % version)
-                    result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
+                    result = self.run_installer('--host', 'claude', '--ref', TAG)
                     self.assertEqual(result.returncode, code, result.stderr)
                     self.assertEqual(f'plugin version {version}, not the requested' in result.stderr, code == 2)
                     self.assertEqual('Installed for Claude Code: agent-braid ' + version in result.stdout, code == 0)
 
     def test_a_pinned_release_that_cannot_be_confirmed_fails(self):
-        entry = '{ "id": "agent-braid@agent-braid", "version": "0.1.0-alpha.10", "scope": "%s" }'
+        entry = '{ "id": "agent-braid@agent-braid", "version": "' + VERSION + '", "scope": "%s" }'
         for listed in ('[]', '', 'not json', '[' + entry % 'project' + ']', '[' + entry % 'user',
                        '[{ "id": "agent-braid@agent-braid", "scope": "user" }]',
                        '[{ "id": "x@y", "scope": "user", "nested": ' + entry % 'user' + ' }]'):
             with self.subTest(listed):
                 self.host('claude', plugins=listed)
-                result = self.run_installer('--host', 'claude', '--ref', 'agent-braid--v0.1.0-alpha.10')
+                result = self.run_installer('--host', 'claude', '--ref', TAG)
                 self.assertEqual(result.returncode, 2)
                 self.assertIn('Could not confirm the installed version', result.stderr)
                 self.assertNotIn('Installed for Claude Code', result.stdout)
@@ -286,6 +310,19 @@ class ClaudeUpdateTests(InstallerCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.log.read_text().splitlines()), 3)
         self.assertIn('No provider session was started', result.stdout)
+
+    def test_a_download_that_was_cut_in_the_pipe_does_nothing(self):
+        text = (ROOT / 'install.sh').read_text()
+        self.host('claude')
+        last = text.rindex('\n', 0, -1) + 1
+        self.assertEqual(text[last:], '{ main "$@"; }\n')
+        lines = [match.end() for match in re.finditer('\n', text[:last])]
+        for end in [*lines[::5], *range(last, len(text) - 2)]:
+            with self.subTest(end=end):
+                result = subprocess.run(['/bin/sh', '-s', '--', '--host', 'claude'], env=self.env, capture_output=True,
+                                        text=True, input=text[:end])
+                self.assertEqual(result.stdout, '')
+                self.assertFalse(self.log.exists())
 
 
 class OpenCodeInstallerTests(InstallerCase):
