@@ -204,13 +204,16 @@ class PrivateIndexTests(HiddenTestCase):
             with git_adapter._private_index(tree, None, None):
                 self.fail("it was copied")
 
-    def test_an_analysis_does_not_take_or_need_the_lock_of_the_index(self):
+    def test_a_working_tree_without_an_index_is_answered_and_one_that_cannot_be_read_is_refused(self):
         tree, right = self.tree(), self.commit(self.base, "right", {"r": "r\n"})
-        (tree / "a.txt").write_text("edited\n")
-        lock = Path(str(self.index(tree)) + ".lock")
-        lock.write_text("held by another command")
-        self.assertEqual(self.pair(tree, right)[0]["classification"], INDEPENDENT)
-        self.assertEqual(lock.read_text(), "held by another command")
+        index = self.index(tree)
+        index.unlink()
+        self.assertNotEqual(self.pair(tree, right)[0]["classification"], INDEPENDENT)
+        index.symlink_to(index.name)  # a link to itself
+        with self.assertRaisesRegex(InvalidGitAnalysis, "could not be copied") as caught:
+            with git_adapter._private_index(tree, None, None):
+                self.fail("it was copied")
+        self.assertTrue(caught.exception.fixed)
 
     def test_the_copy_keeps_the_date_so_an_edit_of_the_same_size_is_seen(self):
         """Git trusts the size and date of a file older than its index; a copy with a new date would hide this one."""
@@ -226,6 +229,15 @@ class PrivateIndexTests(HiddenTestCase):
         os.utime(file, moment)
         with patch.object(git_adapter, "_STRICT_STAT", ("-c", "core.trustctime=false")):
             self.assertEqual(self.pair(tree, right)[0]["classification"], "conflicting")
+
+    def test_a_temporary_directory_in_the_working_tree_is_no_change_of_it(self):
+        tree, right = self.tree(), self.commit(self.base, "right", {"r": "r\n"})
+        (tree / "own").write_text("own\n")
+        (tree / "tmp").mkdir()
+        with patch("tempfile.tempdir", str(tree / "tmp")):
+            interaction, provenance = self.pair(tree, right)
+        self.assertEqual(interaction["classification"], INDEPENDENT, interaction)
+        self.assertEqual([change["path"] for change in provenance["operations"][0]["changes"]], ["own"])
 
     def test_the_copies_are_deleted(self):
         tree, right = self.tree(), self.commit(self.base, "right", {"r": "r\n"})
@@ -277,6 +289,8 @@ class DiskTests(HiddenTestCase):
         (tree / "empty").mkdir()
         self.assertFalse(marks._filled(b"empty"))
         self.assertFalse(marks._filled(b"absent/lib"))
+        with patch("os.scandir", side_effect=PermissionError):
+            self.assertTrue(marks._filled(b"empty"))
 
 
 class MessageTests(HiddenTestCase):
@@ -309,9 +323,14 @@ class MessageTests(HiddenTestCase):
     def test_a_bad_line_in_a_file_of_the_project_changes_no_answer(self):
         """The file is committed, so with an answer of `unknown` no working tree of the project would get another one."""
         for number, (name, content) in enumerate(((".gitattributes", "!lib/** text\n"), (".gitattributes", "*.png binary,-diff\n"),
+                                                  ("lib/.gitattributes", "[attr]macro -text\n"),
+                                                  (".gitattributes", "*.png " + "a" * 2100 + "\n"),
                                                   (".gitattributes", None), (".gitignore", None))):
             with self.subTest(name=name, content=content):
                 tree = self.tree(f"tree{number}")
+                (tree / "lib").mkdir()
+                (tree / "lib" / "x").write_text("x\n")
+                self.git("add", "lib/x", cwd=tree)
                 (tree / name).unlink(missing_ok=True)
                 if content is None:
                     (tree / name).symlink_to("a.txt")
@@ -321,7 +340,8 @@ class MessageTests(HiddenTestCase):
                 self.git("commit", "-q", "-m", "project", cwd=tree)
                 base = self.git("rev-parse", "HEAD", cwd=tree).strip()
                 (tree / "own").write_text("own\n")
-                os.utime(tree / "c.txt", (1_000_000_000, 1_000_000_000))  # so Git compares it, and reads the attributes
+                for file in ("c.txt", "lib/x"):
+                    os.utime(tree / file, (1_000_000_000, 1_000_000_000))  # so Git compares it, and reads the attributes
                 read = []
                 original = git_adapter._unread
                 with patch.object(git_adapter, "_unread", lambda messages: read.extend(messages) or original(messages)):
@@ -335,9 +355,14 @@ class MessageTests(HiddenTestCase):
                          (["q dir'x/in"], False))
         self.assertEqual(git_adapter._unread([b"warning: could not open directory 'a?b/': Permission denied"]), ([], True))
         self.assertEqual(git_adapter._unread([b"warning: unable to access 'sub/dir/.git': Permission denied"]), ([], True))
+        for name in (b"x? is not a valid attribute name: y", b"[attr]? not allowed: .gitattributes:1"):
+            self.assertEqual(git_adapter._unread([b"warning: could not open directory '" + name + b"/': Permission denied"]), ([], True))
+        self.assertEqual(git_adapter._unread([b"warning: could not open directory 'x is not a valid attribute name: y",
+                                              b"hint: z/': Permission denied"]), ([], True))
         self.assertEqual(git_adapter._unread([b"warning: unable to access 'x.gitignore': Permission denied"]), ([], True))
         for harmless in (b"warning: in the working copy of 'a', LF will be replaced by CRLF the next time Git touches it",
                          b"warning: LF will be replaced by CRLF in a.",
+                         b"ignoring XTRA extension",
                          b"The file will have its original line endings in your working directory"):
             self.assertEqual(git_adapter._unread([harmless]), ([], False), harmless)
         original = git_adapter._git_result
@@ -412,6 +437,24 @@ class LimitTextTests(HiddenTestCase):
             self.assertIn(words, text)
 
 
+class MarkedAndGoneTests(HiddenTestCase):
+    def test_a_marked_file_that_is_not_on_disk_leaves_no_pair_independent(self):
+        base = self.commit(self.base, "directory", {"old/f": "f\n" * 20})
+        right = self.commit(base, "right", {"old/g": "g\n"})
+        for mark in ("--assume-unchanged", "--skip-worktree"):
+            with self.subTest(mark):
+                tree = self.tree(mark.strip("-"))
+                self.git("checkout", "-q", "--detach", base, cwd=tree)
+                (tree / "a.txt").write_text("edited\n")
+                self.git("update-index", mark, "old/f", cwd=tree)
+                report, _ = analyze_git_with_provenance(self.request(tree, right, base))
+                self.assertEqual(report["interactions"][0]["classification"], INDEPENDENT)
+                (tree / "old").rename(tree / "ignored.txt")
+                report, _ = analyze_git_with_provenance(self.request(tree, right, base))
+                self.assertEqual((report["interactions"][0]["classification"], report["interactions"][0]["reasons"][0]),
+                                 ("unknown", reasons.HIDDEN_INDEX_MARK))
+
+
 class CommittedAndUndoneTests(HiddenTestCase):
     def test_a_commit_that_the_index_and_the_files_put_back_still_counts(self):
         tree = self.tree()
@@ -447,10 +490,44 @@ class CommittedAndUndoneTests(HiddenTestCase):
         right = self.commit(base, "right", {"old/g": "g\n"})
         self.assertNotEqual(subprocess.run(["git", "-C", str(self.repo), "merge-tree", "--write-tree", head, right],
                                            capture_output=True).returncode, 0)
-        report, provenance = analyze_git_with_provenance(self.request(tree, right, base))
-        self.assertEqual([change["path"] for change in provenance["operations"][0]["changes"]], ["a.txt"])
-        interaction, = report["interactions"]
+        def ask():
+            report, provenance = analyze_git_with_provenance(self.request(tree, right, base))
+            return report["interactions"][0], [change["path"] for change in provenance["operations"][0]["changes"]]
+        interaction, changed = ask()
+        self.assertEqual(changed, ["a.txt"])
         self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.HIDDEN_COMMITTED))
+        for name in ("f", "h"):
+            with (tree / "old" / name).open("a") as stream:
+                stream.write("edited\n")
+        for stage in (False, True):
+            with self.subTest("put back and edited", staged=stage):
+                if stage:
+                    self.git("add", "old", cwd=tree)
+                interaction, changed = ask()
+                self.assertEqual(changed, ["a.txt", "old/f", "old/h"])
+                self.assertEqual((interaction["classification"], interaction["reasons"][0]),
+                                 ("unknown", reasons.HIDDEN_COMMITTED))
+
+    def test_a_directory_that_only_the_index_renamed_leaves_no_pair_independent(self):
+        base = self.commit(self.base, "directory", {"old/f": "f\n" * 20})
+        tree = self.tree()
+        self.git("checkout", "-q", "--detach", base, cwd=tree)
+        self.git("mv", "old", "new", cwd=tree)
+        shutil.rmtree(tree / "new")
+        (tree / "old").mkdir()
+        (tree / "old" / "f").write_text("f\n" * 20 + "edited\n")
+        self.git("add", "-N", "old/f", cwd=tree)
+        report, _ = analyze_git_with_provenance(self.request(tree, self.commit(base, "right", {"old/g": "g\n"}), base))
+        interaction, = report["interactions"]
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.HIDDEN_STAGED))
+
+    def test_an_ordinary_deletion_in_a_commit_adds_no_reason_of_hidden_work(self):
+        tree = self.tree()
+        self.git("rm", "-q", "a.txt", cwd=tree)
+        self.git("commit", "-q", "-m", "deleted", cwd=tree)
+        interaction, _ = self.pair(tree, self.commit(self.base, "right", {"r": "r\n"}))
+        self.assertNotIn(reasons.HIDDEN_COMMITTED, interaction["reasons"])
+        self.assertNotIn(reasons.HIDDEN_STAGED, interaction["reasons"])
 
 
 class AmbiguousNameTests(HiddenTestCase):
@@ -507,7 +584,8 @@ class RenamedDirectoryTests(HiddenTestCase):
         (tree / "new" / "f").write_text(self.text)
         interaction = self.analysis(tree, self.behind)
         self.assertEqual(interaction["textualMerge"], {"status": "unavailable", "reason": "worktree-source"})
-        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+        self.assertEqual(interaction["classification"], "unknown")
+        self.assertIn(reasons.RENAME_UNCHECKED, interaction["reasons"])
 
     def test_so_is_a_pair_beyond_the_limit_of_merges_and_one_that_nobody_asked_to_merge(self):
         original = git_adapter.TextualMerge
@@ -515,9 +593,35 @@ class RenamedDirectoryTests(HiddenTestCase):
                 *arguments, max_merges=1, **options)):  # the one of the source behind the base
             interaction = self.analysis(self.ahead, self.behind)
         self.assertEqual(interaction["textualMerge"]["reason"], "merge-limit")
-        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+        self.assertEqual(interaction["classification"], "unknown")
+        self.assertIn(reasons.RENAME_UNCHECKED, interaction["reasons"])
         report, _ = analyze_git_with_provenance(self.request(self.ahead, self.behind, self.moved), allow_moved_base=True)
-        self.assertEqual(report["interactions"][0]["reasons"][0], reasons.RENAME_UNCHECKED)
+        self.assertIn(reasons.RENAME_UNCHECKED, report["interactions"][0]["reasons"])
+
+    def test_a_source_that_adds_to_a_directory_that_the_base_removed_is_never_independent(self):
+        """Every merge of two is clean; the third finds that the other source brought a file like the removed one."""
+        text = self.git("show", f"{self.fork}:old/f")
+        other = self.commit(self.fork, "other", {"new/z": text + "more\n"})
+        first = self.git("merge-tree", "--write-tree", self.moved, other).strip()
+        both = self.git("commit-tree", "-p", self.moved, "-p", other, "-m", "first", first).strip()
+        self.assertNotEqual(subprocess.run(["git", "-C", str(self.repo), "merge-tree", "--write-tree", both, self.behind],
+                                           env=self.env, capture_output=True).returncode, 0)
+        for pair in ((self.behind, other), (other, self.behind)):
+            interaction = self.analysis(*pair)
+            self.assertEqual(interaction["textualMerge"]["status"], "clean")
+            self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.DIRECTORY_REMOVED))
+        below = self.commit(self.fork, "below", {"old/deeper/g": "g\n"})
+        self.assertEqual(self.analysis(below, other)["reasons"][0], reasons.DIRECTORY_REMOVED)
+        # A directory with another name that begins like it, and one that keeps a file, are not gone.
+        beside = self.commit(self.fork, "beside", {"older/g": "g\n", "old-g": "g\n"})
+        self.assertEqual(self.analysis(beside, other)["classification"], INDEPENDENT)
+        self.fork = self.commit(self.fork, "kept", {"old/kept": "kept\n"})
+        self.git("read-tree", self.fork)
+        self.git("rm", "-q", "--cached", "old/f")
+        self.moved = self.git("commit-tree", "-p", self.fork, "-m", "one file less", self.git("write-tree").strip()).strip()
+        self.git("read-tree", "HEAD")
+        sources = [self.commit(self.fork, name, {path: "g\n"}) for name, path in (("into", "old/g"), ("away", "away"))]
+        self.assertEqual(self.analysis(*sources)["classification"], INDEPENDENT)
 
     def test_a_base_that_deleted_nothing_leaves_a_working_tree_and_an_older_branch_independent(self):
         """The most common question: work on the tip of the base against a branch from before it."""
@@ -530,21 +634,36 @@ class RenamedDirectoryTests(HiddenTestCase):
             report, _ = analyze_git_with_provenance(self.request(left, branch, tip), allow_moved_base=True, textual_merge=True)
             self.assertEqual(report["interactions"][0]["classification"], INDEPENDENT)
 
-    def test_two_sources_from_different_commits_are_in_doubt_without_their_merge(self):
-        """The base renamed the directory and put it back: its diff shows nothing, and one source starts in between."""
-        again = self.commit(self.moved, "again", {"old/f": self.git("show", f"{self.fork}:old/f")})
-        self.git("read-tree", again)
-        self.git("rm", "-q", "--cached", "new/f")
-        back = self.git("commit-tree", "-p", again, "-m", "back", self.git("write-tree").strip()).strip()
-        self.git("read-tree", "HEAD")
-        histories = [{"baseMoved": True, "baseDeletes": False, "mergeBase": commit} for commit in (self.fork, self.moved)]
-        self.assertTrue(git_adapter._rename_in_doubt(*histories))
-        self.assertFalse(git_adapter._rename_in_doubt(histories[0], dict(histories[0])))
-        self.assertFalse(git_adapter._rename_in_doubt(histories[0], {}))
-        with patch.object(git_adapter.TextualMerge, "merge", lambda *_: {"status": "unavailable", "reason": "timeout"}):
-            report, _ = analyze_git_with_provenance(self.request(self.behind, self.ahead, back), allow_moved_base=True,
-                                                    textual_merge=True)
-        self.assertNotEqual(report["interactions"][0]["classification"], INDEPENDENT)
+    def test_nor_does_one_that_deleted_a_file_change_the_answer_for_a_branch_that_only_edits(self):
+        tree = self.tree()
+        self.git("reset", "-q", "--hard", self.moved, cwd=tree)
+        (tree / "new" / "f").write_text(self.text)
+        self.assertEqual(self.analysis(tree, self.commit(self.fork, "edits", {"a.txt": "edited\n"}))["classification"], INDEPENDENT)
+
+    def limited(self, left, right, base, merges):
+        original = git_adapter.TextualMerge
+        with patch.object(git_adapter, "TextualMerge", lambda *arguments, **options: original(
+                *arguments, max_merges=merges, **options)):
+            report, _ = analyze_git_with_provenance(self.request(left, right, base), allow_moved_base=True, textual_merge=True)
+        interaction, = report["interactions"]
+        self.assertEqual(interaction["textualMerge"]["reason"], "merge-limit")
+        return interaction
+
+    def test_a_directory_that_the_base_renamed_and_put_back_between_two_sources_is_in_doubt_without_their_merge(self):
+        """The diff of the base shows nothing, and one source starts in between."""
+        back = self.commit(self.moved, "back", {"old/f": self.git("show", f"{self.fork}:old/f")})
+        between = self.commit(self.moved, "between", {"own": "own\n"})
+        for pair in ((self.behind, between), (between, self.behind)):
+            interaction = self.limited(*pair, back, 2)
+            self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+
+    def test_branches_cut_one_after_another_from_a_base_that_deleted_nothing_keep_their_answer(self):
+        second = self.commit(self.fork, "second", {"second": "x\n"})
+        tip = self.commit(second, "tip", {"third": "x\n"})
+        sources = [self.commit(start, f"from-{name}", {name: "x\n"}) for start, name in ((self.fork, "one"), (second, "two"))]
+        self.assertEqual(self.limited(*sources, tip, 2)["classification"], INDEPENDENT)
+        # Two commits that are not in line, joined by a merge, say nothing about each other.
+        self.assertTrue(git_adapter._deleted_between(self.repo, *sources, None, None))
 
 
 class NotListedTests(HiddenTestCase):

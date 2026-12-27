@@ -920,8 +920,10 @@ session.
   file where nothing else writes. The hidden paths are listed once for each worktree, between its two observations,
   so ignored files that appear or go while agents work do not fail a call, and a mark or an ignore rule that is
   taken away in that moment shows as a change of the source (`Git source changed during observation; ask again when
-  nothing writes to it`). One that is not there at that moment is not observed. Cost: five
-  more Git commands for each worktree source, and time in Python that grows with the ignored names outside any
+  nothing writes to it`). One that is not there at that moment is not observed. Two
+  worktrees that both have one submodule checked out, or one nested repository or unreadable directory on the same
+  path, are `unknown`: commit the work and ask about the commits. Cost: up to seven
+  more Git commands for each worktree source, two more when a pair of it is independent until then, and time in Python that grows with the ignored names outside any
   ignored directory (about 0.3 s for 20,000 of them) and with nothing else: the names are indexed once, whatever the
   other sources change below an ignored directory. The index listing is read as a stream and only marked entries
   are kept, so the size of the index is no limit; a list of ignored names past 8 MB (about 200,000 ignored files

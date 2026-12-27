@@ -604,12 +604,15 @@ class DecomposedNameTests(BatchTestCase):
 
 class ObservationTests(BatchTestCase):
     def recorded(self, request, **options):
-        calls, original = [], git_adapter._git_result
+        calls = []
 
-        def recording(cwd, *args, **settings):
-            calls.append((args, settings.get("input_bytes")))
-            return original(cwd, *args, **settings)
-        with patch.object(git_adapter, "_git_result", recording):
+        def recording(original):
+            def run(cwd, *args, **settings):
+                calls.append((args, settings.get("input_bytes")))
+                return original(cwd, *args, **settings)
+            return run
+        with patch.object(git_adapter, "_git_result", recording(git_adapter._git_result)), \
+                patch.object(git_adapter, "_git_stream", recording(git_adapter._git_stream)):
             analyze_git_with_provenance(request, **options)
         return calls
 

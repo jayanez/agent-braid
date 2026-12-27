@@ -107,6 +107,8 @@ REASON_TABLE = {
     'At least one resource path has a backslash.': 'ambiguous-path',
     'At least one resource path has a number sign that may start a fragment.': 'ambiguous-path',
     'The base changed paths that a source changes; rebase first.': 'base-drift',
+    'A source adds a file to a directory that the base has removed since that source started, so merging one '
+    'source can change how Git merges the other; bring that source up to date with the base, then ask again.': 'base-drift',
     'Git reports a textual merge conflict between a source and the base tip.': 'base-textual-conflict',
     'Git reports a textual merge conflict between the two sources.': 'textual-conflict',
     'Git reports a clean textual merge; that does not show the operations are independent.': 'textual-clean',
@@ -119,7 +121,8 @@ REASON_TABLE = {
     'not show what each did after those commits; order them, or ask with a base revision that holds those '
     'commits.': 'source-ancestry',
     'One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its '
-    'file there, and the other source changes that path or marks it too; clear the mark with git update-index '
+    'file there, and the other source changes that path, marks it too or can meet it '
+    'through a renamed directory; clear the mark with git update-index '
     '--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again.': 'external-effect',
     'One working-tree source holds a change of a path in its index that its files do not show, and the other '
     'source changes that path or hides it in its own index; make the files and the index agree on it (commit '
@@ -135,7 +138,8 @@ REASON_TABLE = {
     'the other source changes that path, hides it in its own index or can meet it through a renamed '
     'directory; commit the files as they are, or ask about that commit as a source, then ask again.': 'external-effect',
     'One working-tree source holds a directory that Git could not open, on a path that the other source '
-    'changes or holds in its index only; give your user access to it or move it, then ask again.': 'external-effect',
+    'changes, holds in its index only or cannot show either; give your user access to it or move it, then '
+    'ask again.': 'external-effect',
     'Git reported a problem while it read a working-tree source, so its changes may not all show; run git '
     'status there, correct what it names, then ask again.': 'external-effect',
     'One working-tree source holds another repository or working tree, which Git does not read, on a path '

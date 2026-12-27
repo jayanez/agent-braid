@@ -64,12 +64,11 @@ What Git does not compare in a working tree
     - a submodule whose directory is not empty (``HIDDEN_SUBMODULE``): it
       may hold work that is not committed. Two working trees that both hold
       files there are not independent, and neither are two that hold a
-      nested repository on one path;
+      nested repository or a directory that Git could not open on one path;
     - a directory that Git could not open (``HIDDEN_UNREADABLE``). Git lists
       nothing of it, writes a warning and succeeds. Any other message beside
-      a listing that succeeds, except advice and the ones about line
-      endings, makes every pair of the source ``unknown``
-      (``WORKTREE_UNREAD``);
+      a listing that succeeds makes every pair of the source ``unknown``
+      (``WORKTREE_UNREAD``), except the ones that hide nothing (``_HARMLESS``);
     - anything else on disk that no listing names (``HIDDEN_ON_DISK``), such
       as an empty directory or a named pipe where the other source writes.
 
@@ -178,7 +177,9 @@ Sources that share history
     source is compared from its merge base with ``baseRevision`` instead. Then:
 
     - the base changes since that merge base are compared with the source's
-      own changes (``footprint_overlap``); an overlap gives ``BASE_DRIFT``;
+      own changes (``footprint_overlap``); an overlap gives ``BASE_DRIFT``,
+      and a file that the source adds to a directory that the base removed
+      gives ``DIRECTORY_REMOVED``;
     - a commit source is merged with the base tip (``git_textual_merge``); a
       conflict gives ``BASE_TEXTUAL_CONFLICT``. A merge that is not available
       (a worktree source, old Git, a limit, a failure) gives
@@ -202,7 +203,7 @@ Sources that share history
     result never changes a classification. Neither does an unavailable
     one, except where two sources with no path in common can conflict: the base
     deleted a path since one of them started, for instance because it renamed a
-    directory that this source adds to. An ``independent-candidate`` pair is
+    directory, and this source adds a file. An ``independent-candidate`` pair is
     then ``unknown`` (``_rename_in_doubt``, ``RENAME_UNCHECKED``), and so it is
     when nobody asked for the merge. The provenance gains a ``textualMerge`` list.
 
@@ -260,7 +261,9 @@ Number of commands
     files with a directory of them as one name, and, when the ``HEAD`` is not
     the start commit, the diff of the two. A working tree in a pair that is
     ``independent-candidate`` until then has its index asked once more for the
-    paths of the other sources that are on its disk. ``git ls-files -v`` has one line
+    paths of the other sources that are on its disk. A source behind a moved base costs a
+    diff of the base, and one more when it deletes a path; two such sources that start at
+    different commits, and that were not merged, cost up to three between them. ``git ls-files -v`` has one line
     for each index entry and is the only output that grows with the size of
     the repository; it is read as a stream of which only the marked entries
     are kept (``_Marks``), under no output limit, so a large index or a
@@ -292,11 +295,12 @@ before the options existed. Added reasons come from ``analysis_reasons``.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from functools import cache
 import hashlib
 from itertools import combinations
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
@@ -661,8 +665,11 @@ def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitComman
 _NOT_OPENED = re.compile(rb"warning: could not open directory '(.+)/': ")
 _HARMLESS = re.compile(rb"hint: |warning: (in the working copy of '.*', )?(LF|CRLF) will be replaced by |"
                            rb"The file will have its original line endings |"
+                           rb"ignoring [A-Z].{3} extension|"  # of the index; one that matters has a lower-case name
                            rb"warning: Negative patterns are ignored in git attributes|Use '\\!' for literal leading exclamation|"
-                           rb".* is not a valid attribute name: |warning: unable to access '(.*/)?\.git(ignore|attributes)': ")
+                           rb"\S+ is not a valid attribute name: |\[attr\].* not allowed: |"
+                           rb"warning: ignoring overly long attributes line \d+|"
+                           rb"warning: unable to access '(.*/)?\.git(ignore|attributes)': ")
 
 
 def _unread(messages: list[bytes]) -> tuple[list[str], bool]:
@@ -960,7 +967,7 @@ class _Marks:
 
     def __init__(self, root: Path, disk: _Disk | None) -> None:
         self.root, self.disk, self.rest, self.size = os.fsencode(root), disk, b"", 0
-        self.names, self.submodules = [], []
+        self.names, self.submodules, self.gone = [], [], False
 
     def _keep(self, names: list[str], name: bytes) -> None:
         self.size += len(name)
@@ -986,17 +993,19 @@ class _Marks:
             tag = header[:1]
             if tag.islower() or tag == b"S" and (self.disk is None or self.disk.holds(name)):
                 self._keep(self.names, name)
+                # Both marks, in a sparse checkout: the file is not there because it was not checked out.
+                self.gone |= not (tag == b"s" and self.disk) and not os.path.lexists(os.path.join(self.root, name))
             if header[2:9] == b"160000 " and self._filled(name):
                 self._keep(self.submodules, name)
 
 
-def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
+def _hidden(place: dict, changed: dict[str, str], env: dict[str, str] | None,
             budget: GitCommandBudget | None) -> dict:
     """What a working tree holds that Git does not compare, by cause; seven commands whatever the size.
 
     ``place`` is what ``_snapshot`` found: the working tree, the commit it is compared from, its
     ``HEAD``, the ignore options, the nested repositories and what Git wrote beside its listings.
-    ``changed`` are the paths of its changes.
+    ``changed`` has the status of each path of its changes.
 
     ``marked``
         Index entries marked assume-unchanged or skip-worktree (``_Marks``). Outside a sparse
@@ -1017,8 +1026,14 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
         Paths that the commits of the working tree change and that its index and its files put
         back: a merge of its ``HEAD`` carries them.
     ``undone``
-        True when one of them is a deleted path: the commits can have renamed a directory, and then
-        a file that the other source adds to it conflicts at a path that is in neither list.
+        True when the commits delete a path that the files hold, as it was or edited: they can have
+        renamed a directory, and then a file that the other source adds to it conflicts at a path
+        that is in no list.
+    ``displaced``
+        The same for a path that only the index deletes.
+    ``gone``
+        True when a marked file is not on disk, outside what a sparse checkout left out: it was
+        deleted or moved behind the mark, and a move can be the rename of a directory.
     ``submodules``
         Submodules whose directory is not empty. Git is not asked for uncommitted work inside one,
         because its own configuration could start a program, so it may hold some. Nor does it name
@@ -1046,15 +1061,15 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
                    else None)
     with _private_index(worktree, env, budget) as private:
         _git_stream(worktree, "ls-files", "-v", "--stage", "-z", env=private, budget=budget, sink=marks)
-        staged = _listing(worktree, "diff", "--cached", "--name-only", "-z", "--no-renames", place["start"], "--",
+        staged = _listing(worktree, "diff", "--cached", "--name-status", "-z", "--no-renames", place["start"], "--",
                           env=private, budget=budget)
         ignored = [_name(item) for item in _listing(
             worktree, *place["ignore"], "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory",
             env=private, budget=budget)]
     committed = [] if place["head"] == place["start"] else _listing(
         worktree, "diff", "--name-status", "-z", "--no-renames", place["start"], place["head"], "--", env=env, budget=budget)
-    put_back = {_name(name): status for status, name in zip(committed[::2], committed[1::2]) if _name(name) not in changed}
-    staged_only = [name for name in map(_name, staged) if name not in changed]
+    committed, staged = (list(zip(listed[::2], map(_name, listed[1::2]))) for listed in (committed, staged))
+    staged_only = [name for _, name in staged if name not in changed]
     unreadable, unread = _unread(place["messages"])
     midway = any(os.path.lexists(directory / name) for name in MIDWAY)
     if not midway and (directory / "reftable").is_dir():
@@ -1064,8 +1079,10 @@ def _hidden(place: dict, changed: set[str], env: dict[str, str] | None,
     return {
         "marked": marks.names,
         "staged": staged_only,
-        "committed": sorted(set(put_back) - set(staged_only)),
-        "undone": b"D" in put_back.values(),
+        "committed": sorted({name for _, name in committed if name not in changed} - set(staged_only)),
+        "undone": any(status == b"D" and changed.get(name) != "D" for status, name in committed),
+        "displaced": any(status == b"D" and changed.get(name) != "D" for status, name in staged),
+        "gone": marks.gone,
         "submodules": marks.submodules,
         "unreadable": unreadable,
         "unread": unread,
@@ -1202,7 +1219,10 @@ def _read_worktree(worktree: Path, start: str, head: str, env: dict[str, str], b
     untracked = _git(worktree, *ignore, "ls-files", "-z", "--others", "--exclude-standard",
                      env=env, budget=budget, messages=messages)
     changes = _parse_name_status(raw)
-    untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0") if item]
+    # A temporary directory below this working tree holds the copy of the index, which is no change of anybody.
+    scratch = os.path.relpath(os.path.realpath(os.path.dirname(env["GIT_INDEX_FILE"])), os.path.realpath(worktree))
+    untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0")
+                       if item and not item.startswith(os.fsencode(scratch) + b"/")]
     # A name that ends in a slash is another repository or worktree below this one. Git does not read
     # its files, and they are not a change of this source: the path is unobserved, like an ignored one.
     nested = [path.rstrip("/") for path in untracked_paths if path.endswith("/")]
@@ -1287,7 +1307,7 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
     history, again = ({}, {}) if moved else (None, None)
     before = _snapshot(root, base, operation["source"], env, budget, at("source"), history, excludes, place)
     changes, resolved, snapshot = before
-    hidden = _hidden(place, {path for _, path in changes}, env, budget) if place else {}
+    hidden = _hidden(place, {path: status for status, path in changes}, env, budget) if place else {}
     after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes)
     _require(history == again and before == after, "Git source changed during observation; ask again when nothing writes to it")
     undetermined = False
@@ -1300,9 +1320,19 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
         if history["baseMoved"]:
             drift = _listing(root, "diff", "--name-status", "-z", "--no-renames", merge_base, base, "--", env=env,
                              budget=budget)
-            history["baseDeletes"] = b"D" in drift[::2]
+            # Only a file that is added can meet a directory that the base renamed: one that is edited is still there.
+            added = [path for status, path in changes if status == "A"] + hidden.get("committed", []) + hidden.get("staged", [])
+            history["baseDeletes"] = b"D" in drift[::2] and bool(added)
             if _paths_overlap([_decode(item, "changed path") for item in drift[1::2]], [path for _, path in changes]):
                 history["reasons"].append(reasons.BASE_DRIFT)
+            if history["baseDeletes"]:
+                # With -t a directory that is gone is an entry of its own, beside its files.
+                gone = {_name(item) for item in _listing(root, "diff-tree", "-r", "-t", "-z", "--name-only", "--no-renames",
+                                                         "--diff-filter=D", merge_base, base, "--", env=env, budget=budget)}
+                if any(str(above) in gone for path in added for above in PurePosixPath(path).parents):
+                    # The files that were there are the first half of a rename. When the other source brings the second
+                    # half, a file like one of them, Git moves what this one adds, or stops: only the third merge shows it.
+                    history["reasons"].append(reasons.DIRECTORY_REMOVED)
             if not changes:
                 # Nothing of its own behind a base that moved: not a fact about the base tip.
                 history["reasons"].append(reasons.NO_EFFECTS)
@@ -1434,7 +1464,8 @@ def _hidden_pairs(report: dict, sources: dict[str, dict], env: dict[str, str] | 
         shared = set()
         added = [sentence for name in (interaction["left"], interaction["right"])
                  for state, sentence in (("midway", reasons.WORKTREE_MIDWAY), ("unread", reasons.WORKTREE_UNREAD),
-                                         ("undone", reasons.HIDDEN_COMMITTED))
+                                         ("undone", reasons.HIDDEN_COMMITTED),
+                                         ("displaced", reasons.HIDDEN_STAGED), ("gone", reasons.HIDDEN_INDEX_MARK))
                  if sources[name]["hidden"].get(state)]
         for mine, theirs in ((interaction["left"], interaction["right"]), (interaction["right"], interaction["left"])):
             for cause, sentence in _HIDDEN:
@@ -1531,17 +1562,30 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
     return found
 
 
-def _rename_in_doubt(left: dict, right: dict) -> bool:
+def _deleted_between(root: Path, one: str, other: str, env: dict[str, str] | None,
+                     budget: GitCommandBudget | None) -> bool:
+    """Whether the base deletes a path from the earlier of two commits to the later, or they are not in line."""
+    for older, newer in ((one, other), (other, one)):
+        if _is_ancestor(root, older, newer, env, budget):
+            return b"D" in _listing(root, "diff", "--name-status", "-z", "--no-renames", older, newer, "--", env=env,
+                                    budget=budget)[::2]
+    return True
+
+
+def _rename_in_doubt(left: dict, right: dict, deleted_between) -> bool:
     """Whether two sources with no path in common can still conflict, so that only their merge as text settles it.
 
     Files that are added or edited on disjoint paths merge; a conflict between them needs a rename, and a rename
     needs a deleted path. One that a source deletes makes its pairs ``unknown`` already. The base can have deleted
-    one too, since the commit where a source starts: it renamed a directory, and that source adds to the old one.
-    Two sources that start at different commits are in doubt whatever the base holds now: it can have put it back.
+    one too, since the commit where a source starts: it renamed a directory, and that source adds to the old one
+    (``baseDeletes``: the base deletes a path, and the source adds one).
+    What it holds now can hide that: it can have renamed the directory and put it back, and a source can start in
+    between. So ``deleted_between`` is asked about the commits where two sources start, when they differ.
     """
     behind = [history for history in (left, right) if history.get("baseMoved")]
     return any(history["baseDeletes"] for history in behind) or (
-        len(behind) == 2 and left["mergeBase"] != right["mergeBase"])
+        len(behind) == 2 and left["mergeBase"] != right["mergeBase"]
+        and deleted_between(*sorted((left["mergeBase"], right["mergeBase"]))))
 
 
 def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
@@ -1579,6 +1623,7 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
                 interaction["textualMerge"] = result
                 pairs.append({"left": interaction["left"], "right": interaction["right"], **result})
         report["limits"].append(ATTRIBUTES_LIMIT)
+    deleted_between = cache(lambda one, other: _deleted_between(root, one, other, env, budget))
     sentence = {"clean": reasons.TEXTUAL_CLEAN, "conflict": reasons.TEXTUAL_CONFLICT,
                 "unavailable": reasons.TEXTUAL_UNAVAILABLE}
     for interaction in report["interactions"]:
@@ -1588,7 +1633,7 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
             reason for name in pair for reason in histories.get(name, {}).get("reasons", [])]
         merge = interaction.get("textualMerge")
         if (merge is None or merge["status"] == "unavailable") and _rename_in_doubt(
-                *(histories.get(name, {}) for name in pair)):
+                *(histories.get(name, {}) for name in pair), deleted_between):
             added.append(reasons.RENAME_UNCHECKED)
         current = interaction["classification"]
         changed = None

@@ -990,10 +990,12 @@ otherwise than an earlier one, this section holds.
 |---|---|---|---|
 | A submodule that `ignore = all` hides, in a committed `.gitmodules`, in `submodule.<name>.ignore` or in `diff.ignoreSubmodules`; the two sources are commits, or the base moved | the change of the submodule was not seen: `independent-candidate` | every diff of an analysis has `--ignore-submodules=dirty` | `DIFF_OPTIONS` of `git_analysis_env.py` |
 | A working tree in which only the date of a file changed | `git diff` wrote the index again, and held its lock meanwhile: a `git add` of the user could fail | every command reads a private copy of the index that keeps its date. New objects go beside the copy: Git writes some when it expands a sparse index. An index above 512 MB is refused, and the copy ends when the call is cancelled or late | `_private_index` |
-| The base deleted or renamed a path after one source started, and the merge of the pair is not available (a working tree, or more than 64 merges in one request) | `independent-candidate`, also when the base renamed a directory that the other source adds to, which is a conflict | `unknown` (`RENAME_UNCHECKED`), also when nobody asked for the merge. Where the base deleted nothing since, the paths are enough and the answer is as before | `_rename_in_doubt` |
+| The base deleted or renamed a path after one source started, and the merge of the pair is not available (a working tree, or more than 64 merges in one request) | `independent-candidate`, also when the base renamed a directory that the other source adds to, which is a conflict | `unknown` (`RENAME_UNCHECKED`), also when nobody asked for the merge. Where the base deleted nothing since, or that source adds no file, the paths are enough and the answer is as before. Two sources that start at different commits of the base are asked about what it deleted between the two | `_rename_in_doubt` |
+| The base removed a directory since one source started, that source adds a file to it, and the other source adds a file like one that was there | `independent-candidate`: each merge of two is clean, and only the third stops | `unknown` (`DIRECTORY_REMOVED`) for every pair of a source that adds to a removed directory | the end of the drift check in `_record` |
+| A file marked `assume-unchanged` or `skip-worktree` that was deleted or moved on disk | only its own path was hidden | every pair of the source is `unknown` (`HIDDEN_INDEX_MARK`), because a move can rename a directory; what a sparse checkout left out does not count | `gone` in `_hidden` |
 | A tag, or another ref, with the name of a branch | Git takes the tag and its warning was dropped | refused; the answer asks for a full name such as `refs/heads/<name>` | `_resolve` |
 | A directory that Git cannot open | listed as empty, and the warning was dropped | hidden paths (`HIDDEN_UNREADABLE`). Any other message makes the pairs of the source `unknown` (`WORKTREE_UNREAD`), except those that hide nothing: advice, line endings, a bad line in an attributes file, and an ignore or attributes file that Git does not read | `_unread` |
-| A commit of the working tree that its index and its files put back | not seen | hidden paths (`HIDDEN_COMMITTED`). When one of them is a deleted path, every pair of the source is `unknown`: the commit can have renamed a directory that the other source adds to | `committed` and `undone` in `_hidden` |
+| A commit of the working tree that its index and its files put back | not seen | hidden paths (`HIDDEN_COMMITTED`). When the commits delete a path that the files hold, as it was or edited, every pair of the source is `unknown`: the commits can have renamed a directory that the other source adds to. The same for a path that only the index deletes (`HIDDEN_STAGED`) | `committed`, `undone` and `displaced` in `_hidden` |
 | Work in the directory of one submodule, in a nested repository or in a directory that Git cannot open, on one path in two working trees | not compared | `unknown` (`HIDDEN_SUBMODULE`, `HIDDEN_NESTED`, `HIDDEN_UNREADABLE`). Two working trees that both have a submodule checked out are never `independent-candidate`, also when both are clean | `_BELOW` |
 | An empty directory, a named pipe or a name in another letter case where the other source adds a file | not seen | looked for on the disk (`HIDDEN_ON_DISK`); `core.ignoreCase` does not count where the file system tells letter cases apart | the end of `_hidden_pairs` |
 | A cherry-pick or a revert that stopped, in a repository with the `reftable` format | not recognised | recognised | `midway` in `_hidden` |
@@ -1003,11 +1005,11 @@ otherwise than an earlier one, this section holds.
 | A request whose own id is a lone surrogate | no reply | the error `Invalid Request` with the id `null`: no UTF-8 text can carry that id back | `_null_id_reply` |
 | `run_software_benchmark.py` | stopped at the first mismatch | counts them all, and fails at the end | the script |
 
-The corpus gains twelve cases and loses none: 155 (78 `aim`, 31 `git`, 33 `git-worktree`, 4 `units`, 9 `units-tool`), 98 expect
-`unknown`, 28 `conflicting`, 23 `independent-candidate` and 6 `ordered`. Count here: 0 false `independent-candidate`. On `2c6bdc8d` nine of the
+The corpus gains fourteen cases and loses none: 157 (78 `aim`, 32 `git`, 34 `git-worktree`, 4 `units`, 9 `units-tool`), 100 expect
+`unknown`, 28 `conflicting`, 23 `independent-candidate` and 6 `ordered`. Count here: 0 false `independent-candidate`. On `2c6bdc8d` eleven of the
 new cases are false. With `--service` the script sends every case through `analyze-work` of the MCP service: 0 false too,
 and four pairs that the merge as text decides are `conflicting` there (`expectedByService`). SHA-256 of the file:
-`102c2dbb6930778f41a5af97ca8291e31f6f9b44cab5174b021caa16daf9dc18`.
+`b73f85ca9ae0ca671716bed59b7768796946c1b16ab05c21091dd65e9a250db4`.
 
 Decided on this date, by the tech lead agent under the owner's delegation of 2026-12-24:
 

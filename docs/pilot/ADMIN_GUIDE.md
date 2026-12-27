@@ -40,8 +40,8 @@ Four marks say how far each statement was checked:
 | the [data directories](#what-is-stored) | the registry and the reports |
 | `mcp-logs-plugin-agent-braid-agent-braid/` of each project, in `~/Library/Caches/claude-cli-nodejs/` or `~/.cache/claude-cli-nodejs/` | the logs that Claude Code writes about this plugin. Only read, by the packaged skill `telemetry-audit`, whose answer goes to the model ([details](../tooling/DATA_AND_LICENSE_NOTE.md#1-what-runs)) |
 
-An analysis changes no file of your work, no commit and no branch. Observed: `git status` was the same before and after. Inside `.git`, Git
-can write its index again with new dates, as `git diff` does, and can update the date of an object file.
+An analysis changes no file of your work, no commit and no branch. Observed: `git status` was the same before and after. Inside `.git`,
+only the date of an object file, or of a shared index file where the index is split, can change.
 
 **Register only repositories that you cloned or made.** A directory that came with its own `.git`, such as an archive or a shared folder, has a
 configuration that somebody else wrote. Agent Braid refuses or turns off the programs that we know such a configuration can start.
@@ -295,7 +295,7 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 105 synthetic cases, and 155 from the source
+Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 105 synthetic cases, and 157 from the source
 of this text (on macOS only), with 0 wrong "independent" answers in both. It covers those cases only. On Linux the directory is `linux-x86_64`.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.

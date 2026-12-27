@@ -78,6 +78,7 @@ Sentences of the Git adapter (``kind`` ``git``)
 Constant                        Reason code                Class of the pair
 ==============================  =========================  =================
 ``BASE_DRIFT``                  ``base-drift``             never independent
+``DIRECTORY_REMOVED``           ``base-drift``             never independent
 ``BASE_TEXTUAL_CONFLICT``       ``base-textual-conflict``  never independent
 ``TEXTUAL_CONFLICT``            ``textual-conflict``       ``conflicting``
 ``TEXTUAL_CLEAN``               ``textual-clean``          unchanged
@@ -214,6 +215,10 @@ AMBIGUOUS_PATH = {
 UNDECIDED_PATH = {"case-or-unicode": PATH_COLLISION, **AMBIGUOUS_PATH}
 
 BASE_DRIFT = "The base changed paths that a source changes; rebase first."
+DIRECTORY_REMOVED = (
+    "A source adds a file to a directory that the base has removed since that source started, so merging one source can "
+    "change how Git merges the other; bring that source up to date with the base, then ask again."
+)
 BASE_TEXTUAL_CONFLICT = "Git reports a textual merge conflict between a source and the base tip."
 TEXTUAL_CONFLICT = "Git reports a textual merge conflict between the two sources."
 TEXTUAL_CLEAN = "Git reports a clean textual merge; that does not show the operations are independent."
@@ -229,7 +234,8 @@ HISTORY_INCOMPLETE = "The Git history needed to compare a source with the base i
 SOURCE_ANCESTRY = "One source commit is an ancestor of the other."
 HIDDEN_INDEX_MARK = (
     "One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its file "
-    "there, and the other source changes that path or marks it too; clear the mark with git update-index "
+    "there, and the other source changes that path, marks it too or can meet it through a renamed directory; clear "
+    "the mark with git update-index "
     "--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again."
 )
 HIDDEN_STAGED = (
@@ -257,8 +263,8 @@ HIDDEN_SUBMODULE = (
     "working tree, then ask with the commits as sources."
 )
 HIDDEN_UNREADABLE = (
-    "One working-tree source holds a directory that Git could not open, on a path that the other source changes or "
-    "holds in its index only; give your user access to it or move it, then ask again."
+    "One working-tree source holds a directory that Git could not open, on a path that the other source changes, "
+    "holds in its index only or cannot show either; give your user access to it or move it, then ask again."
 )
 HIDDEN_ON_DISK = (
     "One working-tree source holds something that no listing of Git names, such as an empty directory, a named pipe or "
@@ -296,6 +302,7 @@ REASON_CODES = {
     PATH_COLLISION: "path-collision",
     **{sentence: "ambiguous-path" for sentence in AMBIGUOUS_PATH.values()},
     BASE_DRIFT: "base-drift",
+    DIRECTORY_REMOVED: "base-drift",
     BASE_TEXTUAL_CONFLICT: "base-textual-conflict",
     TEXTUAL_CONFLICT: "textual-conflict",
     TEXTUAL_CLEAN: "textual-clean",

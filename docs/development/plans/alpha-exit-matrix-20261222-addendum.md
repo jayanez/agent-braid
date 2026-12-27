@@ -121,8 +121,8 @@ was recorded. O3 and O4: decision 2 can end the SPEC-065 qualification, and with
 
 ### Corpus of false independent answers, added to AXM-05
 
-The corpus is `examples/analysis/false-safe-corpus.json`: 155 cases, SHA-256
-`102c2dbb6930778f41a5af97ca8291e31f6f9b44cab5174b021caa16daf9dc18`. The command is
+The corpus is `examples/analysis/false-safe-corpus.json`: 157 cases, SHA-256
+`b73f85ca9ae0ca671716bed59b7768796946c1b16ab05c21091dd65e9a250db4`. The command is
 `python3.13 scripts/run_false_safe_corpus.py`, and the same with `--service` for the MCP service. The threshold does not change.
 The count on a candidate belongs to the record of that candidate and is not written here. A later version of the corpus only adds
 cases, and gets a line of its own with its hash.

@@ -168,7 +168,7 @@ class CorpusTests(unittest.TestCase):
         self.assertEqual(output["falseSafeIds"], ["FS-WT-001", "FS-WT-002", "FS-WT-003", "FS-WT-004", "FS-WT-005",
                                                   "FS-WT-006", "FS-WT-007", "FS-WT-010", "FS-WT-011", "FS-WT-012",
                                                   "FS-WT-013", "FS-WT-014", "FS-WT-018", "FS-WT-019", "FS-WT-020",
-                                                  "FS-WT-021", "FS-WT-022", "FS-WT-023", "FS-WT-024"])
+                                                  "FS-WT-021", "FS-WT-022", "FS-WT-023", "FS-WT-024", "FS-WT-027"])
 
     def test_the_service_gives_every_case_its_class(self):
         """Every case through `analyze-work` of the MCP service, and not through the functions below it."""
