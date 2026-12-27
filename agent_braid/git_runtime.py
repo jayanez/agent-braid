@@ -21,6 +21,7 @@ import errno
 import sys
 
 from .analysis import _canonical, _digest
+from .git_analysis_env import analysis_environment
 from .git_adapter import analyze_git_with_provenance
 from .git_process import GitCommandBudget, GitCommandFailure
 from .utility_budget_observer import observe_git_budget
@@ -216,9 +217,10 @@ def _prepare(request: object, run_directory: str | Path, temp: Path,
     common_path = (source / common).resolve()
     _require(not dest.is_relative_to(common_path), "run destination is inside source Git storage")
     analysis = _analysis_request(req)
-    _, provenance = analyze_git_with_provenance(analysis, env=env, budget=budget)
+    source_env = analysis_environment()  # what reads the source runs as every other analysis
+    _, provenance = analyze_git_with_provenance(analysis, env=source_env, budget=budget)
     supported, reasons, count = _supported_operations(provenance)
-    patches = _patches(analysis, provenance, env, budget)
+    patches = _patches(analysis, provenance, source_env, budget)
     _mark_unsupported_binary_patches(provenance, patches, supported, reasons)
     _require(all(supported.values()), "unsupported or unknown runtime operation")
     _require(count <= LIMITS["changedPaths"], "runtime changed-path limit exceeded")

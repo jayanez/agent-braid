@@ -122,9 +122,9 @@ FIXED = {
     "GIT_NO_REPLACE_OBJECTS": "1",
     "GIT_NO_LAZY_FETCH": "1",
     "GIT_LITERAL_PATHSPECS": "1",
-    # A list of the transports that may run, so any word here allows a helper or an alias of that name. No helper and no
-    # alias can have a space. For a Git that does not know GIT_NO_LAZY_FETCH.
-    "GIT_ALLOW_PROTOCOL": "no transport",
+    # For a Git that does not know GIT_NO_LAZY_FETCH. It is a list of the transports that may run, so a plain word would
+    # allow a helper or an alias of that name; no helper or alias that we tried can have a line break in its name.
+    "GIT_ALLOW_PROTOCOL": "no\ntransport",
     "GIT_PROTOCOL_FROM_USER": "0",
 }
 

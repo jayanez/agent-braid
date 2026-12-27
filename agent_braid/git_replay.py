@@ -13,7 +13,7 @@ import re
 import tempfile
 
 from .analysis import _canonical, _digest
-from .git_analysis_env import analysis_command
+from .git_analysis_env import analysis_command, analysis_environment
 from .git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from .utility_budget_observer import observe_git_budget
 from .git_process import (
@@ -334,7 +334,9 @@ def _build_evidence(request: dict, *, order_selector=None,
     with tempfile.TemporaryDirectory(prefix="agent-braid-git-replay-",
                                      dir=budget.temp_root if budget is not None else None) as directory:
         temp_root = Path(directory)
-        # A missing object is not asked for: the repository's configuration names the program that would send it.
+        # What reads the user's repository runs as every other analysis, so that nothing its configuration names starts.
+        # The scratch repository has no configuration of its own; it fetches the commits through the `file` protocol.
+        source_env = analysis_environment()
         env = {**_sanitized_environment(temp_root / "home"), "GIT_NO_LAZY_FETCH": "1"}
         budget = budget if budget is not None else GitCommandBudget(
             temp_root=temp_root,
@@ -350,13 +352,13 @@ def _build_evidence(request: dict, *, order_selector=None,
             # Its subprocesses receive this request's sanitized environment and
             # shared end-to-end budget directly; process-global state is untouched.
             report, provenance = analyze_git_with_provenance(
-                normalized, env=env, budget=budget
+                normalized, env=source_env, budget=budget
             )
 
             normalized["baseRevision"] = provenance["baseCommit"]
             supported, reasons, path_count = _supported_operations(provenance)
             _require(path_count <= MAX_PATHS, "changed path count exceeds 64")
-            patches = _patches(normalized, provenance, env, budget)
+            patches = _patches(normalized, provenance, source_env, budget)
             _mark_unsupported_binary_patches(provenance, patches, supported, reasons)
             if order_selector is None:
                 schedules = _replay_all(normalized, provenance, patches, env,
@@ -385,7 +387,7 @@ def _build_evidence(request: dict, *, order_selector=None,
                 "gitReplayEvidenceVersion": EVIDENCE_VERSION,
                 "repositoryId": provenance["repositoryId"],
                 "baseCommit": provenance["baseCommit"],
-                "baseTree": _git(source_root, env, "rev-parse",
+                "baseTree": _git(source_root, source_env, "rev-parse",
                                   f"{provenance['baseCommit']}^{{tree}}",
                                   budget=budget).decode().strip(),
                 "operations": operations,

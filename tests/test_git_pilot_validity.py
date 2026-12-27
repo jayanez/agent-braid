@@ -781,8 +781,10 @@ class IgnoredDirectoryTests(ValidityTestCase):
         self.assertTrue(git_adapter._Paths(deep[:50]).meets("d0/d0"))
         with patch.object(git_adapter, "INDEX_SIZE", 20_000):  # a directory that paths share counts once
             git_adapter._Paths([f"a/b/c/{number}" for number in range(10)])
-            with self.assertRaises(git_adapter.InvalidGitAnalysis):
-                git_adapter._Paths([f"{number}/b/c/d" for number in range(10)])
+            spellings = ["/".join("dD"[number >> bit & 1] for bit in range(4)) + "/f" for number in range(16)]
+            for names in ([f"{number}/b/c/d" for number in range(10)], spellings, [f"{number}" * 100 for number in range(60)]):
+                with self.assertRaises(git_adapter.InvalidGitAnalysis):
+                    git_adapter._Paths(names)
 
     def test_the_layout_of_an_agent_host_keeps_its_answers(self):
         """`.claude/` ignored as a whole, with a linked worktree below it: a branch that adds a setting is independent."""

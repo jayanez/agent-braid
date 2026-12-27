@@ -696,10 +696,11 @@ class _Paths:
         self.files, self.above, self.spelled = {}, {}, {}
         size = 0
         for path in paths:
-            known, depth = len(self.above), path.count("/") + 1
+            known, depth = len(self.above) + len(self.spelled), path.count("/") + 1
             self._count(path, self.files, self.above, self.spelled)
-            # A directory not seen before is a key as long as its depth; one that paths share is there once.
-            size += 200 * depth + (len(self.above) - known) * (600 + 20 * depth)
+            # A directory, or a spelling of one, not seen before is a key as long as its depth; a shared one is there once.
+            size += (200 + 60 * depth + 4 * len(path)
+                     + (len(self.above) + len(self.spelled) - known) * (500 + 8 * depth))
             _require(size <= INDEX_SIZE, "the changed or ignored paths of a source lie in too many nested directories")
 
     @staticmethod

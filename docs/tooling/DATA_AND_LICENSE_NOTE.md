@@ -103,7 +103,7 @@ three: the corrections of the two before the last were run in the source and not
 | A refusal without a reason when the base branch has moved | fixed: an answer, `unknown` if the base changed the same files |
 | On committed work too, `git` can run a program that the repository's own configuration names. A plain clone does not carry such a configuration; an archive or a shared directory can | fixed |
 | A directory whose `.git`, or the configuration in it, names or borrows from another repository can be registered, and the answers then have file names and commit ids of that one | fixed: refused, with the reason |
-| `git` can fetch missing objects in a partial clone, with a program that the configuration of the repository names | fixed in the three analysis tools, with tests |
+| `git` can fetch missing objects in a partial clone, with a program that the configuration of the repository names | fixed in the three analysis tools with Git 2.45 or newer, with tests |
 
 **Open in alpha.10:**
 
