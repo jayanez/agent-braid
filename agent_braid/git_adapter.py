@@ -203,8 +203,8 @@ Sources that share history
     result never changes a classification. Neither does an unavailable
     one, except where two sources with no path in common can conflict: the base
     deleted a path since one of them started, for instance because it renamed a
-    directory, and this source adds a file. An ``independent-candidate`` pair is
-    then ``unknown`` (``_rename_in_doubt``, ``RENAME_UNCHECKED``), and so it is
+    directory, and this source adds a file, or it changed a path and put it back. An ``independent-candidate`` pair is
+    then ``unknown`` (``_merge_in_doubt``, ``RENAME_UNCHECKED``), and so it is
     when nobody asked for the merge. The provenance gains a ``textualMerge`` list.
 
 A source with no change
@@ -1323,7 +1323,8 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             # Only a file that is added can meet a directory that the base renamed: one that is edited is still there.
             added = [path for status, path in changes if status == "A"] + hidden.get("committed", []) + hidden.get("staged", [])
             history["baseDeletes"] = b"D" in drift[::2] and bool(added)
-            if _paths_overlap([_decode(item, "changed path") for item in drift[1::2]], [path for _, path in changes]):
+            history["paths"] = [path for _, path in changes]
+            if _paths_overlap([_decode(item, "changed path") for item in drift[1::2]], history["paths"]):
                 history["reasons"].append(reasons.BASE_DRIFT)
             if history["baseDeletes"]:
                 # With -t a directory that is gone is an entry of its own, beside its files.
@@ -1562,30 +1563,38 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
     return found
 
 
-def _deleted_between(root: Path, one: str, other: str, env: dict[str, str] | None,
-                     budget: GitCommandBudget | None) -> bool:
-    """Whether the base deletes a path from the earlier of two commits to the later, or they are not in line."""
+def _base_between(root: Path, one: str, other: str, env: dict[str, str] | None,
+                  budget: GitCommandBudget | None) -> tuple[str, list[bytes]] | None:
+    """The earlier of two commits and what changes from it to the other, or ``None`` when they are not in line."""
     for older, newer in ((one, other), (other, one)):
         if _is_ancestor(root, older, newer, env, budget):
-            return b"D" in _listing(root, "diff", "--name-status", "-z", "--no-renames", older, newer, "--", env=env,
-                                    budget=budget)[::2]
-    return True
+            return older, _listing(root, "diff", "--name-status", "-z", "--no-renames", older, newer, "--", env=env,
+                                   budget=budget)
+    return None
 
 
-def _rename_in_doubt(left: dict, right: dict, deleted_between) -> bool:
+def _merge_in_doubt(left: dict, right: dict, base_between) -> bool:
     """Whether two sources with no path in common can still conflict, so that only their merge as text settles it.
 
-    Files that are added or edited on disjoint paths merge; a conflict between them needs a rename, and a rename
-    needs a deleted path. One that a source deletes makes its pairs ``unknown`` already. The base can have deleted
-    one too, since the commit where a source starts: it renamed a directory, and that source adds to the old one
-    (``baseDeletes``: the base deletes a path, and the source adds one).
-    What it holds now can hide that: it can have renamed the directory and put it back, and a source can start in
-    between. So ``deleted_between`` is asked about the commits where two sources start, when they differ.
+    Files that are added or edited on disjoint paths merge, unless a file of the base is part of it. The base can
+    have renamed a directory since the commit where a source starts, and that source adds to the old one: then the
+    base deletes a path and the source adds one (``baseDeletes``). One that a source deletes makes its pairs
+    ``unknown`` already.
+    What the base holds now can hide a change: it can have put it back, and a source can start in between and carry
+    it. So for two sources that start at different commits ``base_between`` tells what the base changed from one to
+    the other: a deleted path, or a path that the earlier source changes too, leaves the pair in doubt.
     """
     behind = [history for history in (left, right) if history.get("baseMoved")]
-    return any(history["baseDeletes"] for history in behind) or (
-        len(behind) == 2 and left["mergeBase"] != right["mergeBase"]
-        and deleted_between(*sorted((left["mergeBase"], right["mergeBase"]))))
+    if any(history["baseDeletes"] for history in behind):
+        return True
+    if len(behind) < 2 or left["mergeBase"] == right["mergeBase"]:
+        return False
+    found = base_between(*sorted((left["mergeBase"], right["mergeBase"])))
+    if found is None:
+        return True
+    older, changes = found
+    earlier = left if left["mergeBase"] == older else right
+    return b"D" in changes[::2] or _paths_overlap([_decode(item, "changed path") for item in changes[1::2]], earlier["paths"])
 
 
 def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
@@ -1623,7 +1632,7 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
                 interaction["textualMerge"] = result
                 pairs.append({"left": interaction["left"], "right": interaction["right"], **result})
         report["limits"].append(ATTRIBUTES_LIMIT)
-    deleted_between = cache(lambda one, other: _deleted_between(root, one, other, env, budget))
+    base_between = cache(lambda one, other: _base_between(root, one, other, env, budget))
     sentence = {"clean": reasons.TEXTUAL_CLEAN, "conflict": reasons.TEXTUAL_CONFLICT,
                 "unavailable": reasons.TEXTUAL_UNAVAILABLE}
     for interaction in report["interactions"]:
@@ -1632,8 +1641,8 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
         added = shared + hidden.get(pair, []) + [
             reason for name in pair for reason in histories.get(name, {}).get("reasons", [])]
         merge = interaction.get("textualMerge")
-        if (merge is None or merge["status"] == "unavailable") and _rename_in_doubt(
-                *(histories.get(name, {}) for name in pair), deleted_between):
+        if (merge is None or merge["status"] == "unavailable") and _merge_in_doubt(
+                *(histories.get(name, {}) for name in pair), base_between):
             added.append(reasons.RENAME_UNCHECKED)
         current = interaction["classification"]
         changed = None

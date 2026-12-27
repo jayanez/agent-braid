@@ -662,8 +662,25 @@ class RenamedDirectoryTests(HiddenTestCase):
         tip = self.commit(second, "tip", {"third": "x\n"})
         sources = [self.commit(start, f"from-{name}", {name: "x\n"}) for start, name in ((self.fork, "one"), (second, "two"))]
         self.assertEqual(self.limited(*sources, tip, 2)["classification"], INDEPENDENT)
-        # Two commits that are not in line, joined by a merge, say nothing about each other.
-        self.assertTrue(git_adapter._deleted_between(self.repo, *sources, None, None))
+
+    def test_a_path_that_the_base_changed_and_put_back_between_two_sources_is_in_doubt_without_their_merge(self):
+        """The later source carries the change of the base, and the earlier one changes the same path."""
+        changed = self.commit(self.fork, "changed", {"a.txt": "of the base\n"})
+        back = self.commit(changed, "back", {"a.txt": self.git("show", f"{self.fork}:a.txt") + "\n", "more": "x\n"})
+        earlier, later = self.commit(self.fork, "earlier", {"a.txt": "mine\n"}), self.commit(changed, "later", {"own": "own\n"})
+        self.assertNotEqual(subprocess.run(["git", "-C", str(self.repo), "merge-tree", "--write-tree", earlier, later],
+                                           env=self.env, capture_output=True).returncode, 0)
+        for pair in ((earlier, later), (later, earlier)):
+            interaction = self.limited(*pair, back, 2)
+            self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
+
+    def test_two_sources_whose_starts_are_not_in_line_are_in_doubt_without_their_merge(self):
+        sides = [self.commit(self.fork, name, {name: "x\n"}) for name in ("one", "two")]
+        tree = self.git("merge-tree", "--write-tree", *sides).strip()
+        tip = self.git("commit-tree", "-p", sides[0], "-p", sides[1], "-m", "both", tree).strip()
+        sources = [self.commit(side, f"from-{number}", {f"own{number}": "x\n"}) for number, side in enumerate(sides)]
+        interaction = self.limited(*sources, tip, 2)
+        self.assertEqual((interaction["classification"], interaction["reasons"][0]), ("unknown", reasons.RENAME_UNCHECKED))
 
 
 class NotListedTests(HiddenTestCase):

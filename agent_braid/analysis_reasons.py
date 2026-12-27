@@ -224,9 +224,9 @@ TEXTUAL_CONFLICT = "Git reports a textual merge conflict between the two sources
 TEXTUAL_CLEAN = "Git reports a clean textual merge; that does not show the operations are independent."
 TEXTUAL_UNAVAILABLE = "The textual merge check was not available."
 RENAME_UNCHECKED = (
-    "The base deleted or renamed a path after one of the two sources started, and the two were not merged as text, so "
-    "a conflict through a renamed directory is not ruled out; commit the work of both, bring them up to date with the "
-    "base or ask with fewer sources, then ask again."
+    "Since one of the two sources started, the base deleted or renamed a path, or changed a path of that source and put"
+    " it back, and the two were not merged as text, so a conflict is not ruled out; commit the work of both, bring them"
+    " up to date with the base or ask with fewer sources, then ask again."
 )
 SOURCE_MERGED = "A source is already merged into the base and shows no change of its own."
 MERGE_BASE_AMBIGUOUS = "A source has more than one merge base with the base revision."
