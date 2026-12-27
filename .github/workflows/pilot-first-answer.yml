@@ -1,0 +1,81 @@
+name: Measure the time to a first answer
+
+# It runs scripts/measure_first_answer.py on Linux: the commands of docs/pilot/GUIDE.md over the network, in a new home, until the
+# installed server gives the answer of the guide. No login, no secret and no session of Claude Code. The figure of macOS is
+# measured by hand with the same script. A push to a branch beta/first-answer-* starts it, so that it can run before a release.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "What the guide says as <tag>"
+        required: true
+        type: string
+      ref_commit:
+        description: "The full commit that this ref must give"
+        required: true
+        type: string
+      source:
+        description: "What the guide says as <commit>: the full commit of install.sh"
+        required: true
+        type: string
+  push:
+    branches: ["beta/first-answer-*"]
+    paths: ["docs/pilot/first-answer.env"]
+
+permissions:
+  contents: read
+
+env:
+  # The two lines of pilot-managed-settings.yml.
+  CLAUDE_VERSION: 2.1.358
+  CLAUDE_SHA256: b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5
+
+jobs:
+  measure:
+    name: First answer on Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Get Claude Code in its exact version
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/claude" "https://downloads.claude.ai/claude-code-releases/$CLAUDE_VERSION/linux-x64/claude"
+          echo "$CLAUDE_SHA256  $RUNNER_TEMP/claude" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/claude"
+
+      - name: Measure
+        shell: bash
+        env:
+          REF: ${{ inputs.ref }}
+          REF_COMMIT: ${{ inputs.ref_commit }}
+          SOURCE: ${{ inputs.source }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # Three lines NAME=value, read and never run.
+            for name in REF REF_COMMIT SOURCE; do
+              printf -v "$name" '%s' "$(sed -n "s/^$name=//p" docs/pilot/first-answer.env)"
+            done
+          fi
+          [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$REF_COMMIT" =~ ^[0-9a-f]{40}$ && "$SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          python3 -I -c 'import sys; print(sys.version)'
+          python3 scripts/measure_first_answer.py --claude "$RUNNER_TEMP/claude" --ref "$REF" --expect-commit "$REF_COMMIT" \
+            --commit "$SOURCE" --output "$RUNNER_TEMP/first-answer.json"
+
+      - name: Upload the record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-braid-first-answer-linux-x86_64
+          path: ${{ runner.temp }}/first-answer.json
+          if-no-files-found: error
+          retention-days: 90
