@@ -73,6 +73,7 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
   its skip-worktree mark. Ignored files of two worktrees are not compared with each other.
 - A worktree in the middle of a merge, a rebase, a cherry-pick, a revert or a bisect is `unknown` against everything: finish or abort the
   command and ask again. Agent Braid knows that state only by what the command leaves in `.git`.
+- Uncommitted work in a worktree that is behind the base is always `unknown`.
 - When the base deleted or renamed a file after a source started, a pair is `unknown` unless Git can try the merge of the two. It cannot with
   uncommitted work, nor for more than 64 merges in one request: commit the work, bring it up to date with the base, or ask with fewer sources.
 - Two worktrees that have the same submodule checked out are always `unknown`. Changes that Git normalises away, such as line endings, are not seen.

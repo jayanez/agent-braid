@@ -112,8 +112,9 @@ Each branch is compared from the point where it left `main`. Here the two branch
 changed `docs/guide.md`, so the pair is `unknown`. **Rebase the branch, or merge `main` into it, and ask again.** In the example, the rebase of
 `write-guide` stops at a conflict in `docs/guide.md`. That is the problem you want to see.
 
-If `main` deleted or renamed a file after a branch started, Git has to try the merge to rule out a conflict through a renamed directory. It cannot
-do that with uncommitted work, so such a pair is `unknown`: commit the work, or bring it up to date with `main`, and ask again.
+Uncommitted work in a worktree that is behind `main` is always `unknown`, because Git can only try a merge of commits. So is a pair of uncommitted
+work and an older branch if `main` deleted or renamed a file since then: a renamed directory can hide a conflict. Commit the work, bring both up to
+date with `main`, and ask again.
 
 If a tag and a branch have the same name, the name alone is refused: give `refs/heads/<name>` for the branch.
 
