@@ -1062,6 +1062,20 @@ class StdioFrameTests(ServiceTestCase):
         self.send({"jsonrpc": "2.0", "id": 5, "method": "tools/list"})
         self.assertEqual(self.reply()["id"], 5)
 
+    def test_a_request_whose_id_is_a_lone_surrogate_gets_an_error_with_the_id_null(self):
+        """No UTF-8 text can carry that id back, and JSON-RPC 2.0 has `null` for an id that could not be read."""
+        self.initialize()
+        for identifier in (b'"\\ud800"', b'"a\\udfff"', b'"\xed\xa0\x80"'):
+            with self.subTest(identifier):
+                self.send(b'{"jsonrpc":"2.0","id":' + identifier + b',"method":"tools/list"}\n')
+                reply = self.reply()
+                self.assertEqual((reply["id"], reply["error"]["code"], reply["error"]["data"]), (None, -32600, "frame-malformed"))
+        # A response and a notification get none, whatever text they hold: the next reply is the one of the next request.
+        self.send(b'{"jsonrpc":"2.0","id":"\\ud800","result":{}}\n')
+        self.send(b'{"jsonrpc":"2.0","method":"\\ud800"}\n')
+        self.send({"jsonrpc": "2.0", "id": 6, "method": "tools/list"})
+        self.assertEqual(self.reply()["id"], 6)
+
     def test_a_cause_that_is_not_one_of_this_server_is_not_echoed(self):
         self.initialize()
         self.send({"jsonrpc": "2.0", "id": 3, "method": REFUSED_FRAME_METHOD, "params": {"cause": "<anything>"}})

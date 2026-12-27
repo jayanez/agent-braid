@@ -36,6 +36,16 @@ def main(*arguments: str) -> tuple[int, dict]:
     return status, json.loads(output.getvalue())
 
 
+def main_on(*routes: str) -> tuple[int, dict]:
+    """The cases of some routes only: a mutant of the Git adapter does not change the others."""
+    corpus = json.loads(CORPUS.read_text(encoding="utf-8"))
+    corpus["cases"] = [case for case in corpus["cases"] if case["route"] in routes]
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "corpus.json"
+        path.write_text(json.dumps(corpus), encoding="utf-8")
+        return main(str(path))
+
+
 class CorpusTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -127,7 +137,8 @@ class CorpusTests(unittest.TestCase):
                               "control-staged-on-another-path", "working-tree-on-top-of-a-commit-source",
                               "control-ignored-files-in-two-working-trees", "merge-that-is-not-committed",
                               "rebase-that-stopped", "ignored-file-on-a-path-that-only-an-index-holds",
-                              "control-ignored-file-and-an-index-only-change-elsewhere"}, families)
+                              "control-ignored-file-and-an-index-only-change-elsewhere",
+                              "control-submodule-that-is-not-checked-out"}, families)
         results = {item["id"]: item for item in self.output["results"]}
         first = {"index-mark": analysis_reasons.HIDDEN_INDEX_MARK, "ignored-file": analysis_reasons.HIDDEN_UNTRACKED,
                  "nested-repository": analysis_reasons.HIDDEN_NESTED,
@@ -138,7 +149,11 @@ class CorpusTests(unittest.TestCase):
                  "working-tree-with-no-change": analysis_reasons.WORKTREE_UNCHANGED,
                  "merge-that-is-not-committed": analysis_reasons.WORKTREE_MIDWAY,
                  "rebase-that-stopped": analysis_reasons.WORKTREE_MIDWAY,
-                 "ignored-file-on-a-path-that-only-an-index-holds": analysis_reasons.HIDDEN_UNTRACKED}
+                 "ignored-file-on-a-path-that-only-an-index-holds": analysis_reasons.HIDDEN_UNTRACKED,
+                 "submodule-in-two-working-trees": analysis_reasons.HIDDEN_SUBMODULE,
+                 "nested-repositories-on-one-path": analysis_reasons.HIDDEN_NESTED,
+                 "commit-that-the-files-put-back": analysis_reasons.HIDDEN_COMMITTED,
+                 "empty-directory-where-a-file-is-added": analysis_reasons.HIDDEN_ON_DISK}
         for case in cases:
             if case["family"] in first:
                 self.assertEqual(results[case["id"]]["reasons"][0], first[case["family"]], case["id"])
@@ -147,18 +162,36 @@ class CorpusTests(unittest.TestCase):
         """The mutant is the adapter as it was: it asks Git for changes and untracked files only."""
         from agent_braid import git_adapter
         with mock.patch.object(git_adapter, "_hidden", lambda *arguments: {}):
-            status, output = main()
+            status, output = main_on("git-worktree")
         self.assertEqual(status, 1)
         # FS-WT-015 stays right: it is behind a moved base, where a working tree is never independent.
         self.assertEqual(output["falseSafeIds"], ["FS-WT-001", "FS-WT-002", "FS-WT-003", "FS-WT-004", "FS-WT-005",
                                                   "FS-WT-006", "FS-WT-007", "FS-WT-010", "FS-WT-011", "FS-WT-012",
-                                                  "FS-WT-013", "FS-WT-014", "FS-WT-018", "FS-WT-019", "FS-WT-020"])
+                                                  "FS-WT-013", "FS-WT-014", "FS-WT-018", "FS-WT-019", "FS-WT-020",
+                                                  "FS-WT-021", "FS-WT-022", "FS-WT-023", "FS-WT-024", "FS-WT-027"])
+
+    def test_the_service_gives_every_case_its_class(self):
+        """Every case through `analyze-work` of the MCP service, and not through the functions below it."""
+        status, output = main("--service")
+        self.assertEqual((status, output["falseSafeIds"], output["mismatchIds"], output["answeredBy"]), (0, [], [], "service"))
+        self.assertEqual(output["caseCount"], len(self.corpus["cases"]))
+        for case in self.corpus["cases"]:
+            if "expectedByService" in case:  # only the merge as text decides more, and never towards independence
+                self.assertEqual((case["expected"], case["expectedByService"]), ("unknown", "conflicting"), case["id"])
+
+    def test_diffs_that_obey_the_setting_of_a_submodule_fail_the_run(self):
+        """The mutant is the adapter as it was: a `.gitmodules` with `ignore = all` hides the move of a submodule."""
+        from agent_braid import git_analysis_env
+        with mock.patch.object(git_analysis_env, "DIFF_OPTIONS", git_analysis_env.DIFF_OPTIONS[:-1]):
+            status, output = main_on("git")
+        self.assertEqual(status, 1)
+        self.assertEqual(output["falseSafeIds"], ["FS-GIT-016", "FS-GIT-017", "FS-GIT-018", "FS-GIT-019"])
 
     def test_sources_read_without_their_shared_history_fail_the_run(self):
         """The mutant is the adapter as it was: each source is compared from the base, and no source with another."""
         from agent_braid import git_adapter
         with mock.patch.object(git_adapter, "_related", lambda *arguments: {}):
-            status, output = main()
+            status, output = main_on("git", "git-worktree")
         self.assertEqual(status, 1)
         # FS-GIT-012 is not among them: two sources at one commit have the same paths, and that is a conflict.
         self.assertEqual(output["falseSafeIds"], ["FS-GIT-010", "FS-GIT-011", "FS-GIT-013", "FS-WT-017"])
@@ -180,10 +213,12 @@ class CorpusTests(unittest.TestCase):
 
     def test_without_the_moved_base_the_same_sources_are_an_independent_candidate(self):
         changed = json.loads(CORPUS.read_text(encoding="utf-8"))
-        # The cases whose only doubt is the base: not the ones with a hidden path or with a source on the other.
+        # The cases whose only doubt is the base: not the ones with a hidden path, with a source on the other or on the
+        # later base, or with a submodule, which is always in doubt.
         changed["cases"] = [{key: value for key, value in case.items() if key != "movedBase"}
                             for case in changed["cases"] if "movedBase" in case and case["route"] == "git"
-                            and not case["right"].get("onTopOfLeft")]
+                            and not case["right"].get("onTopOfLeft") and not case["right"].get("onMovedBase")
+                            and "baseLinks" not in case]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "corpus.json"
             path.write_text(json.dumps(changed), encoding="utf-8")

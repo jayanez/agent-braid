@@ -836,6 +836,9 @@ class RawStdioTests(unittest.TestCase):
                   + b'[' * 60 + b']' * 60 + b'}}\n')
         reply = json.loads(self.line())
         self.assertEqual((reply['id'], reply['error']['code'], reply['error']['data']), (7, -32600, 'frame-too-deep'))
+        self.send(b'{"jsonrpc":"2.0","id":"\\ud800","method":"tools/list"}\n')  # no UTF-8 text can carry this id back
+        reply = json.loads(self.line())
+        self.assertEqual((reply['id'], reply['error']['code'], reply['error']['data']), (None, -32600, 'frame-malformed'))
         self.send({'jsonrpc': '2.0', 'id': 8, 'method': 'tools/call', 'params': {'name': 'plugin-status', 'arguments': {}}})
         self.assertEqual(json.loads(self.line())['result']['structuredContent']['status'], 'ok')
 

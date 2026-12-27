@@ -331,6 +331,10 @@ class UserIgnoreFileTests(unittest.TestCase):
             self.assertIsNone(git_analysis_env.user_excludes_file())
         self.assertEqual(self.analyze(), ("conflicting", [[".DS_Store", "a.txt"], [".DS_Store", "b.txt"]]))
 
+    def test_a_git_that_does_not_start_leaves_no_user_ignore_file(self):
+        with patch.object(git_analysis_env, "run_git", side_effect=git_analysis_env.GitProcessStartFailure("no")):
+            self.assertIsNone(git_analysis_env.user_excludes_file())
+
     def test_a_caller_environment_gets_no_user_ignore_file_and_no_user_configuration_limit(self):
         (self.home / "ignore-list").write_text(".DS_Store\n")
         (self.home / ".gitconfig").write_text("[core]\n\texcludesFile = ~/ignore-list\n")

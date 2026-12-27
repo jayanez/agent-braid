@@ -42,7 +42,7 @@ class HiddenTestCase(unittest.TestCase):
         self.git("reset", "-q", "--hard", self.base)
         # The user's ignore file is whatever a test names, never the one of the person who runs the tests.
         self.user_ignore = None
-        patcher = patch.object(git_adapter, "user_excludes_file", lambda: self.user_ignore)
+        patcher = patch.object(git_adapter, "user_excludes_file", lambda _budget=None: self.user_ignore)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -227,16 +227,16 @@ class IgnoredFileTests(HiddenTestCase):
         for index in range(50):
             (tree / "build" / f"o{index}.o").write_text("object\n")
         seen = []
-        original = git_adapter._git
+        original = git_adapter._listing
 
         def recording(cwd, *args, **options):
-            output = original(cwd, *args, **options)
+            names = original(cwd, *args, **options)
             if "--ignored" in args:
-                seen.append(output)
-            return output
-        with patch.object(git_adapter, "_git", recording):
+                seen.append(names)
+            return names
+        with patch.object(git_adapter, "_listing", recording):
             self.pair(tree, self.commit(self.base, "branch", {"src/app.py": "app edited\n"}))
-        self.assertEqual(set(seen), {b"build/\0"})
+        self.assertEqual(seen, [[b"build/"]])
 
 
 class StatAndCacheTests(HiddenTestCase):

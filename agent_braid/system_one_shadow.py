@@ -107,6 +107,8 @@ REASON_TABLE = {
     'At least one resource path has a backslash.': 'ambiguous-path',
     'At least one resource path has a number sign that may start a fragment.': 'ambiguous-path',
     'The base changed paths that a source changes; rebase first.': 'base-drift',
+    'A source adds a file to a directory that the base has removed since that source started, so merging one '
+    'source can change how Git merges the other; bring that source up to date with the base, then ask again.': 'base-drift',
     'Git reports a textual merge conflict between a source and the base tip.': 'base-textual-conflict',
     'Git reports a textual merge conflict between the two sources.': 'textual-conflict',
     'Git reports a clean textual merge; that does not show the operations are independent.': 'textual-clean',
@@ -119,21 +121,40 @@ REASON_TABLE = {
     'not show what each did after those commits; order them, or ask with a base revision that holds those '
     'commits.': 'source-ancestry',
     'One working-tree source marks a path as assume-unchanged or skip-worktree, so Git does not compare its '
-    'file there, and the other source changes that path or marks it too; clear the mark with git update-index '
+    'file there, and the other source changes that path, marks it too or can meet it '
+    'through a renamed directory; clear the mark with git update-index '
     '--no-assume-unchanged or with git update-index --no-skip-worktree, then ask again.': 'external-effect',
     'One working-tree source holds a change of a path in its index that its files do not show, and the other '
-    'source changes that path or hides it in its own index; make the files and the index agree on it (commit '
-    'the files as they are, or take a staged change back with git restore --staged), then ask again.': 'external-effect',
+    'source changes that path, hides it in its own index or can meet it through a renamed directory; make the '
+    'files and the index agree on it (commit the files as they are, or take a staged change back with git '
+    'restore --staged), then ask again.': 'external-effect',
     'One working-tree source holds an ignored file, which Git does not read, on a path that the other source '
     'changes or holds in its index only; remove it, move it or stop ignoring it, then ask again.': 'external-effect',
-    'One working-tree source holds another repository or working tree, which Git does not read, on a path '
-    'that the other source changes or holds in its index only; ask about that working tree as a source of its '
-    'own, or move it, then ask again.': 'external-effect',
     'A working-tree source shows no change yet, so there is nothing to compare; ask again when it holds the '
     'work.': 'no-effects',
     'A working-tree source is in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a '
     'bisect, so its HEAD and its files do not show the whole of its work; finish that command or abort it, then '
     'ask again.': 'history-incomplete',
+    'One working-tree source is on a commit that changes a path which its files and its index put back, and '
+    'the other source changes that path, hides it in its own index or can meet it through a renamed '
+    'directory; commit the files as they are, or ask about that commit as a source, then ask again.': 'external-effect',
+    'One working-tree source holds a directory that Git could not open, on a path that the other source '
+    'changes, holds in its index only or cannot show either; give your user access to it or move it, then '
+    'ask again.': 'external-effect',
+    'Git reported a problem while it read a working-tree source, so its changes may not all show; run git '
+    'status there, correct what it names, then ask again.': 'external-effect',
+    'One working-tree source holds another repository or working tree, which Git does not read, on a path '
+    'that the other source changes, holds in its index only or holds one on too; ask about that working tree '
+    'as a source of its own, or move it, then ask again.': 'external-effect',
+    'One working-tree source holds files in the directory of a submodule, where Git is not asked for '
+    'uncommitted work, and the other source changes that submodule or holds files there too; commit the work '
+    'of the submodule and of the working tree, then ask with the commits as sources.': 'external-effect',
+    'One working-tree source holds something that no listing of Git names, such as an empty directory, a '
+    'named pipe or a name in another letter case, on a path that the other source changes; move it or remove '
+    'it, then ask again.': 'external-effect',
+    'The two sources started at different commits of the base, and what the base did since the first of them '
+    'can hide a conflict, also one that the merge of the two does not show; bring both up to date with the '
+    'base, then ask again.': 'base-drift',
 }
 
 _UUID4 = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')

@@ -41,7 +41,7 @@ Four marks say how far each statement was checked:
 | `mcp-logs-plugin-agent-braid-agent-braid/` of each project, in `~/Library/Caches/claude-cli-nodejs/` or `~/.cache/claude-cli-nodejs/` | the logs that Claude Code writes about this plugin. Only read, by the packaged skill `telemetry-audit`, whose answer goes to the model ([details](../tooling/DATA_AND_LICENSE_NOTE.md#1-what-runs)) |
 
 An analysis changes no file of your work, no commit, no branch and no index: it reads a private copy of the index. Observed: `git status` was the
-same before and after. Inside `.git`, Git can update the date of an object file.
+same before and after. Inside `.git`, Git can update the date of an object file, or of a shared index file where the index is split.
 
 **Register only repositories that you cloned or made.** A directory that came with its own `.git`, such as an archive or a shared folder, has a
 configuration that somebody else wrote. Agent Braid refuses or turns off the programs that we know such a configuration can start.
@@ -95,8 +95,9 @@ refused: the server then serves no repository, and its `plugin-status` says what
   the whole deletion, and the command says which one.
 - **Not covered by the deletion:**
   - transcripts and logs of Claude Code, and files that the user exported;
-  - what a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*` and
-    `agent-braid-analysis-*`. The command does not list them; delete them by hand;
+  - what a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*`,
+    `agent-braid-analysis-*`, `agent-braid-index-*` (a copy of the index, with the names of all files) and
+    `agent-braid-config-*`. The command does not list them; delete them by hand;
   - the stores of the laboratory features, unless you add `--include system-one`, `--include otel-spans` or `--include lightning`.
     These features are off, so a pilot user who turns nothing on has no such store;
   - execution grants, forecasting state, receipts of the capture laboratory and another Agent Braid home: listed as kept when they
@@ -294,7 +295,7 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 143 synthetic cases, with 0 wrong
+Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 157 synthetic cases, with 0 wrong
 "independent" answers. It covers those cases only. On Linux the directory is `linux-x86_64`.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
