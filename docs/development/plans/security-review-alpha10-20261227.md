@@ -232,7 +232,7 @@ exit 0). Documented: 39. Open, run again: 6 (1 of 144 attempts), 7, 16 and 20. T
 
 | | Severity | Finding | State |
 |---|---|---|---|
-| 41 | **high** | `agent-braid tooling install`, the standalone installation without the plugin, configured `python -m agent_braid`. Python looks in the current directory first, so a clone with a directory `agent_braid` ran its own code when the host started the server there (run). Also in alpha.9. **The packaged plugin is not affected:** `launch` uses `-I` | Corrected in #2096 with `-P`. An entry that exists changes with `agent-braid tooling update` |
+| 41 | **high** | `agent-braid tooling install`, the standalone installation without the plugin, configured `python -m agent_braid`. Python looks in the current directory first, so a clone with a directory `agent_braid` ran its own code when the host started the server there (run). Also in alpha.9. **The packaged plugin is not affected:** `launch` uses `-I` | Corrected in #2096 with `-E -P`. An entry that exists changes with `agent-braid tooling update` |
 | 42 | low | A tag of a remote named like a full commit id made every analysis of that commit refuse (run). New since `2c6bdc8d`. Never a wrong answer | Corrected in #2096 |
 | 43 | low | A cancelled or late call went on through all pairs once the base had been asked: 12.0 s more for 66 large pairs (run) | Corrected in #2096. The time that a large request needs stays |
 | 44 | low | The rest of 34: `install.sh` and the Python installation still started programs of the current directory with a relative or empty entry in `PATH` (run) | Corrected in #2096 |
@@ -240,6 +240,18 @@ exit 0). Documented: 39. Open, run again: 6 (1 of 144 attempts), 7, 16 and 20. T
 | 46 | information | `SECURITY.md` named Git 2.31 for `analyze` and `prepare` too, which need 2.45 | Corrected in #2096 |
 | 47 | information | No test held the check that the index is a regular file (run) | Corrected in #2096 |
 | 48 | information | After a stop at one moment only `registry.json.earlier` is left, and `doctor` does not name it (run). No data is lost, and the plugin document names the file | Open |
+
+**Found while the corrections were reviewed.** Two reviews of #2096, with a check of each finding, and the judgement of the written acceptance lines. All were run on macOS arm64.
+
+| | Severity | Finding | State |
+|---|---|---|---|
+| 49 | medium | An installation of 41 that exists kept the old entry after the documented update of the package, and `doctor` said nothing (run on the three hosts) | Corrected in #2096: `doctor` says `outdated` and names the next step, and [INSTALL.md](../../tooling/INSTALL.md) says to run `tooling update` |
+| 50 | medium | `analyze-git` on the command line gave a false `independent-candidate` when `core.worktree` of the repository named a directory below it with a copy of a file (run). The plugin refused that repository | Corrected in #2096: refused in the adapter too. The first form of the correction made four ownership commands fail from a directory below; that was found in review and corrected before the merge |
+| 51 | low | With `-P` alone, an empty or relative entry of `PYTHONPATH` still named the current directory (run) | Corrected in #2096 with `-E` |
+| 52 | low | The rest of 44: `analyze` and `prepare` of the servers that start without the command line, and two private environments, still used a relative entry of `PATH` (run) | Corrected in #2096 |
+| 53 | low | The rest of 42: a tag named like the commit of the base blocked a worktree source, and a file named like a commit id of the request refused the call (run). Never a wrong answer | Corrected in #2096 |
+| 54 | low | The wrapper of the notices companion, which this release does not have, started `id` and `ls` of the current directory with a relative entry of `PATH` (run) | Corrected in #2096 |
+| 55 | information | In a declaration for the ownership commands, `base: {"ref": "x"}` takes the tag without a word when `x` is also a branch (run). The plugin does not offer these commands | Open |
 
 **Not checked:** Linux, Windows, any other Git, a real session, a real download, the workflows on GitHub, a full disk during the copy of the index, and several calls at once with
 large indexes.
