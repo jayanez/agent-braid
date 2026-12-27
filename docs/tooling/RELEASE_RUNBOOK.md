@@ -223,7 +223,7 @@ git --git-dir="$MOVE" push "$REMOTE" "refs/tags/$TAG^{commit}:refs/heads/plugin-
 ```
 
 The build has no `README.md`, and the branch has one that tells how to install. Moving the branch as above takes it away. Before a release that is to be the
-default, put a `README.md` for that version beside `plugins/` in the commit of step 6, and compare the rest of the tree with the build. There is no
+default, put a `README.md` for that version beside `plugins/` in the commit of step 5, and compare the rest of the tree with the build. There is no
 template for it yet.
 
 GitHub refuses it when it is not a fast-forward; then stop. Repeat step 8 without `--ref`. The branch cannot go back without a force push: a bad
