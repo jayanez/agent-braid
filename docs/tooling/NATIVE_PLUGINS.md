@@ -855,10 +855,11 @@ other unit writes. The skill now says the dependency alone orders the units and 
 (`tests/test_spec069_guidance.py` `DependencyReadRuleTests`). The scoring rule is
 unchanged. The change ships in the next alpha; no host run has measured it yet.
 
-### Pending behaviour change: disjoint `units` refusal (SPEC-079, unreleased)
+### Behaviour change in 0.1.0-alpha.10: disjoint `units` refusal (SPEC-079)
 
-Not in any published alpha yet. Per SPEC-079 OD-D, it ships in the first alpha after the v4
-held-out result is recorded; that alpha's release record lists it
+It ships in `0.1.0-alpha.10`, which is not published yet and whose
+[release notes](RELEASE_NOTES_ALPHA10.md) list it. SPEC-079 OD-D asked for the v4 held-out result first; the owner's
+[decision 6 of 2026-12-24](../development/plans/beta-owner-delegation-20261224.md) replaces that condition
 ([SPEC-079](../../specs/079-kind-choice-tool-fix/spec.md) REQ-001 to REQ-005).
 
 - **Disjoint `units` requests are refused.** When no declared unit depends on another and
@@ -949,14 +950,14 @@ session.
   taken away in that moment shows as a change of the source (`Git source changed during observation; ask again when
   nothing writes to it`). One that is not there at that moment is not observed. Two
   worktrees that both have one submodule checked out, or one nested repository or unreadable directory on the same
-  path, are `unknown`: commit the work and ask about the commits. Cost: up to seven
+  path, are `unknown`, or `conflicting` when both change one path: commit the work and ask about the commits. Cost: up to seven
   more Git commands for each worktree source, two more when a pair of it is independent until then, and time in Python that grows with the ignored names outside any
   ignored directory (about 0.3 s for 20,000 of them) and with nothing else: the names are indexed once, whatever the
   other sources change below an ignored directory. The index listing is read as a stream and only marked entries
   are kept, so the size of the index is no limit; a list of ignored names past 8 MB (about 200,000 ignored files
   outside any ignored directory) is answered `Git observation failed (output-limit)`.
 - **A worktree in the middle of a merge, a rebase, a patch series, a cherry-pick, a revert or a bisect is
-  `unknown` against every other source**, with a reason that says so and its remedy: finish the command or abort
+  never `independent-candidate`**: it is `unknown`, or `conflicting` or `ordered` where the paths or the history already show it, with a reason that says so and its remedy: finish the command or abort
   it, then ask again. A merge that is not committed has the merged commit as a parent to be, and a rebase that
   stopped has commits it has not replayed; no diff shows either. The state is read from what the command leaves in
   the Git directory of the worktree (`MERGE_HEAD`, `rebase-merge` and the like), so a history changed by other
@@ -975,7 +976,7 @@ session.
   no pair of sources with commits past the base is `independent-candidate`: it has the reason `The Git history needed
   to compare a source with the base is incomplete.`, and it is `unknown` unless a conflict or a declared dependency
   gives it another class. In a shallow clone the same holds for a pair of which one source reaches a commit whose
-  parents are missing.
+  parents are missing, unless the history that is there already relates the two sources.
 - **A Git analysis writes no index, and hides less.** No analysis writes the index of a working tree: each command reads
   a private copy. A setting that hides a submodule does not hide a change of it, in a branch, a working tree or the base.
   A name that is both a tag and a branch is refused: give `refs/heads/<name>`. A directory of a working tree that Git
@@ -991,7 +992,7 @@ session.
 - **A worktree source of a repository that defines a hook in its own configuration (`hook.<name>.command` or `hook.command`) is refused**, as one with a
   `clean` or `process` filter: Git would start that program when it writes its index. Its commits are analysed.
 - **Paths in too many nested directories are refused** with that reason, when the estimate of one index passes 500 MB. 100,000
-  files 8 directories deep, in shared directories, take about 100 MB.
+  files 8 directories deep, in shared directories, took 131 and 166 MB in two layouts.
 - **`launch` keeps only the absolute entries of `PATH`**, before it starts the first program and for all that it starts: a
   relative or empty entry could name a `git` that the opened repository carries. With none left it uses `/usr/bin:/bin`.
   On an unsupported platform it names the platform and the [Python installation](INSTALL.md).
@@ -1151,7 +1152,8 @@ repository or implicit filesystem permission is introduced. Removing a workspace
 only changes the registry; source files and results survive.
 
 Use each host's native plugin update and uninstall commands or UI. Removing the
-plugin removes its installed files; shared Agent Braid configuration and results
+plugin turns it off and unregisters it. Claude Code can leave its files in the plugin cache
+([how to remove them](../pilot/EXAMPLES.md#after-you-leave)). Shared Agent Braid configuration and results
 remain for reinstall/migration. Inspect `codex plugin --help`,
 `claude plugin --help` and `opencode plugin --help` for commands supported by your
 exact host version. OpenCode's own cache behavior is described in the OpenCode section above.

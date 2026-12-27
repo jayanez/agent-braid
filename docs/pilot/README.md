@@ -32,35 +32,50 @@ The [managed settings](ADMIN_GUIDE.md#managed-settings) of the administrator gui
 The workflow "Try the managed settings of the pilot guide" runs it when a pull request changes that guide, the script or the workflow; it can also be
 started by hand. The script refuses to run on any other machine.
 
-The guide was rendered to PDF at commit `98d74074`. It was changed since then, and it must be rendered again for the published build. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact spacing (line height 1.3). With the wider
-spacing of a GitHub page, or at 12 pt, it takes two.
+The guide was rendered to PDF again on 2026-12-27, with the text of this commit. It fits one A4 or Letter page at 10 pt with 10 mm margins and compact
+spacing (line height 1.3). The final text, with the tag and the commit in place, is **pending the published build**.
 
 ## The checks of the pilot build
 
-**The build below is from before the corrections of the security review, and it will not be published.** A new one is made, the checks are repeated on it,
-and every figure of the kit next to the words "pilot build" is replaced.
-
-These ran on 2026-12-26 on the pilot build itself, without a session of Claude Code. The kit takes from them only the figures next to the words
+These ran on 2026-12-27 on the pilot build itself, without a session of Claude Code. The kit takes from them only the figures next to the words
 "pilot build"; its other observed values are still from the commits above. The build is one artifact, made on Linux by the [build workflow](../../.github/workflows/plugin-build.yml):
-commit `568fb2b3`, run 51867311111, `treeSha256` `267887f2c852cecdecc138a0ce6fe005b96832c44c476ec57db558b02e7307be`. A second build of the
-same commit, run 51871989428, has the same digest. It is not published yet.
+commit `10c36e9f`, run 52126119807, `treeSha256` `8c380871f3769099061089d9785cd6fb829e80566f5d0bff5bac279bf501119a`. A second build of the
+same commit, run 52126176058, has the same digest. It has the [corrections of the security review](../tooling/RELEASE_NOTES_ALPHA10.md#not-validated). It is not published yet.
 
 | Where | Passed | Failed | Not run |
 |---|---|---|---|
-| macOS arm64, with Claude Code 2.1.358 | 25 | 0 | 5: four that need a session, and the comparison of two builds |
+| macOS arm64, with Claude Code 2.1.358 | 26 | 0 | 4, which need a session |
+| Linux x86_64, on an `ubuntu-24.04` runner with Claude Code 2.1.358, without a login | 26 | 0 | the same 4 |
 | macOS arm64, on a runner without Claude Code | 18 | 0 | 12 |
-| Linux x86_64, on an `ubuntu-24.04` runner without Claude Code | 19 | 0 | 11 |
 
-The [corpus](../../examples/analysis/false-safe-corpus.json) gave 0 false "independent" answers in 105 cases in each row. A check that was not run is
-not a pass. On Linux the steps of the installer with the command line of Claude Code are among the ones that were
-not run, and nothing was observed in a session on any system. The marketplace was a local one, so the download and the time to a first answer
-were not measured.
+The [corpus](../../examples/analysis/false-safe-corpus.json) gave 0 false "independent" answers in 157 cases in each row. A check that was not run is
+not a pass. Nothing was observed in a session on any system. The Linux row and the runner row are from run 52127732571. The marketplace was a local one.
 
 The commands of the guide were also followed on this build, in three new home directories on macOS arm64 with Claude Code 2.1.358, from a local copy of the
-tag and without a session. The registration preview and the example answers, asked over stdio, were the ones of the kit, `plugin doctor` verified 7494
-files, and the deletion left no data. Two things did not work as written, and are corrected here. Pasted in the default shell of macOS, the lines with an
-explanation after `#` failed: nothing was installed or deleted. And 381 MiB of plugin files stayed after the removal. The corrected lines were not yet
-followed with Claude Code.
+tag and without a session. The registration preview and the example answers, asked over stdio, were the ones of the kit, `plugin doctor` verified 7498
+files, the deletion left no data and the last line left no plugin file. The four lines that check the package commit gave what the
+[administrator guide](ADMIN_GUIDE.md#verify-a-build) says. The commands were also pasted, line by line, in an interactive zsh, the default shell of macOS, and all ended without an error.
+
+**Steps, time and size to a first answer.** Six steps: get the installer, run it, set `AB`, register and answer `y`, open a new session or run `/reload-plugins`, and ask.
+On 2026-12-27 the four commands were run over the network, from GitHub, in a new home directory for each run. The clock went from the `curl` line until
+`analyze-work` of the installed server gave the three pairs of the guide. The repository was the small example of the guide, two files and three branches, made before the clock started, and the automatic updates of Claude Code were
+turned off. Three runs on each system; none failed and none is left out:
+
+| System | Slowest run | The three runs | Download and installation alone | Download size divided by the time of that phase |
+|---|---|---|---|---|
+| Linux x86_64, an `ubuntu-24.04` runner of GitHub, Git 2.56.1 | **8.4 s** | 8.4, 8.3 and 7.8 s | 6.4 to 6.9 s | 16 to 17 MiB/s |
+| macOS arm64, one Mac busy with other work, Git 2.54.0 | **14.0 s** | 14.0, 13.5 and 12.3 s | 9.8 to 10.8 s | 10 to 11 MiB/s |
+
+**This is not a person's time, and no time is promised.** A script typed the four commands and answered `y` at once. Two of the six steps were replaced: nobody opened a
+session, and the question went to the installed server over stdio, not in words through Claude, so reading, typing, the time of the model and its choice of the tool are
+not in the figure. Claude Code 2.1.358 was there before the clock started, without a login. The package came from a candidate branch, because the tag did not
+exist yet; every run installed the commit that the tag is to name. The Mac kept its keychain closed to the commands. The last column is lower than the speed of the network, because that
+phase also unpacks and copies the plugin. A slower network needs longer: the
+download is one shallow clone of 114,159,499 to 114,212,262 bytes (about 109 MiB). On disk Claude Code keeps about 920 MiB.
+
+The records have the time of each phase: [Linux](../development/evidence/pilot-first-answer-20261227/linux-x86_64.json) and
+[macOS](../development/evidence/pilot-first-answer-20261227/macos-arm64.json). The [script](../../scripts/measure_first_answer.py) and the text of the guide were fixed by their
+hashes [before the first run](../development/plans/beta-progress.md#decision-log). After the runs, some sentences of the guide outside its commands were corrected, among them the one about opening a session, and the script got a stricter check of its values and a better end of failed runs. The commands of the guide are the same, and each record has the hashes of its run. The same measurement with the published tag is **pending the published build**.
 
 ## No automatic notices
 

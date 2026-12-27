@@ -25,14 +25,23 @@ Alpha.9 is [withdrawn](RELEASE_NOTES_ALPHA9.md). What was wrong, and is correcte
   (#2049, #2073).
 - **Parallel calls** wait up to 30 seconds instead of being refused at once (#2073). With long calls, some are still refused with
   `admission-busy`.
-- **Changed behaviour.** A plan (`units`) whose tasks share no file is refused, because a plan cannot show independence
-  (#1626, #2079).
+- **Changed behaviour.** A plan (`units`) whose tasks share no file is refused with the code
+  `units-cannot-answer-independence`, because a plan cannot show independence (#1626, #2079).
 - **Some repositories are refused now, with the reason:** those made with `git clone --shared`, `--reference` or `--separate-git-dir`, some
   layouts with links inside `.git`, and a worktree that was moved by hand. `plugin register` or `plugin doctor` names the remedy where there is one, and
   your registration stays ([what is accepted](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is)).
+- **Git 2.31 or later is needed**, and 2.45 or later is better ([why](../pilot/ADMIN_GUIDE.md#git-versions)). An older one is not refused.
+- **An analysis writes no index.** It reads a private copy, so it does not disturb a `git` command of yours.
+- **A name that is both a tag and a branch is refused:** give `refs/heads/<name>` or `refs/tags/<name>`.
+- **Uncommitted work is refused, with the reason,** in a repository that configures a `clean` or `process` filter or defines a hook in its configuration.
+  Its commits are analysed.
 - **Installer.** It checks the platform and the versions, and changes nothing if they do not fit (#2050).
 - **Data directory.** The opened repository cannot supply the registry. A relative path in `AGENT_BRAID_HOME` is refused: the server
   starts without repositories, and `plugin-status` says what to correct. A relative or empty `XDG_DATA_HOME` is ignored.
+- **`launch` uses only the absolute entries of `PATH`.** A relative or empty one could name a `git` that the opened repository carries.
+- **`registry.json.bak` is a copy of the last registry that this version wrote.** After a damage you can copy it back. What you changed by hand
+  or with an older version since then is not in it: check the consents afterwards ([details](NATIVE_PLUGINS.md#reading-the-status)).
+- **`telemetry purge` deletes the store without opening it,** so it also removes a damaged one.
 - **Licence texts.** The package lists the libraries inside the Python runtimes and the Rust libraries inside three Python packages, with
   their texts, and leaves out Tcl/Tk and other parts that nothing uses. [Small gaps remain](DATA_AND_LICENSE_NOTE.md#7-third-party-components).
 
@@ -46,7 +55,7 @@ sh ~/braid.sh --host claude --ref <tag>
 ~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch plugin register
 ```
 
-Then reconnect `agent-braid` in `/mcp`, or start a new session.
+Then start a new session of Claude Code, or run `/reload-plugins` in one that is open.
 
 - **Update from alpha.9.** Run `claude plugin marketplace remove agent-braid` first, because Claude Code keeps the old source. Then
   install as above. Your registration, reports and consents stay.
@@ -63,11 +72,22 @@ The default installation, without `--ref`, still gives alpha.9, which is withdra
 - Give the base branch itself: with an older commit, later changes of the base are not seen.
 - In a worktree, Git does not compare ignored files, files marked assume-unchanged or skip-worktree, a change that is staged and no longer
   in the files, and a repository inside it. When another branch or worktree changes such a path, the answer is `unknown` and says what to
-  do ([example](../pilot/EXAMPLES.md#what-git-hides-in-a-worktree)). Such a file on a path that nothing else changes is not seen. Neither is
+  do ([example](../pilot/EXAMPLES.md#what-git-hides-in-a-worktree)). Inside a directory that is ignored as a whole, also when it holds a
+  repository or a worktree, only a file that is really there at the path counts. A hidden file of any of these kinds on a path that nothing else changes is not seen. Neither is
   a change of the executable bit alone where the repository sets `core.fileMode` to false, nor, in a sparse checkout, a file deleted behind
   its skip-worktree mark. Ignored files of two worktrees are not compared with each other.
-- A worktree in the middle of a merge, a rebase, a cherry-pick, a revert or a bisect is `unknown` against everything: finish or abort the
-  command and ask again. Agent Braid knows that state only by what the command leaves in `.git`.
+- A worktree in the middle of a merge, a rebase, a cherry-pick, a revert or a bisect is never `independent-candidate`: it is `unknown`, or
+  `conflicting` or `ordered` where the paths or the history already show it. Finish or abort the command and ask again. Agent Braid knows that state only by what the command leaves in `.git`.
+- Uncommitted work in a worktree that is behind the base is never `independent-candidate`: it is `unknown`, or `conflicting` or `ordered` where the
+  paths or the history already show it.
+- Two branches that were cut from different commits of the base can be `unknown` although they share no path: when, since the first of the two,
+  the base changed a path and put it back, or removed a directory. A branch that adds a file to a directory that the base removed is `unknown`
+  too. Bring the branches up to date with the base and ask again.
+- Two worktrees that have the same submodule checked out are never `independent-candidate`: they are `unknown`, or `conflicting` when both change one
+  path. Changes that Git normalises away, such as line endings, are not seen.
+- In a plan, paths are compared as they are written: `~/shop/src/a.py` or `src/a.py;` is not seen as `src/a.py`. Write each path plainly, from the root of
+  the repository.
+- The tool `analyze` needs full commit ids. For branch names and worktrees, use `analyze-work`.
 - A worktree where nothing is written yet is `unknown`, like a branch with no commit of its own.
 - A branch made on another branch of the same request is `ordered` after it. The answer does not say which of the two is first:
   `git merge-base --is-ancestor <one> <other>` does. Two branches that share a commit which the base does not have are `unknown`: give the
@@ -89,8 +109,8 @@ Local usage counts are off too.
 No notice is sent because the checks for conflicts were never measured in a session, so this release leaves out the plugin that would send
 them. Agent Braid answers when it is asked, and warns nobody by itself.
 
-- **Not in this release.** The experimental companion plugin with hooks is not in the catalog of this release, and its installer option is not
-  offered. The `agent-braid` plugin has no hook and installs none. Its package has the commands `hook-check` and `notices`, which were made for
+- **Not in this release.** The experimental companion plugin with hooks is not in the catalog of this release. The installer still
+  lists an option for it: with this release that option adds no companion and ends with exit code 3. The `agent-braid` plugin has no hook and installs none. Its package has the commands `hook-check` and `notices`, which were made for
   the companion; nothing in this release calls `hook-check`, and `notices --status` answers `"mode": "warn"` by default, which here sends nothing.
 - **Not measured.** The one preflight of the measurement ran on 2026-12-26 and was not confirmed: 1 session of 1. The first event of Claude Code
   listed a set of plugins that was not exactly the three of the test, so the session was ended after one second, before any message of the
@@ -104,26 +124,24 @@ them. Agent Braid answers when it is asked, and warns nobody by itself.
 
 ## Checked on the pilot build
 
-**These figures are from a build before the security corrections, and it will not be published.** The build of the release is made again after them,
-every check is repeated on it, and its figures replace the ones below.
-
-One artifact, made on Linux by the build workflow from commit `568fb2b3` (run 51867311111). `treeSha256`:
-`267887f2c852cecdecc138a0ce6fe005b96832c44c476ec57db558b02e7307be`. A second build of the same commit (run 51871989428) has the same digest.
+One artifact, made on Linux by the build workflow from commit `10c36e9f` (run 52126119807). `treeSha256`:
+`8c380871f3769099061089d9785cd6fb829e80566f5d0bff5bac279bf501119a`. A second build of the same commit (run 52126176058) has the same digest.
 No check used a model session. A check that was not run is not a pass.
 
 | Where | Passed | Failed | Not run |
 |---|---|---|---|
-| macOS arm64, with Claude Code 2.1.358 | 25 | 0 | 5 |
-| Linux x86_64, on an `ubuntu-24.04` runner without Claude Code | 19 | 0 | 11 |
+| macOS arm64, with Claude Code 2.1.358 | 26 | 0 | 4 |
+| Linux x86_64, on an `ubuntu-24.04` runner with Claude Code 2.1.358, without a login | 26 | 0 | 4 |
 
-- **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 105 cases with 0 false "independent" answers, eight
+- **On both:** registration in one step, `plugin doctor`, analysis over stdio, the corpus of 157 cases with 0 false "independent" answers, eight
   parallel calls that all answered, the update from alpha.9, going back and the deletion, without a loss of data.
-- **On macOS only:** installation, update, going back and removal with the release installer and the command line of Claude Code. The marketplace was a
-  local one, not GitHub.
-- **On Linux the installer steps with the command line of Claude Code:** not done yet; required before the publication (condition 8 of the
-  [pilot gate](../development/plans/beta-progress.md#pilot-conditions)). Everything in the row above was checked on the package itself.
-- **Time, steps and download size:** **pending the published build.** They will be given with their real figures and with how they were
-  measured. No time is promised.
+  Also the installation, the update, going back and the removal with the release installer and the command line of Claude Code. The marketplace was a
+  local one, not GitHub. The check that a removal keeps the data removed alpha.9, because it ran after going back; the removal of this version was
+  checked only together with a new installation, and by following the guide.
+- **Steps, time and size:** [six steps](../pilot/README.md#the-checks-of-the-pilot-build) to a first answer. The download is one shallow clone of about 109 MiB, and Claude Code
+  keeps about 920 MiB on disk. Over the network, from the first command to the first answer of `analyze-work`, the slowest of three runs took 8.4 s on a Linux
+  runner of GitHub and 14.0 s on one Mac. **That is not a person's time:** a script typed the commands and asked the installed server itself, without a session and
+  without the model, and the package came from a candidate branch. No time is promised. The figure with the published tag is **pending the published build**.
 
 ## Not validated
 
@@ -131,15 +149,14 @@ No check used a model session. A check that was not run is not a pass.
   call after the directory of the version was deleted.
 - **Not run yet:** the installation from the tag, and WSL. Codex and OpenCode were not run with this version. Managed settings were tried only with
   alpha.9, on a Linux runner and without a session ([what was tried](../pilot/ADMIN_GUIDE.md#managed-settings)).
-- **Security review** of the difference between alpha.9 and this build: made by independent models that did not write the code, not by a person.
-  The first review had no critical or high finding. One medium finding, the program that the repository's configuration names, was reproduced, is also in alpha.9 and is
-  corrected; so are the three low ones: the `.git` file above, a test that did not cover it, and a build step that could copy ignored files. A later review of the correction found six more ways to
-  the same end: the settings `core.worktree` and `extensions.refStorage`, a `commondir` file, a table of refs that names another one, and two with a `.git` directory that
-  Git does not accept. All were reproduced and are corrected. The reviewer who found the `commondir` file rated it critical; another one, asked to judge the whole kind of defect as it is in alpha.9,
-  rated it low, medium at most: it needs a directory that somebody prepared and that you register, and the answer stays in your own session;
-  Git itself is now asked which repository it reads. **Open:** a
-  second medium finding, not reproduced: the tag, not a signature, says which package you get, so whoever controls the repository on GitHub could
-  change it. The [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit that this page will give (**pending the published build**). Four
-  notes for information stay open too; the one to know is that file names of a repository reach the model as they are.
+- **Security review** of the difference between alpha.9 and this source, installer included, made in eight passes by independent models that did not write the code, not
+  by a person ([record](../development/plans/security-review-alpha10-20261227.md)). No critical and no high finding is open. What the passes found in the
+  way Git is used, and a high one in the [installation without the plugin](INSTALL.md), was corrected before this build. **Two medium findings stay open, and both depend on the version of Git** ([versions](../pilot/ADMIN_GUIDE.md#git-versions)):
+  older than 2.31, an analysis can start the file system monitor or a hook of the repository; older than 2.45, such as the Git of Ubuntu 24.04
+  and Debian 12, `analyze` and `prepare` can start the program that its configuration names to fetch a missing object. They matter only for a `.git` that somebody else prepared: no clone brings one.
+  Ten low findings and some notes stay open too. To know: file names of a repository reach the model as they are, and two variables of OpenTelemetry can
+  [stop the server at its start](../pilot/ADMIN_GUIDE.md#variables-that-stop-the-server).
+- **The tag is not signed.** The tag, not a signature, says which package you get, so whoever controls the repository on GitHub could change it. A review rated this medium. The
+  [administrator guide](../pilot/ADMIN_GUIDE.md#verify-a-build) says how to compare what you installed with the package commit that this page will give (**pending the published build**).
 - `independent_validation`: `pending`. No external person has reproduced or audited this release, and no human observation was made.
 - This release does not declare the exit from research alpha.

@@ -36,24 +36,29 @@ Four marks say how far each statement was checked:
 
 | Where | What |
 |---|---|
-| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the [pilot build](README.md#the-checks-of-the-pilot-build): 538 MiB for the marketplace copy, with its Git objects, and 381 MiB for the plugin. The plugin files stay after `claude plugin uninstall` ([how to remove them](EXAMPLES.md#after-you-leave)) |
+| `~/.claude/plugins/` | the plugin and a copy of its marketplace, managed by Claude Code (documented). Observed on the [pilot build](README.md#the-checks-of-the-pilot-build): 539 MiB for the marketplace copy, with its Git objects, and 381 MiB for the plugin. The plugin files stay after `claude plugin uninstall` ([how to remove them](EXAMPLES.md#after-you-leave)) |
 | the [data directories](#what-is-stored) | the registry and the reports |
 | `mcp-logs-plugin-agent-braid-agent-braid/` of each project, in `~/Library/Caches/claude-cli-nodejs/` or `~/.cache/claude-cli-nodejs/` | the logs that Claude Code writes about this plugin. Only read, by the packaged skill `telemetry-audit`, whose answer goes to the model ([details](../tooling/DATA_AND_LICENSE_NOTE.md#1-what-runs)) |
 
-An analysis changes no file of your work, no commit and no branch. Observed: `git status` was the same before and after. Inside `.git`,
-only the date of an object file, or of a shared index file where the index is split, can change.
+An analysis changes no file of your work, no commit, no branch and no index: it reads a private copy of the index. Observed: `git status` was the
+same before and after. Inside `.git`, Git can update the date of an object file, or of a shared index file where the index is split.
 
 **Register only repositories that you cloned or made.** A directory that came with its own `.git`, such as an archive or a shared folder, has a
 configuration that somebody else wrote. Agent Braid refuses or turns off the programs that we know such a configuration can start.
 
 ### Git versions
 
-What Agent Braid turns off depends on the version of Git, and it does not refuse an old one. `git --version` shows yours.
+What Agent Braid turns off depends on the version of Git, and it does not refuse an old one. `git --version` shows yours, and so does `plugin doctor`, which says `ok` for any version.
 
-- **2.45 or later:** all of the above holds. We ran it with 2.54.
-- **2.31 to 2.44:** `analyze` and `prepare` (not `analyze-work`) can start the program that the configuration names to fetch a missing object.
+- **2.45 or later:** all of the above holds. We ran it with 2.54 on macOS and 2.56 on Linux.
+- **2.31 to 2.44, such as the Git of Ubuntu 24.04 (2.43) and Debian 12 (2.39):** `analyze` and `prepare` (not `analyze-work`) can start the program that the configuration names to fetch a missing object.
 - **Older than 2.31: do not use it with Agent Braid.** That Git does not know the variables that turn off `core.fsmonitor` and hooks, so an
   analysis can start those of the repository. Seen in a simulation with a newer Git; no old Git was tried.
+
+### Variables that stop the server
+
+If the user's shell sets `OTEL_PROPAGATORS` to a propagator that the package does not have, such as `b3`, or sets `OTEL_PYTHON_TRACER_PROVIDER`, the server ends at its
+start and Claude Code shows it as failed, while `plugin doctor` says `ok`. Start Claude Code without these two variables.
 
 ## Network
 
@@ -92,7 +97,8 @@ refused: the server then serves no repository, and its `plugin-status` says what
   written, so an unused repository keeps its reports. Usage counts keep 30 dates.
 - **Deletion.** `plugin delete-data` lists the data of the table, asks once and deletes it. Add `--dry-run` to see only the list.
   Run it before the plugin is removed: removing the plugin does not delete this data. A file that Agent Braid did not write blocks
-  the whole deletion, and the command says which one.
+  the whole deletion, and the command says which one. **Except inside one analysis directory of the results:** there every file counts as a
+  result and is deleted too, so keep no file of yours there.
 - **Not covered by the deletion:**
   - transcripts and logs of Claude Code, and files that the user exported;
   - what a killed analysis left in the system temporary directory, maybe with repository content: directories `agent-braid-merge-*`,
@@ -238,7 +244,7 @@ More about these settings:
 
 ## Verify a build
 
-**What the user has installed.** Observed answer on the [pilot build](README.md#the-checks-of-the-pilot-build): `"verdict": "ok"` after registration, with 7494
+**What the user has installed.** Observed answer on the [pilot build](README.md#the-checks-of-the-pilot-build): `"verdict": "ok"` after registration, with 7498
 files checked. The path is **pending the published build**:
 
 ```sh
@@ -267,7 +273,7 @@ makes on the machine itself. It does not help if the release page was changed to
 package yourself as below.
 
 **That the package comes from the public source.** Build it yourself and compare. The [pilot build](README.md#the-checks-of-the-pilot-build) was
-made twice on GitHub's Linux runners, and both have the `treeSha256` `267887f2…07be`. The build downloads pinned files with fixed hashes, so it
+made twice on GitHub's Linux runners, and both have the `treeSha256` `8c380871…119a`. The build downloads pinned files with fixed hashes, so it
 needs the network. Use Python 3.12, and no option of the build script beside the two below: the release is the default build. `<commit>` is the
 `sourceCommit` in the `provenance.json` of the installed plugin.
 
@@ -295,8 +301,8 @@ P=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10
 "$P/runtime/macos-arm64/bin/python3.12" -I -B scripts/run_false_safe_corpus.py --installed
 ```
 
-Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 105 synthetic cases, and 157 from the source
-of this text (on macOS only), with 0 wrong "independent" answers in both. It covers those cases only. On Linux the directory is `linux-x86_64`.
+Observed on the [pilot build](README.md#the-checks-of-the-pilot-build), on macOS and on Linux: 157 synthetic cases, with 0 wrong
+"independent" answers. It covers those cases only. On Linux the directory is `linux-x86_64`.
 
 **What is missing:** the release is not signed by the publisher, and there is no complete software bill of materials.
 `provenance.json` and `package-inventory.json` list the source commit, the dependencies and the files, and
@@ -326,6 +332,6 @@ also lists what is stored, what leaves the machine and the third-party component
 - Eight calls at the same time all answer only while the queue empties within 30 seconds. With long calls, some are refused with
   `admission-busy`; send them again.
 - Not observed for this kit: a real installation from the published tag, a session of Claude Code, WSL, managed
-  settings inside a session ([what was tried](#managed-settings)), and how long the first answer takes. On Linux the package was checked on a
-  runner without Claude Code, and nothing was observed in a session ([figures](README.md#the-checks-of-the-pilot-build)).
+  settings inside a session ([what was tried](#managed-settings)), and how long a person needs to a first answer. On Linux the package was checked on a
+  runner with Claude Code and without a login, and nothing was observed in a session ([figures](README.md#the-checks-of-the-pilot-build)).
 - Report a vulnerability in private: [security policy](../../SECURITY.md).

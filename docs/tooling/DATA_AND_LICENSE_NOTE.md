@@ -11,7 +11,8 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
   licences leave out some small pieces ([section 7](#7-third-party-components)). Nobody independent has audited it.
 - **How to read it.** This is not a security audit. It was prepared by a model agent; no person has reviewed it.
   **Observed** means: run on 2026-12-25 on macOS arm64, in an empty home directory, without a host session, on a local build of a
-  pre-release commit, and pending a run on the published build. The rest was read in the source. Linux was not observed.
+  pre-release commit, and pending a run on the published build. What says "on the pilot build" was run on macOS arm64 and on Linux x86_64
+  ([the checks](../pilot/README.md#the-checks-of-the-pilot-build)). The rest was read in the source.
 
 ## 1. What runs
 
@@ -22,13 +23,14 @@ For the plugin `0.1.0-alpha.10`, a research alpha that is not published yet.
 | Processes | one local MCP server per host session, over standard input and output. It starts `git` |
 | Hooks | none. The release has no companion plugin with hooks either |
 | Privileges | those of the user, with no background service |
-| Size | observed on the [pilot build](../pilot/README.md#the-checks-of-the-pilot-build): 381 MiB for the plugin, with a Python runtime for each platform, and 538 MiB for the copy of the marketplace that Claude Code keeps, with its Git objects |
+| Size | observed on the [pilot build](../pilot/README.md#the-checks-of-the-pilot-build): 381 MiB for the plugin, with a Python runtime for each platform, and 539 MiB for the copy of the marketplace that Claude Code keeps, with its Git objects |
 
-- **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. Git can
+- **`analyze-work` reads the repository.** Observed: two analyses of commits changed no file in it, `.git` included. An analysis of
+  uncommitted work reads a private copy of the index, in the system temporary directory, and never writes the index of the repository. Git can
   update the date of an object file in `.git`.
 - **The `git` commands of an analysis** (Git 2.31 or later, [why](../pilot/ADMIN_GUIDE.md#git-versions)) ignore `GIT_*` variables, hooks, `core.fsmonitor` and the user's Git configuration. One
   command is the exception: it reads the place of the ignore file from the user's configuration, and follows
-  `GIT_CONFIG_GLOBAL`. They fetch nothing. They do read the repository's own Git configuration. If it has a `clean`
+  `GIT_CONFIG_GLOBAL`. They fetch nothing; for `analyze` and `prepare` that needs Git 2.45. They do read the repository's own Git configuration. If it has a `clean`
   or `process` filter, or defines a hook, uncommitted work is refused. No command of an
   analysis shows a commit, and every diff is asked for without an external diff, without text conversion and without
   entering a submodule, so a program that the repository's configuration names is not started for committed work
@@ -93,7 +95,7 @@ The viewer listens only on the loopback address. Telemetry is exported only by h
 ## 4. Known defects of alpha.9
 
 `0.1.0-alpha.9` was withdrawn on 2026-12-24. Each case was run on both packages, except the last
-three: their corrections were run in the source and not yet on a package:
+three: for them only the correction was run, on a package of alpha.10:
 
 | Defect of alpha.9 | In alpha.10 |
 |---|---|
@@ -127,7 +129,8 @@ Removing the plugin does **not** delete the data. Close every session and run th
 
 Observed: the dry run and a "no" delete nothing. A "yes" deleted the registry, the reports, the telemetry and the viewer's
 token. It cannot be undone. A file that Agent Braid did not write blocks the whole deletion, and the command names it
-([details](NATIVE_PLUGINS.md#delete-all-local-data)). "Everything" has the limits of the next table.
+([details](NATIVE_PLUGINS.md#delete-all-local-data)). **Except inside one analysis directory of the results:** there every file
+counts as a result and is deleted too, so keep no file of yours there. "Everything" has the limits of the next table.
 
 **What it does not reach:**
 

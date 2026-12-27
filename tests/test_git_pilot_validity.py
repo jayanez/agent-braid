@@ -301,6 +301,26 @@ class SharedHistoryTests(ValidityTestCase):
                 self.assertEqual(report["interactions"][0]["classification"], "unknown")
                 self.assertIn(reasons.HISTORY_INCOMPLETE, report["interactions"][0]["reasons"])
 
+    def test_a_graft_leaves_no_pair_of_a_larger_request_independent(self):
+        first = self.commit(self.base, "one", {"a.txt": "a edited\n"})
+        undone = self.commit(first, "undone", {"a.txt": "a\n", "d.txt": "d\n"})
+        apart = self.commit(self.base, "beside", {"beside.txt": "beside\n"})
+        (self.repo / ".git" / "info").mkdir(exist_ok=True)
+        (self.repo / ".git" / "info" / "grafts").write_text(f"{undone} {self.base}\n")
+        found = self.classes({"a-apart": apart, "b-first": first, "c-undone": undone},
+                             allow_moved_base=False, textual_merge=False)
+        self.assertEqual([item["classification"] for item in found.values()], ["unknown"] * 3)
+
+    def test_a_source_that_the_base_holds_already_is_related_to_nothing_in_either_order(self):
+        apart = self.commit(self.base, "beside", {"beside.txt": "beside\n"})
+        for sources in ((self.first, apart), (apart, self.first)):
+            report, _ = analyze_git_with_provenance(self.request(*sources, base=self.second),
+                                                    allow_moved_base=True, textual_merge=True)
+            pair, = report["interactions"]
+            self.assertEqual(pair["classification"], "unknown")
+            self.assertIn(reasons.SOURCE_MERGED, pair["reasons"])
+            self.assertNotIn(reasons.SHARED_HISTORY, pair["reasons"])
+
     def test_a_second_root_in_a_full_clone_cuts_nothing(self):
         apart = self.commit(self.base, "beside", {"beside.txt": "beside\n"})
         root = self.commit(None, "imported", {"imported.txt": "imported\n"})

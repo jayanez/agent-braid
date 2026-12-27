@@ -1,0 +1,111 @@
+{
+  "schema": "agent-braid-first-answer/v1",
+  "platform": "Linux x86_64",
+  "system": "7.0.0-1020-azure",
+  "guideSha256": "35ec53ceb99c3e2a18d33de7e381c57a4b72632d63adb5a3caabf00e1ed92a45",
+  "scriptSha256": "2617a16d09f1fd2e1dcb9402d1062c36a193e6d8e15186ab04eeae391acaf52d",
+  "commit": "10c36e9f445d19c93b0fae83f3f86e82452053f9",
+  "ref": "first-answer-candidate-do-not-install",
+  "commands": [
+    "curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/10c36e9f445d19c93b0fae83f3f86e82452053f9/install.sh -o ~/braid.sh",
+    "sh ~/braid.sh --host claude --ref first-answer-candidate-do-not-install",
+    "AB=~/.claude/plugins/cache/agent-braid/agent-braid/0.1.0-alpha.10/launch",
+    "\"$AB\" plugin register"
+  ],
+  "claude": "2.1.358 (Claude Code)",
+  "git": "git version 2.56.1",
+  "steps": {
+    "inTheGuide": 6,
+    "typedByTheScript": 4,
+    "replaced": 2
+  },
+  "replaced": [
+    "reading and typing",
+    "opening a session of Claude Code",
+    "the question in words, the model and its choice of the tool"
+  ],
+  "runs": [
+    {
+      "answered": true,
+      "seconds": {
+        "downloadInstaller": 0.1,
+        "install": 6.9,
+        "setVariable": 0.0,
+        "register": 0.2,
+        "startServerAndAsk": 1.2
+      },
+      "secondsToFirstAnswer": 8.4,
+      "pairs": [
+        "add-discount / add-tax: conflicting",
+        "add-discount / write-guide: independent-candidate",
+        "add-tax / write-guide: independent-candidate"
+      ],
+      "doctor": {
+        "exit": 0,
+        "verdict": "ok"
+      },
+      "commitInstalled": "d5d036186f9dd9d551e0acbdc0aaf701175769f8",
+      "downloadBytes": {
+        "installer": 20851,
+        "packs": 114212262
+      },
+      "installMiBPerSecond": 15.8,
+      "isTheExpectedCommit": true
+    },
+    {
+      "answered": true,
+      "seconds": {
+        "downloadInstaller": 0.0,
+        "install": 6.9,
+        "setVariable": 0.0,
+        "register": 0.2,
+        "startServerAndAsk": 1.2
+      },
+      "secondsToFirstAnswer": 8.3,
+      "pairs": [
+        "add-discount / add-tax: conflicting",
+        "add-discount / write-guide: independent-candidate",
+        "add-tax / write-guide: independent-candidate"
+      ],
+      "doctor": {
+        "exit": 0,
+        "verdict": "ok"
+      },
+      "commitInstalled": "d5d036186f9dd9d551e0acbdc0aaf701175769f8",
+      "downloadBytes": {
+        "installer": 20851,
+        "packs": 114212262
+      },
+      "installMiBPerSecond": 15.8,
+      "isTheExpectedCommit": true
+    },
+    {
+      "answered": true,
+      "seconds": {
+        "downloadInstaller": 0.0,
+        "install": 6.4,
+        "setVariable": 0.0,
+        "register": 0.2,
+        "startServerAndAsk": 1.2
+      },
+      "secondsToFirstAnswer": 7.8,
+      "pairs": [
+        "add-discount / add-tax: conflicting",
+        "add-discount / write-guide: independent-candidate",
+        "add-tax / write-guide: independent-candidate"
+      ],
+      "doctor": {
+        "exit": 0,
+        "verdict": "ok"
+      },
+      "commitInstalled": "d5d036186f9dd9d551e0acbdc0aaf701175769f8",
+      "downloadBytes": {
+        "installer": 20851,
+        "packs": 114159499
+      },
+      "installMiBPerSecond": 17.0,
+      "isTheExpectedCommit": true
+    }
+  ],
+  "slowestSeconds": 8.4
+}
