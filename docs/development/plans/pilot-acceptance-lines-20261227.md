@@ -6,8 +6,13 @@ Every step, correction, acceptance and issue line that the route wrote for the t
 refute every row. Neither wrote the code. This is not a human review. No host session was run.
 
 329 lines: 271 done, 30 done in another way with a dated record, 21 that wait with a record, and 7 that were open.
-What closes each open line is in the first table. The build of `dae9381b` is not published, so what a run on the package shows must be confirmed on the build
-that replaces it.
+What closes each open line is in the first table. The build of `dae9381b` is not published. The build of
+`10c36e9f` replaces it.
+
+**What changed between the two packages** (`diff -r`, 2026-12-27): nine modules of `agent_braid` with their compiled files (`cli`, `git_adapter`, `git_analysis_env`,
+`git_counterexamples`, `git_replay`, `system_one_verified_acquisition`, `tooling_capture`, `tooling_hosts`, `tooling_install`), the metadata of the Python package, the inventory, the
+provenance and the source archive. Everything else is byte-identical. The qualification ran again on the new build: 26 pass, 0 fail and 4 not run with Claude Code on macOS arm64 and
+on Linux x86_64 (run 52127732571), with 157 corpus cases and 0 false "independent" answers. The lines were not judged again one by one.
 
 In the evidence, "my run" is a run of the second agent, and "the first judge" or "the other judge" is the first one.
 
