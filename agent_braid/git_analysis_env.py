@@ -20,8 +20,10 @@ What the environment does
   ``core.fsmonitor=false``, ``core.hooksPath`` and ``core.attributesFile`` set
   to the null device.
 - Treats every pathspec literally (``GIT_LITERAL_PATHSPECS=1``), ignores
-  replace refs, fetches no missing object, takes no optional lock (the index
-  is not refreshed on disk) and never prompts.
+  replace refs, fetches no missing object (and allows no transport protocol,
+  for a Git that does not know that setting), takes no optional lock and
+  never prompts. ``git diff`` of a working tree can still write the index
+  again with the dates of files whose content did not change.
 
 What it does not do
 -------------------
@@ -29,7 +31,9 @@ What it does not do
 The repository's own configuration is still read. A clean or process filter
 defined there would run when Git reads working-tree files, so the adapter
 refuses a worktree source of such a repository (``git_adapter``); commit
-sources never read the working tree. A repository that Git accepts only
+sources never read the working tree. The same holds for a hook that the
+configuration itself defines (``hook.<name>.command``), which
+``core.hooksPath`` does not turn off: Git starts it when it writes the index. A repository that Git accepts only
 through a user-level ``safe.directory`` entry fails its first command.
 
 Because user configuration is not read, a filter or a line-ending setting
@@ -118,7 +122,7 @@ FIXED = {
     "GIT_NO_REPLACE_OBJECTS": "1",
     "GIT_NO_LAZY_FETCH": "1",
     "GIT_LITERAL_PATHSPECS": "1",
-    "GIT_ALLOW_PROTOCOL": "file",
+    "GIT_ALLOW_PROTOCOL": "none",  # no transport at all, also with a Git that does not know GIT_NO_LAZY_FETCH
     "GIT_PROTOCOL_FROM_USER": "0",
 }
 

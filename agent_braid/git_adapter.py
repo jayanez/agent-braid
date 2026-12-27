@@ -677,6 +677,10 @@ def _spellings(path: str):
             yield (tuple(segments[:position]), name), segments[position]
 
 
+# The names that the keys of one ``_Paths`` may hold together: about 250 MB. 200,000 paths may lie 11 deep each.
+INDEX_SIZE = 25_000_000
+
+
 class _Paths:
     """Git paths, indexed to ask whether a path is not disjoint from one of them under ``footprint_overlap``.
 
@@ -690,7 +694,10 @@ class _Paths:
 
     def __init__(self, paths) -> None:
         self.files, self.above, self.spelled = {}, {}, {}
+        size = 0
         for path in paths:
+            size += (path.count("/") + 1) ** 2  # every directory above a path is a key as long as its depth
+            _require(size <= INDEX_SIZE, "the changed or ignored paths of a source lie in too many nested directories")
             self._count(path, self.files, self.above, self.spelled)
 
     @staticmethod
@@ -961,13 +968,16 @@ def _snapshot(root: Path, base: str, source: dict,
     _require(common_root_path == common_worktree_path,
              "worktree does not belong to the declared repository", pointer=at_path,
              expected="a worktree of the declared repository")
-    # Git runs clean and process filters when it reads working-tree files; commit sources never do.
-    filters = _git_result(worktree, "config", "-z", "--get-regexp", r"^filter\..*\.(clean|process)$",
-                          env=env, budget=budget, allow_failure=True)
-    _require(filters.returncode in {0, 1}, "Git configuration observation failed")
-    _require(not any(entry.partition(b"\n")[2].strip() for entry in filters.stdout.split(b"\0")),
-             "worktree source has a repository clean or process filter", pointer=at_path,
-             expected="a commit source, or a repository without such a filter")
+    # Git runs clean and process filters when it reads working-tree files, and a hook that the
+    # configuration defines when it writes the index; commit sources do neither.
+    for setting, label, thing in ((r"^filter\..*\.(clean|process)$", "clean or process filter", "filter"),
+                                  (r"^hook\..*\.command$", "hook command", "hook in its configuration")):
+        programs = _git_result(worktree, "config", "-z", "--get-regexp", setting,
+                               env=env, budget=budget, allow_failure=True)
+        _require(programs.returncode in {0, 1}, "Git configuration observation failed")
+        _require(not any(entry.partition(b"\n")[2].strip() for entry in programs.stdout.split(b"\0")),
+                 f"worktree source has a repository {label}", pointer=at_path,
+                 expected=f"a commit source, or a repository without such a {thing}")
     start = _start(worktree, base, head, "worktree HEAD", env=env, budget=budget, pointer=at_path,
                    history=history, commit=False)
     if start is None:

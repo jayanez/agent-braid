@@ -334,7 +334,8 @@ def _build_evidence(request: dict, *, order_selector=None,
     with tempfile.TemporaryDirectory(prefix="agent-braid-git-replay-",
                                      dir=budget.temp_root if budget is not None else None) as directory:
         temp_root = Path(directory)
-        env = dict(_sanitized_environment(temp_root / "home"))
+        # A missing object is not asked for: the repository's configuration names the program that would send it.
+        env = {**_sanitized_environment(temp_root / "home"), "GIT_NO_LAZY_FETCH": "1"}
         budget = budget if budget is not None else GitCommandBudget(
             temp_root=temp_root,
             wall_seconds=MAX_REPLAY_SECONDS,

@@ -953,3 +953,21 @@ Kept: `_git_stream` repeats the process control of `git_process.run_git`. Earlie
 Cost: two more Git commands for a request in which two sources are past the base (two commits: 37 before, 39 now; two
 working trees: 65 and 67), none for a working tree on the base against one branch, and a third where one of the
 sources reaches a commit with no parent. A history of 120,000 commits past the base was answered in 2.1 s.
+
+## 17. Corrections of the security review of alpha.9 to `17a69311` (2026-12-27)
+
+The review found nothing critical or high and approved the commit. These findings were corrected all the same before
+the pilot, because each correction is small. The first three were reproduced again on `17a69311` by the new tests,
+which fail there.
+
+| | On `17a69311` | Now | Undo |
+|---|---|---|---|
+| A hook that the repository's configuration defines (`hook.<name>.command`) and a working-tree source | Git started it when it wrote the index | the source is refused, as with a `clean` filter; its commits are analysed | the second setting of the loop in `_snapshot` |
+| A missing object of a partial clone, in `analyze` and `prepare` | Git started the program of `remote.<name>.uploadpack` | not asked for (`GIT_NO_LAZY_FETCH`), as in `analyze-work` | `_build_evidence` of `git_replay.py` |
+| The same in `analyze-work` with a Git older than 2.45 | as above; simulated without the variable | no transport protocol is allowed at all (`GIT_ALLOW_PROTOCOL=none`) | `FIXED` in `git_analysis_env.py` |
+| Many paths in hundreds of nested directories | about 2.3 MB of memory for each path 480 deep | refused with its reason past a fixed size, about 250 MB | `INDEX_SIZE` |
+| `analyze` and `prepare` on a root that became a pointer to another repository | answered with commit ids of that repository | the check of `analyze-work` runs first | `_confirm_source` of `tooling_mcp.py` |
+
+Not corrected: with a Git older than 2.45, `analyze` and `prepare` can still start that program, because a replay needs
+the `file` protocol; `git diff` can write the index of the analysed working tree again with new dates. The
+administrator guide says both. One more Git command for each observation of a working tree.

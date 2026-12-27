@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from agent_braid import git_adapter, git_analysis_env
+from agent_braid import git_adapter, git_analysis_env, git_replay
 from agent_braid.git_adapter import analyze_git_with_provenance
 from agent_braid.git_analysis_env import UnsafeGitCommand, analysis_command, analysis_environment
 from agent_braid.git_process import GitCommandBudget
@@ -279,6 +279,66 @@ class OnePlaceTests(Fixture):
             with TextualMerge(self.repo) as merge:
                 self.assertEqual(merge.merge(self.base, self.base)["status"], "clean")
         self.assertEqual([call.args[0][0] for call in built.call_args_list], ["version", "rev-parse", "init", "merge-tree"])
+
+
+
+class ConfiguredCommandTests(Fixture):
+    """Programs that the configuration of the repository names for a command that only reads."""
+
+    def edited(self):
+        (self.repo / "a.txt").write_text("edited a\n")
+        os.utime(self.repo / "b.txt", (1, 1))  # only its date differs, so Git writes its index again
+        return {"kind": "worktree", "path": str(self.repo)}
+
+    def missing(self):
+        """``b.txt`` of ``right`` is not here, and a remote that promises it names the program that sends it."""
+        blob = _git(self.repo, "rev-parse", "right:b.txt")
+        (self.repo / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+        for name, value in (("core.repositoryFormatVersion", "1"), ("extensions.partialClone", "promise"),
+                            ("remote.promise.url", self.repo.as_uri()), ("remote.promise.promisor", "true"),
+                            ("remote.promise.uploadpack", str(self.tool))):
+            _git(self.repo, "config", name, value)
+
+    def test_a_hook_that_the_configuration_defines_refuses_the_working_tree_and_not_its_commits(self):
+        source = self.edited()
+        _git(self.repo, "config", "hook.mine.event", "post-index-change")
+        _git(self.repo, "config", "hook.mine.command", str(self.tool))
+        for options in ({}, {"allow_moved_base": True, "textual_merge": True}):
+            with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "hook command") as caught:
+                analyze_git_with_provenance(self.request(source), **options)
+            self.assertEqual(caught.exception.pointer, "/operations/0/source/path")
+            self.assertTrue(caught.exception.fixed)
+        self.branch("left", "a.txt", "left\n")
+        self.marker.unlink(missing_ok=True)  # `git checkout` of the test may have started it
+        report, _ = analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}))
+        self.assertEqual(report["interactions"][0]["classification"], "independent-candidate")
+        self.assertFalse(self.marker.exists())
+
+    def test_no_missing_object_is_asked_for(self):
+        self.branch("left", "a.txt", "left\n")
+        self.missing()
+        request = self.request({"kind": "commit", "revision": "left"})
+        with self.assertRaises(git_adapter.InvalidGitAnalysis):
+            analyze_git_with_provenance(request)
+        with self.assertRaises(git_replay.InvalidGitReplay):
+            git_replay.produce(request)
+        self.assertFalse(self.marker.exists())
+
+    def test_a_git_that_does_not_know_the_setting_starts_no_transport_either(self):
+        self.branch("left", "a.txt", "left\n")
+        self.missing()
+        env = analysis_environment()
+        del env["GIT_NO_LAZY_FETCH"]  # as a Git before 2.45 reads it
+        with self.assertRaises(git_adapter.InvalidGitAnalysis):
+            analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}), env=env)
+        self.assertFalse(self.marker.exists())
+
+    def test_the_file_system_monitor_of_the_repository_does_not_start_in_a_replay(self):
+        source = self.edited()
+        _git(self.repo, "config", "core.fsmonitor", str(self.tool))
+        with self.assertRaises(git_replay.InvalidGitReplay):  # a replay takes commits only
+            git_replay.produce(self.request(source))
+        self.assertFalse(self.marker.exists())
 
 
 if __name__ == "__main__":

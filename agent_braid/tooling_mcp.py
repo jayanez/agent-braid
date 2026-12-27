@@ -214,6 +214,24 @@ def _refusing_other_git_data(pointer: str):
                                        expected="a checkout whose Git data is its own") from None
 
 
+def _own_checkouts(named: list[tuple[str, str]]) -> dict[Path, tuple[str, Path]]:
+    """Each checkout of ``(path, field)`` once: its field and its Git directory, from its files, before Git starts."""
+    checkouts: dict[Path, tuple[str, Path]] = {}
+    for value, pointer in named:
+        path = Path(value).expanduser().resolve()
+        if path not in checkouts:
+            with _refusing_other_git_data(pointer):
+                checkouts[path] = pointer, git_place.place(path, configured=True)[1]
+    return checkouts
+
+
+def _confirm_checkouts(checkouts: dict[Path, tuple[str, Path]], budget: GitCommandBudget) -> None:
+    """Git reads the same repository in each checkout as its files name."""
+    for path, (pointer, where) in checkouts.items():
+        with _refusing_other_git_data(pointer):
+            git_adapter.confirm_place(path, where, budget)
+
+
 def _permitted_path(value: str, allowed: set[Path]) -> bool:
     try:
         return Path(value).expanduser().resolve(strict=True) in allowed
@@ -588,6 +606,8 @@ class ToolingService:
                 value = self._analyze_work(args, cancelled)
             else:
                 assert self.runtime is not None
+                if name in {"analyze", "prepare"}:
+                    self._confirm_source(args["request"], cancelled)
                 value = self.runtime.invoke(name, args, cancelled)
             if cancelled.is_set():
                 raise ToolingError("Call cancelled; inspect the owned run before retrying")
@@ -746,6 +766,16 @@ class ToolingService:
             return "The operation encountered invalid text data"
         return "The bounded operation was refused"
 
+    def _confirm_source(self, request: dict[str, Any], cancelled: threading.Event) -> None:
+        """The check of `analyze-work` for `analyze` and `prepare`, whose own scope check refuses any other place."""
+        repository = request.get("repository")
+        if not isinstance(repository, str) or not _permitted_path(repository, {self.config.source_root}):
+            return
+        checkouts = _own_checkouts([(repository, "/repository")])
+        with tempfile.TemporaryDirectory(prefix="agent-braid-analysis-") as scratch:
+            _confirm_checkouts(checkouts, GitCommandBudget(temp_root=Path(scratch), wall_seconds=GIT_WALL_SECONDS,
+                                                           cancel_event=cancelled))
+
     def _analyze_work(self, args: Any, cancelled: threading.Event | None = None) -> dict[str, Any]:
         if not isinstance(args, dict) or set(args) != {"kind", "request"}:
             raise ToolingError("analyze-work requires exactly kind and request", code="arguments-invalid")
@@ -799,12 +829,7 @@ class ToolingService:
         named = [(request["repository"], "/repository")]
         named += [(operation["source"]["path"], f"/operations/{index}/source/path")
                   for index, operation in enumerate(request["operations"]) if operation["source"].get("kind") == "worktree"]
-        checkouts = {}  # each checkout once: its field and its Git directory, from its files, before Git starts
-        for path, pointer in named:
-            path = Path(path).expanduser().resolve()
-            if path not in checkouts:
-                with _refusing_other_git_data(pointer):
-                    checkouts[path] = pointer, git_place.place(path, configured=True)[1]
+        checkouts = _own_checkouts(named)
         # Analysis only, so a base that moved on is accepted and every pair is also merged as text:
         # the report and the provenance then carry textualMerge, mergeBase and baseTextualMerge.
         # The budget carries the cancellation of this call to every Git command.
@@ -812,9 +837,7 @@ class ToolingService:
             budget = GitCommandBudget(temp_root=Path(scratch), wall_seconds=GIT_WALL_SECONDS,
                                       max_commands=GIT_MAX_COMMANDS, max_output_bytes=GIT_MAX_OUTPUT_BYTES,
                                       cancel_event=cancelled)
-            for path, (pointer, where) in checkouts.items():
-                with _refusing_other_git_data(pointer):
-                    git_adapter.confirm_place(path, where, budget)
+            _confirm_checkouts(checkouts, budget)
             report, provenance = git_adapter.analyze_git_with_provenance(
                 request, budget=budget, allow_moved_base=True, textual_merge=True)
         return self._advised({"report": report, "provenance": provenance}, kind, request)
