@@ -728,8 +728,8 @@ def _check_budget(budget: GitCommandBudget | None) -> None:
 
 def _resolve(root: Path, revision: str, env: dict[str, str] | None = None,
              budget: GitCommandBudget | None = None, pointer: str | None = None) -> str:
-    _require(isinstance(revision, str) and revision.strip(), "invalid Git revision",
-             pointer=pointer, expected="a non-blank string" if pointer is not None else None)
+    _require(isinstance(revision, str) and revision.strip() and "\0" not in revision, "invalid Git revision",
+             pointer=pointer, expected="a non-blank string without a null character" if pointer is not None else None)
     if pointer is None:
         output = _git(root, "rev-parse", "--verify", f"{revision}^{{commit}}", env=env, budget=budget)
     else:
