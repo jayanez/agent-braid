@@ -15,10 +15,11 @@ environment, redaction and secret scan), and records:
   whether the schema was loaded eagerly or after a tool-search step.
 
     python -m scripts.beta_host_launch --ledger LEDGER --purpose probe --route api --worst-case-eur N -- \\
-        scripts.spec069_host_probe --model opencode=anthropic/<id>
+        scripts.spec069_host_probe --hosts codex --model codex=<id>       # with CODEX_API_KEY in the environment
     python -m scripts.spec069_host_probe serve DEFINITION.json RECORD.jsonl   # the test double
 
-A host without a credential in the environment is reported as a declared limit.
+A host without a credential in the environment is reported as a declared limit. The Claude Code and OpenCode probes take
+only ``ANTHROPIC_API_KEY``, a paid Claude credential that the session ledger refuses, so only Codex can be probed now.
 """
 
 from __future__ import annotations

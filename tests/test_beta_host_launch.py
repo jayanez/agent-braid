@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""No host session outside the ledger (#2054): the wrapper of the older launchers, and a list of every script that can start a host.
+"""No host session outside the ledger (#2054): the wrapper of the older launchers, and a list of every script that can start a host:
+Python, shell and JavaScript files, and programs without a suffix.
 
 Every host here is fake: a small program, or a function that writes down that it was called. No model is contacted."""
 
 from __future__ import annotations
 
 import ast
+from collections import Counter
 import contextlib
 from datetime import datetime, timezone
 import hashlib
@@ -29,6 +31,23 @@ from scripts.beta_session_ledger import CAPS, EARMARKS, EXIT_REFUSED, HOSTS, Led
 ROOT = Path(__file__).resolve().parents[1]
 SESSIONS = {"claude-code": ["claude", "-p", "a prompt"], "codex": ["codex", "exec", "a prompt"], "opencode": ["opencode", "run", "a prompt"]}
 CREDENTIAL = {"ANTHROPIC_API_KEY": "a-value-that-is-not-a-key"}
+# The review scripts build a repository from the history before they start Codex; that part is replaced here.
+REVIEW = """
+import sys
+from pathlib import Path
+from scripts import beta_host_launch as launch
+def build(task, record, raw, files, addendum, work, rules):
+    work.mkdir(parents=True)
+    return {}
+load = launch.load
+def without_history(name, *args):
+    module = load(name, *args)
+    sys.modules["driver"].load_task = lambda *_: ({}, b"", {}, [])
+    sys.modules["driver"].build_work = build
+    return module
+launch.load = without_history
+sys.exit(launch.main(sys.argv[1:]))
+"""
 
 
 class LedgerCase(unittest.TestCase):
@@ -169,8 +188,9 @@ class ReservingTests(LedgerCase):
 class LauncherTests(LedgerCase):
     """Real launchers with fake hosts, through the command line of the wrapper."""
 
-    def wrapped(self, ledger: Ledger, route: str, worst: str, env: dict, *command: str) -> tuple[int, str, str]:
-        done = subprocess.run([sys.executable, "-m", "scripts.beta_host_launch", "--ledger", str(ledger.path), "--purpose", "probe",
+    def wrapped(self, ledger: Ledger, route: str, worst: str, env: dict, *command: str,
+                program: tuple[str, ...] = ("-m", "scripts.beta_host_launch")) -> tuple[int, str, str]:
+        done = subprocess.run([sys.executable, *program, "--ledger", str(ledger.path), "--purpose", "probe",
                                "--route", route, "--worst-case-eur", worst, "--", *command], cwd=ROOT, env={**os.environ, **env},
                               capture_output=True, text=True, timeout=120)
         return done.returncode, done.stdout, done.stderr
@@ -242,6 +262,67 @@ class LauncherTests(LedgerCase):
             self.assertEqual(run(), 0)
         self.assertEqual((log.read_text(), self.used()), ("exec\n" * capture.RUNS, {"codex": capture.RUNS}))
 
+    def test_the_review_scripts_reserve_one_session_for_each_task(self) -> None:
+        log, programs = self.base / "starts", self.base / "bin"
+        programs.mkdir()
+        (programs / "npx").write_text(f"""#!/bin/sh
+[ "$3" != --version ] || {{ echo codex-cli 0.177.4; exit; }}
+echo "$3" >> '{log}'
+while [ "$1" != -o ]; do shift; done
+echo '{{}}' > "$2"
+""")
+        (programs / "npx").chmod(0o755)
+        os.environ["PATH"] = f"{programs}{os.pathsep}{os.environ['PATH']}"
+        review = self.base / "review.json"
+        review.write_text("{}")
+        digest = hashlib.sha256(b"{}").hexdigest()
+        two = ("--task", "pr-1134", "--task", "pr-1045")
+        for number, (name, sessions, arguments) in enumerate((
+                ("driver.py", 2, (*two, "--corpus-commit", "HEAD")), ("driver_supplementary.py", 2, two),
+                ("critique.py", 1, ("--task", "pr-1134", "--corpus-commit", "HEAD", "--policy", str(review), "--claude-review", str(review),
+                                    "--claude-sha256", digest, "--codex-review", str(review), "--codex-sha256", digest)))):
+            def start(ledger, route, worst, env, out):
+                return self.wrapped(ledger, route, worst, env, launch.TOOLING + name, *arguments, "--out", str(self.base / f"{number}-{out}"),
+                                    program=("-c", REVIEW))
+            with self.subTest(name=name):
+                log.unlink(missing_ok=True)
+                for code, ledger, route, worst, env in self.limits():
+                    status, _, err = start(ledger, route, worst, env, code)
+                    self.assertEqual((status, json.loads(err.splitlines()[-1])["refused"]), (EXIT_REFUSED, code), err)
+                self.assertFalse(log.exists())
+                before = self.used().get("codex", 0)
+                status, _, err = start(self.ledger, "subscription", "0", {}, "all")
+                self.assertEqual((status, log.read_text()), (0, "exec\n" * sessions), err)
+                self.assertEqual(self.used(), {"codex": before + sessions})
+                if sessions == 2:  # one session is free: the second task does not start
+                    log.unlink()
+                    last = Ledger(self.base / f"last-{number}")
+                    last.init()
+                    last.earmark("publication", "codex", 0, release=True)
+                    last.earmark("measurement", "codex", CAPS["codex"] - 1)
+                    status, _, err = start(last, "subscription", "0", {}, "one")
+                    self.assertEqual((status, log.read_text()), (EXIT_REFUSED, "exec\n"), err)
+
+    def test_a_script_of_several_sessions_is_not_counted_as_one(self) -> None:
+        """``beta_session_ledger.py run`` counts one session for its command."""
+        marker = self.base / "started"
+        for name in (launch.TOOLING + "driver.py", launch.TOOLING + "resume_amended.py", "scripts/spec069_native_runs.py", "scripts.spec080_cycle2"):
+            command = ["/usr/bin/touch", str(marker), str(ROOT / name) if name.endswith(".py") else name]
+            err = io.StringIO()
+            with self.subTest(name=name), contextlib.redirect_stderr(err):
+                status = ledger_module.main(["--ledger", str(self.ledger.path), "run", "--host", "codex", "--purpose", "probe",
+                                             "--route", "subscription", "--", *command])
+                self.assertEqual((status, json.loads(err.getvalue())["refused"]), (EXIT_REFUSED, "several-sessions"))
+        self.assertEqual((marker.exists(), self.used()), (False, {}))
+
+    def test_the_probe_of_the_nested_schema(self) -> None:
+        """The command of its docstring, with fake hosts and a value that is not a key."""
+        status, out, err = self.wrapped(self.ledger, "api", "0.01", {"CODEX_API_KEY": "a-value-that-is-not-a-key"}, "scripts.spec069_host_probe",
+                                        "--hosts", "codex", "--model", "codex=a-model", "--fake-hosts", "--output", str(self.base / "probe.json"))
+        self.assertEqual((status, set(self.outcomes())), (0, {"completed"}), err)
+        self.assertEqual(self.used(), {"codex": 3})
+        self.assertNotIn("declared-limit", out)
+
     def test_the_sessions_of_the_heldout_driver(self) -> None:
         """``RealSession`` also starts the sessions of the second cycle and of the offline check."""
         from agent_braid import lightning_hosts
@@ -277,6 +358,8 @@ class LauncherTests(LedgerCase):
     def test_a_launcher_that_is_not_in_the_list_is_refused(self) -> None:
         status, _, err = self.wrapped(self.ledger, "subscription", "0", {}, "scripts.pi_host_capture", "--pi", "/bin/echo")
         self.assertEqual((status, json.loads(err)["refused"]), (EXIT_REFUSED, "launcher-unknown"))
+        status, _, err = self.wrapped(self.ledger, "subscription", "0", {}, launch.TOOLING + "resume_amended.py")
+        self.assertEqual((status, json.loads(err)["refused"]), (EXIT_REFUSED, "launcher-unknown"))
 
 
 # ----------------------------------------------------------------------------
@@ -297,10 +380,13 @@ PINNED = {
 }
 PACKAGED = "agent_braid/cli.py"
 NATIVE_RUNS_SHA256 = "9d0394fa"
-# One session for each run, and bytes that review records hold: ``beta_session_ledger.py run --host codex ... -- python3 FILE ...``.
-# ``resume_amended.py`` starts one for each task that it gets, so give it one task.
-REVIEWS = "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/"
-ONE_SESSION = {REVIEWS + name for name in ("critique.py", "driver.py", "driver_supplementary.py", "resume_amended.py")}
+# The review scripts of SPEC-082, whose bytes review records hold. The wrapper counts each task of the first three.
+CODEX_REVIEWS = "specs/082-harness-task-qa-infra-controls/corpus/reviews/"
+REVIEWS = {
+    launch.TOOLING + "critique.py": CODEX_REVIEWS + "codex/index.json",
+    launch.TOOLING + "driver.py": CODEX_REVIEWS + "codex-supplementary/pr-1045.json",
+    launch.TOOLING + "driver_supplementary.py": CODEX_REVIEWS + "codex-supplementary/pr-1045.json",
+}
 # These refuse to start a session, and ``RefusedTests`` shows it.
 REFUSED = {
     "scripts/har_otel_h1_launch.sh": "its run mode stops; the lab account cannot open the ledger",
@@ -317,6 +403,9 @@ REFUSED = {
 # run in another account, which cannot open the ledger. They need root, the pinned installation and a line typed in a terminal. The plan
 # does not use them. A new entry here is a decision to record, not a way past this test.
 UNCOUNTED = {"scripts/har_otel_h1_run.py", "scripts/har_t009_attempt.py", "scripts/har_t009_launch.sh"}
+# It starts ``driver_supplementary.py`` once for each task of a pass that is closed, and a record holds its bytes. The wrapper and
+# ``beta_session_ledger.py run`` refuse it; started directly, nothing counts its sessions.
+RESUME = {launch.TOOLING + "resume_amended.py": CODEX_REVIEWS + "codex-supplementary/preregistration-amendment-1.json"}
 # Code that starts hosts for the scripts above and has no command of its own.
 LIBRARY = {f"agent_braid/{name}.py" for name in (
     "harness_containment_macos", "harness_hosts_native", "harness_qualification_probes", "harness_t014_native", "harness_transport_claude",
@@ -350,9 +439,50 @@ NO_SESSION = {
         "scripts/spec075_capture_evidence.py", "specs/041-ai-tooling-skills/evidence/extract_observational_receipts.py",
         "scripts/spec_kit.py", "scripts/test_spec_kit_integration.py", "scripts/validate_change.py",
         "scripts/validate_m0_closure.py", "scripts/validate_spec_kit.py", "scripts/verify_installed_tooling.py"),
+    "a workflow of Claude Code: its agents belong to the session of the person who runs it": (
+        "integrations/agent-braid/plugin/workflows/braid-gate.js", "research/g0-claude-workflows/workflow_template.js"),
 }
-STARTERS = RESERVES | WRAPPED | ONE_SESSION | REFUSED.keys() | UNCOUNTED | LIBRARY
+STARTERS = RESERVES | WRAPPED | REVIEWS.keys() | RESUME.keys() | REFUSED.keys() | UNCOUNTED | LIBRARY
 KNOWN = STARTERS | {path for paths in NO_SESSION.values() for path in paths}
+# How often the words that start a session (``claude -p``, ``codex exec``, ``opencode run``) stand in the files above, whatever they mean
+# there: most are a subcommand, or ``ps -p``. It fails when a file that was read gets a new one. Read that line, reserve its session,
+# and change the count. A start with other words, or with a word put together at run time, is not seen.
+SESSION_WORDS = {
+    "agent_braid/harness_containment_macos.py": {"-p": 2},
+    "agent_braid/harness_qualification_probes.py": {"-p": 3, "exec": 1, "run": 1},
+    "agent_braid/harness_tools.py": {"run": 1},
+    "agent_braid/lightning_cli.py": {"run": 3},
+    "agent_braid/lightning_hosts.py": {"-p": 1},
+    "agent_braid/lightning_runner.py": {"-p": 1},
+    "agent_braid/tooling_claude_observer.py": {"exec": 1},
+    "agent_braid/tooling_codex_observer.py": {"exec": 1},
+    "agent_braid/tooling_hosts.py": {"--print": 1, "exec": 1},
+    "examples/journey/run_journey.py": {"run": 1},
+    "scripts/beta_session_ledger.py": {"run": 3},
+    "scripts/har_codex_capture.py": {"exec": 1},
+    "scripts/har_harbor_gates.py": {"run": 5},
+    "scripts/har_opencode_capture.py": {"-p": 1},
+    "scripts/har_t009_setup.py": {"run": 2},
+    "scripts/measure_first_answer.py": {"run": 1},
+    "scripts/pi_host_capture.py": {"-p": 1},
+    "scripts/qualify_beta_candidate.py": {"-p": 2},
+    "scripts/spec069_host_probe.py": {"-p": 1, "exec": 1, "run": 1},
+    "scripts/spec069_native_runs.py": {"-p": 2, "exec": 2, "run": 1},
+    "scripts/spec080_codex_offline_check.py": {"exec": 1},
+    "scripts/spec080_codex_sandbox.py": {"-p": 2},
+    "scripts/spec080_cycle2.py": {"run": 11},
+    "scripts/spec080_heldout_runs.py": {"-p": 1, "exec": 5, "run": 1},
+    "scripts/spec090_gate_a_run.py": {"run": 2},
+    "scripts/spec090_pilot_run.py": {"run": 2},
+    "scripts/spec090_stop_check.py": {"run": 2},
+    "scripts/spec090_stop_check_2.py": {"run": 2},
+    "scripts/spec091_factorial_run.py": {"run": 3},
+    "scripts/spec091_pilot_run.py": {"run": 3},
+    "scripts/spec091_screening_run.py": {"run": 3},
+    "scripts/spec094_measure.py": {"-p": 1, "run": 3},
+    "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py": {"exec": 1},
+    "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver_supplementary.py": {"exec": 1},
+}
 
 SKIPPED = {"tests", ".git", ".specify", ".claude", ".agents", "build", "dist", "node_modules"}
 PROCESS = re.compile(r"\b(Popen|posix_spawnp?|execl\w*|execvp?e?|spawn[lv]\w*|create_subprocess_\w+|check_call|check_output|getoutput)\b"
@@ -360,14 +490,26 @@ PROCESS = re.compile(r"\b(Popen|posix_spawnp?|execl\w*|execvp?e?|spawn[lv]\w*|cr
 HOST = re.compile(r"(?<![\w-])(claude|codex|opencode|pi)(?!\w)", re.I)
 START_NAMES = re.compile(r"\b(run_process|run_once|run_lab_session|run_native_unit|run_supervised|RealSession|SandboxedHost|OptimizerChannel|run_arm"
                          r"|run_host|check_login)\b|\brunner(_mod)?\.run\(|\.launch\(")
+JAVASCRIPT = (".js", ".cjs", ".mjs", ".ts")
+JAVASCRIPT_PROCESS = re.compile(r"\bchild_process\b|\bBun\.|\bexeca\b|\$`")
+SESSION_WORD = re.compile(r"-p|--print|exec|run")
+SESSION_COMMAND = re.compile(r"(?<![\w-])(?:claude|codex|opencode)[\"']?\s+(-p|--print|exec|run)(?![\w-])")
 
 
-def python_and_shell_files() -> list[Path]:
+def program_files() -> list[Path]:
+    """Python, shell and JavaScript files, and the ones without a suffix that can be executed or name their interpreter."""
     found = []
     for directory, names, files in os.walk(ROOT):
         names[:] = [n for n in names if n not in SKIPPED and not (Path(directory, n) / "pyvenv.cfg").exists()]
-        found += [path for name in files if (path := Path(directory, name)).suffix in (".py", ".sh")]
+        for path in (Path(directory, name) for name in files):
+            if path.suffix in (".py", ".sh", *JAVASCRIPT) or (not path.suffix and path.is_file()
+                                                             and (os.access(path, os.X_OK) or path.read_bytes()[:2] == b"#!")):
+                found.append(path)
     return sorted(found)
+
+
+def without_comments(path: str, text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("//" if path.endswith(JAVASCRIPT) else "#"))
 
 
 def code_strings(tree: ast.AST) -> list[str]:
@@ -390,12 +532,27 @@ def imported(tree: ast.AST, path: str) -> set[str]:
     return places - {path}
 
 
+def session_words(path: str, text: str) -> dict[str, int]:
+    """How often each word of ``SESSION_WORD`` is a whole string of a Python file, or stands after the name of a host in any file."""
+    strings = code_strings(ast.parse(text)) if path.endswith(".py") else [without_comments(path, text)]
+    return dict(Counter(value for value in strings if SESSION_WORD.fullmatch(value))
+                + Counter(word for value in strings for word in SESSION_COMMAND.findall(value)))
+
+
 def can_start_a_host(path: str, text: str, starters: set[str] = STARTERS) -> str:
-    """Why ``path`` needs an entry, or an empty string. It finds more than the real ones; a host named only at run time is not seen."""
+    """Why ``path`` needs an entry, or an empty string. It finds more than the real ones; a host named only at run time is not seen.
+
+    It says nothing about a file that has its entry already: that entry rests on one reading, and ``SESSION_WORDS`` is what notices a
+    later start in it."""
     stems = re.compile("|".join(rf"\b{re.escape(Path(s).stem)}\b" for s in sorted(starters) if "/__main__" not in s and s != PACKAGED))
-    if path.endswith(".sh"):
-        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
-        return "a shell script that names a host or a launcher" if HOST.search(code) or stems.search(code) else ""
+    if path.endswith(JAVASCRIPT):
+        code = without_comments(path, text)
+        if re.search(r"\bagent\(", code):
+            return "a workflow that starts agents"
+        return "starts processes and names a host or a launcher" if JAVASCRIPT_PROCESS.search(code) and (HOST.search(code) or stems.search(code)) else ""
+    if not path.endswith(".py"):
+        code = without_comments(path, text)
+        return "a script that names a host or a launcher" if HOST.search(code) or stems.search(code) else ""
     tree = ast.parse(text)
     if used := imported(tree, path) & starters:
         return "imports " + ", ".join(sorted(used))
@@ -408,7 +565,7 @@ class GuardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.found = {}
-        for file in python_and_shell_files():
+        for file in program_files():
             path = file.relative_to(ROOT).as_posix()
             if why := can_start_a_host(path, file.read_text(encoding="utf-8")):
                 cls.found[path] = why
@@ -418,7 +575,7 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(missing, {}, "reserve its sessions (scripts/beta_host_launch.py) or make it refuse, and add it to the lists of this file")
 
     def test_the_lists_name_real_files_once(self) -> None:
-        lists = [RESERVES, WRAPPED, ONE_SESSION, set(REFUSED), UNCOUNTED, LIBRARY, *map(set, NO_SESSION.values())]
+        lists = [RESERVES, WRAPPED, set(REVIEWS), set(RESUME), set(REFUSED), UNCOUNTED, LIBRARY, *map(set, NO_SESSION.values())]
         self.assertEqual(sum(map(len, lists)), len(KNOWN))
         self.assertEqual([path for path in KNOWN if not (ROOT / path).is_file()], [])
 
@@ -428,9 +585,30 @@ class GuardTests(unittest.TestCase):
                            ("scripts/new.py", "import har_t008_unit\n"),
                            ("agent_braid/new.py", "from .lightning_hosts import run_process\n"),
                            ("scripts/new.py", "import subprocess\nsubprocess.run(['python3', '-m', 'scripts.spec080_heldout_runs'])\n"),
-                           ("scripts/new.sh", "#!/bin/sh\nexec codex exec x\n"), ("scripts/new.sh", "python3 scripts/har_t009_lab.py\n")):
+                           ("scripts/new.sh", "#!/bin/sh\nexec codex exec x\n"), ("scripts/new.sh", "python3 scripts/har_t009_lab.py\n"),
+                           ("scripts/new", "#!/bin/sh\nclaude -p x\n"),
+                           ("scripts/new.mjs", "import { spawnSync } from 'node:child_process'\nspawnSync('codex', ['exec', 'x'])\n"),
+                           ("scripts/new.js", "await agent('a prompt')\n")):
             self.assertTrue(can_start_a_host(path, text), text)
         self.assertFalse(can_start_a_host("scripts/new.py", "import subprocess\nsubprocess.run(['git', 'status'])\n"))
+
+    def test_a_file_that_was_read_gets_no_new_start(self) -> None:
+        self.maxDiff = None
+        found = {path: words for path in sorted(KNOWN) if (words := session_words(path, (ROOT / path).read_text(encoding="utf-8")))}
+        self.assertEqual(found, SESSION_WORDS)
+        for path, text, word in (("scripts/measure_first_answer.py", "subprocess.run(['claude', '-p', 'x'])\n", "-p"),
+                                 ("scripts/spec094_measure.py", "subprocess.run(['codex', 'exec', 'x'])\n", "exec"),
+                                 ("scripts/try_managed_settings.py", "subprocess.run('opencode run x', shell=True)\n", "run"),
+                                 ("install.sh", "claude -p x\n", "-p")):
+            with self.subTest(path=path):
+                words = session_words(path, (ROOT / path).read_text(encoding="utf-8") + "\n" + text)
+                self.assertEqual(words, {**SESSION_WORDS.get(path, {}), word: SESSION_WORDS.get(path, {}).get(word, 0) + 1})
+
+    def test_the_review_scripts_are_pinned(self) -> None:
+        self.assertEqual(set(REVIEWS), launch.REVIEWS)
+        for path, record in {**REVIEWS, **RESUME}.items():
+            with self.subTest(path=path):
+                self.assertIn(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), (ROOT / record).read_text(encoding="utf-8"))
 
     def test_a_wrapped_launcher_refuses_a_direct_start_or_is_pinned(self) -> None:
         for path in sorted(WRAPPED - {PACKAGED}):

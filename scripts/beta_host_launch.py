@@ -18,8 +18,11 @@ refuses to start without this module. A pinned one does not: started directly, i
 
 At a refusal the launcher ends with exit code 97, and a JSON line on stderr says why. What had run before stays counted.
 
-A launcher that starts one session for each run needs nothing from here: ``beta_session_ledger.py run`` counts it.
-``tests/test_beta_host_launch.py`` lists every script that can start a host, and how it is counted or why it does not start.
+The review scripts of SPEC-082 (``REVIEWS``) are named by their path. They start one session for each ``--task``, and each is counted.
+
+``beta_session_ledger.py run`` counts one session for its command, so it refuses every launcher of this file: ``starts_several``.
+``tests/test_beta_host_launch.py`` lists every Python, shell and JavaScript file that can start a host, and how it is counted or why
+it does not start.
 """
 
 from __future__ import annotations
@@ -31,7 +34,9 @@ import importlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
+import types
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +67,8 @@ LAUNCHERS = {
     "scripts.spec091_pilot_run": RUN_PROCESS,
     "scripts.spec091_screening_run": RUN_PROCESS,
 }
+TOOLING = "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/"
+REVIEWS = {TOOLING + name for name in ("critique.py", "driver.py", "driver_supplementary.py")}
 SESSION = {"-p": "claude-code", "exec": "codex", "run": "opencode"}  # the first argument of every session that they start
 
 
@@ -75,6 +82,15 @@ def require(start: Callable[..., Any], why: str = "start it through scripts/beta
     """For a launcher, before its first session: ends it unless ``start``, its start function, reserves in the ledger."""
     if not getattr(start, "reserves", False):
         raise stop("ledger-needed", why)
+
+
+def starts_several(command: Sequence[str]) -> str | None:
+    """The first argument of ``command`` that names a launcher of this file, as a module or as a file of any checkout."""
+    files = REVIEWS | {TOOLING + "resume_amended.py"} | {name.replace(".", "/") + ".py" for name in LAUNCHERS}
+    for argument in command:
+        if argument in LAUNCHERS or argument.endswith(".py") and Path(argument).resolve().as_posix().endswith(tuple("/" + f for f in files)):
+            return Path(argument).name
+    return None
 
 
 def session_host(argv: Sequence[str]) -> str | None:
@@ -128,13 +144,31 @@ def reserving(start: Callable[..., Any], ledger: Ledger, purpose: str, route: st
 
 def load(launcher: str, ledger: Ledger, purpose: str, route: str, worst_case_eur: Any) -> Any:
     """The module of ``launcher``, with the reserving function in the place of its start function. For a process that has not loaded it."""
+    if launcher in REVIEWS:
+        return load_review(launcher, ledger, purpose, route, worst_case_eur)
     if launcher not in LAUNCHERS:
-        refuse("launcher-unknown", "not in LAUNCHERS of scripts/beta_host_launch.py")
+        refuse("launcher-unknown", "not in LAUNCHERS or REVIEWS of scripts/beta_host_launch.py")
     module_name, name = LAUNCHERS[launcher]
     owner = importlib.import_module(module_name)
     # Before the launcher is imported, because it copies the name.
     setattr(owner, name, reserving(getattr(owner, name), ledger, purpose, route, worst_case_eur))
     return importlib.import_module(launcher)
+
+
+def load_review(script: str, ledger: Ledger, purpose: str, route: str, worst_case_eur: Any) -> Any:
+    """The module of a review script. It starts Codex through npx with ``subprocess.run``, so that is what is replaced, in it alone."""
+    sys.path.insert(0, str(ROOT / TOOLING))  # they import each other by their short names
+    npx = importlib.import_module("driver").CODEX
+    module = importlib.import_module(Path(script).stem)
+    codex = reserving(lambda argv, env, **rest: subprocess.run([*npx, *argv[1:]], env=env, **rest), ledger, purpose, route, worst_case_eur)
+
+    def run(argv: Sequence[str], env: Mapping[str, str] | None = None, **rest: Any) -> Any:
+        if list(argv[:len(npx)]) != npx:
+            return subprocess.run(argv, env=env, **rest)  # Git
+        return codex(["codex", *argv[len(npx):]], os.environ if env is None else env, **rest)
+
+    module.subprocess = types.SimpleNamespace(run=run)
+    return module
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -148,7 +182,7 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     args = parser.parse_args(argv[:split])
     args.command = argv[split + 1:]
     if not args.command:
-        parser.error("a launcher and its arguments are needed after --: " + ", ".join(LAUNCHERS))
+        parser.error("a launcher and its arguments are needed after --: " + ", ".join([*LAUNCHERS, *sorted(REVIEWS)]))
     return args
 
 
