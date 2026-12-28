@@ -728,13 +728,17 @@ class ParallelStdioTests(unittest.IsolatedAsyncioTestCase):
         self.install()
         results = self.base / 'standalone results'
         results.mkdir(mode=0o700)
-        servers = {'plugin': ['plugin', 'serve', '--home', str(self.home)],
-                   'tooling': ['tooling', 'serve', '--source-root', str(self.repo), '--result-root', str(results)]}
+        owned = self.base / 'owned fixtures'
+        owned.mkdir(mode=0o700)
+        servers = {'plugin': ['agent_braid', 'plugin', 'serve', '--home', str(self.home)],
+                   'tooling': ['agent_braid', 'tooling', 'serve', '--source-root', str(self.repo), '--result-root', str(results)],
+                   'tooling module': ['agent_braid.tooling_mcp', '--source-root', str(self.repo), '--result-parent', str(results)],
+                   'verified module': ['agent_braid.system_one_verified_mcp', '--owned-root', str(owned)]}
         for name, argv in servers.items():
             for variable, value in (('OTEL_PROPAGATORS', 'b3'), ('OTEL_PYTHON_TRACER_PROVIDER', 'absent'),
                                     ('OTEL_PYTHON_CONTEXT', 'absent')):
                 with self.subTest(server=name, variable=variable):
-                    params = StdioServerParameters(command=sys.executable, args=['-m', 'agent_braid', *argv], cwd=str(ROOT),
+                    params = StdioServerParameters(command=sys.executable, args=['-m', *argv], cwd=str(ROOT),
                                                    env={variable: value})
                     async with Client(params) as client:
                         self.assertTrue((await client.list_tools()).tools)

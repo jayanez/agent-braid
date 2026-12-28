@@ -204,10 +204,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     from .git_analysis_env import absolute_search_path
     os.environ["PATH"] = absolute_search_path(os.environ.get("PATH"))
-    if "serve" in (getattr(args, "plugin_command", None), getattr(args, "tooling_command", None)):
-        # The MCP library reads these on import, and a value it cannot load ends the server. Agent Braid uses none.
-        for name in [name for name in os.environ if name.startswith("OTEL_")]:
-            del os.environ[name]
     if args.command == "telemetry":
         from .tooling_telemetry_cli import run
         return run(args)
