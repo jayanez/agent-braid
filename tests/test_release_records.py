@@ -7,7 +7,8 @@ import unittest
 
 from jsonschema import Draft202012Validator
 
-from scripts.validate_release_records import validate_record
+from scripts.search_validation_claims import hits
+from scripts.validate_release_records import PROHIBITED_PENDING_PHRASES, validate_record
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,3 +99,9 @@ class ReleaseRecordTests(unittest.TestCase):
         }
         self.assertTrue(any("scientificOrBenchmarkClaims false" in item
                             for item in validate_record(record, self.root)))
+
+    def test_the_search_finds_every_prohibited_phrase_also_across_lines(self):
+        for phrase in PROHIBITED_PENDING_PHRASES:
+            for text in (phrase, phrase.upper(), phrase.replace(" ", "\n"), phrase.replace(" ", "\n> ")):
+                self.assertEqual(hits(f"first\nis {text} here", PROHIBITED_PENDING_PHRASES), [2], text)
+        self.assertEqual(hits("validated by a model", PROHIBITED_PENDING_PHRASES), [])

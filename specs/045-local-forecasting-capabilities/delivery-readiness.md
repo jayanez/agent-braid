@@ -24,7 +24,13 @@ state, adopt the ADR, authorize another model run, admit real sources, establish
 scientific utility or promote a capability. The stored core/worker checks use
 synthetic inputs; authentic model observations retain their own approved v3/v5
 wheel/image/checkpoint identities. The current production code is unchanged
-since the independently validated bdfa cost candidate.
+since the bdfa cost candidate.
+
+**Correction, 2026-12-29.** The last sentence said that the bdfa cost candidate was
+validated independently. No external reviewer is recorded. What the
+[convergence record](convergence-2026-10-14.md#additive-cost-candidate-validation) has is a local
+test profile, two CI runs, two builds with equal wheels and a review by a model. External validation is
+`pending`. No other text of this page changed.
 
 ## Spec Kit analysis and execution
 
