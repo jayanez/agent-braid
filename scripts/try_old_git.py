@@ -4,20 +4,23 @@
 
     python3 scripts/try_old_git.py --git /path/to/git --output record.json [--expect 2.30.2]
 
-Three repositories are made in a temporary directory. ``planted`` names a file system monitor and has a hook file.
+The repositories are made in a temporary directory. ``planted`` names a file system monitor and has a hook file.
 ``partial`` misses one object that no source changes, and a promisor remote names the program that would send it.
-``foreign`` is ``partial`` as another user owns it: only root can make it, so elsewhere it is listed as not observed.
+``beside`` is an ordinary directory of a repository that names no program, and next to it stands ``beside.git``, which is
+``partial`` as a bare repository: a fetch from ``beside`` opens that one. ``foreign`` is ``partial`` as another user owns it:
+only root can make it, so elsewhere it is listed as not observed.
 First come the controls: plain Git must start each program, or its absence later proves nothing. Then every way into a
 repository is tried: the analysis of commits and of a working tree, the replay of ``analyze``, the private run of
 ``prepare``, the parallel integration command, the registration and the hook check. The rules that are checked:
 
 - no planted program starts, with any Git;
-- before 2.31 each way is refused with one fixed reason, and the hook check answers ``{}``;
-- from 2.31 on, commits and working trees are answered, also in ``partial``;
+- before 2.31 each way is refused with one fixed reason, and the hook check answers ``{}`` and records ``git-unavailable``;
+- from 2.31 on, commits and working trees are answered, also in ``partial``, and the hook check records no failure;
 - before 2.45.1 the replay, the private run and the integration command refuse ``partial`` with one fixed reason, and the
-  integration command, which accepts every owner, refuses ``foreign`` with the same one.
+  integration command, which accepts every owner, refuses ``foreign`` with the same one. The three refuse ``beside`` with
+  another fixed reason.
 
-Whether plain Git starts the program of the promisor remote in a fetch from ``partial`` or ``foreign`` is recorded and not required:
+Whether plain Git starts the program of the promisor remote in a fetch from one of these three is recorded and not required:
 Git releases that correct CVE-2024-32465 no longer do. Exit status: 0 all rules hold, 1 one does not, 2 the trial could not
 run. No network, no login. The parallel integration command needs a limit of memory that macOS does not have; there it is
 listed as not observed.
@@ -39,7 +42,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from agent_braid import git_analysis_env as environment, git_replay, git_runtime, plugin_registry  # noqa: E402
+from agent_braid import git_analysis_env as environment, git_replay, git_runtime, plugin_notices, plugin_registry  # noqa: E402
 from agent_braid.git_adapter import analyze_git_with_provenance  # noqa: E402
 
 FETCHING = ("replay", "prepare", "integration")
@@ -47,7 +50,7 @@ ANOTHER_USER = 65534  # nobody
 PROGRAMS = ("monitor", "hook", "transport")
 IDENTITY = {"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "T",
             "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_AUTHOR_DATE": "2026-01-01T00:00:00+00:00",
-            "GIT_COMMITTER_DATE": "2026-01-01T00:00:00+00:00"}  # so both repositories have the same commits
+            "GIT_COMMITTER_DATE": "2026-01-01T00:00:00+00:00"}  # so all repositories have the same commits
 
 
 class Fixture:
@@ -59,6 +62,8 @@ class Fixture:
         self.ran.mkdir()
         self.planted, self.partial = self.root / "planted", self.root / "partial"
         self.base, self.tips, self.both = self._repository(self.planted)
+        self.beside = self.root / "holder" / "beside"
+        shutil.copytree(self.planted, self.beside.parent)
         self._repository(self.partial)
         for name in PROGRAMS:
             program = self.root / name
@@ -74,6 +79,9 @@ class Fixture:
                            ("remote.promise.url", self.partial.as_uri()), ("remote.promise.promisor", "true"),
                            ("remote.promise.uploadpack", self.root / "transport")):
             self.git(self.partial, "config", key, value)
+        self.beside.mkdir()
+        shutil.copytree(self.partial / ".git", self.beside.with_suffix(".git"))
+        self.git(self.beside.with_suffix(".git"), "config", "core.bare", "true")
         self.foreign = self.root / "foreign" if foreign else None
         if self.foreign:
             shutil.copytree(self.partial, self.foreign, symlinks=True)
@@ -152,7 +160,7 @@ class Fixture:
         found["diff of a submodule entry in planted"] = self.started()
         self.run(self.partial, "cat-file", "-p", self.blob, GIT_NO_LAZY_FETCH="0")
         found["cat-file in partial"] = self.started()
-        for repository in filter(None, (self.partial, self.foreign)):
+        for repository in filter(None, (self.partial, self.beside, self.foreign)):
             scratch = self.root / f"scratch-{repository.name}.git"
             self.git(self.root, "init", "-q", "--bare", scratch)
             self.run(scratch, "fetch", "-q", "--depth=1", "--", repository, self.base, GIT_ALLOW_PROTOCOL="file")
@@ -211,17 +219,19 @@ class Fixture:
         return plugin_registry.apply(home, preview, preview["previewDigest"])["status"]
 
     def hook(self, repository: Path) -> str:
-        """In a repository that is registered: also where this Git refuses to register it."""
+        """In a repository that is registered: also where this Git refuses to register it. The answer, then what was recorded."""
         with mock.patch.object(plugin_registry, "_require_git"):
             self.registration(repository)
         self.started()
         self.touch()
-        return " ".join(json.dumps(self.command("plugin", "hook-check", "--handler", handler, "--home", str(self.root / "state"),
+        answers = " ".join(json.dumps(self.command("plugin", "hook-check", "--handler", handler, "--home", str(self.root / "state"),
                                                 data={"session_id": "s", "cwd": str(repository), **fields}))
                         for handler, fields in (
                             ("H1", {"hook_event_name": "Stop", "stop_hook_active": False, "background_tasks": []}),
                             ("H2", {"hook_event_name": "PreToolUse", "tool_name": "Bash",
                                     "tool_input": {"command": "git merge right"}})))
+        record = self.root / "state" / plugin_notices.DIRECTORY / plugin_notices.LOG
+        return " ".join([answers, *(line.split()[-1] for line in (record.read_text().splitlines() if record.exists() else ()))])
 
     def command(self, *args: str, data: dict | None = None) -> dict:
         done = subprocess.run([sys.executable, "-B", "-m", "agent_braid", *args], cwd=ROOT, env=self.environment(), timeout=120,
@@ -238,11 +248,11 @@ def only_this_git(git: Path):
 def expected(way: str, repository: str, version: tuple[int, ...]) -> str:
     """The answer that is due; empty when only the programs count."""
     if version < environment.MINIMUM_GIT:
-        return "{} {}" if way == "hook" else environment.GIT_TOO_OLD
+        return " ".join(["{} {}"] + ["guard-error:git-unavailable"] * 2) if way == "hook" else environment.GIT_TOO_OLD
     if repository == "foreign" and way != "integration":
         return ""  # Git refuses the owner first, if this release looks at it
     if repository != "planted" and way in FETCHING and version < environment.NO_LAZY_FETCH_GIT:
-        return environment.GIT_FETCHES
+        return environment.GIT_CONFIGURATION if repository == "beside" else environment.GIT_FETCHES
     # Below 2.38 there is no `git merge-tree --write-tree`, so the integration command has no tree to compare.
     merges = version >= (2, 38)
     answers = {"analysis": "independent-candidate", "worktree": "independent-candidate", "submodule": "unknown",
@@ -264,7 +274,7 @@ def trial(root: Path, *, integration: bool, foreign: bool = False) -> dict:
             or "monitor" not in controls["diff of a submodule entry in planted"]):
         wrong.append("a control: plain Git did not start a planted program")
     tries = []
-    for repository in filter(None, (fixture.planted, fixture.partial, fixture.foreign)):
+    for repository in filter(None, (fixture.planted, fixture.partial, fixture.beside, fixture.foreign)):
         for way in ("analysis", "submodule", "worktree", "replay", "prepare", "integration", "registration", "hook"):
             if way == "integration" and not integration or repository != fixture.planted and way not in ("analysis", *FETCHING):
                 continue

@@ -80,20 +80,29 @@ class EveryWayTests(Case):
 
     def test_before_2_31_every_way_is_refused_and_nothing_starts(self):
         record = self.trial("2.30.9 (Apple Git-130)", OLD)
-        self.assertEqual({row["answer"] for row in record["tries"]}, {GIT_TOO_OLD, "{} {}"})
+        self.assertEqual({row["answer"] for row in record["tries"]},
+                         {GIT_TOO_OLD, "{} {} guard-error:git-unavailable guard-error:git-unavailable"})
 
     def test_2_43_answers_and_refuses_to_fetch_from_a_partial_clone(self):
         owner = "case \"$2 $*\" in *' fetch '*) ;; *'/foreign '*) GIT_TEST_ASSUME_DIFFERENT_OWNER=1; " \
             "export GIT_TEST_ASSUME_DIFFERENT_OWNER;; esac"
         with patch.object(os, "chown"):  # only root can give a file away
             record = self.trial("2.43.0", f"{LAZY}\n{owner}", foreign=True)
-        for name in ("partial", "foreign"):
+        for name in ("partial", "beside", "foreign"):
             self.assertEqual(record["controls"][f"fetch from {name}"], ["transport"])  # what the refusal is for
         answers = {row["way"]: row["answer"] for row in record["tries"] if row["repository"] == "foreign"}
         self.assertEqual(set(answers), {"analysis", "replay", "prepare"})
         self.assertNotIn("independent-candidate", answers["analysis"])
         self.assertEqual({(row["repository"], row["way"]) for row in record["tries"] if row["answer"] == GIT_FETCHES},
                          {("partial", "replay"), ("partial", "prepare")})
+
+    def test_a_hook_check_that_uses_an_old_git_is_a_wrong_row(self):
+        with patch.object(try_old_git.Fixture, "command", return_value={}):  # `{}`, and nothing recorded
+            self.old("2.30.9", OLD)
+            place = self.root / "trial"
+            place.mkdir()
+            wrong = try_old_git.trial(place, integration=False)["wrong"]
+        self.assertEqual([row.partition(":")[0] for row in wrong], ["hook in planted"])
 
 
 class RefusalTests(Case):
@@ -147,11 +156,46 @@ class RefusalTests(Case):
         self.assertIsNone(self.refusal(fetch_from=fixture.planted))
 
     def test_settings_that_git_did_not_read_are_not_taken_for_none(self):
-        # As a Git from 2.35.2 to 2.37, which takes safe.directory from no command line.
         fixture = self.fixture()
-        self.old("2.37.0", FOREIGN + "\n[ \"$3 $4\" = '-c safe.directory=*' ] && { place=$2; shift 4; set -- -C \"$place\" \"$@\"; }")
-        for repository in (fixture.partial, fixture.planted):
-            self.assertEqual(self.refusal(fetch_from=repository), GIT_CONFIGURATION)
+        for answer in ("exit 1", "exit 0", "printf 'remote.x.url\\0'"):
+            self.old("2.43.0", f"case \"$*\" in *' config '*) {answer}; exit;; esac")
+            for repository in (fixture.partial, fixture.planted):
+                with self.subTest(answer, repository=repository.name):
+                    self.assertEqual(self.refusal(fetch_from=repository), GIT_CONFIGURATION)
+
+    def test_the_question_is_about_the_repository_that_the_fetch_opens(self):
+        """``git config`` looks in the directories above; ``git upload-pack`` does not, and tries ``<name>.git`` instead."""
+        fixture = self.fixture()
+        self.old("2.43.0")
+        holder = fixture.beside.parent
+        self.assertIsNone(self.refusal(fetch_from=holder))
+        self.assertEqual(self.refusal(fetch_from=fixture.beside), GIT_CONFIGURATION)
+        fixture.git(holder, "config", "core.worktree", fixture.beside)  # now Git says that this is the top directory
+        self.assertEqual(fixture.git(fixture.beside, "rev-parse", "--show-toplevel"), str(fixture.beside))
+        self.assertEqual(self.refusal(fetch_from=fixture.beside), GIT_CONFIGURATION)
+        (fixture.beside / ".git").mkdir()  # no repository, so the fetch goes on to the next name
+        self.assertEqual(self.refusal(fetch_from=fixture.beside), GIT_CONFIGURATION)
+        self.assertEqual(self.refusal(fetch_from=fixture.root / "missing"), GIT_CONFIGURATION)
+        self.assertEqual(self.refusal(fetch_from=Path(os.path.relpath(holder))), GIT_CONFIGURATION)  # the fetch runs elsewhere
+
+    def test_every_ordinary_form_of_a_repository_is_read(self):
+        fixture = self.fixture()
+        outer, bare, linked, link = (self.root / name for name in ("outer", "bare.git", "a: linked", "link"))
+        for args in (("clone", "-q", fixture.beside.parent, outer), ("clone", "-q", "--bare", outer, bare),
+                     ("-C", outer, "worktree", "add", "-q", "--detach", linked),
+                     ("-C", outer, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", bare, "module")):
+            subprocess.run([REAL, *map(str, args)], check=True, capture_output=True, env=fixture.environment())
+        link.symlink_to(self.root)
+        self.assertTrue((linked / ".git").is_file() and (outer / "module/.git").is_file())
+        self.old("2.43.0")
+        for repository in (outer, outer / ".git", bare, linked, outer / "module", link / "outer", link / linked.name):
+            shared = Path(fixture.git(repository, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+            with self.subTest(repository.name):
+                self.assertIsNone(self.refusal(fetch_from=repository))
+                before = (shared / "config").read_bytes()
+                fixture.git(repository, "config", "remote.x.promisor", "true")
+                self.assertEqual(self.refusal(fetch_from=repository), GIT_FETCHES)
+                (shared / "config").write_bytes(before)
 
     def test_the_environment_of_a_caller_is_closed(self):
         given = {"PATH": os.environ["PATH"], "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "safe.directory",
@@ -349,6 +393,7 @@ class IntegrationPrototypeTests(Case):
     def test_the_command_refuses_an_old_git_before_it_reads_the_repository(self):
         fixture = self.fixture()
         for version, change, repository, reason in (("2.30.9", OLD, fixture.planted, GIT_TOO_OLD),
+                                                    ("2.43.0", LAZY, fixture.beside, GIT_CONFIGURATION),
                                                     ("2.43.0", LAZY, fixture.partial, GIT_FETCHES),
                                                     ("2.43.0", f"{LAZY}\n{FOREIGN}", fixture.partial, GIT_FETCHES)):
             self.old("2.54.0")

@@ -64,11 +64,17 @@ before its first command in a repository:
   remote of three settings only (``PROMISOR``), so these callers name the
   repository (``fetch_from``) and are refused when it has any of them, whatever
   its value. Without one a missing object is an error and starts nothing.
-  ``git config`` leaves out the settings of a repository of another user and
-  reports no error, and an older ``git upload-pack`` does not look at the owner.
-  So the question accepts every owner, and it also asks for a setting that every
-  repository has (``FORMAT``): without that one in the answer, Git did not read
-  the settings of the repository, and the caller is refused.
+  The question must be about the repository that the fetch opens. Git looks for
+  a repository in the directories above too, and leaves out the settings of one
+  of another user without an error. ``git upload-pack`` does neither: for ``x``
+  it takes the first Git directory of ``x/.git``, ``x``, ``x.git/.git`` and
+  ``x.git``, and an older one does not look at the owner. So the question names
+  the Git directory (``GIT_DIR``), which is ``x/.git`` when there is such an
+  entry and else ``x``; then Git searches nowhere and accepts every owner. It
+  also asks for a setting that every repository has (``FORMAT``): without that
+  one in the answer, Git did not read a repository there, and the caller is
+  refused. So a directory inside a repository is refused; a fetch from it fails,
+  or opens another repository.
 
 Some distributions correct an older Git and keep its number. The rule goes by
 the number, so there it refuses a partial clone that would be safe.
@@ -293,8 +299,8 @@ GIT_TOO_OLD = ("Git is older than 2.31: it does not know the variables that turn
                "repository; install Git 2.31 or later and put it first on PATH")
 GIT_FETCHES = ("Git is older than 2.45.1 and the repository is a partial clone or names a promisor remote: this Git could start the "
                "program of that remote for a missing object; install Git 2.45.1 or later, or use a complete clone")
-GIT_CONFIGURATION = ("Git is older than 2.45.1 and did not show the settings of the repository, so it can be a partial clone; install "
-                     "Git 2.45.1 or later")
+GIT_CONFIGURATION = ("Git is older than 2.45.1 and did not show the settings of a repository in exactly this directory, so a fetch could "
+                     "open a partial clone; give the top directory of the repository, or install Git 2.45.1 or later")
 REFUSALS = (GIT_UNREADABLE, GIT_TOO_OLD, GIT_FETCHES, GIT_CONFIGURATION)
 FORMAT = "core.repositoryformatversion"  # `git init` and `git clone` write it
 # What makes a promisor remote (promisor-remote.c). Git compares with the section and the last part in lower case.
@@ -341,7 +347,7 @@ def git_refusal(env: dict[str, str], budget: GitCommandBudget | None = None, *,
                 fetch_from: Path | None = None) -> str | None:
     """Why the Git of ``env`` is not used, one of ``REFUSALS``, or ``None``; see "The version of Git".
 
-    ``fetch_from`` is the repository that the caller is about to fetch from with the ``file`` transport.
+    ``fetch_from`` is the path that the caller is about to fetch from with the ``file`` transport.
     """
     version = git_version(env, budget)
     if version is None:
@@ -350,9 +356,13 @@ def git_refusal(env: dict[str, str], budget: GitCommandBudget | None = None, *,
         return GIT_TOO_OLD
     if fetch_from is None or version >= NO_LAZY_FETCH_GIT:
         return None
-    found = run_git(fetch_from, analysis_command(("-c", "safe.directory=*", "config", "-z", "--name-only", "--get-regexp",
+    if not fetch_from.is_absolute():
+        return GIT_CONFIGURATION  # the fetch starts in another directory
+    entry = fetch_from / ".git"
+    found = run_git(fetch_from, analysis_command(("config", "-z", "--name-only", "--get-regexp",
                                                   f"^({re.escape(FORMAT)}|{PROMISOR})$")),
-                    env=closed_environment(env), budget=budget or _no_scratch(), allow_failure=True)
+                    env={**closed_environment(env), "GIT_DIR": str(entry if os.path.exists(entry) else fetch_from)},
+                    budget=budget or _no_scratch(), allow_failure=True)
     names = set(found.stdout.split(b"\0")) - {b""}
     if found.returncode or FORMAT.encode() not in names:
         return GIT_CONFIGURATION
