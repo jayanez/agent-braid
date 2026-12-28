@@ -979,6 +979,19 @@ the `file` protocol; `git diff` can write the index of the analysed working tree
 section 18). The administrator guide says both. A Git older than 2.31 does not know the variables that turn off the monitor and the hooks
 (run as a simulation): the pilot guides ask for 2.31 or later, and nothing refuses an older one. One more Git command for each observation of a working tree.
 
+After alpha.10 the code corrects three of these ([why each boundary](../../../agent_braid/git_analysis_env.py), "The version of
+Git"). Each was run with the installed Git 2.54.0 behind a script that gives an older version; `old-git.yml` builds real old
+ones, and has not run yet.
+
+| | On `4649b603` | Now | Undo |
+|---|---|---|---|
+| A Git older than 2.31 | used; the monitor and a hook of the repository could start | refused with one fixed reason before the first command in a repository, in every analysis, replay and private run, in registration and discovery; a hook check answers `{}` and records `git-unavailable` | `git_refusal` in `git_analysis_env.py`; `_require_git` in `git_adapter.py`, `git_runtime.py` and `plugin_registry.py` |
+| `analyze` and `prepare` with a Git older than 2.45.1 and a partial clone | Git could start the program of the promisor remote | refused before the fetch when the repository has any of the three settings that make a promisor remote; every other repository is replayed, and `analyze-work` is unchanged | `fetch_from` in `git_replay.py` and `git_runtime.py` |
+| The laboratory command for parallel integration | its own environment, without `GIT_NO_LAZY_FETCH` | its analysis and its diffs run under `closed_environment()`, no command of it asks for a missing object, and the command line asks both questions first. A script that calls `run_prototype` itself does not ask the second one | `closed_environment` in `git_adapter.py` and `git_replay.py`; `_refuse_unsafe_git` in `cli.py` |
+
+The boundary is 2.45.1 and not 2.45: 2.45.0 knows the variable, but its `git pack-objects` still asks for the objects that it sends
+(read in its source). `git version` is asked once for each analysis, tool call or hook check; the textual merge asked it before.
+
 ## 18. Corrections after the pilot gate refused `2c6bdc8d` (2026-12-27)
 
 The independent review of the pilot build found a false `independent-candidate` and a written step of the task that was
