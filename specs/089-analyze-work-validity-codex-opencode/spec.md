@@ -92,7 +92,8 @@ its checks around the scorer are a separate change, and they can only lower a re
   listed, then none is a tool, skill, guidance or scorer file, the scorer has the SHA-256 of the T001 record,
   and a test shows that the driver never gives `meets` where the scorer does not.
 
-**REQ-004 No claim for an unmeasured host.** The report MUST NOT state a validity result for a cell without recorded results.
+**REQ-004 No claim for an unmeasured host.** The report MUST NOT state a validity result for a cell without
+recorded results.
 
 - **SC-004:** Given the final report, when each claim is traced, then it names a host, model, build and set
   that has recorded results.
@@ -113,9 +114,9 @@ and is reported as missed.
 
 **REQ-007 Cycles, route and authorization.** The measurement has at most two cycles. The second one needs a
 merged product change, a new set and a new candidate. Subscription comes first; the API is only for Codex or
-OpenCode, only when their subscription does not serve, and is chosen before the freeze. A cycle starts only
-after a dated authorization that shows the conditions of section 5 of the T001 record. This specification
-grants no execution authority.
+OpenCode, only when their subscription does not serve, and is chosen before the first freeze record. A cycle
+starts only after a dated authorization that shows the conditions of section 5 of the T001 record. This
+specification grants no execution authority.
 
 - **SC-007:** Given any run record, when it is inspected, then it cites the authorization of its cycle, the
   route of each host and the session ledger, no third cycle exists, no session of Claude Code used an API
@@ -157,13 +158,15 @@ roles.
   author, the mix is right, and no role was held by the same agent as another one.
 
 **REQ-012 Freeze and pins.** Prompts, references, brief, T001 record, protocol, scorer, driver, fixture
-repository, host programs and versions, model ids, settings and closed lists are fixed by SHA-256 on `develop`
-before the candidate; the candidate and the result of the package check are added before the first preflight.
+repository, host programs and versions, model ids and settings are fixed by SHA-256 on `develop` before the
+candidate; the candidate and the result of its package check, before the first route trial; the closed lists
+of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later.
 Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes.
 
-- **SC-012:** Given the two freeze records and the first event of the cycle, when hashes and dates are
-  compared, then both records are earlier, nothing in the first one changed in the second, one model id is
-  written for each host, and no commit before the last session has a prompt of the set.
+- **SC-012:** Given the three freeze records, the route trials and the first event of the cycle, when hashes
+  and dates are compared, then each record is earlier than what it must precede, nothing fixed in one changed
+  in a later one, one model id is written for each host, and no commit before the last session has a prompt of
+  the set.
 
 ## Non-functional requirements
 
@@ -226,7 +229,7 @@ delegation, in the
 - Risk: a miss is a real possibility. No host met this threshold in the last held-out run (REQ-006, REQ-010).
 - Risk: a host has no working subscription route. Then it is `unobserved`, or it is measured by API and AXM-07
   stays open (REQ-005, REQ-007).
-- Risk: the stream of a host does not show what the count needs. The route trials show it before the freeze
+- Risk: the stream of a host does not show what the count needs. The route trials show it before the cycle
   (REQ-010, REQ-012).
 - Risk: a prompt has two right answers. The reader of the package check looks for it (REQ-002).
 - Risk: a result is read as a claim about all builds or models of a host (REQ-004).
@@ -249,7 +252,7 @@ terms of the providers, and whether an API route would also count for AXM-07.
 - SPEC-079 T010 ([#1513](https://github.com/jayanez/agent-braid/issues/1513)) before any prompt (REQ-008).
 - The session ledger for every launcher ([#2054](https://github.com/jayanez/agent-braid/issues/2054)) before
   any session (REQ-007).
-- The published candidate before the first preflight (REQ-012).
+- The published candidate before the first route trial (REQ-012).
 - Read, not edited: SPEC-069 (scorer, fixture repository, evidence), SPEC-078 and SPEC-079 (earlier sets).
 - Related host-parity gaps, not owned here: #1125, #842, #843, #1126, #1129.
 

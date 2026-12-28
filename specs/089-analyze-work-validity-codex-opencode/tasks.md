@@ -22,21 +22,21 @@ Stable task IDs. Completion requires obtained evidence. No task changes a tool, 
 - [ ] T004 (REQ-002 / SC-002, REQ-011 / SC-011): Four agents make the set: author, reference writer, reader, reviewer (section 7). The package stays outside the repository; its hash, its readers and the result of the package check are recorded.
   Dependencies: T002, T003. Files: `evidence/c1-package-check.json`.
   Verification: procedure_002, procedure_011. Obtained: none.
-- [ ] T005 (REQ-007 / SC-007, REQ-012 / SC-012): Route trials, at most three for each host, after the owner has signed in; then fix the route, the version, the model id, the settings and the closed lists of each host.
-  Dependencies: T002. Files: `evidence/c1-route-trials.json`.
+- [ ] T005 (REQ-007 / SC-007, REQ-012 / SC-012): After the owner has signed in, and without a session, fix the route, the version, the model id and the settings of each host; then the first freeze record, before the candidate is fixed, and the record of the published candidate with its package check.
+  Dependencies: T003, T004. Files: `evidence/c1-freeze-1.json`, `evidence/c1-candidate.json`.
+  Verification: procedure_002, procedure_007, procedure_012. Obtained: none.
+- [ ] T006 (REQ-007 / SC-007, REQ-012 / SC-012): Route trials, at most three for each host and all published; then the second freeze record, which adds only the closed lists.
+  Dependencies: T005. Files: `evidence/c1-route-trials.json`, `evidence/c1-freeze-2.json`.
   Verification: procedure_007, procedure_012. Obtained: none.
-- [ ] T006 (REQ-012 / SC-012): First freeze record on `develop`, before the candidate is fixed; second one, with the candidate and the repeated package check, before the first preflight.
-  Dependencies: T003, T004, T005. Files: `evidence/c1-freeze.json`, `evidence/c1-freeze-candidate.json`.
-  Verification: procedure_012. Obtained: none.
 
 ## Phase P2 — measurement
 
 - [ ] T007 (REQ-007 / SC-007, REQ-009 / SC-009): Authorize and run cycle 1: three preflights, then 30 measured sessions for each host, under the stop rules of the route record.
-  Dependencies: T006, and the published candidate. Files: `evidence/c1-authorization.md`, `evidence/c1-runs.json`.
+  Dependencies: T006. Files: `evidence/c1-authorization.md`, `evidence/c1-runs.json`.
   Verification: procedure_007, procedure_009. Obtained: none.
 - [ ] T008 (REQ-004 / SC-004, REQ-005 / SC-005, REQ-006 / SC-006, REQ-010 / SC-010): Score cycle 1 after its last session and publish it whole, with the package, whatever the result.
   Dependencies: T007. Files: `evidence/c1-report.json`, `docs/tooling/NATIVE_PLUGINS.md`.
   Verification: procedure_004, procedure_005, procedure_006, procedure_010. Obtained: none.
-- [ ] T009 (REQ-006 / SC-006, REQ-007 / SC-007): If cycle 1 did not meet the threshold, record if a second cycle is made. It needs a merged product change, a new set by a new author and a new candidate, and repeats T003 to T008 with `c2` files. There is no third cycle.
+- [ ] T009 (REQ-006 / SC-006, REQ-007 / SC-007): If cycle 1 did not meet the threshold, record if a second cycle is made. It needs a merged product change, a new set by a new author and a new candidate, and repeats T003 to T008 with `c2` files, without route trials. There is no third cycle.
   Dependencies: T008. Files: `evidence/c2-decision.md`.
   Verification: procedure_006, procedure_007. Obtained: none.

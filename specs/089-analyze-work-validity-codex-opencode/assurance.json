@@ -246,14 +246,14 @@
           "given": "any run record",
           "id": "SC-007",
           "obtained_evidence": [],
-          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T005, T007, T009.",
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T005, T006, T007, T009.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_007",
           "then": "it cites the authorization of its cycle, the route of each host and the session ledger, no third cycle exists, no session of Claude Code used an API route, and `executionAuthorization` is `false` in every output.",
           "when": "it is inspected"
         }
       ],
-      "text": "Cycles, route and authorization. The measurement has at most two cycles. The second one needs a merged product change, a new set and a new candidate. Subscription comes first; the API is only for Codex or OpenCode, only when their subscription does not serve, and is chosen before the freeze. A cycle starts only after a dated authorization that shows the conditions of section 5 of the T001 record. This specification grants no execution authority."
+      "text": "Cycles, route and authorization. The measurement has at most two cycles. The second one needs a merged product change, a new set and a new candidate. Subscription comes first; the API is only for Codex or OpenCode, only when their subscription does not serve, and is chosen before the first freeze record. A cycle starts only after a dated authorization that shows the conditions of section 5 of the T001 record. This specification grants no execution authority."
     },
     {
       "id": "REQ-008",
@@ -323,17 +323,17 @@
       "id": "REQ-012",
       "scenarios": [
         {
-          "given": "the two freeze records and the first event of the cycle",
+          "given": "the three freeze records, the route trials and the first event of the cycle",
           "id": "SC-012",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T005, T006.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_012",
-          "then": "both records are earlier, nothing in the first one changed in the second, one model id is written for each host, and no commit before the last session has a prompt of the set.",
+          "then": "each record is earlier than what it must precede, nothing fixed in one changed in a later one, one model id is written for each host, and no commit before the last session has a prompt of the set.",
           "when": "hashes and dates are compared"
         }
       ],
-      "text": "Freeze and pins. Prompts, references, brief, T001 record, protocol, scorer, driver, fixture repository, host programs and versions, model ids, settings and closed lists are fixed by SHA-256 on `develop` before the candidate; the candidate and the result of the package check are added before the first preflight. Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes."
+      "text": "Freeze and pins. Prompts, references, brief, T001 record, protocol, scorer, driver, fixture repository, host programs and versions, model ids and settings are fixed by SHA-256 on `develop` before the candidate; the candidate and the result of its package check, before the first route trial; the closed lists of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later. Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes."
     }
   ],
   "scientific_limits": "Prompts and references are model work. Repetitions are not independent, so intervals are descriptive. A pass says nothing about spontaneous use of the tool, usefulness, speed, or other models. No session has run. A passing profile is not human review or approval.",

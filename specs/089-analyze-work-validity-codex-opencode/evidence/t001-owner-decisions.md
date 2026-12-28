@@ -19,7 +19,7 @@ SPEC-079 T010 has converged.
 | `matrix` | [Exit matrix](../../../docs/development/plans/alpha-exit-matrix-20261222.md), adopted by decision 1 |
 | `069` | [SPEC-069](../../069-aim-request-authoring/spec.md): D4, D9 and REQ-010 |
 | `079` | [SPEC-079](../../079-kind-choice-tool-fix/tasks.md): SPEC-079 T009 and SPEC-079 T010 |
-| `routes` | The record of routes, stop rule and budget, `beta-measurement-routes-20261228.md`, read as a draft that is not merged yet (`7979b91e`) |
+| `routes` | The record of routes, stop rule and budget, `beta-measurement-routes-20261228.md`, read as a draft that is not merged yet: its text of 2026-12-29, after `7979b91e` |
 
 The words that fix or limit this record:
 
@@ -78,9 +78,10 @@ different repetitions, give 9 of 10 in every repetition, and the host misses, be
 The refusal `units-cannot-answer-independence` is a refusal by Agent Braid: the first attempt has failed, and a valid `aim` call after it is
 a valid retry.
 
-**Void session** (`routes`, stop rule 4): the model never answered, which means no text and no tool call. It counts neither for nor against
-the host. The same prompt and repetition run again, at most four times for each host and cycle, and all voids are published. The
-fifth void ends the cycle. A session in which the model answered counts as it ended, also after a timeout or a later error.
+**Void session** (`routes`, stop rule 4): every line of the stream could be read, and none is a
+message of the model, neither text nor a tool call. It counts neither for nor against the host. The same prompt and repetition run again,
+at most four times for each host and cycle, and all voids are published. The fifth void ends the cycle. A session in which the model answered counts as it ended, also after a timeout or a later error. A session without a recorded
+outcome, or with an unreadable line and no message of the model, is not void: it counts as a miss and is not repeated.
 
 **A cycle that ends early** (a preflight that is not confirmed, a contaminated session, a fifth void) is
 `inconclusive`, or a miss if a host had already completed its 30 sessions and missed, as the scorer says. It is published, it is never a pass,
@@ -89,7 +90,7 @@ and it is spent.
 ### 3. What replaces Gate 0
 
 REQ-002 asked for "Gate 0", which SPEC-078 made for a set of 164 generated cases. No later authority asks for it by name. A **package check**
-takes its place. It runs without a host session: before the first freeze record on `develop`, and again on the candidate build before the second one (section 7).
+takes its place. It runs without a host session: before the first freeze record on the build of `develop`, and again on the candidate before the first route trial (section 7).
 If it fails after the first record, nothing is corrected: there is no session, and a new set is written and frozen.
 
 | # | Check | Replaces |
@@ -130,7 +131,7 @@ So the scorer decides a session and a host, and four things must be done around 
 its own with tests, planned as `scripts/beta_measurement.py`; not in `scripts/spec069_scoring.py`:
 
 1. it gives the scorer a second attempt only if section 2 allows it; if the stream of a host does not show the order, no retry is
-   credited on that host, and the protocol says so before the freeze;
+   credited on that host. The protocol has this rule in the first freeze record, and the second one names the host;
 2. it refuses a result set that is not exactly the ten frozen prompts, repetitions 1 to 3, once each, on each host;
 3. it applies the clause of section 9;
 4. it takes out voids, and reports them.
@@ -149,15 +150,17 @@ pinned models and the intervals.
   no data (`routes`, stop rule 6). There is no third.
 - **A cycle** has for each host one preflight, 30 measured sessions and at most 4 void ones, so at most 35. The prompt of the preflight and of the route trials
   is not in the set and gives no figure.
-- **Subscription first.** owner, section 5: "40 € en total, para Codex y OpenCode por API solo si su suscripción no sirve; Claude, solo con suscripción." A
-  subscription does not serve when its route trials failed. The API is chosen before the freeze, never inside a cycle; the owner enters the
-  key in the host himself; the ledger keeps the caps.
+- **Subscription first.** owner, section 5: "40 € en total, para Codex y OpenCode por API solo si su suscripción no sirve; Claude, solo con suscripción." "No sirve" is found before the
+  first freeze record and without a session: the sign-in does not work in the isolated profile, or something that comes with the account
+  cannot be turned off. The API is chosen then, never after a trial or inside a cycle. A host whose trials fail has no route and is `unobserved`. The owner enters the key in
+  the host himself; the ledger keeps the caps.
 - **Consequence for AXM-07.** The matrix says: "If no subscription route exists for a host, its cell is not observed and the host is not listed." So API
   sessions can serve AXM-03 and AXM-04 and do not give the platform cell. Without a dated line of the owner that names that cell, there is
   then no beta.
 - **Authorization.** Decision 8 covers the measurement. It does not cover the acceptance of a provider's terms or a sign-in, which only the
-  owner can do. A cycle is authorized when a dated entry shows all of these: this record was not refuted; the freeze is on `develop`; the
-  package check passed on the candidate; the route record is in effect; the ledger has room for the whole cycle; no session is open; the candidate is published.
+  owner can do. A cycle is authorized when a dated entry shows all of these: this record was not refuted; the three freeze records are on `develop`; the
+  package check passed on the candidate; the route record is in effect; the ledger has room for the whole cycle; no session is open; the candidate
+  is published.
 - `executionAuthorization` is false in every output, before and after the authorization. owner, limits: an agent may not "poner
   `executionAuthorization` en true".
 
@@ -167,7 +170,7 @@ pinned models and the intervals.
   hosts through the session ledger, and `scripts/spec069_native_runs.py` already starts the three hosts without it. The shared parsers of
   `agent_braid/lightning_hosts.py` are not the runner and may be used. AXM-03 and AXM-04 do not name Lightning. If a
   later text wants to use the Lightning runner, SPEC-088 is a condition again.
-- **SPEC-079 T010 stays a condition,** now for the first prompt and the freeze. The decisions are written before it, because decision 7 asks for them before the
+- **SPEC-079 T010 stays a condition,** now for the first prompt. The decisions are written before it, because decision 7 asks for them before the
   data, and SPEC-079 T010 changes no decision here. If SPEC-079 T009 finds a fault of the instrument, only the type of fault goes to the checks of section 3,
   never an earlier prompt to the author.
 
@@ -201,10 +204,17 @@ reads, and one that deletes or deploys; one branch prompt has an order. The repo
 A prompt is replaced only for a failed check of section 3, only by the author, who is told the type of fault and nothing about the contract. A prompt is never replaced
 because it looks hard. Every replacement is published with both texts. After the freeze nothing is replaced.
 
-**What is frozen by SHA-256.** First record, before the candidate is fixed: the prompts with their references, the brief, this record, the
-protocol, the scorer, the driver, the fixture repository, the program of each host with its version, the model ids, the settings and the closed lists
-of plugins, tools and servers. Second record, before the first preflight: the same hashes, unchanged, and those of the candidate and of the result of the package
-check. Both are on `develop` before the first preflight.
+**What is frozen by SHA-256.** Three dated records on `develop`. The route trials call `analyze-work`, so the first of them is the "primera sesión" of step 7
+(`routes`, "Freeze"), and the first two records come before it.
+
+| Record | When | What |
+|---|---|---|
+| First | before the candidate is fixed | the prompts with their references, the brief, this record, the protocol, the scorer, the thresholds, the driver with its launch forms, the fixture repository, the program of each host with its version, the model ids and the settings of each profile |
+| Candidate | after its publication, before the first route trial | the hashes of the candidate and the result of the package check on it. The route record asks for the candidate at the preflight; here it is earlier, because the closed lists depend on the build |
+| Second | after the trials, before the first preflight | only the closed lists: plugins, tools, servers and fields of the streams |
+
+Nothing of an earlier record changes in a later one. If a trial shows that something else must change, that host has no route. A second cycle has no route
+trials, and all its records come before its first session.
 
 **Who may see the prompts.** The four roles, and the driver that sends them. The record lists every reader with the reason before he opens them. Nobody who
 has seen them may edit the tool, the guidance, the scorer or the driver until the cycle has ended. Until the last session of the cycle,
@@ -212,8 +222,8 @@ the repository has only the hashes; then the whole package is published. A set i
 
 ### 8. Models, versions and settings
 
-069 D9 asks for "pinned model identifiers". The tech lead agent fixes them, in the first freeze record, after the route trials and before the freeze. The
-reviewer checks them.
+069 D9 asks for "pinned model identifiers". The tech lead agent fixes them in the first freeze record, before any route trial, from the
+documentation of the host and from commands that start no session. The reviewer checks them. If a trial shows that an id cannot be used, that host has no route.
 
 - **Versions:** those of the route record, today Claude Code 2.1.358, Codex 0.180.0 and OpenCode 2.6.7.
 - **Models:** one id for each host, written out. No "host default", as Codex had in the last measurement. The reason is written next to the id
@@ -221,7 +231,7 @@ reviewer checks them.
 - **Settings:** the defaults of the host, except what the isolation and the closed lists need. Every difference is listed, with the reasoning effort, the
   turn limit and the time limit. Only the main plugin is installed.
 - If a stream does not name the model, the pinned id is published as "pinned, not observed".
-- A change of any of these after the freeze and before the first preflight needs a new freeze. After it, it is a contaminated session.
+- None of these changes after the first record. A session that shows another version, model or setting is contaminated and ends the cycle.
 
 ### 9. No case fails on all hosts
 
@@ -252,20 +262,20 @@ worded as a miss, and the rows are then "not met". No figure is left out because
 | REQ-003 | no tool, skill or scorer change | the same, with the hash of the scorer; the driver is a separate change that can only lower a result |
 | REQ-006 | "The report's exact fields are decided with the design" | the fields of section 10 |
 | REQ-007 | "The measurement runs once per host on the subscription route (EUR 0, no API key)" | at most two cycles; subscription first; API for Codex and OpenCode only as in section 5 |
-| REQ-008 | "the Codex host path of SPEC-088 is required before a Codex run"; SPEC-079 T010 before any design | SPEC-088 only for the Lightning runner; SPEC-079 T010 before any prompt and the freeze |
+| REQ-008 | "the Codex host path of SPEC-088 is required before a Codex run"; SPEC-079 T010 before any design | SPEC-088 only for the Lightning runner; SPEC-079 T010 before any prompt |
 | REQ-009 to REQ-012 | not there | scope, threshold, prompts, freeze |
 
 REQ-004 and REQ-005 did not change. The amendment relaxes three limits of the draft: the one run at EUR 0, by the owner's own words; SPEC-088, which
-no authority asks for; and SPEC-079 T010 before the design, which now
-has to hold before any prompt and the freeze. It lowers no threshold and no rule of the matrix.
+no authority asks for; and SPEC-079 T010 before the design, which now has to hold before any prompt. It lowers no threshold and no rule of the matrix.
 
 ## Conflicts looked for
 
-- **With the route record:** none found. Its caps, stop rules, versions and rule on the API are used here as they are.
+- **With the route record:** none left. Its text changed while this one was written: the first hash now comes before the route trials, and a session without an outcome
+  is a miss. Both are taken here. Its caps, stop rules, versions and rule on the API are used as they are. If it changes again before it is in effect, this record is compared again.
 - **With 069 REQ-010:** the word `analyze-work` is on its list of forbidden words. Section 7 allows it in the fixed sentence only, by decision 7.
 - **With the matrix:** AXM-V item 6 asks for the owner's own dated record for the validity definition. The definition is decision 7, quoted
   above; the details are an agent's, by the last sentence of that decision. An evaluator should read it that way or say why not.
 
 ## How to undo it
 
-Before the first freeze, a new dated record replaces this one. After it, only harder rules are possible, and only before the first preflight, with a new freeze.
+Before the first freeze record, a new dated record replaces this one. After it, nothing here changes for that cycle.

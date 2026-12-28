@@ -39,9 +39,10 @@ product, the guidance, the tool texts and the frozen files of SPEC-069, SPEC-078
 The order follows the beta plan: driver, prompts, protocol and scoring are fixed by hash, then the candidate, then the sessions.
 
 1. T001 is not refuted and SPEC-079 T010 has converged.
-2. T002 and T003 can go side by side. T005 needs the owner's sign-ins.
-3. T004 writes the set; T006 freezes it. The candidate is fixed after that.
-4. The package check runs again on the candidate, then the second freeze record, then the authorization, the preflights and the sessions (T007).
+2. T002 and T003 can go side by side. T004 writes the set.
+3. T005 needs the owner's sign-ins. It pins the hosts and makes the first freeze record; then the candidate is fixed and published, the package check runs on
+   it, and its record is made.
+4. T006 runs the route trials and makes the second record. Then come the authorization, the preflights and the sessions (T007).
 5. T008 scores and publishes. T009 is a second cycle, only if its conditions hold.
 
 If a dependency fails: without SPEC-079 T010 no prompt is written; without a route a host is `unobserved` (REQ-005) and the threshold is not met (REQ-009);
