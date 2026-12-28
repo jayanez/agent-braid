@@ -767,6 +767,7 @@ def _preload():
 
 
 async def serve(home=None, plugin_root=None):
+    core.drop_opentelemetry_variables()
     from mcp.server.stdio import stdio_server
     _preload()
     router = PluginRouter(home, plugin_root, tolerant=True)

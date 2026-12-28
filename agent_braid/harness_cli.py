@@ -11,8 +11,8 @@ reservation, dispatch and reconciliation stay with the separately reviewed opera
 The SPEC-049 T009 advisory views (``capabilities``, ``registry-status``,
 ``evaluation-summary``, ``evidence``) are read-only and experimental: they report what the
 T003/T013 records and a spec's evidence directory say, never promote, activate or grant,
-and add no plugin or MCP surface. Ordinary-use activation awaits the SPEC-049 T007 human
-decisions; a plugin/MCP extension needs its own versioned contract and review.
+and add no plugin or MCP surface. The SPEC-049 T007 human decisions (2026-11-22) were a no-go
+for native ordinary use; a plugin/MCP extension needs its own versioned contract and review.
 
 A read-only ``harness`` skill, where the plugin sources carry one (SPEC-080, ADR 0044), is a
 plugin asset and not part of this CLI: ``capabilities`` reports ``pluginOrMcpSurface: "none"``
@@ -79,7 +79,7 @@ _ARM_KEYS = ("registered", "started", "outcomes", "correctPerRegistered", "corre
              "missingSensitivity")
 _COMPARISON_KEYS = ("pairs", "lineages", "worseUpperBound", "noninferiority")
 _EFFECTS = {"prepare": "new-private-candidate-directory"}
-_ACTIVATION = "experimental only; ordinary-use activation awaits the SPEC-049 T007 human decisions"
+_ACTIVATION = "experimental only; the SPEC-049 T007 human decisions (2026-11-22) were a no-go for native ordinary use"
 _LIMITS = {
     "manifest": ["offline-foundations profile only: no native host, model, provider or route",
                  "hashes bind bytes; they do not prove authenticity, rights or containment"],
