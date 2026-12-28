@@ -39,3 +39,7 @@ Negative and inconclusive findings are useful. Founder-supervised internal
 reproduction remains separate from qualifying independent validation under
 the [validation policy](VALIDATION_POLICY.md). This guide neither grants
 execution authority nor changes `independent_validation: pending`.
+
+**Added on 2026-12-29.** To check a published tag of the native plugin and its Python
+package, follow [Reproduce a plugin candidate](REPRODUCTION_PLUGIN_CANDIDATE.md). The
+steps above stay as they are, for the preview.
