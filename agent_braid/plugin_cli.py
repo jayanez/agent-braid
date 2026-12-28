@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shlex
 import sys
 
@@ -18,6 +19,7 @@ from . import plugin_registry as registry
 
 _PLUGIN = 'agent-braid@agent-braid'
 _COMPANION = 'agent-braid-notify@agent-braid'
+_MINIMUM_GIT = (2, 31)  # the first that reads GIT_CONFIG_COUNT, with which an analysis turns hooks and the monitor off
 _FALLBACK = 'https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md'
 # The setup skill and NATIVE_PLUGINS.md have these two sentences too; a test keeps the three equal.
 _RECONNECT_MEANING = ('The session is older than the registry: either the registry could not be used when the session connected '
@@ -249,6 +251,10 @@ def _doctor(args, home):
         problem('git-unavailable', 'Git was not found on PATH or does not run',
                 'xcode-select --install' if sys.platform == 'darwin' else
                 'install the git package with the system package manager, for example: sudo apt-get install git', 'failed')
+    elif (number := re.match(r'(\d+)\.(\d+)', git)) and tuple(map(int, number.groups())) < _MINIMUM_GIT:
+        problem('git-too-old', f'Git {git} is too old: before 2.31 it does not know the variables that turn off the hooks and '
+                'the file system monitor of a repository, so an analysis can start them',
+                'install Git 2.31 or later and put it first on PATH', 'failed')
     try:
         registry.inspect_registry(home)
     except registry.MigrationRequired:

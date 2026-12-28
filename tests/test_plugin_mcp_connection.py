@@ -722,6 +722,23 @@ class ParallelStdioTests(unittest.IsolatedAsyncioTestCase):
         values = [answer.structured_content for answer in answers]
         self.assertEqual([v['status'] for v in values], ['ok'] * 8, [v['summary'] for v in values])
 
+    async def test_the_servers_start_whatever_opentelemetry_variables_the_shell_sets(self):
+        from mcp import Client
+        from mcp.client.stdio import StdioServerParameters
+        self.install()
+        results = self.base / 'standalone results'
+        results.mkdir(mode=0o700)
+        servers = {'plugin': ['plugin', 'serve', '--home', str(self.home)],
+                   'tooling': ['tooling', 'serve', '--source-root', str(self.repo), '--result-root', str(results)]}
+        for name, argv in servers.items():
+            for variable, value in (('OTEL_PROPAGATORS', 'b3'), ('OTEL_PYTHON_TRACER_PROVIDER', 'absent'),
+                                    ('OTEL_PYTHON_CONTEXT', 'absent')):
+                with self.subTest(server=name, variable=variable):
+                    params = StdioServerParameters(command=sys.executable, args=['-m', 'agent_braid', *argv], cwd=str(ROOT),
+                                                   env={variable: value})
+                    async with Client(params) as client:
+                        self.assertTrue((await client.list_tools()).tools)
+
     async def test_status_and_resources_answer_while_many_calls_wait(self):
         from mcp import Client
         self.install()
