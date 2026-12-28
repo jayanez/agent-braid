@@ -440,7 +440,8 @@ NO_SESSION = {
         "scripts/har_harbor_gates.py", "scripts/har_otel_h1_install.sh", "scripts/har_t008_install.sh", "scripts/har_t009_setup.py",
         "scripts/har_t009_verify.py", "scripts/har_t014_install.sh"),
     "runs Git, Python, containers or tests, and names a host only in data, file names or text": (
-        "agent_braid/harness_tools.py", "examples/journey/run_journey.py", "scripts/build_native_plugin.py", "scripts/capture_feature_evidence.py",
+        "agent_braid/harness_tools.py", "agent_braid/plugin_registry.py", "examples/journey/run_journey.py",
+        "scripts/build_native_plugin.py", "scripts/capture_feature_evidence.py",
         "scripts/capture_m0_closure_evidence.py", "scripts/check_notices_release.py", "scripts/har_corpus_tasks.py", "scripts/host_scan.py",
         "scripts/run_m05_clean_room.py", "scripts/run_m1_clean_room.py", "scripts/run_m2_clean_room.py",
         "scripts/run_m45_engineering_readiness.py", "scripts/run_m45_lifecycle_acceptance.py", "scripts/run_m45_mcp_acceptance.py", "scripts/run_m45_program_acceptance.py",
@@ -458,6 +459,8 @@ KNOWN = STARTERS | {path for paths in NO_SESSION.values() for path in paths}
 # How often the words that start a session (``claude -p``, ``codex exec``, ``opencode run``) stand in the files above, whatever they mean
 # there: most are a subcommand, or ``ps -p``. It fails when a file that was read gets a new one. Read that line, reserve its session,
 # and change the count. A start with other words, or with a word put together at run time, is not seen.
+#
+# ``LAUNCHER_NAMES``, below it, does the same for a start through a launcher, for the files of ``NO_SESSION``.
 SESSION_WORDS = {
     "agent_braid/harness_containment_macos.py": {"-p": 2},
     "agent_braid/harness_qualification_probes.py": {"-p": 3, "exec": 1, "run": 1},
@@ -494,6 +497,44 @@ SESSION_WORDS = {
     "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver.py": {"exec": 1},
     "specs/082-harness-task-qa-infra-controls/corpus/reviews/tooling/driver_supplementary.py": {"exec": 1},
 }
+# The launchers and start functions that the files of ``NO_SESSION`` name, each read: constants, helpers, tests, records and version
+# checks. It fails when such a file names one more.
+LAUNCHER_NAMES = {
+    "agent_braid/lightning_gate_a.py": {"lightning_runner"},
+    "agent_braid/lightning_gate_b.py": {"lightning_runner"},
+    "agent_braid/plugin_registry.py": {"lightning"},
+    "agent_braid/tooling_resources.py": {"tooling_supervisor"},
+    "agent_braid/tooling_source_runtime.py": {"tooling_supervisor"},
+    "scripts/check_notices_release.py": {"beta_session_ledger", "qualify_beta_candidate", "spec094_measure"},
+    "scripts/har_otel_h1_install.sh": {"har_otel_h1_launch"},
+    "scripts/har_t008_install.sh": {"har_t008_launch"},
+    "scripts/har_t008_reading_answer.py": {"har_t014_cohort"},
+    "scripts/har_t009_setup.py": {"har_t009_attempt"},
+    "scripts/har_t014_install.sh": {"har_t014_launch"},
+        "scripts/host_scan.py": {"driver", "lightning", "lightning_hosts", "lightning_runner", "spec069_host_probe", "spec069_native_runs",
+        "spec080_cycle2", "spec080_heldout_runs", "tooling_cli", "tooling_hosts"},
+    "scripts/measure_first_answer.py": {"qualify_beta_candidate"},
+    "scripts/run_m45_engineering_readiness.py": {"tooling_supervisor"},
+    "scripts/run_m45_lifecycle_acceptance.py": {"runner.run"},
+    "scripts/run_m45_mcp_acceptance.py": {"tooling_cli"},
+    "scripts/spec069_capture_p1_evidence.py": {"driver", "lightning_hosts", "spec069_native_runs"},
+    "scripts/spec069_capture_t005_evidence.py": {"driver", "spec069_host_probe", "spec069_native_runs"},
+    "scripts/spec070_capture_evidence.py": {"lightning_cli"},
+    "scripts/spec071_capture_evidence.py": {"driver", "lightning_cli", "lightning_hosts", "lightning_runner", "spec069_native_runs"},
+        "scripts/spec072_capture_evidence.py": {"critique", "lightning", "lightning_algorithm", "lightning_apo", "lightning_arm",
+        "lightning_gepa", "lightning_hosts", "lightning_runner", "spec069_native_runs", "spec072_development_arms", "spec072_heldout"},
+    "scripts/spec072_holdout_fingerprints.py": {"lightning_runner"},
+    "scripts/spec074_capture_evidence.py": {"driver", "lightning", "lightning_cli", "lightning_hosts"},
+    "scripts/spec075_capture_evidence.py": {"lightning_cli"},
+    "scripts/spec078_build_set.py": {"lightning_runner"},
+    "scripts/spec080_codex_sandbox.py": {"lightning_hosts"},
+    "scripts/spec080_probe_usage.py": {"spec080_cycle2"},
+    "scripts/spec090_freeze.py": {"lightning_runner", "spec090_pilot_run"},
+    "scripts/spec090_pilot.py": {"lightning_runner"},
+    "scripts/spec090_static_gate0.py": {"lightning_runner"},
+    "specs/046-local-technical-telemetry/measure_overhead.py": {"cli"},
+    "specs/086-harness-otel-telemetry/evidence/t011-measure.py": {"cli"},
+}
 
 SKIPPED = {"tests", ".git", ".specify", ".claude", ".agents", "build", "dist", "node_modules"}
 PROCESS = re.compile(r"\b(Popen|posix_spawnp?|execl\w*|execvp?e?|spawn[lv]\w*|create_subprocess_\w+|check_call|check_output|getoutput)\b"
@@ -504,7 +545,10 @@ START_NAMES = re.compile(r"\b(run_process|run_once|run_lab_session|run_native_un
 JAVASCRIPT = (".js", ".cjs", ".mjs", ".ts")
 JAVASCRIPT_PROCESS = re.compile(r"\bchild_process\b|\bBun\.|\bexeca\b|\$`")
 SESSION_WORD = re.compile(r"-p|--print|exec|run")
-SESSION_COMMAND = re.compile(r"(?<![\w-])(?:claude|codex|opencode)[\"']?\s+(-p|--print|exec|run)(?![\w-])")
+# Options may stand between the host and the word, on one line.
+SESSION_COMMAND = re.compile(r"(?<![\w-])(?:claude|codex|opencode)[\"']?\s+(?:[^\n;|&]*?\s)?(-p|--print|exec|run)(?![\w-])")
+# The packaged command that starts sessions, as one argument or inside a command line.
+LIGHTNING = r"^lightning$|\blightning\s+run\b"
 
 
 def program_files() -> list[Path]:
@@ -520,7 +564,9 @@ def program_files() -> list[Path]:
 
 
 def without_comments(path: str, text: str) -> str:
-    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("//" if path.endswith(JAVASCRIPT) else "#"))
+    """With the lines that a backslash continues in one."""
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith("//" if path.endswith(JAVASCRIPT) else "#")]
+    return "\n".join(lines).replace("\\\n", " ")
 
 
 def code_strings(tree: ast.AST) -> list[str]:
@@ -550,12 +596,29 @@ def session_words(path: str, text: str) -> dict[str, int]:
                 + Counter(word for value in strings for word in SESSION_COMMAND.findall(value)))
 
 
+def launcher_pattern(starters: set[str]) -> re.Pattern[str]:
+    stems = (rf"\b{re.escape(Path(s).stem)}\b" for s in sorted(starters) if "/__main__" not in s and s != PACKAGED)
+    return re.compile("|".join([LIGHTNING, *stems]))
+
+
+def launcher_names(path: str, text: str) -> set[str]:
+    """The launchers that a file imports or names in its strings, and the start functions that it names."""
+    names = {match.group().strip(".(") for match in START_NAMES.finditer(text)}
+    strings = [without_comments(path, text)]
+    if path.endswith(".py"):
+        tree = ast.parse(text)
+        strings = code_strings(tree)
+        names |= {Path(file).stem for file in imported(tree, path) & STARTERS}
+    return names | {match.group().split()[0] for value in strings for match in launcher_pattern(STARTERS).finditer(value)}
+
+
 def can_start_a_host(path: str, text: str, starters: set[str] = STARTERS) -> str:
     """Why ``path`` needs an entry, or an empty string. It finds more than the real ones; a host named only at run time is not seen.
 
-    It says nothing about a file that has its entry already: that entry rests on one reading, and ``SESSION_WORDS`` is what notices a
-    later start in it."""
-    stems = re.compile("|".join(rf"\b{re.escape(Path(s).stem)}\b" for s in sorted(starters) if "/__main__" not in s and s != PACKAGED))
+    It says nothing about a file that has its entry already: that entry rests on one reading. ``SESSION_WORDS`` notices a later start
+    with the usual words of a host, and ``LAUNCHER_NAMES`` one through a launcher that a file of ``NO_SESSION`` did not name before.
+    A new use of a launcher that the file named already, or any launcher in the other lists, is not noticed."""
+    stems = launcher_pattern(starters)
     if path.endswith(JAVASCRIPT):
         code = without_comments(path, text)
         if re.search(r"\bagent\(", code):
@@ -596,6 +659,8 @@ class GuardTests(unittest.TestCase):
                            ("scripts/new.py", "import har_t008_unit\n"),
                            ("agent_braid/new.py", "from .lightning_hosts import run_process\n"),
                            ("scripts/new.py", "import subprocess\nsubprocess.run(['python3', '-m', 'scripts.spec080_heldout_runs'])\n"),
+                           ("scripts/new.py", "import subprocess\nsubprocess.run(['agent-braid', 'lightning', 'run'])\n"),
+                           ("scripts/new.sh", "agent-braid lightning run\n"),
                            ("scripts/new.sh", "#!/bin/sh\nexec codex exec x\n"), ("scripts/new.sh", "python3 scripts/har_t009_lab.py\n"),
                            ("scripts/new", "#!/bin/sh\nclaude -p x\n"),
                            ("scripts/new.mjs", "import { spawnSync } from 'node:child_process'\nspawnSync('codex', ['exec', 'x'])\n"),
@@ -610,10 +675,25 @@ class GuardTests(unittest.TestCase):
         for path, text, word in (("scripts/measure_first_answer.py", "subprocess.run(['claude', '-p', 'x'])\n", "-p"),
                                  ("scripts/spec094_measure.py", "subprocess.run(['codex', 'exec', 'x'])\n", "exec"),
                                  ("scripts/try_managed_settings.py", "subprocess.run('opencode run x', shell=True)\n", "run"),
-                                 ("install.sh", "claude -p x\n", "-p")):
+                                 ("install.sh", "claude -p x\n", "-p"), ("install.sh", 'claude --model x -p "hello"\n', "-p"),
+                                 ("install.sh", "codex -c a=b \\\n  exec x\n", "exec")):
             with self.subTest(path=path):
                 words = session_words(path, (ROOT / path).read_text(encoding="utf-8") + "\n" + text)
                 self.assertEqual(words, {**SESSION_WORDS.get(path, {}), word: SESSION_WORDS.get(path, {}).get(word, 0) + 1})
+
+    def test_a_file_without_a_session_names_no_new_launcher(self) -> None:
+        self.maxDiff = None
+        read = {path: (ROOT / path).read_text(encoding="utf-8") for paths in NO_SESSION.values() for path in paths}
+        self.assertEqual({path: names for path, text in sorted(read.items()) if (names := launcher_names(path, text))}, LAUNCHER_NAMES)
+        for path, text, name in (
+                ("scripts/try_managed_settings.py", "from scripts import spec069_native_runs as driver\ndriver.main([])\n", "spec069_native_runs"),
+                ("scripts/try_managed_settings.py", "run_process([], {})\n", "run_process"),
+                ("scripts/try_managed_settings.py", "subprocess.run([sys.executable, '-m', 'scripts.spec080_heldout_runs', '--real'])\n",
+                 "spec080_heldout_runs"),
+                ("scripts/try_managed_settings.py", "subprocess.run(['agent-braid', 'lightning', 'run'])\n", "lightning"),
+                ("install.sh", "python3 -m scripts.spec080_heldout_runs --real\n", "spec080_heldout_runs")):
+            with self.subTest(path=path, text=text):
+                self.assertEqual(launcher_names(path, read[path] + "\n" + text), LAUNCHER_NAMES.get(path, set()) | {name})
 
     def test_the_review_scripts_are_pinned(self) -> None:
         self.assertEqual(set(REVIEWS), launch.REVIEWS)
