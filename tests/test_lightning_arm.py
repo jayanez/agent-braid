@@ -287,6 +287,7 @@ class LabScriptTests(unittest.TestCase):
         from scripts import spec072_development_arms as lab
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, env or {}, clear=env is not None), \
+                mock.patch.object(lab.runner.run_process, 'reserves', True, create=True), \
                 mock.patch.object(lab.runner, 'run', side_effect=AssertionError('must not run')), \
                 mock.patch.object(lab.arm, 'run_arm', side_effect=AssertionError('must not run')), \
                 mock.patch.object(lab, 'keychain_token', return_value=None), \
