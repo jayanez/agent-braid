@@ -100,6 +100,11 @@ Owner decisions (2026-11-22, `speckit-clarify`):
   the history of 2026-11-29; its amended digest still names the same scored-once arm
   ([record](evidence/owner-decision-20261224-freeze-check.md)).
 
+- **Zero-prompt review and real-session check (2026-12-24).** Owner decision 6 lets a model classify the
+  0/3 prompts of T009, labelled as such, records REQ-012 as not obtained and not blocking, and forbids
+  the reuse of v4 ([record](../../docs/development/plans/beta-owner-delegation-20261224.md)). The rule for the
+  review was committed before the prompts were read ([rule](reviews/t009-rule-20261229.md)).
+
 ## Requirements and acceptance scenarios
 
 - **REQ-001 — Disjoint `units` redirect.** When `analyze-work` receives
@@ -216,6 +221,10 @@ Owner decisions (2026-11-22, `speckit-clarify`):
     S1 to S4 with the preregistered verdict and reads no content beyond the listed fields.
   - SC-016: Given fewer than 30 `analyze-work` calls, when the script runs, then the verdict is
     `inconclusive` and the release stays blocked (negative control).
+  - Amended 2026-12-24 (owner decision 6,
+    [record](../../docs/development/plans/beta-owner-delegation-20261224.md)): this check no longer blocks a release. It
+    is recorded as **not obtained**; the repository holds no script and no report for it. The confirmatory
+    measurement of the beta replaces it. The thresholds above stay as they were approved.
 
 ## Non-functional requirements
 
@@ -299,6 +308,37 @@ declarations whose coverage is partial: they are refused too (OD-A), and v4 hold
 case, so the cost of the extra `aim` call for them is not measured. v4 results are not comparable
 pairwise to v3-test.
 
+## Outcome (T010, 2026-12-29)
+
+Recorded by a model agent (Claude Opus 5.6) under owner decision 6 of 2026-12-24. It is not a human review
+and not an owner acceptance.
+
+**The gate run on v4 is invalidated.** The [T009 review](reviews/t009-zero-prompt-review-20261229.md), the work of a
+model, found a wording fault in 2 of the 79 prompts at 0/3 (V4T-036 and V4T-043: the text does not say before which
+jobs Job A must be completed). The protocol invalidates the run for any such fault. OD-1 is therefore not met.
+
+This is not a better result than a missed gate. The published figures are unchanged: 17 of 100 prompts pass (Wilson
+95 % 0.109 to 0.255). The gate is also missed if the two prompts are labelled `model`, counted as passing (19/100) or
+left out (17/98).
+
+| Hypothesis | Outcome | Published figures of the invalidated run |
+| --- | --- | --- |
+| H1 `units` use below 19/300 | inconclusive | 2/300, and 0/60 on the kind-choice probes; only 53 rollouts called `analyze-work` |
+| H2 the arm meets the gate | inconclusive | 17/100; no way of counting the two prompts meets the gate |
+| H3 `analyze`-only below 6/300 | inconclusive | 0/300; 221 rollouts called no tool |
+| H4 `validWithinRetry` share | inconclusive | 17/100, equal to the first-attempt share; 2 redirects, both followed by an accepted `aim` request |
+
+- **What can be said.** On this host, model, build and set, the tool change did not show a valid first attempt for
+  natural requests that do not name the product: 247 of 300 rollouts never called `analyze-work`. The low `units` and
+  `analyze`-only counts do not show that the tool texts work, because the tool was seldom called.
+- **What cannot be said.** Whether the change improves the kind choice when the tool is called, and why the host did
+  not call it. The redacted transcripts are not in the repository, so the cause was not seen.
+- **Release.** The change is in `0.1.0-alpha.10` ([notes](../../docs/tooling/RELEASE_NOTES_ALPHA10.md)), published on
+  2026-12-27 under owner decision 6 and before this record, not after it as OD-D asked.
+- **REQ-012.** Not obtained: SC-015 and SC-016 have no evidence.
+- **v4 is spent.** No second run, no corrected v4, no new score. The fault goes to the design of the set of
+  [SPEC-089](../089-analyze-work-validity-codex-opencode/spec.md); the review lists what that design has to avoid.
+
 ## Evidence and unresolved questions
 
 Planned and obtained evidence are kept in `assurance.json`. Tracking:
@@ -306,8 +346,8 @@ milestone [BL.2c #36](https://github.com/jayanez/agent-braid/milestone/36),
 epic #1503, tasks T001–T010 as #1504–#1513. OD-A to OD-D are
 decided; OD-E's thresholds and the T006 protocol were approved on 2026-11-23. No open questions remain at draft stage; the class plan and prompt
 authoring are planning work (plan.md), not owner decisions. The owner's yes for T008
-(300 rollouts), the zero-prompt classification (T009) and the release (T010) are pending
-gates, not open questions (plan.md, Human review and unresolved decisions).
+(300 rollouts), the zero-prompt classification (T009) and the release (T010) were
+gates, not open questions (plan.md, Human review and unresolved decisions); the Outcome above records them.
 Feasibility failure, null and inconclusive outcomes are valid reports.
 
 ## Risks and assumptions
@@ -338,14 +378,12 @@ Each entry names the REQ or task it affects. Sources: [research.md](research.md)
 
 ## Exit criteria
 
-Verification is complete when the obtained evidence for SC-001 to SC-016 listed in the
-[validation plan](validation-plan.md) exists and the T010 converge record is written. Present
-today: `evidence/gate0-v4-report.json` (REQ-007) and `prompts/FREEZE-v4.json` (REQ-008).
-Planned and absent: `evidence/gate-v4-report.json` (T008, REQ-009), the owner's zero-prompt
-review record under `reviews/` (T009), the shadow report and the release record (T010, REQ-005,
-REQ-012). A missed gate is a valid completion when recorded (REQ-010). An inconclusive shadow
-check (fewer than 30 calls) is recorded but blocks the release record (REQ-012, T010, SC-016),
-so the release record stays absent in that case. Passing checks are not approval.
+Verification is complete when the evidence for SC-001 to SC-014 listed in the
+[validation plan](validation-plan.md) exists and the T010 record is written. Present:
+`evidence/gate0-v4-report.json` (REQ-007), `prompts/FREEZE-v4.json` (REQ-008), `evidence/gate-v4-report.json`
+(T008, REQ-009), the T009 review by a model under `reviews/`, the release notes of `0.1.0-alpha.10` (REQ-005) and the
+Outcome above (T010). SC-015 and SC-016 (REQ-012) are not obtained and, since owner decision 6 of 2026-12-24, do not
+block. An invalidated run is a valid completion when recorded (REQ-010). Passing checks are not approval.
 
 ## Open questions
 

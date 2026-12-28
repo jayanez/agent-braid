@@ -346,7 +346,7 @@
     },
     {
       "id": "REQ-012",
-      "text": "Before release, a read-only real-session shadow check on the pinned build reports S1-S4 against owner-signed preregistered thresholds; fewer than 30 calls is inconclusive and blocks release.",
+      "text": "Before release, a read-only real-session shadow check on the pinned build reports S1-S4 against owner-signed preregistered thresholds; fewer than 30 calls is inconclusive and blocks release. Amended 2026-12-24 (owner decision 6): the check is recorded as not obtained and no longer blocks a release.",
       "scenarios": [
         {
           "given": "a shadow window meeting the minimum",
