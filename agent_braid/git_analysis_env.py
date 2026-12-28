@@ -64,6 +64,11 @@ before its first command in a repository:
   remote of three settings only (``PROMISOR``), so these callers name the
   repository (``fetch_from``) and are refused when it has any of them, whatever
   its value. Without one a missing object is an error and starts nothing.
+  ``git config`` leaves out the settings of a repository of another user and
+  reports no error, and an older ``git upload-pack`` does not look at the owner.
+  So the question accepts every owner, and it also asks for a setting that every
+  repository has (``FORMAT``): without that one in the answer, Git did not read
+  the settings of the repository, and the caller is refused.
 
 Some distributions correct an older Git and keep its number. The rule goes by
 the number, so there it refuses a partial clone that would be safe.
@@ -288,10 +293,12 @@ GIT_TOO_OLD = ("Git is older than 2.31: it does not know the variables that turn
                "repository; install Git 2.31 or later and put it first on PATH")
 GIT_FETCHES = ("Git is older than 2.45.1 and the repository is a partial clone or names a promisor remote: this Git could start the "
                "program of that remote for a missing object; install Git 2.45.1 or later, or use a complete clone")
-GIT_CONFIGURATION = "Git is older than 2.45.1 and did not say whether the repository is a partial clone"
+GIT_CONFIGURATION = ("Git is older than 2.45.1 and did not show the settings of the repository, so it can be a partial clone; install "
+                     "Git 2.45.1 or later")
 REFUSALS = (GIT_UNREADABLE, GIT_TOO_OLD, GIT_FETCHES, GIT_CONFIGURATION)
+FORMAT = "core.repositoryformatversion"  # `git init` and `git clone` write it
 # What makes a promisor remote (promisor-remote.c). Git compares with the section and the last part in lower case.
-PROMISOR = r"^(remote\.(.*\.)?(promisor|partialclonefilter)|extensions\.partialclone)$"
+PROMISOR = r"remote\.(.*\.)?(promisor|partialclonefilter)|extensions\.partialclone"
 _VERSION = re.compile(rb"git version (\d+)\.(\d+)(?:\.(\d+))?")
 _ASKED: ContextVar[dict | None] = ContextVar("git_version_asked", default=None)
 
@@ -343,8 +350,10 @@ def git_refusal(env: dict[str, str], budget: GitCommandBudget | None = None, *,
         return GIT_TOO_OLD
     if fetch_from is None or version >= NO_LAZY_FETCH_GIT:
         return None
-    found = run_git(fetch_from, analysis_command(("config", "-z", "--name-only", "--get-regexp", PROMISOR)),
+    found = run_git(fetch_from, analysis_command(("-c", "safe.directory=*", "config", "-z", "--name-only", "--get-regexp",
+                                                  f"^({re.escape(FORMAT)}|{PROMISOR})$")),
                     env=closed_environment(env), budget=budget or _no_scratch(), allow_failure=True)
-    if found.returncode == 1 and not found.stdout:  # no such setting
-        return None
-    return GIT_FETCHES if found.returncode == 0 else GIT_CONFIGURATION
+    names = set(found.stdout.split(b"\0")) - {b""}
+    if found.returncode or FORMAT.encode() not in names:
+        return GIT_CONFIGURATION
+    return GIT_FETCHES if len(names) > 1 else None

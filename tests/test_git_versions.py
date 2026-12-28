@@ -26,6 +26,9 @@ from scripts import try_old_git
 
 REAL = subprocess.run(["/bin/sh", "-c", "command -v git"], capture_output=True, check=True).stdout.decode().strip()
 OLD = "unset GIT_CONFIG_COUNT"  # before 2.31
+# Every command but the fetch takes the repository for one of another user. An upload-pack before 2.45.1 does not look at the
+# owner; that of the installed Git does.
+FOREIGN = "case \"$*\" in *' fetch '*) ;; *) GIT_TEST_ASSUME_DIFFERENT_OWNER=1; export GIT_TEST_ASSUME_DIFFERENT_OWNER;; esac"
 LAZY = "GIT_NO_LAZY_FETCH=0; export GIT_NO_LAZY_FETCH"  # before 2.45.1; without the 0, a newer upload-pack sets a 1 itself
 
 
@@ -67,11 +70,11 @@ class Case(unittest.TestCase):
 class EveryWayTests(Case):
     """The whole trial: controls, ways and expected answers are those of the script."""
 
-    def trial(self, version, change):
+    def trial(self, version, change, **options):
         self.old(version, change)
         place = self.root / "trial"
         place.mkdir()
-        record = try_old_git.trial(place, integration=False)
+        record = try_old_git.trial(place, integration=False, **options)
         self.assertEqual(record["wrong"], [], json.dumps(record, indent=1))
         return record
 
@@ -80,8 +83,15 @@ class EveryWayTests(Case):
         self.assertEqual({row["answer"] for row in record["tries"]}, {GIT_TOO_OLD, "{} {}"})
 
     def test_2_43_answers_and_refuses_to_fetch_from_a_partial_clone(self):
-        record = self.trial("2.43.0", LAZY)
-        self.assertEqual(record["controls"]["fetch from partial"], ["transport"])  # what the refusal is for
+        owner = "case \"$2 $*\" in *' fetch '*) ;; *'/foreign '*) GIT_TEST_ASSUME_DIFFERENT_OWNER=1; " \
+            "export GIT_TEST_ASSUME_DIFFERENT_OWNER;; esac"
+        with patch.object(os, "chown"):  # only root can give a file away
+            record = self.trial("2.43.0", f"{LAZY}\n{owner}", foreign=True)
+        for name in ("partial", "foreign"):
+            self.assertEqual(record["controls"][f"fetch from {name}"], ["transport"])  # what the refusal is for
+        answers = {row["way"]: row["answer"] for row in record["tries"] if row["repository"] == "foreign"}
+        self.assertEqual(set(answers), {"analysis", "replay", "prepare"})
+        self.assertNotIn("independent-candidate", answers["analysis"])
         self.assertEqual({(row["repository"], row["way"]) for row in record["tries"] if row["answer"] == GIT_FETCHES},
                          {("partial", "replay"), ("partial", "prepare")})
 
@@ -126,6 +136,22 @@ class RefusalTests(Case):
         self.assertIsNone(self.refusal(fetch_from=repository))
         config.write_text(plain + "[broken\n")
         self.assertEqual(self.refusal(fetch_from=repository), GIT_CONFIGURATION)
+
+    def test_the_settings_of_a_repository_of_another_user_are_read(self):
+        fixture = self.fixture()
+        self.old("2.43.0", FOREIGN)
+        shown = subprocess.run(["git", "-C", str(fixture.partial), "config", "--get-regexp", "promisor"],
+                               env=analysis_environment(), capture_output=True, check=False)
+        self.assertEqual((shown.returncode, shown.stdout), (1, b""))  # the trap: Git leaves them out and reports no error
+        self.assertEqual(self.refusal(fetch_from=fixture.partial), GIT_FETCHES)
+        self.assertIsNone(self.refusal(fetch_from=fixture.planted))
+
+    def test_settings_that_git_did_not_read_are_not_taken_for_none(self):
+        # As a Git from 2.35.2 to 2.37, which takes safe.directory from no command line.
+        fixture = self.fixture()
+        self.old("2.37.0", FOREIGN + "\n[ \"$3 $4\" = '-c safe.directory=*' ] && { place=$2; shift 4; set -- -C \"$place\" \"$@\"; }")
+        for repository in (fixture.partial, fixture.planted):
+            self.assertEqual(self.refusal(fetch_from=repository), GIT_CONFIGURATION)
 
     def test_the_environment_of_a_caller_is_closed(self):
         given = {"PATH": os.environ["PATH"], "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "safe.directory",
@@ -175,6 +201,18 @@ class FirstCommandTests(Case):
         bundle, _ = git_replay.produce(fixture.request(fixture.planted))
         self.old("2.30.9", OLD)
         self.assertEqual(git_replay.verify(bundle, str(fixture.planted)), {"status": "unverified", "reason": GIT_TOO_OLD})
+
+    def test_a_git_without_a_version_registers_nothing(self):
+        fixture = self.fixture()
+        home = fixture.root / "state"
+        for version, reason in (("exit 1", "does not run"), ("exit 128", "does not run"), ("echo something", GIT_UNREADABLE)):
+            self.stand_in(version)
+            for way in (lambda: plugin_registry.plan_setup(home, [fixture.planted]),
+                        lambda: plugin_registry.plan_registration(home, fixture.planted),
+                        lambda: plugin_registry.discover(home, [fixture.root])):
+                with self.subTest(version), self.assertRaisesRegex(plugin_registry.RegistryError, reason):
+                    way()
+                self.assertEqual(self.commands(), ["--version"])
 
     def service(self, fixture, repository):
         results = self.root / "results"
@@ -311,13 +349,15 @@ class IntegrationPrototypeTests(Case):
     def test_the_command_refuses_an_old_git_before_it_reads_the_repository(self):
         fixture = self.fixture()
         for version, change, repository, reason in (("2.30.9", OLD, fixture.planted, GIT_TOO_OLD),
-                                                    ("2.43.0", LAZY, fixture.partial, GIT_FETCHES)):
+                                                    ("2.43.0", LAZY, fixture.partial, GIT_FETCHES),
+                                                    ("2.43.0", f"{LAZY}\n{FOREIGN}", fixture.partial, GIT_FETCHES)):
+            self.old("2.54.0")
             fixture.git(repository, "update-ref", "refs/heads/target", fixture.base)
             fixture.started()
             path = self.root / "request.json"
             path.write_text(json.dumps(self.request(fixture, repository, "left")))
             self.old(version, change)
-            with self.subTest(version), patch("sys.stdout", io.StringIO()) as output:
+            with self.subTest(version, change=change), patch("sys.stdout", io.StringIO()) as output:
                 self.commands()
                 self.assertEqual(cli.main(["prototype-git", str(path), "--report-output", str(self.root / "report.json")]), 2)
                 self.assertEqual(json.loads(output.getvalue()), {"status": "rejected", "reason": reason})

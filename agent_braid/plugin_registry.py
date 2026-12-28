@@ -498,11 +498,14 @@ def git_version() -> str | None:
 
 
 def _require_git() -> None:
-    """Refuse a Git that no analysis accepts, before a root is read with it. One that does not run is told apart later."""
-    text = git_version()
-    if text is None:
-        return
-    version = parse_git_version(b'git version ' + os.fsencode(text))
+    """Refuse a Git that no analysis accepts, or that does not answer, before a root is read with it."""
+    try:
+        result = _git('--version', timeout=10)
+    except OSError as exc:
+        raise GitMissing() from exc
+    if result.returncode:
+        raise GitMissing()
+    version = parse_git_version(result.stdout)
     if version is None or version < MINIMUM_GIT:
         raise RegistryError(GIT_UNREADABLE if version is None else GIT_TOO_OLD)
 

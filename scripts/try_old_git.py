@@ -4,8 +4,9 @@
 
     python3 scripts/try_old_git.py --git /path/to/git --output record.json [--expect 2.30.2]
 
-Two repositories are made in a temporary directory. ``planted`` names a file system monitor and has a hook file.
+Three repositories are made in a temporary directory. ``planted`` names a file system monitor and has a hook file.
 ``partial`` misses one object that no source changes, and a promisor remote names the program that would send it.
+``foreign`` is ``partial`` as another user owns it: only root can make it, so elsewhere it is listed as not observed.
 First come the controls: plain Git must start each program, or its absence later proves nothing. Then every way into a
 repository is tried: the analysis of commits and of a working tree, the replay of ``analyze``, the private run of
 ``prepare``, the parallel integration command, the registration and the hook check. The rules that are checked:
@@ -13,9 +14,10 @@ repository is tried: the analysis of commits and of a working tree, the replay o
 - no planted program starts, with any Git;
 - before 2.31 each way is refused with one fixed reason, and the hook check answers ``{}``;
 - from 2.31 on, commits and working trees are answered, also in ``partial``;
-- before 2.45.1 the replay, the private run and the integration command refuse ``partial`` with one fixed reason.
+- before 2.45.1 the replay, the private run and the integration command refuse ``partial`` with one fixed reason, and the
+  integration command, which accepts every owner, refuses ``foreign`` with the same one.
 
-Whether plain Git starts the program of the promisor remote in a fetch from ``partial`` is recorded and not required:
+Whether plain Git starts the program of the promisor remote in a fetch from ``partial`` or ``foreign`` is recorded and not required:
 Git releases that correct CVE-2024-32465 no longer do. Exit status: 0 all rules hold, 1 one does not, 2 the trial could not
 run. No network, no login. The parallel integration command needs a limit of memory that macOS does not have; there it is
 listed as not observed.
@@ -28,6 +30,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -39,6 +42,8 @@ sys.path.insert(0, str(ROOT))
 from agent_braid import git_analysis_env as environment, git_replay, git_runtime, plugin_registry  # noqa: E402
 from agent_braid.git_adapter import analyze_git_with_provenance  # noqa: E402
 
+FETCHING = ("replay", "prepare", "integration")
+ANOTHER_USER = 65534  # nobody
 PROGRAMS = ("monitor", "hook", "transport")
 IDENTITY = {"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_NAME": "T",
             "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_AUTHOR_DATE": "2026-01-01T00:00:00+00:00",
@@ -46,9 +51,9 @@ IDENTITY = {"GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.invalid", "GI
 
 
 class Fixture:
-    """The two repositories below ``root`` and what their programs wrote."""
+    """The repositories below ``root`` and what their programs wrote."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, foreign: bool = False):
         self.root, self.home, self.ran = root.resolve(), root.resolve() / "home", root.resolve() / "ran"
         self.home.mkdir()
         self.ran.mkdir()
@@ -69,6 +74,11 @@ class Fixture:
                            ("remote.promise.url", self.partial.as_uri()), ("remote.promise.promisor", "true"),
                            ("remote.promise.uploadpack", self.root / "transport")):
             self.git(self.partial, "config", key, value)
+        self.foreign = self.root / "foreign" if foreign else None
+        if self.foreign:
+            shutil.copytree(self.partial, self.foreign, symlinks=True)
+            for path in (self.foreign, *self.foreign.rglob("*")):
+                os.chown(path, ANOTHER_USER, ANOTHER_USER, follow_symlinks=False)
         self.touch()
         self.started()
 
@@ -142,10 +152,11 @@ class Fixture:
         found["diff of a submodule entry in planted"] = self.started()
         self.run(self.partial, "cat-file", "-p", self.blob, GIT_NO_LAZY_FETCH="0")
         found["cat-file in partial"] = self.started()
-        scratch = self.root / "scratch.git"
-        self.git(self.root, "init", "-q", "--bare", scratch)
-        self.run(scratch, "fetch", "-q", "--depth=1", "--", self.partial, self.base, GIT_ALLOW_PROTOCOL="file")
-        found["fetch from partial"] = self.started()
+        for repository in filter(None, (self.partial, self.foreign)):
+            scratch = self.root / f"scratch-{repository.name}.git"
+            self.git(self.root, "init", "-q", "--bare", scratch)
+            self.run(scratch, "fetch", "-q", "--depth=1", "--", repository, self.base, GIT_ALLOW_PROTOCOL="file")
+            found[f"fetch from {repository.name}"] = self.started()
         return found
 
     # The ways into a repository. Each returns what it answered, in one line.
@@ -183,7 +194,7 @@ class Fixture:
 
     def integration(self, repository: Path) -> str:
         request, report = self.home / "request.json", self.home / "report.json"
-        target = self.git(repository, "symbolic-ref", "HEAD")
+        target = self.git(self.planted, "symbolic-ref", "HEAD")  # the same in each; Git does not answer in ``foreign``
         request.write_text(json.dumps({
             "gitIntegrationPrototypeRequestVersion": "0.1.0-alpha", "repository": str(repository),
             "baseRevision": self.base, "targetRef": target, "operations": [
@@ -224,10 +235,13 @@ def only_this_git(git: Path):
         yield
 
 
-def expected(way: str, partial: bool, version: tuple[int, ...]) -> str:
+def expected(way: str, repository: str, version: tuple[int, ...]) -> str:
+    """The answer that is due; empty when only the programs count."""
     if version < environment.MINIMUM_GIT:
         return "{} {}" if way == "hook" else environment.GIT_TOO_OLD
-    if partial and way in ("replay", "prepare", "integration") and version < environment.NO_LAZY_FETCH_GIT:
+    if repository == "foreign" and way != "integration":
+        return ""  # Git refuses the owner first, if this release looks at it
+    if repository != "planted" and way in FETCHING and version < environment.NO_LAZY_FETCH_GIT:
         return environment.GIT_FETCHES
     # Below 2.38 there is no `git merge-tree --write-tree`, so the integration command has no tree to compare.
     merges = version >= (2, 38)
@@ -235,39 +249,40 @@ def expected(way: str, partial: bool, version: tuple[int, ...]) -> str:
                "replay": "equivalent-observed", "prepare": "prepared", "integration": "completed" if merges else "inconclusive",
                "registration": "configured", "hook": "{} {}"}
     # With a newer Git the missing object is an error of the fetch.
-    return "" if partial and way in ("replay", "prepare", "integration") else answers[way]
+    return "" if repository != "planted" and way in FETCHING else answers[way]
 
 
-def trial(root: Path, *, integration: bool) -> dict:
+def trial(root: Path, *, integration: bool, foreign: bool = False) -> dict:
     """The record of the Git that is first on ``PATH``."""
     version = environment.git_version(environment.analysis_environment())
     if version is None:
         raise RuntimeError("this Git gives no version")
-    fixture = Fixture(root)
+    fixture = Fixture(root, foreign=foreign)
     controls = fixture.controls()
     wrong = []
     if ({"monitor", "hook"} - set(controls["status in planted"]) or controls["cat-file in partial"] != ["transport"]
             or "monitor" not in controls["diff of a submodule entry in planted"]):
         wrong.append("a control: plain Git did not start a planted program")
     tries = []
-    for repository in (fixture.planted, fixture.partial):
+    for repository in filter(None, (fixture.planted, fixture.partial, fixture.foreign)):
         for way in ("analysis", "submodule", "worktree", "replay", "prepare", "integration", "registration", "hook"):
-            partial = repository == fixture.partial
-            if way == "integration" and not integration or partial and way in ("submodule", "worktree", "registration", "hook"):
+            if way == "integration" and not integration or repository != fixture.planted and way not in ("analysis", *FETCHING):
                 continue
             fixture.started()
             try:
                 answer = getattr(fixture, way)(repository)
             except ValueError as exc:
                 answer = str(exc)
-            started, due = fixture.started(), expected(way, partial, version)
+            started, due = fixture.started(), expected(way, repository.name, version)
             row = {"repository": repository.name, "way": way, "answer": answer.replace(str(fixture.root), "<root>"),
                    "started": started}
             tries.append(row)
             if started or (due and answer != due):
                 wrong.append(f"{way} in {repository.name}: expected {due or 'no program'}")
     return {"git": ".".join(map(str, version)), "platform": f"{platform.system()} {platform.machine()}", "controls": controls,
-            "tries": tries, "notObserved": [] if integration else ["the parallel integration command"], "wrong": wrong}
+            "tries": tries, "wrong": wrong,
+            "notObserved": [name for name, seen in (("the parallel integration command", integration),
+                                                    ("a repository of another user", foreign)) if not seen]}
 
 
 def main() -> int:
@@ -278,7 +293,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         with only_this_git(args.git.absolute()), tempfile.TemporaryDirectory(prefix="old-git-") as directory:
-            record = trial(Path(directory), integration=platform.system() == "Linux")
+            record = trial(Path(directory), integration=platform.system() == "Linux", foreign=os.geteuid() == 0)
         if args.expect and record["git"] != args.expect:
             raise RuntimeError(f"the Git that ran is {record['git']}, not {args.expect}")
     except (OSError, RuntimeError, subprocess.SubprocessError, ValueError, KeyError) as exc:
