@@ -306,14 +306,25 @@ echo '{{}}' > "$2"
     def test_a_script_of_several_sessions_is_not_counted_as_one(self) -> None:
         """``beta_session_ledger.py run`` counts one session for its command."""
         marker = self.base / "started"
-        for name in (launch.TOOLING + "driver.py", launch.TOOLING + "resume_amended.py", "scripts/spec069_native_runs.py", "scripts.spec080_cycle2"):
-            command = ["/usr/bin/touch", str(marker), str(ROOT / name) if name.endswith(".py") else name]
+        run = ("lightning", "run", "--fake-hosts")
+        for arguments in ((str(ROOT / launch.TOOLING / "driver.py"),), (str(ROOT / launch.TOOLING / "resume_amended.py"),),
+                          (str(ROOT / "scripts/spec069_native_runs.py"),), ("scripts.spec080_cycle2",), ("-mscripts.spec069_native_runs",),
+                          ("-Im", "scripts.spec069_native_runs"), ("-Imscripts.spec069_native_runs",), ("agent_braid.cli", *run),
+                          ("-m", "agent_braid", *run), ("-magent_braid", *run), ("-Imagent_braid.cli", *run), ("agent-braid", *run),
+                          ("/a/venv/bin/agent-braid", *run), (str(ROOT / "agent_braid/__main__.py"), *run), (str(ROOT / "agent_braid"), *run)):
+            command = ["/bin/sh", "-c", 'touch "$0"', str(marker), *arguments]
             err = io.StringIO()
-            with self.subTest(name=name), contextlib.redirect_stderr(err):
+            with self.subTest(arguments=arguments), contextlib.redirect_stderr(err):
                 status = ledger_module.main(["--ledger", str(self.ledger.path), "run", "--host", "codex", "--purpose", "probe",
                                              "--route", "subscription", "--", *command])
                 self.assertEqual((status, json.loads(err.getvalue())["refused"]), (EXIT_REFUSED, "several-sessions"))
         self.assertEqual((marker.exists(), self.used()), (False, {}))
+
+    def test_a_command_of_one_session_is_not_refused(self) -> None:
+        for command in (["claude", "-p", "read scripts/spec069_native_runs.py and lightning"], ["codex", "exec", "-mgpt", "a prompt"],
+                        ["claude", "-p", "x", "--plugin-dir", "integrations/agent-braid"], ["agent-braid", "doctor"], ["claude", "-p", "lightning"]):
+            with self.subTest(command=command):
+                self.assertIsNone(launch.starts_several(command))
 
     def test_the_probe_of_the_nested_schema(self) -> None:
         """The command of its docstring, with fake hosts and a value that is not a key."""

@@ -20,7 +20,8 @@ At a refusal the launcher ends with exit code 97, and a JSON line on stderr says
 
 The review scripts of SPEC-082 (``REVIEWS``) are named by their path. They start one session for each ``--task``, and each is counted.
 
-``beta_session_ledger.py run`` counts one session for its command, so it refuses every launcher of this file: ``starts_several``.
+``beta_session_ledger.py run`` counts one session for its command, so it refuses the launchers of this file: ``starts_several``,
+which looks at each argument and not inside one. ``sh -c "python3 scripts/spec069_native_runs.py"`` is not seen.
 ``tests/test_beta_host_launch.py`` lists every Python, shell and JavaScript file that can start a host, and how it is counted or why
 it does not start.
 """
@@ -34,6 +35,7 @@ import importlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import types
@@ -85,11 +87,20 @@ def require(start: Callable[..., Any], why: str = "start it through scripts/beta
 
 
 def starts_several(command: Sequence[str]) -> str | None:
-    """The first argument of ``command`` that names a launcher of this file, as a module or as a file of any checkout."""
+    """The first argument of ``command`` that names a launcher of this file, as a module (``-m NAME`` or ``-mNAME``) or as a file of any
+    checkout; for the packaged command also as ``agent-braid`` or ``agent_braid`` with ``lightning`` after it.
+
+    Each argument is taken whole. A command inside a string, such as that of ``sh -c``, or inside another script is not seen: a prompt
+    may name a launcher too, and nothing here can tell them apart."""
     files = REVIEWS | {TOOLING + "resume_amended.py"} | {name.replace(".", "/") + ".py" for name in LAUNCHERS}
-    for argument in command:
-        if argument in LAUNCHERS or argument.endswith(".py") and Path(argument).resolve().as_posix().endswith(tuple("/" + f for f in files)):
-            return Path(argument).name
+    for index, argument in enumerate(command):
+        joined = re.fullmatch(r"-[A-Za-z]*?m([\w.]+)", argument)
+        name = joined[1] if joined else argument
+        path = Path(name).resolve().as_posix() if name.endswith(".py") else name
+        if name in LAUNCHERS or path.endswith(tuple("/" + file for file in files)):
+            return Path(name).name
+        if "lightning" in command[index + 1:] and (Path(name).name in ("agent-braid", "agent_braid") or path.endswith("/agent_braid/__main__.py")):
+            return "agent_braid.cli"
     return None
 
 

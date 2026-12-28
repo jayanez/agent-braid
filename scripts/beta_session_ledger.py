@@ -401,7 +401,8 @@ def run(ledger: Ledger, host: str, purpose: str, route: str, worst_case_eur: Any
     """Reserves, runs ``command`` as one session and settles. Returns its exit code, or 128 + n when signal n ended it.
 
     The wrapper does not know the cost, so a session on the ``api`` route stays at its worst case. A launcher that starts several
-    sessions must reserve each one itself: this counts one, and refuses the launchers that ``beta_host_launch.py`` knows.
+    sessions must reserve each one itself: this counts one, and refuses the launchers that ``beta_host_launch.py`` knows, if an
+    argument of ``command`` names one. It does not look inside a shell string or a script.
 
     The last line on stderr is JSON and says what happened: ``refused``, or ``session`` with its ``outcome``. The exit code alone does
     not: a host can end with the same codes, and with 0 after a signal.
