@@ -160,9 +160,10 @@ def create_server(owned_root: Path):
 
 async def serve_stdio(owned_root: Path):
     """Serve bounded JSON-RPC frames with no ambient/global configuration."""
+    from .tooling_mcp import _BoundedInput, drop_opentelemetry_variables
+    drop_opentelemetry_variables()
     server = create_server(owned_root)
     from mcp.server.stdio import stdio_server
-    from .tooling_mcp import _BoundedInput
     bounded = _BoundedInput(getattr(sys.stdin, 'buffer', sys.stdin))
     async with stdio_server(stdin=bounded) as (reader, writer):
         await server.run(reader, writer, server.create_initialization_options())

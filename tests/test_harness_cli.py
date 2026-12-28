@@ -317,14 +317,14 @@ class JournalViewTests(Workspace):
 
 
 class CapabilitiesTests(Workspace):
-    def test_capabilities_are_experimental_effect_free_and_await_t007(self):
+    def test_capabilities_are_experimental_effect_free_and_name_the_t007_no_go(self):
         before = self.tree()
         code, out = run("capabilities")
         self.assertEqual((code, out["status"]), (0, "ok"))
         self.assertIs(out["executionAuthorization"], False)
         self.assertIs(out["experimental"], True)
         self.assertIs(out["automaticPromotion"], False)
-        self.assertIn("SPEC-049 T007", out["ordinaryUseActivation"])
+        self.assertRegex(out["ordinaryUseActivation"], "SPEC-049 T007 .* no-go for native ordinary use")
         self.assertEqual(sorted(out["commands"]), sorted(cli.COMMANDS))
         effects = {name: c["effect"] for name, c in out["commands"].items()}
         self.assertEqual({n for n, e in effects.items() if e != "none"}, {"prepare"})

@@ -83,8 +83,7 @@ Takes no input. Lists every `harness` command with its effect. Only `prepare`
 has one: it creates one new private candidate directory. The output also states
 `experimental: true`, the activation status, `automaticPromotion: false`,
 `pluginOrMcpSurface: "none"` and `globalHostInstructions: "untouched"`. The activation
-status still says that ordinary use awaits the T007 decisions; that text is older than the
-no-go of 2026-11-22.
+status names the T007 no-go of 2026-11-22.
 
 ### `registry-status REGISTRY`
 
