@@ -28,6 +28,7 @@ from scripts import spec090_build_gate_a as gate_build
 from scripts import spec090_freeze as freeze
 from scripts import spec090_pilot as pilot
 from scripts import spec090_pilot_run as pilot_run
+from scripts.beta_host_launch import require
 
 ROOT = pilot.ROOT
 TRIPWIRE = f'{pilot.SPEC}/evidence/gate0-report.json'
@@ -160,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == 'run':
+            require(runner.run_process)
             value = run(args.home, args.run_id, args.task, quota_remaining=args.quota_remaining)
         else:
             value = tripwire(args.home, args.run_id)

@@ -12,7 +12,10 @@ types; no assistant text, command output or path) with SHA-256 hashes to
 Run it once in your own Terminal.app, from the repository root::
 
     python3 scripts/har_codex_capture.py --dry-run    # checks binary, version and login; runs no prompt
-    python3 scripts/har_codex_capture.py              # RUNS prompts on your ChatGPT subscription
+    python3 -m scripts.beta_host_launch --ledger LEDGER --purpose other --route subscription -- \\
+        scripts.har_codex_capture                     # RUNS prompts on your ChatGPT subscription
+
+Without the second form, which counts each run in the session ledger, it sends no prompt.
 
 Fixed choices, not options:
 
@@ -50,6 +53,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from agent_braid.harness_host_codex import _BUILD, _Normalizer, _split  # noqa: E402
+from scripts.beta_host_launch import require  # noqa: E402
 
 FORMAT = "braid-har-codex-capture/v0.1"
 CODEX = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
@@ -212,6 +216,8 @@ def main(argv: Sequence[str] | None = None, *, codex: Path = CODEX, auth_dir: Pa
     parser.add_argument("--dry-run", action="store_true",
                         help="check binary, version and login, print the run, run no prompt")
     args = parser.parse_args(argv)
+    if not args.dry_run:
+        require(run_once)
     stamp = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
     with tempfile.TemporaryDirectory(prefix="har-codex-capture-") as scratch:
         work, tmp = Path(scratch) / "work", Path(scratch) / "tmp"

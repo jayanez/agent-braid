@@ -41,6 +41,7 @@ from agent_braid.lightning_arm import PACKAGED_SKILL
 from scripts import spec091_build_items as items_mod
 from scripts import spec091_freeze as freeze_check
 from scripts import spec091_pilot_run as pilots
+from scripts.beta_host_launch import require
 from scripts.spec091_pilot_run import HOST, REHEARSAL, PilotRunError, dump, git, sha256_file
 
 ROOT = pilots.ROOT
@@ -411,6 +412,7 @@ def main(argv: list[str] | None = None) -> int:
             print(dump(rehearse(args.home, args.run_id, co_skills_dir=args.co_skills_dir, prompts=args.prompts)),
                   end='')
         elif args.command == 'run':
+            require(runner.run_process)
             print(dump(run(args.home, args.run_id, co_skills_dir=args.co_skills_dir)), end='')
         else:
             stand_in = json.loads(args.screening_report.read_text('utf-8')) if args.screening_report else None

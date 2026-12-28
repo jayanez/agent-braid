@@ -21,7 +21,8 @@ SPEC-049 pair (A = A0, C = A2) is written through ``lightning_evaluation.spec049
 Without ``--execute`` it prints the plan and its cost and launches nothing::
 
     .venv-speckit/bin/python -m scripts.spec072_heldout            # plan and cost only
-    .venv-speckit/bin/python -m scripts.spec072_heldout --execute  # runs (owner yes required)
+    .venv-speckit/bin/python -m scripts.beta_host_launch --ledger LEDGER --purpose measurement --route subscription -- \\
+        scripts.spec072_heldout --execute                          # runs (owner yes required)
 
 The credential is ``CLAUDE_CODE_OAUTH_TOKEN`` from the environment or the Keychain item the development script
 uses; it is never printed. Paid-route variables are refused (``lightning_runner.parent_gate``). The evidence holds
@@ -53,6 +54,7 @@ from agent_braid import plugin_registry as registry  # noqa: E402
 from agent_braid.lightning_hosts import Secrets, utc_now  # noqa: E402
 from agent_braid.lightning_resources import sha256_text, split_skill  # noqa: E402
 from scripts import spec072_development_arms as dev  # noqa: E402
+from scripts.beta_host_launch import require  # noqa: E402
 
 SPEC = 'specs/072-lightning-prompt-optimization'
 DEVELOPMENT = f'{SPEC}/evidence/development-arms.json'
@@ -470,6 +472,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     if not args.execute:
         print('dry run: nothing launched. Add --execute to run.', file=sys.stderr)
         return 0
+    require(runner.run_process)
 
     try:
         runner.parent_gate(dict(os.environ))
