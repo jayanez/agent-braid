@@ -95,13 +95,14 @@ class PluginDoctorTests(unittest.TestCase):
             self.assertIn(plugin_cli._RECONNECT_MEANING, text)
             self.assertIn(plugin_cli._RECONNECT_REMEDY, text)
 
-    def test_a_git_that_cannot_turn_hooks_off_fails(self):
+    def test_a_git_that_is_too_old_or_names_no_version_fails(self):
         self.install()
         tools = self.base / 'other git'
         tools.mkdir()
         real = shutil.which('git')
         for version, codes in (('1.8.3.1', ['git-too-old']), ('2.9.5', ['git-too-old']), ('2.30.9', ['git-too-old']),
-                               ('2.31.0', []), ('2.50.1 (Apple Git-155)', []), ('3.0.0', [])):
+                               ('2.31.0', []), ('2.50.1 (Apple Git-155)', []), ('3.0.0', []),
+                               ('next', ['git-version-unreadable']), ('v2.50.1', ['git-version-unreadable'])):
             with self.subTest(version):
                 (tools / 'git').write_text(f'#!/bin/sh\n[ "$1" = --version ] && echo "git version {version}" && exit\n'
                                            f'exec {shlex.quote(real)} "$@"\n')
