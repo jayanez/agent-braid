@@ -110,6 +110,8 @@ class PluginDoctorTests(unittest.TestCase):
                 report = self.doctor(code=int(bool(codes)), PATH=f"{tools}{os.pathsep}{os.environ['PATH']}")
                 self.assertEqual((report['verdict'], self.codes(report)), ('failed' if codes else 'ok', codes))
                 self.assertEqual(report['gitVersion'], version)
+                if 'git-version-unreadable' in codes:
+                    self.assertIn('starts with "git version" and the number', report['problems'][0]['next'])
 
     def test_missing_or_broken_git_fails_and_setup_names_it(self):
         self.install()

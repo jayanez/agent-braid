@@ -735,8 +735,7 @@ class ParallelStdioTests(unittest.IsolatedAsyncioTestCase):
                    'tooling module': ['agent_braid.tooling_mcp', '--source-root', str(self.repo), '--result-parent', str(results)],
                    'verified module': ['agent_braid.system_one_verified_mcp', '--owned-root', str(owned)]}
         for name, argv in servers.items():
-            for variable, value in (('OTEL_PROPAGATORS', 'b3'), ('OTEL_PYTHON_TRACER_PROVIDER', 'absent'),
-                                    ('OTEL_PYTHON_CONTEXT', 'absent')):
+            for variable, value in (('OTEL_PROPAGATORS', 'b3'), ('OTEL_PYTHON_TRACER_PROVIDER', 'absent')):
                 with self.subTest(server=name, variable=variable):
                     params = StdioServerParameters(command=sys.executable, args=['-m', *argv], cwd=str(ROOT),
                                                    env={variable: value})

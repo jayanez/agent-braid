@@ -254,7 +254,7 @@ def _doctor(args, home):
     elif not (number := re.match(r'(\d+)\.(\d+)', git)):
         problem('git-version-unreadable', 'Git runs, but its answer to git --version has no version number that doctor can read, '
                 'so nothing says that it is 2.31 or later',
-                'put a Git 2.31 or later first on PATH whose git --version answers only "git version" and the number', 'failed')
+                'put a Git 2.31 or later first on PATH whose git --version starts with "git version" and the number', 'failed')
     elif tuple(map(int, number.groups())) < _MINIMUM_GIT:
         problem('git-too-old', f'Git {git} is too old: before 2.31 it does not know the variables that turn off the hooks and '
                 'the file system monitor of a repository, so an analysis can start them',
