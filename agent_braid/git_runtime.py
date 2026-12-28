@@ -21,7 +21,7 @@ import errno
 import sys
 
 from .analysis import _canonical, _digest
-from .git_analysis_env import analysis_environment
+from .git_analysis_env import analysis_environment, asked_once, git_refusal
 from .git_adapter import analyze_git_with_provenance
 from .git_process import GitCommandBudget, GitCommandFailure
 from .utility_budget_observer import observe_git_budget
@@ -71,7 +71,7 @@ def _git(repo: Path, env: dict, budget: GitCommandBudget, *args: str,
 
 def _environment(home: Path) -> dict:
     env = _sanitized_environment(home)
-    env.update({"GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1", "GIT_LITERAL_PATHSPECS": "1",
+    env.update({"GIT_NO_REPLACE_OBJECTS": "1", "GIT_LITERAL_PATHSPECS": "1",
                 "GIT_CONFIG_COUNT": "0", "GIT_DEFAULT_HASH": "sha1",
                 "GIT_AUTHOR_NAME": "Agent Braid local runtime",
                 "GIT_AUTHOR_EMAIL": "runtime@example.invalid",
@@ -205,6 +205,12 @@ def _init(repo: Path, source: Path, base: str, env: dict, budget: GitCommandBudg
     _git(repo, env, budget, "read-tree", base)
 
 
+def _require_git(env: dict, budget: GitCommandBudget, fetch_from: Path | None = None) -> None:
+    refusal = git_refusal(env, budget, fetch_from=fetch_from)
+    _require(refusal is None, refusal or "")
+
+
+@asked_once()
 def _prepare(request: object, run_directory: str | Path, temp: Path,
              cancel_event: threading.Event | None = None, *,
              budget: GitCommandBudget | None = None) -> tuple[dict, dict[str, bytes]]:
@@ -213,6 +219,7 @@ def _prepare(request: object, run_directory: str | Path, temp: Path,
     dest = _destination(run_directory, source)
     env = _environment(temp / "home")
     budget = budget if budget is not None else _budget(temp, cancel_event)
+    _require_git(env, budget)
     common = _git(source, env, budget, "rev-parse", "--git-common-dir").decode().strip()
     common_path = (source / common).resolve()
     _require(not dest.is_relative_to(common_path), "run destination is inside source Git storage")
@@ -231,6 +238,7 @@ def _prepare(request: object, run_directory: str | Path, temp: Path,
         actual = sorted(change["path"] for change in by_provenance[op["instanceId"]]["changes"])
         _require(actual == op["declaredWrites"], "observed paths differ from declared writes")
     repo = temp / "rehearsal.git"
+    _require_git(env, budget, fetch_from=source)
     _init(repo, source, req["baseRevision"], env, budget)
     parent = req["baseRevision"]
     base_tree = _tree(repo, parent, env, budget)

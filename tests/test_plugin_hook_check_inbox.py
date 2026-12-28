@@ -104,10 +104,10 @@ class EnvelopeTests(InboxCase):
                 self.assertEqual((tree(self.repo), tree(self.home), tree(self.xdg)), before)
                 self.assertEqual(self.written() - {os.devnull}, set())
                 self.assertEqual(list(self.temporary.iterdir()), [])  # no directory of its own either
-                self.assertEqual(self.git_log.read_text(), ''.join(
+                self.assertEqual(self.git_log.read_text(), f'{self.repo}|-C / version|\n' + ''.join(
                     f'{self.repo}|-C {self.repo} {command}|\n'
                     for command in ('rev-parse --show-toplevel --git-common-dir', 'symbolic-ref --quiet HEAD')))
-                self.assertEqual([row[2] for row in self.trace('subprocess.Popen')], [str(self.repo)] * 2)
+                self.assertEqual([row[2] for row in self.trace('subprocess.Popen')], [str(self.repo)] * 3)
 
     def test_a_question_without_an_agent_and_every_registered_notification(self):
         listener = self.listener()
@@ -355,9 +355,10 @@ class SilenceTests(InboxCase):
     def test_an_unreadable_registry_and_a_failing_git(self):
         self.assertEqual(self.hook(PATH=self.temporary), '{}')
         self.failed('H3', 'git-unavailable')
-        self.fake_git('exit 128')
-        self.assertEqual(self.hook(), '{}')
-        self.failed('H3', 'git-unavailable')
+        for body in ('exit 128', 'echo git version 2.30.9'):
+            self.fake_git(body)
+            self.assertEqual(self.hook(), '{}')
+            self.failed('H3', 'git-unavailable')
         (self.home / 'registry.json').write_bytes(b'{')
         self.git_log.write_text('')
         self.assertEqual(self.hook(), '{}')

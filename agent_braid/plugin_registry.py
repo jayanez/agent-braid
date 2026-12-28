@@ -16,6 +16,7 @@ import tempfile
 import threading
 
 from . import git_place
+from .git_analysis_env import GIT_TOO_OLD, GIT_UNREADABLE, MINIMUM_GIT, parse_git_version
 
 SCHEMA_FAMILY = 'agent-braid-plugin-registry/'
 SCHEMA = SCHEMA_FAMILY + 'v0.2'
@@ -496,6 +497,16 @@ def git_version() -> str | None:
     return os.fsdecode(result.stdout[:256]).strip().removeprefix('git version ')
 
 
+def _require_git() -> None:
+    """Refuse a Git that no analysis accepts, before a root is read with it. One that does not run is told apart later."""
+    text = git_version()
+    if text is None:
+        return
+    version = parse_git_version(b'git version ' + os.fsencode(text))
+    if version is None or version < MINIMUM_GIT:
+        raise RegistryError(GIT_UNREADABLE if version is None else GIT_TOO_OLD)
+
+
 def _git_directory(path: Path) -> Path:
     result = _git('-C', str(path), 'rev-parse', '--absolute-git-dir')
     if result.returncode:
@@ -612,6 +623,8 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
             raise RegistryError('Cannot remove an unregistered workspace')
         del rows[identifier]
     apart = []
+    if sources:
+        _require_git()
     for source in sources:
         source = _safe(Path(source), directory=True)
         if _repository(source) != source:
@@ -743,6 +756,8 @@ def apply(home: Path | None, preview: dict, digest: str) -> dict:
     if before is not None:
         _inspect(before, selected, migrate=True)  # a preview not made by plan_setup can name a damaged registry
         kept = json.loads(before)['workspaces']
+    if any(row not in kept for row in value['workspaces']):
+        _require_git()
     for row in value['workspaces']:
         if row not in kept:
             if _repository(Path(row['sourceRoot'])) != Path(row['sourceRoot']):
@@ -832,6 +847,7 @@ def plan_registration(home: Path | None, directory: Path) -> dict:
     selected = home_path(home)
     found = _read(selected)[1]
     rows = {row['sourceRoot']: row for row in found['value']['workspaces']}
+    _require_git()
     here = _checkout(Path(directory).expanduser().resolve())
     if here is None:
         raise RegistryError(f'Not inside a Git repository with a working tree: {directory}')
@@ -908,6 +924,9 @@ def discover(home: Path | None, search_roots=(), *, current: Path | None = None,
     raw, found = _read(selected, migrate=True)  # tolerant: discovery must work to repair
     registered = found['value']
     migration_required = _legacy(raw)
+    search_roots = list(search_roots)
+    if registered['workspaces'] or current is not None or search_roots:
+        _require_git()
     for row in registered['workspaces']:
         add(row['sourceRoot'], 'registered')
     if current is not None:

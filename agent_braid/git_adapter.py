@@ -8,10 +8,12 @@ allow_moved_base=False, textual_merge=False)`` returns ``(report, provenance)``.
     Environment of every Git command. ``None`` means
     ``git_analysis_env.analysis_environment()``: nothing but an allowlist is
     inherited, and the user's ignore file is still applied to untracked files
-    (``git_analysis_env.user_excludes_file``). A caller that passes its own
-    environment keeps it as given, with no ignore file added: replay, the
-    runtime and the integration prototype do that. The tool surface calls
-    with ``env=None`` and passes the two options below as keywords.
+    (``git_analysis_env.user_excludes_file``). The environment of a caller
+    gets the fixed values of an analysis (``closed_environment``) and no
+    ignore file: replay, the runtime and the integration prototype pass one.
+    The tool surface calls with ``env=None`` and passes the two options below
+    as keywords. A Git that does not know those values is refused before it
+    reads the repository (``git_refusal``).
 
 Submodules
     Every diff has ``--ignore-submodules=dirty`` (``git_analysis_env``), which
@@ -317,7 +319,8 @@ from . import analysis_reasons as reasons
 from . import git_place
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
 from .footprint_overlap import _first_names, _fold_path
-from .git_analysis_env import analysis_command, analysis_environment, user_excludes_file
+from .git_analysis_env import (analysis_command, analysis_environment, asked_once, closed_environment, git_refusal,
+                               user_excludes_file)
 from .git_process import (GitCommandBudget, GitCommandFailure, GitExecutionCancelled, GitExecutionTimeout,
                           GitOutputLimitExceeded, GitProcessStartFailure, _kill, run_git)
 from .git_textual_merge import ATTRIBUTES_LIMIT, TextualMerge
@@ -599,9 +602,16 @@ def _read_bounded(path: Path) -> bytes:
         return stream.read(MAX_GIT_OUTPUT + 1)
 
 
+def _require_git(env: dict[str, str], budget: GitCommandBudget | None) -> None:
+    refusal = git_refusal(env, budget)
+    _require(refusal is None, refusal or "")
+
+
 def confirm_place(root: Path, shared: Path, budget: GitCommandBudget) -> None:
     """Ask Git which repository it reads in `root`; ``git_place.Elsewhere`` unless it is the one of ``git_place.place``."""
-    git_place.confirm(root, shared, _git(root, *git_place.QUESTION, env=analysis_environment(), budget=budget))
+    env = analysis_environment()
+    _require_git(env, budget)
+    git_place.confirm(root, shared, _git(root, *git_place.QUESTION, env=env, budget=budget))
 
 
 def _repo_root(path: Path, env: dict[str, str] | None = None,
@@ -1704,6 +1714,7 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
     return pairs
 
 
+@asked_once()
 def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = None,
                                 budget: GitCommandBudget | None = None,
                                 allow_moved_base: bool = False,
@@ -1715,7 +1726,7 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     """
     own_environment = env is None
     excludes = user_excludes_file(budget) if own_environment else None
-    env = analysis_environment() if own_environment else env
+    env = analysis_environment() if own_environment else closed_environment(env)
     _require(isinstance(value, dict), "Git analysis request must be an object",
              pointer="", expected="an object")
     exact_keys(value, {"gitAnalysisRequestVersion", "repository", "baseRevision", "operations"},
@@ -1734,6 +1745,7 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
     for index, operation in enumerate(operations):
         _require(isinstance(operation, dict), "Git operations must be objects",
                  pointer=f"/operations/{index}", expected="an operation object")
+    _require_git(env, budget)
     root = _repo_root(Path(value["repository"]).expanduser().resolve(), env, budget)
     base = _resolve(root, value["baseRevision"], env, budget, "/baseRevision")
     repo_id = _common_identity(root, base, env, budget)

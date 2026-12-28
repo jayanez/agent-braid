@@ -4,7 +4,8 @@
 ``analysis_environment()`` builds the environment from an allowlist. Nothing
 else is inherited, so a ``GIT_DIR``, ``GIT_WORK_TREE``, ``GIT_INDEX_FILE`` or
 ``GIT_OBJECT_DIRECTORY`` set by a hook or a parent process cannot point the
-analysis at another repository.
+analysis at another repository. ``closed_environment()`` gives the environment of
+a caller the same fixed values, so no caller can run an analysis without them.
 
 What the environment does
 -------------------------
@@ -41,6 +42,36 @@ Because user configuration is not read, a filter or a line-ending setting
 defined only there (a standard Git LFS installation, a user-level
 ``core.autocrlf``) is not applied: a working-tree file it would normalize
 compares as changed when Git has to read its content.
+
+The version of Git
+------------------
+
+All of this needs a Git that knows the variables. ``git_refusal()`` gives the
+reason, a constant of ``REFUSALS``, why the Git of an environment is not used,
+and every analysis, replay, private run, hook check and registration asks it
+before its first command in a repository:
+
+- before 2.31 Git does not read ``GIT_CONFIG_COUNT``, so it would start the file
+  system monitor and the hooks of the repository. Such a Git is refused, and so
+  is one that does not give its version;
+- before 2.45.1 ``GIT_NO_LAZY_FETCH`` does not stop every fetch of a missing
+  object (2.45.0 knows it, but its ``git pack-objects`` still asks for the
+  objects that it sends). An analysis allows no transport, so there nothing
+  starts. A replay and a private run fetch from the repository with the ``file``
+  transport, and ``git upload-pack`` and ``git pack-objects`` then run under the
+  configuration of the repository alone: they fetch a missing object from a
+  promisor remote, with the program that the remote names. Git makes a promisor
+  remote of three settings only (``PROMISOR``), so these callers name the
+  repository (``fetch_from``) and are refused when it has any of them, whatever
+  its value. Without one a missing object is an error and starts nothing.
+
+Some distributions correct an older Git and keep its number. The rule goes by
+the number, so there it refuses a partial clone that would be safe.
+
+``asked_once()`` keeps the answer of ``git version`` for one analysis: a tool
+call or a replay is several analyses and merges, and asks once. The question
+counts in the budget of the caller. Nothing is kept longer, because the Git of a
+running server can be replaced.
 
 The user's ignore file
 ----------------------
@@ -100,8 +131,11 @@ merge or hook check uses them (``tests/test_git_repository_programs.py``).
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 import os
 from pathlib import Path
+import re
 import tempfile
 import time
 
@@ -224,13 +258,93 @@ def user_excludes_file(budget: GitCommandBudget | None = None) -> str | None:
     return path if os.path.isabs(path) and os.path.isfile(path) else None
 
 
+def closed_environment(env: dict[str, str]) -> dict[str, str]:
+    """``env`` with the fixed values and the overrides of an analysis.
+
+    Settings that the caller gave with ``GIT_CONFIG_COUNT`` stay, before the overrides: Git takes the last one.
+    ``GIT_CONFIG_PARAMETERS`` (``git -c`` of a parent process) would come after them, so it goes.
+    """
+    env = {name: value for name, value in env.items() if name != "GIT_CONFIG_PARAMETERS"}
+    env.update(FIXED)
+    given = int(env.get("GIT_CONFIG_COUNT") or 0)
+    env["GIT_CONFIG_COUNT"] = str(given + len(CONFIG_OVERRIDES))
+    for index, (key, value) in enumerate(CONFIG_OVERRIDES, given):
+        env[f"GIT_CONFIG_KEY_{index}"] = key
+        env[f"GIT_CONFIG_VALUE_{index}"] = value
+    return env
+
+
 def analysis_environment() -> dict[str, str]:
     """Return a new environment for the Git commands of one analysis."""
     env = {name: os.environ[name] for name in INHERITED if name in os.environ}
     env["PATH"] = absolute_search_path(env.get("PATH"))
-    env.update(FIXED)
-    env["GIT_CONFIG_COUNT"] = str(len(CONFIG_OVERRIDES))
-    for index, (key, value) in enumerate(CONFIG_OVERRIDES):
-        env[f"GIT_CONFIG_KEY_{index}"] = key
-        env[f"GIT_CONFIG_VALUE_{index}"] = value
-    return env
+    return closed_environment(env)
+
+
+MINIMUM_GIT = (2, 31)  # the first that reads GIT_CONFIG_COUNT
+NO_LAZY_FETCH_GIT = (2, 45, 1)  # the first that fetches no missing object at all under GIT_NO_LAZY_FETCH
+GIT_UNREADABLE = "Git did not give its version; Git 2.31 or later is needed"
+GIT_TOO_OLD = ("Git is older than 2.31: it does not know the variables that turn off the hooks and the file system monitor of a "
+               "repository; install Git 2.31 or later and put it first on PATH")
+GIT_FETCHES = ("Git is older than 2.45.1 and the repository is a partial clone or names a promisor remote: this Git could start the "
+               "program of that remote for a missing object; install Git 2.45.1 or later, or use a complete clone")
+GIT_CONFIGURATION = "Git is older than 2.45.1 and did not say whether the repository is a partial clone"
+REFUSALS = (GIT_UNREADABLE, GIT_TOO_OLD, GIT_FETCHES, GIT_CONFIGURATION)
+# What makes a promisor remote (promisor-remote.c). Git compares with the section and the last part in lower case.
+PROMISOR = r"^(remote\.(.*\.)?(promisor|partialclonefilter)|extensions\.partialclone)$"
+_VERSION = re.compile(rb"git version (\d+)\.(\d+)(?:\.(\d+))?")
+_ASKED: ContextVar[dict | None] = ContextVar("git_version_asked", default=None)
+
+
+@contextmanager
+def asked_once():
+    """Within it, also nested, Git is asked for its version once for each search path. It works as a decorator too."""
+    token = _ASKED.set({}) if _ASKED.get() is None else None
+    try:
+        yield
+    finally:
+        if token is not None:
+            _ASKED.reset(token)
+
+
+def parse_git_version(output: bytes) -> tuple[int, ...] | None:
+    match = _VERSION.match(output)
+    return tuple(int(part or 0) for part in match.groups()) if match else None
+
+
+def _no_scratch() -> GitCommandBudget:
+    return GitCommandBudget(temp_root=Path(os.devnull))  # for commands that write nothing: no directory to measure
+
+
+def git_version(env: dict[str, str], budget: GitCommandBudget | None = None) -> tuple[int, ...] | None:
+    """The three numbers of the Git that ``env`` finds, or ``None`` when it does not give them. It reads no repository."""
+    asked, path = _ASKED.get(), env.get("PATH")
+    if asked is not None and path in asked:
+        return asked[path]
+    budget = budget or _no_scratch()
+    place = budget.temp_root if budget.temp_root.is_dir() else Path(os.path.abspath(os.sep))
+    found = run_git(place, analysis_command(("version",)), env=env, budget=budget, allow_failure=True)
+    version = parse_git_version(found.stdout) if found.returncode == 0 else None
+    if asked is not None:
+        asked[path] = version
+    return version
+
+
+def git_refusal(env: dict[str, str], budget: GitCommandBudget | None = None, *,
+                fetch_from: Path | None = None) -> str | None:
+    """Why the Git of ``env`` is not used, one of ``REFUSALS``, or ``None``; see "The version of Git".
+
+    ``fetch_from`` is the repository that the caller is about to fetch from with the ``file`` transport.
+    """
+    version = git_version(env, budget)
+    if version is None:
+        return GIT_UNREADABLE
+    if version < MINIMUM_GIT:
+        return GIT_TOO_OLD
+    if fetch_from is None or version >= NO_LAZY_FETCH_GIT:
+        return None
+    found = run_git(fetch_from, analysis_command(("config", "-z", "--name-only", "--get-regexp", PROMISOR)),
+                    env=closed_environment(env), budget=budget or _no_scratch(), allow_failure=True)
+    if found.returncode == 1 and not found.stdout:  # no such setting
+        return None
+    return GIT_FETCHES if found.returncode == 0 else GIT_CONFIGURATION
