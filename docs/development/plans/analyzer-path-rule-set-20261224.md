@@ -980,15 +980,29 @@ section 18). The administrator guide says both. A Git older than 2.31 does not k
 (run as a simulation): the pilot guides ask for 2.31 or later, and nothing refuses an older one. One more Git command for each observation of a working tree.
 
 After alpha.10 the code corrects three of these ([why each boundary](../../../agent_braid/git_analysis_env.py), "The version of
-Git"). Each was run with the installed Git 2.54.0 behind a script that gives an older version; `old-git.yml` builds real old
-ones, and has not run yet. Findings 3 and 26 of the security review stay open for real old versions until its six jobs have run on
-this code and their records were read.
+Git"). Each was run with the installed Git 2.54.0 behind a script that gives an older version, and then with real old versions;
+what that run showed is below the table.
 
 | | On `4649b603` | Now | Undo |
 |---|---|---|---|
 | A Git older than 2.31 | used; the monitor and a hook of the repository could start | refused with one fixed reason before the first command in a repository, in every analysis, replay and private run, in registration and discovery; a hook check answers `{}` and records `git-unavailable` | `git_refusal` in `git_analysis_env.py`; `_require_git` in `git_adapter.py`, `git_runtime.py` and `plugin_registry.py` |
-| `analyze` and `prepare` with a Git older than 2.45.1 and a partial clone | Git could start the program of the promisor remote | refused before the fetch when the repository has any of the three settings that make a promisor remote; every other repository is replayed, and `analyze-work` is unchanged | `fetch_from` in `git_replay.py` and `git_runtime.py` |
+| `analyze` and `prepare` with a Git older than 2.45.1 and a partial clone | Git could start the program of the promisor remote | refused before the fetch when the repository has any of the three settings that make a promisor remote, or when the path is not itself a repository; every other repository is replayed, and `analyze-work` is unchanged | `fetch_from` in `git_replay.py` and `git_runtime.py` |
 | The laboratory command for parallel integration | its own environment, without `GIT_NO_LAZY_FETCH` | its analysis and its diffs run under `closed_environment()`, no command of it asks for a missing object, and the command line asks both questions first. The command accepts a repository of another user, so the second question reads the settings of such a repository too. A script that calls `run_prototype` itself does not ask the second one | `closed_environment` in `git_adapter.py` and `git_replay.py`; `_refuse_unsafe_git` in `cli.py` |
+
+Real old versions (run 52406057642 of `old-git.yml`, on `8a86fee1`; the six records were read). The jobs built Git 2.30.2, 2.31.0,
+2.39.0, 2.43.0 and 2.45.0, and the sixth used the 2.39.5 of Debian 12, all on Linux x86_64. In every version no planted program
+started through Agent Braid, in any of the 16 tries of each job. The controls show that plain Git commands do start them: in all
+six versions `git status` started the monitor and the hook, `git diff` the monitor, and `git cat-file` the program of the promisor
+remote. A plain `git fetch` started that last program with the five built versions and not with the one of Debian; the rule goes by
+the number and refuses the partial clone there too. 2.30.2 was refused in every way. From 2.31.0 on, commits and working trees were
+answered in the repositories of the user itself, and `analyze`, `prepare` and the integration command refused the partial clone. So findings 3 and 26 of the security
+review are corrected for what these jobs tried.
+
+A review found one more shape after that run. `git config` looks for a repository in the directories above, and the fetch does not:
+for a directory `x` of a repository, with a partial clone `x.git` beside it, the question read the outer repository and the fetch
+opened `x.git` and started its program. The question now names the Git directory that the fetch opens, so `x` is refused. This was run
+only with the script in front of Git 2.54.0. The trial has a row for it (`beside`), and one for what the hook check records; both
+wait for the next run of the six jobs.
 
 The boundary is 2.45.1 and not 2.45: 2.45.0 knows the variable, but its `git pack-objects` still asks for the objects that it sends
 (read in its source). `git version` is asked once for each analysis, tool call or hook check; the textual merge asked it before.

@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/old-git.yml"
+      - "agent_braid/cli.py"
       - "agent_braid/git_*.py"
       - "agent_braid/plugin_hook_check.py"
       - "agent_braid/plugin_registry.py"
