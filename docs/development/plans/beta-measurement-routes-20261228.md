@@ -3,14 +3,14 @@
 
 Dated 2026-12-28, on `develop` at `4649b603`. Written by a Claude Opus 5.6 agent for the tech lead agent, under the owner's
 delegation of 2026-12-24, before any session or data of this measurement. **It opens no session.** It takes effect when an
-independent reviewer has failed to refute it and the progress record says so. Of two readings, the stricter one is taken.
+independent reviewer fails to refute it and the progress record says so. Of two readings, the stricter one is taken.
 
 **Result.** A route exists on paper for the three hosts, and none is open today: each needs the owner to sign in once.
 
 Marks: **[O]** observed here on 2026-12-28, without a session. **[R]** read in the cited text. **[N]** not known.
 "Rule" marks what is fixed here. Sources: `owner` = [delegation record](beta-owner-delegation-20261224.md), `matrix` =
 [exit matrix](alpha-exit-matrix-20261222.md), `T012` = [protocol of SPEC-094](../../../specs/094-companion-notices/measurement-protocol.md).
-Numbers after a colon are lines.
+`:n` is a line.
 
 ## 1. It is not T012 of SPEC-094
 
@@ -20,16 +20,22 @@ Numbers after a colon are lines.
 | owner:72 | for "una medición, una congelación, una sonda de host": "vale tu decisión con condiciones comprobables" |
 | T012:310 | "The ledger keeps 70 for the confirmatory measurement of the beta and 15 for the publication; this protocol asks for no release of either." |
 | T012:236 | after a failed preflight, "no session of the plan, of the qualification or of the pilot gate uses this route, nothing is tried again, neither with another flag nor on another route" |
+| owner:208-209 | "Si un host no autentica la suscripción en un perfil aislado, carga el plugin solo para esa sesión, sin instalarlo" |
+| T012:306 | on `claude plugin eval`: "It is the first thing to try for the beta measurement, with sessions of that budget." |
 | T012:108 | for a later cycle: "a test home with its own configuration directory, in which the owner signs in once by hand" |
 
-T012 asks whether the notices work, on one host. Step 7 asks whether `analyze-work` gets valid requests, on three. So it is another
-measurement and may open its own sessions, under the conditions below. The "new owner authorization" of matrix:280 is owner:263 with
-owner:72. T012:236 does not name this measurement among the sessions that it closes; the stricter reading still closes that route for it.
+T012 asks whether the notices work, on one host; step 7, whether `analyze-work` gets valid requests, on three. So it is another
+measurement and may open its own sessions. The "new owner authorization" of matrix:280 is owner:263 with owner:72.
+T012:236 does not name this measurement; the stricter reading still closes that route for it.
 
 **Rule.** The measurement never uses the owner's own profile, `scripts/spec094_measure.py`, its receipt, or the session part of
 `scripts/qualify_beta_candidate.py`, which inherits that launcher. It loads no companion and says nothing about notices. T012 stays
-closed. `claude plugin eval` (T012:306) is not used: it [runs in a temporary home of its own](https://code.claude.com/docs/en/plugin-evals)
-[R], so it does not use an installed candidate, and it covers one host.
+closed.
+
+| Not followed | Why |
+|---|---|
+| The owner's fallback (owner:208) | It installs nothing, so it gives neither "the install from the candidate" (matrix:421) nor "a disposable profile" (matrix:318), and T012:236 closed that route |
+| `claude plugin eval` first (T012:306) | One host only; without a grant it [does not start the real MCP server](https://code.claude.com/docs/en/plugin-evals) [R]; each of its runs, baseline included, must be reserved in the ledger. An installed plugin is a valid target of it [O], so that is no reason |
 
 ### Its own stop rule
 
@@ -51,48 +57,64 @@ closed. `claude plugin eval` (T012:306) is not used: it [runs in a temporary hom
 | owner:27 | "no native laboratory session runs until the founder issues a new qualification" |
 | [SPEC-065](../../../specs/065-native-claude-containment/spec.md):1 | "Native Claude laboratory containment and transport" |
 | [ADR 0035](../../adr/0035-native-claude-laboratory-containment.md):29 | "Native Claude laboratory sessions run under a dedicated macOS user account plus a deny-default `sandbox-exec` (SBPL) profile" |
-| SPEC-065:53 | "Nothing here qualifies, launches or prepares Codex" |
+| ADR 0035:18-22 | "A native Claude Code session (`claude -p`) is an effectful child process"; "no native session may run until a qualified OS-level mechanism exists" |
+| [requalification sheet](har-065-requal-sheet-20261214.md):59 | "From the merge on, no native Claude session runs until the new issuance" |
+| [requalification packet](har-065-requal-packet-20261222.md):51, 105-107 | "No native Claude lab session between the lapse and the next issuance"; on "The hashed files": "No native session runs on them before a new issuance" |
+| SPEC-065:54 | "Nothing here qualifies, launches or prepares Codex" |
 | owner:62 | Linux is supported only after "una sesión nativa con el build candidato" |
 
-**They are not.** "De laboratorio" names the harness laboratory of SPEC-048 and SPEC-065. The owner leaves these words out for a
-session with the candidate, which is fixed only after the withdrawal (owner:53). The other reading does not hold: it would forbid the
-step 7 that he orders. No text says this in one sentence, so the owner is told and can object.
+**They are not.** "De laboratorio" names the harness laboratory of SPEC-048 and SPEC-065. By their words alone, the ADR and the sheet
+also cover these sessions, which are `claude -p` too. But the ADR speaks of "The Braid Harness laboratory" (16) and decides on
+"laboratory sessions" (29), the sheet orders one requalification, and the later packet limits the pause to the laboratory and its hashed
+files. The wide reading would also forbid the session with the candidate (owner:62), fixed only after the withdrawal (owner:53), and
+step 7. No text says this in one sentence, so the owner is told (request 5).
 
 **Rule.** To stay outside, a session uses no code, account, manifest, token or grant of SPEC-048 or SPEC-065 and evaluates no harness
 variant. No result is given as evidence for them.
 
 ## 3. The route of each host
 
-AXM-04 asks for "a disposable profile" (matrix:318) and AXM-07 for "the install from the candidate" (matrix:421). So the plugin is
-installed, not loaded with `--plugin-dir`.
+The plugin is installed, not loaded with `--plugin-dir` (matrix:318, 421).
 
 **Rule.** Each host gets a new directory with its own HOME, configuration and Agent Braid data. The owner signs in there once. No
 agent copies, opens or prints a sign-in. One profile serves the whole set; each session gets a new repository, new Agent Braid data and
-no saved session. At the end the owner signs out and the directory is deleted; until then his Mac holds these extra sign-ins, for Codex
-and Claude Code in a plain file. The own HOME also keeps his real stores out: `doctor` gives the System One store below HOME [O].
+no saved session. The own HOME keeps his System One store out: `doctor` gives one below HOME [O]. At the end the owner signs out and the
+directory is deleted; until then his Mac holds these extra sign-ins, for Codex and Claude Code in a plain file.
+
+**Place.** Another HOME is not enough: two hosts read the parent directories (table). So the profiles, every session repository and
+the working directory of every host command are outside the owner's home, in a new directory (0700) in the Shared folder of macOS, and no
+parent directory holds host configuration. Claude Code, inbox included, also gets `--setting-sources user`.
 
 | | Claude Code 2.1.358 | Codex 0.180.0 | OpenCode 2.6.7 |
 |---|---|---|---|
 | Status in an empty profile [O] | `loggedIn: false`, exit 1 | "Not logged in", exit 1 | "No authenticated integrations", **exit 0**: the text must be read |
 | Install of the published alpha.10 build with `install.sh`, from a local copy, no network, no sign-in [O]; no evidence for AXM-07 or AXM-08 | done; package verified, 7,498 files | the same | the same from a local Git path; from the `github:` source, without network, it did not end in 9 minutes and was stopped |
 | Server of the plugin [O] | not started: "folder not trusted" | listed as enabled | connected, in a private server on localhost |
+| Found in the owner's home, from a new repository below it, with the own HOME [O] | 2 MCP servers, pending approval; none with `--setting-sources user` | nothing (`debug prompt-input`) | 67 skills |
+| The same, with a working directory outside his home [O] | none | none | none |
+| HTTPS under the sign-in shield: state of a test MCP server at `example.com`, no sign-in [O] | the site answered (405) | **no connection**; with `CODEX_CA_CERTIFICATE`, or without the shield, it answered | the site answered (405) |
 | Where the sign-in is kept [R] | [Keychain entry of that directory, or a file there with mode 0600 when the Keychain refuses](https://code.claude.com/docs/en/authentication) | [`auth.json` in `CODEX_HOME` with the store `file`](https://learn.chatgpt.com/docs/auth) | [a database below `XDG_DATA_HOME`](https://opencode.ai/docs/cli/providers/) |
 | Special to this host | the installed plugin needs `--setting-sources user`; with `project` or `--restricted` it is off [O] | its command sandbox fails inside another `sandbox-exec` (exit 71) [O]: the sessions get no outer shield | without a pinned model it can use a free hosted one; `OPENCODE_DISABLE_FREE_MODELS=1` leaves an empty model list [O] |
 | Route | exists on paper | exists on paper | exists on paper; section 4 |
 
 **Keychain.** A sign-in with the real HOME did not serve sessions with another HOME
-([SPEC-069 runbook](../../../specs/069-aim-request-authoring/runbook.md):136) [R]. So for Claude Code the sign-in and the sessions use one HOME and one shield without the Keychain. With an invented file in the
-documented place, `auth status` said signed in under that shield [O]. That the real sign-in writes this file is [N].
+([SPEC-069 runbook](../../../specs/069-aim-request-authoring/runbook.md):136) [R]. So for Claude Code the sign-in and the sessions use one
+HOME and one shield without the Keychain. With an invented file in the documented place, `auth status` said signed in [O]. That the real
+sign-in writes this file is [N].
+
+**Connection.** The status commands do not test it. The Codex line names the certificate file of macOS because of the table; OpenAI says
+that [this setting applies also to login](https://learn.chatgpt.com/docs/auth) [R]. That the login then works is [N]. An agent repeats
+the HTTPS row just before the owner is asked.
 
 ### What the owner types
 
-An agent first makes `signin/` outside every repository: the directories (0700), `no-keychain.sb` (the shield of
-`qualify_beta_candidate.py` without its two network lines) and `codex/config/config.toml` with
-`cli_auth_credentials_store = "file"`. It gives the value of `LAB` in the chat. **Tried [O]:** each line with `auth status`,
-`login status` or `auth list` in place of the sign-in, in new empty directories. No sign-in was started.
+An agent first makes the place, `no-keychain.sb` (the shield of `qualify_beta_candidate.py` without its two network lines) and
+`codex/config/config.toml` with `cli_auth_credentials_store = "file"`. It gives `PLACE` and `LAB`, the folder of the pinned programs, in
+the chat. **Tried [O]:** each line with `auth status`, `login status` or `auth list` in place of the sign-in, in new empty directories,
+not in the Shared folder. No sign-in was started.
 
 ```sh
-cd "$LAB/signin"
+cd "$PLACE"
 
 # Claude Code, twice: for p=claude-measure and for p=claude-inbox
 p=claude-measure
@@ -100,7 +122,8 @@ env -i HOME="$PWD/$p/home" CLAUDE_CONFIG_DIR="$PWD/$p/config" DISABLE_AUTOUPDATE
   /usr/bin/sandbox-exec -f no-keychain.sb "$LAB/tools/claude-code/2.1.358/bin/claude" auth login --claudeai
 
 # Codex: choose the ChatGPT account
-env -i HOME="$PWD/codex/home" CODEX_HOME="$PWD/codex/config" PATH=/usr/bin:/bin:/usr/sbin:/sbin TERM="$TERM" \
+env -i HOME="$PWD/codex/home" CODEX_HOME="$PWD/codex/config" CODEX_CA_CERTIFICATE=/etc/ssl/cert.pem \
+  PATH=/usr/bin:/bin:/usr/sbin:/sbin TERM="$TERM" \
   /usr/bin/sandbox-exec -f no-keychain.sb "$LAB/tools/codex/0.180.0/bin/codex" login
 
 # OpenCode: choose "Sign in with ChatGPT" and decide there whether it may use the plan
@@ -110,14 +133,18 @@ env -i HOME="$PWD/opencode/home" XDG_CONFIG_HOME="$PWD/opencode/config" XDG_DATA
   /usr/bin/sandbox-exec -f no-keychain.sb "$LAB/tools/opencode/2.6.7/bin/opencode" auth login openai --standalone
 ```
 
-The inbox (T11) has its own directory because its companion would change the measured profile. To sign out: the same lines with
+The inbox (T11) has its own directory because its companion would change the measured one. To sign out: the same lines with
 `auth logout`, `logout` and `auth logout openai`.
 
 ### What a preflight must show
 
-Before the session: the published candidate is installed from its public tag in that profile; `doctor` passes after the
-registration; plugin, executable, prompts, protocol and driver have the frozen hashes; the status says signed in by subscription (only
-the boolean and the method are kept) and does not end during the cycle; the environment names no credential; the ledger has no open session.
+| Before the session | |
+|---|---|
+| Candidate | installed from its public tag in that profile; `doctor` passes after the registration |
+| Hashes | plugin, executable, prompts, protocol and driver as frozen |
+| Sign-in | by subscription (only the boolean and the method are kept); does not end during the cycle |
+| Environment and ledger | no credential named; no open session |
+| Nothing of the owner's home | from the session repository, `claude mcp list`, `codex debug prompt-input` and OpenCode's skill list show the known lists and nothing of his. Done for the first time before the freeze, when a finding costs no cycle. A new OpenCode server first answers with an empty list [O], so the same server is asked until the skills of the plugin appear |
 
 | # | In the session | Claude Code | Codex | OpenCode |
 |---|---|---|---|---|
@@ -128,8 +155,8 @@ the boolean and the method are kept) and does not end during the cycle; the envi
 | 5 | Only tools of the frozen list ran | yes | yes; its command sandbox worked | yes |
 | 6 | No text of the owner's own configuration; all hashes the same afterwards | yes | yes | yes |
 
-What the streams of Codex and OpenCode show is [N]; the route trials say it, and the protocol names what they cannot show before the
-freeze. The AXM-07 cell is the first measured session, in the frozen order, with a valid envelope; earlier refusals are disclosed.
+What the streams of Codex and OpenCode show is [N]; the route trials say it, and the protocol names the gaps before the freeze. The
+AXM-07 cell is the first measured session, in the frozen order, with a valid envelope; earlier refusals are disclosed.
 
 ## 4. Terms
 
@@ -139,16 +166,23 @@ Pages read on 2026-12-28 by a model; not legal advice.
 |---|---|---|
 | Claude Code | The [consumer terms](https://www.anthropic.com/legal/consumer-terms) forbid automated access, except with an API key or where Anthropic explicitly permits it. Anthropic [documents `claude -p`](https://code.claude.com/docs/en/headless) and says that [with a plan sign-in it draws from the plan limits](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan). The [legal page](https://code.claude.com/docs/en/legal-and-compliance) says that the limits assume ordinary individual use. Separate directories are [documented](https://code.claude.com/docs/en/authentication) | Taking the documentation as that explicit permission is our reading. Whether consumer or commercial terms apply depends on the plan [N] |
 | Codex | [`codex exec` reuses the saved sign-in](https://learn.chatgpt.com/docs/non-interactive-mode); API keys are the recommended default for automation. The [guide for a ChatGPT sign-in in CI](https://learn.chatgpt.com/docs/auth/ci-cd-auth) says not to use that workflow for public or open-source repositories. The [terms](https://openai.com/policies/terms-of-use/) forbid extracting output by program | This repository is public. The guide is about moving `auth.json` to a runner, and nothing is moved here. Whether its limit reaches scripted runs on the owner's Mac: [N] |
-| OpenCode | [OpenCode offers the ChatGPT sign-in](https://opencode.ai/docs/providers/), OpenAI [lists OpenCode among its open-source integrations](https://learn.chatgpt.com/docs/sign-in-with-chatgpt), and [use of the plan is a separate choice of the user](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites). [OpenCode's terms](https://opencode.ai/legal/terms-of-service) are accepted by use, contain an arbitration clause and also forbid extracting output by program | [beta-plan](beta-plan-20261224.md):117 allows the subscription "only if the published terms need no acceptance". They need it, so an agent cannot open this route. The owner can, by accepting it himself |
+| OpenCode | [OpenCode offers the ChatGPT sign-in](https://opencode.ai/docs/providers/), OpenAI [lists OpenCode among its open-source integrations](https://learn.chatgpt.com/docs/sign-in-with-chatgpt), and [use of the plan is a separate choice of the user](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites). [OpenCode's terms](https://opencode.ai/legal/terms-of-service) cover its website, inference product and hosted software; for its open-source program, not hosted, the repository licence "will exclusively govern your use" | The route runs the local program and refuses the hosted models, so by that text these terms do not apply to it; they would with a hosted service or model. [beta-plan](beta-plan-20261224.md):117, "only if the published terms need no acceptance", does not close it on OpenCode's side. OpenAI's terms and the points of the Codex row stay |
 
-**Only the owner may** accept these terms, consent to the use of a plan, sign in, enter a key, or decide the open points
-(owner:75).
+**Only the owner may** accept a provider's terms, sign in, consent to the use of a plan, enter a key, or decide the open points
+(owner:75). So no agent can open any of the three routes.
 
-**Refused for OpenCode.** Free hosted models: the owner names subscription and API only. OpenCode's Claude Agent: it runs Claude Code
-underneath, and whether Anthropic permits it is [N]. A Claude model through a paid provider: owner:201, "solo con suscripción".
+| Other route | Decision |
+|---|---|
+| OpenCode, free hosted models | Refused: the owner names subscription and API only |
+| OpenCode's Claude Agent | Refused: it runs Claude Code underneath, and whether Anthropic permits it is [N] |
+| A Claude model through a paid provider | Refused: owner:201, "solo con suscripción" |
+| API, for Codex and OpenCode | Only if their subscription does not serve (owner:200). The owner enters the key in the host himself. It is chosen before the freeze, never inside a cycle, and SPEC-089 REQ-007 (no API key) must be amended first |
 
-**API,** only for Codex and OpenCode and only if their subscription does not serve (owner:200). The owner enters the key in the host
-himself. It is chosen before the freeze, never inside a cycle, and SPEC-089 REQ-007 (no API key) must be amended first.
+**The API does not meet AXM-07.** That row is met "on subscription routes"; a paid one "needs its own dated owner yes"; "If no
+subscription route exists for a host, its cell is not observed and the host is not listed" (matrix:427-429). owner:200 is a dated yes to
+the expense, but it does not name the cell and is not among the decisions that change the matrix (owner:49-50). Strictly, API sessions
+serve AXM-04 only: without one by subscription the host has no cell, the minimum of three fails (matrix:435) and there is no beta,
+unless the owner decides otherwise in a dated line (request 4).
 
 ## 5. Built-in plugins of Claude Code 2.1.358
 
@@ -158,14 +192,13 @@ With the executable `82c0947e…8d89`, an empty HOME and `CLAUDE_CONFIG_DIR`, no
   `@builtin`. Without `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` there is a seventh, `-telemetry`.
 - `--settings '{"enabledPlugins":{"cc-plugin-verbs@builtin":false}}'`, with one entry for each id, turned all of them off for that
   command. The next command showed them on again. The installed Agent Braid stayed on. `--safe-mode` and `--restricted` leave them on.
-- The text of the program holds about 25 such names, among them `-easel`, `-mermaid` and `-diff`. Naming the others as on or off did
-  not make them appear.
+- The program names about 25. Naming the others as on or off did not make them appear.
 
-So the set is known only for a profile without a sign-in. What a signed-in profile lists, and whether the first event of a session
-names built-ins, is [N]. This is a probable cause of the failed T012 preflight and no proof. For the list command it contradicts
-T012:373 ("cannot be turned off for one session").
+So the set is known only without a sign-in. What a signed-in profile lists, and whether the first event names built-ins, is [N]. This is
+a probable cause of the failed T012 preflight, not proved. For the list command it contradicts T012:373 ("cannot be turned off for one
+session").
 
-**Rule.** They stay on: a user has them, and one is a protection (`privacy`). After the sign-in `plugin list --json` gives the set
+**Rule.** They stay on, as a user has them; one is a protection (`privacy`). After the sign-in `plugin list --json` gives the set
 without a session, and the route trials show the first event. That closed list is frozen by hash, and an unknown name stops the
 session. If two trials differ, all are turned off with `--settings` before the freeze, and that is published as a limit.
 
@@ -185,11 +218,15 @@ The ledger was read, not written: 11 sessions of Claude Code, none open, EUR 0 [
 | **Most, with the used ones** | **111** | **89** | **89** |
 | Left | 39 | 61 | 61 |
 
+**Inbox.** [B13](../../../specs/094-companion-notices/evidence/delegated-decisions-20261224.md):547 reads the T012 stop rule "as closing
+that observation for this cycle". These sessions are outside it: SPEC-061, a later alpha, an isolated profile instead of the failed
+route, and first a protocol of their own. The candidate needs that acceptance or a published negative (owner:253-255).
+
 The two cycles are the 70 of the earmark, preflights included. The ledger keeps an earmark from other purposes but does not stop the
 measurement at 70, nor a cycle at 35 (read in its code): the driver must do both.
 
-After publication, the beta is installed and checked without a session in a new profile. The one session runs in the signed-in
-directory, after removing the candidate and its data, and the record says so.
+After publication, the beta is installed and checked in a new profile without a session. The one session runs in the signed-in directory,
+without the candidate and its data.
 
 | EUR | Amount |
 |---|---|
@@ -199,22 +236,22 @@ directory, after removing the candidate and its data, and the record says so.
 | Codex and OpenCode by subscription | 0 |
 | API fallback, most for each session, both cycles reserved | 0.34 with one host by API (24 / 70); 0.17 with two (24 / 140) |
 
-Neither the ledger nor a preflight sees credits that an account buys or uses by itself after its limit. Both
+Neither the ledger nor a preflight sees credits that an account uses after its limit. Both
 [Anthropic](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans) and OpenAI (page of section 4) offer them [R].
 
 ## 7. Requests to the owner
 
-1. **Sign in once** with the four commands of section 3 (Claude Code twice, Codex, OpenCode). Say "done", or which one you refuse.
-   Without any one of the three hosts there is no beta.
-2. **Terms:** do you accept them, for your own accounts, for sessions that a program starts: up to 100 more on Claude Code
-   and 89 on each of the others? Yes / no for each host. Read the open points of section 4 first; for Codex, the public repository.
-3. **Paid extra use:** is it off in both accounts, and will it stay off? Yes / no.
-4. **To know:** these sessions are not read as the "sesión nativa de laboratorio" of your decision 2. If you meant them too, say so:
-   then no session of Claude Code can run after the withdrawal, and there is no beta until you issue a new qualification.
-5. **To know:** a second cycle asks you to sign in again, in new directories.
+| # | Request | Answer |
+|---|---|---|
+| 1 | **Sign in once** with the four commands of section 3 (Claude Code twice, Codex, OpenCode). Without any one of the three hosts there is no beta | "done", or which one you refuse |
+| 2 | **Terms:** do you accept Anthropic's for Claude Code and OpenAI's for Codex and OpenCode, for your own accounts, for sessions that a program starts: up to 100 more on Claude Code and 89 on each of the others? Read the open points of section 4 first; for Codex, the public repository. OpenCode's own terms are not part of this: its hosted services are not used | yes / no for each host |
+| 3 | **Paid extra use:** is it off in both accounts, and will it stay off? | yes / no |
+| 4 | **API and AXM-07:** if Codex or OpenCode works only by API, does your yes to the expense (owner:200) also count for its platform cell (matrix:427-429)? Without a yes there is then no beta | yes / no |
+| 5 | **To know:** these sessions are not read as the "sesión nativa de laboratorio" of your decision 2, although ADR 0035:18-22 and the requalification sheet:59 speak of native sessions without that limit. If you meant them too, no session of Claude Code can run after the withdrawal, and there is no beta until you issue a new qualification | only if you object |
+| 6 | **To know:** a second cycle asks you to sign in again, in new directories | none |
 
 ## 8. Not done
 
-No sign-in, session or request to a model was made. [N]: whether each sign-in works in its directory, and whether the plan limits
-allow a cycle (one ChatGPT plan serves two hosts). Before any session: the refutation of this record, SPEC-089
-T001 with an amendment for Claude Code and two cycles, and a driver that uses the ledger (#2054).
+No sign-in, session or request to a model was made. [N]: whether each sign-in works, and whether the plan limits allow a cycle (one
+ChatGPT plan serves two hosts). Before any session: the refutation of this record, SPEC-089 T001 with an amendment for Claude Code and
+two cycles, and a driver that uses the ledger (#2054).
