@@ -216,5 +216,5 @@ Neither the ledger nor a preflight sees credits that an account buys or uses by 
 ## 8. Not done
 
 No sign-in, session or request to a model was made. [N]: whether each sign-in works in its directory, and whether the plan limits
-allow a cycle (one ChatGPT plan serves two hosts). Before any session this record also needs its refutation, SPEC-089
+allow a cycle (one ChatGPT plan serves two hosts). Before any session: the refutation of this record, SPEC-089
 T001 with an amendment for Claude Code and two cycles, and a driver that uses the ledger (#2054).
