@@ -82,8 +82,9 @@ a valid retry.
 the host. The same prompt and repetition run again, at most four times for each host and cycle, and all voids are published. The
 fifth void ends the cycle. A session in which the model answered counts as it ended, also after a timeout or a later error.
 
-**A cycle that ends early** (a preflight that is not confirmed, a contaminated session, a fifth void) has the verdict `inconclusive`. It is published, it
-is never a pass, and it is spent.
+**A cycle that ends early** (a preflight that is not confirmed, a contaminated session, a fifth void) is
+`inconclusive`, or a miss if a host had already completed its 30 sessions and missed, as the scorer says. It is published, it is never a pass,
+and it is spent.
 
 ### 3. What replaces Gate 0
 
@@ -95,7 +96,7 @@ If it fails after the first record, nothing is corrected: there is no session, a
 |---|---|---|
 | 1 | Every reference request goes through `analyze-work` of the build and scores valid | references |
 | 2 | One change in each reference (a wrong file, a missing effect, a wrong classification or a missing order) scores invalid | negative control |
-| 3 | Fixed answers are scored: no call, an empty declaration, the right effects with partial coverage, the wrong base. None is valid at the first attempt on more than 5 of the 10 prompts | null baselines |
+| 3 | Fixed answers are scored. No call and an empty declaration are valid on no prompt; a wrong base on no branch prompt; the right effects with partial coverage on at most 5 of the 10 prompts | null baselines |
 | 4 | A reader who has only the prompts writes, in plain words, which file each task touches and how, and which task waits. It must agree with every reference | guidance follower |
 | 5 | No text in common, after normalization, with any earlier prompt set, development sets included; no common run of 8 words with them, with the packaged guidance, or with the tool texts; and no equal set of tasks. The fixed sentence of section 7 is left out of this comparison | overlap check |
 | 6 | The words of section 7 are absent, and the mix of section 7 is right | build checks |
@@ -156,7 +157,7 @@ pinned models and the intervals.
   then no beta.
 - **Authorization.** Decision 8 covers the measurement. It does not cover the acceptance of a provider's terms or a sign-in, which only the
   owner can do. A cycle is authorized when a dated entry shows all of these: this record was not refuted; the freeze is on `develop`; the
-  package check passed on the candidate; the route record is in effect; the ledger has room for the whole cycle; no session is open.
+  package check passed on the candidate; the route record is in effect; the ledger has room for the whole cycle; no session is open; the candidate is published.
 - `executionAuthorization` is false in every output, before and after the authorization. owner, limits: an agent may not "poner
   `executionAuthorization` en true".
 
