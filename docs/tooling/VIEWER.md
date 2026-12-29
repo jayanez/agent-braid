@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 # Activity viewer
 
-**Status:** SPEC-061 VIS.1a with the VIS.1d dashboard (2026-11-05), a read-only
+**Status:** experimental. SPEC-061 VIS.1a with the VIS.1d dashboard (2026-11-05), a read-only
 viewer of Agent Braid coordination artifacts and Claude Code hook events. It is a companion that ships with this
 repository and its Python package; the native plugin (`integrations/agent-braid/`)
 contains none of its code. See [SPEC-061](../../specs/061-activity-viewer/spec.md),

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Real consumer verification and fail-closed local grant controls for C1."""
 from copy import deepcopy
+import io
 import json
 import os
 import subprocess
@@ -11,7 +12,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from agent_braid import git_replay, git_runtime, runtime_policy as policy
+from agent_braid import cli, git_replay, git_runtime, runtime_policy as policy
 from agent_braid.analysis import _digest
 from tests import test_git_runtime as runtime_fixtures
 
@@ -46,6 +47,18 @@ class RuntimePolicyTests(unittest.TestCase):
         self.assertIs(False, self.plan['advisoryPlan']['executionAuthorization'])
         self.assertEqual('verified', self.plan['consumerVerification']['status'])
         self.assertEqual(self.plan, policy.verify_policy_plan(self.plan))
+
+    def test_a_plan_is_serial_unless_parallel_is_named(self):
+        self.assertEqual(policy.POLICY, self.plan['policy']['revision'])
+        self.assertNotIn('schedule', self.plan)
+        named = {}
+        for options in ((), ('--mode', 'parallel')):
+            with patch('agent_braid.cli.prepare_policy_run', return_value={}) as prepare, \
+                    patch('agent_braid.cli._read', return_value={}), patch('sys.stdout', io.StringIO()):
+                self.assertEqual(0, cli.main(['prepare-policy-run', 'request.json', '--run-directory', str(self.dest),
+                                              '--evidence', 'evidence.json', '--advisory-plan', 'plan.json', *options]))
+            named[options] = prepare.call_args.kwargs['mode']
+        self.assertEqual({(): 'serial', ('--mode', 'parallel'): 'parallel'}, named)
 
     def test_forged_evidence_is_refused_even_with_recomputed_producer_digest(self):
         bad = deepcopy(self.advisory)

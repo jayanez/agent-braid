@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from agent_braid import cli, plugin_registry, view_cli
+from agent_braid import cli, plugin_registry, tooling_telemetry, view_cli
 from agent_braid.view_hooks import OBSERVATIONAL_EVENTS
 from tests.view_http_helpers import http_request, not_ignored, read_cookie
 
@@ -240,6 +240,20 @@ class ServeTests(ServeCase):
                 thread.join(10)
                 self.assertEqual("Inbox question text: on" in result["stdout"], kept)
                 self.assertNotIn("SENTINEL", result["stdout"] + result["stderr"])
+
+    def test_usage_telemetry_is_off_unless_the_option_is_given(self):
+        for options, counted in (((), False), (("--telemetry", "local"), True)):
+            store = self.base / f"telemetry-{counted}"
+            with self.subTest(options=options), mock.patch.object(tooling_telemetry, "default_directory", return_value=store):
+                server, result, thread = self.serve("--no-discover", *options)
+                cookie = self.cookie(server)
+                self.assertEqual(self.request(server, "GET", "/", cookie)[0], 200)
+                self.assertEqual(self.request(server, "POST", "/v1/usage", {**JSON_HEADERS, **cookie},
+                                              '{"event":"ui-select"}')[0], 204)
+                server.shutdown()
+                thread.join(10)
+                self.assertEqual(store.exists(), counted)
+                self.assertEqual("Usage telemetry: local counts only" in result["stdout"], counted)
 
     def test_watch_feeds_artifacts_into_the_store(self):
         watched = self.base / "artifacts"
@@ -1010,6 +1024,25 @@ class BoundaryTests(unittest.TestCase):
         import sys
         code = "import sys, agent_braid.view_cli; sys.exit(1 if 'agent_braid.plugin_registry' in sys.modules else 0)"
         self.assertEqual(subprocess.run([sys.executable, "-c", code], cwd=ROOT).returncode, 0)
+
+    def test_an_analysis_and_the_plugin_router_start_no_viewer(self):
+        code = ("import json, sys, tempfile, threading\n"
+                "from pathlib import Path\n"
+                "from agent_braid import cli, plugin_mcp, tooling_mcp\n"
+                "base = Path(tempfile.mkdtemp(dir=sys.argv[1])).resolve()\n"
+                "source, results = base / 'source', base / 'results'\n"
+                "source.mkdir(), results.mkdir()\n"
+                "assert cli.main(['analyze', sys.argv[2]]) == 0\n"
+                "service = tooling_mcp.ToolingService(tooling_mcp.ToolingConfig(source, results))\n"
+                "request = json.loads(Path(sys.argv[2]).read_text())\n"
+                "answer = service.invoke('analyze-work', {'kind': 'aim', 'request': request}, threading.Event())\n"
+                "assert answer['status'] == 'ok', answer\n"
+                "plugin_mcp.PluginRouter(base / 'home').status()\n"
+                "sys.exit(3 if 'agent_braid.view_serve' in sys.modules or 'http.server' in sys.modules else 0)")
+        with tempfile.TemporaryDirectory() as directory:
+            done = subprocess.run([sys.executable, "-c", code, directory, str(ROOT / "examples/analysis/file-edits.json")],
+                                  cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_importing_the_module_does_not_load_the_server(self):
         import subprocess

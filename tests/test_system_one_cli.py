@@ -6,12 +6,14 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
 from agent_braid import system_one_shadow, tooling_telemetry
 from agent_braid.cli import main
 from agent_braid.system_one import STRICT_POLICY, canonical
+from agent_braid.tooling_mcp import ToolingConfig, ToolingService
 from tests.test_system_one_core import fixture
 
 
@@ -44,6 +46,19 @@ class SystemOneCliTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(manifest["maxActive"], 1)
         self.assertFalse(manifest["executionAuthorization"])
+
+    def test_an_analysis_makes_no_decision(self):
+        sample = Path(__file__).resolve().parents[1] / "examples/analysis/file-edits.json"
+        with tempfile.TemporaryDirectory() as directory, \
+                patch("agent_braid.system_one_backends.DecisionRuntime", side_effect=AssertionError("runtime instantiated")) as runtime:
+            source, results = Path(directory) / "source", Path(directory) / "results"
+            source.mkdir()
+            results.mkdir()
+            self.assertEqual(self.invoke("analyze", str(sample))[0], 0)
+            answer = ToolingService(ToolingConfig(source, results)).invoke(
+                "analyze-work", {"kind": "aim", "request": json.loads(sample.read_text())}, threading.Event())
+        self.assertEqual(answer["status"], "ok")
+        runtime.assert_not_called()  # the service swallows an exception from where System One attaches
 
     def test_local_admission_refuses_symlink_fifo_directory_missing_and_large(self):
         with tempfile.TemporaryDirectory() as directory:

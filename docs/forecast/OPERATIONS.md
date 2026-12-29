@@ -1,6 +1,6 @@
 # Local forecasting operations
 
-Forecasting is off by default and returns heuristic numeric advice with
+Forecasting is experimental. It is off by default and returns heuristic numeric advice with
 `executionAuthorization=false`. Install the core wheel in an isolated Python
 3.12+ environment. Core dependencies remain empty. Import, help, discovery and
 baseline prediction do not import Torch or download artifacts.
