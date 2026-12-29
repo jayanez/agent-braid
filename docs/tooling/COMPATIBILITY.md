@@ -53,10 +53,14 @@ What `request` holds is covered for `analyze-work` only ([below](#requests-of-an
 |---|---|---|
 | `agent-braid-plugin/v0.2` | the answer of every tool call in the plugin | the fields `schemaVersion`, `workspaceId`, `operation`, `status`, `summary`, `result`, `evidenceRefs`, `limits` and `provenance`; the four values of `status`: `ok`, `refused`, `unknown` and `error` |
 | `agent-braid-tooling/v0.1` | the answer of every tool call in the portable server | the same without `workspaceId` |
-| `agent-braid-tooling/v0.2` | the resource `agent-braid://capabilities` of the portable server | its fields. The three deprecated prompt names in it are [open](#open-the-old-prompt-names) |
+| `agent-braid-tooling/v0.2` | the resource `agent-braid://capabilities` of the portable server | the fields `schemaVersion`, `envelopeSchemaVersion`, `tools`, `resources`, `prompts`, `deprecatedPrompts`, `mode` and `limits`. The numbers in the last one are [not promised](#what-is-not-promised), and the three deprecated prompt names are [open](#open-the-old-prompt-names) |
 | `0.1.0-alpha` (`reportVersion`) | the analysis report, from `analyze-work` and from the commands `analyze` and `analyze-git` | the required fields of [its schema](../../schemas/0.1.0-alpha/analysis-report.schema.json) and the four classes: `independent-candidate`, `ordered`, `conflicting` and `unknown` |
 
 `result` can hold a reference to an evidence artifact in place of a large value. A program must accept both.
+
+**The portable server** is the one that `agent-braid tooling serve` starts. Its tools and the format of its answers are covered. That command and its options are not:
+its own help calls them experimental, and they can change or go in any version. A host configuration that must keep working uses the plugin,
+whose command `plugin serve` is [covered](#commands).
 
 ### Requests of `analyze-work`
 
@@ -81,7 +85,8 @@ An **older** version of the plugin is not promised to read what a newer one wrot
 ### Commands
 
 This list is closed: the names, these options, and exit status 0 for a command that did what was asked and another status for one that was refused.
-In the plugin the command is `launch`, in the Python package `agent-braid`.
+In the plugin the command is `launch`, in the Python package `agent-braid`. In the Python package `plugin serve` needs the optional extra `tooling`; without it the
+command is refused.
 
 | Command | Options and arguments |
 |---|---|
@@ -139,7 +144,7 @@ What a caller can notice, from alpha.7 on. The full lists are in the notes of [a
 | From | Change | What to do |
 |---|---|---|
 | alpha.8 | `analyze-work` also takes `kind` `units` | Nothing. Alpha.7 refuses it |
-| alpha.8 | A pair with declared evidence only has the new property `completenessBasis`, and `analysisId` changes with it | Take the new schema of the report. Do not compare an `analysisId` between versions |
+| alpha.8 | An `independent-candidate` pair whose two records have only declared evidence has the new property `completenessBasis`, and the `analysisId` of that report changes with it | Take the new schema of the report. Do not compare an `analysisId` between versions |
 | alpha.8 | A refusal goes on after the old text with the place and the accepted form. A path that does not exist is `refused`, no longer `unknown` | Read `status`, not the text |
 | alpha.8 | `plugin setup --lightning` can write `lightning` to the registry | Before you go back to alpha.7: `plugin setup --lightning off` |
 | alpha.8, alpha.10 | `telemetry export` writes batch version 3 from alpha.8 and 4 from alpha.10 | Merge a batch with the version that wrote it, or a later one. Older batches are still read |
@@ -163,11 +168,11 @@ A version after alpha.10 adds its rows here before it is published.
 ## Tests
 
 [`tests/test_compatibility_statement.py`](../../tests/test_compatibility_statement.py) compares this page with the code, in both directions for the commands. It fails when a listed item is missing in the code
-or on this page. For each surface it also takes one item away on purpose and checks that this is found. The other tests of the surfaces were there before:
+or on this page. For each surface it also takes one item away on purpose and checks that this is found. Most tests of the surfaces were there before:
 
 | Surface | Tests |
 |---|---|
 | Tools and results | `tests/test_plugin_mcp.py`, `tests/test_tooling_mcp.py`, `tests/test_spec069_compatibility.py` |
 | Requests | `tests/test_spec069_alpha7_replay.py` (317 recorded requests of alpha.7), `tests/test_spec069_differential.py`, `tests/test_spec069_units.py` |
 | Registry | `tests/test_plugin_registry.py` |
-| Commands | `tests/test_compatibility_statement.py` only |
+| Commands | `tests/test_plugin_doctor.py`, `tests/test_plugin_register.py`, `tests/test_plugin_delete_data.py`, `tests/test_plugin_registry.py`, `tests/test_tooling_telemetry.py`, `tests/test_analysis.py` and `tests/test_git_adapter.py` have the exit statuses. The names, the options and the refusals that these do not have are in `tests/test_compatibility_statement.py` |

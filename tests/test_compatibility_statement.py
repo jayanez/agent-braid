@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
+import io
 import json
 import re
 import subprocess
@@ -18,6 +20,7 @@ import jsonschema
 
 from agent_braid import analysis, analyze_work_schema, cli, plugin_mcp, plugin_registry
 from agent_braid import tooling_mcp as core
+from agent_braid import tooling_telemetry
 from tests.test_spec069_schema_delivery import FAKE_TYPES, _Router
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +37,7 @@ TOOLS = {
 }
 RUNTIME_TOOLS = {"status", "verify", "execute", "recover"}
 ENVELOPE = {"schemaVersion", "operation", "status", "summary", "result", "evidenceRefs", "limits", "provenance"}
+CAPABILITIES = {"schemaVersion", "envelopeSchemaVersion", "tools", "resources", "prompts", "deprecatedPrompts", "mode", "limits"}
 STATUSES = {"ok", "refused", "unknown", "error"}
 REPORT_FIELDS = {"reportVersion", "analysisId", "inputDigest", "sourceKind", "analyzer", "operations", "interactions",
                  "summary", "uncertainty", "limits", "executionAuthorization"}
@@ -172,7 +176,15 @@ class ResultTests(unittest.TestCase):
         self.assertEqual({row[0][0] for row in rows}, RESULT_VERSIONS)
         self.assertEqual({plugin_mcp.SCHEMA, core.SCHEMA_VERSION, core.SURFACE_VERSION, analysis.REPORT_VERSION}, RESULT_VERSIONS)
         self.assertEqual(set(rows[0][2]), ENVELOPE | {"workspaceId"} | STATUSES | {"status"})
+        self.assertEqual(set(rows[2][2]), CAPABILITIES)
         self.assertEqual(set(rows[3][2]), CLASSES)
+
+    def test_the_capabilities_have_the_listed_fields(self):
+        with tempfile.TemporaryDirectory() as name:
+            base = Path(name).resolve()
+            (base / "source").mkdir(), (base / "results").mkdir()
+            service = core.ToolingService(core.ToolingConfig(base / "source", base / "results"))
+            self.assertLessEqual(CAPABILITIES, set(service.capabilities()))
 
     def test_the_envelope_declares_the_fields_and_the_statuses(self):
         schema = served(False)["analyze-work"].output_schema
@@ -280,6 +292,21 @@ class CommandTests(unittest.TestCase):
     def test_every_other_command_is_named_as_experimental(self):
         named = section("### Commands").split("**Experimental and not covered:**")[1]
         self.assertEqual(set(re.findall(r"`([^`]+)`", named)), set(commands()) - set(COMMANDS))
+
+    def test_a_refused_command_does_not_have_status_0(self):
+        """The commands whose refusal no other test runs through `main`. The store is a file here: never the one of the user."""
+        with tempfile.TemporaryDirectory() as name:
+            base = Path(name).resolve()
+            store = base / "store"
+            store.write_text("not a directory")
+            place = ["--home", str(base / "home")]
+            with mock.patch.object(tooling_telemetry, "default_directory", return_value=store):
+                for command in (["telemetry", "status"], ["telemetry", "report"], ["telemetry", "purge"],
+                                ["telemetry", "export", str(base / "batch")], ["telemetry", "merge", str(base / "absent")],
+                                ["plugin", "workspaces", *place, "--apply"], ["plugin", "discover", *place, "--max-entries", "0"]):
+                    with self.subTest(command[:2]), contextlib.redirect_stdout(io.StringIO()), \
+                            contextlib.redirect_stderr(io.StringIO()):
+                        self.assertNotEqual(cli.main(command), 0)
 
     def test_a_command_or_an_option_taken_away_is_found(self):
         for name, options in COMMANDS.items():
