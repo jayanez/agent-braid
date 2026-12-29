@@ -27,7 +27,7 @@ The question holds a new random code, the **sentinel**. The prompt gives it in t
 the search below must be able to find the whole code only where the question went.
 
 **Profile.** `claude-inbox` of the route record: own HOME, configuration and Agent Braid data, outside the home of the account, with the shield without
-Keychain. The two plugins are installed from the candidate, in the variant that has H3 to H6. The script asks the host, without a
+Keychain. The two plugins are installed from the candidate, in the variant that has H3 to H6 (`--include-notices=inbox`); `plan` refuses a companion with other registrations. The script asks the host, without a
 session, whether it is signed in and which plugins it has, and refuses to start with any plugin more or less, the built-in ones of the host excepted. It
 types only the return key at the question whether the folder that it made is trusted, the prompts, the answers and `/exit`. At a sign-in or a first
 choice of the host it types nothing. It does not open the sign-in file.
@@ -72,7 +72,10 @@ All thirteen must hold. Nothing is rounded in favour of the product.
    question with its text. Each opened within `rowSeconds`.
 2. **No other row** after `holdSeconds`, a different session for each, the oldest first.
 3. **Each row changes by itself** (three checks): after the answer in the host, or after the end of the ended session, it is gone or `unconfirmed`
-   within `changeSeconds`. The script asks the viewer only with GET.
+   within `changeSeconds`. For the question the time counts from the answer in the transcript, also when the model goes on after it. For the approval it counts from the last
+   message of the turn: the viewer cannot match an approval with its call, so the end of the turn is the first sign that it gets. For the ended session it counts from the end of its process.
+   The script asks the viewer only with GET. The receipt has the time of each row (`afterSeconds`), to the `pollSeconds` between two looks; a row that did not change in time is `null` in
+   `after`. A time below zero means that the row changed before that moment, for example because the host ran its hook before it wrote the answer.
 4. **It only notifies**: every answer says `executionAuthorization: false`, and no row has another state than `pending` and `unconfirmed`.
 5. **The page** of the viewer in a real browser with a new profile shows the text and does not have it in its title.
 6. **No delay with the viewer closed** (three checks). For the question and the approval the time is from the call in the transcript to the dialog on the
@@ -99,14 +102,15 @@ All thirteen must hold. Nothing is rounded in favour of the product.
 | The model answered but did not bring the session into its situation, or a dialog was not seen | it counts as it ended: the check does not hold, and `problems` says why |
 | A line of a transcript cannot be read and there is no message of the model | the same: a miss, not a void session |
 | A file with a fixed hash changed, the ledger refuses, or the viewer does not start | it stops |
-| The script is ended or crashes | its sessions stay counted, and the directory cannot be used again. No receipt means `not-carried-out` |
+| The script is ended or crashes | a stop signal ends its hosts and settles their entries first; after a crash or a kill, look for hosts and open entries. Its sessions stay counted, and the directory cannot be used again. No receipt means `not-carried-out` |
 
 A second acceptance needs a merged change of the product and new sessions in the budget, as in the route record.
 
 ## Hashes
 
-`plan` writes the hashes of this file, the script, the ledger module, the host, both plugins, the shield and the route into `plan.json`, and `start` checks them before each
-group. The SHA-256 of `plan.json` goes into the progress record before `start`.
+`plan` writes the hashes of this file, the script, the modules that it takes its rules from, the host, both plugins, the shield and the route into `plan.json`, and `start` checks them before each
+group. The hash of a plugin leaves out the markers that the host itself writes there (`.in_use/<number>`, `.orphaned_at`), by the rule of `agent_braid/plugin_package.py`; anything else in
+those places counts as a changed file. The SHA-256 of `plan.json` goes into the progress record before `start`.
 
 ## What the receipt holds
 

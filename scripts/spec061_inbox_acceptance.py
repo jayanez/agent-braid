@@ -47,12 +47,14 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from agent_braid.plugin_package import _skip_host_marker  # noqa: E402
+from scripts import check_notices_release  # noqa: E402
 from scripts.beta_session_ledger import EXIT_REFUSED, Ledger, LedgerRefusal  # noqa: E402
 
 HOST = "claude-code"
 PURPOSE = "inbox-test"
 PROTOCOL = ROOT / "specs/061-activity-viewer/acceptance-protocol-inbox-20261229.md"
-SOURCES = ("scripts/spec061_inbox_acceptance.py", "scripts/beta_session_ledger.py")
+SOURCES = ("scripts/spec061_inbox_acceptance.py", "scripts/beta_session_ledger.py", "scripts/check_notices_release.py", "agent_braid/plugin_package.py")
 SCHEMA = "agent-braid-inbox-acceptance/v1"
 MAIN, COMPANION = "agent-braid@agent-braid", "agent-braid-notify@agent-braid"
 SITUATIONS = ("question", "approval", "finished")
@@ -82,14 +84,48 @@ def sha256(path: Path) -> str:
 
 
 def tree(root: Path) -> str:
-    """The names, the right to execute and the content of every file of a plugin."""
-    rows = [f"{path.relative_to(root)}\0{path.stat().st_mode & 0o111:o}\0{sha256(path)}" for path in sorted(root.rglob("*")) if path.is_file()]
+    """The names, the right to execute and the content of every file of a plugin, without the markers that the host writes there."""
+    def marker(path: Path) -> bool:
+        try:
+            return _skip_host_marker(path, path.relative_to(root).parts)
+        except ValueError:  # it is where the markers are and is not one, so it counts as a file of the plugin
+            return False
+
+    rows = [f"{path.relative_to(root)}\0{path.stat().st_mode & 0o111:o}\0{sha256(path)}" for path in sorted(root.rglob("*"))
+            if not marker(path) and path.is_file()]
     return hashlib.sha256("\n".join(rows).encode()).hexdigest()
 
 
 def numbers(protocol: Path = PROTOCOL) -> dict:
     (block,) = re.findall(r"<!-- registered-parameters -->\s*```json\n(.*?)\n```", protocol.read_text(encoding="utf-8"), re.S)
     return json.loads(block)
+
+
+class Signals:
+    """The stop signals. They end the script only inside ``with``; anywhere else they wait for the next ``with`` or ``look``, so that no
+    session is without its entry in the ledger and no host without somebody who ends it. A mask would not do: it holds for one thread, and
+    the kernel gives the signal to another one."""
+
+    def __init__(self) -> None:
+        self.came = self.open = False
+
+    def __call__(self, number: int, frame: Any) -> None:
+        self.came = True
+        if self.open:
+            self.open = False  # once: what cleans up after it is not interrupted
+            raise KeyboardInterrupt
+
+    def look(self) -> None:
+        if self.came:
+            self.open = False
+            raise KeyboardInterrupt
+
+    def __enter__(self) -> None:
+        self.open = True
+        self.look()
+
+    def __exit__(self, *_: object) -> None:
+        self.open = False
 
 
 # ----------------------------------------------------------------------------
@@ -184,7 +220,7 @@ class Screen:
 
 
 # The child takes the terminal as its own before it becomes the host, so that the host sees a person's terminal.
-_TAKE = "import fcntl,os,signal,sys,termios; signal.pthread_sigmask(signal.SIG_SETMASK, []); fcntl.ioctl(0, termios.TIOCSCTTY, 0); os.execv(sys.argv[1], sys.argv[1:])"
+_TAKE = "import fcntl,os,sys,termios; fcntl.ioctl(0, termios.TIOCSCTTY, 0); os.execv(sys.argv[1], sys.argv[1:])"
 
 
 class Terminal:
@@ -250,6 +286,7 @@ class Terminal:
             self.process.wait(seconds)
         except subprocess.TimeoutExpired:
             alone = False
+        self.ended = time.time()
         for number in (signal.SIGTERM, signal.SIGKILL):
             if self.process.poll() is None:
                 with contextlib.suppress(ProcessLookupError):
@@ -372,8 +409,8 @@ class Viewer:
                 document = json.loads(self.get("/pending", self.cookie)[0])
                 self.history.append((now, document))
 
-    def rows(self, since: float = 0.0) -> list[dict] | None:
-        """The rows of the last answer, or None when there is none that was asked after ``since``."""
+    def rows(self, since: float) -> list[dict] | None:
+        """The rows of the last answer, or None when there is none that was asked for after ``since``."""
         return self.history[-1][1]["rows"] if self.history and self.history[-1][0] > since else None
 
     def hooks(self) -> dict:
@@ -430,13 +467,8 @@ class Session:
     def start(self, ledger: Ledger, companion: bool, hooks: Mapping[str, Any]) -> None:
         """The only place that starts a host."""
         env = self.route.environment()
-        # A stop signal waits, so that no session is without its entry in the ledger and no host without somebody who ends it.
-        before = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM, signal.SIGHUP})
-        try:
-            self.entry = ledger.reserve(HOST, PURPOSE, "subscription", "0", env=env)
-            self.terminal = Terminal(self.route.command(self.id, companion, hooks), env, self.repository)
-        finally:
-            signal.pthread_sigmask(signal.SIG_SETMASK, before)
+        self.entry = ledger.reserve(HOST, PURPOSE, "subscription", "0", env=env)
+        self.terminal = Terminal(self.route.command(self.id, companion, hooks), env, self.repository)
 
     def events(self) -> list[dict]:
         """The complete lines of the transcript."""
@@ -553,17 +585,18 @@ class Session:
         return True
 
     def answer(self) -> bool:
-        """Answer in the host: the first option, with the return key; again only while the call has no result."""
+        """Answer in the host: the first option, with the return key; again only while the call has no result. ``ended`` is when the matter
+        was over: the answer to a question, or the end of the turn after an approval, because nothing tells the viewer of it before."""
         for _ in range(3):
             self.terminal.keys("\r")
-            if self.wait(lambda: self.settled(self.call), 5):
+            if answered := self.wait(lambda: self.settled(self.call), 5):
                 break
         else:
             return self.miss("not-answered")
         end = self.wait(lambda: self.turn_end(self.since, self.word), self.rules["modelSeconds"])
         if end is None:
             return self.miss("no-turn-end")
-        self.ended = time.time()
+        self.ended = moment(answered if self.situation == "question" else end)
         return True
 
     def miss(self, problem: str) -> bool:
@@ -618,16 +651,18 @@ class Session:
 # The acceptance
 # ----------------------------------------------------------------------------
 class Acceptance:
-    def __init__(self, plan: Mapping[str, Any], route: Route, ledger: Ledger) -> None:
-        self.plan, self.rules, self.route, self.ledger = plan, plan["numbers"], route, ledger
+    def __init__(self, plan: Mapping[str, Any], route: Route, ledger: Ledger, signals: Signals) -> None:
+        self.plan, self.rules, self.route, self.ledger, self.signals = plan, plan["numbers"], route, ledger, signals
         self.started = self.void = 0
         self.sentinels: list[str] = []
         self.receipt: dict[str, Any] = {"schema": SCHEMA, "numbers": self.rules, "digests": plan["digests"], "groups": {}, "stopped": None}
 
-    def begin(self, group: str) -> tuple[list[Session], Viewer | None]:
-        """Three sessions of a group at the prompt. A group with a void session is run again as a whole, within the limit."""
+    def run(self, group: str) -> None:
+        """Three sessions of a group, from the start to the entry in the ledger. A group with a void session is run again as a whole,
+        within the limit."""
         viewer_runs, companion = GROUPS[group]
         for attempt in range(1, self.rules["groupAttempts"] + 1):
+            self.signals.look()
             if self.route.digests() != self.plan["digests"]:
                 raise Stop("something-changed")
             groups_left = len(GROUPS) - list(GROUPS).index(group)
@@ -635,21 +670,24 @@ class Acceptance:
                 raise Stop("no-sessions-left")
             viewer = Viewer(self.route, self.rules["pollSeconds"]) if viewer_runs else None
             sessions: list[Session] = []
+            interrupted = True
             try:
                 hooks = viewer.hooks() if viewer else {}
                 sessions = [Session(self, group, situation, attempt) for situation in SITUATIONS]
                 for session in sessions:
+                    self.signals.look()
                     session.start(self.ledger, companion, hooks)
                     self.started += 1
-                for session in sessions:
-                    if not session.ready():
-                        session.miss("no-prompt-shown")
-                if self.first(group, sessions, viewer):
-                    return sessions, viewer
-            except BaseException:
-                self.end(sessions, viewer, interrupted=True)
-                raise
-            self.end(sessions, viewer)
+                with self.signals:
+                    for session in sessions:
+                        if not session.ready():
+                            session.miss("no-prompt-shown")
+                    complete = self.first(group, sessions, viewer)
+                interrupted = False
+            finally:
+                self.end(sessions, viewer, interrupted)
+            if complete:
+                return
             self.void += sum(session.void() for session in sessions)
         raise Stop("void-sessions")
 
@@ -673,7 +711,7 @@ class Acceptance:
         self.receipt["groups"][group] = result | {"problems": {s.situation: s.problem for s in sessions if s.problem}}
         return True
 
-    def end(self, sessions: list[Session], viewer: Viewer | None, interrupted: bool = False) -> None:
+    def end(self, sessions: list[Session], viewer: Viewer | None, interrupted: bool) -> None:
         for session in sessions:
             session.settle(self.ledger, interrupted)
         if viewer is not None:
@@ -689,7 +727,7 @@ class Acceptance:
                 session.ask(1)
         time.sleep(self.rules["holdSeconds"])  # past the host's own notice about an approval, which must add no row
         rows = viewer.rows(time.time() - 5) or []
-        result: dict[str, Any] = {"rows": {}, "rowDelays": {}, "after": {}, "otherRows": len(rows) - sum(
+        result: dict[str, Any] = {"rows": {}, "rowDelays": {}, "after": {}, "afterSeconds": {}, "otherRows": len(rows) - sum(
             any(row["branch"] == session.branch and row["type"] == ROW_TYPES[session.situation] for session in sessions) for row in rows)}
         for session in sessions:
             own = [row for row in rows if row["branch"] == session.branch]
@@ -706,13 +744,15 @@ class Acceptance:
         result["oldestFirst"] = [row["waitingMs"] for row in rows] == sorted((row["waitingMs"] for row in rows), reverse=True)
         result["page"] = self.page(viewer, sessions[0])
         for session in reversed(sessions):  # the ended turn first, before the notice of an idle session replaces its row
+            since = time.time()
             if session.problem is None:
                 if session.situation == "finished":
                     session.leave()
-                    session.ended = time.time()
+                    session.ended = session.terminal.ended
                 else:
                     session.answer()
-            result["after"][session.situation] = self.after(session, viewer) if session.problem is None else None
+            result["after"][session.situation], result["afterSeconds"][session.situation] = (
+                self.after(session, viewer, since) if session.problem is None else (None, None))
         for session in sessions:
             if session.terminal.process.poll() is None:
                 session.leave()
@@ -720,21 +760,24 @@ class Acceptance:
                                      for _, document in viewer.history for row in document["rows"])
         return result
 
-    def after(self, session: Session, viewer: Viewer) -> str | None:
-        """``removed`` or ``unconfirmed`` once the row has changed by itself; None when it still waits at the limit."""
+    def after(self, session: Session, viewer: Viewer, since: float) -> tuple[str | None, float | None]:
+        """How the row first changed by itself in an answer that was asked for after ``since``, ``removed`` or ``unconfirmed``, and how many
+        seconds after the end of its matter. A change after the limit has its time and counts as none; a row that still waits has neither."""
         first = {row["id"] for _, document in viewer.history for row in document["rows"]
                  if row["branch"] == session.branch and row["type"] == ROW_TYPES[session.situation]}
         limit = session.ended + self.rules["changeSeconds"]
-        while time.time() < limit + self.rules["pollSeconds"]:
-            rows = viewer.rows(session.ended)
-            if rows is not None and first:
-                left = [row for row in rows if row["id"] in first]
-                if not left:
-                    return "removed"
-                if all(row["state"] == "unconfirmed" for row in left):
-                    return "unconfirmed"
+        last = time.time() + self.rules["changeSeconds"] + self.rules["pollSeconds"]  # a late change must have its time in the receipt
+        while first:
+            over = time.time() > last
+            for now, document in list(viewer.history):
+                left = [row for row in document["rows"] if row["id"] in first]
+                if now > since and all(row["state"] == "unconfirmed" for row in left):
+                    state = "unconfirmed" if left else "removed"
+                    return state if now <= limit else None, round(now - session.ended, 3)
+            if over:
+                break
             time.sleep(0.05)
-        return None
+        return None, None
 
     def page(self, viewer: Viewer, question: Session) -> dict:
         """The real page in a browser with a new profile. ``text`` shows that the browser had the question, so that the search counts."""
@@ -811,14 +854,16 @@ class Acceptance:
         receipt = self.receipt
         try:
             for group in GROUPS:
-                self.end(*self.begin(group))
-            receipt["delay"] = self.delay()
+                self.run(group)
+            with self.signals:
+                receipt["delay"] = self.delay()
         except Stop as stop:
             receipt["stopped"] = str(stop)
         except LedgerRefusal as error:
             receipt["stopped"] = f"ledger-{error.code}"
         if self.sentinels:
-            receipt["search"] = self.search()
+            with self.signals:
+                receipt["search"] = self.search()
         receipt["sessions"] = {"started": self.started, "void": self.void}
         receipt["checks"] = checks = self.checks()
         receipt["outcome"] = "accepted" if all(checks.values()) else "not-carried-out" if receipt["stopped"] else "negative"
@@ -853,6 +898,12 @@ def make_plan(route_file: Path, work: Path, ledger: Path) -> dict:
     if work.exists():
         refuse("work-directory-exists")
     route = Route(fields, work)
+    try:
+        variant = check_notices_release.variant_of(route.companion)
+    except check_notices_release.Refused:
+        variant = None
+    if variant != "inbox":  # with H1 and H2 the figures would be those of another product
+        refuse("companion-variant")
     Ledger(ledger).summary()
     work.mkdir(mode=0o700)
     for name in ("tmp", "runtime", "repositories"):
@@ -877,9 +928,13 @@ def begin(work: Path) -> dict:
         write(work / "started.json", {"at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")})
     except FileExistsError:
         refuse("started-before")
-    for number in (signal.SIGTERM, signal.SIGHUP):  # so that no host goes on without this script
-        signal.signal(number, signal.default_int_handler)
-    receipt = Acceptance(plan, route, ledger).go()
+    signals = Signals()
+    before = {number: signal.signal(number, signals) for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    try:
+        receipt = Acceptance(plan, route, ledger, signals).go()
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
     write(work / "receipt.json", receipt)
     return receipt
 

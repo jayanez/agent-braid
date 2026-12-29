@@ -11,11 +11,14 @@ import shutil
 import signal
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
 from scripts import spec061_inbox_acceptance as acceptance
 from scripts.beta_session_ledger import Ledger
+from scripts.build_native_plugin import keep_inbox_hooks
 
 ROOT = Path(__file__).resolve().parents[1]
 FAST = {"rounds": 2, "holdSeconds": 3.0, "handlerRuns": 3, "pollSeconds": 0.05, "readySeconds": 20, "modelSeconds": 15, "screenSeconds": 5,
@@ -34,6 +37,9 @@ session, settings, config = option("--session-id"), json.loads(option("--setting
 with open(os.path.join(config, "starts"), "a") as stream:
     stream.write("x")
 silent = os.path.getsize(os.path.join(config, "starts")) <= knobs.get("silent", 0)
+for plugin in (row["installPath"] for row in knobs["plugins"] if "installPath" in row):  # as Claude Code does, and it does not always remove it
+    os.makedirs(plugin + "/.in_use", exist_ok=True)
+    open(f"{plugin}/.in_use/{os.getpid()}", "w").close()
 root = next(row["installPath"] for row in knobs["plugins"] if row["id"].startswith("agent-braid-notify"))
 registered = [(event, group, root) for event, groups in json.load(open(root + "/hooks/hooks.json"))["hooks"].items() for group in groups
               ] if settings["enabledPlugins"]["agent-braid-notify@agent-braid"] else []
@@ -98,6 +104,7 @@ def turn(prompt):
         enter(notice=name == "Bash")
         show("\x1b[2J\x1b[H")
         record("user", [{"type": "tool_result", "tool_use_id": call, "content": "ok"}])
+        time.sleep(knobs.get("late", 0) if name == "AskUserQuestion" else 0)
         fire("PostToolUse", name, tool_name=name, tool_input=given, tool_use_id=call)
     record("assistant", [{"type": "text", "text": word}], stop_reason="end_turn")
     fire("Stop", stop_hook_active=False)
@@ -165,6 +172,7 @@ class AcceptanceCase(unittest.TestCase):
         cache = self.base / "config/plugins/cache/agent-braid"
         self.companion = cache / "agent-braid-notify/1"
         shutil.copytree(ROOT / "integrations/agent-braid-notify", self.companion)
+        keep_inbox_hooks(self.companion)
         self.main = cache / "agent-braid/1"
         self.main.mkdir(parents=True)
         package = f'PYTHONPATH="{ROOT}" PYTHONDONTWRITEBYTECODE=1 exec "{sys.executable}" -m agent_braid "$@"'
@@ -220,6 +228,8 @@ class WholeRunTests(AcceptanceCase):
                          json.dumps(receipt, indent=1))
         self.assertEqual(receipt["figure"], "13 of 13 checks")
         self.assertEqual(receipt["groups"]["viewer-open"]["after"], {"finished": "removed", "question": "removed", "approval": "unconfirmed"})
+        self.assertLess(max(receipt["groups"]["viewer-open"]["afterSeconds"].values()), FAST["changeSeconds"])
+        self.assertTrue(all(list((plugin / ".in_use").iterdir()) for plugin in (self.main, self.companion)))  # the markers were there
         self.assertEqual({group: {name: len(times) for name, times in receipt["groups"][group]["delays"].items()}
                           for group in ("viewer-closed", "without-companion")},
                          dict.fromkeys(("viewer-closed", "without-companion"), dict.fromkeys(("question", "approval", "finished"), 2)))
@@ -240,6 +250,16 @@ class WholeRunTests(AcceptanceCase):
         self.assertEqual(failed, {"not-delayed-question", "not-delayed-approval", "not-delayed-finished", "text-nowhere-on-disk"},
                          json.dumps(receipt, indent=1))
         self.assertEqual((receipt["figure"], receipt["search"]["hits"]), ("9 of 13 checks", 1))
+
+    def test_a_row_that_changes_too_late_is_a_negative_also_when_the_turn_goes_on(self):
+        """The time counts from the answer, and not from the end of the turn that follows it."""
+        self.numbers["changeSeconds"] = 3.0
+        with mock.patch.object(acceptance, "GROUPS", {"viewer-open": (True, True)}), mock.patch.object(acceptance.Acceptance, "delay", dict):
+            code, receipt = self.run_all(late=5)
+        group = receipt["groups"]["viewer-open"]
+        self.assertEqual((code, receipt["outcome"], receipt["checks"]["changes-question"], group["after"]["question"]), (1, "negative", False, None),
+                         json.dumps(receipt, indent=1))
+        self.assertGreater(group["afterSeconds"]["question"], 4.5)
 
     def test_without_sessions_for_the_groups_that_are_left_a_void_group_is_not_run_again(self):
         self.numbers |= {"modelSeconds": 1, "mostSessions": 11}
@@ -270,29 +290,63 @@ class RefusedTests(AcceptanceCase):
         self.knobs(signedIn=True, plugins=[*plugins, {"id": "another@market", "enabled": True, "installPath": "/x"}])
         self.refused("plugins", start)
         self.knobs(plugins=plugins)
-        (self.companion / "README.md").write_text("changed")
-        self.refused("something-changed", start)
+        for name in (".in_use/note.txt", "README.md"):  # the first is where the host has its markers, and is not one
+            path = self.companion / name
+            before = path.read_text() if path.exists() else None
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("changed")
+            with self.subTest(name):
+                self.refused("something-changed", start)
+            path.unlink() if before is None else path.write_text(before)
 
-    def test_a_stopped_script_leaves_no_host_and_settles_its_sessions(self):
+    def test_a_companion_with_the_checks_for_conflicts_is_refused(self):
+        shutil.copytree(ROOT / "integrations/agent-braid-notify", self.companion, dirs_exist_ok=True)
+        self.refused("companion-variant", self.plan)
+        (self.companion / "hooks/hooks.json").write_text('{"hooks": {}}')
+        self.refused("companion-variant", self.plan)
+
+    def stopped(self, sessions, **stops):
+        """SIGTERM at the end of the given call of each name. A thread that blocks no signal takes it, as the kernel can choose any."""
         self.assertEqual(self.plan(), 0)
-        before = {number: signal.getsignal(number) for number in (signal.SIGTERM, signal.SIGHUP)}
-        started, start = [], acceptance.Terminal
+        numbers = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+        before = [signal.getsignal(number) for number in numbers]
+        self.addCleanup(lambda: [signal.signal(*pair) for pair in zip(numbers, before)])
+        over, started, calls = threading.Event(), [], []
+        other = threading.Thread(target=over.wait)
+        other.start()
+        self.addCleanup(other.join)
+        self.addCleanup(over.set)
 
-        def last(*arguments):
-            started.append(start(*arguments))
-            if len(started) == 2:
-                os.kill(os.getpid(), signal.SIGTERM)
-            return started[-1]
+        def watched(owner, name):
+            real = getattr(owner, name)
 
-        try:
-            with mock.patch.object(acceptance, "Terminal", side_effect=last), self.assertRaises(KeyboardInterrupt):
-                self.command("start")
-        finally:
-            for number, handler in before.items():
-                signal.signal(number, handler)
-        self.assertTrue(all(terminal.process.poll() is not None for terminal in started))
-        self.assertEqual((self.outcomes(), Ledger(self.ledger).summary()["open"]), (["interrupted"] * 2, []))
-        self.refused("started-before", lambda: self.command("start"), used=2)
+            def call(*arguments, **options):
+                result = real(*arguments, **options)
+                calls.append(name)
+                if name == "Terminal":
+                    started.append(result)
+                if calls.count(name) == stops.get(name):
+                    signal.pthread_kill(other.ident, signal.SIGTERM)
+                    time.sleep(0.05)
+                return result
+
+            return mock.patch.object(owner, name, call)
+
+        with watched(acceptance, "Terminal"), watched(Ledger, "reserve"), watched(Ledger, "settle"), self.assertRaises(KeyboardInterrupt):
+            self.command("start")
+        self.assertEqual([terminal.process.poll() is None for terminal in started], [False] * sessions)
+        self.assertEqual((self.outcomes(), Ledger(self.ledger).summary()["open"]), (["interrupted"] * sessions, []))
+        self.assertEqual([signal.getsignal(number) for number in numbers], before)
+        self.refused("started-before", lambda: self.command("start"), used=sessions)
+
+    def test_a_script_stopped_while_a_host_starts_leaves_no_host_and_no_open_entry(self):
+        self.stopped(2, Terminal=2)
+
+    def test_a_script_stopped_while_a_session_is_reserved_leaves_no_host_and_no_open_entry(self):
+        self.stopped(1, reserve=1)
+
+    def test_a_script_stopped_again_while_it_cleans_up_settles_every_session(self):
+        self.stopped(3, Terminal=3, settle=1)
 
     def test_a_place_in_the_home_of_the_account_and_a_split_cache_are_refused(self):
         with mock.patch.object(acceptance.pwd, "getpwuid", return_value=mock.Mock(pw_dir=str(self.base))):
