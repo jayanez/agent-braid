@@ -18,7 +18,7 @@ from scripts import spec061_inbox_acceptance as acceptance
 from scripts.beta_session_ledger import Ledger
 
 ROOT = Path(__file__).resolve().parents[1]
-FAST = {"rounds": 2, "holdSeconds": 1.0, "handlerRuns": 3, "pollSeconds": 0.05, "readySeconds": 20, "modelSeconds": 15, "screenSeconds": 5,
+FAST = {"rounds": 2, "holdSeconds": 3.0, "handlerRuns": 3, "pollSeconds": 0.05, "readySeconds": 20, "modelSeconds": 15, "screenSeconds": 5,
         "exitSeconds": 10, "rowSeconds": 8.0, "changeSeconds": 10.0}  # the last two: a loaded computer must not fail a test
 
 HOST = r'''

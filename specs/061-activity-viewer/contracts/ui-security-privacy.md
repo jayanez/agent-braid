@@ -57,7 +57,8 @@ its own boundary review where it widens a route, an origin or a credential (see
     The token is sent only by
     `agent-braid view open` as `Authorization: Bearer <token>` on the loopback port, after
     the connection is open and the lock was seen held again. It
-    grants only the open-code route: it cannot read and cannot ingest. It is never
+    grants only the open-code route: it cannot read and cannot ingest. It is also the key with which
+    the viewer proves itself to the inbox sender (2026-12-29), and does not travel there. It is never
     printed, never put in a URL and never written into host configuration.
   - **Ingest token.** Kept in a file with owner-only permissions in a per-user
     runtime directory. At start an existing file is reused when it is a regular file
@@ -109,12 +110,17 @@ no name lookup, no proxy and no redirect. The response is used for the code only
 | More than one such file | `several-viewers` | nothing |
 | The lock is no longer held once the connection is open | `no-viewer` | a connection without a byte |
 | `view-ingest-token` missing or not a safe owner-only file | `no-token` | nothing |
-| Not the closed envelope, a body over 16 KiB, or a `text` field, even an empty one | `invalid` | nothing |
+| Not the closed envelope, or a body over 16 KiB | `invalid` | nothing |
+| With a `text`: the proof of the viewer is missing or wrong | `refused`, or `timeout` | the ingest token and a random challenge; nothing of the envelope |
 | Nothing listens on the port | `unreachable` | nothing |
 | The other side answers anything but `204`, or breaks the connection | `refused` | the envelope and the ingest token |
 | The deadline passes | `timeout` | nothing, or the envelope and the ingest token |
 | The other side answers `204` | `sent` | the envelope and the ingest token |
 | Any other error | `internal` | as far as it got |
+
+An envelope with a `text` is sent in two steps (2026-12-29): the head with `Agent-Braid-Challenge`, and the body only after the interim response
+`100 Continue` has the right `Agent-Braid-Proof`, the HMAC-SHA256 of the challenge with the owner token as the key. The interim response has no
+body, and the final one follows as always. A challenge that is not 43 characters of URL-safe base64 is answered `400`, and one without the ingest token `404`.
 
 A viewer has its port for as long as it holds the lock, so a connection between two looks at a held lock reached that
 viewer. See [what the minimization does not cover](#data-minimization) for the cases in which this does not hold.
@@ -250,7 +256,8 @@ owner file locked, before and after the connection opens. What is left is a proc
 which the kernel closes a killed viewer, and a container that shares the runtime directory and not the network. Such a
 process would receive an envelope, with host identifiers that are not yet salted, and the ingest token. The
 [inbox amendment](../amendment-inbox-20261224.md#the-stale-owner-file-input-for-t095) lists what that is worth to it.
-T095 decides the case.
+T095 decided the case on 2026-12-29: question text goes only to a viewer that has first proved that it holds the owner token
+([inbox sender](#inbox-sender)); for the rest the lock is enough.
 
 ### Deviations from the never-collect list
 

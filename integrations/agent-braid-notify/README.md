@@ -83,6 +83,7 @@ Neither this plugin nor the installer changes a permission.
 "/installed/plugin/launch" plugin notices --mode off      # nothing runs any more
 "/installed/plugin/launch" plugin notices --mode audit    # it records, and tells the model nothing
 "/installed/plugin/launch" plugin notices --inbox off     # only the inbox events stop
+"/installed/plugin/launch" plugin notices --inbox-text on # also send the text of a question; off without this
 "/installed/plugin/launch" plugin notices --reset         # as after a fresh install: mode warn
 claude plugin disable agent-braid-notify@agent-braid --scope user
 claude plugin uninstall agent-braid-notify@agent-braid --scope user
@@ -99,6 +100,9 @@ In the directory `notify` of the Agent Braid data directory, readable only by yo
   code. No path, branch, commit, command, prompt or session identifier. It is never sent. Old lines go after 14 days at
   most if the main plugin keeps writing, and the file stays near 256 KiB.
 - `mode`, `inbox` and `inbox-text`: your settings.
+
+The text of a question is never stored. With `--inbox-text on` it goes only to the viewer on this computer, after the viewer has proved that
+it is the one that you started, and the viewer shows it only if it was started with `--inbox-text`. It stays in memory there.
 
 Uninstalling leaves these files. `launch plugin delete-data` removes the record and keeps the settings, so that a plugin
 that you turned off does not come back on; `--reset` removes the settings.

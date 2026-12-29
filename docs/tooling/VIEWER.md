@@ -291,6 +291,8 @@ retained event (at most 50,000, with evicted ranges shown as gaps).
 
 ### Pending attention
 
+Experimental. The panel is part of the viewer; the hooks that send to it are in a separate plugin, `agent-braid-notify`, which no release has yet.
+
 A panel under the tiles lists the agents that wait for a person: a question, an
 approval, a plan, a form, an idle session or a finished turn, oldest first, with the session, the branch, the
 waiting time and where to answer. While there is a pending row the page title starts with the number of them.
@@ -308,7 +310,8 @@ route of the viewer can answer, approve or deny.
 - "Notify me" asks the browser for permission and shows a system notification for each new row while the page is
   open. It says only that an agent waits, the row type and the count, and the choice is not remembered.
 - The rows live in memory, at most 256; beyond that the oldest are kept and the rest are counted. Question text
-  is discarded unless you start the viewer with `--inbox-text`. With that option every browser that opened the
+  is shown only if you turn it on twice: `agent-braid plugin notices --inbox-text on`, where the hooks run, and `--inbox-text`
+  when you start the viewer. Otherwise it does not leave the hook, or the viewer discards it. With both on, every browser that opened the
   viewer can read the text. It is never written to disk, a recording, an export or a log. Line breaks and tabs
   become spaces; a text with other control characters is not kept, and its row says so.
 

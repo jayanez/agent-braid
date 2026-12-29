@@ -177,7 +177,7 @@ def _own_data(root: str, together: frozenset[str]) -> Path | None:
         if kind != 'own':
             if where.name != '.git' or str(where.parent) not in together:
                 return None
-            git_place.own_refs(where)  # only now: nothing of a repository outside the workspace is opened
+            git_place.own_refs(where)  # only now: of a repository outside the workspace `place` opens the two link files
         return where
     except git_place.Elsewhere:
         return None
