@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -24,9 +25,14 @@ class PluginDoctorTests(unittest.TestCase):
     second_repo = registry_tests.PluginRegistryTests.second_repo
 
     def cli(self, *argv, cwd=ROOT, **env):
+        # doctor reads the configuration of a host: here always that of a user who does not exist.
+        self.user = self.base / 'user'
+        self.user.mkdir(exist_ok=True)
+        clean = {name: value for name, value in os.environ.items()
+                 if name not in {'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'AGENT_BRAID_HOME'}}
         return subprocess.run([sys.executable, '-m', 'agent_braid', 'plugin', *argv, '--home', str(self.home)],
                               capture_output=True, text=True, cwd=cwd, timeout=60,
-                              env=dict(os.environ, PYTHONPATH=str(ROOT), **env))
+                              env=dict(clean, PYTHONPATH=str(ROOT), HOME=str(self.user), **env))
 
     def doctor(self, *argv, code=0, **env):
         result = self.cli('doctor', *argv, **env)
@@ -69,6 +75,158 @@ class PluginDoctorTests(unittest.TestCase):
         self.assertRegex(report['gitVersion'], r'^\d+\.')
         self.assertEqual(self.doctor()['notChecked'], ['host-connection', 'package'])
         self.assertEqual(self.cli('doctor', '--host', 'other').returncode, 2)
+
+    def put(self, path, text):
+        path = self.base / 'user' / path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text if isinstance(text, str) else json.dumps(text))
+        return path
+
+    def test_a_standalone_installation_beside_the_plugin_is_named_with_its_remedy(self):
+        self.install()
+        plugin = self.package()
+        ours = {'command': '/venv/bin/python', 'args': ['-E', '-P', '-m', 'agent_braid', 'tooling', 'serve'],
+                'env': {'TOKEN': 'sentinel-token'}}
+        other = {'command': 'npx', 'args': ['agent-braid-like']}
+        claude = self.put('.claude.json', {'mcpServers': {'my braid': ours, 'other': other}, 'oauthAccount': 'sentinel-account',
+                                           'projects': {'/work/a b': {'mcpServers': {'agent-braid': ours}}, '/work/c': {}}})
+        for name in ('agent-braid-analyze', 'agent-braid-of-mine', 'plan'):
+            self.put(f'.claude/skills/{name}/SKILL.md', 'x')
+        report = self.doctor('--host', 'claude', '--plugin-root', str(plugin))
+        self.assertEqual((report['verdict'], self.codes(report)),
+                         ('action-required', ['duplicate-server', 'duplicate-server', 'duplicate-skills']))
+        nexts = [item['next'] for item in report['problems']]
+        self.assertEqual(nexts[:2], ["claude mcp remove 'my braid' --scope user",
+                                     "cd '/work/a b' && claude mcp remove agent-braid --scope local"])
+        self.assertIn('agent-braid-analyze', nexts[2])
+        self.assertNotIn('agent-braid-of-mine', nexts[2])
+        self.assertNotIn('sentinel', json.dumps(report))
+        # The same standalone installation without the plugin is no duplicate.
+        self.assertEqual(self.doctor('--host', 'claude')['problems'], [])
+        self.put('.codex/config.toml', '[mcp_servers.agent-braid]\ncommand = "/venv/bin/agent-braid"\nargs = ["tooling", "serve"]\n')
+        report = self.doctor('--host', 'codex', '--plugin-root', str(plugin))
+        self.assertEqual([item['next'] for item in report['problems']], ['codex mcp remove agent-braid'])
+        claude.write_text('{')
+        report = self.doctor('--host', 'claude', '--plugin-root', str(plugin))
+        self.assertIn('standalone-installation', report['notChecked'])
+
+    def test_a_standalone_installation_with_a_receipt_is_removed_by_its_preview(self):
+        from agent_braid.tooling_install import Selection, apply as install, plan
+        self.install()
+        plugin = self.package()
+        user = self.base / 'user'
+        user.mkdir()
+        (self.base / 'old results').mkdir()
+        transaction = plan(Selection(host='claude', scope='user', source_root=self.repo, result_root=self.base / 'old results',
+                                     home=user), operation='install', source_checkout=True)
+        install(transaction, preview_digest=transaction.preview()['previewDigest'])
+        report = self.doctor('--host', 'claude', '--plugin-root', str(plugin))
+        self.assertEqual(self.codes(report), ['duplicate-server', 'duplicate-skills'])
+        for item in report['problems']:
+            self.assertIn(' plugin legacy ', item['next'])
+            self.assertIn('--receipt', item['next'])
+
+    def test_two_opencode_sources_are_named_with_the_exact_command(self):
+        self.install()
+        plugin = self.package()
+        first = 'github:jayanez/agent-braid#plugin-dist::path:plugins/agent-braid'
+        second = "/a b/it's/plugins/agent-braid"
+        config = self.put('.config/opencode/opencode.json', {'plugins': [first, 'other', 'github:x/agent-braid-theme']})
+        self.assertEqual(self.doctor('--host', 'opencode', '--plugin-root', str(plugin))['problems'], [])
+        config.write_text(json.dumps({'plugins': [first, [second, {}]]}))
+        project = self.base / 'project one'
+        (project / 'opencode.json').write_text(json.dumps({'plugin': [first]}))
+        report = self.doctor('--host', 'opencode', '--project', str(project), '--plugin-root', str(plugin))
+        self.assertEqual((report['verdict'], self.codes(report)), ('action-required', ['duplicate-plugin-source'] * 2))
+        self.assertEqual(shlex.split(report['problems'][0]['next']), ['opencode', 'plugin', 'remove', second])
+        self.assertIn(str(project / 'opencode.json'), report['problems'][1]['next'])
+        config.write_text(json.dumps({'plugins': [first, first]}))  # the command would remove both
+        report = self.doctor('--host', 'opencode', '--plugin-root', str(plugin))
+        self.assertIn(str(config), report['problems'][0]['next'])
+
+    def test_the_support_report_has_nothing_from_the_computer(self):
+        """A sentinel in every input: none is in the report, and every value has a closed form."""
+        mark = 'sentinel'
+        self.home = self.base / f'{mark}-home'
+        self.repo = self.base / f'{mark}-repository'
+        self.repo.mkdir()
+        git('init', '-q', '-b', f'{mark}-branch', self.repo)
+        gone = self.base / f'{mark}-gone'
+        gone.mkdir()
+        git('init', '-q', gone)
+        self.install([self.repo, gone])
+        shutil.rmtree(gone)
+        path = self.home / 'registry.json'
+        value = json.loads(path.read_text())
+        value['workspaces'].append({'workspaceId': f'{mark}-id', 'sourceRoot': f'/{mark}', 'more': mark})
+        value['workspaces'][0]['worktreeRoots'] = [str(self.base / f'{mark}-worktree')]
+        path.write_text(json.dumps(value))
+        plugin = self.base / f'{mark}-plugin'
+        plugin.mkdir()
+        (plugin / 'plugin.json').write_text(json.dumps({'version': f'1.0.0-{mark}'}))
+        tools = self.base / f'{mark}-tools'
+        tools.mkdir()
+        for name, answer in (('claude', f'2.1.358 (Claude Code) {mark}'), ('codex', f'codex-cli 0.9.1 {mark}'), ('opencode', mark)):
+            (tools / name).write_text(f'#!/bin/sh\n[ "$*" = --version ] && echo "{answer}"\n')
+            (tools / name).chmod(0o755)
+        (tools / 'git').write_text(f'#!/bin/sh\n[ "$1" = --version ] && echo "git version 2.50.1 ({mark})" && exit\n'
+                                   f'exec {shlex.quote(shutil.which("git"))} "$@"\n')
+        (tools / 'git').chmod(0o755)
+        server = {'command': f'/{mark}/agent-braid', 'args': [mark]}
+        self.put('.claude.json', {'mcpServers': {mark: server}, 'projects': {f'/{mark}': {'mcpServers': {mark: server}}},
+                                  'oauthAccount': {'emailAddress': f'{mark}@example.com'}})
+        self.put('.codex/config.toml', f'[mcp_servers.{mark}]\ncommand = "/{mark}/agent-braid"\n')
+        self.put('.config/opencode/opencode.json', {
+            'plugins': [f'/{mark}/plugins/agent-braid', f'/{mark}/2/plugins/agent-braid'],
+            'mcp': {mark: {'command': [f'/{mark}/agent-braid']}, 'agent-braid': {'command': [mark]}}})
+        self.put('.config/opencode/skills/analyze/SKILL.md', mark)
+        environment = {'PATH': f"{tools}{os.pathsep}{os.environ['PATH']}", 'SENTINEL': mark, 'USER': mark, 'LOGNAME': mark}
+        versions = {'claude': ('claude-code', '2.1.358'), 'codex': ('codex', '0.9.1'), 'opencode': ('opencode', 'unrecognized')}
+        for host, (name, version) in versions.items():
+            with self.subTest(host):
+                arguments = ('--host', host, '--plugin-root', str(plugin), *(('--project', str(self.repo)) if host == 'opencode' else ()))
+                self.assertIn(mark, json.dumps(self.doctor(*arguments, code=1, **environment)))  # the full one does have them
+                result = self.cli('doctor', '--support', *arguments, **environment)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertNotIn(mark, (result.stdout + result.stderr).lower())
+                self.assertNotIn(str(self.base), result.stdout)
+                report = json.loads(result.stdout)
+                self.assertEqual(report['host'], {'name': name, 'version': version})
+                self.assertEqual((report['versions']['git'], report['versions']['plugin']), ('2.50.1', 'unrecognized'))
+                self.assertEqual({key: report['counts'][key] for key in ('usableWorkspaces', 'unavailableWorkspaces', 'unsafeWorkspaces',
+                                                                         'staleWorktreeRoots')},
+                                 {'usableWorkspaces': 2, 'unavailableWorkspaces': 1, 'unsafeWorkspaces': 1, 'staleWorktreeRoots': 1})
+                self.assertIn('package-invalid', report['problems'])
+                self.assertNotIn('other', report['problems'])
+                self.assert_closed(report)
+
+    def assert_closed(self, value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                self.assertRegex(key, r'^[A-Za-z-]+$')
+                self.assert_closed(item)
+        elif isinstance(value, list):
+            for item in value:
+                self.assert_closed(item)
+        elif isinstance(value, str):
+            self.assertRegex(value, r'^([A-Za-z0-9_-]+|\d+(\.\d+)+([a-z-]+\.?\d+)?|agent-braid-plugin-support/v0\.1)$')
+
+    def test_every_problem_of_doctor_has_its_code_in_the_support_report(self):
+        from agent_braid import plugin_support
+        source = (ROOT / 'agent_braid/plugin_cli.py').read_text().split('def _doctor(')[1].split('\ndef ')[0]
+        source += (ROOT / 'agent_braid/plugin_duplicates.py').read_text().split('def find(')[1]
+        used = set(re.findall(r"(?:problem|found\.append)\(\(?'([a-z-]+)'", source))
+        used |= set(re.findall(r"problem\('([a-z-]+)' if [^,]+ else '([a-z-]+)'", source)[0]) | {'no-usable-workspace', 'setup-required'}
+        self.assertEqual(used, set(plugin_support.PROBLEMS))
+
+    def test_the_support_report_works_with_a_registry_that_cannot_be_used_and_without_a_host(self):
+        self.home.mkdir(mode=0o700)
+        (self.home / 'registry.json').write_text('{')
+        (self.home / 'registry.json').chmod(0o600)
+        report = self.doctor('--support', code=1)
+        self.assertEqual((report['status'], report['problems'], report['host'], report['consents']),
+                         ('registry-unusable', {'registry-unusable': 1}, None, None))
+        self.assert_closed(report)
 
     def test_fresh_install_asks_for_a_registration_and_the_command_previews_it(self):
         report = self.doctor()
