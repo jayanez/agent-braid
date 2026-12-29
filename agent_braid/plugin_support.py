@@ -92,6 +92,7 @@ def report(full: dict, host: str | None, home, supported: bool) -> dict:
         'facts': {'packageVerified': (full['package'].get('status') == 'verified') if 'package' in full else None,
                   'runtimeIncluded': full.get('runtimeIncluded') is True, 'defaultHome': home == registry.default_home()},
         'notChecked': sorted({_closed(item, NOT_CHECKED) for item in full['notChecked']})}
+    output['counts']['usableWorkspaces'] -= output['counts']['unavailableWorkspaces']  # those are listed in both
     output['counts'].update(worktreeRoots=sum(len(row['worktreeRoots']) for row in rows),
                             executionEnabled=sum(row['runtimeEnabled'] is True for row in rows))
     if 'telemetry' in full:

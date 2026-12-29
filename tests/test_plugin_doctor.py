@@ -195,7 +195,7 @@ class PluginDoctorTests(unittest.TestCase):
                 self.assertEqual((report['versions']['git'], report['versions']['plugin']), ('2.50.1', 'unrecognized'))
                 self.assertEqual({key: report['counts'][key] for key in ('usableWorkspaces', 'unavailableWorkspaces', 'unsafeWorkspaces',
                                                                          'staleWorktreeRoots')},
-                                 {'usableWorkspaces': 2, 'unavailableWorkspaces': 1, 'unsafeWorkspaces': 1, 'staleWorktreeRoots': 1})
+                                 {'usableWorkspaces': 1, 'unavailableWorkspaces': 1, 'unsafeWorkspaces': 1, 'staleWorktreeRoots': 1})
                 self.assertIn('package-invalid', report['problems'])
                 self.assertNotIn('other', report['problems'])
                 self.assert_closed(report)
