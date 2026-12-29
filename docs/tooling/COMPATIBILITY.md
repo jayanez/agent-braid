@@ -1,0 +1,178 @@
+<!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
+# Compatibility statement (draft)
+
+**This is a draft of 2026-12-29. It promises nothing until the owner approves this text, and it must not be cited as a promise before that.** An agent
+wrote it. The owner fixed the notice period and left the choice of the surfaces to the agent; the owner has not read this page. When it is approved, the date
+and the first version that it holds for go here.
+
+It is for people who write scripts, host configurations or programs against Agent Braid. It lists the surfaces that keep working, and how long before a removal
+you are told.
+
+## The notice period
+
+[Decision 5 of the owner](../development/plans/beta-owner-delegation-20261224.md), of 2026-12-24, word for word:
+
+> 5. **Compatibilidad (AXM-10).** Preaviso de retirada de 180 días y al menos una versión publicada, lo que sea más
+>    largo. Tú fijas las superficies cubiertas.
+
+In English: a removal is announced 180 days ahead and at least one published version ahead, whichever is longer; the agent chooses the surfaces.
+
+How this draft reads it:
+
+- The notice is in the release notes of a published version and in the table of [migration notes](#migration-notes), with its date and what to use instead.
+- The time starts when that version is published. That version still has the item.
+- The item can go in a later version, when at least 180 days have passed.
+- These count as a removal: a listed name goes or changes, a listed argument or option goes or gets another meaning, a new argument becomes required, or a listed
+  request version is no longer read.
+
+A version string that ends in `-alpha` or `-draft` can be covered. The string is the name of the format, and this page is the promise.
+
+## What is covered
+
+### MCP tools
+
+The names, and the names of their required arguments. In the plugin each of the seven tools other than `plugin-status` and `workspaces` also takes `workspaceId`.
+
+| Tool | Required arguments | Served |
+|---|---|---|
+| `plugin-status` | none | by the plugin |
+| `workspaces` | none | by the plugin |
+| `analyze-work` | `kind`, `request` | always |
+| `analyze` | `request` | always |
+| `prepare` | `request`, `runDirectory` | always |
+| `status` | `plan` | when the operator enabled the runtime |
+| `verify` | `plan` | when the operator enabled the runtime |
+| `execute` | `plan`, `grantId` | when the operator enabled the runtime |
+| `recover` | `plan`, `grantId`, `action` | when the operator enabled the runtime |
+
+What `request` holds is covered for `analyze-work` only ([below](#requests-of-analyze-work)). What `plan` holds is not covered.
+
+### Results
+
+| Version | What has it | Covered |
+|---|---|---|
+| `agent-braid-plugin/v0.2` | the answer of every tool call in the plugin | the fields `schemaVersion`, `workspaceId`, `operation`, `status`, `summary`, `result`, `evidenceRefs`, `limits` and `provenance`; the four values of `status`: `ok`, `refused`, `unknown` and `error` |
+| `agent-braid-tooling/v0.1` | the answer of every tool call in the portable server | the same without `workspaceId` |
+| `agent-braid-tooling/v0.2` | the resource `agent-braid://capabilities` of the portable server | the fields `schemaVersion`, `envelopeSchemaVersion`, `tools`, `resources`, `prompts`, `deprecatedPrompts`, `mode` and `limits`. The numbers in the last one are [not promised](#what-is-not-promised), and the three deprecated prompt names are [open](#open-the-old-prompt-names) |
+| `0.1.0-alpha` (`reportVersion`) | the analysis report, from `analyze-work` and from the commands `analyze` and `analyze-git` | the required fields of [its schema](../../schemas/0.1.0-alpha/analysis-report.schema.json) and the four classes: `independent-candidate`, `ordered`, `conflicting` and `unknown` |
+
+`result` can hold a reference to an evidence artifact in place of a large value. A program must accept both.
+
+**The portable server** is the one that `agent-braid tooling serve` starts. Its tools and the format of its answers are covered. That command and its options are not:
+its own help calls them experimental, and they can change or go in any version. A host configuration that must keep working uses the plugin,
+whose command `plugin serve` is [covered](#commands).
+
+### Requests of `analyze-work`
+
+| `kind` | Version that is read | Schema |
+|---|---|---|
+| `aim` | envelope `analysisInputVersion` `0.1.0-alpha`; records `aimVersion` `0.2.0-draft`, alone, in a list or in the envelope | [input](../../schemas/0.1.0-alpha/analysis-input.schema.json), [record](../../schemas/0.2.0-draft/agent-interaction-metadata.schema.json) |
+| `git` | `gitAnalysisRequestVersion` `0.1.0-alpha` | [git](../../schemas/0.1.0-alpha/git-analysis-request.schema.json) |
+| `units` | `unitsRequestVersion` `0.1.0-alpha` | [units](../../schemas/0.1.0-alpha/units-request.schema.json) |
+
+The [request contract](../../specs/069-aim-request-authoring/contracts/analyze-work-request.md) has the details. The recorded `aim` requests that alpha.7 accepted stay accepted
+([ADR 0038](../adr/0038-analyze-work-request-contract.md)). `units` came with alpha.8.
+
+### Registry
+
+| Format | Covered |
+|---|---|
+| `agent-braid-plugin-registry/v0.2` | read and written |
+| `agent-braid-plugin-registry/v0.1` | read, and migrated by `plugin setup` after a preview. It is never written |
+
+An **older** version of the plugin is not promised to read what a newer one wrote.
+
+### Commands
+
+This list is closed: the names, these options, and exit status 0 for a command that did what was asked and another status for one that was refused.
+In the plugin the command is `launch`, in the Python package `agent-braid`. In the Python package `plugin serve` needs the optional extra `tooling`; without it the
+command is refused.
+
+| Command | Options and arguments |
+|---|---|
+| `plugin register` | `--home`, `--plugin-root`, `--repository`, `--dry-run`, `--yes` |
+| `plugin setup` | `--home`, `--plugin-root`, `--source-root`, `--worktree-root`, `--remove`, `--apply`, `--preview-digest`, `--telemetry`, `--prune-stale`, `--enable-runtime`, `--disable-runtime`, `--grant-store` |
+| `plugin workspaces` | `--home`, `--plugin-root`, `--source-root`, `--worktree-root`, `--remove`, `--apply`, `--preview-digest`, `--enable-runtime`, `--disable-runtime`, `--grant-store` |
+| `plugin discover` | `--home`, `--plugin-root`, `--search-root`, `--current`, `--max-entries`, `--max-depth` |
+| `plugin doctor` | `--home`, `--plugin-root`, `--host`, `--project` |
+| `plugin delete-data` | `--home`, `--plugin-root`, `--dry-run`, `--yes` |
+| `plugin serve` | `--home`, `--plugin-root` |
+| `telemetry status` | `--format` |
+| `telemetry report` | `--format` |
+| `telemetry export` | `--format`, `file` |
+| `telemetry merge` | `--format`, `file` |
+| `telemetry purge` | `--format` |
+| `analyze` | `--format`, `--telemetry`, `input` |
+| `analyze-git` | `--format`, `--telemetry`, `--provenance-output`, `--allow-moved-base`, `--textual-merge`, `input` |
+
+`plugin doctor` has status 0 also when something is left to do, and 1 when its `verdict` is `failed`. `plugin register` and `plugin delete-data` have 1 when you
+answer no. Any option that is not in the table, such as `--system-one` and `--lightning` of `plugin setup`, is experimental.
+
+**Experimental and not covered:** every other command. Today these are
+`analyze-trace`, `audit-isolation`, `check-ownership`, `execute-git-run`, `execute-policy-run`, `expand-ownership`, `forecast`, `grant-policy-run`, `harness`,
+`inspect-policy-run`, `lightning`, `plan-git`, `plugin hook-check`, `plugin legacy`, `plugin notices`, `prepare-git-run`, `prepare-policy-run`, `propose-exchange`, `prototype-git`,
+`recover-git-run`, `recover-policy-run`, `report-recovery`, `system-one`, `telemetry audit-logs`, `tooling`, `trace`, `verify`, `verify-exchange`, `verify-git`,
+`verify-git-run`, `verify-plan`, `verify-policy-plan` and `view`.
+They can change or go in any version.
+
+## What is not promised
+
+- **The same answer.** An answer can become stricter: a pair that was `independent-candidate` can be `unknown`, `ordered` or `conflicting` in a later version, and no
+  notice is given. `analysisId` is a digest of the whole report, so it changes with it.
+- **That a request is always answered.** A refusal for safety is not a break. A later version can refuse a repository layout, a state of a working tree, a
+  configuration of Git, an old version of Git, or a question that its kind cannot answer. The release notes say so, without a notice period.
+- **No additions.** A new tool, field, option, reason, code or optional property can come in any version. A program must ignore what it does not know. The schema of the
+  report allows no unknown property, so use the schema of the version that wrote the report.
+- **Texts:** `summary`, reasons, messages, descriptions of tools, names of skills, and the text that a command prints. Also the JSON of the
+  `plugin` and `telemetry` commands, the codes of a refusal, and the format of an exported telemetry file.
+- **Files** that Agent Braid keeps, other than the registry, and the Python modules.
+- **Time and limits:** how long a call takes, how many run at once, and how large an input or a result can be.
+- **That a version stays available or safe.** Alpha.9 was withdrawn. Nothing here is a statement of scientific validity or a permission to merge.
+
+## Open: the old prompt names
+
+The portable server still serves `agent-braid-analyze`, `agent-braid-plan` and `agent-braid-evidence`, the old names of the prompts `analyze`, `plan` and `evidence`.
+They are marked as deprecated, with removal in `agent-braid-tooling/v0.3`. Whether and when they go is the owner's decision, **due on 2027-04-25 and
+not taken** ([SPEC-060](../../specs/060-portable-prompt-names/spec.md), OQ-1). Until then they stay. This draft announces no removal, and it does not decide how the notice
+period applies to them. The plugin has no prompts since alpha.4.
+
+## Migration notes
+
+What a caller can notice, from alpha.7 on. The full lists are in the notes of [alpha.8](NATIVE_PLUGINS.md#release-notes-for-010-alpha8), [alpha.9](RELEASE_NOTES_ALPHA9.md) and
+[alpha.10](RELEASE_NOTES_ALPHA10.md). None of these versions had a notice period. No version in the tables above changed its name in this time.
+
+| From | Change | What to do |
+|---|---|---|
+| alpha.8 | `analyze-work` also takes `kind` `units` | Nothing. Alpha.7 refuses it |
+| alpha.8 | An `independent-candidate` pair whose two records have only declared evidence has the new property `completenessBasis`, and the `analysisId` of that report changes with it | Take the new schema of the report. Do not compare an `analysisId` between versions |
+| alpha.8 | A refusal goes on after the old text with the place and the accepted form. A path that does not exist is `refused`, no longer `unknown` | Read `status`, not the text |
+| alpha.8 | `plugin setup --lightning` can write `lightning` to the registry | Before you go back to alpha.7: `plugin setup --lightning off` |
+| alpha.8, alpha.10 | `telemetry export` writes batch version 3 from alpha.8 and 4 from alpha.10 | Merge a batch with the version that wrote it, or a later one. Older batches are still read |
+| alpha.9 | `plugin setup --system-one advise` can write that value to the registry | Before you go back to alpha.8: `--system-one shadow` or `off` |
+| alpha.10 | Stricter answers: the report has the rule set `path-overlap-footprints-v2` and the method `path-overlap-footprint`. A path inside another is a conflict, and a doubtful pair is `unknown` | Take the new schema. Ask again where you kept an old `independent-candidate` |
+| alpha.10 | A `git` pair in `analyze-work` has the new property `textualMerge`, and the provenance has `textualMerge`, `mergeBase` and `baseTextualMerge` | Take the new schemas |
+| alpha.10 | A base that has moved on is accepted in `analyze-work`. The command `analyze-git` still refuses it without `--allow-moved-base` | Add the option if you want it |
+| alpha.10 | A `units` request whose tasks share no file is refused (`units-cannot-answer-independence`) | Send `kind` `aim`. The refusal carries `constructedRequest` |
+| alpha.10 | In an `ok` answer to `units`, `constructedRequest` is a reference to the evidence artifact, and for a large report the whole `result` is | Read the artifact at `uri` |
+| alpha.10 | A name that is both a tag and a branch is refused | Give `refs/heads/<name>` or `refs/tags/<name>` |
+| alpha.10 | Uncommitted work is refused where the repository configures a `clean` or `process` filter or defines a hook in its configuration | Commit it and give the branch |
+| alpha.10 | Repositories made with `--shared`, `--reference` or `--separate-git-dir`, some layouts with links inside `.git`, and a worktree that was moved by hand are refused | Follow the remedy that `plugin doctor` names |
+| alpha.10 | Old evidence of `analyze-work`, `analyze`, `status` and `verify` can go while the connection is open (`Owned evidence expired`) | Read an artifact soon, or repeat the call |
+| alpha.10 | A parallel call waits up to 30 seconds and can then be refused with `admission-busy` | Send the same call again |
+| alpha.10 | `plugin doctor` has `verdict` and `problems`, and status 1 when the verdict is `failed`; it was 0 | Read `verdict` |
+| alpha.10 | A relative `AGENT_BRAID_HOME` is refused, a relative or empty `XDG_DATA_HOME` is ignored, and `launch` drops the relative entries of `PATH` | Use absolute paths |
+| alpha.10 | New commands: `plugin register` and `plugin delete-data` | Nothing. `plugin setup` stays |
+
+A version after alpha.10 adds its rows here before it is published.
+
+## Tests
+
+[`tests/test_compatibility_statement.py`](../../tests/test_compatibility_statement.py) compares this page with the code, in both directions for the commands. It fails when a listed item is missing in the code
+or on this page. For each surface it also takes one item away on purpose and checks that this is found. Most tests of the surfaces were there before:
+
+| Surface | Tests |
+|---|---|
+| Tools and results | `tests/test_plugin_mcp.py`, `tests/test_tooling_mcp.py`, `tests/test_spec069_compatibility.py` |
+| Requests | `tests/test_spec069_alpha7_replay.py` (317 recorded requests of alpha.7), `tests/test_spec069_differential.py`, `tests/test_spec069_units.py` |
+| Registry | `tests/test_plugin_registry.py` |
+| Commands | `tests/test_plugin_doctor.py`, `tests/test_plugin_register.py`, `tests/test_plugin_delete_data.py`, `tests/test_plugin_registry.py`, `tests/test_tooling_telemetry.py`, `tests/test_analysis.py` and `tests/test_git_adapter.py` have the exit statuses. The names, the options and the refusals that these do not have are in `tests/test_compatibility_statement.py` |
