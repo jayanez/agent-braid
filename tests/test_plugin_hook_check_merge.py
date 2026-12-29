@@ -24,8 +24,9 @@ SHARED = 'H2 %s no-opinion none shared-files-clean-merge'
 LITERALS = {'git', '-C', 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}', 'for-each-ref',
             '--format=%(objectname) %(refname)', '--path-format=absolute', '--git-dir', '--is-shallow-repository', 'version',
             '--git-common-dir', '--show-toplevel', 'init', '--bare', '--template=', '-q', 'merge-tree', '--write-tree', '--no-messages',
-            'merge-base', '--all', 'diff-tree', '-r', '--ignore-submodules=none', '--name-only', '-z', '--',
-            '--no-ext-diff', '--no-textconv', '--submodule=short'}  # the last three: on every diff, by one rule
+            'merge-base', '--all', 'diff-tree', '-r', '--ignore-submodules=none', '--name-only', '-z', '--', 'cat-file',
+            '--batch-check=%(objectsize)', '--ignore-submodules=dirty',
+            '--no-ext-diff', '--no-textconv', '--submodule=short'}  # the last four: on every diff, by one rule
 LINES = [f'line {number}' for number in range(30)]
 
 

@@ -133,6 +133,47 @@ class TextualMergeTests(unittest.TestCase):
             self.assertEqual(merge.merge(self.left, self.clash),
                              {"status": "unavailable", "reason": "merge-limit"})
 
+    def test_a_large_file_that_both_sides_changed_is_not_merged(self):
+        """The size counts in either side and in the base, and only where Git would merge the content."""
+        lines = [f"line {number}\n" for number in range(200)]
+        self.base = self.branch("grown", "a.txt", "".join(lines))
+        top = self.branch("top", "a.txt", "".join(["top\n", *lines[1:]]))
+        end = self.branch("end", "a.txt", "".join([*lines[:-1], "end\n"]))
+        cut, less = self.branch("cut", "a.txt", "cut\n"), self.branch("less", "a.txt", "less\n")  # large only in the base
+        large = {"status": "unavailable", "reason": "file-too-large"}
+        elsewhere = self.branch("elsewhere", "b.txt", "elsewhere\n")
+        for limit, both, one in ((1000, large, "clean"), (10_000, {"status": "clean"}, "clean")):
+            with self.subTest(limit=limit), patch.object(git_textual_merge, "FILE_BYTES", limit), \
+                    patch.object(git_textual_merge, "run_git", wraps=git_textual_merge.run_git) as commands, \
+                    TextualMerge(self.repo) as merge:
+                self.assertEqual(merge.merge(top, end), both)
+                self.assertEqual(any("merge-tree" in call.args[1] for call in commands.call_args_list), both != large)
+                self.assertEqual(merge.merge(cut, less), large if both == large else {"status": "conflict"})
+                self.assertEqual(merge.merge(top, elsewhere)["status"], one)  # taken whole from one side
+        # A side that renames the file still has its content merged.
+        _git(self.repo, "checkout", "-q", "-b", "renames", self.base)
+        _git(self.repo, "mv", "a.txt", "moved.txt")
+        _git(self.repo, "commit", "-q", "-m", "renames")
+        renames = _git(self.repo, "rev-parse", "HEAD").strip()
+        with patch.object(git_textual_merge, "FILE_BYTES", 1000), TextualMerge(self.repo) as merge:
+            self.assertEqual(merge.merge(renames, top), large)
+
+    def test_a_large_file_that_changed_between_two_merge_bases_is_not_merged(self):
+        big = self.branch("big", "a.txt", "line\n" * 400)
+        ids = []
+        for name, first, second in (("cross-1", big, self.right), ("cross-2", self.right, big)):
+            _git(self.repo, "checkout", "-q", "-b", name, first)
+            _git(self.repo, "merge", "-q", "--no-edit", second)
+            (self.repo / name).write_text(name)
+            _git(self.repo, "add", name)
+            _git(self.repo, "commit", "-q", "-m", name)
+            ids.append(_git(self.repo, "rev-parse", "HEAD").strip())
+        self.assertEqual(len(_git(self.repo, "merge-base", "--all", *ids).split()), 2)
+        with TextualMerge(self.repo) as merge:
+            self.assertEqual(merge.merge(*ids), {"status": "clean"})
+        with patch.object(git_textual_merge, "FILE_BYTES", 1000), TextualMerge(self.repo) as merge:
+            self.assertEqual(merge.merge(*ids), {"status": "unavailable", "reason": "file-too-large"})
+
     def test_a_directory_that_is_not_a_repository_is_unavailable(self):
         plain = self.root / "plain"
         plain.mkdir()

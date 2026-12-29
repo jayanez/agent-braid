@@ -27,6 +27,13 @@ Rules
   ``conflict`` only for exit code 1 with a tree id. Any other exit code or
   output, a time or resource limit, Git older than 2.38, a failed setup and a
   merge beyond ``max_merges`` are ``unavailable``. Unavailable is never clean.
+- ``file-too-large``: Git merges the content of a file that both sides changed,
+  and for very short lines it needs about 100 times the size of the file as
+  memory. No system limit does the same on macOS and Linux, so the sizes are
+  asked first, and a file above ``FILE_BYTES`` in either side or in a merge base
+  is not merged, whatever it holds. A file that one side alone changed is taken
+  whole and has no limit. A file that a side renamed can be up to twice as large
+  as the one that was looked at.
 - A cancellation (``GitExecutionCancelled``) propagates to the caller.
 - The check has its own time budget (``wall_seconds`` for all merges of one
   instance), so a slow merge cannot use up the budget of the caller.
@@ -58,9 +65,11 @@ from .git_process import (
 MINIMUM_GIT = (2, 38)
 MAX_MERGES = 64
 WALL_SECONDS = 60.0
+FILE_BYTES = 8 * 1024 * 1024  # of one version of a file whose content Git compares or merges
 
 REASONS = (
     "git-too-old", "repository-unavailable", "invalid-commit", "merge-limit", "git-failed",
+    "file-too-large",
     "worktree-source",  # set by the adapter: a working tree is not a commit
     "timeout", "output-limit", "scratch-limit", "command-limit", "process-start-failure",
     "resource-limit-unavailable", "git-infrastructure-failure",
@@ -98,13 +107,16 @@ class TextualMerge:
         self.scratch: Path | None = None
         self._down: dict | None = _unavailable("repository-unavailable")
         self._results: dict[tuple[str, str], dict] = {}
+        self._changes: dict[tuple[str, str], dict[bytes, bytes] | None] = {}
         self._temporary: tempfile.TemporaryDirectory | None = None
         self._budget: GitCommandBudget | None = None
 
     def __enter__(self) -> "TextualMerge":
         self._temporary = tempfile.TemporaryDirectory(prefix="agent-braid-merge-")
         root = Path(self._temporary.name)
-        self._budget = GitCommandBudget(temp_root=root, wall_seconds=self.wall_seconds,
+        # The lists of changed files are long where a branch is far from its base.
+        self._budget = GitCommandBudget(temp_root=root, wall_seconds=self.wall_seconds, max_commands=2048,
+                                        max_output_bytes=256 * 1024 * 1024, max_command_output_bytes=64 * 1024 * 1024,
                                         cancel_event=self.cancel_event)
         try:
             self._down = self._prepare(root)
@@ -161,11 +173,64 @@ class TextualMerge:
             self._results[key] = self._run(*key)
         return dict(self._results[key])
 
+    def _git(self, *args: str, given: bytes | None = None):
+        return run_git(self.scratch, analysis_command(args), env=self.env, budget=self._budget, allow_failure=True,
+                       input_bytes=given)
+
+    def _obstacle(self, left: str, right: str) -> str | None:
+        """Why the content of the files that both sides changed is not merged: a token from ``REASONS``, or ``None``."""
+        objects: set[str] = set()
+        pending, seen = [(left, right)], set()
+        while pending:
+            pair = pending.pop()
+            seen.add(pair)
+            found = self._git("merge-base", "--all", *pair)
+            bases = found.stdout.decode("ascii", "replace").split()
+            if found.returncode or not all(map(_OID.fullmatch, bases)):
+                return "git-failed"
+            # Git merges several bases with each other first, by the same rules.
+            pending.extend(two for two in zip(bases, bases[1:]) if two not in seen)
+            for base in bases:
+                sides = [self._changed(base, side) for side in pair]
+                if None in sides:
+                    return "git-failed"
+                left_side, right_side = sides
+                if len(bases) > 1:  # a file that one side changed can meet a change between the bases
+                    names = left_side.keys() | right_side.keys()
+                else:  # one new file on both sides is taken as it is; one that both deleted can have two new names
+                    names = {name for name in left_side.keys() & right_side.keys()
+                             if left_side[name] != right_side[name] or left_side[name].endswith(b" D")}
+                for name in names:
+                    objects.update(*(self._files(side[name]) for side in sides if name in side))
+        if not objects:
+            return None
+        sizes = self._git("cat-file", "--batch-check=%(objectsize)", given="".join(f"{name}\n" for name in objects).encode())
+        lines = sizes.stdout.split()
+        if sizes.returncode or len(lines) != len(objects) or not all(map(bytes.isdigit, lines)):
+            return "git-failed"  # an object that is missing gives two words
+        return "file-too-large" if max(map(int, lines)) > FILE_BYTES else None
+
+    def _changed(self, base: str, side: str) -> dict[bytes, bytes] | None:
+        """Path to ``:<old mode> <new mode> <old id> <new id> <status>`` for each file that ``side`` changed; None on failure."""
+        if (base, side) not in self._changes:
+            listed = self._git("diff-tree", "-r", "-z", base, side, "--")
+            parts = listed.stdout.split(b"\0")
+            self._changes[base, side] = (None if listed.returncode or len(parts) % 2 == 0
+                                         else dict(zip(parts[1::2], parts[::2])))
+        return self._changes[base, side]
+
+    @staticmethod
+    def _files(header: bytes) -> list[str]:
+        """The ids of the old and the new file of one line of a raw diff, without a side that is absent or a submodule."""
+        old_mode, new_mode, old, new, _ = header.decode("ascii").removeprefix(":").split(" ")
+        return [name for mode, name in ((old_mode, old), (new_mode, new)) if mode not in {"000000", "160000"}]
+
     def _run(self, left: str, right: str) -> dict:
         try:
-            result = run_git(self.scratch,
-                             analysis_command(("merge-tree", "--write-tree", "--no-messages", left, right)),
-                             env=self.env, budget=self._budget, allow_failure=True)
+            obstacle = self._obstacle(left, right)
+            if obstacle is not None:
+                return _unavailable(obstacle)
+            result = self._git("merge-tree", "--write-tree", "--no-messages", left, right)
         except GitInfrastructureFailure as exc:
             return _failure(exc)
         first = result.stdout.split(b"\n", 1)[0].decode("ascii", "replace")
