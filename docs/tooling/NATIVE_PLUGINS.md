@@ -351,6 +351,32 @@ one question. Only `y` or `yes` registers; no answer changes nothing.
 The registry keeps its format, so `0.1.0-alpha.9` reads the result. Then reconnect the MCP server in the sessions that are
 already open (in Claude Code, `/mcp`).
 
+### Registration prepared by an administrator
+
+An administrator can prepare the analysis-only registration as a script that each user runs once in a terminal. It uses only
+`plugin register`, so it needs nothing from this version that `0.1.0-alpha.10` does not have:
+
+<!-- prepared-registration -->
+```sh
+#!/bin/sh
+# Usage: sh prepared-registration.sh /installed/plugin/launch
+launch=$1
+for repository in "$HOME/projects/service" "$HOME/projects/web client"; do
+  if [ -d "$repository" ]; then
+    "$launch" plugin register --repository "$repository"
+  else
+    echo "Not here, left out: $repository" >&2
+  fi
+done
+```
+
+- **The administrator decides** the list of repositories and the installed version. **The user decides** each registration: the command
+  shows the repository, its worktrees and the registry, and asks. No answer is a no. Do not add `--yes`: it takes that step away.
+- It gives no execution authority and changes no consent, for telemetry or System One either.
+- A directory that is not there is left out. Running the script again is safe: what is registered already asks nothing.
+- There is no file or managed setting that registers by itself, and this is on purpose: a registration lets a model read a
+  repository through the server, and only the user who works there knows whether that is right.
+
 ### Where the Git data of a root is
 
 From `0.1.0-alpha.10`.
@@ -574,6 +600,35 @@ As the code of a refused call, `reconnect-required` stops only the calls to that
 **Parallel calls.** Up to two `analyze-work` calls run at once in a connection, and any other tool runs alone. The rest
 wait in order for up to 30 seconds. After that a call answers `refused` with the code `admission-busy`: nothing ran, and the
 same call can be sent again. `plugin-status`, `workspaces` and resource reads do not wait.
+
+### A report for support
+
+After `0.1.0-alpha.10`. The normal report of `plugin doctor` has local paths, so do not send it to anybody. For somebody who helps you, use:
+
+```sh
+"/installed/plugin/launch" plugin doctor --host claude --support
+```
+
+It has only versions (Agent Braid, plugin, Python, Git, host), the platform, the codes of the problems with their number, counts of workspaces and
+worktrees, the consents (`telemetry`, `systemOne`) and values that are yes or no. It has no path, repository name, branch,
+content, account or identifier, and no text of another program: a version with an unknown form is `unrecognized` and an unknown code is `other`.
+With `--host` it also runs that host with `--version`; it starts no session. Nothing is sent: you decide who gets the text.
+The exit status is that of `plugin doctor`. Your own report, without `--support`, has the command that repairs each problem.
+
+### The same server or skills twice
+
+After `0.1.0-alpha.10`, `plugin doctor --host claude`, `codex` or `opencode`, started with the launcher of the installed plugin, also
+looks for a second source. The verdict is then `action-required`, and nothing is changed for you:
+
+| Code | What it found | Command that comes next |
+|---|---|---|
+| `duplicate-server` | your user configuration of the host also starts Agent Braid, for example from a [Python installation](INSTALL.md); for Claude Code, also the servers of one project that only you have | the preview of `plugin legacy` when that installation has its receipt; else the remove command of the host, or the entry to remove |
+| `duplicate-skills` | the skills `agent-braid-*` of a Python installation are in your user skill directory | the same preview, or the list of the directories |
+| `duplicate-plugin-source` | the OpenCode configuration loads the plugin from more than one source | `opencode plugin remove` with the exact source, for every source but the first; for a project file, or for the same source twice, the entry to remove |
+
+It does not read the project files `.mcp.json` and `.codex/config.toml`, and does not find two installations of the plugin from different
+marketplaces. When it cannot read a configuration, `notChecked` has `standalone-installation`. These rules were tested on
+written configurations, not with a running host.
 
 ## Optional Claude-only gate workflow (unreleased)
 
