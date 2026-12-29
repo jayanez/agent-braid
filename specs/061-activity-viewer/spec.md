@@ -1004,7 +1004,7 @@ Verification is complete when the evidence below exists. Obtained so far, all pr
 
 - Each scenario SC-001 to SC-029 has a verification line in its REQ (procedures in [validation-plan.md](validation-plan.md) for REQ-001 to REQ-015, tasks for REQ-016 to REQ-029); `assurance.json` covers REQ-001 to REQ-015 only (T037, T066).
 - Host probes: `evidence/hv-t033-<date>.json` is planned (T033) and absent; `evidence/hv-t031-<date>.json` is to be rerun (T031).
-- VIS.1b: T021 remains open. T035 defers T014, T018, T022, T027 and T039.
+- VIS.1b: T021 merged on 2026-12-16 (#1985). T035 defers T014, T018, T022, T027 and T039.
 - [T035 owner checkpoint](evidence/checkpoint-2026-12-14.md) records the disposition and limits.
 - The VoiceOver pass of T073 and T066 is planned and absent (SC-021, SC-026).
 - Closure records exist for VIS.1a ([owner-review-vis1a-closure-20261103.json](owner-review-vis1a-closure-20261103.json)) and VIS.1d ([owner-review-vis1d-closure-20261105.json](owner-review-vis1d-closure-20261105.json)); the VIS.1b, VIS.1c and VIS.1e closures are not recorded (T036, T037, T066).

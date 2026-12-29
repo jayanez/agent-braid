@@ -8,6 +8,10 @@ and its checks is in [NATIVE_PLUGINS.md](NATIVE_PLUGINS.md#build-a-local-distrib
 **A candidate that is published by tag and pre-release does not move `plugin-dist`.** That branch is what everybody gets who installs
 without `--ref`, or updates such an installation. Moving it is a separate decision and a separate step ([step 9](#9-move-plugin-dist-only-when-that-is-decided)).
 
+**The owner sets [three settings of the repository](#settings-of-the-repository-for-the-owner) once, before the first attested release.** Step 4 stops without them. They, the
+proofs in the acceptance record and the watch of `plugin-dist` are the conditions of the [judgement of 2026-12-29](../development/plans/release-origin-judgement-20261229.md)
+on the unsigned release. That finding stays open and medium until the proofs exist.
+
 | Term | Meaning |
 |---|---|
 | source commit | the commit of `develop` that the build is made from |
@@ -17,6 +21,7 @@ without `--ref`, or updates such an installation. Moving it is a separate decisi
 | candidate | the Linux artifact of the run of `plugin-build.yml` on the source commit. One artifact carries both runtimes, and exactly its bytes are qualified and published |
 | release inventory | `agent-braid-<version>-files.sha256` in that artifact: the SHA-256 of every file of the tag, so of the build and of the `README.md` that step 5 adds |
 | attestation | the statement that `plugin-build.yml` signs through GitHub: this workflow, on this commit of `develop`, made a file with this SHA-256. It is made for the release inventory and the source archive |
+| list of releases | [plugin-releases.json](plugin-releases.json) on `develop`: the attested releases, each with its source commit, package commit, SHA-256 of the inventory and acceptance record |
 | variant | whether the build has the notices companion: `none`, `inbox` or `full`. Only `none` is an ordinary release |
 
 You need: write access to the repository, `gh` with a login (2.108 has every option used here; older versions were not looked at), Git 2.31 or later, `bash`, `shasum`, Python 3.12 or later, 5 GB of disk,
@@ -147,6 +152,28 @@ Whoever decides about the release now judges the records of steps 2 and 3. Witho
 
 ## 4. Prepare the publication
 
+First check the settings of the repository. Put this in a file `settings.sh` in the private directory and run it with `bash`. It only reads, and it needs the login of
+an administrator, because GitHub shows two of the values to nobody else. **If it does not end with `the settings are there`, stop the release** and ask the owner for
+[the settings](#settings-of-the-repository-for-the-owner). No agent changes them.
+
+<!-- step: settings -->
+```sh
+set -eu
+REPO=jayanez/agent-braid
+ruleset() {   # kind, name of the ref, two rules: an active ruleset has them for that name, without an exception for anybody
+  for ID in $(gh api "repos/$REPO/rulesets?per_page=100" --jq ".[] | select(.target == \"$1\" and .enforcement == \"active\") | .id"); do
+    gh api "repos/$REPO/rulesets/$ID" --jq "select((.conditions.ref_name.include | index(\"$2\")) and .conditions.ref_name.exclude == []
+      and .bypass_actors == [] and ([.rules[].type] | index(\"$3\") and index(\"$4\"))) | .id"
+  done
+}
+[ "$(gh api "repos/$REPO/immutable-releases" --jq .enabled)" = true ] || { echo 'STOP: immutable releases are off'; exit 1; }
+[ -n "$(ruleset tag 'refs/tags/agent-braid--v*' update deletion)" ] || { echo 'STOP: no ruleset for the tags'; exit 1; }
+[ -n "$(ruleset branch refs/heads/plugin-dist non_fast_forward deletion)" ] || { echo 'STOP: no ruleset for plugin-dist'; exit 1; }
+echo 'the settings are there'
+```
+
+Then:
+
 - Put the figures of this build into the release notes: source commit, run numbers, digest and results. Merge them, but not for [the candidate of the beta](#the-release-commit-of-the-beta). Only files that are not in the build may differ from the source commit:
   texts, tests, and workflows or scripts that do not make the build. `integrations/plugin-dist/README.md` may not differ either: the tag has it, and the release inventory
   has its SHA-256.
@@ -253,7 +280,8 @@ deleted from the clone for the same reason.
 
 ## 6. Push the tag, and only the tag
 
-**This is public and cannot be taken back.** The refspec names no branch, so `plugin-dist` cannot move. Never use `--force`. If the push is cut, run
+**This is public and cannot be taken back.** The refspec names no branch, so `plugin-dist` cannot move. Never use `--force`. The ruleset lets a new tag in, and
+refuses to move or delete it afterwards. If the push is cut, run
 the values and the second part first: they say whether the tag arrived.
 
 <!-- step: push -->
@@ -280,15 +308,33 @@ diff -r "$BUILD" "$PUB/after" && echo "the public tag is the qualified build"
 ## 7. Publish the pre-release
 
 Directly after step 6, in a clone of the repository, and not "latest". Until this step the address in the package does not answer; its README names the source
-commit as the other way to the source. The release has two assets: the source archive, and the release inventory. Upload the two files of the artifact as they are: another byte, and the attestation does not hold. The values of the files above are not set in your shell:
+commit as the other way to the source. The release has two assets: the source archive, and the release inventory. Upload the two files of the artifact as they are: another byte, and the attestation does not hold.
 
+**A published release is immutable:** its tag and its assets cannot be changed, and `gh release upload --clobber` does not work on it. So the release is a draft first, its
+assets are compared, and only then it is published. A draft can be deleted and made again. After the publication a wrong asset means a new version. The title, the text and
+the pre-release mark can still be changed, which [step 10](#10-withdraw-a-release) needs. Run `bash settings.sh` of step 4 again, then put this in a file and run it with
+`bash`. The values of the files above are not set in it:
+
+<!-- step: publish -->
 ```sh
+set -eu
 VERSION=<version> NOTES=<absolute path of the text of the release page> BUILD=<the same as in step 4>
 TAG=agent-braid--v$VERSION
-SUMS="${BUILD%/*}/agent-braid-$VERSION-files.sha256"
-gh release create "$TAG" "$BUILD-source/agent-braid-$VERSION-source.tar.gz" "$SUMS" --verify-tag --prerelease --latest=false --title "Agent Braid $VERSION" --notes-file "$NOTES"
-gh release view "$TAG" --json tagName,isPrerelease,isDraft,assets,publishedAt,url
+ARCHIVE="$BUILD-source/agent-braid-$VERSION-source.tar.gz" SUMS="${BUILD%/*}/agent-braid-$VERSION-files.sha256"
+gh release create "$TAG" "$ARCHIVE" "$SUMS" --draft --verify-tag --prerelease --latest=false --title "Agent Braid $VERSION" --notes-file "$NOTES"
+DRAFT=$(mktemp -d)
+gh release download "$TAG" --dir "$DRAFT"
+[ "$(ls "$DRAFT" | wc -l)" -eq 2 ]
+cmp "$ARCHIVE" "$DRAFT/${ARCHIVE##*/}"
+cmp "$SUMS" "$DRAFT/${SUMS##*/}"
+gh release edit "$TAG" --draft=false --prerelease --latest=false
+gh release view "$TAG" --json tagName,isPrerelease,isDraft,isImmutable,assets,publishedAt,url
+[ "$(gh release view "$TAG" --json isImmutable --jq .isImmutable)" = true ] || { echo 'STOP: the release is not immutable'; exit 1; }
+echo 'the release is published and immutable'
 ```
+
+If it stops before the publication, delete the draft with `gh release delete "$TAG"`, without `--cleanup-tag`, and start this block again. If the release is published and not
+immutable, go to step 10: immutability is given only at the publication.
 
 Then download the archive as anybody would, without a login, from the address in the public package, and compare it with the SHA-256 there. `PUB` is the one of step 4:
 
@@ -300,11 +346,12 @@ FOUND=$(curl -qfsSL "$URL" | shasum -a 256 | cut -d ' ' -f 1)
 if grep -q "\"sha256\": \"$FOUND\"" "$PROVENANCE"; then echo "the public archive is the one of the package"; else echo 'STOP: no archive or another one'; fi
 ```
 
-If it says STOP, upload the right file with `gh release upload "$TAG" FILE --clobber` and check again. **The archive stays as long as a tag or a branch serves the package,** also
+If it says STOP although the address answers, the release has another archive than its package: go to step 10 and use the next version. **The archive stays as long as a tag or a branch serves the package,** also
 after a withdrawal: the licence asks for the source of what is offered. If it is lost, a build of the source commit makes it again.
 
-Then check the release as anybody can, with the commands of [Check a release before you install it](NATIVE_PLUGINS.md#check-a-release-before-you-install-it), in a new directory.
-They must end with `the tag is what the workflow attested`. If they do not, treat it as a wrong release and go to step 10.
+Then check the release as anybody can, with the commands of [Check a release before you install it](NATIVE_PLUGINS.md#check-a-release-before-you-install-it), in a new directory. The source commit is
+the `SOURCE` of step 4: the list of releases does not have it yet.
+They must end with `the tag is what the workflow attested`. If they do not, treat it as a wrong release and go to step 10. Keep the whole output: step 8 puts it into the acceptance record.
 
 **What the attestation does not prove:**
 
@@ -338,6 +385,23 @@ a new home; `scripts/qualify_beta_candidate.py` shows how to close it (`SHIELD`)
 If `plugin-dist` is to move to this version, run [the check of the public tags](#the-check-of-the-public-tags-on-the-three-hosts) now, before the texts.
 
 Then write the acceptance record of the release in the repository (for [the candidate of the beta](#the-release-commit-of-the-beta) this and the edits of this paragraph wait): tag object, commit, tree, digest, run numbers, what was observed and what was not.
+It also has the proofs of the origin, each as it was printed, with its date:
+
+- the output of `gh attestation verify` in step 4 for both files, and the output of the commands of
+  [Check a release before you install it](NATIVE_PLUGINS.md#check-a-release-before-you-install-it) after step 7, with its last line;
+- the source commit, the package commit and the SHA-256 of the release inventory;
+- the output of `settings.sh`, and the line of `gh release view` with `"isImmutable":true`.
+
+In the same pull request, add the release to the [list of releases](plugin-releases.json). With the first entry, delete `until_first_attested`:
+
+```json
+{"version": "<version>", "sourceCommit": "<source commit>", "packageCommit": "<package commit>", "inventorySha256": "<SHA-256>", "record": "<path of the acceptance record>"}
+```
+
+The release page can be changed by whoever can write to the repository. The record and the list change only through a pull request to `develop`, so a user takes the source commit from there.
+From the first entry on, [the watch](#the-watch-of-plugin-dist) fails as long as `plugin-dist` has no attested release: do step 9 directly after this merge. If the default
+installation is no longer to be offered, do instead what [the watch](#the-watch-of-plugin-dist) says about that, in this same pull request.
+
 The [record of alpha.9](../../specs/066-system-one-shadow/release-acceptance-alpha9.md) is an example. Update `README.md`, `docs/STATUS.md`, `NATIVE_PLUGINS.md`, the pages of
 `docs/pilot`, `INSTALL.md` and `DATA_AND_LICENSE_NOTE.md`: replace `<tag>`, `<commit>` and every "pending the published build". With the pages of `docs/pilot` go
 `RELEASE_NOTES` in `tests/test_pilot_docs.py`, `TAG` and `COMMIT` in `scripts/try_managed_settings.py` with its test, and the default `TAG` of
@@ -366,24 +430,63 @@ machine: all nine checks passed with Codex 0.180.0 and with OpenCode 2.6.7. Clau
 ## 9. Move `plugin-dist`, only when that is decided
 
 A candidate stops before this step. It needs the three records of [the check of the public tags](#the-check-of-the-public-tags-on-the-three-hosts) for this version, each with status `passed`,
-`publicTags` `true` and `baselineVersion` `0.1.0-alpha.9`. When a release is to be the default, move the branch to the commit of its tag, as a fast-forward:
+`publicTags` `true` and `baselineVersion` `0.1.0-alpha.9`. It also needs the acceptance record and the entry of the release in the [list of releases](plugin-releases.json), both merged to `develop`.
 
+No host verifies what the branch holds: this push reaches everybody who follows it, attested or not. So the tag is checked again now, because it could have changed since step 7, and the
+commit is pushed by its number and not by the name of the tag. Put this in a file and run it with `bash`:
+
+<!-- step: move -->
 ```sh
-REMOTE=<address of the repository> TAG=agent-braid--v<version>
-MOVE=$(mktemp -d)/move.git
-git init -q --bare "$MOVE"
-git --git-dir="$MOVE" fetch -q "$REMOTE" "refs/tags/${TAG}:refs/tags/${TAG}" refs/heads/plugin-dist:refs/heads/plugin-dist
-git ls-remote "$REMOTE" refs/heads/plugin-dist "refs/tags/$TAG^{}"
-git --git-dir="$MOVE" push "$REMOTE" "refs/tags/$TAG^{commit}:refs/heads/plugin-dist"
+set -eu
+CHECKOUT=<absolute path of a clean checkout of develop with the acceptance record>
+REMOTE=<address of the repository> VERSION=<version>
+WORK=$(mktemp -d)
+cd "$CHECKOUT"
+[ -z "$(git status --porcelain)" ]
+[ "$(git rev-parse HEAD)" = "$(git ls-remote "$REMOTE" refs/heads/develop | cut -f1)" ]
+# The attestation, a fresh clone of the tag against the inventory, and the commits and the inventory of the list.
+python3 -B scripts/check_plugin_channel.py --before-move "$VERSION" --work "$WORK/tag"
+COMMIT=$(git -C "$WORK/tag/package" rev-parse HEAD)
+git init -q --bare "$WORK/move.git"
+git --git-dir="$WORK/move.git" fetch -q "$REMOTE" "$COMMIT" refs/heads/plugin-dist:refs/heads/plugin-dist
+git --git-dir="$WORK/move.git" merge-base --is-ancestor refs/heads/plugin-dist "$COMMIT"
+git --git-dir="$WORK/move.git" push "$REMOTE" "$COMMIT:refs/heads/plugin-dist"
+# What everybody gets now, against the same inventory.
+git -c advice.detachedHead=false clone -q --depth 1 --branch plugin-dist "$REMOTE" "$WORK/channel"
+(cd "$WORK/channel" && find . -path ./.git -prune -o ! -type d -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) |
+  diff "$WORK/tag/agent-braid-$VERSION-files.sha256" -
+python3 -B scripts/check_plugin_channel.py
+echo "plugin-dist is the attested release; delete $WORK"
 ```
 
-No host verifies what the branch holds: this push reaches everybody who follows it, attested or not. A clone of the branch can be compared with the release inventory as
-one of the tag.
+If it stops before the push, the branch did not move. If it stops after the push, somebody may already have what the branch holds: treat it as in step 10.
 
-The commit of step 5 has the `README.md` of the branch. A tag that was made before that file was tracked (0.1.0-alpha.10) has none: do not move the branch to it. Delete `$MOVE` afterwards.
+The commit of step 5 has the `README.md` of the branch. A tag that was made before that file was tracked (0.1.0-alpha.10) has none, and no attestation either: do not move the branch to it.
 
-GitHub refuses it when it is not a fast-forward; then stop. Repeat step 8 without `--ref`. The branch never goes back by a
-force push: a bad release is withdrawn as in step 10 and corrected by a new version.
+GitHub refuses the push when it is not a fast-forward; then stop. Start the watch by hand (`gh workflow run plugin-channel.yml --ref develop`), and repeat step 8 without `--ref`. The
+branch never goes back by a force push, and its ruleset refuses one: a bad release is withdrawn as in step 10 and corrected by a new version.
+
+### The watch of `plugin-dist`
+
+[plugin-channel.yml](../../.github/workflows/plugin-channel.yml) runs `scripts/check_plugin_channel.py` every day on `develop`. It has no secret and can only read.
+
+| State | Result |
+|---|---|
+| the list has attested releases, and the branch has the files of one that is not withdrawn, is immutable and passes the check of a user | passes |
+| the list has attested releases, and the branch has anything else | fails |
+| no attested release yet, and the branch is still at the commit of `until_first_attested` | passes with a warning that begins with `NOT ATTESTED`, until `last_day` |
+| no attested release yet, and the branch moved, or `last_day` is over | fails |
+| the branch or the release of the list is not on GitHub | fails |
+| GitHub did not answer, or the list is wrong | fails, with `NOT CHECKED`. During the check of a user it is `FAILED` too, and the output of the commands shows the reason |
+
+**Until the first attested release it says one thing only: that the branch did not move.** It does not make 0.1.0-alpha.9 attested, and that version stays withdrawn. After `last_day` the watch fails
+until the branch has an attested release, or a reviewed pull request sets another day and says why.
+
+The watch does not know whether the default installation is still offered, so to stop offering it does not end a failure. The pull request that removes that installation from the
+texts and from `install.sh` also removes `plugin-channel.yml` with its test, and says so. After that nothing watches the branch, and the installations that already follow it still do.
+
+What it does not do: it prevents nothing and notices a change only at its next run. GitHub can delay or drop a scheduled run, and in a public repository it turns the schedule off after 60
+days without activity. It sends the notice of a failed run to the user who made or last changed the schedule. Whoever can write to the repository can also turn the workflow off.
 
 ## 10. Withdraw a release
 
@@ -399,21 +502,25 @@ gh release view "$TAG" --json body --jq .body > body.md
   gh release edit "$TAG" --title "Agent Braid $VERSION (withdrawn)" --notes-file new-body.md --prerelease
 ```
 
-Keep the source archive and the other asset of the release ([why](#7-publish-the-pre-release)).
+Keep the source archive and the other asset of the release ([why](#7-publish-the-pre-release)). If the release is in the [list of releases](plugin-releases.json), add `"withdrawn": true` to
+its entry by a pull request: then [the watch](#the-watch-of-plugin-dist) fails while the branch has its files.
 
 If `plugin-dist` was moved to the withdrawn package, return it to the last good one with a new commit, which has the files of that tag and the tip of the branch as
-its parent. Whether the hosts then replace a higher version by a lower one was not tried: check it as in step 8, and say in the warning what a user has to do.
+its parent. If the good one is in the list of releases, check it first with `python3 -B scripts/check_plugin_channel.py --before-move <last good version>`, and compare the commit that it
+prints with `GOOD_COMMIT`. If it is not attested, the watch fails until the branch has an attested release again. Whether the hosts then replace a higher version by a lower one was not tried: check it as in step 8, and say in the warning what a user has to do.
 
 <!-- step: return -->
 ```sh
 set -eu
 REMOTE=<address of the repository> GOOD=agent-braid--v<last good version>
+GOOD_COMMIT=<package commit in the acceptance record of that version>
 PUBLISHER_NAME='<name in the commit>' PUBLISHER_EMAIL=<public address of the publisher>
 BACK=$(mktemp -d)/back.git
 git init -q --bare "$BACK"
 git --git-dir="$BACK" fetch -q "$REMOTE" "refs/tags/${GOOD}:refs/tags/${GOOD}" refs/heads/plugin-dist:refs/heads/plugin-dist
+[ "$(git --git-dir="$BACK" rev-parse "$GOOD^{commit}")" = "$GOOD_COMMIT" ]
 COMMIT=$(git --git-dir="$BACK" -c user.name="$PUBLISHER_NAME" -c user.email="$PUBLISHER_EMAIL" \
-  commit-tree "$GOOD^{tree}" -p refs/heads/plugin-dist -m "dist: return to the files of $GOOD")
+  commit-tree "$GOOD_COMMIT^{tree}" -p refs/heads/plugin-dist -m "dist: return to the files of $GOOD")
 git --git-dir="$BACK" push "$REMOTE" "$COMMIT:refs/heads/plugin-dist"
 ```
 
@@ -421,4 +528,59 @@ Run it as a file with `bash`, as in step 4, and delete `$BACK` afterwards.
 
 Then change every page that names the tag, publish the negative result, and correct it in a new version. A user can turn the plugin off with
 `claude plugin disable agent-braid@agent-braid --scope user`. Delete a tag only when it holds something that must not be public, such as a secret or
-personal data; that does not take it from anybody who has it, and it breaks the update of their marketplace.
+personal data; that does not take it from anybody who has it, and it breaks the update of their marketplace. The owner must then delete the release first and turn the ruleset of the tags off for that
+moment. The name of a tag of an immutable release cannot be used again.
+
+## Settings of the repository, for the owner
+
+Only the owner does this, once. **No agent and no script of this repository changes a setting.** Do it before the tag of the first attested release is pushed. Each setting
+can be made on the page or with the command; the commands need `gh` with the login of an administrator. On 2026-12-29 none of the three was there.
+
+**1. Immutable releases.** *What it does:* when a release is published, its tag and its assets are locked. The tag cannot be moved, or deleted while the release exists, and its name cannot be used
+again. It applies only to releases that are published afterwards: 0.1.0-alpha.10 and earlier stay as they are.
+
+- Page: Settings, section "Releases", select "Enable release immutability".
+- Command: `gh api -X PUT repos/jayanez/agent-braid/immutable-releases`
+- Undo: clear the same box, or `gh api -X DELETE repos/jayanez/agent-braid/immutable-releases`. GitHub does not say what that does to releases that are already immutable.
+
+**2. Ruleset for the tags.** *What it does:* nobody can move or delete a tag `agent-braid--v*`, the owner included. New tags can still be pushed. It covers the older tags, and the time between the push
+of a tag and the publication of its release.
+
+- Page: Settings, Rulesets, New ruleset, New tag ruleset. Name `release tags`, enforcement "Active", empty bypass list, target by pattern `agent-braid--v*`, rules "Restrict updates" and "Restrict deletions". No other rule.
+- Command:
+
+```sh
+gh api -X POST repos/jayanez/agent-braid/rulesets --input - <<'JSON'
+{"name": "release tags", "target": "tag", "enforcement": "active", "bypass_actors": [],
+ "conditions": {"ref_name": {"include": ["refs/tags/agent-braid--v*"], "exclude": []}},
+ "rules": [{"type": "update"}, {"type": "deletion"}]}
+JSON
+```
+
+**3. Ruleset for `plugin-dist`.** *What it does:* nobody can force a push to the branch or delete it. Step 9 and the return of step 10 still work, because both are a fast-forward. It does
+not stop an ordinary push by somebody who may write: that is why there is a watch.
+
+- Page: Settings, Rulesets, New ruleset, New branch ruleset. Name `plugin-dist`, enforcement "Active", empty bypass list, target by pattern `plugin-dist`, rules "Restrict deletions" and "Block force pushes". No other rule.
+- Command:
+
+```sh
+gh api -X POST repos/jayanez/agent-braid/rulesets --input - <<'JSON'
+{"name": "plugin-dist", "target": "branch", "enforcement": "active", "bypass_actors": [],
+ "conditions": {"ref_name": {"include": ["refs/heads/plugin-dist"], "exclude": []}},
+ "rules": [{"type": "non_fast_forward"}, {"type": "deletion"}]}
+JSON
+```
+
+*Undo 2 or 3:* on its page, set the enforcement to "Disabled" or delete the ruleset. Or `gh api repos/jayanez/agent-braid/rulesets --jq '.[] | [.id, .name]'` gives its number, and
+`gh api -X DELETE repos/jayanez/agent-braid/rulesets/<number>` deletes it.
+
+*Check all three:* `settings.sh` of [step 4](#4-prepare-the-publication) ends with `the settings are there`. Whoever has the full access of the owner can undo them, so they protect against
+mistakes and against a token without administrator rights, not against the loss of the owner's account.
+
+Read on 2026-12-29 in the documentation of GitHub:
+[immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases),
+[how to turn them on](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes),
+[rules of a ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets),
+[REST API for rulesets](https://docs.github.com/en/rest/repos/rules) and
+[scheduled workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+Not tried: the commands that change a setting, and a release under these settings, because both would write to the repository.

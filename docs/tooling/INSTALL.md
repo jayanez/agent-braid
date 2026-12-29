@@ -7,6 +7,9 @@ discovery, repository suggestions, setup, diagnostics, update and removal.
 It includes the optional curl installer and clearly separates local candidates
 from public distribution readiness.
 
+No host and no installer verifies where a release comes from. For versions after `0.1.0-alpha.10` you can do it yourself:
+[check a release before you install it](NATIVE_PLUGINS.md#check-a-release-before-you-install-it).
+
 ## Python installation and legacy lifecycle
 
 This is the frozen fallback (`agent-braid tooling install`, no contract change)

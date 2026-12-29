@@ -241,7 +241,7 @@ per-probe owner authorization but no ADR, and run first.
 
 ## VIS.1b — Local replay export
 
-T021 is the active task after T035. T014, T018, T022, T027 and T039 are deferred
+T021 was the active task after T035, and is done. T014, T018, T022, T027 and T039 are deferred
 and retained below for historical traceability. They are outside this delivery.
 
 - [ ] T014 (REQ-002 / SC-002): Host stream adapters (`claude -p` stream-json,
@@ -261,12 +261,14 @@ and retained below for historical traceability. They are outside this delivery.
   `agent_braid/view_serve.py`, `agent_braid/view_cli.py`,
   `tests/test_view_serve.py`. Dependencies: T035 (keep), T017, T018.
   Verification: procedure_007.
-- [ ] T021 (REQ-008 / SC-008): Implement explicit local export from an existing
+- [x] T021 (REQ-008 / SC-008): Implement explicit local export from an existing
   validated replay with SPEC-043 destination rules and deterministic redaction.
   Omit effort events; preserve permitted source references. Reject invalid input
   and refused destinations without creating a file. Verify round-trip replay.
   Files: `agent_braid/view_export.py`, `agent_braid/view_cli.py`, `tests/test_view_export.py`.
-  Dependencies: T020, T035. Verification: procedure_008.
+  Dependencies: T020, T035. Verification: procedure_008. Done 2026-12-16: #1985 (`dbbbe86f`).
+  Ticked 2026-12-29, after a comparison with procedure_008: each of its steps has a test, and
+  `python3 -m unittest tests.test_view_export` passed on macOS arm64 on that date.
 - [ ] T027 (REQ-011 / SC-011): `view_render.py` ASCII, braille, SVG and RGBA
   frames; `/frame.svg` and `/frame.txt`. Files: `agent_braid/view_render.py`,
   `tests/test_view_render.py`. Dependencies: T035 (keep), T020. Verification:

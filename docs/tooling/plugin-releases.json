@@ -1,0 +1,8 @@
+{
+  "attested": [],
+  "until_first_attested": {
+    "version": "0.1.0-alpha.9",
+    "commit": "fb6db542f547db28df41ea34e7bbe997ed09c81a",
+    "last_day": "2027-02-28"
+  }
+}

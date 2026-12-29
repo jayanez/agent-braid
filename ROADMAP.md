@@ -3,7 +3,7 @@
 The roadmap follows evidence, not calendar promises. Milestones are exit-criterion driven.
 This file holds the plan. Current state, with dates and evidence, is in
 [docs/STATUS.md](docs/STATUS.md) (counts of specs and milestones: its
-[current-state section](docs/STATUS.md#current-state--2026-11-26)); the
+[current-state section](docs/STATUS.md#current-state--2026-12-29)); the
 [spec and milestone index](docs/development/SPEC_MILESTONE_INDEX.md) maps every
 spec to its GitHub milestone. Titles follow `ID — Capability`;
 track prefixes do not establish an implementation sequence. Historical closure
@@ -320,7 +320,7 @@ SPEC-039–044 completion. See [installation](docs/tooling/NATIVE_PLUGINS.md) an
 close M4.5 or satisfy its pending registered native/human evaluation.
 
 **Status:** [milestone 19](https://github.com/jayanez/agent-braid/milestone/19), adjacent
-to M4; its state and task counts are in [STATUS](docs/STATUS.md#milestones-on-github-2026-11-26)
+to M4; its state and task counts are in [STATUS](docs/STATUS.md#milestones-on-github-2026-12-29)
 (closed 2026-10-31, #799 and #800, with remaining specs mapped to Deferred #24).
 SPEC-039/040/042 retain their recorded bounded acceptance. Native Codex/Claude
 acceptance and human interpretation are not recorded. Telemetry remains default-off
@@ -699,7 +699,7 @@ host decisions and writes no host configuration.
 
 | Track | Scope | State |
 |---|---|---|
-| VIS.1 | VIS.1a coordination viewer; VIS.1b manual local replay export (SPEC-061 T021) | T035 re-scoped VIS.1b on 2026-12-14. Export remains open. |
+| VIS.1 | VIS.1a coordination viewer; VIS.1b manual local replay export (SPEC-061 T021) | T035 re-scoped VIS.1b on 2026-12-14. The export (T021) merged on 2026-12-16. The pending-attention inbox is built and not accepted. |
 | VIS.2 | Claude Code mod pane | Deferred at T035 |
 | VIS.3 | Codex-specific app, hooks and terminal UI | Deferred at T035 |
 | VIS.4 | Isolated ThinkRail/Pi capability check | Re-scoped at T035. UI check pending. |
@@ -734,7 +734,7 @@ CLI subscription route only (extra cash spend EUR 0), first target the
 
 **Status:** per-milestone state, dates and results are in the Optimization rows of
 [STATUS](docs/STATUS.md#evidence-boundaries-by-milestone) and the
-[GitHub milestones](docs/STATUS.md#milestones-on-github-2026-11-26). BL.0 delivered
+[GitHub milestones](docs/STATUS.md#milestones-on-github-2026-12-29). BL.0 delivered
 the experimental `agent-braid lightning init|validate|status|purge` commands and
 `plugin setup --lightning`; BL.1 and BL.2 added subscription-route host runs and
 optimizer calls in the laboratory. As of 2026-11-26 nothing is promoted or released.
