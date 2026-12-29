@@ -43,7 +43,8 @@ The copies are `bin/python`, `bin/python3` and `lib/libpython3*`. `launch` uses 
 - **Launch.** No change.
 - **Licence notices.** All stay in the package: `python3.12` still contains the same libraries.
 - **Qualification.** `qualify_beta_candidate.py` takes the installer and the corpus from the archive inside the build. It gets
-  `--source-archive`, checked against `provenance.json` before unpacking; baselines with `sources/` still pass. `plugin-build.yml` and
+  `--source-archive`, checked against `provenance.json` before unpacking; baselines with `sources/` still pass, and a baseline without it needs no
+  archive (a test covers both). `plugin-build.yml` and
   `plugin-qualification.yml` carry the archive beside the build. All this goes in the builder's pull request.
 - **`RELEASE_RUNBOOK.md`.** Step 7 ("No assets") uploads the archive directly after the tag and checks an anonymous download. Step 9 gets a
   tracked `README.md` for `plugin-dist`, the only file that comparisons leave out. Step 10 keeps the asset, and returns a moved branch to
@@ -95,3 +96,9 @@ One build gives tags `agent-braid-<platform>--v<version>` and branches `plugin-d
 - Without a Linux session, the Linux tag says so, and its branch and default wait.
 - Each branch has a tracked README.
 - The version check covers every kind of tag, `measure_first_answer.py` accepts `_`, Codex gets `--sparse`, and the default changes last.
+- Files outside `runtime/`, `sources/`, `provenance.json` and `package-inventory.json` are equal in all packages.
+- The first commit of a platform branch has no parent, and the release checks that the branch is absent; later ones follow the last tag.
+- Claude Code and Codex refuse another ref until the marketplace is removed. OpenCode adds a second entry and the old server can win, so
+  the installer stops at the first one.
+- On the wrong platform, `launch` and the installer name the platform of the package and the ref with both.
+- The full draft of A is in the pull request of this decision.
