@@ -99,7 +99,7 @@ def find(host: str, plugin_root: Path, legacy, project: Path | None = None) -> t
         if host == 'opencode':
             servers, complete = _opencode_servers(project, plugin_root)
         else:
-            servers = {'claude': _claude_servers, 'codex': _codex_servers}[host]()
+            servers = _codex_servers() if host == 'codex' else _claude_servers()
     except (OSError, ValueError, RecursionError):
         servers, complete = [], False
     try:

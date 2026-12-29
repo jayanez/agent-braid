@@ -20,7 +20,6 @@ from .git_analysis_env import absolute_search_path
 SCHEMA = 'agent-braid-plugin-support/v0.1'
 _VERSION = re.compile(r'\d{1,5}(\.\d{1,5}){1,3}((-(alpha|beta|rc)\.|a|b|rc)\d{1,4})?')
 _HOST_VERSION = re.compile(rb'(?:[a-z-]{1,20} )?v?(\d{1,5}(?:\.\d{1,5}){1,3})(?![\d.])')
-_HOST_COMMANDS = {'claude-code': 'claude', 'codex': 'codex', 'opencode': 'opencode'}
 STATUSES = ('configured', 'setup-required', 'migration-required', 'registry-unusable')
 VERDICTS = ('ok', 'action-required', 'failed')
 PROBLEMS = ('git-unavailable', 'git-version-unreadable', 'git-too-old', 'git-timeout', 'git-refuses', 'git-data-elsewhere',
@@ -57,7 +56,8 @@ def _codes(items, allowed) -> dict:
 
 def host_version(host: str) -> str | None:
     """The number that `<host> --version` prints; None when the host is not found or does not answer. It starts no session."""
-    path = shutil.which(_HOST_COMMANDS[host], path=absolute_search_path(os.environ.get('PATH')))
+    command = host_registry.spelling(host, 'plugin-assets')  # that surface stores the name of the program
+    path = shutil.which(command, path=absolute_search_path(os.environ.get('PATH')))
     if path is None:
         return None
     try:
