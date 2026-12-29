@@ -44,10 +44,12 @@ followed in the same way. So a caller that gives an answer reads the place with 
 and before it gives it, calls ``check``, also when the answer is an error. ``check`` reads the place again and refuses
 when an entry on the way to it, from ``.git`` up to the root of the file system, may have been exchanged meanwhile,
 also when it is back: a rename gives the entry and the directory that holds it a new change time, which no program can
-set. Two ordinary writes, one in ``.git`` and one at the top of the checkout, look the same, and then the caller has to
-ask again. What this does not see: an exchange inside the Git directory (of its ``refs``, or a ``commondir`` that comes
-and goes), one of the checkout or of a directory above it that is undone and followed by a new entry in that directory,
-a mount, and a file system that keeps no change time for a rename.
+set. Two ordinary writes look the same when they are in two directories of which one holds the other: ``.git`` and the
+top of the checkout, the top of the checkout and the directory that holds it, or the entry of a worktree in the Git
+directory and the list of worktrees. Then the caller has to ask again. What this does not see: an exchange inside the Git
+directory (of its ``refs``, or a ``commondir`` that comes and goes), one of a directory above the checkout that is undone
+and followed by a new entry in that directory (new entries are common there, so they are no sign), a mount, and a file
+system that keeps no change time for a rename.
 
 Everything else raises ``Elsewhere`` with its reason, which names no path, and with ``remedy``: ``repair``
 for the entry of a worktree that does not name the root back, ``configure`` for a plain Git directory that
@@ -279,17 +281,18 @@ def _way(path: Path) -> list[tuple[int, int, int, int, bool] | None]:
     return found
 
 
-def _exchanged(before: list, after: list) -> bool:
-    """Whether an entry on the way may be, or may have been, another one."""
+def _exchanged(before: list, after: list, strict: int) -> bool:
+    """Whether an entry on the way may be, or may have been, another one; see the module text for ``strict``, the last
+    level where a new entry excuses nothing."""
     for level, (was, now) in enumerate(zip(before, after)):
         if was == now:
             continue
         if was is None or now is None or was[:2] != now[:2] or not now[4]:
             return True
         # A new entry in a directory changes its times too, so it counts only together with the directory that holds it.
-        # Higher up both change often (a home or a temporary directory): there the last event must be no new entry, which
-        # sets the two times to one value.
-        if before[level + 1:level + 2] != after[level + 1:level + 2] and (level == 0 or now[2] != now[3]):
+        # Above the checkout both change often (a home or a temporary directory): there the last event must be no new entry,
+        # which sets the two times to one value.
+        if before[level + 1:level + 2] != after[level + 1:level + 2] and (level <= strict or now[2] != now[3]):
             return True
     return False
 
@@ -314,5 +317,6 @@ class Held:
 
     def check(self) -> None:
         # The second look comes first: what is exchanged during it changes a time as well.
-        if self.read() != self.found or any(_exchanged(way, _way(path)) for path, way in self.ways.items()):
+        # What holds a `.git` is a checkout, and its own times count too (level 1).
+        if self.read() != self.found or any(_exchanged(way, _way(path), path.name == '.git') for path, way in self.ways.items()):
             raise Elsewhere(EXCHANGED)

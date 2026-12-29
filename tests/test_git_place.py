@@ -84,6 +84,19 @@ class PlaceTests(unittest.TestCase):
         with self.assertRaises(Elsewhere):
             held.check()
 
+    def test_an_exchange_of_the_checkout_that_a_new_file_follows_is_seen(self):
+        """The new file sets the times of the checkout once more; the directory that holds the checkout still shows it."""
+        linked = self.base / 'linked'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        for root, path in ((self.repo, self.repo), (linked, linked), (linked, self.repo)):
+            with self.subTest(root=root.name, path=path.name):
+                held = self.held(root)
+                path.rename(self.base / 'away')
+                (self.base / 'away').rename(path)
+                (path / f'after-{root.name}').write_text('new')
+                with self.assertRaisesRegex(Elsewhere, 'may have been exchanged'):
+                    held.check()
+
     def test_ordinary_work_is_no_exchange(self):
         linked = self.base / 'linked'
         git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
@@ -95,6 +108,10 @@ class PlaceTests(unittest.TestCase):
         (self.base / 'beside').mkdir()
         for each in held:
             each.check()
+        # A new worktree of the repository changes the directory of the worktrees and `.git` above it: no checkout is there.
+        held = self.held(linked)
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', self.base / 'another')
+        held.check()
         held = self.held(self.repo)
         (self.repo / 'new.txt').write_text('new')
         held.check()
