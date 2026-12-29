@@ -47,6 +47,62 @@ class PlaceTests(unittest.TestCase):
             place(root, **options)
         self.assertNotIn(str(self.base), str(caught.exception))
 
+    def held(self, root=None):
+        root = root or self.repo
+        return git_place.Held(root, lambda: place(root, configured=True))
+
+    def test_an_exchange_that_was_undone_is_seen(self):
+        linked = self.base / 'linked'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        away, foreign = self.base / 'away', self.private / '.git'
+
+        def by_a_link(path):
+            path.rename(away), path.symlink_to(foreign), path.unlink(), away.rename(path)
+
+        def by_a_file(path):
+            path.rename(away), path.write_text(f'gitdir: {foreign}\n'), path.unlink(), away.rename(path)
+        cases = [(self.repo, self.repo / '.git', how) for how in (by_a_link, by_a_file)]
+        cases += [(linked, linked / '.git', by_a_link), (linked, self.repo / '.git', by_a_link), (self.repo, self.repo, by_a_link),
+                  (linked, self.repo / '.git' / 'worktrees' / 'linked', by_a_link), (linked, linked, by_a_link)]
+        for root, path, how in cases:
+            with self.subTest(root=root.name, path=path.name, how=how.__name__):
+                held, was = self.held(root), path.lstat().st_ino
+                held.check()
+                how(path)
+                self.assertEqual((path.lstat().st_ino, place(root)), (was, held.found))  # nothing is left of it
+                with self.assertRaisesRegex(Elsewhere, 'may have been exchanged') as caught:
+                    held.check()
+                self.assertNotIn(str(self.base), str(caught.exception))
+                self.held(root).check()
+
+    def test_an_exchange_that_stays_is_seen(self):
+        held = self.held()
+        (self.repo / '.git').rename(self.base / 'away')
+        with self.assertRaises(Elsewhere):
+            held.check()
+        (self.repo / '.git').symlink_to(self.private / '.git')
+        with self.assertRaises(Elsewhere):
+            held.check()
+
+    def test_ordinary_work_is_no_exchange(self):
+        linked = self.base / 'linked'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        held = [self.held(self.repo), self.held(linked)]
+        for root in (self.repo, linked):
+            git('-C', root, 'commit', '-q', '--allow-empty', '-m', 'more')
+        git('-C', self.repo, 'branch', 'other')
+        git('-C', self.repo, 'pack-refs', '--all')
+        (self.base / 'beside').mkdir()
+        for each in held:
+            each.check()
+        held = self.held(self.repo)
+        (self.repo / 'new.txt').write_text('new')
+        held.check()
+        # Both at once cannot be told from an exchange that was undone.
+        git('-C', self.repo, 'add', 'new.txt')
+        with self.assertRaisesRegex(Elsewhere, 'ask again'):
+            held.check()
+
     def test_a_checkout_with_its_own_git_directory(self):
         self.assertEqual(place(self.repo), ('own', self.repo / '.git'))
 

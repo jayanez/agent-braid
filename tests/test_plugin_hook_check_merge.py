@@ -155,6 +155,23 @@ class CommandTests(Base):
             with self.subTest(name):
                 self.assertEqual((self.merge('git merge zq-side', **{name: value}), self.lines()), ('{}', []))
 
+    def test_a_git_directory_that_is_exchanged_during_the_commands_gives_no_notice(self):
+        """Another process puts the `.git` of a repository that is not registered in place for each command after the
+        place check. The same branch is in conflict there, so its commit would be in the notice."""
+        other, real = self.user / 'other', shutil.which('git')
+        git('clone', '-q', '--no-local', self.zq, other)
+        git('-C', other, 'switch', '-q', '-c', 'zq-side', 'origin/zq-side')
+        git('-C', other, 'commit', '-q', '--amend', '-m', 'theirs')
+        git('-C', other, 'switch', '-q', 'main')
+        entry, away, used = self.zq / '.git', self.base / 'away', self.base / 'used'
+        for put in (f'ln -s {other}/.git {entry}', f"echo 'gitdir: {other}/.git' > {entry}"):
+            self.fake_git(f'case "$*" in *--show-toplevel\\ --git-common-dir|*version) exec {real} "$@";; esac\n'
+                          f'mv {entry} {away}; {put}\n{real} "$@"; code=$?\nrm {entry}; mv {away} {entry}\n'
+                          f'echo >> {used}; exit $code')
+            with self.subTest(put=put.split()[0]):
+                self.assertEqual((self.merge('git merge zq-side'), self.lines()), ('{}', []))
+                self.assertTrue(used.exists())
+
     def test_every_command_form(self):
         self.other_names()
         listed = ['git', '-C', str(self.zq), 'for-each-ref', '--format=%(objectname) %(refname)']
