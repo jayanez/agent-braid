@@ -129,7 +129,11 @@ class PluginTelemetryTests(unittest.TestCase):
                 status = router.status()
                 self.assertEqual(status['telemetry']['store'], {'location': location})
                 self.assertEqual(status['registryHome'], str(self.home))
-        self.assertFalse(user.exists())
+                if location:
+                    written = Path(location).expanduser()
+                    self.assertFalse(written.exists())  # the status creates nothing
+                    telemetry.Store().record('cli', 'analyze', 'ok', 1)
+                    self.assertTrue((written / 'metrics.sqlite3').is_file())
 
     def test_a_consent_withdrawn_during_a_call_is_not_counted(self):
         router = self.start()
