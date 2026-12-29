@@ -135,7 +135,7 @@ measured profile lacks them is published as a limit.
 | OpenCode | No page read says that a ChatGPT sign-in brings connectors, and none names a switch for that. [Configuration of an organization](https://opencode.ai/docs/enterprise/) comes with a Console or company sign-in, which is not used. A [policy](https://opencode.ai/docs/policies/) denies `mcp.use` for `*` and allows it for `agent-braid` | With two invented servers in the configuration, `mcp list` showed both without the policy and only the allowed one with it |
 
 What a real sign-in brings is [N]. So after it, **before the first route trial**, `claude mcp list`, `codex mcp list` and
-`opencode mcp list` must show only the server of the plugin; `claude plugin list --json` no plugin `@synced`; the configuration directory no
+`opencode mcp list --standalone` must show only the server of the plugin; `claude plugin list --json` no plugin `@synced`; the configuration directory no
 synced skill; `codex features list` both features `false`; and `codex -c features.remote_plugin=true plugin list` no plugin "installed, enabled"
 but Agent Braid. One "installed, disabled" is off. That list asks only for the global plugins of the account, not for those of a workspace
 or made by the user; the default covers them too.
