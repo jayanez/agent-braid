@@ -147,7 +147,7 @@ class ReleaseCheckTests(unittest.TestCase):
         def checked(package, digest):
             version = qualify.read_json(package / MAIN / 'provenance.json')['version']
             with mock.patch.object(qualify, 'need'), mock.patch.object(qualify, 'file_hash'):  # a fixture has no runtime
-                return qualify.check_build(package, digest, version, 'macos-arm64', candidate=True)['variant']
+                return qualify.check_build(package, digest, version, 'macos-arm64', source_archive=Path('archive'))['variant']
 
         for found, (package, digest) in self.builds.items():
             with self.subTest(found):
@@ -166,6 +166,7 @@ class ReleaseCheckTests(unittest.TestCase):
         archive = self.directory / 'agent-braid-plugin.tar.gz'
         with tarfile.open(archive, 'w:gz') as stream:
             stream.add(self.builds['inbox'][0], 'build')
+            stream.add(self.notes, 'build-source/agent-braid-source.tar.gz')
             stream.add(self.notes, 'files.sha256')
         code, printed, reason = self.check(archive, 'inbox', release_notes=self.notes)
         self.assertEqual((code, (printed or {}).get('treeSha256')), (0, self.builds['inbox'][1]), reason)

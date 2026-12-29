@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import ast
 import compileall
+from datetime import datetime, timezone
 import gzip
 import hashlib
 from importlib import metadata
@@ -39,11 +40,12 @@ RUNTIME_LICENSES = ROOT / 'integrations/agent-braid/plugin/runtime-licenses'
 # interface to Berkeley DB, and the installer of pip. They would add Tcl/Tk, X11, Berkeley DB and what pip carries.
 OMITTED_MODULES = frozenset({'tkinter', '_tkinter', 'idlelib', 'turtle', 'turtledemo', '_dbm', 'ensurepip'})
 # The terminal capability databases stay out too: the CLI and MCP never use them, and some entries are cyclic symlinks.
+# So do the other copies of the interpreter: `launch` starts bin/python3.12, and no other native file names libpython.
 OMITTED_RUNTIME = re.compile(
-    r'python/(share/terminfo|bin/idle3[^/]*|lib/(lib)?(tcl|tk|itcl|thread)[^/]*|lib/python3\.12/'
+    r'python/(share/terminfo|bin/python3?|lib/libpython3[^/]*|bin/idle3[^/]*|lib/(lib)?(tcl|tk|itcl|thread)[^/]*|lib/python3\.12/'
     r'(tkinter|idlelib|turtledemo|ensurepip|turtle\.py|lib-dynload/_(dbm|tkinter)\.[^/]*))(/.*)?')
 # The native files of CPython itself; every other one needs an entry in the licence list.
-CPYTHON_NATIVE = re.compile(r'bin/python(3(\.12)?)?|lib/libpython3[^/]*|lib/python3\.12/config-3\.12-[^/]*/python\.o')
+CPYTHON_NATIVE = re.compile(r'bin/python3\.12|lib/python3\.12/config-3\.12-[^/]*/python\.o')
 PACKAGE_LICENSE = re.compile(r'\.dist-info/licenses/(license|copying)', re.IGNORECASE)
 NATIVE_MAGIC = (b'\x7fELF', b'\xcf\xfa\xed\xfe', b'\xca\xfe\xba\xbe', b'!<ar')  # ELF, Mach-O, universal Mach-O, archive
 ENGINEERING_MARKER = 'ENGINEERING-ONLY.json'
@@ -75,6 +77,14 @@ def copy_tracked_workflows(source, destination):
 
 
 PLUGIN_NAME = 'agent-braid'
+# The corresponding source is an asset of the release of the same tag, and not a part of the package.
+SOURCE_ARCHIVE = f'agent-braid-{VERSION}-source.tar.gz'
+SOURCE_URL = f'https://github.com/jayanez/agent-braid/releases/download/agent-braid--v{VERSION}/{SOURCE_ARCHIVE}'
+SBOM_NAME = 'sbom.cdx.json'
+VENDORED_WEB = ROOT / 'integrations/agent-braid-view/web/vendor/manifest.json'
+# The SPDX identifiers that the licence lists and the packages use. Another text is written as a name, not as an expression.
+SPDX_LICENSES = frozenset('''0BSD AGPL-3.0-only Apache-2.0 BSD-2-Clause BSD-3-Clause GPL-2.0-only LGPL-2.1-or-later LLVM-exception MIT MIT-0
+    PSF-2.0 Unicode-3.0 Unicode-DFS-2016 Unlicense X11 Zlib bzip2-1.0.6'''.split())
 # The companion of SPEC-094: a plugin of its own for Claude Code, only with --include-notices.
 NOTICES_NAME = 'agent-braid-notify'
 # Its closed layout, and whether the file is executable.
@@ -457,6 +467,65 @@ def write_source_archive(path, root, relatives, epoch):
                 archive.add(file, arcname=relative, recursive=False, filter=normalize)
 
 
+def package_readme(text, commit):
+    """The README of the package with the two places where the corresponding source is; a ValueError when one is not named."""
+    for token, value in (('{sourceArchiveUrl}', SOURCE_URL), ('{sourceCommit}', commit)):
+        if token not in text:
+            raise ValueError(f'The package README does not say where the source is: {token} is missing')
+        text = text.replace(token, value)
+    return text
+
+
+def software_bill(runtimes, dependencies, licenses, vendored, source_sha256, epoch):
+    """The components of the package as CycloneDX 1.6 JSON, from the lists that the build has checked and nothing else.
+
+    ``runtimes`` and ``dependencies`` are those of ``provenance.json``; ``licenses`` has ``libraries.json`` and ``crates.json``."""
+    listed, crates = (json.loads((Path(licenses) / x).read_text(encoding='utf-8')) for x in ('libraries.json', 'crates.json'))
+    components = {}
+
+    def add(name, version, license, platforms, *, purl=None, sha256=None, **more):
+        stated = version if version[:1].isdigit() else None  # one library has a sentence there
+        key = purl or (f'{name}@{stated}' if stated else name)
+        words = set(re.findall(r'[^\s()]+', license)) - {'AND', 'OR', 'WITH'}
+        component = components.setdefault(key, {
+            'type': 'library', 'bom-ref': key, 'name': name, **({'version': stated} if stated else {}),
+            'licenses': [{'expression': license} if words <= SPDX_LICENSES else {'license': {'name': license}}],
+            **({'purl': purl} if purl else {}), **({'hashes': [{'alg': 'SHA-256', 'content': sha256}]} if sha256 else {}),
+            **more, 'properties': []})
+        component['properties'] += [{'name': 'agent-braid:platform', 'value': x} for x in platforms]
+
+    purls = {(x['name'], x['version']): x.get('purl') for x in listed['libraries']}
+    for platform, runtime in sorted(runtimes.items()):
+        for library in runtime['libraries']:
+            add(library['name'], library['version'], library['license'], [platform], purl=purls[library['name'], library['version']])
+        for package in dependencies[platform]:
+            name = package['name'].lower().replace('_', '-')
+            add(package['name'], package['version'], package['license'], [platform],  # the product itself is not on PyPI
+                purl=None if name == PLUGIN_NAME else f"pkg:pypi/{name}@{package['version']}")
+    components[next(x for x in components if x.startswith('CPython@'))]['externalReferences'] = [
+        {'type': 'distribution', 'url': runtime['url'], 'comment': platform, 'hashes': [{'alg': 'SHA-256', 'content': runtime['sha256']}]}
+        for platform, runtime in sorted(runtimes.items())]
+    for crate in crates['crates']:
+        add(crate['name'], crate['version'], crate['license'], sorted(runtimes),
+            purl=f"pkg:cargo/{crate['name']}@{crate['version']}", sha256=crate['sha256'])
+    stated = {x['name']: x['license'] for x in next(iter(dependencies.values()))}
+    for crate in crates['ownCrates']:
+        if crate['partOf'] in stated:
+            add(crate['name'], crate['version'], stated[crate['partOf']], sorted(runtimes), description=f"A crate of {crate['partOf']}")
+    add(vendored['package'], vendored['version'], 'MIT', sorted(runtimes), purl=f"pkg:npm/{vendored['package']}@{vendored['version']}")
+    root = f'{PLUGIN_NAME}-plugin@{VERSION}'
+    limits = [*listed['notListed'], 'The list has every crate that an SBOM of a wheel names, also those that only its build uses.']
+    return {'$schema': 'http://cyclonedx.org/schema/bom-1.6.schema.json', 'bomFormat': 'CycloneDX', 'specVersion': '1.6', 'version': 1,
+            'metadata': {'timestamp': datetime.fromtimestamp(epoch, timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                         'component': {'type': 'application', 'bom-ref': root, 'name': PLUGIN_NAME, 'version': VERSION,
+                                       'licenses': [{'expression': 'AGPL-3.0-only'}],
+                                       'externalReferences': [{'type': 'source-distribution', 'url': SOURCE_URL,
+                                                               'hashes': [{'alg': 'SHA-256', 'content': source_sha256}]}]},
+                         'properties': [{'name': 'agent-braid:limit', 'value': x} for x in limits]},
+            'components': [components[x] for x in sorted(components)],
+            'compositions': [{'aggregate': 'incomplete', 'assemblies': [root]}]}
+
+
 def tree_digest(root):
     """One SHA-256 for a whole build: every path, its content hash and its executable bit."""
     return hashlib.sha256(json.dumps(inventory(root), sort_keys=True).encode()).hexdigest()
@@ -482,8 +551,9 @@ def verify_engineering_marker(plugin):
 def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workflows=False, include_opencode=True,
              include_harness=False, include_notices=False):
     output = Path(output).resolve()
-    if output.exists() or output.is_relative_to(ROOT):
-        raise ValueError('Build into a new directory outside the source checkout')
+    source_output = output.with_name(output.name + '-source')
+    if output.exists() or source_output.exists() or output.is_relative_to(ROOT):
+        raise ValueError('Build into a new directory outside the source checkout; the one with -source after its name must be new too')
     dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT))
     if dirty and not allow_dirty:
         raise ValueError('Commit the exact candidate before building, or explicitly mark an --allow-dirty engineering artifact')
@@ -507,8 +577,21 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
         (staging / '.gitattributes').write_text(DISTRIBUTION_ATTRIBUTES)
         plugin = staging / 'plugins/agent-braid'
         plugin.mkdir(parents=True)
+        # Corresponding tracked sources only; never package unrelated untracked local files.
+        # Decision: the default (non-opt-in) source archive keeps the tracked workflow sources. The AGPL
+        # corresponding-source obligation covers the repository at this commit, and the files are inert
+        # source text there; only the plugin tree (plugin/workflows) is gated by --include-workflows.
+        sources = staging / 'sources'
+        sources.mkdir()
+        source_archive = sources / SOURCE_ARCHIVE
+        paths = subprocess.check_output(['git', 'ls-files', '--cached', '-z'], cwd=ROOT).split(b'\0')
+        write_source_archive(source_archive, ROOT, [os.fsdecode(raw) for raw in paths if raw], epoch)
+        # The wheel is built from that archive: setuptools takes every file of a build/lib that an earlier build left in a checkout.
+        checkout = staging / 'checkout'
+        with tarfile.open(source_archive, 'r:gz') as stream:
+            stream.extractall(checkout, filter='data')
         wheels = staging / 'wheels'
-        subprocess.run([sys.executable, '-m', 'build', '--wheel', '--outdir', str(wheels), str(ROOT)], check=True,
+        subprocess.run([sys.executable, '-m', 'build', '--wheel', '--outdir', str(wheels), str(checkout)], check=True,
                        # The constraint pins the build backend, whose version is written into the wheel.
                        # pip splits this variable at spaces, so it gets a URL and not a path.
                        env={**os.environ, 'SOURCE_DATE_EPOCH': str(epoch), 'PIP_CONSTRAINT': BUILD_TOOLS_LOCK.as_uri()})
@@ -639,11 +722,15 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
             _json(staging / '.claude-plugin/marketplace.json', market)
         for filename in ('LICENSE', 'NOTICE', 'TRADEMARKS.md'):
             shutil.copyfile(ROOT / filename, plugin / filename)
-        shutil.copyfile(ROOT / 'docs/tooling/PLUGIN_PACKAGE_README.md', plugin / 'README.md')
+        readme = (ROOT / 'docs/tooling/PLUGIN_PACKAGE_README.md').read_text(encoding='utf-8')
+        (plugin / 'README.md').write_text(package_readme(readme, candidate), encoding='utf-8')
+        _json(plugin / SBOM_NAME, software_bill(runtime_provenance, package_licenses, plugin / 'LICENSES/runtime',
+                                                json.loads(VENDORED_WEB.read_text()), file_hash(source_archive), epoch))
         (plugin / 'assets').mkdir()
         shutil.copyfile(ROOT / 'integrations/agent-braid/plugin/icon.svg', plugin / 'assets/icon.svg')
         _json(plugin / 'provenance.json', {'schema': 'agent-braid-plugin-provenance/v1', 'version': VERSION,
-            'sourceCommit': candidate, 'sourceDirty': dirty, 'wheelContentSha256': wheel_digest(wheel),
+            'sourceCommit': candidate, 'sourceDirty': dirty,
+            'correspondingSource': {'url': SOURCE_URL, 'sha256': file_hash(source_archive)}, 'wheelContentSha256': wheel_digest(wheel),
             'dependencyLockSha256': file_hash(ROOT / 'requirements-native-plugin.txt'),
             'buildToolsLockSha256': file_hash(BUILD_TOOLS_LOCK),
             # The one version that PIP_CONSTRAINT lets the wheel build use.
@@ -658,22 +745,7 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
             provenance = json.loads(provenance_path.read_text())
             provenance['engineeringOnly'] = {'component': 'workflows', 'marker': ENGINEERING_MARKER}
             _json(provenance_path, provenance)
-        # Corresponding tracked sources only; never package unrelated untracked local files.
-        # Decision: the default (non-opt-in) source archive keeps the tracked workflow sources. The AGPL
-        # corresponding-source obligation covers the repository at this commit, and the files are inert
-        # source text there; only the plugin tree (plugin/workflows) is gated by --include-workflows.
-        sources = staging / 'sources'
-        sources.mkdir()
-        paths = subprocess.check_output(['git', 'ls-files', '--cached', '-z'], cwd=ROOT).split(b'\0')
-        write_source_archive(sources / f'agent-braid-{VERSION}-source.tar.gz', ROOT,
-                             [os.fsdecode(raw) for raw in paths if raw], epoch)
         check_package_names(staging, opencode=include_opencode, harness=include_harness, notices=include_notices)
-        provenance_path = plugin / 'provenance.json'
-        provenance = json.loads(provenance_path.read_text())
-        source_archive = sources / f'agent-braid-{VERSION}-source.tar.gz'
-        provenance['correspondingSource'] = {'path': 'sources/' + source_archive.name,
-                                              'sha256': file_hash(source_archive)}
-        _json(provenance_path, provenance)
         _json(plugin / 'package-inventory.json', {'schema': 'agent-braid-plugin-package/v1', 'version': VERSION,
                                                 'files': inventory(plugin)})
         verify_package(plugin)
@@ -682,8 +754,7 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
             _json(companion / 'package-inventory.json', {'schema': 'agent-braid-plugin-package/v1', 'version': VERSION,
                                                          'files': inventory(companion)})
             verify_package(companion)
-        shutil.rmtree(wheels)
-        for path in staging.glob('extract-*'):
+        for path in (wheels, checkout, *staging.glob('extract-*')):
             shutil.rmtree(path)
         # Specific local paths only: a generic interpreter prefix such as /usr would match ordinary shebangs.
         # A per-user home (/Users/<name>, /home/<name>) is included: no packaged byte may name the builder's
@@ -692,10 +763,13 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         check_no_builder_paths(staging, (ROOT, staging.resolve(), output.parent, cache,
                                          *([home] if len(home.parts) >= 3 else []),
                                          *([Path(sys.prefix).resolve()] if sys.prefix != sys.base_prefix else [])))
+        # Beside the marketplace and not in it: a person who installs does not download it.
+        sources.rename(source_output)
         staging.rename(output)
     return {'status': 'built', 'marketplace': str(output), 'plugin': str(output / 'plugins/agent-braid'),
             'version': VERSION, 'sourceCommit': candidate, 'platforms': selected, 'sourceDirty': dirty,
-            'treeSha256': tree_digest(output),
+            'treeSha256': tree_digest(output), 'sourceArchive': str(source_output / SOURCE_ARCHIVE),
+            'sourceArchiveSha256': file_hash(source_output / SOURCE_ARCHIVE),
             **({'companion': str(output / 'plugins' / NOTICES_NAME)} if include_notices else {}),
             'lightningPromotionWarnings': promotion_warnings}
 

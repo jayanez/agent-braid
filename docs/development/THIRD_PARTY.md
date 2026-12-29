@@ -185,6 +185,10 @@ example OpenSSL, but only the license text of CPython. The list of those librari
   their version into the binary, and it was the same there.
 - **Not in the package.** Tcl/Tk with `tkinter`, IDLE and `turtle`, the interface to Berkeley DB (`_dbm`) and `ensurepip`.
   Nothing in the package imports them, and the build stops if a package starts to. X11 and Berkeley DB leave with them.
+  Since 2026-12-29 the build also leaves out the other copies of the interpreter (`bin/python`, `bin/python3`,
+  `lib/libpython3*`). `bin/python3.12` contains the same libraries, so every text stays.
+- **List of components.** Since 2026-12-29 the build writes `sbom.cdx.json` (CycloneDX 1.6) into the package, from these two lists,
+  the metadata of the Python packages and the manifest of the vendored Three.js. It repeats `notListed`.
 - **Rust crates.** The wheels of cryptography, pydantic_core and rpds-py name the crates compiled into them in
   `dist-info/sboms`, the same ones on both platforms, but carry no text of them. `crates.json` lists those 139 crates, and
   `crates/` has their 72 different license files. Each archive came from `static.crates.io`, was only read, and has the

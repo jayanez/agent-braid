@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -217,7 +218,7 @@ class Case(unittest.TestCase):
         for name in ("build", "baseline"):
             (self.directory / name).mkdir(exist_ok=True)
         values = {"version": VERSION, "platform": HERE, "host": "none", "build": self.directory / "build",
-                  "build-sha256": "0" * 64, "baseline": self.directory / "baseline", "baseline-sha256": "1" * 64,
+                  "build-sha256": "0" * 64, "source-archive": __file__, "baseline": self.directory / "baseline", "baseline-sha256": "1" * 64,
                   "work": self.directory / "work", "output": self.directory / "record.json", **changes}
         return [word for name, value in values.items() if value is not None
                 for word in ([f"--{name}"] if value is True else [f"--{name}", str(value)])]
@@ -285,7 +286,8 @@ class CommandTests(Case):
                 *(({**ready, "preflight": receipt[name]}, "not confirmed") for name in ("failed", "other-route", "other-protocol")),
                 ({**ready, "preflight": ledger}, "missing or damaged"), (ready, "no installed host"),
                 ({**ready, "work": self.home / "work"}, "inside the home of the user"),
-                ({"build": self.directory / "missing"}, "does not exist"), ({"work": self.directory}, "already exists"),
+                ({"build": self.directory / "missing"}, "does not exist"),
+                ({"source-archive": self.directory / "missing"}, "--source-archive does not exist"), ({"work": self.directory}, "already exists"),
                 ({"output": self.directory / "work/record.json"}, "directory of --output"),
                 ({"second-build": self.directory / "build"}, "the build itself"), ({"version": "0.1.0-alpha.9"}, "are the same")):
             with self.subTest(reason=reason, changes=sorted(changes)):
@@ -461,6 +463,50 @@ print(keychain, network, sys.argv[1:])
             module.Qualification.build_identical(owner)
         owner.args.second_build = first
         self.assertEqual(module.Qualification.build_identical(owner), {"treeSha256": owner.args.build_sha256})
+
+    def package(self, name: str, source: dict) -> Path:
+        """What `check_build` reads of a build, with this record of its source."""
+        build = self.folder(name)
+        for path, value in (("provenance.json", {"version": VERSION, "sourceDirty": False, "sourceCommit": "c", "correspondingSource": source}),
+                            ("package-inventory.json", {"version": VERSION, "files": {}}), ("plugin.json", {"version": VERSION}),
+                            (".claude-plugin/plugin.json", {"version": VERSION}),
+                            ("../../.claude-plugin/marketplace.json", {"plugins": [{"version": VERSION}]}),
+                            ("runtime/macos-arm64/bin/python3.12", ""), ("README.md", f"source: {source.get('url')}")):
+            target = Path(os.path.normpath(module.plugin_of(build) / path))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(value))
+        return build
+
+    def check_package(self, build: Path, **options: object) -> dict:
+        return module.check_build(build, module.tree_digest(build), VERSION, "macos-arm64", **options)
+
+    def test_the_source_archive_must_be_the_one_of_the_record_and_outside_the_build(self):
+        archive, other = self.script("source.tar.gz", "source"), self.script("other.tar.gz", "other")
+        source = {"url": "https://example.invalid/source.tar.gz", "sha256": module.file_hash(archive)}
+        build = self.package("good", source)
+        self.assertEqual(self.check_package(build, source_archive=archive)["variant"], "none")
+        with self.assertRaisesRegex(module.CheckFailed, "source archive differs"):
+            self.check_package(build, source_archive=other)
+        plugin = "plugins/agent-braid"
+        for number, (name, text, reason) in enumerate((
+                ("sources/source.tar.gz", "source", "archive inside"), (f"{plugin}/README.md", "no address", "where the source is"),
+                (f"{plugin}/runtime/linux-x86_64/bin/python3", "", "copies of the interpreter: runtime/linux-x86_64/bin/python3$"),
+                (f"{plugin}/runtime/macos-arm64/bin/python", "", "copies of the interpreter"),
+                (f"{plugin}/runtime/linux-x86_64/lib/libpython3.12.so.1.0", "", "copies of the interpreter"))):
+            build = self.package(f"bad-{number}", source)
+            (build / name).parent.mkdir(parents=True, exist_ok=True)
+            (build / name).write_text(text)
+            with self.subTest(name), self.assertRaisesRegex(module.CheckFailed, reason):
+                self.check_package(build, source_archive=archive)
+
+    def test_a_baseline_passes_with_its_source_archive_inside_or_without_one(self):
+        self.assertIsNone(self.check_package(self.package("new", {"url": "https://example.invalid/x", "sha256": "0" * 64}))["variant"])
+        old = self.package("old", {"path": "sources/x.tar.gz", "sha256": hashlib.sha256(b"source").hexdigest()})
+        (old / "sources").mkdir()
+        for data, passes in ((b"source", True), (b"changed", False)):
+            (old / "sources/x.tar.gz").write_bytes(data)
+            with self.subTest(data), contextlib.nullcontext() if passes else self.assertRaisesRegex(module.CheckFailed, "source archive differs"):
+                self.check_package(old)
 
     def test_the_slow_git_is_the_real_one_after_a_pause(self):
         folder = module.slow_git(self.directory, 1)
