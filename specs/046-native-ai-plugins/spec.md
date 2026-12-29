@@ -154,6 +154,16 @@ are independent. Publication of `0.1.0-alpha.6` was a separate owner decision, r
 [owner-authorization-20261103.md](owner-authorization-20261103.md) and
 [release-acceptance-alpha6.md](release-acceptance-alpha6.md).
 
+## Amendment of 2026-12-29: a lighter package
+
+By the [decision on the weight of the package](../../docs/development/plans/beta-package-split-20261228.md), REQ-002 and REQ-009 are
+met in another form from the first build after `0.1.0-alpha.10`. The package still has both runtimes. (1) Each runtime has one copy of the
+interpreter, `bin/python3.12`. (2) `sources/` is not in the marketplace. The source archive is an asset of the release of the same tag;
+`provenance.json` binds it by its SHA-256 and has its address, and the README of the package gives the address and the source commit.
+(3) The package has a list of its components, `sbom.cdx.json`. (4) The wheel is built from the tracked files only. SC-002 and SC-009
+keep their text and are not weakened. Published packages and their records do not change. T024 has the work, and
+[ADR 0052](../../docs/adr/0052-lighter-plugin-package.md) records the decision.
+
 ## Evidence and unresolved questions
 
 Planned procedures are not obtained evidence. See validation-plan.md and assurance.json. Native host observations, Linux controls, directory eligibility, technical review and founder acceptance must identify their actual environment and outcome.

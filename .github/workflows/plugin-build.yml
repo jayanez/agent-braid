@@ -97,6 +97,7 @@ jobs:
           build first "$GITHUB_WORKSPACE" | tee "$work/first/build.txt"
           build second "$work/second/checkout" | tee "$work/second/build.txt"
           diff "$work/first/files.sha256" "$work/second/files.sha256"
+          diff -r "$work/first/build-source" "$work/second/build-source"
           digest() { sed -n 's/^  "treeSha256": "\([0-9a-f]\{64\}\)",$/\1/p' "$work/$1/build.txt"; }
           test -n "$(digest first)"
           test "$(digest first)" = "$(digest second)"
@@ -144,10 +145,10 @@ jobs:
             --output "$RUNNER_TEMP/plugin/reproduction.json" --context "GitHub runner, no host"
           (cd "$build" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | diff "$RUNNER_TEMP/plugin/first/files.sha256" -
 
-      # A tar file keeps the executable bits, which an artifact upload drops.
+      # A tar file keeps the executable bits, which an artifact upload drops. The source archive is beside the build, not in it.
       - name: Pack the build
         shell: bash
-        run: tar -czf "$RUNNER_TEMP/plugin/agent-braid-plugin.tar.gz" -C "$RUNNER_TEMP/plugin/first" build files.sha256
+        run: tar -czf "$RUNNER_TEMP/plugin/agent-braid-plugin.tar.gz" -C "$RUNNER_TEMP/plugin/first" build build-source files.sha256
 
       - name: Upload the build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

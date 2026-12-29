@@ -50,7 +50,8 @@ The copies are `bin/python`, `bin/python3` and `lib/libpython3*`. `launch` uses 
   tracked `README.md` for `plugin-dist`, the only file that comparisons leave out. Step 10 keeps the asset, and returns a moved branch to
   the last good package by a new commit; whether hosts accept the lower version is untried.
 - **Documents.** Dated notes in SPEC-046 and ADR 0024 (native plugins); `NATIVE_PLUGINS.md`; with the release texts, `DATA_AND_LICENSE_NOTE.md` and
-  `docs/pilot`.
+  `docs/pilot`. **Note of 2026-12-29:** ADR 0024 gets no note, because point 9 of the owner's delegation does not cover an edit of it.
+  The new [ADR 0052](../../adr/0052-lighter-plugin-package.md) records the change instead.
 
 ## Where the source is
 

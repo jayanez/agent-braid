@@ -175,7 +175,7 @@ jobs:
           work="$RUNNER_TEMP/plugin"
           mkdir -p "$work/first"
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "agent-braid-plugin-ubuntu-24.04-$VARIANT" --dir "$work/artifact"
-          tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build
+          tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build build-source
 
       - name: Qualify the build
         shell: bash
@@ -203,6 +203,7 @@ jobs:
           status=0
           "$work/venv/bin/python" scripts/qualify_beta_candidate.py --version "$VERSION" --platform ${{ matrix.platform }} --host "$PLUGIN_HOST" \
             --build "$work/first/build" --build-sha256 "$digest" "${options[@]}" \
+            --source-archive "$work/first/build-source/agent-braid-$VERSION-source.tar.gz" \
             --baseline "$work/baseline" --baseline-version "$BASELINE_VERSION" --baseline-sha256 "$BASELINE_SHA256" \
             --work "$work/qualification" --output "$record" || status=$?
           test -s "$record"

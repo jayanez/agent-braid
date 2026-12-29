@@ -8,7 +8,11 @@ No workflow ships in this package.
 
 The host manages plugin updates and removal. Shared configuration and private results live outside its plugin cache and survive those operations. Use setup to unregister a workspace without deleting its source or evidence, and `launch plugin delete-data`, before uninstalling, to delete all of that data after one question. Legacy manual installations can be migrated only using their matching ownership receipts.
 
-This is a research-alpha engineering package. See provenance.json and package-inventory.json for the exact software/runtime identities and license inventory. Corresponding source is distributed alongside the marketplace under sources/. Byte verification is not native host acceptance or official directory approval. Official listing status must be checked independently.
+This is a research-alpha engineering package. See provenance.json and package-inventory.json for the exact software/runtime identities and license inventory. Byte verification is not native host acceptance or official directory approval. Official listing status must be checked independently.
+
+The corresponding source of this package is not inside it. It is one archive, an asset of the release of the same version: {sourceArchiveUrl}. Its SHA-256 is in `provenance.json`, under `correspondingSource`. The same source is commit {sourceCommit} of the public repository https://github.com/jayanez/agent-braid.
+
+`sbom.cdx.json` lists the components of this package in the CycloneDX format, and says what the list does not cover.
 
 Support: https://github.com/jayanez/agent-braid/issues
 

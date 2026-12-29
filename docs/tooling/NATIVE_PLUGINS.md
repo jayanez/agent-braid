@@ -1240,7 +1240,7 @@ source commit and an output outside the checkout:
 
 The build downloads only pinned runtime archives and hash-locked wheels. It emits
 both host catalogs, one plugin with both runtime targets, a complete file
-inventory, dependency/license metadata and corresponding source archive. Build
+inventory and dependency/license metadata, with a list of the components in CycloneDX JSON (`sbom.cdx.json`). Build
 outputs and executables belong in a dedicated reviewed distribution branch with
 versioned tags, never in development branches. `--allow-dirty` explicitly labels
 an engineering artifact and cannot establish clean release provenance. How a build becomes
@@ -1248,11 +1248,20 @@ a published tag is in the [release runbook](RELEASE_RUNBOOK.md). The clean
 check does not list files that Git ignores, so the skills, the workflows, the
 companion and the licence texts are copied from tracked regular files only: an
 ignored file in a source directory is not packaged, and a tracked link stops the
-build.
+build. The wheel is built from the source archive below, so an old `build/lib` of the checkout does not enter it.
+
+**The source archive is beside the package, not in it** (from the first build after `0.1.0-alpha.10`,
+[decision of 2026-12-29](../development/plans/beta-package-split-20261228.md)). The build writes
+`agent-braid-<version>-source.tar.gz`, with the tracked files of the source commit, into the directory of `--output` with
+`-source` after its name. `correspondingSource` in `provenance.json` has its SHA-256 and its address in the release of the
+same version, and the README of the package gives the address and the source commit. The build stops when the README has not both.
+
+**Each runtime has one copy of the interpreter,** `bin/python3.12`. `bin/python`, `bin/python3` and `lib/libpython3*` stay out, and the
+build stops if one comes back.
 
 The package has a list of the [libraries inside the Python runtimes](../development/THIRD_PARTY.md#libraries-inside-the-python-runtimes-of-the-plugin)
 and of the Rust crates inside the wheels, with their license texts, in `LICENSES/runtime`. The build stops when a library or a
-crate has no text there, or when a text is not the one of the list. It leaves out the parts of the
+crate has no text there, or when a text is not the one of the list. `sbom.cdx.json` is made from the same lists. The build leaves out the parts of the
 runtime that nothing uses: Tcl/Tk with `tkinter`, IDLE and `turtle`, `_dbm` and `ensurepip`.
 
 `--include-notices` adds the experimental [notices companion](#notices-companion-experimental-unreleased) as a second
@@ -1268,7 +1277,7 @@ The build refuses an output that contains the builder's home, checkout or
 output path. On a CI runner set `HOME` to a temporary directory, because upstream runtime
 files contain the runner's own home path. The
 [plugin build workflow](../../.github/workflows/plugin-build.yml) builds twice on macOS arm64
-and Linux x86_64, compares the digests and uploads the build. It does so for each of the three
+and Linux x86_64, compares the digests and the source archives, and uploads the build with its source archive beside it. It does so for each of the three
 variants of the notices companion: `none`, `inbox` and `full`. It publishes nothing.
 
 The candidate for a publication is one artifact, `agent-braid-plugin-ubuntu-24.04-VARIANT`, uploaded by
@@ -1277,7 +1286,7 @@ runtimes, and its `treeSha256` is in the summary of the run. Every platform is q
 bytes, and the publication must use them: compare the digest again when you publish. A build made
 with another interpreter build, for example on macOS, has another digest.
 
-`scripts/qualify_beta_candidate.py` checks one exact build, given by its path and `treeSha256`,
+`scripts/qualify_beta_candidate.py` checks one exact build, given by its path, its `treeSha256` and its source archive,
 in isolated profiles, and writes one JSON record: installation, registration, analyses, parallel
 and long calls, update from the published version, rollback and data deletion. The data is compared
 after each change of version and again after that version was used. A check that did not run is
@@ -1305,7 +1314,8 @@ take the same artifact, and give its digest and the number of its run:
 ```sh
 gh run download RUN_ID --repo jayanez/agent-braid --name agent-braid-plugin-ubuntu-24.04-VARIANT
 tar -xzf agent-braid-plugin.tar.gz
-python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST --candidate-run RUN_ID ...
+python3 scripts/qualify_beta_candidate.py --build "$PWD/build" --build-sha256 DIGEST \
+  --source-archive "$PWD/build-source/agent-braid-VERSION-source.tar.gz" --candidate-run RUN_ID ...
 ```
 
 `scripts/check_notices_release.py` is the release check of the notices companion (SPEC-094 T015). Run it on the same bytes, before

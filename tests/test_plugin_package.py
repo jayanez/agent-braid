@@ -236,9 +236,10 @@ class BuildWorkflowTests(unittest.TestCase):
     # Stands in for the builder: records its HOME, checkout and cache, and writes one file and one digest.
     BUILDER = """#!/bin/sh
 printf '%s %s %s\\n' "$HOME" "$1" "$5" >> "$BUILD_LOG"
-mkdir -p "$3"
-case "$HOME" in */second/home) file=$SECOND_FILE digest=$SECOND_DIGEST ;; *) file=a digest=a ;; esac
+mkdir -p "$3" "$3-source"
+case "$HOME" in */second/home) file=$SECOND_FILE digest=$SECOND_DIGEST source=$SECOND_SOURCE ;; *) file=a digest=a source=a ;; esac
 echo "$file" > "$3/file"
+echo "$source" > "$3-source/source.tar.gz"
 shift 5
 echo "$*" >> "$BUILD_LOG.options"
 printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
@@ -261,7 +262,7 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
         python.chmod(0o755)
         environment = {**os.environ, 'HOME': str(base / 'runner'), 'GITHUB_WORKSPACE': str(checkout),
                        'RUNNER_TEMP': str(base / 'temp'), 'GITHUB_STEP_SUMMARY': str(base / 'summary'),
-                       'BUILD_LOG': str(base / 'log'), 'SECOND_FILE': 'a', 'SECOND_DIGEST': 'a', 'VARIANT': 'none', **second}
+                       'BUILD_LOG': str(base / 'log'), 'SECOND_FILE': 'a', 'SECOND_DIGEST': 'a', 'SECOND_SOURCE': 'a', 'VARIANT': 'none', **second}
         result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', script], cwd=checkout,
                                 env=environment, capture_output=True, text=True)
         calls = [line.split() for line in (base / 'log').read_text().splitlines()]
@@ -284,10 +285,17 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
                 self.assertEqual(self.run_step(VARIANT=variant)[0].returncode, 0)
                 self.assertEqual(self.options, [option, option])
 
-    def test_a_different_file_or_a_different_digest_fails_the_step(self):
-        for second in ({'SECOND_FILE': 'b'}, {'SECOND_DIGEST': 'b'}):
+    def test_a_different_file_digest_or_source_archive_fails_the_step(self):
+        for second in ({'SECOND_FILE': 'b'}, {'SECOND_DIGEST': 'b'}, {'SECOND_SOURCE': 'b'}):
             with self.subTest(second):
                 self.assertNotEqual(self.run_step(**second)[0].returncode, 0)
+
+    def test_the_source_archive_goes_with_the_build_to_the_qualification(self):
+        work = '"$RUNNER_TEMP/plugin'
+        self.assertIn(f'        run: tar -czf {work}/agent-braid-plugin.tar.gz" -C {work}/first" build build-source files.sha256\n', self.TEXT)
+        qualification = (ROOT / '.github/workflows/plugin-qualification.yml').read_text(encoding='utf-8')
+        self.assertIn('          tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build build-source\n', qualification)
+        self.assertIn('            --source-archive "$work/first/build-source/agent-braid-$VERSION-source.tar.gz" \\\n', qualification)
 
     def test_actions_are_pinned_and_the_token_only_reads(self):
         uses = re.findall(r'uses: *(\S+)', self.TEXT)
@@ -565,7 +573,8 @@ class WorkflowPackagingTests(unittest.TestCase):
     def test_default_source_archive_holds_only_tracked_files(self):
         tracked = set(subprocess.check_output(['git', 'ls-files', '--cached', '-z'], cwd=ROOT,
                                               text=True).split('\0'))
-        archive = next((self.default.parent.parent / 'sources').glob('*-source.tar.gz'))
+        market = self.default.parent.parent
+        archive = next(market.with_name(market.name + '-source').glob('*-source.tar.gz'))
         with tarfile.open(archive) as stream:
             names = set(stream.getnames())
         self.assertFalse(names - tracked)
@@ -582,8 +591,6 @@ class WorkflowPackagingTests(unittest.TestCase):
 
     def test_two_opt_in_builds_have_identical_inventories(self):
         first, second = inventory(self.opt_in), inventory(self.opt_in_again)
-        # provenance.json embeds the source archive hash, whose gzip header carries a timestamp.
-        first.pop('provenance.json'); second.pop('provenance.json')
         self.assertEqual(first, second)
 
     def test_opt_in_is_marked_engineering_only_and_keeps_the_version(self):

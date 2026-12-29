@@ -3,8 +3,9 @@
 """Qualify one exact build of the native plugin and write one JSON record.
 
     python3 scripts/qualify_beta_candidate.py --version 0.1.0-alpha.10 --platform macos-arm64 --host claude-code \\
-        --build DIR --build-sha256 DIGEST --second-build DIR --baseline DIR --baseline-sha256 DIGEST \\
-        --host-executable /path/to/claude --work NEW_DIR --output NEW_FILE.json --candidate-run RUN_ID
+        --build DIR --build-sha256 DIGEST --source-archive FILE.tar.gz --second-build DIR \\
+        --baseline DIR --baseline-sha256 DIGEST --host-executable /path/to/claude \\
+        --work NEW_DIR --output NEW_FILE.json --candidate-run RUN_ID
 
 The candidate is one artifact: ``agent-braid-plugin-ubuntu-24.04-VARIANT`` of the run of ``plugin-build.yml`` on the release
 commit, where VARIANT says which notices companion it has: ``none``, ``inbox`` or ``full``, which this script reads from the build. It
@@ -14,7 +15,9 @@ progress, and the record says that it is not the candidate. The number of the ru
 
 The digest is the ``treeSha256`` that ``build_native_plugin.py`` prints. The baseline is the published ``0.1.0-alpha.9``:
 the files of its tag. ``--host none`` checks the package without a host. The installer and the false-safe corpus come from
-the source archive inside the build, and the MCP calls are JSON-RPC lines over the real stdio of the installed package.
+``--source-archive``, the file that the builder writes beside the build. Its SHA-256 must be the one in the ``provenance.json`` of
+the build, or ``build-digest`` fails and nothing is unpacked. The MCP calls are JSON-RPC lines over the real stdio of the installed
+package. A baseline needs no source archive; one of a version up to 0.1.0-alpha.10 has it inside, and that one is compared too.
 
 Isolation. Every command gets an environment made here: a new HOME, configuration and temporary directory below ``--work``,
 no variable of the caller, no system Git configuration, and Git limited to local files. The marketplace address of the
@@ -250,7 +253,9 @@ def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def check_build(build: Path, digest: str, version: str, platform_name: str, *, candidate: bool) -> dict:
+def check_build(build: Path, digest: str, version: str, platform_name: str, *, source_archive: Path | None = None) -> dict:
+    """The build itself, with its source archive, or the baseline, without one."""
+    candidate = source_archive is not None
     found = tree_digest(build)
     need(found == digest, f"the digest is {found}, not the given one")
     plugin = plugin_of(build)
@@ -261,9 +266,15 @@ def check_build(build: Path, digest: str, version: str, platform_name: str, *, c
     need(versions == {version}, f"the build says version {', '.join(sorted(versions))}")
     need(provenance["sourceDirty"] is False, "the build comes from a source with uncommitted changes")
     source = provenance["correspondingSource"]
-    need(file_hash(build / source["path"]) == source["sha256"], "the source archive differs from its record")
+    archive = source_archive or (build / source["path"] if "path" in source else None)
+    need(archive is None or file_hash(archive) == source["sha256"], "the source archive differs from its record")
     need((plugin / "runtime" / platform_name / "bin/python3.12").is_file(), f"there is no runtime for {platform_name}")
     if candidate:
+        need(not (build / "sources").exists(), "it has the source archive inside")
+        need(source["url"] in (plugin / "README.md").read_text(encoding="utf-8"), "its README does not say where the source is")
+        copies = [path.relative_to(plugin).as_posix() for pattern in ("bin/python", "bin/python3", "lib/libpython3*")
+                  for path in plugin.glob(f"runtime/*/{pattern}")]
+        need(not copies, f"it has other copies of the interpreter: {', '.join(sorted(copies))}")
         need(not (plugin / "ENGINEERING-ONLY.json").exists(), "it is an engineering-only build")
         need(not (plugin / "skills/harness").exists(), "it has the harness skill, which no default build carries")
         need(not (plugin / "hooks").exists(), "it has hooks, which the main plugin never installs")
@@ -276,8 +287,7 @@ def check_build(build: Path, digest: str, version: str, platform_name: str, *, c
             "bytes": sum(path.stat().st_size for path in build.rglob("*") if path.is_file())}
 
 
-def unpack_source(build: Path, destination: Path) -> Path:
-    archive = build / read_json(plugin_of(build) / "provenance.json")["correspondingSource"]["path"]
+def unpack_source(archive: Path, destination: Path) -> Path:
     destination.mkdir()
     with tarfile.open(archive, "r:gz") as stream:
         stream.extractall(destination, filter="data")
@@ -675,7 +685,8 @@ class Qualification:
         self.reserved = 0  # sessions counted in the ledger by this run
         self.stopped = ""  # why the script itself stopped before some checks
         self.record.hidden = sorted({(str(path), label) for path, label in (
-            (self.work, "<work>"), (args.build, "<build>"), (args.second_build, "<second build>"), (args.baseline, "<baseline>"),
+            (self.work, "<work>"), (args.build, "<build>"), (args.source_archive, "<source archive>"),
+            (args.second_build, "<second build>"), (args.baseline, "<baseline>"),
             (args.host_executable, "<host executable>"), (args.preflight, "<preflight>"), (args.ledger, "<ledger>"),
             (ROOT, "<checkout>"), (Path.home(), "<home>")) if path}, key=lambda item: -len(item[0]))
 
@@ -689,10 +700,11 @@ class Qualification:
         (self.tools / "git").symlink_to(shutil.which("git"))
         if self.hosted:
             place_host(args.host_executable, self.tools)
-        record.run("build-digest", lambda: check_build(args.build, args.build_sha256, args.version, args.platform, candidate=True))
+        record.run("build-digest", lambda: check_build(args.build, args.build_sha256, args.version, args.platform,
+                                                       source_archive=args.source_archive))
         record.run("build-identical", self.build_identical, after=("build-digest",))
         record.run("baseline-digest", lambda: check_build(args.baseline, args.baseline_sha256, args.baseline_version,
-                                                          args.platform, candidate=False))
+                                                          args.platform))
         if record.passed("build-digest"):  # another build says nothing about this one
             if self.stage(self.prepare):
                 self.stage(self.first_use)
@@ -724,7 +736,7 @@ class Qualification:
         return {"treeSha256": found}
 
     def prepare(self) -> None:
-        unpack_source(self.args.build, self.source)
+        unpack_source(self.args.source_archive, self.source)
         if self.hosted:
             home = self.work / "market-home"
             home.mkdir()
@@ -1446,6 +1458,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--host-executable", type=Path, help="the host command; needed with a host")
     parser.add_argument("--build", type=Path, required=True, help="the output directory of build_native_plugin.py")
     parser.add_argument("--build-sha256", type=digest_argument, required=True, help="its treeSha256")
+    parser.add_argument("--source-archive", type=Path, required=True, help="the archive that build_native_plugin.py wrote beside the build, in "
+                        "the directory with -source after its name")
     parser.add_argument("--candidate-run", type=run_argument, help=f"the build is the artifact {CANDIDATE_ARTIFACT}-VARIANT of this run of "
                         f"{CANDIDATE_WORKFLOW}; without it the record says that the build is not the candidate")
     parser.add_argument("--second-build", type=Path, help="another build of the same source commit")
@@ -1470,7 +1484,7 @@ def validate(args: argparse.Namespace) -> None:
         raise Refused(f"--platform {args.platform} is not this machine ({' '.join(system)})")
     if args.version == args.baseline_version:
         raise Refused("the version and the baseline version are the same")
-    for name in ("build", "second_build", "baseline", "host_executable", "ledger", "preflight"):
+    for name in ("build", "source_archive", "second_build", "baseline", "host_executable", "ledger", "preflight"):
         path = getattr(args, name)
         if path is not None:
             if not path.exists():

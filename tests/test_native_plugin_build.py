@@ -186,9 +186,6 @@ class OpenCodeBuildTests(unittest.TestCase):
         old = json.loads((self.without_target / 'plugins/agent-braid/provenance.json').read_text())
         new = json.loads((self.plugin / 'provenance.json').read_text())
         self.assertNotIn('hosts', old)
-        # The gzip timestamp makes the source archive digest differ between any two builds.
-        for value in (old, new):
-            value['correspondingSource'].pop('sha256')
         self.assertEqual({key: value for key, value in new.items() if key != 'hosts'}, old)
 
     def test_seven_skills_by_default_and_the_harness_skill_only_on_request(self):
@@ -388,8 +385,7 @@ class RuntimeLicenseTests(unittest.TestCase):
         """What the check reads of a runtime: its native files, and the packages with theirs."""
         runtime = Path(tempfile.mkdtemp(dir=self.root)) / 'python'
         magic = self.MACH_O if platform == 'macos-arm64' else self.ELF
-        library = 'libpython3.12.dylib' if platform == 'macos-arm64' else 'libpython3.12.so.1.0'
-        for name in ('bin/python3.12', 'bin/python3', f'lib/{library}', 'lib/python3.12/config-3.12-x/python.o',
+        for name in ('bin/python3.12', 'lib/python3.12/config-3.12-x/python.o',
                      'lib/python3.12/lib-dynload/_crypt.cpython-312-x.so'):
             self.write(runtime / name, magic)
         self.write(runtime / 'lib/python3.12/os.py', b'pass')
@@ -561,6 +557,8 @@ class RuntimeLicenseTests(unittest.TestCase):
     def test_a_native_file_that_the_list_does_not_know_stops_the_build(self):
         library = 'lib/python3.12/'
         for platform, name, message in (
+                ('macos-arm64', 'bin/python', 'bin/python '), ('linux-x86_64', 'bin/python3', 'bin/python3 '),  # copies of bin/python3.12
+                ('macos-arm64', 'lib/libpython3.12.dylib', 'libpython3.12'), ('linux-x86_64', 'lib/libpython3.so', 'libpython3'),
                 ('macos-arm64', 'lib/libtcl9.0.dylib', 'libtcl9.0'), ('linux-x86_64', 'lib/libtcl9.0.so', 'libtcl9.0'),
                 ('linux-x86_64', library + 'lib-dynload/_dbm.cpython-312-x86_64-linux-gnu.so', 'text: db'),  # Berkeley DB
                 ('macos-arm64', library + 'lib-dynload/_tkinter.cpython-312-darwin.so', 'text: tclstub, tkstub'),
@@ -589,13 +587,14 @@ class RuntimeLicenseTests(unittest.TestCase):
                 self.check(runtime, 'linux-x86_64')
 
     def test_the_parts_that_nothing_uses_stay_out(self):
-        gone = ('bin/idle3', 'bin/idle3.12', 'lib/libtcl9.0.so', 'lib/libtcl9tk9.0.dylib', 'lib/tcl9/x.tcl', 'lib/tcl9.0/init.tcl',
+        gone = ('bin/python', 'bin/python3', 'lib/libpython3.12.dylib', 'lib/libpython3.12.so', 'lib/libpython3.12.so.1.0', 'lib/libpython3.so',
+                'bin/idle3', 'bin/idle3.12', 'lib/libtcl9.0.so', 'lib/libtcl9tk9.0.dylib', 'lib/tcl9/x.tcl', 'lib/tcl9.0/init.tcl',
                 'lib/tk9.0/tk.tcl', 'lib/itcl4.3.8/libitclstub.a', 'lib/thread3.0.6/ttrace.tcl', 'share/terminfo/x/xterm',
                 'lib/python3.12/tkinter/__init__.py', 'lib/python3.12/idlelib/idle.py', 'lib/python3.12/turtle.py',
                 'lib/python3.12/turtledemo/clock.py', 'lib/python3.12/ensurepip/_bundled/pip-25.0.1-py3-none-any.whl',
                 'lib/python3.12/lib-dynload/_dbm.cpython-312-x86_64-linux-gnu.so',
                 'lib/python3.12/lib-dynload/_tkinter.cpython-312-darwin.so')
-        kept = ('bin/python3.12', 'lib/libpython3.12.so.1.0', 'lib/python3.12/threading.py', 'lib/python3.12/dbm/dumb.py',
+        kept = ('bin/python3.12', 'bin/python3-config', 'lib/python3.12/threading.py', 'lib/python3.12/dbm/dumb.py',
                 'lib/python3.12/lib-dynload/_crypt.cpython-312-darwin.so', 'share/man/man1/python3.12.1')
         archive = self.root / 'runtime.tar.gz'
         with tarfile.open(archive, 'w:gz') as stream:
@@ -630,6 +629,46 @@ class RuntimeLicenseTests(unittest.TestCase):
             assemble(self.root / 'out', self.root / 'cache', allow_dirty=True)
         self.assertFalse((self.root / 'out').exists())
 
+    def check_bill(self, bill, provenance):
+        """The SBOM has each library, crate and Python package that the build knows, with its platforms, and no more."""
+        self.assertEqual((bill['bomFormat'], bill['specVersion']), ('CycloneDX', '1.6'))
+        source, = bill['metadata']['component']['externalReferences']
+        self.assertEqual((source['url'], source['hashes'][0]['content']),
+                         (provenance['correspondingSource']['url'], provenance['correspondingSource']['sha256']))
+        found = {(x['name'], x.get('version')): x for x in bill['components']}
+        self.assertEqual(len({x['bom-ref'] for x in bill['components']}), len(bill['components']))
+        expected = {}
+        for platform, runtime in provenance['runtimes'].items():
+            for part in (*runtime['libraries'], *provenance['dependencies'][platform]):
+                expected.setdefault((part['name'], part['version']), []).append(platform)
+        everywhere = sorted(provenance['runtimes'])
+        packages = {x['name'] for x in provenance['dependencies'][everywhere[0]]}
+        expected |= {(x['name'], x['version']): everywhere for x in self.crates['crates']}
+        expected |= {(x['name'], x['version']): everywhere for x in self.crates['ownCrates'] if x['partOf'] in packages}
+        expected[('three', '0.186.0')] = everywhere
+        self.assertEqual({name: sorted(x['value'] for x in part['properties']) for name, part in found.items()},
+                         {name: sorted(platforms) for name, platforms in expected.items()})
+        for crate in self.crates['crates']:
+            self.assertEqual(found[crate['name'], crate['version']]['hashes'], [{'alg': 'SHA-256', 'content': crate['sha256']}])
+        self.assertEqual(found['SQLite', '3.53.1']['licenses'], [{'license': {'name': 'public domain'}}])  # not an SPDX expression
+        self.assertEqual({x['url'] for x in found['CPython', '3.12.15']['externalReferences']},
+                         {x['url'] for x in provenance['runtimes'].values()})
+
+    def test_the_bill_has_the_python_packages_and_a_library_without_a_stated_version(self):
+        packages = [{'name': name, 'version': '1.0', 'license': license} for name, license in (
+            ('agent-braid', 'AGPL-3.0-only'), ('pydantic_core', 'MIT'), ('cryptography', 'Apache-2.0 OR BSD-3-Clause'))]
+        libraries = [{'name': x['name'], 'version': x['version'], 'license': x['license']} for x in self.listed['libraries']]
+        bill = build_native_plugin.software_bill(
+            {'linux-x86_64': {'url': 'u', 'sha256': 's', 'libraries': libraries}}, {'linux-x86_64': packages}, self.source,
+            {'package': 'three', 'version': '0.186.0'}, '0' * 64, 1_700_000_000)
+        found = {x['bom-ref']: x for x in bill['components']}
+        self.assertIn('pkg:pypi/pydantic-core@1.0', found)
+        self.assertNotIn('purl', found['agent-braid@1.0'])  # this package is not published there
+        self.assertNotIn('version', found['libffi in the cffi wheel'])
+        self.assertEqual(found['cryptography-rust@0.50.2']['description'], 'A crate of cryptography')
+        self.assertEqual(found['cryptography-rust@0.50.2']['licenses'], [{'expression': 'Apache-2.0 OR BSD-3-Clause'}])
+        self.assertEqual(bill['metadata']['timestamp'], '2023-11-14T22:13:20Z')
+
     def test_the_package_carries_the_list_the_texts_and_the_provenance(self):
         def build(name, source):
             with mock.patch.object(build_native_plugin.subprocess, 'run', side_effect=_fake_run), \
@@ -651,6 +690,7 @@ class RuntimeLicenseTests(unittest.TestCase):
                            'text': 'LICENSES/runtime/LICENSE.openssl-3.txt'}, libraries)
             for library in libraries:
                 self.assertTrue((plugin / library['text']).is_file())
+        self.check_bill(json.loads((plugin / 'sbom.cdx.json').read_text()), provenance)
         source = self.root / 'licenses'
         shutil.copytree(self.source, source)
         (source / 'LICENSE.zlib.txt').rename(self.root / 'zlib')
@@ -679,6 +719,8 @@ class ReproducibleBuildTests(unittest.TestCase):
         def run(command, **options):
             if '--wheel' in [str(x) for x in command]:
                 environments.append(options.get('env') or {})
+                source = Path(command[-1])
+                self.wheel_sources = {x.relative_to(source).as_posix() for x in source.rglob('*') if x.is_file()}
             return _fake_run(command, **options)
 
         output = self.root / place / 'nested' / 'market'
@@ -719,9 +761,50 @@ class ReproducibleBuildTests(unittest.TestCase):
         for name, data in left.items():
             self.assertFalse(any(needle in data for needle in needles), name)
         # The archive is compressed, so check its members too.
-        source = first / f'sources/agent-braid-{VERSION}-source.tar.gz'
+        source, other = (x.with_name('market-source') / build_native_plugin.SOURCE_ARCHIVE for x in (first, second))
+        self.assertEqual(source.read_bytes(), other.read_bytes())
         members = subprocess.check_output(['tar', '-tzvf', str(source)], text=True)
         self.assertFalse(any(os.fsdecode(n) in members for n in needles))
+
+    def test_the_source_is_beside_the_marketplace_and_the_package_says_where(self):
+        output, _, _ = self._build('source')
+        self.assertEqual(sorted(os.listdir(output)), ['.agents', '.claude-plugin', '.gitattributes', 'plugins'])
+        archive = output.with_name('market-source') / f'agent-braid-{VERSION}-source.tar.gz'
+        self.assertEqual(os.listdir(archive.parent), [archive.name])
+        url = f'https://github.com/jayanez/agent-braid/releases/download/agent-braid--v{VERSION}/{archive.name}'
+        provenance = json.loads((output / 'plugins/agent-braid/provenance.json').read_text())
+        self.assertEqual(provenance['correspondingSource'], {'url': url, 'sha256': hashlib.sha256(archive.read_bytes()).hexdigest()})
+        readme = (output / 'plugins/agent-braid/README.md').read_text()
+        for text in (url, f"commit {provenance['sourceCommit']} of the public repository", '`provenance.json`, under `correspondingSource`'):
+            self.assertIn(text, readme)
+        self.assertNotRegex(readme, r'[{}]')
+
+    def test_a_readme_without_a_direction_to_the_source_stops_the_build(self):
+        text = (ROOT / 'docs/tooling/PLUGIN_PACKAGE_README.md').read_text()
+        for token in ('{sourceArchiveUrl}', '{sourceCommit}'):
+            with self.subTest(token), self.assertRaisesRegex(ValueError, 'where the source is'):
+                build_native_plugin.package_readme(text.replace(token, ''), '0' * 40)
+
+    def test_the_readme_of_the_distribution_branch_names_no_version_and_no_file_that_is_not_there(self):
+        readme = (ROOT / 'integrations/plugin-dist/README.md').read_text()
+        self.assertNotIn('sources/', readme)
+        self.assertNotRegex(readme, r'0\.1\.0-|[{}]')  # it is copied as it is into every release
+        output, _, _ = self._build('branch')
+        paths = re.findall(r'`(plugins/[^`]+)`', readme)  # not links: in this repository they would be broken ones
+        self.assertIn('plugins/agent-braid/README.md', paths)
+        for path in paths:
+            self.assertTrue((output / path).exists(), path)
+
+    def test_a_source_directory_that_is_there_already_is_refused(self):
+        (self.root / 'old/nested/market-source').mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, 'must be new'):
+            self._build('old')
+
+    def test_the_wheel_is_built_from_the_tracked_files_only(self):
+        # Not from the checkout: setuptools takes every file of a build/lib that an earlier build left there.
+        self._build('wheel')
+        tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).split(b'\0')
+        self.assertEqual(self.wheel_sources, {name for name in map(os.fsdecode, tracked) if name and (ROOT / name).is_file()})
 
     def test_the_tree_digest_covers_every_byte_and_the_executable_bit(self):
         output, _, digest = self._build('digest')
