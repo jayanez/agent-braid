@@ -141,7 +141,8 @@ threshold.
 **REQ-010 Threshold.** For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10
 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the
 first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was
-started is an attempt, and a session with an unreadable line is a miss. Where the stream does not show the order or the
+started is an attempt, and a session with an unreadable line is a miss. A request for an analysis in another way
+before the first call has ended leaves no valid first attempt. Where the stream does not show the order or the
 number of the calls, the reading that counts against the host is taken. No prompt misses the first attempt on
 all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the
 T001 record.
@@ -149,8 +150,8 @@ T001 record.
 - **SC-010:** Given synthetic results with 30 valid sessions on each host, when three prompts of one host each
   miss the first attempt in one different repetition, or one session is not valid within a retry, or one
   prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only
-  started, one on an unreadable line, or one inside another tool, or overlaps a refused one that could be the
-  first, or the independent count of a session differs from its stream, then the verdict is a miss in each case, and without them it is `meets`.
+  started, one on an unreadable line, or one inside another tool, or a refused call of the tool `analyze` or of the
+  command line, or overlaps a refused one that could be the first, or the independent count of a session differs from its stream, then the verdict is a miss in each case, and without them it is `meets`.
 
 **REQ-011 Prompts and their author.** Each prompt is one fixed sentence that names the tool, followed by plain
 English without AIM vocabulary. Its author has no access to the guidance, the tool text, the scorer, this

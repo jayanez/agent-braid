@@ -19,7 +19,7 @@ SPEC-079 T010 has converged.
 | `matrix` | [Exit matrix](../../../docs/development/plans/alpha-exit-matrix-20261222.md), adopted by decision 1 |
 | `069` | [SPEC-069](../../069-aim-request-authoring/spec.md): D4, D9 and REQ-010 |
 | `079` | [SPEC-079](../../079-kind-choice-tool-fix/tasks.md): SPEC-079 T009 and SPEC-079 T010 |
-| `routes` | [The record of routes, stop rule and budget](../../../docs/development/plans/beta-measurement-routes-20261228.md), on `develop` at `3adc60d1`. It was first read as a draft at `9243ba73`; the two files are identical |
+| `routes` | [The record of routes, stop rule and budget](../../../docs/development/plans/beta-measurement-routes-20261228.md), on `develop` at `3adc60d1`, with the dated notes of 2026-12-29 below its stop rules, which came with this record |
 
 The words that fix or limit this record:
 
@@ -64,7 +64,7 @@ A **session** is one prompt, one repetition, one host. A host has 10 x 3 = 30 me
 
 | Term | Meaning | From |
 |---|---|---|
-| First attempt | the first `analyze-work` call that was started or asked for in the session, also when the host itself stops it, no result of it is recorded, or a script inside another tool asked for it. Calls of `plugin-status` and `workspaces` do not count | 069 REQ-010 |
+| First attempt | the first `analyze-work` call that was started or asked for in the session, also when the host itself stops it, no result of it is recorded, or a script inside another tool asked for it. Calls of `plugin-status` and `workspaces` do not count. If the model asked Agent Braid for an analysis in another way before that call had ended, the session has no valid first attempt (section 4, check 5) | 069 REQ-010 |
 | Valid | the call is accepted, and its kind, resources, effect kinds, dependencies, pair classifications and constraints are the ones of the reference, as `scripts/spec069_scoring.py` decides. It has two allowances: a `units` request may answer an `aim` case, and a task may add a `read` of a file that it writes, deletes, deploys or transforms. Section 4 lists where else it is wider than these words. No call, or a call that declares nothing, is a failure | 069 REQ-010 |
 | Retry | the second `analyze-work` call, and only if Agent Braid refused the first one and the model had that refusal before it made the second. Agent Braid refused only if its answer, the envelope of the tool, was received with the status `refused`. The status `error` or `unknown`, or an answer that is not such an envelope, fails the first attempt and gives no retry. An accepted wrong answer has no retry. A second call after an error of the host, or sent together with the first one, is not a retry. A third call never counts | 069 REQ-010: "a retry is a later call after an Agent Braid refusal" |
 | A prompt is valid at the first attempt | its first attempt is valid **in all three repetitions** | strict reading |
@@ -81,10 +81,14 @@ a valid retry.
 **Void session** (`routes`, stop rule 4). Every line of the stream could be read, and the stream shows that the model gave no output of any kind:
 
 - no text, no reasoning or thinking item, and no tool call that was started or asked for;
-- and either the reported output tokens are zero, or, where none are reported, an error of the host or the provider ended the session and nothing shows
-  that an answer had started.
+- every token count that the stream reports for the output of the model is zero, in every step. Reasoning or thinking tokens are output, also when the host reports them
+  apart from the output, as OpenCode does;
+- and if a step that started, or the whole session, has no such count, an error of the host or the provider ended the session and nothing shows that an answer had
+  started.
 
-If the stream does not let the driver tell, the session is not void. A session with only reasoning is not void: it has no call, so it is a failure. A message
+If the stream does not let the driver tell, the session is not void. A session with only reasoning is not void, also when only a token count shows the reasoning: it has no
+call, so it is a failure. The miss rules come first: on a host that hides started calls, a session is void only if the independent count of section 4, check 5, exists and is equal
+to the stream, so zero; a difference, or no count, is a miss. A message
 that Claude Code writes itself (model `<synthetic>`, for example for an error of the API) is not output of the model. It does not keep a session from being void, and
 it does not make one void.
 
@@ -126,7 +130,8 @@ the tool, the guidance or a host, so the check says if a text is clear and not i
 It was run on 2026-12-29 on synthetic data only: ten invented cases, real answers of `ToolingService` at `4649b603`, and streams in
 the form of each host, read by the existing parsers. No host was started. The form of the Codex stream has not been compared with
 Codex 0.180.0, nor the one of OpenCode with 2.6.7; the route trials show them. The script was not kept. T002 turns every row of this table into a test
-(procedure_010). The rows from "A first call that was only started" on were added on the same day, after two reviews; the answers in the rows after "A first call without a result" are invented.
+(procedure_010). The rows from "A first call that was only started" on were added on the same day, after three reviews; the answers in the rows after "A first call without a result" are invented, except
+in the row of the recorded session.
 
 | Case | Result |
 |---|---|
@@ -147,7 +152,9 @@ Codex 0.180.0, nor the one of OpenCode with 2.6.7; the route trials show them. T
 | **A refused first call with U+2028 in its request, then right, in the form of each host** | **valid at the first attempt: `_jsonl` cuts the line there and skips both parts** |
 | **A refused `analyze-work` call inside `execute`, then a right direct call, in the form of OpenCode** | **valid at the first attempt: the parser sees one call** |
 | **A first answer with the status `error`, or that is not an envelope, then right, in the form of OpenCode** | **credited as a retry, which section 2 forbids** |
-| A session with only reasoning, in the form of Codex | no call, so not valid. The scorer does not know voids: the driver must not take this session out |
+| A session with only reasoning, in the form of Codex, and in the form of OpenCode: no reasoning item, output 0, reasoning 512 | no call, so not valid. The scorer does not know voids: the driver must not take this session out |
+| **A refused call of the tool `analyze`, then a right `analyze-work` call: a recorded session of the last measurement (SPEC-069 T010, Codex, HELD-02, repetition 2), and the forms of Claude Code and OpenCode** | **valid at the first attempt: only calls with the name `analyze-work` are read** |
+| **A shell command that starts the program of Agent Braid and is refused, then a right `analyze-work` call, in the form of each host** | **valid at the first attempt, for the same reason** |
 
 So the scorer decides a session and a host, and five things must be done around it. They go in **a separate change**, the driver (T002), in a module of
 its own with tests, planned as `scripts/beta_measurement.py`; not in `scripts/spec069_scoring.py`:
@@ -170,6 +177,10 @@ its own with tests, planned as `scripts/beta_measurement.py`; not in `scripts/sp
    - **Calls inside another tool.** A tool that can call other tools, such as `execute` of OpenCode, which runs a script, or one that starts another agent, may hide a call. If one
      was started before the first direct call had ended, the session has no valid first attempt and no retry. If one was started after that and before the
      second direct call had ended, no retry is credited. Where the stream does not prove which came first, the other tool did. This holds on every host, whatever the script says and whatever the count shows.
+   - **Other ways to an analysis.** The guidance names a second tool, `analyze`, and a command line, and `plugin-status` gives the path of the program. A model could try there first
+     and send only the corrected request to `analyze-work`. So two more things have the effect of the point above: a call of any tool of the Agent Braid server, offered or not, except
+     `analyze-work`, `plugin-status` and `workspaces`; and a shell command, unless every program that it starts is on a list of programs that only read. The first freeze
+     record has that list. A command that the driver cannot take apart is not on it.
 
 Its verdict is `meets` only if the unchanged scorer also says `meets`. A test must show that it can lower a result and never raise one. That test starts from
 calls that were already read, so it cannot see a lost one: check 5 has its own tests, on raw streams.
@@ -283,6 +294,9 @@ documentation of the host and from commands that start no session. The reviewer 
 - **`execute` of OpenCode** is off if the host has a documented setting for it, which T005 looks up before the first freeze record. If it then appears, the session is contaminated. If
   there is no setting, the rule of section 4, check 5, is what remains, and that is published. The SPEC-069 transcripts have eleven `execute` calls; the scripts of nine asked for
   `analyze-work` and got "Unknown tool". Whether a script can reach it in 2.6.7 is not known.
+- **Nothing passes from one session to the next.** One profile serves all sessions of a host, so a note that the host keeps by itself (an automatic memory, a history) could teach a later
+  session the right request. Such notes are off by a documented setting, or the driver deletes them before the next session; the first freeze record says which, for each host. A session that could
+  read what an earlier one wrote is contaminated.
 - If a stream does not name the model, the pinned id is published as "pinned, not observed".
 - None of these changes after the first record. A session that shows another version, model or setting is contaminated and ends the cycle.
 
@@ -326,14 +340,9 @@ no authority asks for; and SPEC-079 T010 before the design, which now has to hol
 
 ## Conflicts looked for
 
-- **With the route record:** two differences, both on its stop rule 4, and in both this record is stricter. The driver follows this record.
-  1. The rule says that a session in which the model answered "counts as it ended", and makes an unreadable line a miss only when there is no message of the model. Here an
-     unreadable line is always a miss, because it can hide a failed first attempt.
-  2. The rule calls a session void when no line "is a message of the model", and does not say if reasoning is one. Here any output of the model, and any doubt about it, keeps the
-     session from being void.
-
-  Nothing else is left. Its text changed while this one was written: the first hash now comes before the route trials, and a session without an outcome
-  is a miss. Both are taken here. Its caps, stop rules, versions and rule on the API are used as they are. The text on `develop` is the one that was read.
+- **With the route record:** none is left; the two texts agree now. Its dated notes of 2026-12-29 take from this record the authorization of the route trials (stop rule 1), the unreadable line
+  and the void session (stop rule 4). This record takes from it the first hash before the route trials and the miss for a session without an outcome. Its caps, its other stop
+  rules, its versions and its rule on the API are used as they are.
 - **With SPEC-069:** its REQ-010 asks for prompts "without AIM vocabulary" and has no list of words. The list is `FORBIDDEN` in `tests/test_spec069_scoring.py`, and
   `analyze-work` is on it. Section 7 allows it in the fixed sentence only, by decision 7.
 - **With the matrix:** AXM-V item 6 asks for the owner's own dated record for the validity definition. The definition is decision 7, quoted
