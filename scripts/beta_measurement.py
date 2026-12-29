@@ -3407,7 +3407,7 @@ def frozen_hashes(driver: Driver) -> dict:
     return out | ({"freeze2": driver.second.sha256} if driver.second else {})
 
 
-def without_secrets(driver: Driver, value: dict) -> dict:
+def checked_for_publication(driver: Driver, value: dict) -> dict:
     if found := driver.secrets.scan(json.dumps(value)):
         refuse("possible-secret", f"{len(found)} places of what would be published")
     return value
@@ -3441,7 +3441,7 @@ def trials_record(driver: Driver) -> dict:
         seen[host] = {**found, "toolsAskedFor": sorted(found["toolsAskedFor"]), "trials": len(rows), "passed": sum(map(trial_passed, rows)),
                       "unknownToolSeen": any(fact["unknownToolRequested"] for fact in facts)}
     seen["claude-code"] |= {"builtInPluginsDiffer": len(set(driver.built_ins())) > 1, "form": driver.claude_form()}
-    return without_secrets(driver, {"schema": "agent-braid-spec089-route-trials/v1", "trials": trials, "hosts": seen, "executionAuthorization": False})
+    return checked_for_publication(driver, {"schema": "agent-braid-spec089-route-trials/v1", "trials": trials, "hosts": seen, "executionAuthorization": False})
 
 
 def runs_record(driver: Driver) -> dict:
@@ -3453,7 +3453,7 @@ def runs_record(driver: Driver) -> dict:
             rows.append({**{key: row.get(key) for key in keys}, "causes": [driver.hide(cause) for cause in row.get("causes") or []],
                          **({"points": driver.preflight_points(row["host"], row)} if row["kind"] == "preflight" and row["state"] else {})})
     ended = next((row for row in driver.log.rows if row["type"] == "cycle-end" and row["cycle"] == driver.records.cycle), None)
-    return without_secrets(driver, {"schema": "agent-braid-spec089-runs/v1", "cycle": driver.records.cycle, "sessions": rows,
+    return checked_for_publication(driver, {"schema": "agent-braid-spec089-runs/v1", "cycle": driver.records.cycle, "sessions": rows,
                                     "ended": None if ended is None else driver.hide(ended["early"]) or "complete", "executionAuthorization": False})
 
 
@@ -3474,7 +3474,7 @@ def not_started_report(driver: Driver, reasons: Mapping[str, str]) -> dict:
         frozen = {}  # a host without a sign-in has no route before the first record
         with contextlib.suppress(Refusal):
             frozen = {"freeze1": driver.records.load("freeze-1.json").sha256}
-    return without_secrets(driver, {
+    return checked_for_publication(driver, {
         "schema": "agent-braid-spec089-not-started/v1", "cycle": driver.records.cycle, "cycleStarted": False, "setSpent": False, "verdict": {"overall": "not-started"},
         "hosts": {host: {"verdict": "unobserved", "reason": driver.hide(reasons.get(host, "no cycle was started, because another host has no route"))} for host in HOSTS},
         "routeTrials": trials["trials"], "shown": trials["hosts"], "ledger": driver.ledger.summary(), "frozen": frozen,
