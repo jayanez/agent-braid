@@ -257,7 +257,8 @@ Number of commands
     --batch-check`` and the contents from ``git cat-file --batch``, which gets
     object ids on its standard input and never a path; for a worktree source
     the index entries come from ``git ls-files --stage``, one command for each
-    ``INDEX_PATH_BYTES`` of changed paths. Each source is still observed
+    ``INDEX_PATH_BYTES`` of changed paths, and the sizes of the files that it changes or
+    deletes, as the start commit has them, from one ``git cat-file --batch-check``. Each source is still observed
     twice, by separate commands. What a working tree hides is asked once,
     between the two, in seven commands: ``core.sparseCheckout``, the Git
     directory of the working tree, the place of its index and its objects, ``git ls-files -v
@@ -282,7 +283,9 @@ Number of commands
     batch holds at most ``BATCH_BYTES`` of contents, so that is what is
     in memory at a time. A file that does not fit in a batch is read by
     a command of its own (``git cat-file blob``), under the same limit
-    as any other output (8 MB).
+    as any other output (8 MB). A changed file above ``FILE_BYTES`` (8 MB), before or after
+    the change, is refused before Git makes the diff, because Git can need almost 30 times
+    its size as memory (``_require_small``).
 
 Programs that the repository names
     Every command is built by ``git_analysis_env.analysis_command``: no
@@ -311,7 +314,6 @@ import re
 import stat
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
@@ -319,11 +321,11 @@ from . import analysis_reasons as reasons
 from . import git_place
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
 from .footprint_overlap import _first_names, _fold_path
-from .git_analysis_env import (analysis_command, analysis_environment, asked_once, closed_environment, git_refusal,
-                               user_excludes_file)
+from .git_analysis_env import (analysis_command, analysis_environment, asked_once, check_budget as _check_budget,
+                               closed_environment, git_refusal, temporary_directory, user_excludes_file)
 from .git_process import (GitCommandBudget, GitCommandFailure, GitExecutionCancelled, GitExecutionTimeout,
                           GitOutputLimitExceeded, GitProcessStartFailure, _kill, run_git)
-from .git_textual_merge import ATTRIBUTES_LIMIT, TextualMerge
+from .git_textual_merge import ATTRIBUTES_LIMIT, FILE_BYTES, TextualMerge
 
 
 REQUEST_VERSION = "0.1.0-alpha"
@@ -513,15 +515,40 @@ def _listing(cwd: Path, *args: str, env: dict[str, str] | None, budget: GitComma
     return [item for item in bytes(found).split(b"\0") if item]
 
 
-def _nul_in_blobs(root: Path, objects: list[str], env: dict[str, str] | None = None,
-                  budget: GitCommandBudget | None = None) -> list[bool]:
-    """Whether each object is not text: a blob with a NUL byte, or no blob at all. In the order of ``objects``."""
+_OBJECT = "%(objecttype) %(objectsize)"
+
+
+def _objects(root: Path, objects: list[str], env: dict[str, str] | None, budget: GitCommandBudget | None) -> list[bytes]:
+    """The type and the size of each object, as Git prints them; a missing object has another line."""
     if not objects:
         return []
-    form = "%(objecttype) %(objectsize)"
-    headers = _git(root, "cat-file", "--buffer", f"--batch-check={form}", env=env, budget=budget,
+    headers = _git(root, "cat-file", "--buffer", f"--batch-check={_OBJECT}", env=env, budget=budget,
                    input_bytes="".join(f"{name}\n" for name in objects).encode()).splitlines()
     _require(len(headers) == len(objects), "malformed Git object listing")
+    return headers
+
+
+def _require_small(headers) -> None:
+    """Refuse a diff of a file above ``FILE_BYTES``, before Git makes it.
+
+    For a file of very short lines Git needs almost 30 times its size as memory. No system limit does the same on macOS
+    and Linux (``git_process`` can set one for address space, which macOS does not have), so the size decides. A new
+    version of that size was refused before too, once Git had made the diff.
+    """
+    sizes = (header.rpartition(b" ")[2] for header in headers)
+    _require(all(int(size) <= FILE_BYTES for size in sizes if size.isdigit()),
+             "Git observation failed: a changed file exceeds 8 MB before or after the change")
+
+
+def _nul_in_blobs(root: Path, objects: list[str], env: dict[str, str] | None = None,
+                  budget: GitCommandBudget | None = None, headers: list[bytes] | None = None) -> list[bool]:
+    """Whether each object is not text: a blob with a NUL byte, or no blob at all. In the order of ``objects``.
+
+    ``headers`` is what ``_objects`` gives for them, when the caller asked already.
+    """
+    form = _OBJECT
+    if headers is None:
+        headers = _objects(root, objects, env, budget)
     limit = BATCH_BYTES if budget is None else min(BATCH_BYTES, budget.max_command_output_bytes // 2)
     found: list[bool] = []
     batch: list[tuple[str, bytes, int]] = []
@@ -652,7 +679,7 @@ def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitComman
         re.DOTALL)
     _require(places is not None, "the index of the working tree has no known place")
     index, objects = (worktree / place for place in places.groups())  # an absolute one stays as it is
-    with tempfile.TemporaryDirectory(prefix="agent-braid-index-") as scratch:
+    with temporary_directory("agent-braid-index-") as scratch:
         private = Path(scratch) / "index"
         (Path(scratch) / "objects").mkdir()
         try:
@@ -718,12 +745,11 @@ def _common_identity(root: Path, base: str, env: dict[str, str] | None = None,
     return hashlib.sha256("\n".join(sorted(roots)).encode()).hexdigest()
 
 
-def _check_budget(budget: GitCommandBudget | None) -> None:
-    """Stop work between two Git commands when the call was cancelled or its time is over."""
-    if budget is not None and budget.cancel_event is not None and budget.cancel_event.is_set():
-        raise GitExecutionCancelled("Git execution was cancelled")
-    if budget is not None and time.monotonic() - budget.started_at > budget.wall_seconds:
-        raise GitExecutionTimeout(f"end-to-end Git budget exceeded ({budget.wall_seconds:g} seconds)")
+def _checked(items, budget: GitCommandBudget | None):
+    """The items, with a look at the cancellation and the time before each one: a list from Git can be very long."""
+    for item in items:
+        _check_budget(budget)
+        yield item
 
 
 def _resolve(root: Path, revision: str, env: dict[str, str] | None = None,
@@ -860,10 +886,10 @@ class _Paths:
     call for each pair, on listed and on random paths.
     """
 
-    def __init__(self, paths) -> None:
+    def __init__(self, paths, budget: GitCommandBudget | None = None) -> None:
         self.files, self.above, self.spelled = {}, {}, {}
         self.size = 0  # an estimate of the memory that the tables take, meant to stay above the real use
-        for path in paths:
+        for path in _checked(paths, budget):
             # A name can fold to many segments (U+FF0F is a slash there), so the key decides and not the text.
             key = _folded(path)
             known, depth = len(self.above) + len(self.spelled), max(len(key), path.count("/") + 1)
@@ -899,15 +925,20 @@ class _Paths:
         if (self.above.get(key, 0) > above.get(key, 0)
                 or any(self.files.get(key[:length], 0) > files.get(key[:length], 0) for length in range(len(key) + 1))):
             return True
-        return any(count > spelled.get(place, {}).get(other, 0)
-                   for place, segment in _spellings(path)
-                   for other, count in self.spelled.get(place, {}).items() if other != segment)
+        # Another spelling than the one of the path that is left when the paths of ``without`` go. The spellings are
+        # counted and not visited: there can be thousands, and as many paths to ask for.
+        for place, segment in _spellings(path):
+            known = self.spelled.get(place, {})
+            gone = sum(count >= known.get(other, 0) for other, count in spelled.get(place, {}).items() if other != segment)
+            if len(known) - (segment in known) > gone:
+                return True
+        return False
 
 
-def _paths_overlap(left: list[str], right: list[str]) -> bool:
+def _paths_overlap(left: list[str], right: list[str], budget: GitCommandBudget | None = None) -> bool:
     """True unless every pair of observed Git paths is disjoint under ``footprint_overlap`` (``_Paths``)."""
-    index = _Paths(right)
-    return any(index.meets(path) for path in left)
+    index = _Paths(right, budget)
+    return any(index.meets(path) for path in _checked(left, budget))
 
 
 # Entries of one directory that are compared by spelling; a larger directory counts as holding the name.
@@ -1137,6 +1168,20 @@ def _parse_name_status(output: bytes) -> list[tuple[str, str]]:
     return changes
 
 
+def _parse_raw(output: bytes):
+    """New mode, new id, status, path and the ids of the files of each entry of a raw diff.
+
+    The files are the old and the new one, without a side that is absent, a submodule, or a file of a working tree,
+    which has no id.
+    """
+    for header, path in _parse_name_status(output):
+        fields = header.split(" ")  # :<old mode> <new mode> <old id> <new id> <status>
+        _require(len(fields) == 5 and header.startswith(":"), "malformed Git raw diff output")
+        old_mode, mode, old, name, status = fields
+        yield mode, name, status, path, [version for kind, version in ((old_mode[1:], old), (mode, name))
+                                         if kind not in {"000000", "160000"} and version.strip("0")]
+
+
 def _snapshot(root: Path, base: str, source: dict,
               env: dict[str, str] | None = None,
               budget: GitCommandBudget | None = None,
@@ -1171,20 +1216,21 @@ def _snapshot(root: Path, base: str, source: dict,
             return [], resolved, _EMPTY_SNAPSHOT
         raw = _git(root, "diff", "--no-ext-diff", "--no-textconv", "--raw", "--no-abbrev", "-z",
                    "--no-renames", start, resolved, "--", env=env, budget=budget)
-        payload = _git(root, "diff", "--no-ext-diff", "--no-textconv", "--binary",
-                       "--no-renames", start, resolved, "--", env=env, budget=budget)
-        changes, blobs = [], {}
-        for position, (header, path) in enumerate(_parse_name_status(raw)):
-            fields = header.split(" ")  # :<old mode> <new mode> <old id> <new id> <status>
-            _require(len(fields) == 5 and header.startswith(":"), "malformed Git raw diff output")
-            _, mode, _, name, status = fields
+        changes, blobs, files = [], {}, {}
+        for position, (mode, name, status, path, versions) in enumerate(_parse_raw(raw)):
+            files.update(dict.fromkeys(versions))
             if status in {"A", "M"}:
                 if mode in {"120000", "160000"}:
                     status = "B"
                 else:
                     blobs[position] = name
             changes.append((status, path))
-        for position, binary in zip(blobs, _nul_in_blobs(root, list(blobs.values()), env, budget)):
+        files = dict(zip(files, _objects(root, list(files), env, budget)))
+        _require_small(files.values())
+        payload = _git(root, "diff", "--no-ext-diff", "--no-textconv", "--binary",
+                       "--no-renames", start, resolved, "--", env=env, budget=budget)
+        for position, binary in zip(blobs, _nul_in_blobs(root, list(blobs.values()), env, budget,
+                                                         [files[name] for name in blobs.values()])):
             if binary:
                 changes[position] = ("B", changes[position][1])
         return changes, resolved, hashlib.sha256(payload).hexdigest()
@@ -1230,7 +1276,7 @@ def _read_worktree(worktree: Path, start: str, head: str, env: dict[str, str], b
     # Without --ignore-submodules Git runs a status in every checked-out submodule, under that
     # submodule's own configuration (its filters included). "dirty" still compares its commit.
     raw = _git(worktree, *_STRICT_STAT, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
-               "--name-status", "-z", "--no-renames", start, "--", env=env, budget=budget, messages=messages)
+               "--raw", "--no-abbrev", "-z", "--no-renames", start, "--", env=env, budget=budget, messages=messages)
     # The user's ignore file counts as in Git: only when the repository configuration names none.
     # `core.ignoreCase` stays when a repository moves to a file system that tells letter cases apart, and there
     # it hides a new file whose name differs from a tracked one only in them.
@@ -1245,7 +1291,11 @@ def _read_worktree(worktree: Path, start: str, head: str, env: dict[str, str], b
     # `core.untrackedCache` says (only `git status` uses that cache), and a test holds it.
     untracked = _git(worktree, *ignore, "ls-files", "-z", "--others", "--exclude-standard",
                      env=env, budget=budget, messages=messages)
-    changes = _parse_name_status(raw)
+    changes, files = [], {}
+    for _, _, status, path, versions in _parse_raw(raw):
+        changes.append((status, path))
+        files.update(dict.fromkeys(versions))
+    _require_small(_objects(worktree, list(files), env, budget))  # the files on disk are looked at below
     # A temporary directory below this working tree holds the copy of the index, which is no change of anybody.
     scratch = os.path.relpath(os.path.realpath(os.path.dirname(env["GIT_INDEX_FILE"])), os.path.realpath(worktree))
     untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0")
@@ -1354,9 +1404,9 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
             history["gone"] = {_name(item) for item in _listing(
                 root, "diff-tree", "-r", "-t", "-z", "--name-only", "--no-renames", "--diff-filter=D", merge_base, base, "--",
                 env=env, budget=budget)} if b"D" in drift[::2] else set()
-            if _paths_overlap([_decode(item, "changed path") for item in drift[1::2]], history["paths"]):
+            if _paths_overlap([_decode(item, "changed path") for item in drift[1::2]], history["paths"], budget):
                 history["reasons"].append(reasons.BASE_DRIFT)
-            if _below(added, history["gone"]):
+            if _below(added, history["gone"], budget):
                 # The files that were there are the first half of a rename. When the other source brings the second
                 # half, a file like one of them, Git moves what this one adds, or stops: only the third merge shows it.
                 history["reasons"].append(reasons.DIRECTORY_REMOVED)
@@ -1464,7 +1514,8 @@ def _hidden_pairs(report: dict, sources: dict[str, dict], env: dict[str, str] | 
         """The paths of all the other sources that are on disk in this working tree and not in its index, asked once."""
         if name not in untracked:
             hidden = sources[name]["hidden"]
-            there = sorted({path for other, source in sources.items() if other != name for path in source["resources"]
+            there = sorted({path for other, source in sources.items() if other != name
+                            for path in _checked(source["resources"], budget)
                             if hidden["disk"].holds(path)})
             if there:
                 with _private_index(hidden["worktree"], env, budget) as private:
@@ -1473,9 +1524,10 @@ def _hidden_pairs(report: dict, sources: dict[str, dict], env: dict[str, str] | 
         return untracked[name]
 
     def meets(name: str, cause: str, path: str) -> bool:
+        _check_budget(budget)
         hidden = sources[name]["hidden"]
         if (name, cause) not in indexes:
-            indexes[name, cause] = _Paths(set(hidden[cause]))
+            indexes[name, cause] = _Paths(set(hidden[cause]), budget)
         index = indexes[name, cause]
         if not index.meets(path):
             return False
@@ -1589,9 +1641,10 @@ def _related(root: Path, base: str, tips: dict[str, tuple[str, bool]], env: dict
     return found
 
 
-def _below(paths: list[str], directories: set[str]) -> bool:
+def _below(paths: list[str], directories: set[str], budget: GitCommandBudget | None = None) -> bool:
     """Whether a path is inside one of the directories."""
-    return bool(directories) and any(str(above) in directories for path in paths for above in PurePosixPath(path).parents)
+    return bool(directories) and any(
+        str(above) in directories for path in _checked(paths, budget) for above in PurePosixPath(path).parents)
 
 
 def _base_between(root: Path, one: str, other: str, env: dict[str, str] | None,
@@ -1604,7 +1657,7 @@ def _base_between(root: Path, one: str, other: str, env: dict[str, str] | None,
     return None
 
 
-def _base_in_doubt(left: dict, right: dict, merged: bool, base_between) -> bool:
+def _base_in_doubt(left: dict, right: dict, merged: bool, base_between, budget: GitCommandBudget | None = None) -> bool:
     """Whether what the base did since the first of two starts can hide a conflict of sources with no path in common.
 
     It is asked for a pair with no other reason, so neither source meets what the base changed up to its tip, adds to
@@ -1628,10 +1681,10 @@ def _base_in_doubt(left: dict, right: dict, merged: bool, base_between) -> bool:
         return True
     older, changes = found
     earlier, later = (left, right) if left["mergeBase"] == older else (right, left)
-    if _below(earlier["added"], later["gone"]) or not merged and earlier["added"] and b"D" in changes[::2]:
+    if _below(earlier["added"], later["gone"], budget) or not merged and earlier["added"] and b"D" in changes[::2]:
         return True
     put_back = set(changes[1::2]) - earlier["drift"]
-    return bool(put_back) and _paths_overlap([_decode(item, "changed path") for item in put_back], earlier["paths"])
+    return bool(put_back) and _paths_overlap([_decode(item, "changed path") for item in put_back], earlier["paths"], budget)
 
 
 def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
@@ -1656,16 +1709,19 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
                           cancel_event=budget.cancel_event if budget is not None else None) as merger:
             for _, history in sorted(histories.items()):
                 if history["baseMoved"]:
-                    result = merger.merge(history["commit"], base) if history["commit"] else dict(worktree)
+                    result = merger.merge(history["commit"], base, history["mergeBase"]) if history["commit"] else dict(worktree)
                     history["baseTextualMerge"] = result
                     if result["status"] == "conflict":
                         history["reasons"].append(reasons.BASE_TEXTUAL_CONFLICT)
                     elif result["status"] != "clean":
                         history["reasons"].append(reasons.TEXTUAL_UNAVAILABLE)
             for interaction in report["interactions"] if textual_merge else ():
-                left = histories.get(interaction["left"], {}).get("commit")
-                right = histories.get(interaction["right"], {}).get("commit")
-                result = merger.merge(left, right) if left and right else dict(worktree)
+                mine, theirs = (histories.get(interaction[side], {}) for side in ("left", "right"))
+                left, right = mine.get("commit"), theirs.get("commit")
+                # Two sources with no commit of their own in common that leave the base at one commit have it as their base.
+                start = mine.get("mergeBase") if mine.get("mergeBase") == theirs.get("mergeBase") and (
+                    interaction["left"], interaction["right"]) not in related else None
+                result = merger.merge(left, right, start) if left and right else dict(worktree)
                 interaction["textualMerge"] = result
                 pairs.append({"left": interaction["left"], "right": interaction["right"], **result})
         report["limits"].append(ATTRIBUTES_LIMIT)
@@ -1681,7 +1737,7 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
         merge = interaction.get("textualMerge")
         current = interaction["classification"]
         if current == "independent-candidate" and not added and _base_in_doubt(
-                *(histories.get(name, {}) for name in pair), merge is not None and merge["status"] == "clean", base_between):
+                *(histories.get(name, {}) for name in pair), merge is not None and merge["status"] == "clean", base_between, budget):
             added.append(reasons.BASE_BETWEEN)
         changed = None
         if related.get(pair) == reasons.SOURCE_ANCESTRY and current != "ordered":
@@ -1773,7 +1829,7 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
         "analysisInputVersion": "0.1.0-alpha",
         "source": {"kind": "git-worktree-adapter", "description": "Stable read-only Git snapshots"},
         "operations": records,
-    }, observed=True)
+    }, observed=True, check=lambda: _check_budget(budget))
     report["limits"].append(
         "Git coverage is syntactic and excludes ignored files, hidden effects, and undeclared semantics."
     )

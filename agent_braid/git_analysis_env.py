@@ -150,7 +150,8 @@ import re
 import tempfile
 import time
 
-from .git_process import GitCommandBudget, GitExecutionTimeout, GitProcessStartFailure, run_git
+from .git_process import (GitCommandBudget, GitExecutionCancelled, GitExecutionTimeout, GitProcessStartFailure,
+                          run_git)
 
 INHERITED = ("PATH", "TMPDIR", "TEMP", "TMP", "SystemRoot", "PATHEXT")
 
@@ -198,6 +199,35 @@ AUDIT_FORMS = (
     ("worktree", "list", "--porcelain", "-z"),
     ("status", "--porcelain=v1", "-z", "--untracked-files=all"),
 )
+
+
+_BELOW: ContextVar[Path | None] = ContextVar("temporary_below", default=None)
+
+
+@contextmanager
+def temporary_below(place: Path):
+    """Within it, ``temporary_directory`` makes its directories in ``place``.
+
+    A new entry in the temporary directory of the system changes the times of that directory, and a checkout can be
+    directly in it: there it would count as a sign of an exchange (``git_place``).
+    """
+    token = _BELOW.set(place)
+    try:
+        yield
+    finally:
+        _BELOW.reset(token)
+
+
+def temporary_directory(prefix: str) -> tempfile.TemporaryDirectory:
+    return tempfile.TemporaryDirectory(prefix=prefix, dir=_BELOW.get())
+
+
+def check_budget(budget: GitCommandBudget | None) -> None:
+    """Stop work between two Git commands when the call was cancelled or its time is over."""
+    if budget is not None and budget.cancel_event is not None and budget.cancel_event.is_set():
+        raise GitExecutionCancelled("Git execution was cancelled")
+    if budget is not None and time.monotonic() - budget.started_at > budget.wall_seconds:
+        raise GitExecutionTimeout(f"end-to-end Git budget exceeded ({budget.wall_seconds:g} seconds)")
 
 
 class UnsafeGitCommand(ValueError):
@@ -248,7 +278,7 @@ def user_excludes_file(budget: GitCommandBudget | None = None) -> str | None:
     env["PATH"] = absolute_search_path(env.get("PATH"))
     env.update({"LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"})
     try:
-        with tempfile.TemporaryDirectory(prefix="agent-braid-config-") as place:
+        with temporary_directory("agent-braid-config-") as place:
             process = run_git(Path(place), ("config", "--global", "--includes", "--type=path", "--get", "core.excludesFile"),
                               env=env, budget=budget or GitCommandBudget(temp_root=Path(place)), allow_failure=True,
                               command_timeout=10.0)

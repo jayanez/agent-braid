@@ -420,7 +420,7 @@ class PilotText(unittest.TestCase):
         leftovers = (("agent-braid-merge-", "git_textual_merge.py"), ("agent-braid-analysis-", "tooling_mcp.py"),
                      ("agent-braid-index-", "git_adapter.py"), ("agent-braid-config-", "git_analysis_env.py"))
         for name, module in leftovers:
-            self.assertIn(f'prefix="{name}"', read(ROOT / "agent_braid" / module))
+            self.assertRegex(read(ROOT / "agent_braid" / module), rf'(TemporaryDirectory\(prefix=|temporary_directory\()"{name}"')
         for path in (NOTE, PRIVACY, PILOT / "ADMIN_GUIDE.md"):
             with self.subTest(file=path.name):
                 text = " ".join(read(path).split())

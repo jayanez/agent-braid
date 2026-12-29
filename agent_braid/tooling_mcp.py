@@ -11,6 +11,7 @@ import asyncio
 import base64
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from functools import partial
 import hashlib
 import itertools
 import json
@@ -20,6 +21,7 @@ import re
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
@@ -211,26 +213,51 @@ def _refusing_other_git_data(pointer: str):
     try:
         yield
     except git_place.Elsewhere as exc:
-        raise analysis.InvalidAnalysis(f"Git checkout is not accepted: {exc}", pointer=pointer,
-                                       expected="a checkout whose Git data is its own") from None
+        refusal = _Unsettled if isinstance(exc, git_place.Unsettled) else analysis.InvalidAnalysis
+        raise refusal(f"Git checkout is not accepted: {exc}", pointer=pointer,
+                      expected="a checkout whose Git data is its own") from None
 
 
-def _own_checkouts(named: list[tuple[str, str]]) -> dict[Path, tuple[str, Path]]:
-    """Each checkout of ``(path, field)`` once: its field and its Git directory, from its files, before Git starts."""
-    checkouts: dict[Path, tuple[str, Path]] = {}
+class _Unsettled(analysis.InvalidAnalysis):
+    """The refusal for a checkout that may have been exchanged, or in which somebody only worked."""
+
+
+def _from_held_checkouts(named: list[tuple[str, str]], budget: GitCommandBudget, work):
+    """The result of ``work()``, for which Git reads in each checkout of ``(path, field)`` the repository that the files
+    of the checkout name.
+
+    The files are read before Git starts, and Git is asked for the same. At the end the place is checked again, also
+    after an error, whose text can depend on what Git read: a place that was exchanged meanwhile gives a refusal.
+    Ordinary writes can look like an exchange. So ``work``, which changes nothing, is done a second time when nothing is
+    in another place, unless half of the time is over. Nothing of the first time is kept.
+    """
+    held: dict[Path, tuple[str, git_place.Held]] = {}
     for value, pointer in named:
         path = Path(value).expanduser().resolve()
-        if path not in checkouts:
+        if path not in held:
             with _refusing_other_git_data(pointer):
-                checkouts[path] = pointer, git_place.place(path, configured=True)[1]
-    return checkouts
+                held[path] = pointer, git_place.Held(path, partial(git_place.place, path, configured=True))
 
-
-def _confirm_checkouts(checkouts: dict[Path, tuple[str, Path]], budget: GitCommandBudget) -> None:
-    """Git reads the same repository in each checkout as its files name."""
-    for path, (pointer, where) in checkouts.items():
+    def once():
+        try:
+            for path, (pointer, checkout) in held.items():
+                with _refusing_other_git_data(pointer):
+                    git_adapter.confirm_place(path, checkout.found[1], budget)
+            return work()
+        finally:
+            for pointer, checkout in held.values():
+                with _refusing_other_git_data(pointer):
+                    checkout.check()
+    try:
+        return once()
+    except _Unsettled:
+        if time.monotonic() - budget.started_at > budget.wall_seconds / 2:
+            raise
+    for pointer, checkout in held.values():
         with _refusing_other_git_data(pointer):
-            git_adapter.confirm_place(path, where, budget)
+            checkout.renew()
+    budget.commands = budget.output_bytes = 0  # these limits are of one analysis; the time is of the whole call
+    return once()
 
 
 def _permitted_path(value: str, allowed: set[Path]) -> bool:
@@ -609,8 +636,10 @@ class ToolingService:
             else:
                 assert self.runtime is not None
                 if name in {"analyze", "prepare"}:
-                    self._confirm_source(args["request"], cancelled)
-                value = self.runtime.invoke(name, args, cancelled)
+                    value = self._from_held_source(args["request"], cancelled,
+                                                   partial(self.runtime.invoke, name, args, cancelled))
+                else:
+                    value = self.runtime.invoke(name, args, cancelled)
             if cancelled.is_set():
                 raise ToolingError("Call cancelled; inspect the owned run before retrying")
             plan = args.get("plan") if isinstance(args, dict) else None
@@ -770,17 +799,16 @@ class ToolingService:
             return "The operation encountered invalid text data"
         return "The bounded operation was refused"
 
-    def _confirm_source(self, request: Any, cancelled: threading.Event) -> None:
+    def _from_held_source(self, request: Any, cancelled: threading.Event, work) -> Any:
         """The check of `analyze-work` for `analyze` and `prepare`; the runtime refuses a request without a repository."""
         repository = request.get("repository") if isinstance(request, dict) else None
         if not isinstance(repository, str):
-            return
+            return work()
         if not _permitted_path(repository, {self.config.source_root}):
             raise _path_refusal("/repository", _REPOSITORY_FORM)
-        checkouts = _own_checkouts([(repository, "/repository")])
         with tempfile.TemporaryDirectory(prefix="agent-braid-analysis-") as scratch:
-            _confirm_checkouts(checkouts, GitCommandBudget(temp_root=Path(scratch), wall_seconds=GIT_WALL_SECONDS,
-                                                           cancel_event=cancelled))
+            budget = GitCommandBudget(temp_root=Path(scratch), wall_seconds=GIT_WALL_SECONDS, cancel_event=cancelled)
+            return _from_held_checkouts([(repository, "/repository")], budget, work)
 
     def _analyze_work(self, args: Any, cancelled: threading.Event | None = None) -> dict[str, Any]:
         if not isinstance(args, dict) or set(args) != {"kind", "request"}:
@@ -835,17 +863,19 @@ class ToolingService:
         named = [(request["repository"], "/repository")]
         named += [(operation["source"]["path"], f"/operations/{index}/source/path")
                   for index, operation in enumerate(request["operations"]) if operation["source"].get("kind") == "worktree"]
-        checkouts = _own_checkouts(named)
         # Analysis only, so a base that moved on is accepted and every pair is also merged as text:
         # the report and the provenance then carry textualMerge, mergeBase and baseTextualMerge.
         # The budget carries the cancellation of this call to every Git command.
-        with tempfile.TemporaryDirectory(prefix="agent-braid-analysis-") as scratch:
-            budget = GitCommandBudget(temp_root=Path(scratch), wall_seconds=GIT_WALL_SECONDS,
+        with (tempfile.TemporaryDirectory(prefix="agent-braid-analysis-") as scratch,
+              git_analysis_env.temporary_below(Path(scratch))):
+            measured = Path(scratch) / "measured"  # apart from the copy of an index, which has its own limit
+            measured.mkdir()
+            budget = GitCommandBudget(temp_root=measured, wall_seconds=GIT_WALL_SECONDS,
                                       max_commands=GIT_MAX_COMMANDS, max_output_bytes=GIT_MAX_OUTPUT_BYTES,
                                       cancel_event=cancelled)
-            _confirm_checkouts(checkouts, budget)
-            report, provenance = git_adapter.analyze_git_with_provenance(
-                request, budget=budget, allow_moved_base=True, textual_merge=True)
+            report, provenance = _from_held_checkouts(named, budget, partial(
+                git_adapter.analyze_git_with_provenance, request, budget=budget, allow_moved_base=True,
+                textual_merge=True))
         return self._advised({"report": report, "provenance": provenance}, kind, request)
 
     def _advised(self, value: dict[str, Any], kind: str, request: Any) -> dict[str, Any]:

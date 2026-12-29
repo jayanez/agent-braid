@@ -479,7 +479,7 @@ class DeleteDataTests(Base):
         for name, module in (('merge', 'git_textual_merge.py'), ('analysis', 'tooling_mcp.py'), ('index', 'git_adapter.py'),
                              ('config', 'git_analysis_env.py')):
             source = (Path(plugin_data.__file__).parent / module).read_text()
-            self.assertIn(f'TemporaryDirectory(prefix="agent-braid-{name}-")', source)
+            self.assertRegex(source, rf'(TemporaryDirectory\(prefix=|temporary_directory\()"agent-braid-{name}-"')
             with tempfile.TemporaryDirectory(prefix=f'agent-braid-{name}-') as path:
                 self.assertTrue(plugin_data._ANALYSIS.fullmatch(Path(path).name))
 

@@ -38,6 +38,21 @@ one, so that it goes on to the directories above. So a caller that runs Git in t
 and passes the answer to ``confirm``, which refuses when Git names another working tree or another Git directory
 than ``place``. Registration asks Git for the top level of a directory before that, to find the root.
 
+All of that is a look at one moment, and Git opens ``<root>/.git`` by its name again for every command: another
+process can put a link in its place after the check and take it away before the next one. A path in ``GIT_DIR`` would be
+followed in the same way. So a caller that gives an answer reads the place with ``Held`` and, once it has the answer
+and before it gives it, calls ``check``, also when the answer is an error. ``check`` reads the place again and refuses
+when an entry on the way to it, from ``.git`` up to the root of the file system, may have been exchanged meanwhile,
+also when it is back: a rename gives the entry and the directory that holds it a new change time, which no program can
+set. Two ordinary writes look the same when they are in two directories of which one holds the other: ``.git`` and the
+top of the checkout, the top of the checkout and the directory that holds it, or the entry of a worktree in the Git
+directory and the list of worktrees. Then ``check`` raises ``Unsettled``: nothing of the answer may be given, and the
+caller asks again, or does so itself after ``renew``. A temporary directory that the caller makes beside the checkout is
+such a write too, so it is made before ``Held`` or ``renew``. What this does not see: an exchange inside the Git
+directory (of its ``refs``, or a ``commondir`` that comes and goes), one of a directory above the checkout that is undone
+and followed by a new entry in that directory (new entries are common there, so they are no sign), a mount, and a file
+system that keeps no change time for a rename.
+
 Everything else raises ``Elsewhere`` with its reason, which names no path, and with ``remedy``: ``repair``
 for the entry of a worktree that does not name the root back, ``configure`` for a plain Git directory that
 does not, ``dissociate`` for borrowed objects, else None. The remedy is safe only for the person who made
@@ -66,6 +81,8 @@ _WORKTREE = re.compile(r'worktree\s*=\s*(?:"([^"\\]*)"|([^"\\#;]*))', re.IGNOREC
 # A line that sets the name, also after a section header on the same line.
 _REF_STORAGE = re.compile(r'(?:^|\])\s*refstorage\s*(?:=\s*(.*))?$', re.IGNORECASE)
 _BACKEND = re.compile(r'(?:files|reftable|"files"|"reftable")\s*(?:[#;].*)?', re.IGNORECASE)
+EXCHANGED = ('the source changed during observation: its Git directory may have been exchanged; ask again when nothing '
+             'writes to it')
 _NO_FOLLOW = getattr(os, 'O_NOFOLLOW', None)  # absent on Windows: then no `.git` file is proved
 
 
@@ -75,6 +92,10 @@ class Elsewhere(ValueError):
     def __init__(self, reason: str, remedy: str | None = None):
         super().__init__(reason)
         self.remedy = remedy
+
+
+class Unsettled(Elsewhere):
+    """Everything is where it was, but it may have been exchanged meanwhile: the same work can be done once more."""
 
 
 def _bytes(path: Path, limit: int, no_follow: int = 0) -> bytes:
@@ -192,6 +213,14 @@ def own_refs(data: Path) -> None:
         raise Elsewhere('its configuration reads the refs of another place (extensions.refStorage)')
 
 
+def _target(entry: Path) -> Path:
+    """The Git directory that a ``.git`` file names."""
+    text = _text(entry)
+    if not text.startswith('gitdir: '):
+        raise Elsewhere('its .git file names no Git directory')
+    return Path(os.path.realpath(_named(entry.parent, text[len('gitdir: '):])))
+
+
 def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
     """The kind of ``root`` and its Git directory; for a worktree, the directory that its repository shares."""
     root = Path(root)
@@ -206,10 +235,7 @@ def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
             return 'own', entry
         if not stat.S_ISREG(mode):
             raise Elsewhere('its .git entry is a link or a special file')
-        text = _text(entry)
-        if not text.startswith('gitdir: '):
-            raise Elsewhere('its .git file names no Git directory')
-        target = Path(os.path.realpath(_named(root, text[len('gitdir: '):])))
+        target = _target(entry)
         back, common = target / 'gitdir', target / 'commondir'
         remedy = None
         # `lstat` first: a Git directory that is not one of a linked worktree has neither file, and nothing is opened.
@@ -247,3 +273,70 @@ def confirm(root: Path, shared: Path, answer: bytes) -> None:
     except OSError:
         pass
     raise Elsewhere('Git reads another working tree or other Git data there than its own')
+
+
+def _way(path: Path) -> list[tuple[int, int, int, int, bool] | None]:
+    """Device, inode, change time, write time and whether it is a directory, for ``path`` and each directory above it."""
+    found = []
+    for entry in (path, *path.parents):
+        try:
+            seen = entry.lstat()
+            found.append((seen.st_dev, seen.st_ino, seen.st_ctime_ns, seen.st_mtime_ns, stat.S_ISDIR(seen.st_mode)))
+        except OSError:
+            found.append(None)
+    return found
+
+
+def _exchanged(before: list, after: list, strict: int) -> bool:
+    """Whether an entry on the way may be, or may have been, another one; see the module text for ``strict``, the last
+    level where a new entry excuses nothing."""
+    for level, (was, now) in enumerate(zip(before, after)):
+        if was == now:
+            continue
+        if was is None or now is None or was[:2] != now[:2] or not now[4]:
+            return True
+        # A new entry in a directory changes its times too, so it counts only together with the directory that holds it.
+        # Above the checkout both change often (a home or a temporary directory): there the last event must be no new entry,
+        # which sets the two times to one value.
+        if before[level + 1:level + 2] != after[level + 1:level + 2] and (level <= strict or now[2] != now[3]):
+            return True
+    return False
+
+
+def _replaced(before: list, after: list) -> bool:
+    """Whether an entry on the way is another one than it was, whatever the times say."""
+    return any((was and was[:2]) != (now and now[:2]) for was, now in zip(before, after))
+
+
+class Held:
+    """The place of ``root``, for a ``check`` after the last command of Git; see the module text.
+
+    ``read`` looks at the place and gives what ``place`` gives, or None for a place that the caller does not use.
+    """
+
+    def __init__(self, root: Path, read):
+        self.read = read
+        entry = Path(root) / '.git'
+        self.ways = {entry: _way(entry)}  # before the first look, so that nothing can change between the two
+        self.found = read()
+        if self.found is not None:
+            try:
+                for path in (self.found[1], entry if entry.is_dir() else _target(entry)):
+                    self.ways.setdefault(path, _way(path))
+            except (OSError, UnicodeError):
+                raise Elsewhere(EXCHANGED) from None
+
+    def check(self) -> None:
+        # The second look comes first: what is exchanged during it changes a time as well.
+        found, ways = self.read(), {path: _way(path) for path in self.ways}
+        if found != self.found or any(_replaced(way, ways[path]) for path, way in self.ways.items()):
+            raise Elsewhere(EXCHANGED)
+        # What holds a `.git` is a checkout, and its own times count too (level 1).
+        if any(_exchanged(way, ways[path], path.name == '.git') for path, way in self.ways.items()):
+            raise Unsettled(EXCHANGED)
+
+    def renew(self) -> None:
+        """Take the times anew, for work that starts now; refuse when an entry is another one than at the start."""
+        before, self.ways = self.ways, {path: _way(path) for path in self.ways}  # before the look, as at the start
+        if self.read() != self.found or any(_replaced(way, self.ways[path]) for path, way in before.items()):
+            raise Elsewhere(EXCHANGED)

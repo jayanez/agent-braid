@@ -47,6 +47,101 @@ class PlaceTests(unittest.TestCase):
             place(root, **options)
         self.assertNotIn(str(self.base), str(caught.exception))
 
+    def held(self, root=None):
+        root = root or self.repo
+        return git_place.Held(root, lambda: place(root, configured=True))
+
+    def test_an_exchange_that_was_undone_is_seen(self):
+        linked = self.base / 'linked'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        away, foreign = self.base / 'away', self.private / '.git'
+
+        def by_a_link(path):
+            path.rename(away), path.symlink_to(foreign), path.unlink(), away.rename(path)
+
+        def by_a_file(path):
+            path.rename(away), path.write_text(f'gitdir: {foreign}\n'), path.unlink(), away.rename(path)
+        cases = [(self.repo, self.repo / '.git', how) for how in (by_a_link, by_a_file)]
+        cases += [(linked, linked / '.git', by_a_link), (linked, self.repo / '.git', by_a_link), (self.repo, self.repo, by_a_link),
+                  (linked, self.repo / '.git' / 'worktrees' / 'linked', by_a_link), (linked, linked, by_a_link)]
+        for root, path, how in cases:
+            with self.subTest(root=root.name, path=path.name, how=how.__name__):
+                held, was = self.held(root), path.lstat().st_ino
+                held.check()
+                how(path)
+                self.assertEqual((path.lstat().st_ino, place(root)), (was, held.found))  # nothing is left of it
+                with self.assertRaisesRegex(Elsewhere, 'may have been exchanged') as caught:
+                    held.check()
+                self.assertNotIn(str(self.base), str(caught.exception))
+                self.held(root).check()
+
+    def test_an_exchange_that_stays_is_seen(self):
+        held = self.held()
+        (self.repo / '.git').rename(self.base / 'away')
+        with self.assertRaises(Elsewhere):
+            held.check()
+        (self.repo / '.git').symlink_to(self.private / '.git')
+        with self.assertRaises(Elsewhere):
+            held.check()
+
+    def test_an_exchange_of_the_checkout_that_a_new_file_follows_is_seen(self):
+        """The new file sets the times of the checkout once more; the directory that holds the checkout still shows it."""
+        linked = self.base / 'linked'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        for root, path in ((self.repo, self.repo), (linked, linked), (linked, self.repo)):
+            with self.subTest(root=root.name, path=path.name):
+                held = self.held(root)
+                path.rename(self.base / 'away')
+                (self.base / 'away').rename(path)
+                (path / f'after-{root.name}').write_text('new')
+                with self.assertRaisesRegex(Elsewhere, 'may have been exchanged'):
+                    held.check()
+
+    def test_the_times_are_taken_anew_only_while_every_entry_is_the_one_it_was(self):
+        def write():
+            (self.repo / 'new.txt').write_text('new')
+            (self.base / 'beside').mkdir()
+        held = self.held()
+        write()
+        with self.assertRaises(git_place.Unsettled):
+            held.check()
+        held.renew()
+        held.check()
+        (self.repo / 'new.txt').unlink(), (self.base / 'beside').rmdir()
+        with self.assertRaises(git_place.Unsettled):  # the second time is checked as the first one
+            held.check()
+        # Another checkout of the same form is in the place, which `place` alone does not tell.
+        self.repo.rename(self.base / 'away')
+        shutil.copytree(self.base / 'away', self.repo, symlinks=True)
+        self.assertEqual(place(self.repo), held.found)
+        for look in (held.check, held.renew):
+            with self.subTest(look=look.__name__), self.assertRaises(Elsewhere) as caught:
+                look()
+            self.assertNotIsInstance(caught.exception, git_place.Unsettled)
+
+    def test_ordinary_work_is_no_exchange(self):
+        linked = self.base / 'linked'
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)
+        held = [self.held(self.repo), self.held(linked)]
+        for root in (self.repo, linked):
+            git('-C', root, 'commit', '-q', '--allow-empty', '-m', 'more')
+        git('-C', self.repo, 'branch', 'other')
+        git('-C', self.repo, 'pack-refs', '--all')
+        (self.base / 'beside').mkdir()
+        for each in held:
+            each.check()
+        # A new worktree of the repository changes the directory of the worktrees and `.git` above it: no checkout is there.
+        held = self.held(linked)
+        git('-C', self.repo, 'worktree', 'add', '-q', '--detach', self.base / 'another')
+        held.check()
+        held = self.held(self.repo)
+        (self.repo / 'new.txt').write_text('new')
+        held.check()
+        # Both at once cannot be told from an exchange that was undone.
+        git('-C', self.repo, 'add', 'new.txt')
+        with self.assertRaisesRegex(Elsewhere, 'ask again'):
+            held.check()
+
     def test_a_checkout_with_its_own_git_directory(self):
         self.assertEqual(place(self.repo), ('own', self.repo / '.git'))
 

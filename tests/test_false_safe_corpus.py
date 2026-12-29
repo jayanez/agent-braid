@@ -23,7 +23,7 @@ CORPUS = ROOT / "examples/analysis/false-safe-corpus.json"
 CLASSES = {"independent-candidate", "ordered", "conflicting", "unknown"}
 
 
-def exact_strings_only(left: dict, right: dict) -> tuple[list[str], bool, list[str]]:
+def exact_strings_only(left: dict, right: dict, _check=None) -> tuple[list[str], bool, list[str]]:
     """The comparison of rule set exact-resource-footprints-v1: resources are shared only when equal."""
     shared = sorted(set(left) & set(right))
     return shared, any((left[resource] | right[resource]) & analysis.WRITE_LIKE for resource in shared), []

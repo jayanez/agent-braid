@@ -370,7 +370,7 @@ class MessageTests(HiddenTestCase):
 
         tree, right = self.tree(), self.commit(self.base, "right", {"r": "r\n"})
         (tree / "own").write_text("own\n")
-        for option in ("--others", "--name-status"):  # the two listings of what changed
+        for option in ("--others", "--raw"):  # the two listings of what changed
             def warned(cwd, *args, **options):
                 found = original(cwd, *args, **options)
                 if cwd == tree and option in args and "--ignored" not in args:

@@ -444,7 +444,8 @@ class OnePlaceTests(Fixture):
         with patch("agent_braid.git_textual_merge.analysis_command", side_effect=analysis_command) as built:
             with TextualMerge(self.repo) as merge:
                 self.assertEqual(merge.merge(self.base, self.base)["status"], "clean")
-        self.assertEqual([call.args[0][0] for call in built.call_args_list], ["rev-parse", "init", "merge-tree"])  # the version is asked in git_analysis_env
+        self.assertEqual([call.args[0][0] for call in built.call_args_list],  # the version is asked in git_analysis_env
+                         ["rev-parse", "init", "merge-base", "diff-tree", "merge-tree"])
 
 
 

@@ -56,7 +56,7 @@ _COMMIT_ID = re.compile(r'[0-9a-fA-F]{40}|[0-9a-fA-F]{64}')
 
 # Why a merge was not made, when the reason is a failure of this run. Any other reason only means "unknown".
 _LOST = {'timeout': 'timeout', 'output-limit': 'over-bound', 'scratch-limit': 'over-bound', 'command-limit': 'over-bound',
-         'merge-limit': 'over-bound', 'process-start-failure': 'git-unavailable'}
+         'merge-limit': 'over-bound', 'file-too-large': 'over-bound', 'process-start-failure': 'git-unavailable'}
 
 
 def _fill(template: str, **values) -> str:
@@ -162,7 +162,7 @@ def _compare(workspace: Workspace, pairs: list[tuple[str, str]]) -> tuple[dict[t
         if not _meet(*changed):
             return 'apart'
         with turn:
-            merge = merger.merge(*pair)
+            merge = merger.merge(*pair, base)
         if merge.get('reason') in _LOST:
             lost.append(_LOST[merge['reason']])
         return merge['status'] if merge['status'] in ('conflict', 'clean') else None

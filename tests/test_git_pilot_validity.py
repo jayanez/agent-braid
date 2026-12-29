@@ -773,9 +773,9 @@ class IgnoredDirectoryTests(ValidityTestCase):
         built = []
 
         class Counting(git_adapter._Paths):
-            def __init__(self, paths):
+            def __init__(self, *args):
                 built.append(1)
-                super().__init__(paths)
+                super().__init__(*args)
         counts = []
         for files in (2, 60):
             branch = self.commit(self.base, f"adds{files}", {f"build/gen/f{number}.txt": "x\n" for number in range(files)})
@@ -799,6 +799,33 @@ class IgnoredDirectoryTests(ValidityTestCase):
                     self.assertEqual(whole.meets(path, without), rest.meets(path))
         self.assertTrue(whole.meets("dist/gen/x"))
         self.assertFalse(whole.meets("dist/gen/x", ["dist"]))
+
+    def test_thousands_of_spellings_are_asked_in_seconds_and_a_late_or_cancelled_call_stops_inside_the_list(self):
+        names = ["".join(letter.upper() if number >> bit & 1 else letter for bit, letter in enumerate("abcdefghijklm")) + "/f"
+                 for number in range(8000)]
+        started = time.monotonic()
+        index = git_adapter._Paths(names)
+        self.assertTrue(all(index.meets(name + "x") for name in names))
+        self.assertFalse(git_adapter._Paths(names[:1]).meets(names[0] + "x"))
+        self.assertFalse(index.meets(names[0] + "x", names[1:]))
+        self.assertTrue(index.meets(names[0] + "x", names[2:]))
+        self.assertLess(time.monotonic() - started, 5)
+        cancel = threading.Event()
+        for error, options, stop in ((GitExecutionCancelled, {"cancel_event": cancel}, lambda budget: cancel.set()),
+                                     (GitExecutionTimeout, {}, lambda budget: setattr(budget, "wall_seconds", 0))):
+            for left, right in ((["other"], names), (names, ["other"])):
+                budget, seen = GitCommandBudget(temp_root=self.root, **options), []
+
+                def listed(items):
+                    for item in items:
+                        seen.append(item)
+                        if len(seen) == 40:
+                            stop(budget)
+                        yield item
+                cancel.clear()
+                with self.subTest(error=error.__name__, indexed=len(right)), self.assertRaises(error):
+                    git_adapter._paths_overlap(*((listed(side) if len(side) > 1 else side) for side in (left, right)), budget)
+                self.assertEqual(len(seen), 40)
 
     def test_paths_in_too_many_nested_directories_are_refused_before_they_fill_the_memory(self):
         deep = ["/".join([f"d{number}"] * 480 + ["f"]) for number in range(200)]

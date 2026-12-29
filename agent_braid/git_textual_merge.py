@@ -27,6 +27,17 @@ Rules
   ``conflict`` only for exit code 1 with a tree id. Any other exit code or
   output, a time or resource limit, Git older than 2.38, a failed setup and a
   merge beyond ``max_merges`` are ``unavailable``. Unavailable is never clean.
+- ``file-too-large``: Git merges the content of a file that both sides changed,
+  and for very short lines it needs about 100 times the size of the file as
+  memory. No system limit does the same on macOS and Linux, so the sizes are
+  asked first, and a file above ``FILE_BYTES`` in either side or in a merge base
+  is not merged, whatever it holds. When a side renames a directory, Git moves
+  the new files of the other side with it, and one can meet another file there.
+  So where a side deletes a file, the limit also counts for a new file and a new
+  or changed file of the other side with the same last name, in any directory.
+  Every other file that one side alone changed is taken whole and has no limit.
+  A file that a side renamed can be up to twice as large as the one that was
+  looked at.
 - A cancellation (``GitExecutionCancelled``) propagates to the caller.
 - The check has its own time budget (``wall_seconds`` for all merges of one
   instance), so a slow merge cannot use up the budget of the caller.
@@ -50,7 +61,9 @@ import re
 import tempfile
 import threading
 
-from .git_analysis_env import analysis_command, analysis_environment, git_version as _git_version
+from .git_analysis_env import (
+    analysis_command, analysis_environment, check_budget, git_version as _git_version, temporary_directory,
+)
 from .git_process import (
     GitCommandBudget, GitExecutionCancelled, GitInfrastructureFailure, run_git,
 )
@@ -58,9 +71,11 @@ from .git_process import (
 MINIMUM_GIT = (2, 38)
 MAX_MERGES = 64
 WALL_SECONDS = 60.0
+FILE_BYTES = 8 * 1024 * 1024  # of one version of a file whose content Git compares or merges
 
 REASONS = (
     "git-too-old", "repository-unavailable", "invalid-commit", "merge-limit", "git-failed",
+    "file-too-large",
     "worktree-source",  # set by the adapter: a working tree is not a commit
     "timeout", "output-limit", "scratch-limit", "command-limit", "process-start-failure",
     "resource-limit-unavailable", "git-infrastructure-failure",
@@ -98,13 +113,18 @@ class TextualMerge:
         self.scratch: Path | None = None
         self._down: dict | None = _unavailable("repository-unavailable")
         self._results: dict[tuple[str, str], dict] = {}
+        self._sizes: dict[str, int] = {}
+        self._asking = threading.Lock()
+        self._changes: dict[tuple[str, str], dict[bytes, bytes] | None] = {}
         self._temporary: tempfile.TemporaryDirectory | None = None
         self._budget: GitCommandBudget | None = None
 
     def __enter__(self) -> "TextualMerge":
-        self._temporary = tempfile.TemporaryDirectory(prefix="agent-braid-merge-")
+        self._temporary = temporary_directory("agent-braid-merge-")
         root = Path(self._temporary.name)
-        self._budget = GitCommandBudget(temp_root=root, wall_seconds=self.wall_seconds,
+        # The lists of changed files are long where a branch is far from its base.
+        self._budget = GitCommandBudget(temp_root=root, wall_seconds=self.wall_seconds, max_commands=2048,
+                                        max_output_bytes=256 * 1024 * 1024, max_command_output_bytes=64 * 1024 * 1024,
                                         cancel_event=self.cancel_event)
         try:
             self._down = self._prepare(root)
@@ -145,8 +165,12 @@ class TextualMerge:
         self.scratch = scratch
         return None
 
-    def merge(self, left: str, right: str) -> dict:
-        """Merge two full commit ids; the answer does not depend on their order."""
+    def merge(self, left: str, right: str, base: str | None = None) -> dict:
+        """Merge two full commit ids; the answer does not depend on their order.
+
+        ``base`` is their only merge base, from a caller that knows it. It saves the question for the check of the
+        sizes; Git finds the base of the merge itself.
+        """
         if self._budget is None:
             raise RuntimeError("TextualMerge is used as a context manager")
         if self._down is not None:
@@ -158,14 +182,94 @@ class TextualMerge:
         if key not in self._results:
             if len(self._results) >= self.max_merges:
                 return _unavailable("merge-limit")
-            self._results[key] = self._run(*key)
+            self._results[key] = self._run(*key, base)
         return dict(self._results[key])
 
-    def _run(self, left: str, right: str) -> dict:
+    def _git(self, *args: str, given: bytes | None = None):
+        return run_git(self.scratch, analysis_command(args), env=self.env, budget=self._budget, allow_failure=True,
+                       input_bytes=given, poll_interval=0.002)  # several short commands for each merge
+
+    def _obstacle(self, left: str, right: str, known: str | None) -> str | None:
+        """Why the content of the files that both sides changed is not merged: a token from ``REASONS``, or ``None``."""
+        objects: set[str] = set()
+        pending, seen = [(left, right)], set()
+        while pending:
+            pair = pending.pop()
+            seen.add(pair)
+            bases = [known]
+            if known is None:
+                found = self._git("merge-base", "--all", *pair)
+                bases = found.stdout.decode("ascii", "replace").split()
+                if found.returncode or not all(map(_OID.fullmatch, bases)):
+                    return "git-failed"
+            # Git merges several bases with each other first, by the same rules.
+            pending.extend(two for two in zip(bases, bases[1:]) if two not in seen)
+            for base in bases:
+                sides = [self._changed(base, side) for side in pair]
+                if None in sides:
+                    return "git-failed"
+                left_side, right_side = sides
+                if len(bases) > 1:  # a file that one side changed can meet a change between the bases
+                    names = left_side.keys() | right_side.keys()
+                else:  # one new file on both sides is taken as it is; one that both deleted can have two new names
+                    names = {name for name in left_side.keys() & right_side.keys()
+                             if left_side[name] != right_side[name] or left_side[name].endswith(b" D")}
+                for name in names:
+                    check_budget(self._budget)
+                    objects.update(*(self._files(side[name]) for side in sides if name in side))
+                if any(line.endswith(b" D") for side in sides for line in side.values()):  # perhaps a renamed directory
+                    for line in self._namesakes(*sides) | self._namesakes(*reversed(sides)):
+                        check_budget(self._budget)
+                        objects.update(self._files(line))
+        ask = [name for name in objects if name not in self._sizes]
+        if ask:
+            sizes = self._git("cat-file", "--batch-check=%(objectsize)", given="".join(f"{name}\n" for name in ask).encode())
+            lines = sizes.stdout.split()
+            if sizes.returncode or len(lines) != len(ask) or not all(map(bytes.isdigit, lines)):
+                return "git-failed"  # an object that is missing gives two words
+            self._sizes.update(zip(ask, map(int, lines)))
+        return "file-too-large" if any(self._sizes[name] > FILE_BYTES for name in objects) else None
+
+    def _changed(self, base: str, side: str) -> dict[bytes, bytes] | None:
+        """Path to ``:<old mode> <new mode> <old id> <new id> <status>`` for each file that ``side`` changed; None on failure."""
+        with self._asking:  # threads that wait for the same list ask Git once
+            if (base, side) not in self._changes:
+                listed = self._git("diff-tree", "-r", "-z", base, side, "--")
+                parts = listed.stdout.split(b"\0")
+                self._changes[base, side] = (None if listed.returncode or len(parts) % 2 == 0
+                                             else dict(zip(parts[1::2], parts[::2])))
+        return self._changes[base, side]
+
+    def _namesakes(self, one: dict[bytes, bytes], other: dict[bytes, bytes]) -> set[bytes]:
+        """The lines of each new file of ``one`` and of the files of ``other`` that differ from it and have its last name.
+
+        Thousands of files can have one last name, so each name is handled once: when both sides have a line of it and
+        there are two different ones, every line of it has another one that it faces.
+        """
+        named: dict[bytes, tuple[set[bytes], set[bytes]]] = {}
+        for which, side in enumerate((one, other)):
+            for name, line in side.items():
+                check_budget(self._budget)
+                if not line.endswith(b" D") if which else line.endswith(b" A"):
+                    named.setdefault(name.rpartition(b"/")[2], (set(), set()))[which].add(line)
+        found: set[bytes] = set()
+        for new, facing in named.values():
+            if new and facing and len(new | facing) > 1:
+                found |= new | facing
+        return found
+
+    @staticmethod
+    def _files(header: bytes) -> list[str]:
+        """The ids of the old and the new file of one line of a raw diff, without a side that is absent or a submodule."""
+        old_mode, new_mode, old, new, _ = header.decode("ascii").removeprefix(":").split(" ")
+        return [name for mode, name in ((old_mode, old), (new_mode, new)) if mode not in {"000000", "160000"}]
+
+    def _run(self, left: str, right: str, base: str | None) -> dict:
         try:
-            result = run_git(self.scratch,
-                             analysis_command(("merge-tree", "--write-tree", "--no-messages", left, right)),
-                             env=self.env, budget=self._budget, allow_failure=True)
+            obstacle = self._obstacle(left, right, base)
+            if obstacle is not None:
+                return _unavailable(obstacle)
+            result = self._git("merge-tree", "--write-tree", "--no-messages", left, right)
         except GitInfrastructureFailure as exc:
             return _failure(exc)
         first = result.stdout.split(b"\n", 1)[0].decode("ascii", "replace")

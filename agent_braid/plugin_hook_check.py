@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -163,8 +164,8 @@ def _roots(home: Path) -> tuple[dict[str, frozenset[str]], set[str]]:
         raise Failure('registry-unreadable') from None
 
 
-def _own_data(root: str, together: frozenset[str]) -> Path | None:
-    """The Git directory of `root`, if its files show that it is inside a root of the same workspace.
+def _own_data(root: str, together: frozenset[str]) -> tuple[str, Path] | None:
+    """The kind of `root` and its Git directory, if its files show that it is inside a root of the same workspace.
 
     That is a `.git` directory of `root` itself, or a linked worktree of a main checkout of that workspace, as the two
     links that Git wrote prove it (`git_place`). A `.git` file that names any other Git directory would make `git`
@@ -178,13 +179,13 @@ def _own_data(root: str, together: frozenset[str]) -> Path | None:
             if where.name != '.git' or str(where.parent) not in together:
                 return None
             git_place.own_refs(where)  # only now: of a repository outside the workspace `place` opens the two link files
-        return where
+        return kind, where
     except git_place.Elsewhere:
         return None
 
 
-def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> tuple[str, Path] | None:
-    """The registered root whose checkout holds `cwd`, and its Git directory, from the files of a checkout only.
+def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> tuple[str, git_place.Held] | None:
+    """The registered root whose checkout holds `cwd`, and the place of its Git data, from the files of a checkout only.
 
     Being below a registered root is not enough: a worktree, a clone or a submodule there has its own HEAD. The first
     directory with a `.git` entry, going up, must itself be registered, and its Git data must be its own (`_own_data`).
@@ -199,9 +200,9 @@ def _registered_root(roots: dict[str, frozenset[str]], cwd: str) -> tuple[str, P
             with suppress(FileNotFoundError):
                 (directory / '.git').lstat()
                 found = str(directory)
-                shared = _own_data(found, roots[found]) if found in roots else None
-                return (found, shared) if shared else None
-    except (OSError, ValueError):
+                held = git_place.Held(directory, partial(_own_data, found, roots[found])) if found in roots else None
+                return (found, held) if held and held.found else None
+    except (OSError, ValueError):  # `git_place.Elsewhere` is one too
         pass  # not readable, or not a path at all
     return None
 
@@ -267,7 +268,7 @@ class _Run:
         check = CHECKS.get(self.handler)
         if found is None or check is None:
             return None
-        root, shared = found
+        root, held = found
         # `git` inherits both directories, and so does every temporary directory that the Git modules make.
         self.temporary = notices.new_temporary(registered)
         tempfile.tempdir = os.environ['TMPDIR'] = str(self.temporary)
@@ -275,7 +276,10 @@ class _Run:
         budget = GitCommandBudget(temp_root=self.temporary, wall_seconds=DEADLINE, max_commands=MAX_GIT_COMMANDS,
                                   cancel_event=self.stopped)
         with suppress(git_place.Elsewhere):  # silent, as a root whose files already show it
-            return check(Workspace(Path(root), fields, analysis_environment(), budget, self.until, shared))
+            held.renew()  # the temporary directory can be the one that holds the checkout, and it has a new entry now
+            result = check(Workspace(Path(root), fields, analysis_environment(), budget, self.until, held.found[1]))
+            held.check()  # before anything of the result is recorded or sent
+            return result
         return None
 
     def answer(self, home: Path | None) -> str:
@@ -379,9 +383,11 @@ class _InboxRun(_Run):
         found = _registered_root(usable, cwd)
         if found is None:
             return
-        os.chdir(found[0])
+        root, held = found
+        os.chdir(root)
         try:
-            envelope['branch'] = self._branch(*found)
+            envelope['branch'] = self._branch(root, held.found[1])
+            held.check()  # before it is sent
         except git_place.Elsewhere:
             return
         from .view_forward import forward  # here, so that only an event that is sent pays for the viewer modules

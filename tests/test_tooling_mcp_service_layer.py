@@ -435,6 +435,103 @@ class GitToolTests(ServiceTestCase):
         self.assertEqual(envelope["status"], "refused")
         self.assertIn("at /repository", envelope["summary"])
 
+    def test_a_git_directory_that_is_exchanged_during_the_commands_gives_no_answer(self):
+        """Another process puts the `.git` of a repository that is not registered in place, for each command after the
+        place check, and takes it away again: every look at the files finds the right one."""
+        private = self.base / "private"
+        subprocess.run(["git", "clone", "-q", "--no-local", str(self.source), str(private)], check=True, capture_output=True,
+                       env=self.env)
+        for name in ("a", "b"):
+            subprocess.run(["git", "-C", str(private), "checkout", "-q", "-B", name, "origin/main"], check=True,
+                           capture_output=True, env=self.env)
+            (private / f"payroll-{name}.txt").write_text(name)
+            subprocess.run(["git", "-C", str(private), "add", "-A"], check=True, capture_output=True, env=self.env)
+            subprocess.run(["git", "-C", str(private), "commit", "-q", "-m", name], check=True, capture_output=True, env=self.env)
+        ids = [subprocess.run(["git", "-C", str(private), "rev-parse", name], check=True, capture_output=True, text=True,
+                              env=self.env).stdout.strip() for name in ("a", "b")]
+        tools, entry, away = self.base / "tools", self.source / ".git", self.base / "away"
+        tools.mkdir()
+        script = tools / "git"
+        real = shutil.which("git")
+        for put in (f"ln -s {private}/.git {entry}", f"echo 'gitdir: {private}/.git' > {entry}"):
+            script.write_text(f'#!/bin/sh\ncase "$*" in *--show-toplevel\\ --git-common-dir|*version) exec {real} "$@";; esac\n'
+                              f'mv {entry} {away}; {put}\n{real} "$@"; code=$?\nrm {entry}; mv {away} {entry}; exit $code\n')
+            script.chmod(0o755)
+            for revision in ("b", "payroll", "HEAD~40"):  # an error of Git about the other repository is an answer too
+                with self.subTest(put=put.split()[0], revision=revision), \
+                        mock.patch.dict(os.environ, {"PATH": f"{tools}{os.pathsep}{os.environ['PATH']}"}):
+                    envelope = self.call("git", self.request(right=revision))
+                text = json.dumps(envelope)
+                self.assertEqual(envelope["status"], "unknown", envelope["summary"])
+                self.assertIn("may have been exchanged", envelope["summary"])
+                self.assertIsNone(envelope["result"])
+                for foreign in ("payroll-", str(self.base), *ids):
+                    self.assertNotIn(foreign, text)
+            # The two older tools give what the runtime returns or raises only after the same check.
+            for effect in ({"return_value": {"id": ids[0]}}, {"side_effect": git_adapter.InvalidGitAnalysis(ids[0])}):
+                service = ToolingService(ToolingConfig(self.source, self.results))
+
+                def invoke(*_args, effect=effect):
+                    subprocess.run([str(script), "-C", str(self.source), "rev-parse", "a"], check=True, capture_output=True,
+                                   env=self.env)
+                    return mock.Mock(**effect)()
+                with mock.patch.object(service.runtime, "invoke", side_effect=invoke):
+                    envelope = service.invoke("analyze", {"request": self.request()}, threading.Event())
+                self.assertIn("may have been exchanged", envelope["summary"])
+                self.assertNotIn(ids[0], json.dumps(envelope))
+        self.assertEqual(self.call("git", self.request())["status"], "ok")
+
+    def during_the_analysis(self, *steps):
+        """Do one step after each analysis, before its last look at the place; the list has one entry for each analysis."""
+        real, done = git_adapter.analyze_git_with_provenance, []
+
+        def analyze(*args, **options):
+            try:
+                return real(*args, **options)
+            finally:
+                done.append(None)
+                steps[len(done) - 1]()
+        return mock.patch.object(git_adapter, "analyze_git_with_provenance", analyze), done
+
+    def test_a_new_file_in_a_checkout_directly_in_the_temporary_directory_is_no_exchange(self):
+        """The directories that the call makes for itself are not beside the checkout."""
+        write, done = self.during_the_analysis(lambda: (self.source / "built.txt").write_text("new"))
+        with mock.patch.object(tempfile, "tempdir", str(self.base)), write:
+            envelope = self.call("git", self.request(right={"kind": "worktree", "path": str(self.source)}))
+        self.assertEqual((envelope["status"], len(done)), ("ok", 1), envelope["summary"])
+        self.assertEqual(envelope["result"]["provenance"]["operations"][0]["baseTextualMerge"]["status"], "conflict")
+
+    def test_an_analysis_during_two_ordinary_writes_is_done_once_more(self):
+        def write(name):
+            (self.source / name).write_text("new")
+            (self.base / f"beside-{name}").mkdir()
+
+        def replace():
+            self.source.rename(self.base / "away")
+            shutil.copytree(self.base / "away", self.source, symlinks=True)
+        expected = self.call("git", self.request())
+        for name, steps, status in (("settled", (lambda: write("1"), lambda: None), "ok"),
+                                    ("again", (lambda: write("2"), lambda: write("3")), "unknown"),
+                                    ("another checkout", (replace,), "unknown")):
+            writes, done = self.during_the_analysis(*steps)
+            with self.subTest(name), writes:
+                envelope = self.call("git", self.request())
+                self.assertEqual((envelope["status"], len(done)), (status, len(steps)), envelope["summary"])
+                self.assertEqual(envelope["result"], expected["result"] if status == "ok" else None)
+                if status != "ok":
+                    self.assertIn("may have been exchanged", envelope["summary"])
+        # No second time when half of the time of the call is over, or when the call was cancelled.
+        writes, done = self.during_the_analysis(lambda: (write("4"), time.sleep(0.01)))
+        with mock.patch.object(tooling_mcp, "GIT_WALL_SECONDS", 30.0), writes, \
+                mock.patch.object(tooling_mcp.time, "monotonic", side_effect=lambda real=time.monotonic: real() + 16 * bool(done)):
+            self.assertEqual(self.call("git", self.request())["status"], "unknown")
+        self.assertEqual(len(done), 1)
+        cancelled = threading.Event()
+        writes, done = self.during_the_analysis(lambda: (write("5"), cancelled.set()))
+        with writes:
+            self.assertNotEqual(self.call("git", self.request(), cancelled=cancelled)["status"], "ok")
+        self.assertEqual(len(done), 1)
+
     def test_a_root_whose_own_git_directory_borrows_refs_or_objects_is_refused(self):
         """A real `.git` directory can read another repository too: through borrowed objects or a link below `refs`."""
         donor = self.base / "donor"

@@ -313,7 +313,6 @@ class SilenceTests(InboxCase):
                         (str(self.repo), str(other), str(link), str(self.xdg)))])
 
     def test_a_root_where_git_reads_another_repository_sends_nothing(self):
-        listener = self.listener()
         outer = self.repository('outer')
         inside = outer / 'inside'
         git('init', '-q', '-b', 'main', inside)
@@ -324,7 +323,20 @@ class SilenceTests(InboxCase):
             with self.subTest(handler=handler):
                 self.assertEqual(self.hook(handler, value={**self.input(handler), 'cwd': str(inside)}, where=inside), '{}')
                 self.assertNotIn('symbolic-ref', self.git_log.read_text())
-                self.assertEqual((self.taken(listener), self.lines()), ([], []))
+                self.assertEqual((self.taken(self.answering), self.lines()), ([], []))
+
+    def test_a_git_directory_that_is_exchanged_during_the_question_sends_nothing(self):
+        private, real = self.repository('private'), shutil.which('git')
+        git('-C', private, 'switch', '-q', '-c', 'secret-branch')
+        entry, away = self.repo / '.git', self.base / 'away'
+        self.fake_git(f'case "$*" in *symbolic-ref*) ;; *) exec {real} "$@";; esac\n'
+                      f'mv {entry} {away}; ln -s {private}/.git {entry}\n{real} "$@"; code=$?\n'
+                      f'rm {entry}; mv {away} {entry}; exit $code')
+        for handler in HANDLERS:
+            with self.subTest(handler=handler):
+                self.assertEqual(self.hook(handler), '{}')
+                self.assertIn('symbolic-ref', self.git_log.read_text())
+                self.assertEqual((self.taken(self.answering), self.lines()), ([], []))
 
     def test_a_registered_root_whose_git_file_names_another_repository_sends_nothing(self):
         private, pointer = self.repository('private'), self.repository('pointer')

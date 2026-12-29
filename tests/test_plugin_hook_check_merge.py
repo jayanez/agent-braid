@@ -24,8 +24,9 @@ SHARED = 'H2 %s no-opinion none shared-files-clean-merge'
 LITERALS = {'git', '-C', 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}', 'for-each-ref',
             '--format=%(objectname) %(refname)', '--path-format=absolute', '--git-dir', '--is-shallow-repository', 'version',
             '--git-common-dir', '--show-toplevel', 'init', '--bare', '--template=', '-q', 'merge-tree', '--write-tree', '--no-messages',
-            'merge-base', '--all', 'diff-tree', '-r', '--ignore-submodules=none', '--name-only', '-z', '--',
-            '--no-ext-diff', '--no-textconv', '--submodule=short'}  # the last three: on every diff, by one rule
+            'merge-base', '--all', 'diff-tree', '-r', '--ignore-submodules=none', '--name-only', '-z', '--', 'cat-file',
+            '--batch-check=%(objectsize)', '--ignore-submodules=dirty',
+            '--no-ext-diff', '--no-textconv', '--submodule=short'}  # the last four: on every diff, by one rule
 LINES = [f'line {number}' for number in range(30)]
 
 
@@ -154,6 +155,29 @@ class CommandTests(Base):
                             ('GIT_COMMON_DIR', str(other / '.git')), ('GIT_OBJECT_DIRECTORY', str(other / '.git' / 'objects'))):
             with self.subTest(name):
                 self.assertEqual((self.merge('git merge zq-side', **{name: value}), self.lines()), ('{}', []))
+
+    def test_a_git_directory_that_is_exchanged_during_the_commands_gives_no_notice(self):
+        """Another process puts the `.git` of a repository that is not registered in place for each command after the
+        place check. The same branch is in conflict there, so its commit would be in the notice."""
+        other, real = self.user / 'other', shutil.which('git')
+        git('clone', '-q', '--no-local', self.zq, other)
+        git('-C', other, 'switch', '-q', '-c', 'zq-side', 'origin/zq-side')
+        git('-C', other, 'commit', '-q', '--amend', '-m', 'theirs')
+        git('-C', other, 'switch', '-q', 'main')
+        entry, away, used = self.zq / '.git', self.base / 'away', self.base / 'used'
+        for put in (f'ln -s {other}/.git {entry}', f"echo 'gitdir: {other}/.git' > {entry}"):
+            self.fake_git(f'case "$*" in *--show-toplevel\\ --git-common-dir|*version) exec {real} "$@";; esac\n'
+                          f'mv {entry} {away}; {put}\n{real} "$@"; code=$?\nrm {entry}; mv {away} {entry}\n'
+                          f'echo >> {used}; exit $code')
+            with self.subTest(put=put.split()[0]):
+                self.assertEqual((self.merge('git merge zq-side'), self.lines()), ('{}', []))
+                self.assertTrue(used.exists())
+
+    def test_a_new_file_in_a_checkout_beside_the_temporary_directory_of_the_check_is_no_exchange(self):
+        """The check makes its directory where the checkout is; that and one ordinary write are no two signs."""
+        self.fake_git(f'echo new >> {self.zq}/built-$$\nexec {shutil.which("git")} "$@"')
+        self.assertIn('additionalContext', self.merge('git merge zq-side', TMPDIR=self.user))
+        self.assertTrue(list(self.zq.glob('built-*')))
 
     def test_every_command_form(self):
         self.other_names()

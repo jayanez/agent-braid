@@ -1054,3 +1054,80 @@ Decided on this date, by the tech lead agent under the owner's delegation of 202
 Still not observed: uncommitted work inside a submodule when the other source neither changes it nor holds files in it; a
 change that Git takes away on commit (line endings, the text inside `$Id$`); a revision that is no ref but that Git still
 resolves (`no-such-branch-1-g<id>`, a remote name alone): compare the commit in the provenance with the one you meant.
+
+## 19. The low findings 6, 7, 8 and 36 of the security review of alpha.10 (2026-12-29)
+
+After alpha.10, by a model agent. The review of this change belongs to its pull request and is not claimed here. The rules for
+paths do not change.
+
+| | On `3adc60d1` | Now | Undo |
+|---|---|---|---|
+| 6 and 36: another process puts the `.git` of a repository that is not registered in place after the check of the place, and takes it away again | the answer could hold names and ids of that repository | the place is checked again when the answer is there, and nothing of it is given when an entry on the way to `.git` may have been exchanged, also when it is back: a rename gives the entry and its directory a new change time. `analyze-work`, `analyze` and `prepare` answer `unknown` or refuse, also instead of an error of Git; a hook check answers `{}` and sends nothing. When every entry is still the one it was and only the times speak of an exchange, the three tools do the work once more, with the same check, before they say that | `Held` in `git_place.py`; `_from_held_checkouts` in `tooling_mcp.py` |
+| 7: a big file of very short lines | Git compared its lines with almost 30 times its size as memory (816 MB for 30 MB), and merged it with about 100 times (2.7 GB for 30 MB) | the sizes are asked first, because macOS has no limit on the memory of a process that would do it. A changed file above 8 MB, before or after the change, makes the call `unknown` with that reason. A merge as text of a file above 8 MB that both sides changed is `unavailable` (`file-too-large`), never clean. So is one where a side deletes a file and a new file above 8 MB has the last name of another new or changed file of the other side: when a side renames a directory, Git can bring the two together | `_require_small` in `git_adapter.py`; `_obstacle` in `git_textual_merge.py` |
+| 8: thousands of names that differ only in letter case, or very deep names | every spelling was compared with every other, and a cancelled call went on to the end | the spellings are counted, with the same answer; the cancellation and the time are looked at for each path while the tables of paths are made (`_index`, `_Paths`), in the walk over the paths that meet (`_facing`), in the questions to `_Paths`, and in `_below`. The short loops between them do not look (names that are the same, names in doubt, spellings, the lists in `_record`): in a review, with 20,000 to 30,000 names, the longest time between two looks was 0.04 s. The merge as text has a loop of its own, for the files with one last name (row 7). It handles each last name once and looks for each file: with 20,000 new files named `index.js` on each side a merge takes 0.4 s (29.9 s in the review, before this correction), and a call that was cancelled at seven different moments of it ended within 0.02 s. No new limit on the number of entries was added: one output of Git (8 MB), one request (1 MB), the tables (an estimate of 500 MB) and the 300 seconds of a call have a limit from before, and 8,000 names against 8,000 that differ only in letter case now take 0.14 s in the comparison (7.5 s on `3adc60d1`, same computer and names) | `_decided` and `check` in `analysis.py`; `_checked` and `_Paths.meets` in `git_adapter.py`; `_namesakes` in `git_textual_merge.py` |
+
+What is not closed:
+
+- The second check sees an exchange of `.git`, of the checkout and of a directory above it. It does not see one inside the Git directory
+  (of `refs`, or a `commondir` that comes and goes), one of a directory above the checkout that is undone and followed by a
+  new entry in that directory, a mount, or a Git directory that was put in place as a whole before the call and stays.
+  A path in `GIT_DIR` would not help: Git opens it by its name each time as well.
+  So 6 and 36 are closed for an exchange of `.git` and of the checkout, and not for these. Measured by hand with `analyze-work`, on
+  macOS with Git 2.54, against a process that exchanges in a loop and then makes a new file:
+
+  | What is exchanged | Answers with data of the other repository |
+  |---|---|
+  | `.git` | 0 of 100, and 0 of 250 in the review |
+  | the checkout, while a new file in it still excused the change | 6 of 160 (0 of 280 with shorter exchanges), and 24 of 60 in the review |
+  | the checkout, now | 0 of 200 |
+  | the directory that holds the checkout | 1 of 60: open |
+
+  The rate depends on the timing of the other process, so a low one is no protection. In a directory above the checkout new entries are
+  common (a home or a temporary directory), and to count them would refuse many ordinary calls. The table is from before the three tools
+  repeated their work. After it, `analyze-work` on a small repository gave no such data in 100 calls with exchanges of `.git` and in 100 with
+  exchanges of the checkout, each followed by a new file; 72 of the 200 calls did the work twice. The open row was not measured again: a second
+  time gives that exchange a second chance.
+- Two ordinary writes during one call look like an exchange when they are in `.git` and at the top of the checkout, at the top of the
+  checkout and in the directory that holds it, or in the entry of a worktree (`.git/worktrees/<name>`) and in the list of worktrees. An
+  editor that saves a file at the top by a rename while something runs `git status` is enough, because that makes and removes
+  `.git/index.lock`. `analyze-work`, `analyze` and `prepare` then do the work once more, unless half of the 300 seconds is over, and ask to
+  ask again when it happens a second time. A hook check has two seconds and does not repeat: it says nothing. A commit alone, or a
+  new file alone, does not look like an exchange. The directories that `analyze-work` and a hook check make for themselves do not count, also when the checkout is
+  directly in the temporary directory; the ones of `analyze` and `prepare` still do there, and so do those of another process.
+
+  Calls without an answer, of 30 in each cell. A call of `analyze-work` took about 1.3 s, and about 2.5 s when it did the work twice; a hook
+  check took 0.7 s. On `3adc60d1` there is no such check, so there it is 0.
+
+  | Writes during the calls | Before the repeat | Now |
+  |---|---|---|
+  | none | 0 | 0 |
+  | checkout directly in the temporary directory, a new file at its top every 3 s | 15 | 0 |
+  | the same, every 10 s | 4 | 0 |
+  | a save at the top by a rename and `git status`, every 2 s | 19 | 11 |
+  | the same, every 10 s | 4 | 0 |
+  | the same in a linked worktree, every 2 s | 0 | 0 |
+  | a new file at the top every 3 s, and a file beside the checkout replaced every second | 12 | 2 |
+  | a new file at the top and a new directory beside the checkout, every 2 s | 18 | 14 |
+  | the same in a linked worktree | 20 | 12 |
+  | hook check H2, checkout directly in the temporary directory, a new file at its top every second | 11 | 0 |
+  | hook check H2, a save at the top by a rename and `git status`, every second | 9 | 11 |
+  | the same, every 5 s | 1 | 3 |
+
+  The last two rows did not change: the difference is chance. There were 18 and 3 such pairs of writes now.
+  In the review, with another layout, a linked worktree gave 14 refused calls of 30 for a save and `git status` every 2 s.
+- `execute`, `recover`, `status` and `verify`, registration and the command line do not have the second check.
+- A file that a side renamed can be up to twice as large as the version whose size was asked, because Git takes half of the content as enough.
+- At the limit of 8 MB Git still needs up to 0.25 GB for a diff and 0.9 GB for a merge, and a hook check makes up to four merges at once.
+- A file that was above 8 MB and is now below it was answered before when its diff was small; now it is `unknown`.
+- A list of very deep names still takes its time, up to the 300 seconds of a call; now it can be cancelled.
+
+Cost for an ordinary repository, `analyze-work` on a clone of this repository with four commit sources that leave the base 20 to 80
+commits back, seven calls in each round. The results were the same, byte for byte.
+
+| | `3adc60d1`, median of each round | Now |
+|---|---|---|
+| Three rounds, on a busy computer (load 9 to 17) | 2.75, 2.81, 2.57 s | 2.96, 2.84, 2.85 s |
+| Two rounds in the review, before its corrections | 1.99, 1.89 s | 2.30, 2.27 s |
+
+The second row is the better measure: 15 to 20 percent more. The false-safe corpus gives the same output as on `3adc60d1`, by the functions and
+by the service: 157 cases, all with their expected class, and no false independence.
