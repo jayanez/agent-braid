@@ -7,7 +7,7 @@
     19,
     20
   ],
-  "assumptions": "SPEC-088 provides the Codex rollout host. SPEC-079 T010 converges and fixes the tool bytes under test. The SPEC-069 T010 figures are descriptive of one spent set.",
+  "assumptions": "SPEC-079 T010 converges before any prompt. The owner signs in once on each host. The SPEC-069 T010 figures are descriptive of one spent set.",
   "authority_snapshot": {
     "commit": null,
     "hashes": {
@@ -117,73 +117,79 @@
     },
     "mode": "current"
   },
-  "compatibility": "None affected; the skeleton changes no code and no record.",
-  "domain": "Open until the owner decisions; the unmeasured cells are Codex and OpenCode on analyze-work after the SPEC-079 tool change.",
+  "compatibility": "None affected; this specification changes no product code and no earlier record.",
+  "domain": "Ten invented English prompts with explicit invocation about one small invented repository, three repetitions, on Claude Code, Codex and OpenCode, one pinned model and version each, on one macOS arm64 machine, with the candidate build.",
   "evidence_snapshot": {
     "commit": null,
     "mode": "current"
   },
-  "execution_contract": "None. The skeleton grants no execution authority; a run needs the owner's explicit dated authorization and the subscription route.",
+  "execution_contract": "None. This specification grants no execution authority; the route trials and each cycle need their own dated authorization with the conditions of the T001 record.",
   "human_review": "pending",
-  "hypotheses": "None stated in the skeleton; hypotheses are written with the design after the owner decisions.",
-  "observation_contract": "Open; written after the owner decisions. The recorded SPEC-069 T010 held-out v1 figures are cited as evidence of the problem only.",
+  "hypotheses": "For each host the threshold of REQ-010 is met. It is a decision rule on a fixed set, not a statistical test.",
+  "observation_contract": "The ordered analyze-work calls of each session with their answers, scored by scripts/spec069_scoring.py unchanged; counted as section 2 of the T001 record says.",
   "references": [
     "CONSTITUTION.md",
     "GOVERNANCE.md",
     "docs/adr/0021-codex-claude-tooling-integration.md",
+    "docs/development/plans/alpha-exit-matrix-20261222.md",
+    "docs/development/plans/beta-owner-delegation-20261224.md",
     "docs/tooling/NATIVE_PLUGINS.md",
+    "scripts/spec069_scoring.py",
+    "specs/069-aim-request-authoring/spec.md",
     "specs/078-lightning-heldout-v2/spec.md",
     "specs/079-kind-choice-tool-fix/spec.md",
-    "specs/088-lightning-codex-host/spec.md"
+    "specs/088-lightning-codex-host/spec.md",
+    "specs/089-analyze-work-validity-codex-opencode/evidence/t001-owner-decisions.md",
+    "specs/089-analyze-work-validity-codex-opencode/plan.md"
   ],
   "requirements": [
     {
       "id": "REQ-001",
       "scenarios": [
         {
-          "given": "the specification",
+          "given": "the commit that adds the T001 record and the review of that record",
           "id": "SC-001",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T001.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_001",
-          "then": "no design, preregistration or run task precedes the owner-decision task (T001), and no section states a validity definition, split, gate, sample size or analysis.",
-          "when": "its tasks are listed"
+          "then": "both are earlier, and the review says that the record was not refuted.",
+          "when": "their dates are compared with the date of the first prompt"
         }
       ],
-      "text": "Owner decisions before design.. The validity definition, the fresh held-out split (preregistered, frozen, with Gate 0) and the run authorization are decided by the owner in dated records before any measurement design, preregistration or run plan is written in this specification."
+      "text": "Decisions before prompts. The T001 record fixes OD-A to OD-E, and an independent agent tries to refute it, before any prompt of the measurement exists."
     },
     {
       "id": "REQ-002",
       "scenarios": [
         {
-          "given": "the frozen split of a later task",
+          "given": "the frozen set",
           "id": "SC-002",
           "obtained_evidence": [],
-          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks .",
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T004.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_002",
-          "then": "it shares no prompt with any of them.",
-          "when": "it is compared with the recorded hashes of every earlier held-out and test set"
+          "then": "no prompt, no run of 8 words and no set of tasks is shared, and its six checks pass on the candidate build.",
+          "when": "the package check runs on it and on every earlier set"
         }
       ],
-      "text": "No reuse of spent sets.. The measurement MUST NOT use a held-out or test set that has been spent or opened, including `spec069-held-out-v1`, the SPEC-078 and SPEC-079 splits and their test sets. It uses a fresh split, preregistered and frozen before any run, with Gate 0."
+      "text": "New set and package check. The measurement MUST NOT use a prompt of an earlier set, development sets included. Its set is new, is frozen before any session, and passes the package check of the T001 record (section 3), which replaces Gate 0."
     },
     {
       "id": "REQ-003",
       "scenarios": [
         {
-          "given": "the change set of this specification",
+          "given": "the change set of this specification and the one of the driver",
           "id": "SC-003",
           "obtained_evidence": [],
-          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks .",
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T002.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_003",
-          "then": "none is a tool, skill, guidance or scorer file.",
-          "when": "its paths are listed"
+          "then": "none is a tool, skill, guidance or scorer file, the scorer has the SHA-256 of the T001 record, and a test shows that the driver never gives `meets` where the scorer does not.",
+          "when": "their paths are listed"
         }
       ],
-      "text": "No tool, skill or scorer change.. The measurement MUST NOT change the MCP tool, the skills, the guidance bytes under test or the scoring rules."
+      "text": "No tool, skill or scorer change. The measurement MUST NOT change the MCP tool, the skills, the guidance bytes under test or the scoring rules. It uses `scripts/spec069_scoring.py` unchanged. The driver and its checks around the scorer are a separate change, and they can only lower a result."
     },
     {
       "id": "REQ-004",
@@ -192,14 +198,14 @@
           "given": "the final report",
           "id": "SC-004",
           "obtained_evidence": [],
-          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks .",
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T008.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_004",
           "then": "it names a host, model, build and set that has recorded results.",
           "when": "each claim is traced"
         }
       ],
-      "text": "No claim for an unmeasured host.. The report MUST NOT state a validity result for a cell without recorded results."
+      "text": "No claim for an unmeasured host. The report MUST NOT state a validity result for a cell without recorded results."
     },
     {
       "id": "REQ-005",
@@ -208,30 +214,30 @@
           "given": "a host that cannot run",
           "id": "SC-005",
           "obtained_evidence": [],
-          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks .",
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T002, T008.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_005",
           "then": "the host appears with outcome `unobserved` and its reason.",
           "when": "the report is produced"
         }
       ],
-      "text": "Unmeasurable host is `unobserved`.. A host that cannot be measured (for example a `route-unverified` host or one without an executable) is recorded as `unobserved` with the reason, and is neither dropped silently nor filled in."
+      "text": "Unmeasurable host is `unobserved`. A host that cannot be measured (for example a `route-unverified` host or one without an executable) is recorded as `unobserved` with the reason, and is neither dropped silently nor filled in."
     },
     {
       "id": "REQ-006",
       "scenarios": [
         {
-          "given": "a run whose gate is missed",
+          "given": "a cycle that misses or ends early",
           "id": "SC-006",
           "obtained_evidence": [],
-          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks .",
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T003, T008, T009.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_006",
-          "then": "the outcome is recorded as missed and the specification is still complete.",
-          "when": "the report is produced"
+          "then": "it has every item of the list, the word used is missed or inconclusive, and the specification is still complete.",
+          "when": "its report is produced"
         }
       ],
-      "text": "Reported outcome, including a missed gate.. The report gives the per-host rate with Wilson bounds and the per-class rates; a missed gate is a valid outcome and is reported as such. (The report's exact fields are decided with the design.)"
+      "text": "Every result is published. Each cycle is published with its figures, also a missed, inconclusive or ended one, with the content that section 10 of the T001 record lists. A missed threshold is a valid outcome and is reported as missed."
     },
     {
       "id": "REQ-007",
@@ -240,33 +246,97 @@
           "given": "any run record",
           "id": "SC-007",
           "obtained_evidence": [],
-          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks .",
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T005, T006, T007, T009.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_007",
-          "then": "it cites the owner's authorization and the subscription route, and `executionAuthorization` is `false` in every plan output before that authorization.",
+          "then": "it cites the authorization that covers it, the one of the route trials or the one of its cycle, with an earlier date, the route of each host and the session ledger, no third cycle exists, no session of Claude Code used an API route, and `executionAuthorization` is `false` in every output.",
           "when": "it is inspected"
         }
       ],
-      "text": "No run without authorization.. The measurement runs once per host on the subscription route (EUR 0, no API key) and only after the owner's explicit, dated authorization of that run. This specification grants no execution authority."
+      "text": "Cycles, route and authorization. The measurement has at most two cycles. The second one needs a merged product change, a new set and a new candidate. Subscription comes first; the API is only for Codex or OpenCode, only when their subscription does not serve, and is chosen before the first freeze record. The route trials start only after a dated authorization of their own, and each cycle only after another one. Each shows its conditions of section 5 of the T001 record. This specification grants no execution authority."
     },
     {
       "id": "REQ-008",
       "scenarios": [
         {
-          "given": "the dependency records",
+          "given": "the dependency records and the driver",
           "id": "SC-008",
           "obtained_evidence": [],
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T001.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_008",
-          "then": "SPEC-079 T010 is converged and the owner decisions are recorded.",
-          "when": "the first design task is created"
+          "then": "SPEC-079 T010 is converged, and the driver does not start a run through `agent_braid/lightning_runner.py`.",
+          "when": "the first prompt is written"
         }
       ],
-      "text": "Leaves skeleton only after its dependencies.. The skeleton is expanded into a measurement design only after SPEC-079 T010 ([#1513](https://github.com/jayanez/agent-braid/issues/1513)) has converged and the owner records the decisions of REQ-001; the Codex host path of SPEC-088 is required before a Codex run."
+      "text": "Dependencies. SPEC-079 T010 ([#1513](https://github.com/jayanez/agent-braid/issues/1513)) has converged before any prompt is written. The measurement MUST NOT use the Lightning runner; SPEC-088 is a condition only for a run that would use it."
+    },
+    {
+      "id": "REQ-009",
+      "scenarios": [
+        {
+          "given": "the results of a cycle in which one host has 29 sessions or none",
+          "id": "SC-009",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T002, T007.",
+          "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
+          "test_name": "procedure_009",
+          "then": "it is not `meets`.",
+          "when": "the verdict is computed"
+        }
+      ],
+      "text": "Three hosts. Each cycle measures Claude Code, Codex and OpenCode on macOS arm64 with the candidate build and the same ten prompts. If one of them has no complete result, the measurement does not meet its threshold."
+    },
+    {
+      "id": "REQ-010",
+      "scenarios": [
+        {
+          "given": "synthetic results with 30 valid sessions on each host",
+          "id": "SC-010",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T002, T008.",
+          "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
+          "test_name": "procedure_010",
+          "then": "the verdict is a miss in each case, and without them it is `meets`.",
+          "when": "three prompts of one host each miss the first attempt in one different repetition, or one session is not valid within a retry, or one prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only started, one on an unreadable line, or one inside another tool than the script tool of Codex, or a refused one that a script hides or that the same script made, or a refused call of the tool `analyze` or of the command line, or overlaps a refused one that could be the first, or follows a request for a tool that is in no closed list, also one that the router of the host stopped and that the stream never shows, or the independent count of a session differs from its stream"
+        }
+      ],
+      "text": "Threshold. For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was started is an attempt, also one that a script of the host makes, and a session with an unreadable line, or with a script that may hide a request for an analysis, is a miss. A request for an analysis in another way, or for a tool that is in no closed list, before the first call has ended leaves no valid first attempt. Where the stream does not show the order or the number of the calls, the reading that counts against the host is taken. No prompt misses the first attempt on all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the T001 record."
+    },
+    {
+      "id": "REQ-011",
+      "scenarios": [
+        {
+          "given": "the frozen package and the list of its readers",
+          "id": "SC-011",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T003, T004.",
+          "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
+          "test_name": "procedure_011",
+          "then": "the fixed sentence is the same in all prompts, no forbidden word is in the text of the author, the mix is right, and no role was held by the same agent as another one.",
+          "when": "the package check and the roles are inspected"
+        }
+      ],
+      "text": "Prompts and their author. Each prompt is one fixed sentence that names the tool, followed by plain English without AIM vocabulary. Its author has no access to the guidance, the tool text, the scorer, this repository or an earlier set. Section 7 of the T001 record fixes the sentence, the content, the mix and the roles."
+    },
+    {
+      "id": "REQ-012",
+      "scenarios": [
+        {
+          "given": "the three freeze records, the route trials and the first event of the cycle",
+          "id": "SC-012",
+          "obtained_evidence": [],
+          "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T005, T006.",
+          "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
+          "test_name": "procedure_012",
+          "then": "each record is earlier than what it must precede, nothing fixed in one changed in a later one, one model id is written for each host, no commit before the last session has a prompt of the set, and every session passed the check between sessions.",
+          "when": "hashes and dates are compared"
+        }
+      ],
+      "text": "Freeze and pins. Prompts, references, brief, T001 record, protocol, scorer, driver, fixture repository, host programs and versions, model ids, settings and the order of the sessions are fixed by SHA-256 on `develop` before the candidate; the candidate and the result of its package check, before the first route trial; the closed lists of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later. No session gets a note, a file or a transcript of an earlier one; section 8 of the T001 record has the check. Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes."
     }
   ],
-  "scientific_limits": "Skeleton: no measurement design. The cited T010 figures are one spent set, three repetitions, one default model per host, and do not transfer to a new split or build. A passing profile is not human review or approval.",
-  "scope": "Skeleton of the measurement spec for analyze-work first-attempt validity on Codex and OpenCode after the SPEC-079 tool fix (issue #1700): problem, evidence, scope, dependencies and open owner decisions. The validity definition, the fresh preregistered split with Gate 0 and the run authorization stay open. No measurement design.",
+  "scientific_limits": "Prompts and references are model work. Repetitions are not independent, so intervals are descriptive. A pass says nothing about spontaneous use of the tool, usefulness, speed, or other models. No session has run. A passing profile is not human review or approval.",
+  "scope": "Confirmatory measurement of the validity of analyze-work requests on Claude Code, Codex and OpenCode for AXM-03 and AXM-04 of the exit matrix: decisions and amendment of 2026-12-29, before any prompt. The refutation of the decisions is pending.",
   "stage": "draft"
 }
