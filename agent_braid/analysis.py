@@ -369,13 +369,17 @@ def _footprints(record: dict) -> dict[str, _Footprint]:
     }
 
 
+def _nothing() -> None:
+    """The ``check`` of a caller that sets no time limit; see ``analyze``."""
+
+
 def _counted(group: dict, written: bool) -> dict:
     group["count"] += 1
     group["written"] += written
     return group
 
 
-def _index(effects: dict[str, set[str]]) -> dict:
+def _index(effects: dict[str, set[str]], check=_nothing) -> dict:
     """Group resources by scheme, scope and root so a pair of footprints needs no pair-by-pair scan.
 
     ``{scheme: {count, written, unclear: [(resource, cause, written)], clear: {count, written},
@@ -401,6 +405,7 @@ def _index(effects: dict[str, set[str]]) -> dict:
         return index
     index = {}
     for resource, kinds in effects.items():
+        check()
         scheme, scope, absolute, segments, cause = _parse(resource)
         written = bool(kinds & WRITE_LIKE)
         group = _counted(index.setdefault(scheme, {"count": 0, "written": 0, "unclear": [],
@@ -438,15 +443,60 @@ def _place(root: dict, folded: tuple[str, ...], entry: tuple) -> None:
     root["paths"].setdefault(folded, []).append(entry)
 
 
-def _facing(mine: dict, theirs: dict) -> list:
+def _facing(mine: dict, theirs: dict, check=_nothing):
     """``(entries of mine, entries of theirs)`` for every two paths where one is a prefix of the other.
 
     Theirs at or above each of mine, then mine strictly above each of theirs: both walks follow
     one path down.
     """
-    near = [(entries, _above(theirs, folded)) for folded, entries in mine["paths"].items()]
-    near += [(_above(mine, folded, proper=True), entries) for folded, entries in theirs["paths"].items()]
-    return near
+    for folded, entries in mine["paths"].items():
+        check()
+        if above := _above(theirs, folded):
+            yield entries, above
+    for folded, entries in theirs["paths"].items():
+        check()
+        if above := _above(mine, folded, proper=True):
+            yield above, entries
+
+
+def _by_segments(entries: list) -> dict[tuple[str, ...], list]:
+    """Exact segments to the resources spelled with them and to how many of those are written."""
+    found: dict[tuple[str, ...], list] = {}
+    for resource, segments, write in entries:
+        group = found.setdefault(segments, [[], 0])
+        group[0].append(resource)
+        group[1] += write
+    return found
+
+
+def _written_pairs(one: int, one_written: int, other: int, other_written: int) -> int:
+    """How many pairs of two groups have a written side."""
+    return one * other - (one - one_written) * (other - other_written)
+
+
+def _decided(entries: list, candidates: list) -> tuple[set[str], bool, bool]:
+    """What the exact segments say of entries whose folded paths overlap.
+
+    The resources of every pair of which one path is a prefix of the other, whether such a pair is
+    written, and whether a pair that is none is written. The pairs are counted and not visited:
+    thousands of names can differ only in letter case.
+    """
+    one, other = _by_segments(entries), _by_segments(candidates)
+    shared: set[str] = set()
+    joined = 0
+    for shorter, longer, proper in ((other, one, False), (one, other, True)):
+        lengths = sorted({len(segments) for segments in shorter})
+        for segments, (resources, written) in longer.items():
+            for length in lengths:
+                if length > len(segments) or proper and length == len(segments):
+                    break
+                above = shorter.get(segments[:length])
+                if above is not None:
+                    shared.update(resources, above[0])
+                    joined += _written_pairs(len(resources), written, len(above[0]), above[1])
+    every = _written_pairs(len(entries), sum(write for _, _, write in entries),
+                           len(candidates), sum(write for _, _, write in candidates))
+    return shared, joined > 0, every > joined
 
 
 def _respelled(mine: dict, theirs: dict) -> bool:
@@ -457,9 +507,11 @@ def _respelled(mine: dict, theirs: dict) -> bool:
             if hash(key) in other["plain"][True] or hash(key) in other["plain"][False] and any(spellings.values()):
                 return True
     few, many = sorted((mine["spelled"], theirs["spelled"]), key=len)
-    return any(write or other_write
-               for key, spellings in few.items() for other, other_write in many.get(key, {}).items()
-               for segment, write in spellings.items() if segment != other)
+    # A written spelling and one of the other root that is not the same.
+    return any(write and len(others) > (segment in others)
+               for key, spellings in few.items() if key in many
+               for these, others in ((spellings, many[key]), (many[key], spellings))
+               for segment, write in these.items())
 
 
 def _marks(folded: tuple[str, ...]):
@@ -484,7 +536,8 @@ def _above(root: dict, folded: tuple[str, ...], proper: bool = False) -> list:
     return found
 
 
-def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) -> tuple[list[str], bool, list[str]]:
+def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]],
+                       check=_nothing) -> tuple[list[str], bool, list[str]]:
     """Compare two footprints, each a mapping of resource to effect kinds.
 
     Returns ``(shared, written, causes)``. ``shared`` is the sorted resources of both sides that
@@ -495,7 +548,7 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
 
     The result equals a scan of every pair with ``compare``; the index only avoids the scan.
     """
-    one, other = _index(left), _index(right)
+    one, other = _index(left, check), _index(right, check)
     shared, causes, written = set(), set(), False
     for resource in left.keys() & right.keys():
         # Identical strings conflict whatever they contain.
@@ -513,7 +566,7 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
         # Two resources like ``file:`` with no ``//`` that both readings join are a conflict: the
         # equal segments decide here, and the same string is among them.
         joined = {}
-        for entries, candidates in _facing(mine["literal"], theirs["literal"]):
+        for entries, candidates in _facing(mine["literal"], theirs["literal"], check):
             for resource, _, write in entries:
                 for candidate, _, candidate_write in candidates:
                     shared.update((resource, candidate))
@@ -545,16 +598,13 @@ def footprint_overlaps(left: dict[str, set[str]], right: dict[str, set[str]]) ->
                 if not facing:
                     continue
                 # Two paths overlap when one is a prefix of the other.
-                for entries, candidates in _facing(root, facing):
-                    for resource, segments, write in entries:
-                        for candidate, others, candidate_write in candidates:
-                            # Folded segments overlap here; the exact ones decide conflict or doubt.
-                            short = min(len(segments), len(others))
-                            if segments[:short] == others[:short]:
-                                shared.update((resource, candidate))
-                                written = written or write or candidate_write
-                            elif write or candidate_write:
-                                causes.add("case-or-unicode")
+                for entries, candidates in _facing(root, facing, check):
+                    # Folded segments overlap here; the exact ones decide conflict or doubt.
+                    resources, conflict, doubt = _decided(entries, candidates)
+                    shared |= resources
+                    written = written or conflict
+                    if doubt:
+                        causes.add("case-or-unicode")
                 if "case-or-unicode" not in causes and _respelled(root, facing):
                     causes.add("case-or-unicode")
     for mine, theirs in ((one, other), (other, one)):
@@ -591,18 +641,19 @@ def _only_declared(record: dict) -> bool:
 
 
 def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
-                 footprints: dict[str, dict[str, _Footprint]] | None = None, observed: bool = False) -> dict:
+                 footprints: dict[str, dict[str, _Footprint]] | None = None, observed: bool = False,
+                 check=_nothing) -> dict:
     """Classify one pair. ``footprints`` holds each record's footprints by ``instanceId`` so a batch
     indexes them once; ``observed`` is true when the caller observed the records' effects."""
     left_id, right_id = left["instanceId"], right["instanceId"]
     left_effects, right_effects = _effect_map(left), _effect_map(right)
     mine, theirs = ((footprints or {}).get(name) or _footprints(record)
                     for name, record in ((left_id, left), (right_id, right)))
-    shared, shared_write, undecided = footprint_overlaps(mine["effects"], theirs["effects"])
+    shared, shared_write, undecided = footprint_overlaps(mine["effects"], theirs["effects"], check)
     for versions, writes in ((mine["versions"], theirs["writes"]), (theirs["versions"], mine["writes"])):
         if versions and writes:
             # A read version is a read: it conflicts with a write of the same path by the other operation.
-            read, _, doubts = footprint_overlaps(versions, writes)
+            read, _, doubts = footprint_overlaps(versions, writes, check)
             shared = sorted({*shared, *read})
             shared_write = shared_write or bool(read)
             undecided = [cause for cause in UNKNOWN_CAUSES if cause in {*undecided, *doubts}]
@@ -664,12 +715,15 @@ def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],
     return interaction
 
 
-def analyze(value: object, *, observed: bool = False) -> dict:
+def analyze(value: object, *, observed: bool = False, check=_nothing) -> dict:
     """Analyze AIM records and return a deterministic, non-authorizing report.
 
     ``observed`` says that the records are observations of what each operation did, so one with
     no effect is a fact and not a missing declaration. Only code can say so: nothing in ``value``,
     its ``source.kind`` included, sets it. Without it an operation with no effect is ``unknown``.
+
+    ``check`` is called again and again while the paths are compared; what it raises, for a call
+    that was cancelled or whose time is over, ends the analysis.
     """
     records, source_kind = _records(value)
     _validate_batch(records, _bases(value, len(records)))
@@ -677,7 +731,7 @@ def analyze(value: object, *, observed: bool = False) -> dict:
     ancestors = _ancestors(records)
     footprints = {record["instanceId"]: _footprints(record) for record in records}
     interactions = [
-        _interaction(left, right, ancestors, footprints, observed)
+        _interaction(left, right, ancestors, footprints, observed, check)
         for left, right in combinations(records, 2)
     ]
     counts = Counter(item["classification"] for item in interactions)

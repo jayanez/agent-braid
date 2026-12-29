@@ -326,6 +326,45 @@ class PairwiseRuleTests(unittest.TestCase):
             with self.subTest(round=round_number, left=left, right=right):
                 self.assertEqual(analysis.footprint_overlaps(left, right), self.brute(left, right))
 
+    def test_many_spellings_of_few_names_agree_with_the_pairwise_rule(self):
+        generator = random.Random(8)
+        for round_number in range(300):
+            def side():
+                return {"/".join(generator.choice(("ab", "Ab", "aB", "AB", ".", "ab.")) for _ in range(generator.randint(1, 3))):
+                        {generator.choice(self.KINDS)} for _ in range(12)}
+            left, right = side(), side()
+            with self.subTest(round=round_number):
+                self.assertEqual(analysis.footprint_overlaps(left, right), self.brute(left, right))
+
+    def test_thousands_of_names_that_differ_only_in_letter_case_take_seconds(self):
+        def names(first):
+            return ["".join(letter.upper() if number >> bit & 1 else letter for bit, letter in enumerate("abcdefghijklmn"))
+                    for number in range(first, first + 8000)]
+        for ending in ("", "/f"):  # the names of files, and of directories with a file
+            left, right = ({name + ending + (suffix if ending else ""): {"write"} for name in names(first)}
+                           for first, suffix in ((0, "1"), (8000, "2")))
+            started = time.perf_counter()
+            self.assertEqual(analysis.footprint_overlaps(left, right), ([], False, ["case-or-unicode"]))
+            self.assertLess(time.perf_counter() - started, 5)  # 64 million pairs took 20 s
+
+    def test_the_check_of_the_caller_ends_a_comparison(self):
+        records = [record(name, [("write", f"{name}/{number}") for number in range(50)]) for name in ("a", "b")]
+        total = []
+        analysis.analyze({"analysisInputVersion": "0.1.0-alpha", "source": {"kind": "test", "description": "test"},
+                          "operations": records}, check=lambda: total.append(1))
+        self.assertGreaterEqual(len(total), 200)  # each path once for its index and once when it is compared
+        for stop in (1, 60, 120, 199):
+            calls = []
+
+            def check():
+                calls.append(1)
+                if len(calls) == stop:
+                    raise TimeoutError
+            with self.subTest(stop=stop), self.assertRaises(TimeoutError):
+                analysis.analyze({"analysisInputVersion": "0.1.0-alpha", "source": {"kind": "test", "description": "test"},
+                                  "operations": records}, check=check)
+            self.assertEqual(len(calls), stop)
+
     def test_every_pair_of_the_pool_agrees_with_the_pairwise_rule(self):
         pool = [item for item in self.POOL if item]
         for one in pool:
