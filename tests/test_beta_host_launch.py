@@ -433,7 +433,7 @@ NO_SESSION = {
     "measures the local telemetry through cli.main, never with its lightning command": (
         "specs/046-local-technical-telemetry/measure_overhead.py", "specs/086-harness-otel-telemetry/evidence/t011-measure.py"),
     "runs a host only for its version, its plugins or its settings": (
-        "agent_braid/lightning_levers.py", "agent_braid/plugin_support.py", "install.sh", "scripts/har_opencode_capture.py", "scripts/measure_first_answer.py",
+        "agent_braid/lightning_levers.py", "agent_braid/plugin_support.py", "install.sh", "scripts/check_public_tags.py", "scripts/har_opencode_capture.py", "scripts/measure_first_answer.py",
         "scripts/reproduce_native_plugin.py", "scripts/try_managed_settings.py"),
     "runs the app-server of Codex or a collector, with no turn of a model": (
         "agent_braid/tooling_claude_observer.py", "agent_braid/tooling_codex_observer.py", "scripts/capture_m4_codex.py"),
@@ -507,6 +507,7 @@ LAUNCHER_NAMES = {
     "agent_braid/tooling_resources.py": {"tooling_supervisor"},
     "agent_braid/tooling_source_runtime.py": {"tooling_supervisor"},
     "scripts/check_notices_release.py": {"beta_session_ledger", "qualify_beta_candidate", "spec094_measure"},
+    "scripts/check_public_tags.py": {"qualify_beta_candidate"},
     "scripts/har_otel_h1_install.sh": {"har_otel_h1_launch"},
     "scripts/har_t008_install.sh": {"har_t008_launch"},
     "scripts/har_t008_reading_answer.py": {"har_t014_cohort"},

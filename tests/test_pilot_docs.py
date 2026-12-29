@@ -21,7 +21,6 @@ from unittest import mock
 from agent_braid import cli, plugin_cli, plugin_mcp, telemetry_audit
 from agent_braid.analysis import render_text
 from agent_braid.tooling_mcp import ToolingConfig, ToolingService
-from scripts.build_native_plugin import VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 PILOT = ROOT / "docs" / "pilot"
@@ -203,7 +202,7 @@ class PilotCommands(unittest.TestCase):
         self.assertIn("args = ['plugin', 'serve', '--plugin-root']\n", builder)
         self.assertIn("'command': '${CLAUDE_PLUGIN_ROOT}/launch',", builder)
         self.assertIn("'args': args + ['${CLAUDE_PLUGIN_ROOT}']", builder)
-        root = f"${{HOME}}/.claude/plugins/cache/agent-braid/agent-braid/{VERSION}"
+        root = f"${{HOME}}/.claude/plugins/cache/agent-braid/agent-braid/{source['ref'].removeprefix('agent-braid--v')}"
         self.assertEqual(named["server"], {"allowedMcpServers": [
             {"serverCommand": [f"{root}/launch", "plugin", "serve", "--plugin-root", root]}]})
 

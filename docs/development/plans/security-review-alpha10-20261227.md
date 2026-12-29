@@ -310,3 +310,14 @@ open are in section 19 of the [path rules](analyzer-path-rule-set-20261224.md).
 - **8, corrected.** The comparison no longer visits every pair of spellings, and a call can be cancelled in it. The same holds for the loop over files with one
   last name that the correction of 7 added to the merge as text; its first version compared each file with all the others and could not be cancelled. No new limit on entries was set. A list of very
   deep names still takes its time.
+
+## Note of 2026-12-29 on the unsigned release
+
+Changed after alpha.10, so the published package does not have it. **The finding stays open and medium** until the workflow has run on `develop` and somebody who did not
+write the change says whether it closes it. What changed:
+
+- `plugin-build.yml` attests, on `develop` only, the source archive and an inventory with every file of the tag, its `README.md` included.
+- A user can [check a release](../../tooling/NATIVE_PLUGINS.md#check-a-release-before-you-install-it), and the [runbook](../../tooling/RELEASE_RUNBOOK.md) stops before the tag when the files have no attestation.
+
+What it leaves: there is no signature of the owner, whoever controls the repository can have other files attested from another commit, and the hosts read `plugin-dist` and
+the tag without verifying anything. No attestation has been made yet: the tests use a stand-in for `gh`.
