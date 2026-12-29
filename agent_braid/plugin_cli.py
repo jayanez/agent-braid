@@ -20,7 +20,6 @@ from .git_analysis_env import MINIMUM_GIT
 
 _PLUGIN = 'agent-braid@agent-braid'
 _COMPANION = 'agent-braid-notify@agent-braid'
-_MINIMUM_GIT = (2, 31)  # the first that reads GIT_CONFIG_COUNT, with which an analysis turns hooks and the monitor off
 _FALLBACK = 'https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md'
 # The setup skill and NATIVE_PLUGINS.md have these two sentences too; a test keeps the three equal.
 _RECONNECT_MEANING = ('The session is older than the registry: either the registry could not be used when the session connected '
