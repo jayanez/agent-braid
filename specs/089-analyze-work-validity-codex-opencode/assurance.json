@@ -329,11 +329,11 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T005, T006.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_012",
-          "then": "each record is earlier than what it must precede, nothing fixed in one changed in a later one, one model id is written for each host, and no commit before the last session has a prompt of the set.",
+          "then": "each record is earlier than what it must precede, nothing fixed in one changed in a later one, one model id is written for each host, no commit before the last session has a prompt of the set, and every session passed the check between sessions.",
           "when": "hashes and dates are compared"
         }
       ],
-      "text": "Freeze and pins. Prompts, references, brief, T001 record, protocol, scorer, driver, fixture repository, host programs and versions, model ids, settings and the order of the sessions are fixed by SHA-256 on `develop` before the candidate; the candidate and the result of its package check, before the first route trial; the closed lists of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later. Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes."
+      "text": "Freeze and pins. Prompts, references, brief, T001 record, protocol, scorer, driver, fixture repository, host programs and versions, model ids, settings and the order of the sessions are fixed by SHA-256 on `develop` before the candidate; the candidate and the result of its package check, before the first route trial; the closed lists of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later. No session gets a note, a file or a transcript of an earlier one; section 8 of the T001 record has the check. Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes."
     }
   ],
   "scientific_limits": "Prompts and references are model work. Repetitions are not independent, so intervals are descriptive. A pass says nothing about spontaneous use of the tool, usefulness, speed, or other models. No session has run. A passing profile is not human review or approval.",

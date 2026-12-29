@@ -166,12 +166,13 @@ roles.
 repository, host programs and versions, model ids, settings and the order of the sessions are fixed by SHA-256 on `develop` before the
 candidate; the candidate and the result of its package check, before the first route trial; the closed lists
 of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later.
+No session gets a note, a file or a transcript of an earlier one; section 8 of the T001 record has the check.
 Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes.
 
 - **SC-012:** Given the three freeze records, the route trials and the first event of the cycle, when hashes
   and dates are compared, then each record is earlier than what it must precede, nothing fixed in one changed
-  in a later one, one model id is written for each host, and no commit before the last session has a prompt of
-  the set.
+  in a later one, one model id is written for each host, no commit before the last session has a prompt of
+  the set, and every session passed the check between sessions.
 
 ## Non-functional requirements
 
