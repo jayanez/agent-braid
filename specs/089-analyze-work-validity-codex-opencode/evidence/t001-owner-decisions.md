@@ -14,6 +14,8 @@ SPEC-079 T010 has converged.
 **In effect since 2026-12-29.** An independent agent (Claude Fable 5.2) did not refute it on commits `cf10e8d2` and `a58bc18b`, after earlier drafts were refuted and
 corrected. SPEC-079 T010 converged on the same day. This is the work of models and not a human review.
 
+**2026-12-29:** points on which this record is silent are settled in an [amendment](t001-amendment-20261229.md), in effect since the same day: an independent agent did not refute it. The decisions below keep their text.
+
 ## Authorities
 
 | Mark | Text |
