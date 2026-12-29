@@ -177,7 +177,7 @@ condition closer, the scope is reduced.
 | Pilot kit 3: data and licence note | written for the pilot build in #2086, with the deletion command and the licences of the bundled libraries; run again on the published build and corrected (#2097) | none |
 | Pilot kit 4: protocol with stop criteria | done (#2081), reviewed three times; its values were run again on the published build (#2097) | none |
 | Pilot kit 5: invitation, draft | done (#2081), reviewed three times | only the owner sends it |
-| Decision 2, SPEC-065 withdrawal | **not in effect.** 22 findings of the twelve files are judged security-relevant, 4 of them medium; the ones in the eight laboratory modules leave the package with those modules | a dated record, just before the pr-1049 and pr-1363 fixes |
+| Decision 2, SPEC-065 withdrawal | **in effect** from the merge of the [record](spec-065-withdrawal-20261229.md). 22 findings of the twelve files are judged security-relevant, 4 of them medium; the ones in the eight laboratory modules leave the package with those modules | the corrections of pr-1049 and pr-1363 right after it, then R1 to R4, N1 and the model check, before the candidate. SPEC-082 T016 waits for the owner |
 
 ## Pilot conditions
 

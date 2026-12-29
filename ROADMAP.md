@@ -642,8 +642,9 @@ approval. Task counts, dates and evidence are in the Harness rows of
 Users get the experimental `agent-braid harness` CLI described in
 [Harnessing](docs/tooling/HARNESSING.md). Under owner decision D7 (2026-11-22) the harness
 stays experimental and nothing is promoted or activated. Native Claude containment (SPEC-065,
-ADR 0035) is qualified on one machine until 2027-01-14T14:51:03Z; the founder decided on
-2026-12-22 to let it lapse. Both long-task continuity and precise, efficient coordination are
+ADR 0035) was qualified on one machine on 2026-12-15. That qualification is
+[withdrawn](docs/development/plans/spec-065-withdrawal-20261229.md): no native laboratory session runs until
+a new one, which only the owner issues. Both long-task continuity and precise, efficient coordination are
 primary outcomes; the native cohort of HAR.2 was inconclusive on both. Spend cap: EUR 0 extra
 spend, except Codex spend of at most EUR 10 for SPEC-080 T021 and T023 (owner delegation of
 2026-12-22). T021 and T023 did not run and spent nothing.
