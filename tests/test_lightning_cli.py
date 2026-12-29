@@ -168,7 +168,7 @@ class BoundaryTests(unittest.TestCase):
             self.assertIn('MIT License', text)
 
 
-BL2_ALLOWED = {'plugin_registry', 'harness_host_claude',  # SPEC-070/071 runner and host setup
+BL2_ALLOWED = {'plugin_registry', 'subscription_route',  # SPEC-070/071 runner and host setup
                'harness_evaluation', 'system_one',  # SPEC-072 T013: record formats only, never decide()
                'spec069_scoring', 'spec069_native_runs', 'spec069_fixture_workspace', 'build_native_plugin',
                'spec072_development_arms',  # T010 reuses the BL.2 lab-script profile, token and gate helpers

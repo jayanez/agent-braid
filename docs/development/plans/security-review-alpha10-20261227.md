@@ -311,6 +311,20 @@ open are in section 19 of the [path rules](analyzer-path-rule-set-20261224.md).
   last name that the correction of 7 added to the merge as text; its first version compared each file with all the others and could not be cancelled. No new limit on entries was set. A list of very
   deep names still takes its time.
 
+## Note of 2026-12-29 on findings 3, 10, 11, 13, 17, 26, 32, 56, 57 and 59
+
+Corrected in the source after alpha.10, so the published package does not have it; 32 is only about sentences. The rows above stay as they were written.
+
+- **3 and 26 (medium), #2099.** A Git older than 2.31 is refused by the analyses, the hook check, `register` and `setup`. With a Git older than 2.45.1, `analyze` and
+  `prepare` refuse a partial clone, and a repository whose settings Git does not show; `analyze-work` allows no transport. Left: `check-ownership`, `audit-isolation` and
+  the module of `prototype-git`, when a script calls it directly, keep their own environment.
+- **10, 11 and 13 (low), #2106.** `delete-data` deletes relative to an open directory and compares each entry with what it listed. The consent is read again before each
+  write. The setup skill asks for quoting of every path; no model was run with it.
+- **17 (information), #2106.** `delete-data` names the temporary directories that a killed analysis left. It deletes them only when no analysis can still be using them, and says why it keeps the others.
+- **32 (information), #2091.** Both sentences are corrected, in the data note and in the plugin document.
+- **56 and 57 (low), #2098.** The servers remove the `OTEL_*` variables of their own process. `doctor` fails for a Git below 2.31 or without a readable version.
+- **59 (information), #2099.** A revision with a zero byte is refused.
+
 ## Note of 2026-12-29 on the unsigned release
 
 Changed after alpha.10, so the published package does not have it. **The finding stays open and medium** until the workflow has run on `develop` and somebody who did not

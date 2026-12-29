@@ -36,11 +36,11 @@ from . import lightning_heldout_v3 as v3_mod
 from . import lightning_heldout_v4 as v4_mod
 from . import lightning_hosts as lab_hosts
 from . import lightning_store as store_mod
-from .harness_host_claude import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 from .lightning_hosts import (DeclaredLimit, FirstAttemptWatch, HostConfig, OsSandbox, PARSERS, Profile, SafetyStop,
                               SecretLeak, Secrets, attempts_from, first_attempt_cut, guard_leaks, probe_isolation, real_config_paths,
                               real_home, rollout_usage, run_process, tool_class)
 from .lightning_schema import FAILED, RESULT_SCHEMA, RUNNING, SUCCEEDED, AttemptResult, new_rollout
+from .subscription_route import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 
 PROMPT_FILES = {'development': 'specs/069-aim-request-authoring/prompts/development.json',
                 'held-out': 'specs/069-aim-request-authoring/prompts/held-out.json',

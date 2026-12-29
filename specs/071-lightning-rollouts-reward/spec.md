@@ -10,6 +10,10 @@ recorded on 2026-11-10 ([review](reviews/owner-t001-20261110.md)).
 `human_review` is approved ([review record](reviews/owner-review-39a427ae.json));
 this specification grants no execution authority.
 
+**Status line 2026-12-29:** after `0.1.0-alpha.10` the package leaves out `harness_host_claude`. The runner reads
+`SUBSCRIPTION_KEY_SOURCES` and `ENV_DENY` from `agent_braid/subscription_route.py`, a second copy; a test in
+`tests/test_package_without_laboratory.py` holds both copies equal. The rule of REQ-004 does not change.
+
 ## Purpose and scope
 
 Braid Lightning needs a way to run the host models on a fixed prompt set, record

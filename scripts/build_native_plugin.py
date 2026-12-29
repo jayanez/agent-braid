@@ -262,6 +262,57 @@ def check_omitted_imports(site):
                     raise ValueError(f'{path.relative_to(site).as_posix()} imports {name}, which the package leaves out')
 
 
+def laboratory_modules():
+    """The modules that ``build_support.py`` leaves out, read from its text: the module itself needs setuptools."""
+    for node in ast.parse((ROOT / 'build_support.py').read_bytes()).body:
+        if isinstance(node, ast.Assign) and [getattr(x, 'id', None) for x in node.targets] == ['LABORATORY_MODULES']:
+            return frozenset(ast.literal_eval(node.value))
+    raise ValueError('build_support.py does not say which modules it leaves out')
+
+
+def check_laboratory_imports(site):
+    """Stop the build when a packaged module imports a laboratory module, also inside a function, or names one in a string.
+
+    A name counts as a whole word anywhere in a string, as in a path, a command or a dynamic import; only a docstring may have
+    it. A name that the code puts together from parts is not found."""
+    left_out = laboratory_modules()
+    for path in sorted(Path(site).rglob('*.py')):
+        nodes = list(ast.walk(ast.parse(path.read_bytes())))
+        docstrings = {id(x.value) for x in nodes if isinstance(x, ast.Expr)}  # a string that is a whole statement
+        for node in nodes:
+            if isinstance(node, ast.Import):
+                names = [part for x in node.names for part in x.name.split('.')]
+            elif isinstance(node, ast.ImportFrom):
+                names = [*(node.module or '').split('.'), *(x.name for x in node.names)]
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+                names = re.findall(r'\w+', node.value)
+            else:
+                continue
+            for name in left_out.intersection(names):
+                raise ValueError(f'{path.relative_to(site).as_posix()} uses {name}, a laboratory module that the package leaves out')
+
+
+# Runs without site-packages and with the folder of the wheel as the only place of the product.
+IMPORT_EVERY_MODULE = '''
+import importlib, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+sys.path.insert(0, str(root))
+for path in sorted(root.rglob('*.py')):
+    if path.name != '__main__.py':
+        importlib.import_module('.'.join(path.relative_to(root).with_suffix('').parts).removesuffix('.__init__'))
+'''
+
+
+def check_wheel_modules(wheel, scratch):
+    """Stop the build when the wheel has a laboratory module, or a module that does not import from the wheel alone."""
+    with zipfile.ZipFile(wheel) as archive:
+        found = sorted(x for x in archive.namelist() if x.startswith('agent_braid/') and Path(x).stem in laboratory_modules())
+        if found:
+            raise ValueError(f"The wheel has laboratory modules: {', '.join(found)}")
+        archive.extractall(scratch)
+    subprocess.run([sys.executable, '-I', '-S', '-B', '-c', IMPORT_EVERY_MODULE, str(scratch)], check=True)
+
+
 def check_license_texts(directory, texts):
     """Stop the build unless each text is there with the bytes that the list gives by digest."""
     for name, digest in texts.items():
@@ -606,6 +657,7 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
                        # pip splits this variable at spaces, so it gets a URL and not a path.
                        env={**os.environ, 'SOURCE_DATE_EPOCH': str(epoch), 'PIP_CONSTRAINT': BUILD_TOOLS_LOCK.as_uri()})
         wheel = next(wheels.glob('*.whl'))
+        check_wheel_modules(wheel, wheels / 'content')
         # First, so that the check of each runtime reads the texts that ship.
         copy_tracked_workflows(ROOT / 'LICENSES', plugin / 'LICENSES')
         copy_tracked_workflows(RUNTIME_LICENSES, plugin / 'LICENSES/runtime')
@@ -639,6 +691,7 @@ def assemble(output, cache, *, platforms=None, allow_dirty=False, include_workfl
             drop_target_install_artifacts(site)
             aliases = materialize_runtime_links(target)
             check_omitted_imports(site)
+            check_laboratory_imports(site)
             libraries = runtime_libraries(target, platform, entry['sha256'], plugin / 'LICENSES/runtime')
             bytecode = prepare_bytecode(target, platform)
             runtime_provenance[platform] = {**entry, 'pythonVersion': lock['pythonVersion'], 'build': lock['build'], 'bytecode': bytecode, 'materializedAliases': aliases,

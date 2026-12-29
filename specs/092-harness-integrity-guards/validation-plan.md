@@ -4,6 +4,9 @@ Status: draft; no procedure has obtained evidence. Each procedure records the
 candidate commit, input hashes, command, exit, outcome and limits. Passing checks are
 not qualification, activation, safety or utility.
 
+**Status line 2026-12-29:** the paragraph above describes the first draft. Records exist for the 17 procedures, with their outcomes
+and limits, in the [evidence index](evidence/evidence-index-20261223.md).
+
 | Procedure | Scenario | Method | Pass | Negative control / failure |
 |---|---|---|---|---|
 | procedure_001 | SC-001 | owner review record (T001) | OD-1 to OD-5 decided or deferred | review read as approval of unwritten code |

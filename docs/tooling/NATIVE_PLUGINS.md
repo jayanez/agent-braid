@@ -59,7 +59,7 @@ native plugin (see the [OpenCode](#opencode-from-010-alpha7) section, the
 and the [readiness record](../../specs/068-opencode-native-integration/release-readiness-alpha7.md));
 its Claude Code and Codex host installs have not been observed.
 The previous `0.1.0-alpha.6` is pinned by tag `agent-braid--v0.1.0-alpha.6` at
-`78cc45a3f1c5dbc7b43e0ce5024fc5d1c5da053e` and is the rollback target; it adds registry
+`78cc45a3f1c5dbc7b43e0ce5024fc5d1c5da053e` and was the rollback target of alpha.7; it adds registry
 quarantine, the `telemetry-audit` skill and `pluginVersion` in `plugin-status` (see the
 [alpha.6 record](../../specs/046-native-ai-plugins/release-acceptance-alpha6.md)).
 The Python package version (in `agent_braid/__init__.py`) is a separate line from the plugin version

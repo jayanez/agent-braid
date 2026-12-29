@@ -3,6 +3,8 @@
 **Milestone:** BL.6 — Lightning evaluation gates (OD-10).
 **Template:** spec-kit feature specification.
 **Status:** approved at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)). Nothing is run, and nothing here authorizes a rollout.
+**Status line 2026-12-29:** the words "Nothing is run" were true on 2026-11-29. Since then the noise pilot, two checks of the stop rule and Gate 0 were run, each after an
+[owner yes line](evidence/owner-yes.md). Gate 0 was not met: 16 of 20, 0.80 against 0.85 ([report](evidence/gate0-report.json)). Nothing here authorizes a rollout.
 **Decision record:** [ADR 0046](../../docs/adr/0046-lightning-evaluation-design.md) (Proposed).
 
 ## Purpose and scope

@@ -44,6 +44,11 @@ Spend: EUR 0 extra spend, except Codex spend of at most EUR 10 for SPEC-080 T021
 The CLI through the plugin `launch` is the only shipped path: an agent uses the harness only
 when told to run `launch` from a shell.
 
+After `0.1.0-alpha.10` the plugin and the Python package leave out the eight modules that start and
+contain native sessions, the list `LABORATORY_MODULES` of `build_support.py`. Native sessions run
+from a checkout only. No command below uses these modules. The published `0.1.0-alpha.10` still
+has them.
+
 - SPEC-080, a read-only skill in every host
   ([ADR 0044](../adr/0044-harness-portability-tiers-skill-surface.md)): written, not
   released. The measurement of 2026-12-19 did not meet the target on any host

@@ -167,6 +167,7 @@ What a caller can notice, from alpha.7 on. The full lists are in the notes of [a
 | after alpha.10 | `plugin delete-data` for a home that is not the default one keeps, and lists, what all homes share: telemetry and spans written without the variable, viewer tokens and leftovers in the temporary directory. It also lists what a killed analysis left | To delete those too, delete the default home |
 | after alpha.10 | `plugin doctor --host` also reports a second source of the same server or skills, so the verdict can be `action-required` where it was `ok`. The exit status does not change | Follow the remedy that it names |
 | after alpha.10 | `plugin-status` and the full `plugin doctor` report have the new field `store.location` in `telemetry`. `telemetry.activeMode` is `off` as soon as the consent is withdrawn | Take the new field |
+| after alpha.10 | The plugin and the Python package no longer have eight Python modules of the laboratory: `harness_containment_macos`, `harness_host_claude`, `harness_hosts`, `harness_hosts_native`, `harness_qualification_probes`, `harness_quota`, `harness_t014_native` and `harness_transport_claude`. No command, tool or skill uses them. Alpha.10 has them | Nothing, unless you import them. Python modules are [not promised](#what-is-not-promised); a checkout still has them |
 
 A version after alpha.10 adds its rows here before it is published.
 

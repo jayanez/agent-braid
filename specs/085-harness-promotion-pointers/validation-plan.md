@@ -8,6 +8,9 @@ candidate commit, input hashes, command, exit, outcome and limits. Passing check
 not prove safety or utility and are not approval. Procedures 001 to 009 map one to one
 to SC-001 to SC-009 and also cover SC-010 to SC-015 as listed in the table; procedures 010 to 012 support review, rehearsal and release.
 
+**Status line 2026-12-29:** the paragraph above describes the first draft. Records of the procedures exist and are listed in the
+[evidence index](evidence/evidence-index-20261223.md). They are not complete: one clause of procedure_003 is not met.
+
 | Procedure | Scenario | Method | Pass | Negative control / failure |
 |---|---|---|---|---|
 | procedure_001 | SC-001 | owner review record (T001) | OD-1 to OD-7 decided or deferred; spec accepted, amended or rejected | review read as approval of unwritten code |

@@ -3,6 +3,9 @@
 **Milestone:** BL.6 — Lightning evaluation gates (OD-15).
 **Template:** spec-kit feature specification.
 **Status:** approved at T001 on 2026-11-29 ([record](evidence/t001-owner-decisions.md)); OD-26 (b) with an owner checkpoint after T008 and T009, with its checkpoint packet (REQ-047) and a futility rule after the 2×2 (REQ-046) preregistered on 2026-11-30 ([addendum](evidence/t001-owner-decisions.md#addendum-2026-11-30-od-26-futility-rule-and-checkpoint-packet-preregistered)). Nothing is run, and nothing here authorizes a rollout.
+**Status line 2026-12-29:** the words "Nothing is run" were true on 2026-11-29. Since then gate B was run, each run after an
+[owner yes line](evidence/owner-yes.md), and the futility rule stopped it on 2026-12-10: every bound read is below 0.5
+([record](evidence/converge.md)). The stop is binding. Nothing here authorizes a rollout.
 **Decision record:** [ADR 0046](../../docs/adr/0046-lightning-evaluation-design.md) (Proposed).
 
 ## Purpose and scope

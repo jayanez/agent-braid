@@ -7,6 +7,9 @@ triage; no other procedure has obtained evidence. Each procedure records the
 candidate commit, input hashes, command, exit, outcome and limits. Passing checks do
 not prove privacy, safety or usefulness and are not approval.
 
+**Status line 2026-12-29:** the paragraph above describes the first draft. Records of the later tasks exist in `evidence/`. They are not
+complete: the [record of 2026-12-23](evidence/delegated-decisions-20261223.md) names what procedures 004, 008 and 009 lack.
+
 | Procedure | Scenario | Method | Pass | Negative control / failure |
 |---|---|---|---|---|
 | procedure_001 | SC-001 | owner review record (T001) | OD-1 to OD-8 decided or deferred; spec approved, amended or rejected | review read as approval of unwritten code |
