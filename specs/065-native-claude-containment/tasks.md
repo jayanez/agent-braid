@@ -8,6 +8,10 @@ decision (NC-1 to NC-11) and the F5 binding in
 [evidence/founder-decisions-20261031.json](evidence/founder-decisions-20261031.json);
 later tasks remain bound by their other dependencies.
 
+**Status line 2026-12-29:** the qualification of T016 is withdrawn, with effect from the merge of the
+[withdrawal record](../../docs/development/plans/spec-065-withdrawal-20261229.md). The ticked tasks stay ticked: they say
+what was obtained then. Nothing below authorizes a native session today, and a new qualification is the owner's.
+
 Common verification for code tasks: tests first, then
 `.venv-speckit/bin/python -m unittest <module> -v`, then
 `.venv-speckit/bin/python -m unittest discover -s tests -p "test_harness*.py" -v`,

@@ -200,3 +200,9 @@ The table of 2026-12-24 says "none yet" for three documentation lines and "none"
 
 The three tests that had not been tried with a change on purpose (F08, F13, F04) were tried on this date, and each one failed as it should
 ([what was run](beta-defaults-20261229.md#what-was-run)). None of this ran on a candidate, which the row needs.
+
+### The withdrawal of the SPEC-065 qualification
+
+The section of 2026-12-24 says that the event has not happened. It happens with the merge of the [record of 2026-12-29](spec-065-withdrawal-20261229.md). From
+then on AXM-06 and AXM-P no longer wait for `2027-01-14T14:51:03Z`, as decision 2 says, and O3 and O4 of that section are answered: the qualification and the
+verdict T008-15 end with that merge. No other text of a row changes.

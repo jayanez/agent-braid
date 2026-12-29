@@ -277,3 +277,7 @@ SPEC-084, OD-6) and the read-only model reviews of T002 and T012 (OD-4). `execut
   of 20, a feasibility result. The SPEC-084 handoff line is not written by this pull request; it
   is handed to the track that owns `specs/084-*`. Issue #1562 stays open. If this box is still
   unticked when HAR.4 closes, T016 moves to Deferred with its issue open.
+  Dated line 2026-12-29: condition (f) stops holding with the first change of a SPEC-065-hashed file
+  after the [withdrawal](../../docs/development/plans/spec-065-withdrawal-20261229.md), which comes before
+  2027-01-14T14:51:03Z. From then on the delegated route cannot tick this box: only the owner can.
+  `evidence/t016-freeze.json` is not edited; it says what held at its decision.

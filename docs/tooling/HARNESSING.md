@@ -17,6 +17,10 @@ HAR.3 and HAR.4 the closure is tracking by an agent under the owner's
   ADR 0035) is qualified on one machine until 2027-01-14T14:51:03Z and authorizes no
   execution. The founder decided on 2026-12-22 to
   [let it lapse](../development/plans/har-065-requal-packet-20261222.md#decision-2026-12-22).
+  **Correction 2026-12-29:** that qualification is withdrawn, with effect from the merge of the
+  [withdrawal record](../development/plans/spec-065-withdrawal-20261229.md), and it does not run
+  until its date. No host profile is qualified after it, Claude included. No native laboratory
+  session runs until a new qualification, which only the owner issues.
 - HAR.2 (SPEC-049) closed on 2026-11-24. The native cohort (T014) was inconclusive, so under
   SPEC-050 D7 the harness stays experimental: nothing is promoted or activated, and the
   read-only harness MCP surface (SPEC-077) is not published.

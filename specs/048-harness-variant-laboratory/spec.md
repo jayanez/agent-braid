@@ -4,6 +4,10 @@
 
 **Status:** draft; owner confirmed planning direction on 2026-10-20. All 15 tasks are done (2026-11-21): the offline laboratory is implemented and reviewed, and T008 closed on 2026-11-20 with the Claude profile qualified with limits (founder T008-11) through SPEC-065; Codex native qualification is not done. Human acceptance of the feature remains pending.
 
+**Status line 2026-12-29:** the verdict T008-15 for the Claude profile ends with the SPEC-065 qualification that it depends on, with effect from the
+merge of the [withdrawal record](../../docs/development/plans/spec-065-withdrawal-20261229.md). No host profile is qualified after it.
+T008 stays done: its evidence says what was true then. No requirement, limit or evidence changes.
+
 ## Purpose and scope
 
 Provide a native Agent Braid mechanism to propose, probe and compose small task-local harness variants against an immutable base, first with deterministic fixtures and later through separately qualified Codex/Claude adapters.
