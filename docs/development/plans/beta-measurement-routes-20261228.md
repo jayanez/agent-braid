@@ -84,6 +84,18 @@ note only makes a rule stricter, except the ones marked as a reading, and where 
 - **Section 3, the preflight, a reading.** For Claude Code "first event" is the `init` event, found by its type and not by its place. For Codex and OpenCode the model may be observed in the record of the host.
 - **Section 3, commands of OpenCode.** Every one has `--standalone`.
 
+**Dated notes of 2026-12-29 for the [amendment of the T001 record](../../../specs/089-analyze-work-validity-codex-opencode/evidence/t001-amendment-20261229.md).** They are in effect with it since
+2026-12-29, when an independent agent did not refute it, and give its points in short. It has the exact words.
+
+- **Rule 1.** A trial that ended with an error code or at its time limit does not pass. A trial of Claude Code also compares its stream with its session file.
+- **Rule 2.** If a host has no route, no cycle starts and the set stays unspent.
+- **Rule 4.** A session that ended and that the frozen driver cannot judge, also after a repair of the environment, is closed by the operator with the error code. It is a miss, is published as not judged, and is not repeated.
+- **Rule 6.** The closed lists of a second cycle are those of the first one, for the same versions and launch forms. If one has to change, there is no second cycle.
+- **Section 3, commands of OpenCode, a reading.** "The same server is asked until the skills of the plugin appear" and "every one has `--standalone`" cannot both be kept to the letter. For these lists the driver starts one private server, which is not
+  the shared service, asks it with `--server` and stops it. Every other command keeps `--standalone`.
+- **Section 3, hashes and lists.** The settings are frozen without the one entry that the install of the plugin writes, which is frozen with the candidate. The lists are compared with marks for the installed build and for what a host writes anew, and every host is asked again, at most 15 times.
+- **Section 5.** The second hash names the launch form of Claude Code that holds. The first two trials use the first form. If their built-in plugins differ, the third uses the second form and must pass.
+
 ## 2. Its sessions are not SPEC-065 laboratory sessions
 
 | Text | What it says [R] |

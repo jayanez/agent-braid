@@ -338,6 +338,6 @@
     }
   ],
   "scientific_limits": "Prompts and references are model work. Repetitions are not independent, so intervals are descriptive. A pass says nothing about spontaneous use of the tool, usefulness, speed, or other models. No session has run. A passing profile is not human review or approval.",
-  "scope": "Confirmatory measurement of the validity of analyze-work requests on Claude Code, Codex and OpenCode for AXM-03 and AXM-04 of the exit matrix: decisions and amendment of 2026-12-29, before any prompt. The refutation of the decisions is pending.",
+  "scope": "Confirmatory measurement of the validity of analyze-work requests on Claude Code, Codex and OpenCode for AXM-03 and AXM-04 of the exit matrix: decisions and amendment of 2026-12-29, before any prompt. An independent agent did not refute the decisions or the amendment.",
   "stage": "draft"
 }

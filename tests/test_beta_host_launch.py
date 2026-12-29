@@ -377,8 +377,8 @@ echo '{{}}' > "$2"
 # Every script that can start a host
 # ----------------------------------------------------------------------------
 # These reserve in their own code.
-RESERVES = {"scripts/beta_session_ledger.py", "scripts/qualify_beta_candidate.py", "scripts/spec061_inbox_acceptance.py",
-            "scripts/spec094_measure.py"}
+RESERVES = {"scripts/beta_measurement.py", "scripts/beta_session_ledger.py", "scripts/qualify_beta_candidate.py",
+            "scripts/spec061_inbox_acceptance.py", "scripts/spec094_measure.py"}
 WRAPPED = {name.replace(".", "/") + ".py" for name in launch.LAUNCHERS}
 # Of those, the ones that do not call ``require``: a record holds the hash of their bytes, or, for the packaged command, its users have
 # no ledger. Started directly, they reserve nothing.
@@ -473,6 +473,7 @@ SESSION_WORDS = {
     "agent_braid/tooling_codex_observer.py": {"exec": 1},
     "agent_braid/tooling_hosts.py": {"--print": 1, "exec": 1},
     "examples/journey/run_journey.py": {"run": 1},
+    "scripts/beta_measurement.py": {"--print": 1, "-p": 5, "exec": 9, "run": 4},
     "scripts/beta_session_ledger.py": {"run": 3},
     "scripts/har_codex_capture.py": {"exec": 1},
     "scripts/har_harbor_gates.py": {"run": 5},
@@ -512,7 +513,7 @@ LAUNCHER_NAMES = {
     "scripts/har_t008_reading_answer.py": {"har_t014_cohort"},
     "scripts/har_t009_setup.py": {"har_t009_attempt"},
     "scripts/har_t014_install.sh": {"har_t014_launch"},
-    "scripts/host_scan.py": {"driver", "lightning", "lightning_hosts", "lightning_runner", "spec069_host_probe", "spec069_native_runs",
+    "scripts/host_scan.py": {"beta_measurement", "driver", "lightning", "lightning_hosts", "lightning_runner", "spec069_host_probe", "spec069_native_runs",
         "spec080_cycle2", "spec080_heldout_runs", "tooling_cli", "tooling_hosts"},
     "scripts/measure_first_answer.py": {"qualify_beta_candidate"},
     "scripts/run_m45_engineering_readiness.py": {"tooling_supervisor"},

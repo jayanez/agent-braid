@@ -153,6 +153,8 @@ EXCEPTIONS = {
     "scripts/spec080_heldout_runs.py": "SPEC-080 held-out measurement driver, like the SPEC-069 drivers; migrates to the registry later.",
     # Delegated decision, SPEC-080 evidence/delegated-decisions-20261222.md, S080-D1 and S080-D2 (caps and routes per host).
     "scripts/spec080_cycle2.py": "SPEC-080 cycle 2 driver, like the held-out driver; migrates to the registry later.",
+    # Decision of the tech lead agent, SPEC-089 evidence/t001-amendment-20261229.md, point 15. It takes the hosts themselves from the scorer.
+    "scripts/beta_measurement.py": "SPEC-089 measurement driver: facts of each host at one pinned version, frozen with the measurement by the hash of the file.",
     "scripts/spec_kit.py": _SPEC_KIT,
     "scripts/test_spec_kit_integration.py": _SPEC_KIT,
     "scripts/validate_spec_kit.py": _SPEC_KIT,

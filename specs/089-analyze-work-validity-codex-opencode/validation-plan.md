@@ -1,6 +1,8 @@
 # SPEC-089: Validation plan
 
-Status: draft, amended on 2026-12-29 with the [T001 record](evidence/t001-owner-decisions.md). No procedure has obtained evidence. The run of
+Status: draft, amended on 2026-12-29 with the [T001 record](evidence/t001-owner-decisions.md). Procedures 003, 005, 009 and 010 have
+passed for the driver, on synthetic data only (T002). The others
+need the set, the records or the sessions, in whole or in part. The run of
 the scorer on synthetic data in that record supports a decision and is not a result of a procedure. Passing checks do not measure any host and are
 not approval.
 

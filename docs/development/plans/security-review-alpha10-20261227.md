@@ -57,7 +57,7 @@ Evidence marks: **run** (reproduced in passes two to five), **read**, **first pa
 | 9 | low | `git diff` can write the index of the working tree again with new dates (run) | Open, and documented in the administrator guide and the privacy document. Switch off the automatic refresh; compare by content |
 | 10 | low | `delete-data` can be led to another place if somebody can exchange the data directory at the right moment (first pass, run). New since alpha.9 | Open. Delete relative to open directories; refuse a directory that others can write |
 | 11 | low | An open session goes on counting after consent is withdrawn or data is deleted (first pass) | Open. Read the consent before each write |
-| 12 | low | A local build can take old files from an ignored `build/lib` (first pass and read). CI is not affected | Open. Build from an export, or refuse |
+| 12 | low | A local build can take old files from an ignored `build/lib` (first pass and read). CI is not affected | Open in `0.1.0-alpha.10`. 2026-12-29: corrected in the source (#2107): the wheel is made from the archive of tracked files |
 | 13 | low | The setup skill does not ask for quoting of paths (first pass and read; no model was run) | Open |
 | 14 | information | Names that come from Git reach the model without a mark | Open |
 | 15 | information | Some MCP messages with unusual numbers are refused as a whole (first pass) | Open |

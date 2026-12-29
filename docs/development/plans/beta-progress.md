@@ -7,7 +7,8 @@ decisions, acceptance or evidence by themselves.
 
 **Last update:** 2026-12-29: the work goes to the beta. `0.1.0-alpha.10` stays the published pilot. What is missing for the beta is listed, the first
 corrections are merged (#2098 to #2100), and the route of the measurement is decided on paper (#2101). SPEC-079 T009 and T010 are closed as work of a model. The draft of the compatibility
-statement is merged (#2103), and the rules of the measurement (SPEC-089 T001) are in effect. In review: the lighter package, the rest of T10, the low findings and the inbox.
+statement is merged (#2103), and the rules of the measurement (SPEC-089 T001) are in effect. Merged on the same day: the inbox with its security review (#2104), the support report and local data (#2106), the lighter package (#2107), the low findings (#2108) and the
+list of defaults (#2118). In review: the measurement kit of SPEC-089, and the installer, qualification, attestation and release-commit check for the three hosts.
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -135,7 +136,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 188 at the entry of 2026-12-26; the later ones were not counted one by one. The repository cannot confirm it | none |
-| Pull requests of the plan merged | 37 (#2046 to #2053, #2073 to #2076, #2079 to #2103) | none |
+| Pull requests of the plan merged | 44 (#2046 to #2053, #2073 to #2076, #2079 to #2108, #2117, #2118) | none |
 | Pilot conditions met | 12 of 14 on the build of `10c36e9f`: all but 7 and 11, the notices, where the fallback of the gate applies | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (alpha.10 is published; no row was judged on it) | 12; AXM-11 is waived, not met |
@@ -263,6 +264,8 @@ One line for each reversible decision: what, why, how to undo it.
 | 2026-12-29 | An agent runs every `agent-braid` command with its own `HOME` | The telemetry store ignores `AGENT_BRAID_HOME`, and the owner's data was deleted that way | None needed |
 | 2026-12-29 | The temporary directory is private too in every check of `delete-data` | A review deleted two real leftovers of the owner (`agent-braid-analysis-*` in the temporary directory of the system). Their content was not looked at and they cannot be restored; the owner was told | None |
 | 2026-12-29 | Codex is measured in its default form, where the model calls the tool from a script; one other form is fixed in advance and used only if the streams do not show what the count needs | It is what a user has | A new record before the first freeze |
+| 2026-12-29 | A hook or `analyze-work` call that meets a repository which changes all the time gives no answer instead of an old one. In a test that saved a file by rename and ran `git status` every 2 seconds, 11 of 30 calls had no answer; with 10 seconds between the changes, none | The place of the Git data is looked at again before the answer, and a doubtful answer is worse than none | Remove the second look (#2108) |
+| 2026-12-29 | Branches that wait for their merge are also tested together, before the first one is merged | #2104 and #2106 passed alone, and together they made `develop` red for one test (#2117) | None needed |
 
 Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent
 refutation before it is applied.
@@ -273,3 +276,4 @@ refutation before it is applied.
 | 2026-12-24 | Alpha.9 is marked as withdrawn | reversible; it applies an owner rule | agrees with corrections, applied | [record](beta-decision-alpha9-20261224.md), section 2 |
 | 2026-12-29 | The route, stop rule and budget of the confirmatory measurement of the beta. It takes effect with this row | changes a measurement rule | three rounds by independent agents (Opus 5.6). The first two refuted points of the freeze order, the Codex profile and the sign-out, all corrected. The last one, on `c40ea3b6`: (a) to (e) **not refuted**. After it only `--standalone` was added to one listing command, as that reviewer proposed | [record](beta-measurement-routes-20261228.md) |
 | 2026-12-29 | The rules of the measurement of `analyze-work` (SPEC-089 T001), with dated notes in the route record | changes a measurement rule | several rounds by independent agents. The drafts were refuted on hidden calls, on void sessions, and on lists of allowed commands that made correct sessions fail. The last one (Fable 5.2, on `cf10e8d2` and `a58bc18b`): **not refuted** | [record](../../../specs/089-analyze-work-validity-codex-opencode/evidence/t001-owner-decisions.md) |
+| 2026-12-29 | The points that the T001 record left open are decided in an amendment before any prompt, freeze or session: sessions that cannot be judged are misses, the freeze of the settings and of the lists of the hosts, the closed lists of a second cycle. It is in effect | changes a measurement rule | two rounds by Fable 5.2 on the first points and one on the last: the first found two ways in which a start of Agent Braid was not counted, and an input that was missing; the second found that the install of the candidate would stop every session. All corrected. The last one, on `6054ecae`: **not refuted**, four minor points | [record](../../../specs/089-analyze-work-validity-codex-opencode/evidence/t001-amendment-20261229.md) |
