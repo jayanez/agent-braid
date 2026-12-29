@@ -5,7 +5,7 @@
 
 - **Written:** 2026-12-29. **In effect:** from the moment when the pull request that adds this file is merged into `develop`. The time of
   that merge is the time of the withdrawal. Before it, nothing here has effect.
-- **Pull request of this record:** `[PENDING: number, known when it is opened]`.
+- **Pull request of this record:** #2125.
 - **Model, as evidence and not as authorship:** Claude Opus 5.6 wrote this record. The plan that it follows was judged by Claude Fable 5.2
   in [another record](spec-065-judgement-20261229.md), sections 4.2 and 5. Both are model work. No person reviewed this text.
 
