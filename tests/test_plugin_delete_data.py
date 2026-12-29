@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import tempfile
 import unittest
 from unittest import mock
 
@@ -317,22 +318,125 @@ class DeleteDataTests(Base):
 
     def test_a_partial_failure_is_reported_and_the_registry_is_already_gone(self):
         self.fill()
-        unlink = Path.unlink
+        unlink = os.unlink
         order = []
 
-        def refuse(path, missing_ok=False):
-            order.append(path.name)
-            if path.name == 'metrics.sqlite3':
+        def refuse(name, *, dir_fd):
+            order.append(name)
+            if name == 'metrics.sqlite3':
                 raise PermissionError(13, 'denied')
-            unlink(path, missing_ok=missing_ok)
+            unlink(name, dir_fd=dir_fd)
 
-        with mock.patch.object(Path, 'unlink', refuse):
+        with mock.patch.object(os, 'unlink', refuse):
             code, output, _ = self.delete('--yes')
         self.assertEqual((code, output['status']), (1, 'incomplete'))
         self.assertIn(str(self.shared / 'telemetry' / 'metrics.sqlite3'), output['remaining'])
         self.assertEqual((order[0], set(order[-2:])), ('registry.json', {'registry.lock', 'store.lock'}))
         self.assertFalse((self.home / 'registry.json').exists())
         self.assertEqual(self.delete('--yes')[1]['status'], 'deleted')
+
+    def test_a_directory_exchanged_after_the_listing_loses_nothing(self):
+        """The moment that counts: after the second look and before the files go."""
+        telemetry = self.shared / 'telemetry'
+        victim = self.base / 'victim'
+        victim.mkdir()
+        for name in ('metrics.sqlite3', 'store.lock'):
+            (victim / name).write_text('of somebody')
+        registry_file = self.home / 'registry.json'
+        for exchange in (lambda: telemetry.symlink_to(victim), lambda: shutil.copytree(victim, telemetry)):
+            with self.subTest():
+                self.fill()
+                unlink, aside = os.unlink, self.base / 'aside'
+
+                def first(name, *, dir_fd):
+                    if name == registry_file.name:
+                        telemetry.rename(aside)
+                        exchange()
+                    unlink(name, dir_fd=dir_fd)
+
+                planned = plugin_data.plan(self.home)
+                with mock.patch.object(os, 'unlink', first):
+                    remaining = plugin_data.delete(planned)
+                self.assertIn(str(telemetry / 'metrics.sqlite3'), remaining)
+                self.assertEqual({path.name for path in telemetry.iterdir()}, {'metrics.sqlite3', 'store.lock'})
+                self.assertEqual((victim / 'metrics.sqlite3').read_text(), 'of somebody')
+                self.assertTrue((aside / 'metrics.sqlite3').is_file())
+                telemetry.unlink() if telemetry.is_symlink() else shutil.rmtree(telemetry)
+                aside.rename(telemetry)
+
+    def test_a_file_replaced_after_the_listing_is_a_change(self):
+        self.fill()
+        planned = plugin_data.plan(self.home)
+        record = self.home / 'notify' / 'notices.log'
+        other = self.home / 'notify' / 'other'
+        other.write_text('x')  # the same name and size, another file
+        other.replace(record)
+        with self.assertRaisesRegex(registry.RegistryError, 'changed after it was shown'):
+            plugin_data.delete(planned)
+        self.assertTrue((self.home / 'registry.json').is_file())
+
+    def test_a_directory_that_others_can_write_blocks_the_deletion(self):
+        self.fill()
+        for path in (self.base, self.user, self.user / 'Library'):
+            path.is_dir() and path.chmod(0o755)
+        shut = plugin_data._shut  # the system's own temporary directory can be private, and is not part of this case
+        patch = mock.patch.object(plugin_data, '_shut', lambda path: path.is_relative_to(self.base) and shut(path))
+        patch.start()
+        self.addCleanup(patch.stop)
+        for path in (self.shared, self.viewer, self.home):
+            with self.subTest(path.relative_to(self.user)):
+                path.chmod(0o777)
+                before = tree(self.user)
+                code, output, err = self.delete('--yes')
+                self.assertEqual((code, output['status']), (2, 'blocked'))
+                self.assertIn(str(path), {entry['path'] for entry in output['blockers']})
+                self.assertIn('chmod go-w', err)
+                self.assertEqual(tree(self.user), before)
+                path.chmod(0o700)
+        # Nobody else gets to a directory below a private one: a run can hold a checkout made with umask 002.
+        run = next((self.home / 'results').iterdir()) / 'run-1'
+        run.chmod(0o775)
+        code, output, err = self.delete('--yes')
+        self.assertEqual((code, output['status']), (0, 'deleted'), err)
+
+    def left(self, name, content='x', *, old=True):
+        path = Path(os.environ['TMPDIR']) / name
+        (path / 'objects' / 'ab').mkdir(parents=True)
+        path.chmod(0o700)
+        (path / 'objects' / 'ab' / 'cd').write_text(content)
+        if old:
+            os.utime(path, (1, 1))
+        return path
+
+    def test_what_a_killed_analysis_left_is_listed_and_goes(self):
+        self.fill()
+        gone = [self.left(f'agent-braid-{name}-abcd_123') for name in ('merge', 'analysis', 'index', 'config')]
+        young = self.left('agent-braid-merge-abcd_124', old=False)
+        linked = self.left('agent-braid-merge-abcd_125')
+        (linked / 'link').symlink_to(self.repo)
+        os.utime(linked, (1, 1))
+        for name in ('agent-braid-merge-mine', 'agent-braid-git-replay-abcd_123', 'other-abcd_123'):
+            self.left(name)
+        code, output, err = self.delete('--dry-run')
+        self.assertEqual((code, output['status']), (0, 'preview'))
+        area, = (area for area in output['areas'] if area['name'] == 'analysis-temporary')
+        self.assertEqual((set(area['paths']), area['files']), ({str(path) for path in gone}, 4))
+        self.assertEqual({entry['path'] for entry in output['kept']}, {str(young), str(linked)})
+        self.assertTrue(all(path.exists() for path in gone))
+        repository = tree(self.repo)
+        code, output, err = self.delete('--yes')
+        self.assertEqual((code, output['status']), (0, 'deleted'), err)
+        self.assertEqual({path.name for path in Path(os.environ['TMPDIR']).iterdir()},
+                         {young.name, linked.name, 'agent-braid-merge-mine', 'agent-braid-git-replay-abcd_123', 'other-abcd_123'})
+        self.assertEqual(tree(self.repo), repository)
+
+    def test_the_names_are_the_ones_that_an_analysis_uses(self):
+        for name, module in (('merge', 'git_textual_merge.py'), ('analysis', 'tooling_mcp.py'), ('index', 'git_adapter.py'),
+                             ('config', 'git_analysis_env.py')):
+            source = (Path(plugin_data.__file__).parent / module).read_text()
+            self.assertIn(f'TemporaryDirectory(prefix="agent-braid-{name}-")', source)
+            with tempfile.TemporaryDirectory(prefix=f'agent-braid-{name}-') as path:
+                self.assertTrue(plugin_data._ANALYSIS.fullmatch(Path(path).name))
 
     def test_a_damaged_registry_does_not_stop_the_deletion(self):
         self.fill()

@@ -5,6 +5,9 @@ Only names that Agent Braid writes are deleted. A symbolic link, another owner o
 directories is a blocker: it is listed with the rest, and then the deletion refuses before the first file goes. The
 stores are described here, and not asked to purge themselves, so that one listing covers all of them and exactly what
 was listed is what goes.
+
+The listing keeps the identity (device and inode) of every file and directory. The deletion opens each directory,
+compares it, and removes names relative to it, so a directory that somebody exchanges after the listing loses nothing.
 """
 from __future__ import annotations
 
@@ -44,12 +47,15 @@ _SHARED = (
     _names('system-one', r'system-one', rf'store\.lock|salt\.key(\.tmp)?|episodes-{_DAY}\.jsonl'),
     _names('system-one', r'system-one-replay', rf'store\.lock|episodes-{_DAY}\.jsonl'),
 )
+# The names of `tempfile.TemporaryDirectory` in git_textual_merge, tooling_mcp, git_adapter and git_analysis_env.
+_ANALYSIS = re.compile(r'agent-braid-(merge|analysis|index|config)-[a-z0-9_]{8}')
 _VIEWER = (_names('viewer', r'view-ingest-token|view-owner-\d+|\.view-ingest-token\.\d+\.[0-9a-f]+'),)
 _HOLDS = {'registry': 'repositories, consents and execution settings, with their backup copy, and the owner decisions on '
                       'System One (system-one-promotion.json)',
           'results': 'analysis reports and execution runs of every repository',
           'notices': 'the record of the companion',
           'notices-temporary': 'repository content that a stopped check of the companion left',
+          'analysis-temporary': 'repository content that a killed analysis left',
           'telemetry': 'local usage counters',
           'system-one': 'System One shadow episodes', 'otel-spans': 'laboratory spans',
           'lightning': 'the Braid Lightning laboratory', 'viewer': 'access tokens of the activity viewer',
@@ -87,6 +93,7 @@ class _Scan:
         self.holding: set[Path] = set()  # what stays, and every directory above it
         self.blockers: list[dict] = []
         self.finder: list[Path] = []
+        self.seen: dict[Path, tuple[int, int]] = {}  # the identity of each file and directory of this user
         shared = _shared()
         # With the variable set, the counters and spans here are those of the sessions without it: another home's.
         self.others = ({shared / 'telemetry', shared / 'otel-spans'} if os.environ.get('AGENT_BRAID_HOME')
@@ -100,17 +107,23 @@ class _Scan:
             roots = registry.registered_roots(home)[1]
         except (registry.RegistryError, OSError):
             roots = None
-        for path, old in plugin_notices.leftovers():
-            if not old:
-                self._keep(path, 'a check of the companion can still be using it; run this again in 10 minutes')
-            elif roots is None:
-                self._keep(path, 'a stopped check of the companion can have left it, but the registry cannot be read, so it can '
-                                 'be in a registered repository; look at it and remove it yourself')
-            elif plugin_notices.touches(path, roots):
-                self._keep(path, 'a stopped check of the companion can have left it, but it is in, or around, a registered '
-                                 'repository; look at it and remove it yourself')
-            else:
-                self._tree(path, self._area('notices-temporary', path))
+        for area, whose, left in (('notices-temporary', 'check of the companion', plugin_notices.leftovers()),
+                                  ('analysis-temporary', 'analysis', plugin_notices.leftovers(_ANALYSIS.fullmatch))):
+            article, stopped = ('an', 'a killed') if area == 'analysis-temporary' else ('a', 'a stopped')
+            for path, old in left:
+                if not old:
+                    self._keep(path, f'{article} {whose} can still be using it; run this again in 10 minutes')
+                elif roots is None:
+                    self._keep(path, f'{stopped} {whose} can have left it, but the registry cannot be read, so it can '
+                                     'be in a registered repository; look at it and remove it yourself')
+                elif plugin_notices.touches(path, roots):
+                    self._keep(path, f'{stopped} {whose} can have left it, but it is in, or around, a registered '
+                                     'repository; look at it and remove it yourself')
+                elif area == 'analysis-temporary' and not _plain(path):  # it must not block the rest
+                    self._keep(path, 'it has the name of a directory of an analysis, but it holds something else than files '
+                                     'of this user; look at it and remove it yourself')
+                else:
+                    self._tree(path, self._area(area, path))
         for path, reason in _elsewhere(home):
             self._keep(path, reason)
         for path in self.finder:
@@ -211,8 +224,13 @@ class _Scan:
         elif info.st_uid != os.getuid():
             self._block(path, 'belongs to another user')
         elif stat.S_ISREG(info.st_mode):
+            self.seen[path] = info.st_dev, info.st_ino
             return 'file'
+        elif stat.S_ISDIR(info.st_mode) and _others_can_write(path, info):
+            self._block(path, 'can be written by other users of this computer, so they can have changed what is in it; '
+                              'if everything in it is yours, remove that permission (chmod go-w) and run this again')
         elif stat.S_ISDIR(info.st_mode):
+            self.seen[path] = info.st_dev, info.st_ino
             return 'directory'
         else:
             self._block(path, _FOREIGN)
@@ -232,6 +250,62 @@ class _Scan:
     def _keep(self, path: Path, reason: str) -> None:
         self.kept.append({'path': _text(path), 'reason': reason})
         self.holding.update((path, *path.parents))
+
+
+def _shut(directory: Path) -> bool:
+    """Whether no other user can go through this directory."""
+    return not directory.stat().st_mode & 0o011
+
+
+def _others_can_write(path: Path, info: os.stat_result) -> bool:
+    """Whether another user can write in this directory: its mode allows it, and no directory above keeps them out."""
+    return bool(info.st_mode & 0o022) and not any(_shut(parent) for parent in path.parents)
+
+
+def _plain(path: Path) -> bool:
+    """Whether a tree has only regular files and directories of this user."""
+    try:
+        info = path.lstat()
+        return info.st_uid == os.getuid() and (stat.S_ISREG(info.st_mode) or (
+            stat.S_ISDIR(info.st_mode) and all(_plain(child) for child in path.iterdir())))
+    except OSError:
+        return False
+
+
+@contextmanager
+def _directory(path: Path, seen: dict):
+    """A descriptor of a listed directory; an OSError when something else has its name now."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        _same(os.fstat(descriptor), path, seen)
+        yield descriptor
+    finally:
+        os.close(descriptor)
+
+
+def _same(info: os.stat_result, path: Path, seen: dict) -> None:
+    if (info.st_dev, info.st_ino) != seen[path]:
+        raise OSError(f'{path} is not what was listed')
+
+
+def _remove_file(path: Path, seen: dict) -> None:
+    with _directory(path.parent, seen) as parent:
+        try:
+            info = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            return
+        _same(info, path, seen)
+        os.unlink(path.name, dir_fd=parent)
+
+
+def _remove_directory(path: Path, seen: dict) -> None:
+    """Never recursive: a file that appeared meanwhile stays, with its directory."""
+    parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        _same(os.stat(path.name, dir_fd=parent, follow_symlinks=False), path, seen)
+        os.rmdir(path.name, dir_fd=parent)
+    finally:
+        os.close(parent)
 
 
 def _elsewhere(home: Path) -> list[tuple[Path, str]]:
@@ -289,21 +363,22 @@ def delete(planned: dict) -> list[str]:
     locks = [path for path in shown.files if path.name in {'registry.lock', 'store.lock'}]
     with _held(locks):
         scan = _Scan(home, shown.include)
-        if scan.blockers or (scan.files, scan.directories) != (shown.files, shown.directories):
+        if (scan.blockers or (scan.files, scan.directories) != (shown.files, shown.directories)
+                or any(scan.seen[path] != shown.seen[path] for path in (*scan.files, *scan.directories))):
             raise registry.RegistryError('Nothing was deleted: the data changed after it was shown; close every session '
                                          'that uses Agent Braid and run the same command again')
         remaining = []
         # The registry goes first: whatever happens next, no consent or repository stays configured. Locks go last.
         for path in sorted(scan.files, key=lambda item: 0 if item == home / registry.REGISTRY_NAME else 1 + (item in locks)):
             try:
-                path.unlink(missing_ok=True)
+                _remove_file(path, scan.seen)
             except OSError:
                 remaining.append(_text(path))
         for path in sorted(scan.directories, key=lambda item: len(item.parts), reverse=True):
             if path in shown.holding:
                 continue  # it keeps something that the plan announced
             try:
-                path.rmdir()  # never recursive: a file that appeared meanwhile stays, with its directory
+                _remove_directory(path, scan.seen)
             except OSError:
                 remaining.append(_text(path))
     return remaining

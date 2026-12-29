@@ -1186,7 +1186,7 @@ and what blocks the deletion.
 | Local telemetry and the tokens of the activity viewer | yes. After `0.1.0-alpha.10`: with `AGENT_BRAID_HOME` set, only the telemetry of that home goes, and the one written without the variable is listed and stays |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
 | Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
-| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` with a copy of the index, and `agent-braid-config-*` in the system temporary directory) | no, and not listed: delete them by hand |
+| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` with a copy of the index, and `agent-braid-config-*` in the system temporary directory) | after `0.1.0-alpha.10`: yes, with the same conditions as the line above, and any that holds something else than files of this user is listed and stays. In `0.1.0-alpha.10`: no, and not listed: delete them by hand |
 | The settings of the companion, in the directory of its record | no: without them, a companion that you turned off would be on again |
 | Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
 | Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |
@@ -1199,6 +1199,9 @@ and what blocks the deletion.
   list and `blockers` have every such path with its reason. The dry run ends with exit status 0; without `--dry-run` the
   command asks nothing, deletes nothing and ends with 2. Look at each path, move or remove it, and run the command again.
   Inside one analysis or run directory of the results, every regular file counts as a result.
+- **After `0.1.0-alpha.10`, a directory that other users can write** also blocks the deletion, unless a directory above it keeps
+  them out: they could have changed what is in it. Each file is removed relative to the open directory that was listed, so
+  a directory that somebody exchanges after the list is shown loses nothing.
 - **It refuses while Agent Braid is writing,** or when the data changed after the list was shown.
 - **If a file cannot be removed,** the answer is `incomplete` with the paths in `remaining` and exit status 1. The registry
   goes first, so no consent stays configured. Run the command again after you solve the cause.
