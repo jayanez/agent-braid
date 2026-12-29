@@ -5,7 +5,9 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-27: `0.1.0-alpha.10` [is published](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.10) as a tag and a pre-release. The pilot kit has its tag, commit and values. Next: the beta. In #2097.
+**Last update:** 2026-12-29: the work goes to the beta. `0.1.0-alpha.10` stays the published pilot. What is missing for the beta is listed, the first
+corrections are merged (#2098) or in review (#2099, #2100), and the route of the measurement is decided on paper. Next: the lighter package, the rest of T10, the low
+findings and the inbox.
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -75,8 +77,15 @@ The pilot goes out without automatic notices, because their measurement was not 
 default installation still gives alpha.9. With the public tag, the slowest of three first answers took 9.7 s on Linux and 23.5 s on the Mac. An update from alpha.9, going back and uninstalling kept all data.
 **What is yours before the pilot starts** is in [your list](../../pilot/OWNER_TASKS.md): the approval of the company, the licence gaps, a support channel and the invitation. Nobody was contacted.
 
-**To do after the merge of #2097: the release page.** It still has two sentences that are corrected there (branches that share a commit, and managed settings), and its links go to the kit from
-before the publication, whose guide has no tag and no commit. The commands on the release page itself are complete.
+**Done on 2026-12-27: the release page** has the corrected sentences and its links go to the kit of `4649b603`.
+
+**What the beta still needs, on 2026-12-29.** Model agents read every row of the matrix against the code, and a second group tried to refute them. No rule closes the way to a beta, and today no row is met on a
+candidate. Two things decide it. (1) The measurement needs you: one sign-in for each host, in directories of its own, and your answer about the terms
+([requests](beta-measurement-routes-20261228.md#7-requests-to-the-owner)). Without any one of the three hosts there is no beta, by your decision 14. The commands are ready and are asked for when the measurement kit is, not before.
+(2) The measurement can fail: it asks for 10 valid of 10 on each host, and no host reached that on the last set of prompts.
+
+**To know: the package is not split by platform.** Your strategy names "un paquete por plataforma" in T10. The beta gets one lighter package instead, with a download of about 49 MiB and not 109. A split would save 13 to 18 MiB more and
+costs three packages and two more branches. The line is not met; the other design is kept ([decision](beta-package-split-20261228.md)). Say so if you want the split.
 
 **To know: laboratory commands in the package of alpha.10.** It has the whole command line, so also `agent-braid trace`, with its export to a program on the same machine. They are off
 unless somebody runs them. Which alpha carries them (SPEC-086 OD-8) is still yours to decide.
@@ -118,7 +127,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 188 at the entry of 2026-12-26; the later ones were not counted one by one. The repository cannot confirm it | none |
-| Pull requests of the plan merged | 31, with this one (#2046 to #2053, #2073 to #2076, #2079 to #2097) | none |
+| Pull requests of the plan merged | 32 (#2046 to #2053, #2073 to #2076, #2079 to #2098) | none |
 | Pilot conditions met | 12 of 14 on the build of `10c36e9f`: all but 7 and 11, the notices, where the fallback of the gate applies | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (alpha.10 is published; no row was judged on it) | 12; AXM-11 is waived, not met |
@@ -135,7 +144,7 @@ condition closer, the scope is reduced.
 | Base: credentials, checked without showing them | partly done | GitHub and Codex report a login. The Claude Code command line did not report one in the shell that was used, and OpenCode was not checked. Repeat in the test profiles before the first host session |
 | Base: work sessions | started | the tracks T1 to T5 and the shared contracts are written in branches of their own |
 | Base: System One prototypes | done | one local commit on the branch `preserve/native-system-one-20261224` of their own repository, not pushed |
-| Session and money counter | done (#2046) | all launchers use one ledger file outside the repository, at the location that the orchestrating agent passes as `--ledger`; its counters are copied here when each pull request closes; releasing an earmark needs a dated line here with purpose, amount and reason. The older launchers are not wired to it yet |
+| Session and money counter | done (#2046) | all launchers use one ledger file outside the repository, at the location that the orchestrating agent passes as `--ledger`; its counters are copied here when each pull request closes; releasing an earmark needs a dated line here with purpose, amount and reason. The older launchers pass through it with #2100 |
 | SPEC-094, notices companion | designed, probed on a host (10 of 12 sessions used), reviewed (#2053) and built (#2084); not measured, and not in `0.1.0-alpha.10` | see T8 |
 | T0, SPEC-079 freeze check | done (#2047) | none |
 | Shared contracts and ADR 0050, 0051 | code and schemas done (#2051); the two ADRs and SPEC-094 done (#2053) | none |
@@ -237,6 +246,9 @@ One line for each reversible decision: what, why, how to undo it.
 | 2026-12-27 | The pilot is published from the build of `10c36e9f`, as a tag and a pre-release, without the notices. `plugin-dist` does not move | Three independent judges (Opus 5.6) did not refute the gate; conditions 7 and 11 use the fallback that the gate allows. The candidate branch was deleted after the judgement. The text corrections of the judges change no file of the package and no command of the guide | Mark the pre-release as withdrawn, with the reason |
 | 2026-12-27 | The build of `10c36e9f` stays although its security pass found two low faults of the product (56 and 57): two variables of OpenTelemetry stop the server, and `doctor` says `ok` for an old Git | Neither gives a wrong answer, runs code or loses data, the first is also in alpha.9, and the gate asks for no critical or high finding. The administrator guide says both, and the release notes say the first. They are first in line for the next build | Correct them and make the build again |
 | 2026-12-27 | The build of `dae9381b` is not published, although both parts of its security pass approved it | The check of the findings found a high one outside the packaged plugin: the standalone installation loads code of the directory in which it starts. The gate accepts no open high finding, and it is not said there that the place matters | #2096 and a new build |
+| 2026-12-29 | The plugin stays one package with both runtimes; the copies of the interpreter and `sources/` leave it | Most of the saving in download with one tag, one digest and no change of source for users. Line T10-2a is not met, and the owner is told | [Record](beta-package-split-20261228.md) |
+| 2026-12-29 | `develop` is frozen between the last merge that makes the candidate and the release commit | The qualification workflow accepts only commits of `develop`, and the matrix allows only label edits after the candidate | Change the workflow and the runbook, with review |
+| 2026-12-29 | A launcher whose bytes are pinned stays able to start without the ledger when somebody runs it directly; the wrapper and the texts prevent it | A change of its bytes would break the evidence that names them | None needed |
 
 Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent
 refutation before it is applied.
@@ -245,3 +257,4 @@ refutation before it is applied.
 |---|---|---|---|---|
 | 2026-12-24 | The unfixed defects of alpha.9 are described in public | **irreversible** | agrees | [record](beta-decision-alpha9-20261224.md), section 3 |
 | 2026-12-24 | Alpha.9 is marked as withdrawn | reversible; it applies an owner rule | agrees with corrections, applied | [record](beta-decision-alpha9-20261224.md), section 2 |
+| 2026-12-29 | The route, stop rule and budget of the confirmatory measurement of the beta. It takes effect with this row | changes a measurement rule | three rounds by independent agents (Opus 5.6). The first two refuted points of the freeze order, the Codex profile and the sign-out, all corrected. The last one, on `c40ea3b6`: (a) to (e) **not refuted**. After it only `--standalone` was added to one listing command, as that reviewer proposed | [record](beta-measurement-routes-20261228.md) |
