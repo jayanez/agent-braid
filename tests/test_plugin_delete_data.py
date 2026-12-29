@@ -18,9 +18,6 @@ from tests.test_plugin_register import Base, tree
 class DeleteDataTests(Base):
     def setUp(self):
         super().setUp()
-        temporary = self.base / 'tmp'
-        temporary.mkdir()
-        os.environ['TMPDIR'] = str(temporary)  # what a stopped check left there counts too; Base restores the environment
         self.shared = self.user / '.local/share/agent-braid'
         self.viewer = self.user / '.local/share/agent-braid-view'
 
@@ -97,7 +94,10 @@ class DeleteDataTests(Base):
         self.assertEqual([tree(path) for path in shared], before)
         reasons = {entry['path']: entry['reason'] for entry in output['kept']}
         for path in shared:
-            self.assertIn('run this again without AGENT_BRAID_HOME and without --home', reasons[str(path)])
+            self.assertIn('it goes with the default home: to delete that home with everything in it, run this again without '
+                          'AGENT_BRAID_HOME and without --home', reasons[str(path)])
+        # The default home alone does not take the spans, so the reason names their option too.
+        self.assertEqual([path.name for path in shared if '--include' in reasons[str(path)]], ['otel-spans'])
         # System One has one place too, and goes with any home when it is named.
         self.assertEqual({Path(path).name for area in self.delete('--yes', '--home', other, '--include', 'system-one')[1]['areas']
                           for path in area['paths']}, {'system-one', 'system-one-replay'})
@@ -421,7 +421,7 @@ class DeleteDataTests(Base):
         self.assertEqual((code, output['status']), (0, 'deleted'), err)
 
     def left(self, name, content='x', *, old=True):
-        path = Path(os.environ['TMPDIR']) / name
+        path = self.temporary / name
         (path / 'objects' / 'ab').mkdir(parents=True)
         path.chmod(0o700)
         (path / 'objects' / 'ab' / 'cd').write_text(content)
@@ -447,9 +447,33 @@ class DeleteDataTests(Base):
         repository = tree(self.repo)
         code, output, err = self.delete('--yes')
         self.assertEqual((code, output['status']), (0, 'deleted'), err)
-        self.assertEqual({path.name for path in Path(os.environ['TMPDIR']).iterdir()},
+        self.assertEqual({path.name for path in self.temporary.iterdir()},
                          {young.name, linked.name, 'agent-braid-merge-mine', 'agent-braid-git-replay-abcd_123', 'other-abcd_123'})
         self.assertEqual(tree(self.repo), repository)
+
+    def test_what_a_stopped_process_left_goes_with_the_default_home_only(self):
+        """One temporary directory for the user: a run for another home cannot know whose leftovers are there."""
+        self.fill()
+        left = [self.left('agent-braid-hook-check-old'), self.left('agent-braid-merge-abcd_123'),
+                self.left('agent-braid-merge-abcd_124', old=False)]
+        before = tree(self.temporary)
+        other = self.user / 'other home'
+        for variables, option in (({'AGENT_BRAID_HOME': str(other)}, ()), ({}, ('--home', other)),
+                                  # Not the default home on macOS, although it has the counters of the default one.
+                                  *([({}, ('--home', self.shared))] if self.shared != self.home else [])):
+            with self.subTest(variables=variables, option=option), mock.patch.dict(os.environ, variables):
+                self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes', *option)[0], 0)
+                code, output, err = self.delete('--yes', *option)
+                self.assertEqual((code, output['status']), (0, 'deleted'), err)
+                self.assertFalse({'notices-temporary', 'analysis-temporary'} & {area['name'] for area in output['areas']})
+                reasons = {entry['path']: entry['reason'] for entry in output['kept']}
+                for path in left:
+                    self.assertIn('it goes with the default home', reasons[str(path)])
+                self.assertEqual(tree(self.temporary), before)
+        # The default home takes them, also when it is named while the variable selects another.
+        with mock.patch.dict(os.environ, AGENT_BRAID_HOME=str(other)):
+            self.assertEqual(self.delete('--yes', '--home', self.home)[1]['status'], 'deleted')
+        self.assertEqual([path.exists() for path in left], [False, False, True])
 
     def test_the_names_are_the_ones_that_an_analysis_uses(self):
         for name, module in (('merge', 'git_textual_merge.py'), ('analysis', 'tooling_mcp.py'), ('index', 'git_adapter.py'),

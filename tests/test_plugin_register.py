@@ -41,8 +41,11 @@ class Base(unittest.TestCase):
         self.base = Path(temporary.name).resolve()
         self.user = self.base / 'user'
         self.user.mkdir()
+        self.temporary = self.base / 'tmp'  # `delete-data` lists, and deletes from, the one that TMPDIR names
+        self.temporary.mkdir()
         environment = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_BRAID', 'XDG_'))}
-        for patch in (mock.patch.dict(os.environ, dict(environment, HOME=str(self.user)), clear=True),
+        environment.update(HOME=str(self.user), TMPDIR=str(self.temporary))
+        for patch in (mock.patch.dict(os.environ, environment, clear=True),
                       mock.patch.object(plugin_cli, '_unsupported_platform', return_value=None)):
             patch.start()
             self.addCleanup(patch.stop)

@@ -63,7 +63,8 @@ _HOLDS = {'registry': 'repositories, consents and execution settings, with their
 
 
 _FOREIGN = 'is not something that Agent Braid writes'
-_DEFAULT = 'to delete it, run this again without AGENT_BRAID_HOME and without --home'
+_DEFAULT = ('it goes with the default home: to delete that home with everything in it, run this again without '
+            'AGENT_BRAID_HOME and without --home')
 
 
 def _shared() -> Path:
@@ -116,7 +117,10 @@ class _Scan:
                                   ('analysis-temporary', 'analysis', plugin_notices.leftovers(_ANALYSIS.fullmatch))):
             article, stopped = ('an', 'a killed') if area == 'analysis-temporary' else ('a', 'a stopped')
             for path, old in left:
-                if not old:
+                # The user has one temporary directory, and only the default home may take what any home left there.
+                if home != registry.default_home():
+                    self._keep(path, f'{_HOLDS[area]}, maybe of another Agent Braid home; {_DEFAULT}')
+                elif not old:
                     self._keep(path, f'{article} {whose} can still be using it; run this again in 10 minutes')
                 elif roots is None:
                     self._keep(path, f'{stopped} {whose} can have left it, but the registry cannot be read, so it can '
@@ -151,7 +155,9 @@ class _Scan:
             if match is None:
                 self._unknown(path)
             elif path in self.others:
-                self._keep(path, f'written without AGENT_BRAID_HOME, so it can be of another Agent Braid home; {_DEFAULT}')
+                option = f', with --include {match[1]}' if match[1] in LABORATORY else ''
+                self._keep(path, 'written without AGENT_BRAID_HOME, so it can be of another Agent Braid home; '
+                                 f'{_DEFAULT}{option}')
             elif match not in others:
                 self._store(path, *match[1:])
 
