@@ -75,7 +75,8 @@ note only makes a rule stricter, except the ones marked as a reading, and where 
   have ended the cycle. A request whose answer is in no source, when nothing shows that something ran, is the same miss. The T001 record, section 4, check 5, has the exact words.
 - **Second hash.** The closed list of tools also gives the kind of each tool with its source, and the second record names the hosts whose own record must be compared with the stream. As a reading of "only adds", it also says which of the two forms of Codex holds,
   the default or the one that lists tools directly. Both, and the only condition to change, are in the first hash, as for the second launch form of section 5. A valid or invalid answer is never that condition.
-- **Rule 1, the prompt.** It is in the first hash. It asks also for a shell command and for a tool that does not exist. If no trial of a host has such a request, the host has no route.
+- **Rule 1, the prompt.** It is in the first hash. It asks also for a shell command and for a tool that does not exist. If a trial has such a request and the record of the host does not show it, the host has no route. If no trial of a host has one,
+  the source of the host or, for Claude Code, recorded sessions are the evidence; the second hash names the host, and it is published as a limit (T001 record, section 4).
 - **Rule 4, unreadable line.** A session with an unreadable line is a miss and is not repeated, also when the model answered: the line can hide a failed
   first attempt.
 - **Rule 4, void session.** Any output of the model, of any kind, keeps a session from being void: text, reasoning, or a tool call that was started
