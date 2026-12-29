@@ -309,7 +309,7 @@ class RegisterTests(Base):
         self.assertIn('Agent Braid', reason(self.home / 'results', self.home))
         self.assertIsNone(reason(self.repo, self.home))
         self.assertIn('cannot be shown', reason(self.repo.parent / 'a\x1b[2Jb', self.home))
-        with mock.patch.dict(os.environ, HOME='/home/someone'):
+        with mock.patch.dict(os.environ, HOME='/home/someone', TMPDIR=str(self.base)):
             for path in ('/tmp/x', '/var/tmp/x', '/dev/shm/x', '/run/user/1000/x', self.repo):
                 self.assertIn('temporary', reason(Path(path).resolve(), self.home), path)
             self.assertIsNone(reason(Path('/run/media/someone/disk/repo'), self.home))  # a removable disk on Linux
