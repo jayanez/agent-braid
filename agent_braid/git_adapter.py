@@ -1718,16 +1718,19 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
                           cancel_event=budget.cancel_event if budget is not None else None) as merger:
             for _, history in sorted(histories.items()):
                 if history["baseMoved"]:
-                    result = merger.merge(history["commit"], base) if history["commit"] else dict(worktree)
+                    result = merger.merge(history["commit"], base, history["mergeBase"]) if history["commit"] else dict(worktree)
                     history["baseTextualMerge"] = result
                     if result["status"] == "conflict":
                         history["reasons"].append(reasons.BASE_TEXTUAL_CONFLICT)
                     elif result["status"] != "clean":
                         history["reasons"].append(reasons.TEXTUAL_UNAVAILABLE)
             for interaction in report["interactions"] if textual_merge else ():
-                left = histories.get(interaction["left"], {}).get("commit")
-                right = histories.get(interaction["right"], {}).get("commit")
-                result = merger.merge(left, right) if left and right else dict(worktree)
+                mine, theirs = (histories.get(interaction[side], {}) for side in ("left", "right"))
+                left, right = mine.get("commit"), theirs.get("commit")
+                # Two sources with no commit of their own in common that leave the base at one commit have it as their base.
+                start = mine.get("mergeBase") if mine.get("mergeBase") == theirs.get("mergeBase") and (
+                    interaction["left"], interaction["right"]) not in related else None
+                result = merger.merge(left, right, start) if left and right else dict(worktree)
                 interaction["textualMerge"] = result
                 pairs.append({"left": interaction["left"], "right": interaction["right"], **result})
         report["limits"].append(ATTRIBUTES_LIMIT)

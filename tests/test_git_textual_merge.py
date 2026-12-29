@@ -158,6 +158,17 @@ class TextualMergeTests(unittest.TestCase):
         with patch.object(git_textual_merge, "FILE_BYTES", 1000), TextualMerge(self.repo) as merge:
             self.assertEqual(merge.merge(renames, top), large)
 
+    def test_a_base_that_the_caller_knows_saves_the_question(self):
+        base = _git(self.repo, "merge-base", self.left, self.clash).strip()
+        with patch.object(git_textual_merge, "run_git", wraps=git_textual_merge.run_git) as commands, \
+                TextualMerge(self.repo) as merge:
+            self.assertEqual(merge.merge(self.left, self.clash, base), {"status": "conflict"})
+            asked = [call.args[1][0] for call in commands.call_args_list]
+            self.assertNotIn("merge-base", asked)
+            self.assertEqual(asked[-4:], ["diff-tree", "diff-tree", "cat-file", "merge-tree"])
+        with patch.object(git_textual_merge, "FILE_BYTES", 6), TextualMerge(self.repo) as merge:  # the base has 7 bytes
+            self.assertEqual(merge.merge(self.left, self.clash, base)["reason"], "file-too-large")
+
     def test_a_large_file_that_changed_between_two_merge_bases_is_not_merged(self):
         big = self.branch("big", "a.txt", "line\n" * 400)
         ids = []

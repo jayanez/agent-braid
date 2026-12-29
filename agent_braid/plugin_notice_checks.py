@@ -162,7 +162,7 @@ def _compare(workspace: Workspace, pairs: list[tuple[str, str]]) -> tuple[dict[t
         if not _meet(*changed):
             return 'apart'
         with turn:
-            merge = merger.merge(*pair)
+            merge = merger.merge(*pair, base)
         if merge.get('reason') in _LOST:
             lost.append(_LOST[merge['reason']])
         return merge['status'] if merge['status'] in ('conflict', 'clean') else None

@@ -11,7 +11,7 @@ from unittest.mock import patch
 from jsonschema import Draft202012Validator
 
 from agent_braid import analysis_reasons as reasons
-from agent_braid import footprint_overlap, git_adapter
+from agent_braid import footprint_overlap, git_adapter, git_textual_merge
 from agent_braid.git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
 from agent_braid.system_one_shadow import REASON_TABLE
 
@@ -502,6 +502,44 @@ class MovedBaseTests(unittest.TestCase):
         self.assertEqual(report["summary"]["classifications"]["conflicting"], 1)
         self.assertEqual(report["summary"]["classifications"]["unknown"], 0)
         self.assertEqual(provenance["textualMerge"][0]["status"], "conflict")
+
+    def test_the_merge_base_that_the_adapter_names_is_the_one_of_git(self):
+        shared = self.commit("shared", "s.txt", "shared\n", self.first)
+        later = self.commit("main", "m.txt", "main moved\n")
+        self.commit("one", "x.txt", "one\n", self.first)
+        self.commit("two", "x.txt", "two\n", self.first)
+        self.commit("late", "y.txt", "late\n", later)
+        self.commit("on-shared-1", "a.txt", "1\n", shared)
+        self.commit("on-shared-2", "b.txt", "2\n", shared)
+        self.commit("main", "m.txt", "main moved again\n")
+        original, named = git_textual_merge.TextualMerge.merge, []
+
+        def merge(merger, left, right, base=None):
+            real = subprocess.run(["git", "-C", str(self.repo), "merge-base", "--all", left, right], check=True,
+                                  capture_output=True, text=True).stdout.split()
+            named.append(base is not None)
+            self.assertIn(base, (None, *real))
+            self.assertEqual(len(real), 1)
+            return original(merger, left, right, base)
+        names = ("one", "two", "late", "on-shared-1", "on-shared-2")
+        request = self.request()
+        request["operations"] = [{**request["operations"][0], "instanceId": name, "attemptId": name,
+                                  "source": {"kind": "commit", "revision": name}} for name in names]
+        with patch.object(git_textual_merge.TextualMerge, "merge", merge):
+            report, _ = self.analyze(request, textual_merge=True, allow_moved_base=True)
+        self.assertEqual((len(named), sum(named)), (15, 10))  # with the base: five; pairs: five of ten
+        merged = {(pair["left"], pair["right"]): pair["textualMerge"]["status"] for pair in report["interactions"]}
+        self.assertEqual([pair for pair, status in merged.items() if status != "clean"], [("one", "two")])
+
+    def test_a_large_file_that_the_base_changed_too_is_unknown_with_a_reason(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        self.commit("main", "x.txt", "main\n" * 400)
+        with patch.object(git_textual_merge, "FILE_BYTES", 1000):
+            report, provenance = self.analyze(textual_merge=True, allow_moved_base=True)
+        self.assertEqual(self.pair(report)["classification"], "unknown")
+        self.assertIn(reasons.TEXTUAL_UNAVAILABLE, self.pair(report)["reasons"])
+        self.assertEqual(provenance["operations"][0]["baseTextualMerge"], {"status": "unavailable", "reason": "file-too-large"})
 
     def test_an_unavailable_textual_merge_never_reads_as_clean(self):
         self.commit("left", "x.txt", "left\n", self.first)

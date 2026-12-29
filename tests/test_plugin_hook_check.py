@@ -180,7 +180,8 @@ class Base(unittest.TestCase):
 
     def written(self):
         flags = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
-        return {row[1] for row in self.trace('open') if row[2] & flags}
+        # A number is a descriptor that is open already, such as the pipe to `git`; a file has its own row.
+        return {row[1] for row in self.trace('open') if row[2] & flags and isinstance(row[1], str)}
 
     def wait_ready(self):
         limit = time.monotonic() + 15

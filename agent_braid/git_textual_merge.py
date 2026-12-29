@@ -107,6 +107,8 @@ class TextualMerge:
         self.scratch: Path | None = None
         self._down: dict | None = _unavailable("repository-unavailable")
         self._results: dict[tuple[str, str], dict] = {}
+        self._sizes: dict[str, int] = {}
+        self._asking = threading.Lock()
         self._changes: dict[tuple[str, str], dict[bytes, bytes] | None] = {}
         self._temporary: tempfile.TemporaryDirectory | None = None
         self._budget: GitCommandBudget | None = None
@@ -157,8 +159,12 @@ class TextualMerge:
         self.scratch = scratch
         return None
 
-    def merge(self, left: str, right: str) -> dict:
-        """Merge two full commit ids; the answer does not depend on their order."""
+    def merge(self, left: str, right: str, base: str | None = None) -> dict:
+        """Merge two full commit ids; the answer does not depend on their order.
+
+        ``base`` is their only merge base, from a caller that knows it. It saves the question for the check of the
+        sizes; Git finds the base of the merge itself.
+        """
         if self._budget is None:
             raise RuntimeError("TextualMerge is used as a context manager")
         if self._down is not None:
@@ -170,24 +176,26 @@ class TextualMerge:
         if key not in self._results:
             if len(self._results) >= self.max_merges:
                 return _unavailable("merge-limit")
-            self._results[key] = self._run(*key)
+            self._results[key] = self._run(*key, base)
         return dict(self._results[key])
 
     def _git(self, *args: str, given: bytes | None = None):
         return run_git(self.scratch, analysis_command(args), env=self.env, budget=self._budget, allow_failure=True,
-                       input_bytes=given)
+                       input_bytes=given, poll_interval=0.002)  # several short commands for each merge
 
-    def _obstacle(self, left: str, right: str) -> str | None:
+    def _obstacle(self, left: str, right: str, known: str | None) -> str | None:
         """Why the content of the files that both sides changed is not merged: a token from ``REASONS``, or ``None``."""
         objects: set[str] = set()
         pending, seen = [(left, right)], set()
         while pending:
             pair = pending.pop()
             seen.add(pair)
-            found = self._git("merge-base", "--all", *pair)
-            bases = found.stdout.decode("ascii", "replace").split()
-            if found.returncode or not all(map(_OID.fullmatch, bases)):
-                return "git-failed"
+            bases = [known]
+            if known is None:
+                found = self._git("merge-base", "--all", *pair)
+                bases = found.stdout.decode("ascii", "replace").split()
+                if found.returncode or not all(map(_OID.fullmatch, bases)):
+                    return "git-failed"
             # Git merges several bases with each other first, by the same rules.
             pending.extend(two for two in zip(bases, bases[1:]) if two not in seen)
             for base in bases:
@@ -202,21 +210,23 @@ class TextualMerge:
                              if left_side[name] != right_side[name] or left_side[name].endswith(b" D")}
                 for name in names:
                     objects.update(*(self._files(side[name]) for side in sides if name in side))
-        if not objects:
-            return None
-        sizes = self._git("cat-file", "--batch-check=%(objectsize)", given="".join(f"{name}\n" for name in objects).encode())
-        lines = sizes.stdout.split()
-        if sizes.returncode or len(lines) != len(objects) or not all(map(bytes.isdigit, lines)):
-            return "git-failed"  # an object that is missing gives two words
-        return "file-too-large" if max(map(int, lines)) > FILE_BYTES else None
+        ask = [name for name in objects if name not in self._sizes]
+        if ask:
+            sizes = self._git("cat-file", "--batch-check=%(objectsize)", given="".join(f"{name}\n" for name in ask).encode())
+            lines = sizes.stdout.split()
+            if sizes.returncode or len(lines) != len(ask) or not all(map(bytes.isdigit, lines)):
+                return "git-failed"  # an object that is missing gives two words
+            self._sizes.update(zip(ask, map(int, lines)))
+        return "file-too-large" if any(self._sizes[name] > FILE_BYTES for name in objects) else None
 
     def _changed(self, base: str, side: str) -> dict[bytes, bytes] | None:
         """Path to ``:<old mode> <new mode> <old id> <new id> <status>`` for each file that ``side`` changed; None on failure."""
-        if (base, side) not in self._changes:
-            listed = self._git("diff-tree", "-r", "-z", base, side, "--")
-            parts = listed.stdout.split(b"\0")
-            self._changes[base, side] = (None if listed.returncode or len(parts) % 2 == 0
-                                         else dict(zip(parts[1::2], parts[::2])))
+        with self._asking:  # threads that wait for the same list ask Git once
+            if (base, side) not in self._changes:
+                listed = self._git("diff-tree", "-r", "-z", base, side, "--")
+                parts = listed.stdout.split(b"\0")
+                self._changes[base, side] = (None if listed.returncode or len(parts) % 2 == 0
+                                             else dict(zip(parts[1::2], parts[::2])))
         return self._changes[base, side]
 
     @staticmethod
@@ -225,9 +235,9 @@ class TextualMerge:
         old_mode, new_mode, old, new, _ = header.decode("ascii").removeprefix(":").split(" ")
         return [name for mode, name in ((old_mode, old), (new_mode, new)) if mode not in {"000000", "160000"}]
 
-    def _run(self, left: str, right: str) -> dict:
+    def _run(self, left: str, right: str, base: str | None) -> dict:
         try:
-            obstacle = self._obstacle(left, right)
+            obstacle = self._obstacle(left, right, base)
             if obstacle is not None:
                 return _unavailable(obstacle)
             result = self._git("merge-tree", "--write-tree", "--no-messages", left, right)
