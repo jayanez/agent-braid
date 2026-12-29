@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -192,6 +193,26 @@ class TextualMergeTests(unittest.TestCase):
         with patch.object(git_textual_merge, "FILE_BYTES", 1000), TextualMerge(self.repo) as merge:
             for left, right in ((alone, adds), same, (apart, adds)):
                 self.assertNotEqual(merge.merge(left, right), large)
+
+    def test_thousands_of_files_with_one_last_name_take_little_time_and_can_be_cancelled(self):
+        def side(letter, count, status="A"):
+            return {f"{letter}{number}/index.js".encode(): f":0 1 {letter} {number} {status}".encode() for number in range(count)}
+        with TextualMerge(self.repo) as merge:
+            one, other = side("a", 20_000), side("b", 20_000)
+            start = time.monotonic()
+            self.assertEqual(merge._namesakes(one, other), {*one.values(), *other.values()})
+            self.assertLess(time.monotonic() - start, 5)  # 15 s when each file was compared with all of the others
+            same, changed, gone = side("a", 1), side("b", 1, "M"), side("b", 9, "D")
+            for left, right, found in ((same, same, set()), (same, gone, set()), (changed, same, set()), ({}, one, set()),
+                                       (same, changed, {*same.values(), *changed.values()}),
+                                       (same, side("a", 2), {*side("a", 2).values()}), (side("a", 2), same, {*side("a", 2).values()}),
+                                       (same, {b"x/other.js": b":0 1 b 0 M"}, set())):
+                self.assertEqual(merge._namesakes(left, right), found)
+        cancel = threading.Event()
+        with TextualMerge(self.repo, cancel_event=cancel) as merge:
+            cancel.set()
+            with self.assertRaises(GitExecutionCancelled):
+                merge._namesakes(one, other)
 
     def test_a_base_that_the_caller_knows_saves_the_question(self):
         base = _git(self.repo, "merge-base", self.left, self.clash).strip()

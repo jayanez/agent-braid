@@ -481,6 +481,57 @@ class GitToolTests(ServiceTestCase):
                 self.assertNotIn(ids[0], json.dumps(envelope))
         self.assertEqual(self.call("git", self.request())["status"], "ok")
 
+    def during_the_analysis(self, *steps):
+        """Do one step after each analysis, before its last look at the place; the list has one entry for each analysis."""
+        real, done = git_adapter.analyze_git_with_provenance, []
+
+        def analyze(*args, **options):
+            try:
+                return real(*args, **options)
+            finally:
+                done.append(None)
+                steps[len(done) - 1]()
+        return mock.patch.object(git_adapter, "analyze_git_with_provenance", analyze), done
+
+    def test_a_new_file_in_a_checkout_directly_in_the_temporary_directory_is_no_exchange(self):
+        """The directories that the call makes for itself are not beside the checkout."""
+        write, done = self.during_the_analysis(lambda: (self.source / "built.txt").write_text("new"))
+        with mock.patch.object(tempfile, "tempdir", str(self.base)), write:
+            envelope = self.call("git", self.request(right={"kind": "worktree", "path": str(self.source)}))
+        self.assertEqual((envelope["status"], len(done)), ("ok", 1), envelope["summary"])
+        self.assertEqual(envelope["result"]["provenance"]["operations"][0]["baseTextualMerge"]["status"], "conflict")
+
+    def test_an_analysis_during_two_ordinary_writes_is_done_once_more(self):
+        def write(name):
+            (self.source / name).write_text("new")
+            (self.base / f"beside-{name}").mkdir()
+
+        def replace():
+            self.source.rename(self.base / "away")
+            shutil.copytree(self.base / "away", self.source, symlinks=True)
+        expected = self.call("git", self.request())
+        for name, steps, status in (("settled", (lambda: write("1"), lambda: None), "ok"),
+                                    ("again", (lambda: write("2"), lambda: write("3")), "unknown"),
+                                    ("another checkout", (replace,), "unknown")):
+            writes, done = self.during_the_analysis(*steps)
+            with self.subTest(name), writes:
+                envelope = self.call("git", self.request())
+                self.assertEqual((envelope["status"], len(done)), (status, len(steps)), envelope["summary"])
+                self.assertEqual(envelope["result"], expected["result"] if status == "ok" else None)
+                if status != "ok":
+                    self.assertIn("may have been exchanged", envelope["summary"])
+        # No second time when half of the time of the call is over, or when the call was cancelled.
+        writes, done = self.during_the_analysis(lambda: (write("4"), time.sleep(0.01)))
+        with mock.patch.object(tooling_mcp, "GIT_WALL_SECONDS", 30.0), writes, \
+                mock.patch.object(tooling_mcp.time, "monotonic", side_effect=lambda real=time.monotonic: real() + 16 * bool(done)):
+            self.assertEqual(self.call("git", self.request())["status"], "unknown")
+        self.assertEqual(len(done), 1)
+        cancelled = threading.Event()
+        writes, done = self.during_the_analysis(lambda: (write("5"), cancelled.set()))
+        with writes:
+            self.assertNotEqual(self.call("git", self.request(), cancelled=cancelled)["status"], "ok")
+        self.assertEqual(len(done), 1)
+
     def test_a_root_whose_own_git_directory_borrows_refs_or_objects_is_refused(self):
         """A real `.git` directory can read another repository too: through borrowed objects or a link below `refs`."""
         donor = self.base / "donor"

@@ -61,7 +61,9 @@ import re
 import tempfile
 import threading
 
-from .git_analysis_env import analysis_command, analysis_environment, git_version as _git_version
+from .git_analysis_env import (
+    analysis_command, analysis_environment, check_budget, git_version as _git_version, temporary_directory,
+)
 from .git_process import (
     GitCommandBudget, GitExecutionCancelled, GitInfrastructureFailure, run_git,
 )
@@ -118,7 +120,7 @@ class TextualMerge:
         self._budget: GitCommandBudget | None = None
 
     def __enter__(self) -> "TextualMerge":
-        self._temporary = tempfile.TemporaryDirectory(prefix="agent-braid-merge-")
+        self._temporary = temporary_directory("agent-braid-merge-")
         root = Path(self._temporary.name)
         # The lists of changed files are long where a branch is far from its base.
         self._budget = GitCommandBudget(temp_root=root, wall_seconds=self.wall_seconds, max_commands=2048,
@@ -213,9 +215,11 @@ class TextualMerge:
                     names = {name for name in left_side.keys() & right_side.keys()
                              if left_side[name] != right_side[name] or left_side[name].endswith(b" D")}
                 for name in names:
+                    check_budget(self._budget)
                     objects.update(*(self._files(side[name]) for side in sides if name in side))
                 if any(line.endswith(b" D") for side in sides for line in side.values()):  # perhaps a renamed directory
                     for line in self._namesakes(*sides) | self._namesakes(*reversed(sides)):
+                        check_budget(self._budget)
                         objects.update(self._files(line))
         ask = [name for name in objects if name not in self._sizes]
         if ask:
@@ -236,18 +240,22 @@ class TextualMerge:
                                              else dict(zip(parts[1::2], parts[::2])))
         return self._changes[base, side]
 
-    @staticmethod
-    def _namesakes(one: dict[bytes, bytes], other: dict[bytes, bytes]) -> set[bytes]:
-        """The lines of each new file of ``one`` and of the files of ``other`` that differ from it and have its last name."""
-        new: dict[bytes, set[bytes]] = {}
-        for name, line in one.items():
-            if line.endswith(b" A"):
-                new.setdefault(name.rpartition(b"/")[2], set()).add(line)
+    def _namesakes(self, one: dict[bytes, bytes], other: dict[bytes, bytes]) -> set[bytes]:
+        """The lines of each new file of ``one`` and of the files of ``other`` that differ from it and have its last name.
+
+        Thousands of files can have one last name, so each name is handled once: when both sides have a line of it and
+        there are two different ones, every line of it has another one that it faces.
+        """
+        named: dict[bytes, tuple[set[bytes], set[bytes]]] = {}
+        for which, side in enumerate((one, other)):
+            for name, line in side.items():
+                check_budget(self._budget)
+                if not line.endswith(b" D") if which else line.endswith(b" A"):
+                    named.setdefault(name.rpartition(b"/")[2], (set(), set()))[which].add(line)
         found: set[bytes] = set()
-        for name, line in other.items():
-            facing = new.get(name.rpartition(b"/")[2], set()) - {line}
-            if facing and not line.endswith(b" D"):
-                found |= facing | {line}
+        for new, facing in named.values():
+            if new and facing and len(new | facing) > 1:
+                found |= new | facing
         return found
 
     @staticmethod

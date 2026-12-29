@@ -314,7 +314,6 @@ import re
 import stat
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
@@ -322,8 +321,8 @@ from . import analysis_reasons as reasons
 from . import git_place
 from .analysis import InvalidAnalysis, analyze, exact_keys, _canonical, _digest
 from .footprint_overlap import _first_names, _fold_path
-from .git_analysis_env import (analysis_command, analysis_environment, asked_once, closed_environment, git_refusal,
-                               user_excludes_file)
+from .git_analysis_env import (analysis_command, analysis_environment, asked_once, check_budget as _check_budget,
+                               closed_environment, git_refusal, temporary_directory, user_excludes_file)
 from .git_process import (GitCommandBudget, GitCommandFailure, GitExecutionCancelled, GitExecutionTimeout,
                           GitOutputLimitExceeded, GitProcessStartFailure, _kill, run_git)
 from .git_textual_merge import ATTRIBUTES_LIMIT, FILE_BYTES, TextualMerge
@@ -680,7 +679,7 @@ def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitComman
         re.DOTALL)
     _require(places is not None, "the index of the working tree has no known place")
     index, objects = (worktree / place for place in places.groups())  # an absolute one stays as it is
-    with tempfile.TemporaryDirectory(prefix="agent-braid-index-") as scratch:
+    with temporary_directory("agent-braid-index-") as scratch:
         private = Path(scratch) / "index"
         (Path(scratch) / "objects").mkdir()
         try:
@@ -744,14 +743,6 @@ def _common_identity(root: Path, base: str, env: dict[str, str] | None = None,
                   "root commits").splitlines()
     _require(bool(roots), "repository has no root commit")
     return hashlib.sha256("\n".join(sorted(roots)).encode()).hexdigest()
-
-
-def _check_budget(budget: GitCommandBudget | None) -> None:
-    """Stop work between two Git commands when the call was cancelled or its time is over."""
-    if budget is not None and budget.cancel_event is not None and budget.cancel_event.is_set():
-        raise GitExecutionCancelled("Git execution was cancelled")
-    if budget is not None and time.monotonic() - budget.started_at > budget.wall_seconds:
-        raise GitExecutionTimeout(f"end-to-end Git budget exceeded ({budget.wall_seconds:g} seconds)")
 
 
 def _checked(items, budget: GitCommandBudget | None):

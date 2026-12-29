@@ -97,6 +97,28 @@ class PlaceTests(unittest.TestCase):
                 with self.assertRaisesRegex(Elsewhere, 'may have been exchanged'):
                     held.check()
 
+    def test_the_times_are_taken_anew_only_while_every_entry_is_the_one_it_was(self):
+        def write():
+            (self.repo / 'new.txt').write_text('new')
+            (self.base / 'beside').mkdir()
+        held = self.held()
+        write()
+        with self.assertRaises(git_place.Unsettled):
+            held.check()
+        held.renew()
+        held.check()
+        (self.repo / 'new.txt').unlink(), (self.base / 'beside').rmdir()
+        with self.assertRaises(git_place.Unsettled):  # the second time is checked as the first one
+            held.check()
+        # Another checkout of the same form is in the place, which `place` alone does not tell.
+        self.repo.rename(self.base / 'away')
+        shutil.copytree(self.base / 'away', self.repo, symlinks=True)
+        self.assertEqual(place(self.repo), held.found)
+        for look in (held.check, held.renew):
+            with self.subTest(look=look.__name__), self.assertRaises(Elsewhere) as caught:
+                look()
+            self.assertNotIsInstance(caught.exception, git_place.Unsettled)
+
     def test_ordinary_work_is_no_exchange(self):
         linked = self.base / 'linked'
         git('-C', self.repo, 'worktree', 'add', '-q', '--detach', linked)

@@ -46,7 +46,9 @@ when an entry on the way to it, from ``.git`` up to the root of the file system,
 also when it is back: a rename gives the entry and the directory that holds it a new change time, which no program can
 set. Two ordinary writes look the same when they are in two directories of which one holds the other: ``.git`` and the
 top of the checkout, the top of the checkout and the directory that holds it, or the entry of a worktree in the Git
-directory and the list of worktrees. Then the caller has to ask again. What this does not see: an exchange inside the Git
+directory and the list of worktrees. Then ``check`` raises ``Unsettled``: nothing of the answer may be given, and the
+caller asks again, or does so itself after ``renew``. A temporary directory that the caller makes beside the checkout is
+such a write too, so it is made before ``Held`` or ``renew``. What this does not see: an exchange inside the Git
 directory (of its ``refs``, or a ``commondir`` that comes and goes), one of a directory above the checkout that is undone
 and followed by a new entry in that directory (new entries are common there, so they are no sign), a mount, and a file
 system that keeps no change time for a rename.
@@ -90,6 +92,10 @@ class Elsewhere(ValueError):
     def __init__(self, reason: str, remedy: str | None = None):
         super().__init__(reason)
         self.remedy = remedy
+
+
+class Unsettled(Elsewhere):
+    """Everything is where it was, but it may have been exchanged meanwhile: the same work can be done once more."""
 
 
 def _bytes(path: Path, limit: int, no_follow: int = 0) -> bytes:
@@ -297,6 +303,11 @@ def _exchanged(before: list, after: list, strict: int) -> bool:
     return False
 
 
+def _replaced(before: list, after: list) -> bool:
+    """Whether an entry on the way is another one than it was, whatever the times say."""
+    return any((was and was[:2]) != (now and now[:2]) for was, now in zip(before, after))
+
+
 class Held:
     """The place of ``root``, for a ``check`` after the last command of Git; see the module text.
 
@@ -317,6 +328,15 @@ class Held:
 
     def check(self) -> None:
         # The second look comes first: what is exchanged during it changes a time as well.
+        found, ways = self.read(), {path: _way(path) for path in self.ways}
+        if found != self.found or any(_replaced(way, ways[path]) for path, way in self.ways.items()):
+            raise Elsewhere(EXCHANGED)
         # What holds a `.git` is a checkout, and its own times count too (level 1).
-        if self.read() != self.found or any(_exchanged(way, _way(path), path.name == '.git') for path, way in self.ways.items()):
+        if any(_exchanged(way, ways[path], path.name == '.git') for path, way in self.ways.items()):
+            raise Unsettled(EXCHANGED)
+
+    def renew(self) -> None:
+        """Take the times anew, for work that starts now; refuse when an entry is another one than at the start."""
+        before, self.ways = self.ways, {path: _way(path) for path in self.ways}  # before the look, as at the start
+        if self.read() != self.found or any(_replaced(way, self.ways[path]) for path, way in before.items()):
             raise Elsewhere(EXCHANGED)

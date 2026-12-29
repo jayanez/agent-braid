@@ -276,6 +276,7 @@ class _Run:
         budget = GitCommandBudget(temp_root=self.temporary, wall_seconds=DEADLINE, max_commands=MAX_GIT_COMMANDS,
                                   cancel_event=self.stopped)
         with suppress(git_place.Elsewhere):  # silent, as a root whose files already show it
+            held.renew()  # the temporary directory can be the one that holds the checkout, and it has a new entry now
             result = check(Workspace(Path(root), fields, analysis_environment(), budget, self.until, held.found[1]))
             held.check()  # before anything of the result is recorded or sent
             return result

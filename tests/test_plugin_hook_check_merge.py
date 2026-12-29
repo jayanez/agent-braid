@@ -173,6 +173,12 @@ class CommandTests(Base):
                 self.assertEqual((self.merge('git merge zq-side'), self.lines()), ('{}', []))
                 self.assertTrue(used.exists())
 
+    def test_a_new_file_in_a_checkout_beside_the_temporary_directory_of_the_check_is_no_exchange(self):
+        """The check makes its directory where the checkout is; that and one ordinary write are no two signs."""
+        self.fake_git(f'echo new >> {self.zq}/built-$$\nexec {shutil.which("git")} "$@"')
+        self.assertIn('additionalContext', self.merge('git merge zq-side', TMPDIR=self.user))
+        self.assertTrue(list(self.zq.glob('built-*')))
+
     def test_every_command_form(self):
         self.other_names()
         listed = ['git', '-C', str(self.zq), 'for-each-ref', '--format=%(objectname) %(refname)']
