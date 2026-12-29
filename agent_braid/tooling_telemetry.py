@@ -102,6 +102,22 @@ def default_directory() -> Path:
     return Path.home() / '.local' / 'share' / 'agent-braid' / 'telemetry'
 
 
+def display(directory: Path) -> str:
+    """A store directory with the home directory shown as `~`, so no user name is exposed."""
+    try:
+        return '~/' + directory.relative_to(Path.home()).as_posix()
+    except ValueError:
+        return str(directory)
+
+
+def display_location() -> str | None:
+    """The store that this process uses; None when AGENT_BRAID_HOME names no absolute path, and then nothing is counted."""
+    try:
+        return display(default_directory())
+    except ValueError:
+        return None
+
+
 def _require(condition, message='invalid local telemetry data'):
     if not condition:
         raise ValueError(message)

@@ -153,7 +153,7 @@ version the inbox stays empty. See [Pending attention](#pending-attention).
 ### Usage telemetry
 
 With `--telemetry local`, `serve` adds daily counters to the local telemetry store
-(`~/.local/share/agent-braid/telemetry/`, 30 days, never uploaded): viewer starts, page
+([where it is](TELEMETRY.md#which-store-a-command-uses), 30 days, never uploaded): viewer starts, page
 loads, hook and OTLP ingest requests by outcome, and which parts of the page are used
 (Loom or Explore 3D, filters, a selection, Details, the side panel tabs, the 3D camera).
 The page sends only a fixed interaction name to `POST /v1/usage`, at most once per name

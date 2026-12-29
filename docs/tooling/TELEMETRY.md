@@ -42,7 +42,11 @@ This is not in a published version yet. `0.1.0-alpha.10` and earlier always use 
   is not an absolute path is refused: nothing is counted or deleted, and the other store is not used in its place.
 - **If you had the variable set before the update,** your earlier counters are still in the old place and the reports begin
   empty. To see them, run the command once without the variable: `env -u AGENT_BRAID_HOME agent-braid telemetry report`.
-- A host can keep the variable from its MCP server. `registryHome` of `plugin-status` shows the directory that the server uses.
+- **The server and your shell can differ:** a host can keep the variable from its MCP server, or give it one that your shell does not
+  have. `telemetry.store.location` of the MCP tool `plugin-status` shows the store that the server writes. `plugin doctor` shows
+  there the store of its own shell. If the location of the server is `~/.local/share/agent-braid/telemetry`, run the `telemetry` commands without
+  the variable; if it is another directory, set the variable to the directory that contains that `telemetry`. Do not use
+  `registryHome` as the value: without the variable, or with `--home`, the store is not in that directory, and the report would be empty.
 - `telemetry purge` does not withdraw a consent, so a server that has it creates the store again at its next call.
 - The [System One shadow store](SYSTEM_ONE_SHADOW.md) does not follow the variable.
 

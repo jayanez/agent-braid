@@ -480,7 +480,7 @@ class PluginRouter:
                 return
 
     def status(self):
-        from . import system_one_promotion, system_one_shadow  # lazy outside `serve`, which preloads them
+        from . import system_one_promotion, system_one_shadow, tooling_telemetry  # lazy outside `serve`, which preloads them
         try:
             found, problem = self._inspect(), None
         except (RegistryError, OSError) as exc:
@@ -506,6 +506,8 @@ class PluginRouter:
                 'baselineDigest': self.baseline_digest, 'currentDigest': current_digest,
                 'telemetry': {'configuredMode': current['telemetry'] if current else 'off',
                               'activeMode': self.snapshot['telemetry'] if problem or self._still_counts(found) else 'off',
+                              # Of this process: a shell can have another AGENT_BRAID_HOME, and registryHome is not this place.
+                              'store': {'location': tooling_telemetry.display_location()},
                               'retentionDays': 30, 'automaticUpload': False},
                 'systemOne': {'configuredMode': configured_one,
                               'activeMode': self.system_one, 'reason': self.system_one_reason,

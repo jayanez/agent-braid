@@ -120,6 +120,17 @@ class PluginTelemetryTests(unittest.TestCase):
                 else:
                     self.assertEqual(self.cells(), before)
 
+    def test_status_names_the_store_that_the_server_writes_which_is_not_in_the_registry_home(self):
+        self.install()
+        router, user = PluginRouter(self.home), self.base / 'user'
+        for value, location in (('', '~/.local/share/agent-braid/telemetry'), (str(user / 'x y'), '~/x y/telemetry'),
+                                (str(self.home), str(self.home / 'telemetry')), ('relative', None)):
+            with self.subTest(value), patch.dict('os.environ', {'HOME': str(user), 'AGENT_BRAID_HOME': value}):
+                status = router.status()
+                self.assertEqual(status['telemetry']['store'], {'location': location})
+                self.assertEqual(status['registryHome'], str(self.home))
+        self.assertFalse(user.exists())
+
     def test_a_consent_withdrawn_during_a_call_is_not_counted(self):
         router = self.start()
         dispatch = router._dispatch

@@ -595,6 +595,7 @@ As the code of a refused call, `reconnect-required` stops only the calls to that
 | `registryProblem` | `null`, or `code`, `reason` and `repair` (what to do, in words) for an unusable registry |
 | `evidenceInventory` | what this connection keeps in memory: `count` and `sizeBytes`, with their limits `maxCount` (128) and `maxSizeBytes` (32 MiB). A full inventory still serves calls: the oldest results that can be produced again go first. Only when what is never removed leaves no room is a new call refused with `inventory-full` ([details](#service-changes-in-010-alpha10)); then reconnect to empty it |
 | `systemOne.promotion` | the owner decisions for System One advice (also in `0.1.0-alpha.9`). From `0.1.0-alpha.10` it is `null` when the registry cannot be used, because nothing is read then |
+| `telemetry.store.location` | after `0.1.0-alpha.10`: the [telemetry store](TELEMETRY.md#which-store-a-command-uses) that this connection writes when it has the consent, with your home directory as `~`; `null` when `AGENT_BRAID_HOME` is not an absolute path. It is not in `registryHome` unless that variable is set |
 | `reconnectRequired`, `baselineDigest`, `currentDigest` | whether the whole configuration changed since the connection started (also in `0.1.0-alpha.9`) |
 
 **Parallel calls.** Up to two `analyze-work` calls run at once in a connection, and any other tool runs alone. The rest
@@ -627,7 +628,8 @@ looks for a second source. The verdict is then `action-required`, and nothing is
 | `duplicate-plugin-source` | the OpenCode configuration loads the plugin from more than one source | `opencode plugin remove` with the exact source, for every source but the first; for a project file, or for the same source twice, the entry to remove |
 
 It does not read the project files `.mcp.json` and `.codex/config.toml`, and does not find two installations of the plugin from different
-marketplaces. When it cannot read a configuration, `notChecked` has `standalone-installation`. These rules were tested on
+marketplaces. When it cannot read a configuration, `notChecked` has `standalone-installation`: then no duplicate in the list does not mean
+that there is none. A next step that is a sentence and not a command is for you to do by hand. These rules were tested on
 written configurations, not with a running host.
 
 ## Optional Claude-only gate workflow (unreleased)
