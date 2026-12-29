@@ -14,6 +14,14 @@ pushed. It agreed, with corrections that are applied.
 
 ## For the owner
 
+**Told on 2026-12-29: your local telemetry was deleted, and most of it is restored.** While an agent of this work checked exit statuses on
+2026-12-29, it ran `agent-braid telemetry purge` with only `AGENT_BRAID_HOME` pointed at a temporary directory. The telemetry store
+ignores that variable, so the command deleted your real store: 108 rows of daily counts, 2,060 calls. The same script had
+exported them just before. With your yes, 99 rows were merged back and compared: none is missing. The other 9 rows, of 2026-11-29, were past the
+retention of 30 days. The list of batches that you had already merged is lost, so an old batch that is merged again would count twice.
+Since then every agent runs these commands with its own home directory. The store will follow `AGENT_BRAID_HOME`, and `purge` will ask for
+confirmation, in the support track of the beta.
+
 **Told on 2026-12-24: the sign-in token in the host probe.** The probe of SPEC-094 read the sign-in token of your real Claude Code
 profile from the keychain and put it in the environment of the host process, which your instructions do not allow. A search of the
 places that still exist found no copy. The deleted probe files could not be searched. The route is not used again, and the other
