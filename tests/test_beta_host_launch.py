@@ -511,7 +511,7 @@ LAUNCHER_NAMES = {
     "scripts/har_t008_reading_answer.py": {"har_t014_cohort"},
     "scripts/har_t009_setup.py": {"har_t009_attempt"},
     "scripts/har_t014_install.sh": {"har_t014_launch"},
-        "scripts/host_scan.py": {"driver", "lightning", "lightning_hosts", "lightning_runner", "spec069_host_probe", "spec069_native_runs",
+    "scripts/host_scan.py": {"driver", "lightning", "lightning_hosts", "lightning_runner", "spec069_host_probe", "spec069_native_runs",
         "spec080_cycle2", "spec080_heldout_runs", "tooling_cli", "tooling_hosts"},
     "scripts/measure_first_answer.py": {"qualify_beta_candidate"},
     "scripts/run_m45_engineering_readiness.py": {"tooling_supervisor"},
@@ -521,7 +521,7 @@ LAUNCHER_NAMES = {
     "scripts/spec069_capture_t005_evidence.py": {"driver", "spec069_host_probe", "spec069_native_runs"},
     "scripts/spec070_capture_evidence.py": {"lightning_cli"},
     "scripts/spec071_capture_evidence.py": {"driver", "lightning_cli", "lightning_hosts", "lightning_runner", "spec069_native_runs"},
-        "scripts/spec072_capture_evidence.py": {"critique", "lightning", "lightning_algorithm", "lightning_apo", "lightning_arm",
+    "scripts/spec072_capture_evidence.py": {"critique", "lightning", "lightning_algorithm", "lightning_apo", "lightning_arm",
         "lightning_gepa", "lightning_hosts", "lightning_runner", "spec069_native_runs", "spec072_development_arms", "spec072_heldout"},
     "scripts/spec072_holdout_fingerprints.py": {"lightning_runner"},
     "scripts/spec074_capture_evidence.py": {"driver", "lightning", "lightning_cli", "lightning_hosts"},
@@ -546,7 +546,7 @@ JAVASCRIPT = (".js", ".cjs", ".mjs", ".ts")
 JAVASCRIPT_PROCESS = re.compile(r"\bchild_process\b|\bBun\.|\bexeca\b|\$`")
 SESSION_WORD = re.compile(r"-p|--print|exec|run")
 # Options may stand between the host and the word, on one line.
-SESSION_COMMAND = re.compile(r"(?<![\w-])(?:claude|codex|opencode)[\"']?\s+(?:[^\n;|&]*?\s)?(-p|--print|exec|run)(?![\w-])")
+SESSION_COMMAND = re.compile(r"(?<![\w-])(?:claude|codex|opencode)[\"']?\s+(?:[^\n;|&]*?\s)??(-p|--print|exec|run)(?![\w-])")
 # The packaged command that starts sessions, as one argument or inside a command line.
 LIGHTNING = r"^lightning$|\blightning\s+run\b"
 
@@ -680,6 +680,10 @@ class GuardTests(unittest.TestCase):
             with self.subTest(path=path):
                 words = session_words(path, (ROOT / path).read_text(encoding="utf-8") + "\n" + text)
                 self.assertEqual(words, {**SESSION_WORDS.get(path, {}), word: SESSION_WORDS.get(path, {}).get(word, 0) + 1})
+
+    def test_two_hosts_on_one_line_are_two_starts(self) -> None:
+        self.assertEqual(SESSION_COMMAND.findall("diff <(claude -p a) <(codex exec b)"), ["-p", "exec"])
+        self.assertEqual(SESSION_COMMAND.findall("claude -p run"), ["-p"])
 
     def test_a_file_without_a_session_names_no_new_launcher(self) -> None:
         self.maxDiff = None
