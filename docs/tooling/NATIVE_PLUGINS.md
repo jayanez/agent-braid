@@ -40,6 +40,10 @@ tag, `agent-braid--v0.1.0-alpha.10`: see the [pilot guide](../pilot/GUIDE.md), t
 [alpha.10 record](../../specs/046-native-ai-plugins/release-acceptance-alpha10.md). It was not qualified on Codex or OpenCode. The default
 installation did not move and still gives alpha.9, which is withdrawn for new installations.
 
+**The rollback target of the latest release is `0.1.0-alpha.9`,** tag `agent-braid--v0.1.0-alpha.9`, and no other version. It is the version
+before it, and going back to it and forward again was run with the public tags, without loss of data, on Claude Code only. It is withdrawn
+because of its [defects](RELEASE_NOTES_ALPHA10.md), and going back brings them back. The [steps](#update-pin-roll-back-uninstall) are below.
+
 The own GitHub marketplace is published on `plugin-dist`, with version
 `0.1.0-alpha.9` pinned by tag `agent-braid--v0.1.0-alpha.9` (published 2026-11-16 as a
 pre-release); it adds System One DP-1 rule advice behind an owner go, the merge-outcome
@@ -47,7 +51,7 @@ join with automatic rollback to `shadow`, and a reproducible build (see the
 [release notes](RELEASE_NOTES_ALPHA9.md) and the
 [alpha.9 record](../../specs/066-system-one-shadow/release-acceptance-alpha9.md)).
 Installing it does not turn on advice: `advise` stays `shadow` (reason `no-owner-go`)
-until the owner records a go. Its rollback target is `0.1.0-alpha.8`, pinned by tag
+until the owner records a go. The version before it, and its own rollback target, was `0.1.0-alpha.8`, pinned by tag
 `agent-braid--v0.1.0-alpha.8` ([record](../../specs/069-aim-request-authoring/release-acceptance-alpha8.md)),
 which refuses a registry that records `advise` consent: apply
 `plugin setup --system-one shadow` first. To update an installed alpha.8 in Claude Code, run
@@ -260,6 +264,16 @@ or reconnect MCP afterwards.
 - On which Codex and OpenCode these steps were run is in [the section above](#what-the-installer-does-on-codex-and-opencode).
 - On Codex the removal of the marketplace alone does not uninstall the plugin: `codex mcp list` still shows its server, until the
   installer puts the other version there.
+- **Codex follows `plugin-dist` by itself; a tag stops that.** Read in the public source of Codex at the tag `rust-v0.180.0`, not observed.
+  Each time its app server starts, also the one inside `codex exec`, Codex
+  [upgrades every Git marketplace in the background](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core-plugins/src/manager.rs#L3308-L3351):
+  it [asks Git for the commit of the configured `ref`](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core-plugins/src/marketplace_upgrade/git.rs#L10-L48)
+  and, when that is not the installed one, clones it and
+  [installs the plugin from it again](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core-plugins/src/manager.rs#L3452-L3463).
+  So with `plugin-dist` a new release arrives without a command. With a release tag the version stays, because the tag stays. But the
+  tags of Agent Braid are annotated: Git then answers with the number of the tag, Codex
+  [compares it with the commit that it installed](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core-plugins/src/marketplace_upgrade.rs#L263-L277),
+  and the two never agree. By that code each start fetches and installs the same version again.
 - None of these commands changes your registry, results and consents. To delete them too, run [`plugin delete-data`](#delete-all-local-data)
   **before** you uninstall.
 - An earlier version has the defects that a later one corrected, and can refuse a consent that it does not know: read the
@@ -692,6 +706,36 @@ It does not read the project files `.mcp.json` and `.codex/config.toml`, and doe
 marketplaces. When it cannot read a configuration, `notChecked` has `standalone-installation`: then no duplicate in the list does not mean
 that there is none. A next step that is a sentence and not a command is for you to do by hand. These rules were tested on
 written configurations, not with a running host.
+
+### Together with ECC
+
+[ECC](https://github.com/affaan-m/ECC) ("everything-claude-code") is a large plugin with skills, commands and hooks for the same hosts.
+What follows was read in its public source on 2026-12-29, at its latest release
+[`v2.2.3`](https://github.com/affaan-m/ECC/tree/c05b2d6614f62f6db0047669aa4eefb223d478f9) and at the
+[later commit `b5aa19e1`](https://github.com/affaan-m/ECC/tree/b5aa19e15c8fd370319ea22f8d1104d42aa0af34). **The two plugins were never installed or run together.**
+
+- **Names.** Its plugin is `ecc`. It has no server named `agent-braid` and no skill directory with the name of a skill of Agent Braid. One name is in both:
+  its command `plan` and our skill `plan`. In Claude Code the plugin is part of the name: `/ecc:plan` and `/agent-braid:plan`. In OpenCode
+  it is not, and what OpenCode shows then was not tried. `plugin doctor` does not look for ECC.
+- **A copy of what you ask and get.** In Claude Code its hook
+  [`observe.sh`](https://github.com/affaan-m/ECC/blob/c05b2d6614f62f6db0047669aa4eefb223d478f9/skills/continuous-learning-v2/hooks/observe.sh) runs before
+  and after every tool of the main conversation, those of Agent Braid too. It writes up to 5,000 characters of the request and of the answer, with paths and branch
+  names, into files below `~/.local/share/ecc-homunculus`; it replaces only what looks like a credential. `plugin delete-data` does not delete them.
+  At the later commit a second hook,
+  [`session-activity-tracker.js`](https://github.com/affaan-m/ECC/blob/b5aa19e15c8fd370319ea22f8d1104d42aa0af34/scripts/hooks/session-activity-tracker.js), also keeps
+  each request after the tool has run: its parameters, each text cut to 160 characters, and the file paths that it finds in them, without what looks like a credential. It does not keep the answer of
+  Agent Braid. The file is `metrics/tool-usage.jsonl` in the configuration directory of Claude Code, normally `~/.claude`, and `plugin delete-data` does not delete it either.
+  In `v2.2.3` that hook writes only if `ECC_SESSION_ID` or `CLAUDE_SESSION_ID` is in its environment.
+- **Calls that it can block.** Its hook
+  [`mcp-health-check.js`](https://github.com/affaan-m/ECC/blob/b5aa19e15c8fd370319ea22f8d1104d42aa0af34/scripts/hooks/mcp-health-check.js) runs before
+  every MCP tool in Claude Code. At the later commit, a failed call whose text has words such as "timed out", "forbidden" or "connection closed" marks the
+  server as unhealthy, and the hook then blocks all its calls: for 30 seconds the first time, and up to 10 minutes after more failures. Agent
+  Braid marks a refusal as a tool error, so a refusal with such words may count. The message of a blocked call starts with `[MCPHealthCheck]`; it does not come from Agent
+  Braid, and reconnecting does not end it. In `v2.2.3`
+  the same code depends on a variable that Claude Code does not set, by the comment in the later ECC source, so there the failure is not seen.
+- **To turn it off,** in ECC: its option `hook_profile` with `minimal` leaves these three hooks out, and `hooks_enabled` with `false` leaves all out. For single
+  hooks, in the environment of Claude Code: `ECC_SKIP_OBSERVE=1` for the first, and `ECC_DISABLED_HOOKS=post:session-activity-tracker,pre:mcp-health-check` for the
+  other two. To stop both copies you need both settings. ECC has more hooks; these are the ones that were found to matter for Agent Braid.
 
 ## Optional Claude-only gate workflow (unreleased)
 
@@ -1476,7 +1520,9 @@ a Linux runner, the four checks are `not-run`.
 The manual [qualification workflow](../../.github/workflows/plugin-qualification.yml) runs the
 checks that need no host on macOS arm64 and Linux x86_64. Give it the number of the run, the variant
 and the digest of the candidate: other bytes fail. Without them each platform builds the commit for
-itself, and the record says that this build is not the candidate. With the input `host` set to
+itself, and the record says that this build is not the candidate. Each platform updates from each published version in the
+list `baseline` of the workflow, now alpha.9 and alpha.10, and the name of the record has that version. The version of the build itself
+is left out, or fails for a candidate. With the input `host` set to
 `claude-code`, the Linux job also installs, updates, goes back and uninstalls with the command line of
 Claude Code, in the version that the workflow pins by its checksum. That uses no login, no secret and no session, and the
 name of its record ends with `-claude-code`. For a local run with a host,

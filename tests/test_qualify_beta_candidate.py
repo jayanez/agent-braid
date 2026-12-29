@@ -17,6 +17,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import textwrap
 import threading
 import time
 from types import SimpleNamespace
@@ -975,16 +976,52 @@ class WorkflowTests(unittest.TestCase):
     def test_the_host_is_the_pinned_one_of_the_managed_settings_workflow(self):
         other = (ROOT / ".github/workflows/pilot-managed-settings.yml").read_text(encoding="utf-8")
         name = "Get Claude Code in its exact version"
-        self.assertEqual(self.step(name).replace("        if: ${{ env.PLUGIN_HOST == 'claude-code' }}\n", ""), self.step(name, other))
-        self.assertIn("if: ${{ env.PLUGIN_HOST == 'claude-code' }}\n", self.step(name))
+        condition = "        if: ${{ env.PLUGIN_HOST == 'claude-code' && steps.pair.outputs.same != 'true' }}\n"
+        self.assertIn(condition, self.step(name))
+        self.assertEqual(self.step(name).replace(condition, ""), self.step(name, other))
         self.assertIn("sha256sum --check", self.step(name))
         for key in ("CLAUDE_VERSION", "CLAUDE_SHA256"):
             line, = re.findall(rf"^  {key}: .+$", other, re.M)
             self.assertIn(line + "\n", self.TEXT)
 
     def test_the_records_of_the_two_modes_have_different_names(self):
-        self.assertIn("name: agent-braid-qualification-${{ matrix.platform }}-${{ inputs.variant }}"
+        self.assertIn("name: agent-braid-qualification-${{ matrix.platform }}-from-${{ matrix.baseline }}-${{ inputs.variant }}"
                       "${{ env.PLUGIN_HOST != 'none' && format('-{0}', env.PLUGIN_HOST) || '' }}\n", self.step("Upload the record"))
+
+    def test_each_platform_updates_from_every_version_that_users_have(self):
+        published = {"0.1.0-alpha.9": "4977be595055f5202d2b5919034f9d31530a0253e71603439c7e47d47bf4cf48",  # by step 1 of RELEASE_RUNBOOK.md
+                     "0.1.0-alpha.10": "8c380871f3769099061089d9785cd6fb829e80566f5d0bff5bac279bf501119a"}
+        baselines = re.findall(r"^          - baseline: (\S+)\n            baseline_sha256: (\S+)$", self.TEXT, re.M)
+        self.assertEqual(baselines, list(published.items()))
+        self.assertIn("        os: [ubuntu-24.04, macos-15]\n", self.TEXT)
+        self.assertIn(f"        baseline: [{', '.join(published)}]\n", self.TEXT)  # with the list of systems: every pair of the two
+        self.assertIn("      BASELINE_VERSION: ${{ matrix.baseline }}\n      BASELINE_SHA256: ${{ matrix.baseline_sha256 }}\n", self.TEXT)
+        self.assertIn('"refs/tags/agent-braid--v$BASELINE_VERSION"', self.step("Get the published baseline by its tag"))
+        self.assertIn('--baseline-version "$BASELINE_VERSION" --baseline-sha256 "$BASELINE_SHA256"', self.step("Qualify the build"))
+        example, = re.findall(r'description: "Version of the build, .*such as ([^\s"]+)"', self.TEXT)
+        self.assertNotIn(example, published)
+
+    def test_a_build_of_a_published_version_is_not_updated_from_itself(self):
+        name = "Compare the version with the baseline"
+        script = textwrap.dedent(self.step(name).split("        run: |\n", 1)[1])
+        for version, run, status, same in (("0.1.0-alpha.9", "", 0, False), ("0.1.0-alpha.9", "7", 0, False),
+                                           ("0.1.0-alpha.10", "", 0, True), ("0.1.0-alpha.10", "7", 1, True)):
+            with self.subTest(version=version, run=run), tempfile.TemporaryDirectory() as folder:
+                output, summary = Path(folder, "output"), Path(folder, "summary")
+                output.touch()
+                summary.touch()
+                done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], capture_output=True, text=True, env={
+                    "PATH": os.environ["PATH"], "VERSION": version, "BASELINE_VERSION": "0.1.0-alpha.10", "RUN_ID": run,
+                    "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)})
+                self.assertEqual((done.returncode, output.read_text()), (status, "same=true\n" if same else ""), done.stderr)
+                self.assertEqual("0.1.0-alpha.10" in summary.read_text(), same)
+                self.assertEqual(done.stdout, summary.read_text())
+        # Every later step is left out then. The one that takes a candidate needs no condition for it: there the job has failed.
+        later = self.TEXT.split(f"\n      - name: {name}\n", 1)[1].split("\n      - name: ")[1:]
+        self.assertEqual([step.split("\n", 1)[0] for step in later if not re.search(r"^        if: .*steps\.pair\.outputs\.same != 'true' }}$", step, re.M)],
+                         ["Take the candidate from its run"])
+        self.assertIn("if: ${{ inputs.run_id != '' }}\n", self.step("Take the candidate from its run"))
+        self.assertIn("Build", [step.split("\n", 1)[0] for step in later])
 
     def test_the_candidate_is_the_one_artifact_that_the_build_workflow_uploads(self):
         build = (ROOT / ".github/workflows" / module.CANDIDATE_WORKFLOW).read_text(encoding="utf-8")

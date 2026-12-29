@@ -1433,7 +1433,9 @@ def _request_id(raw: bytes) -> Any:
     class Members(list):
         pass
     try:
-        value = json.loads(raw.decode("utf-8", "surrogatepass"), object_pairs_hook=Members)
+        # An integer with more digits than Python reads must not hide the id; no id that can be echoed is that long.
+        value = json.loads(raw.decode("utf-8", "surrogatepass"), object_pairs_hook=Members,
+                           parse_int=lambda digits: int(digits) if len(digits) < 32 else None)
     except (ValueError, UnicodeError, RecursionError):
         return None
     if not isinstance(value, Members):
@@ -1591,8 +1593,11 @@ def _validate_wire_json(raw: bytes) -> None:
         return result
     def constant(_value: str) -> None:
         raise ToolingError("Non-finite JSON number", code="frame-non-finite-number")
+    def number(text: str) -> float:
+        value = float(text)
+        return value if math.isfinite(value) else constant(text)  # 1e999
     try:
-        value = json.loads(raw, object_pairs_hook=pairs, parse_constant=constant)
+        value = json.loads(raw, object_pairs_hook=pairs, parse_constant=constant, parse_float=number)
     except ToolingError:
         raise
     except (ValueError, UnicodeError, RecursionError) as exc:

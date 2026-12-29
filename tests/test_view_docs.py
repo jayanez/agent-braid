@@ -24,6 +24,7 @@ BUNDLE_README = ROOT / "integrations" / "agent-braid-view" / "README.md"
 TOOLING_INDEX = ROOT / "docs" / "tooling" / "README.md"
 SPEC = ROOT / "specs" / "061-activity-viewer"
 MATRIX = SPEC / "contracts" / "surfaces-matrix.json"
+DRAWING = ROOT / "docs" / "assets" / "agent-braid-loom.archify.json"
 RECEIPTS = sorted((SPEC / "evidence").glob("hv-*.json"))
 DOCUMENTS = (GUIDE, BUNDLE_README)
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
@@ -64,6 +65,15 @@ class StatementTests(unittest.TestCase):
                           "never uploaded", "never shows a path", "writes nothing", "vis.1b"):
             with self.subTest(statement):
                 self.assertIn(statement, lowered)
+
+    def test_the_drawing_names_only_a_host_source_that_the_viewer_accepts(self):
+        """`view serve` registers the two hook routes; `/v1/logs` and `/v1/metrics` answer 404 (VIS.1b)."""
+        hooks = next(node for node in json.loads(text(DRAWING))["nodes"] if node["id"] == "hooks")
+        self.assertEqual(hooks["sublabel"], "Claude Code hooks")
+        svg = text(DRAWING.with_name("agent-braid-loom.svg"))
+        self.assertIn('data-node-sublabel="Claude Code hooks"', svg)
+        self.assertIn(">Claude Code hooks</text>", svg)
+        self.assertNotIn("OTLP", svg)
 
     def test_vis1b_features_are_not_presented_as_available(self):
         section = self.GUIDE_TEXT.split("## What it is and is not", 1)[1].split("## Install", 1)[0]

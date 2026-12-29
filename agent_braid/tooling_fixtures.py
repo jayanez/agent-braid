@@ -17,6 +17,7 @@ import shutil
 import tempfile
 from typing import Any, Mapping
 
+from .git_analysis_env import absolute_search_path
 from .git_process import GitCommandBudget, run_git
 
 FIXTURE_INVENTORY_SHA256 = "db76e4ec30c0b09200d6cbdb7a6f863c577a4ac41d7dccbbbd7819f22c93446d"
@@ -330,7 +331,7 @@ def materialize_fixture(
     home.mkdir(mode=0o700)
     temp.mkdir(mode=0o700)
     env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home),
+        "PATH": absolute_search_path(os.environ.get("PATH")), "HOME": str(home),
         "TMPDIR": str(temp), "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0",
         "GIT_OPTIONAL_LOCKS": "0", "GIT_ALLOW_PROTOCOL": "file",

@@ -3,6 +3,9 @@
 Procedures are planned, not run. Unit procedures prove logic with fixtures and
 goldens; they do not prove review quality or any outcome benefit.
 
+**Status line 2026-12-29:** "planned, not run" describes the first draft. Each of the ten procedures has a record, listed in the
+[evidence index](evidence/evidence-index-20261223.md). The record of procedure_009 is a registration only: H1 has no data.
+
 Commands use the isolated environment: `.venv-speckit/bin/python -m unittest …`.
 
 | Procedure | Scenario | Test target | Expected | Negative controls |

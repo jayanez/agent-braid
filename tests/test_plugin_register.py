@@ -581,6 +581,29 @@ class GitPlaceTests(Base):
                     self.assertNotIn(word, err)
         self.assertFalse(self.home.exists())
 
+    def test_no_answer_writes_a_character_that_the_terminal_obeys(self):
+        plain = self.user / 'projects' / 'a\x1b[2Jb\x9b2Jc\u202ed\nnext: rm'
+        plain.mkdir()
+        for argv in (('register', '--repository', plain), ('register', '--repository', self.repository(plain / 'repo'))):
+            code, output, errors = self.run_cli(*argv)
+            self.assertEqual((code, output), (2, None))
+            self.assertIn('a\\u001b[2Jb\\u009b2Jc\\u202ed\\nnext: rm', errors)
+            self.assertTrue(errors.removesuffix('\n').isprintable(), errors)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            main(['plugin', 'discover', '--home', str(self.home), '--search-root', str(plain)])
+        self.assertTrue(out.getvalue().replace('\n', '').isprintable())
+        self.assertEqual(json.loads(out.getvalue())['candidates'][0]['sourceRoot'], str(plain / 'repo'))
+
+    def test_the_data_directory_is_shown_without_a_character_that_the_terminal_obeys(self):
+        home = self.user / 'a\x1b[2Jb'
+        for argv, answer in ((('register', '--repository', self.repo), 'y\n'), (('delete-data', '--dry-run'), '')):
+            with self.subTest(argv[0]):
+                code, output, errors = self.run_cli(*argv, '--home', home, answer=answer)
+                self.assertEqual(code, 0, errors)
+                self.assertIn('a\\u001b[2Jb/registry.json', errors)
+                self.assertTrue(errors.replace('\n', '').isprintable(), errors)
+
     def test_a_registry_from_before_keeps_every_row(self):
         """No row is dropped or quarantined on update: a root is judged when it is used, and judged again each time."""
         private = self.repository(self.user / 'projects' / 'private')

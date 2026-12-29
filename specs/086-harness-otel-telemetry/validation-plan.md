@@ -9,6 +9,7 @@ not prove privacy, safety or usefulness and are not approval.
 
 **Status line 2026-12-29:** the paragraph above describes the first draft. Records of the later tasks exist in `evidence/`. They are not
 complete: the [record of 2026-12-23](evidence/delegated-decisions-20261223.md) names what procedures 004, 008 and 009 lack.
+Since later that day, 008 and 009 have [their record](evidence/procedures-008-009-20261229.json); 004 is still not met.
 
 | Procedure | Scenario | Method | Pass | Negative control / failure |
 |---|---|---|---|---|

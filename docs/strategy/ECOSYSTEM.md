@@ -96,7 +96,8 @@ Classification for Agent Braid, by capability:
   seal behavior is known from its README only), live textual prediction
   (Clash), and symbol-level overlap
   ([DriftWatch](https://github.com/Vignesh-P-C/DriftWatch)); Agent Braid
-  resources are exact strings.
+  compares declared resources, and since 2026-12-24 also paths that contain one
+  another, not symbols.
 - Parity: hook-based blocking of file edits, declared-footprint pre-flight
   scheduling ([OpenWeft](https://github.com/NeuraCerebra-AI/openweft),
   [Orchestune](https://github.com/Saltmu/orchestune)), and, for the integration

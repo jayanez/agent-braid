@@ -7,6 +7,9 @@ the analysis ends without it having run, and with an answer that is not ``indepe
 where the adapter could not read a path as text.
 """
 
+import contextlib
+import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -15,10 +18,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from agent_braid import git_adapter, git_analysis_env, git_replay, git_runtime
+from agent_braid import (cli, forecast_worker, git_adapter, git_analysis_env, git_replay, git_runtime, ownership, tooling_fixtures,
+                         utility_fixtures)
 from agent_braid.git_adapter import analyze_git_with_provenance
 from agent_braid.git_analysis_env import UnsafeGitCommand, analysis_command, analysis_environment
-from agent_braid.git_process import GitCommandBudget
+from agent_braid.git_process import GitCommandBudget, GitExecutionTimeout
 from agent_braid.git_textual_merge import TextualMerge
 from agent_braid.plugin_hook_check import Workspace
 
@@ -527,6 +531,163 @@ class ConfiguredCommandTests(Fixture):
         with patch.object(git_adapter, "_git_result", side_effect=failing), \
                 self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "configuration observation failed"):
             analyze_git_with_provenance(self.request(source))
+
+
+class RuntimeQuestionTests(Fixture):
+    def test_what_the_runtime_asks_of_the_source_has_the_environment_of_an_analysis(self):
+        self.branch("left", "a.txt", "left\n")
+        seen, run = [], git_runtime.run_owned_git
+
+        def spy(where, args, **options):
+            seen.append((where, args, options["env"]))
+            return run(where, args, **options)
+        with patch.object(git_runtime, "run_owned_git", spy):
+            EveryProgramTests.prepare(self, _git(self.repo, "rev-parse", "left"), _git(self.repo, "rev-parse", "right"),
+                                      self.base, ("a.txt", "b.txt"))
+        asked = [env for where, _, env in seen if where == self.repo]
+        self.assertEqual(asked, [analysis_environment()])
+
+
+class OwnershipCommandTests(Fixture):
+    """`check-ownership`, `report-recovery` and `audit-isolation` keep the user's configuration, but start less of it."""
+
+    def setUp(self):
+        super().setUp()
+        hooks = self.root / "hooks"
+        hooks.mkdir()
+        (hooks / "post-index-change").symlink_to(self.tool)
+        _git(self.repo, "config", "core.fsmonitor", str(self.tool))
+        _git(self.repo, "config", "core.hooksPath", str(hooks))
+        self.declaration = self.root / "declaration.json"
+        self.declare({"commit": self.base})
+
+    def declare(self, base):
+        self.declaration.write_text(json.dumps({
+            "schemaVersion": ownership.SCHEMA_VERSION, "base": base,
+            "units": [{"id": name, "surface": "workflow-tracks", "reads": [], "writes": [path], "complete": True}
+                      for name, path in (("u", "a.txt"), ("other", "b.txt"))]}))
+
+    def command(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            return cli.main([str(argument) for argument in argv]), out.getvalue()
+
+    def test_neither_the_monitor_nor_a_hook_file_starts(self):
+        (self.repo / "a.txt").write_text("changed\n")
+        subprocess.run(["git", "-C", str(self.repo), "status"], capture_output=True, check=False)
+        self.assertTrue(self.marker.exists(), "the settings start nothing, so this test would prove nothing")
+        self.marker.unlink()
+        source = ("--source", f"u=worktree:{self.repo}")
+        for argv in (("check-ownership", self.declaration, "--repository", self.repo, *source, "--output", self.root / "receipt"),
+                     ("report-recovery", self.declaration, "--repository", self.repo, *source),
+                     ("audit-isolation", "--repository", self.repo)):
+            with self.subTest(argv[0]):
+                code, output = self.command(*argv)
+                self.assertEqual(code, 0, output)
+                self.assertFalse(self.marker.exists())
+        self.assertIn('"observation": "observed"', (self.root / "receipt").read_text())
+
+    def test_no_hook_file_starts_when_git_writes_the_index_again(self):
+        _git(self.repo, "config", "--unset", "core.fsmonitor")  # it has the same marker
+        source = ("--source", f"u=worktree:{self.repo}")
+
+        dates = iter((1, 2, 3))  # each one differs from the date that Git wrote in the index before
+
+        def only_the_date_differs():
+            os.utime(self.repo / "a.txt", (0, next(dates)))
+            self.marker.unlink(missing_ok=True)
+        only_the_date_differs()
+        _git(self.repo, "diff", self.base)
+        self.assertTrue(self.marker.exists(), "Git starts no hook here, so this test would prove nothing")
+        for argv in (("check-ownership", self.declaration, "--repository", self.repo, *source, "--output", self.root / "receipt"),
+                     ("report-recovery", self.declaration, "--repository", self.repo, *source)):
+            with self.subTest(argv[0]):
+                only_the_date_differs()
+                code, output = self.command(*argv)
+                self.assertEqual(code, 0, output)
+                self.assertFalse(self.marker.exists())
+
+    def test_a_partial_clone_is_refused_until_its_objects_are_here(self):
+        _git(self.repo, "config", "uploadpack.allowFilter", "true")
+        clone = self.root / "partial"
+        _git(self.root, "clone", "-q", "--filter=blob:none", self.repo.as_uri(), clone)
+        given = (self.declaration, "--repository", clone, "--source", "u=commit:origin/right")
+        code, output = self.command("check-ownership", *given, "--output", self.root / "refused")
+        self.assertEqual(code, 2, output)
+        self.assertFalse((self.root / "refused").exists())
+        self.assertIn('"unknownReason": "unobservable"', self.command("report-recovery", *given)[1])
+        _git(clone, "diff", "--numstat", self.base, "origin/right")  # Git fetches what this comparison needs
+        code, output = self.command("check-ownership", *given, "--output", self.root / "receipt")
+        self.assertEqual(code, 0, output)
+        self.assertIn('"classification": "published"', self.command("report-recovery", *given)[1])
+
+    def test_a_message_names_the_command_and_not_the_options_before_it(self):
+        failed, late = git_adapter.GitCommandFailure("no"), subprocess.TimeoutExpired("git", 1)
+        for budget, started, error in ((GitCommandBudget(temp_root=self.root), (git_adapter, "run_git"), failed),
+                                       (None, (git_adapter.subprocess, "run"), late)):
+            for options in ((), ("-c", "core.warnAmbiguousRefs=true")):
+                with self.subTest(error=error, options=options), patch.object(*started, side_effect=error), \
+                        self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "^Git observation failed: rev-parse"):
+                    git_adapter._git_result(self.repo, *options, "rev-parse", "HEAD", budget=budget)
+
+    def test_a_missing_object_is_not_fetched(self):
+        _git(self.repo, "config", "remote.origin.url", f"ext::{self.tool}")
+        _git(self.repo, "config", "remote.origin.promisor", "true")
+        _git(self.repo, "config", "protocol.ext.allow", "always")
+        name = _git(self.repo, "rev-parse", "right:b.txt")
+        (self.repo / ".git" / "objects" / name[:2] / name[2:]).unlink()
+        _git(self.repo, "-c", "core.fsmonitor=false", "checkout", "-q", "-b", "other")
+        self.marker.unlink(missing_ok=True)
+        code, output = self.command("check-ownership", self.declaration, "--repository", self.repo, "--source",
+                                    "u=commit:right", "--output", self.root / "receipt")
+        self.assertEqual(code, 2, output)
+        self.assertFalse(self.marker.exists())
+
+    def test_a_base_that_is_a_tag_and_a_branch_is_refused(self):
+        _git(self.repo, "tag", "right", "main")
+        for name, code in (("right", 2), ("refs/heads/right", 0), ("main", 0)):
+            with self.subTest(name):
+                self.declare({"ref": name})
+                self.assertEqual(self.command("expand-ownership", self.declaration, "--repository", self.repo)[0], code)
+
+    def test_a_tag_with_the_name_head_does_not_stop_a_working_tree(self):
+        _git(self.repo, "update-ref", "refs/tags/HEAD", "right")
+        self.assertEqual(git_adapter._resolve(self.repo, "HEAD"), self.base)
+
+
+class HelperTests(unittest.TestCase):
+    """The helpers of the laboratory, also when a program calls them without the command line, which cleans the search path.
+
+    ``forecast_lab.git_fixture`` is not one of these: retained evidence binds the bytes of its module."""
+
+    def test_a_relative_entry_of_the_search_path_is_not_used(self):
+        with tempfile.TemporaryDirectory() as directory:
+            marker, planted = Path(directory, "marker"), Path(directory, "git")
+            planted.write_text(f"#!/bin/sh\necho ran >> '{marker}'\nexit 1\n")
+            planted.chmod(0o755)
+            inventory = tooling_fixtures.load_inventory(source_checkout=True)
+            fixture = next(item for item in inventory.fixtures if item.definition["kind"] == "git-runtime")
+            with contextlib.chdir(directory), patch.dict(os.environ, {"PATH": f".:{os.environ['PATH']}"}):
+                tooling_fixtures.materialize_fixture(inventory, fixture.fixture_id, Path(directory, "made"))
+                worker = SimpleNamespace(private_config=directory)
+                for env in (utility_fixtures._environment(Path(directory)), forecast_worker.DockerCPUWorker._env(worker)):
+                    self.assertTrue(all(os.path.isabs(entry) for entry in env["PATH"].split(os.pathsep)))
+            self.assertFalse(marker.exists())
+
+
+class PipeTests(Fixture):
+    def test_a_pipe_in_the_place_of_an_ignore_or_attributes_file_waits_no_longer_than_the_call(self):
+        for name in (".gitignore", ".git/info/exclude", ".gitattributes", ".git/info/attributes"):
+            with self.subTest(name):
+                path = self.repo / name
+                path.parent.mkdir(exist_ok=True)
+                path.unlink(missing_ok=True)
+                os.mkfifo(path)
+                (self.repo / "a.txt").write_text("changed\n")
+                with self.assertRaises(GitExecutionTimeout):
+                    analyze_git_with_provenance(self.request({"kind": "worktree", "path": str(self.repo)}),
+                                                budget=GitCommandBudget(temp_root=self.root, wall_seconds=2))
+                path.unlink()
 
 
 if __name__ == "__main__":

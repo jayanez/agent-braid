@@ -1,6 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
 # Alternative frontend to the native plugin managers; no Python bootstrap.
+# First of all, for `curl ... | sh`: when the download was cut, the shell comes to the end without having started `main`.
+trap 'echo "Agent Braid installer: the script is not complete. Nothing was installed; download it again" >&2; exit 1' EXIT
 set -eu
 plugin_host=auto
 plugin_marketplace=https://github.com/jayanez/agent-braid.git
@@ -495,6 +497,7 @@ EOF
 # Everything that acts is in main, and only the last line calls it, inside braces that must close: a download that was cut in
 # the pipe form installs nothing.
 main() {
+    trap - EXIT
     # Before the first program starts: a relative or empty entry of PATH names a directory below the current one, which can
     # be a repository that carries a program of this name. Only the absolute entries stay, as in the packaged launch.
     plugin_rest=${PATH-}:

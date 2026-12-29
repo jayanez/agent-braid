@@ -19,6 +19,7 @@ from .forecast_chronos import normalize_output
 from .forecast_outputs import envelope
 from .forecast_authority import require_artifact_approval
 from .forecast_lease import WorkerLease
+from .git_analysis_env import absolute_search_path
 
 PROFILE={'memoryBytes':2147483648,'cpus':1,'threads':1,'scratchBytes':67108864,'pids':64,
          'coldReadiness':'first-valid-forecast','coldDeadlineMs':30000,'residentDeadlineMs':1000,'activeRequests':1,'queuedRequests':0}
@@ -78,7 +79,7 @@ class DockerCPUWorker:
         require(time.monotonic()<deadline,'deadline-exceeded')
 
     def _env(self):
-        return {'PATH':os.environ.get('PATH','/usr/bin:/bin'),'HOME':os.environ.get('HOME','/tmp'),
+        return {'PATH':absolute_search_path(os.environ.get('PATH')),'HOME':os.environ.get('HOME','/tmp'),
                 'LANG':'C.UTF-8','DOCKER_CONFIG':str(self.private_config)}
 
     def _docker(self,*args,timeout=5,deadline=None,cancellation=None):

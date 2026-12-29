@@ -4,6 +4,10 @@
 
 Run using the candidate's included Python. State/output must be new owned paths.
 Linux may be tested in a network-disabled container; label that observation.
+
+Since 2026-12-29 OpenCode has no step here and gets none: the qualification of a release (docs/tooling/RELEASE_RUNBOOK.md, step 3)
+with ``--host opencode`` installs, updates, goes back, starts the server and uninstalls with that host. This script only checks
+that the OpenCode files are in the inventory.
 """
 from __future__ import annotations
 import argparse
@@ -19,6 +23,9 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+LIMITS = ('No provider/model session, interactive skill journey, human rating or official approval observed',
+          'Repeated native install is not a version-changing update; source-changing upgrade remains a release gate',
+          'OpenCode was not started: only its files in the inventory were checked; the qualification in RELEASE_RUNBOOK.md with --host opencode has the steps')
 
 
 async def assert_prompts_absent(client):
@@ -258,8 +265,7 @@ def run(args):
               'packageInventorySha256': hashlib.sha256((plugin / 'package-inventory.json').read_bytes()).hexdigest(),
               'opencodeFiles': {name: hashlib.sha256((plugin / name).read_bytes()).hexdigest() for name in opencode_files},
               'protocols': protocols, 'commands': commands,
-              'limits': ['No provider/model session, interactive skill journey, human rating or official approval observed',
-                         'Repeated native install is not a version-changing update; source-changing upgrade remains a release gate']}
+              'limits': list(LIMITS)}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open('x') as stream:
         json.dump(record, stream, indent=2); stream.write('\n')

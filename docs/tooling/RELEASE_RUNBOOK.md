@@ -35,9 +35,9 @@ In one pull request to `develop`:
 3. New release notes, `docs/tooling/RELEASE_NOTES_ALPHA<N>.md`, marked as a draft: what changed, how to install, update and go back, the known
    limits, what was checked on which system, and what [GOVERNANCE.md](../../GOVERNANCE.md) asks of every release, with its `independent_validation` state. Link them from
    `NATIVE_PLUGINS.md`.
-4. If the published version to update from is another one now: `BASELINE_VERSION` and `BASELINE_SHA256` in
-   `.github/workflows/plugin-qualification.yml`, and the default of `--baseline-version` in `scripts/qualify_beta_candidate.py`.
-   `BASELINE_SHA256` is the digest of all the files of the tag, with its `README.md` (0.1.0-alpha.10 has none). So it is not the `treeSha256` of the build, which has no such file. In a clone
+4. If users can have another published version now: the list `baseline` and the entries `baseline_sha256` in
+   `.github/workflows/plugin-qualification.yml`, one for each version to update from, and the default of `--baseline-version` in `scripts/qualify_beta_candidate.py`.
+   `baseline_sha256` is the digest of all the files of the tag, with its `README.md` (0.1.0-alpha.10 has none). So it is not the `treeSha256` of the build, which has no such file. In a clone
    of the repository that has the tag, this prints it:
 
    ```sh
@@ -128,10 +128,13 @@ RUN_ID=<first run> CHECKOUT=<absolute path of the clone>
 ## 3. Qualify that build
 
 1. Run `plugin-qualification.yml` from `develop` with the version, the number of the first run, the variant and its digest; once more with `host`
-   set to `claude-code` if the first had none. It installs, updates from the published version, goes back to it and uninstalls.
+   set to `claude-code` if the first had none. For each published version in its list `baseline`, on each platform, it installs that
+   version, updates from it, goes back to it and uninstalls: one record for each pair.
+   A version cannot be updated from itself: if `baseline` has the version of the candidate, those jobs fail before the build. Without a run they end with
+   a line in the summary and no record.
 2. On macOS run `scripts/qualify_beta_candidate.py` by hand with `--host claude-code`; its first lines and `--help` give the parameters. Then again with
    `--host codex` and with `--host opencode`. `--host-executable` is the program of that host in an exact version, never the one that a user works with. `--baseline` is a clone of the published
-   tag without its `.git` but with its `README.md`, `--baseline-sha256` the `BASELINE_SHA256` of step 1, `--source-archive` the file in `build-source` of the first artifact, and `--second-build` the build of the other.
+   tag without its `.git` but with its `README.md`, `--baseline-version` and `--baseline-sha256` those of step 1, one run for each version there, `--source-archive` the file in `build-source` of the first artifact, and `--second-build` the build of the other.
 3. Exit status 0 is complete, 3 means that a check was not run, 1 that one failed. For Codex and OpenCode 3 is the best possible result: the four `session-*`
    checks are written for Claude Code only and stay `not-run`, and on OpenCode `reinstall-after-deletion` too, because it has no command for that step. Every
    other check must pass there. Say in the release notes which were not run. The checks that need a

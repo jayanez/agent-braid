@@ -134,8 +134,11 @@ for the path, or a refusal with its reason, from the caller.
 
 One caller is not an analysis in this sense: the ownership audit
 (``ownership_cli``) borrows the adapter's command runner. The user runs it on the user's own repository, under the
-user's own Git configuration and not under ``analysis_environment()``, so
-there Git starts what it starts for that user anyway. Its three other
+user's own Git configuration and not under ``analysis_environment()``. For it the runner turns off
+the file system monitor and the hook files, which no answer needs, and the fetch of a missing object. An answer can need that
+object in a partial clone; the command then refuses, or says ``unknown``, until the user fetches it. What stays: a clean or
+process filter, which a comparison of the user's files can need, a hook that the
+configuration itself defines, and what ``git status`` starts in a submodule. Its three other
 commands are accepted in exactly the forms of ``AUDIT_FORMS``. No analysis,
 merge or hook check uses them (``tests/test_git_repository_programs.py``).
 """

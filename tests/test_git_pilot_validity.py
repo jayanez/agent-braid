@@ -849,6 +849,9 @@ class IgnoredDirectoryTests(ValidityTestCase):
                           for number in range(100)],
             "folded slash": ["\uff0f".join(["ab"] * 60) + str(number) for number in range(60)],
             "one folded name": ["\uff0f".join(["a"] * 1500)],
+            "short names": ["/".join(["ab"] * 40) + f"/{number}" for number in range(1000)],
+            "short names that are not Latin": ["/".join(["\u0436"] * 40) + f"/{number}" for number in range(1000)],
+            "one symbol": ["/".join(["\U0001f600"] * 40) + f"/{number}" for number in range(1000)],
             "expanding letters": ["/".join(["\ufdfa" * 20] * 5) + str(number) for number in range(200)],
         }
         for shape, names in shapes.items():

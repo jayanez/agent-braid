@@ -9,8 +9,11 @@ import sys
 import unittest
 from pathlib import Path
 
+from agent_braid.host_registry import stored
+
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs" / "tooling" / "ONBOARDING.md"
+HOSTS = {"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode"}
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 
 
@@ -62,6 +65,19 @@ class OnboardingGuide(unittest.TestCase):
             found = [ROOT / "integrations" / "agent-braid" / "plugin" / skill / "SKILL.md",
                      ROOT / "integrations" / "agent-braid" / "skills" / f"agent-braid-{skill}" / "SKILL.md"]
             self.assertTrue(any(path.is_file() for path in found), skill)
+
+    def test_every_host_of_the_plugin_is_named_with_its_place_in_the_plugin_page(self):
+        self.assertEqual(set(HOSTS), set(stored("plugin-assets")))
+        for name in HOSTS.values():
+            self.assertIn(name, self.text)
+        page = (GUIDE.parent / "NATIVE_PLUGINS.md").read_text(encoding="utf-8")
+        anchor, = re.findall(r"\(NATIVE_PLUGINS\.md#(opencode[^)]*)\)", self.text)
+        headings = [re.sub(r"[^\w -]", "", line.lstrip("# ").lower()).replace(" ", "-") for line in page.splitlines() if line.startswith("#")]
+        self.assertIn(anchor, headings)
+        self.assertIn("`--host opencode`", self.text)
+        self.assertIn("opencode", help_text("plugin", "doctor"))
+        self.assertIn("`agent-braid-setup`", self.text)
+        self.assertIn("agent-braid-setup", (ROOT / "integrations/agent-braid/plugin/opencode/index.js").read_text(encoding="utf-8"))
 
     def test_states_it_is_not_host_observation(self):
         self.assertIn("not actual-host observation", self.text)

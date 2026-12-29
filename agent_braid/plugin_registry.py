@@ -335,6 +335,10 @@ COPY_NOTE = (f'{BACKUP_NAME} is a copy of the last registry that this plugin wro
              'in it, so a consent that was withdrawn then would come back: check the consents afterwards')
 
 
+EARLIER_NOTE = (f'{EARLIER_NAME} is the copy of an earlier registry, kept when there was no {REGISTRY_NAME}; a stop during that '
+                'change can leave it as the only one. Nothing reads it. It can hold a consent that you withdrew later')
+
+
 def _free_name(path: Path) -> Path:
     while os.path.lexists(path):
         path = path.with_name(f'{path.name}-next')
@@ -355,6 +359,12 @@ def _copy_is_valid(home: Path) -> bool:
 def copy_without_registry(home: Path) -> bool:
     """Whether the registry is gone and its copy is valid: somebody moved a damaged one aside, or deleted it."""
     return not os.path.lexists(home / REGISTRY_NAME) and _copy_is_valid(home)
+
+
+def earlier_without_registry(home: Path) -> bool:
+    """Whether only the earlier copy is left: `_write` was stopped between its two renames, or the other two were deleted."""
+    return (not any(os.path.lexists(home / name) for name in (REGISTRY_NAME, BACKUP_NAME))
+            and os.path.lexists(home / EARLIER_NAME))
 
 
 def _read(home: Path, *, migrate: bool = False) -> tuple[bytes | None, dict]:

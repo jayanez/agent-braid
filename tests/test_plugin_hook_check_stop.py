@@ -299,7 +299,7 @@ class BoundaryTests(Base):
         root = self.agents('h', ('a', ONE), ('b', TWO), ('c', {'mine': text([(0, 'c')])}), ('d', {'mine': text([(25, 'd')])}))
         marker = self.hostile(root)
         before = tree(self.user / 'h'), {path: tree(path) for path in self.user.glob('h-*')}
-        self.assertEqual(self.hook('H1', 'none', self.input('H1', root, session_id='zq-session'), TEST_DEADLINE=30,
+        self.assertEqual(self.hook('H1', 'none', self.input('H1', root, **self.unread()), TEST_DEADLINE=30,
                                    GIT_DIR=self.repo / '.git'), '{}')
         self.assertEqual((tree(self.user / 'h'), {path: tree(path) for path in self.user.glob('h-*')}), before)
         self.assertEqual(self.lines(), [f'H1 warn {BOTH}'])
@@ -308,7 +308,7 @@ class BoundaryTests(Base):
         started = self.trace('subprocess.Popen')
         self.assertEqual({(Path(row[1][0]).name, row[2]) for row in started}, {('git', str(root))})
         kept = self.trace_file.read_text() + self.git_log.read_text()
-        for never in ('"socket.', '"config"', 'zq-session', str(self.repo)):
+        for never in ('"socket.', '"config"', 'unread-', str(self.repo)):
             self.assertNotIn(never, kept)
         places = {str(root), *(argument for row in started for argument in row[1]
                                if argument.startswith(str(self.temporary) + '/'))}

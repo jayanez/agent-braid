@@ -3,11 +3,11 @@
 
 A short path for a developer who has not used Agent Braid before. It covers
 first steps, diagnostics, reading the raw evidence behind any summary, and what
-to do when a host cannot render a result. It targets Codex and Claude Code;
-the commands are the same runtime in both. Below, `agent-braid` means the Python install (`pip`); with the native plugin run the same arguments through the `bundledCli` launcher path that `plugin-status` returns. Codex behavior is expected to match Claude Code but has not been observed in a native session.
+to do when a host cannot render a result. It is for Claude Code, Codex and OpenCode;
+the commands are the same runtime in the three. Below, `agent-braid` means the Python install (`pip`); with the native plugin run the same arguments through the `bundledCli` launcher path that `plugin-status` returns. This page as a whole has not been observed in a session of any host. What was observed in Codex and OpenCode, and in which version, is in [Native AI plugins](NATIVE_PLUGINS.md).
 
 This page is documentation only. It is not actual-host observation, and it does
-not satisfy the SPEC-043 T008 reopen criteria (both hosts must show onboarding,
+not satisfy the SPEC-043 T008 reopen criteria (Codex and Claude Code must both show onboarding,
 diagnostics, raw-evidence access and rendering fallback in observed sessions).
 
 ## 1. Try it first without any host
@@ -26,16 +26,18 @@ does not prove.
 
 ## 2. Install and register a repository
 
-Follow [Native AI plugins](NATIVE_PLUGINS.md) for the Codex and Claude Code
-plugins, or the [Python installation](INSTALL.md) fallback
+Follow [Native AI plugins](NATIVE_PLUGINS.md) for the Claude Code and Codex
+plugins and its [OpenCode section](NATIVE_PLUGINS.md#opencode-from-010-alpha7)
+(from `0.1.0-alpha.7`), or the [Python installation](INSTALL.md) fallback
 (`agent-braid tooling install`). The Python install and repository registration
 (`plugin setup`) only preview until you repeat the command with the exact
 `--apply --preview-digest` value; the host's own plugin install command acts at once. Installing, registering a
 repository and enabling the runtime never issue a grant; execution stays off
 until you configure it and issue a grant yourself.
 
-In either host, ask for the `setup` skill first, then `analyze` (read only), then
-`plan`. A plan is advisory: it names an order and the authority that is still
+In any of the three hosts, ask for the `setup` skill first, then `analyze` (read only), then
+`plan`. In OpenCode the command `agent-braid-setup` also starts the setup, and a skill of
+yours or of the project with the same name hides the one of the plugin. A plan is advisory: it names an order and the authority that is still
 missing before anything may run.
 
 ## 3. Diagnostics
@@ -44,8 +46,8 @@ missing before anything may run.
 |---|---|---|
 | Is the plugin runtime reachable, and which versions? | MCP tool `plugin-status` | read only; reports `version`, `pluginVersion`, `registryHome` |
 | Which repositories are registered? | MCP tool `workspaces`, or `plugin workspaces` | read only |
-| Is the installation healthy? | `plugin doctor` (native) or `tooling doctor --host ... --scope ... --source-root ... --result-root ...` (Python install) | static, read only; starts no host or provider session |
-| Were calls refused or lost? | `telemetry-audit` skill | read only |
+| Is the installation healthy? | `plugin doctor` (native; with `--host opencode` it also looks for a server or a skill that hides the one of the plugin) or `tooling doctor --host ... --scope ... --source-root ... --result-root ...` (Python install) | static, read only; starts no host or provider session |
+| Were calls refused or lost? | `telemetry-audit` skill | read only; compares with the logs of Claude Code only |
 
 Use the launcher path that `plugin-status` returns as `bundledCli` for the
 `plugin` commands (see [Native AI plugins](NATIVE_PLUGINS.md)). A refused call is

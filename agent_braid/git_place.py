@@ -221,6 +221,17 @@ def _target(entry: Path) -> Path:
     return Path(os.path.realpath(_named(entry.parent, text[len('gitdir: '):])))
 
 
+def shared_by_name(root: Path) -> Path:
+    """The Git directory that a linked worktree shares, only by the path in its ``.git`` file: nothing else is opened.
+
+    ``place`` accepts a worktree only when its repository says the same, so a caller that uses some repositories only can
+    leave the others without a look at them. OSError or ``Elsewhere`` when there is no such file."""
+    try:
+        return _target(Path(root) / '.git').parent.parent
+    except UnicodeError:
+        raise Elsewhere('its .git file names no Git directory') from None
+
+
 def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
     """The kind of ``root`` and its Git directory; for a worktree, the directory that its repository shares."""
     root = Path(root)

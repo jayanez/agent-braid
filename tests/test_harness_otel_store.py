@@ -437,6 +437,46 @@ class GuardTests(Base):
             self.assertNotIn(span["traceId"].encode(), data)
         self.assertNotIn(b"harness-trace", data)
 
+    def test_a_fixed_v4_batch_gives_the_same_store_and_export_with_and_without_spans(self):
+        """procedure_008: the same v4 batch, with emission on and off, through merge, report and export."""
+        prefix = {"day": telemetry.today().isoformat(), "surface": "cli", "operation": "harness-evidence", "outcome": "ok"}
+        fixed = canonical({"schema": "agent-braid-local-telemetry-batch/v4",
+                           "batchId": "5f0c1f6e-3a53-4d0e-9a51-0f6f0f0a8086",
+                           "rows": [{**prefix, "metric": "calls", "bucket": "all", "count": 3},
+                                    {**prefix, "metric": "duration", "bucket": "le-10ms", "count": 3}]})
+        results = []
+        for emission in (False, True):
+            home = self.base / f"emission-{emission}"
+            home.mkdir(mode=0o700)
+            batch, exported = home / "batch.json", home / "exported.json"
+            batch.write_bytes(fixed)
+            with mock.patch.dict(os.environ, {"HOME": str(home)}):
+                step = self.derive if emission else (lambda: None)
+                step()
+                merged = telemetry.Store().merge(batch)
+                step()
+                # A command of the harness with SPEC-047 consent; its duration is fixed to keep the cells equal.
+                with mock.patch.object(telemetry.time, "perf_counter", return_value=1.0):
+                    self.cli("--telemetry", "local", "capabilities")
+                step()
+                rows = telemetry.Store().report()["rows"]
+                self.assertEqual(telemetry.Store().export(exported)["status"], "exported")
+                self.assertEqual(store.default_directory().exists(), emission)
+                if emission:
+                    [spans] = store.default_directory().glob("*.otlp.json")
+                    ids = [span[key] for span in json.loads(spans.read_bytes())["resourceSpans"][0]["scopeSpans"][0]["spans"]
+                           for key in ("spanId", "traceId")]
+                    kept = b"".join(snapshot(telemetry.default_directory()).values()) + exported.read_bytes()
+                    self.assertEqual([value for value in ids if value.encode() in kept], [])
+                    self.assertNotIn(b"harness-trace", kept)
+            self.assertEqual(batch.read_bytes(), fixed)
+            value = json.loads(exported.read_bytes())
+            value.pop("batchId")
+            results.append((merged, rows, value))
+        self.assertEqual(results[0], results[1])
+        self.assertEqual({row["operation"] for row in results[1][1]}, {"harness-evidence", "harness-capabilities"})
+        self.assertEqual({row["day"] for row in results[1][1]}, {prefix["day"]})  # whole days only
+
     def test_unknown_pin_in_the_store_is_refused_by_status_and_export(self):
         """procedure_003 at the store boundary; control: with the pin check off it is accepted."""
         self.derive()

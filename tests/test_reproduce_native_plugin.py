@@ -50,6 +50,16 @@ class CheckTests(unittest.TestCase):
             script.main(['--marketplace', 'm', '--state-root', 's', '--output', 'o', '--context', 'c'])
         self.assertTrue(run.call_args.args[0].fixture.is_file())
 
+    def test_the_host_without_a_step_here_is_named_with_the_place_that_has_it(self):
+        options = SCRIPT.read_text(encoding='utf-8').split('def main(', 1)[1]
+        self.assertNotIn('opencode', options)
+        for text in (script.__doc__, ' '.join(script.LIMITS)):
+            self.assertIn('RELEASE_RUNBOOK.md', text)
+            self.assertIn('--host opencode', text)
+        runbook = (SCRIPT.parents[1] / 'docs/tooling/RELEASE_RUNBOOK.md').read_text(encoding='utf-8')
+        self.assertIn('`--host opencode`', runbook.split('## 3. Qualify that build', 1)[1].split('\n## ', 1)[0])
+        self.assertIn('route = "opencode"', SCRIPT.with_name('qualify_beta_candidate.py').read_text(encoding='utf-8'))
+
 
 @unittest.skipUnless(HAVE_MCP, 'optional mcp==2.3.0 SDK is unavailable')
 class PromptsAbsentTests(unittest.TestCase):
