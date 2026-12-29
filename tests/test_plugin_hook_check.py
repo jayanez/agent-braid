@@ -282,6 +282,19 @@ class OutputTests(Base):
         self.assertEqual(self.hook(), '{}')
         self.assertEqual(self.lines(), ['H2 warn no-opinion none guard-error:git-unavailable'])
 
+    def test_a_git_before_2_31_is_as_good_as_none(self):
+        """It would not read GIT_CONFIG_COUNT, so the monitor and the hooks of the repository could start."""
+        marker = self.hostile(self.repo)
+        marker.unlink(missing_ok=True)
+        self.fake_git(f'case "$*" in *version) echo git version 2.30.9; exit;; esac\nunset GIT_CONFIG_COUNT\n'
+                      f'exec {shutil.which("git")} "$@"')
+        for handler in ('H1', 'H2'):
+            self.assertEqual(self.hook(handler, 'none'), '{}')
+            self.assertEqual(self.lines(), [f'{handler} warn no-opinion none guard-error:git-unavailable'])
+            asked, = [line.split('|')[1] for line in self.git_log.read_text().splitlines()]
+            self.assertRegex(asked, rf'^-C {re.escape(str(self.temporary))}/\S+ version$')
+        self.assertFalse(marker.exists())
+
     def test_a_notice_that_cannot_be_recorded_is_not_sent(self):
         directory = self.home / 'notify'
         for mode in (0o500, 0o755):  # not writable; not private
@@ -426,8 +439,9 @@ class WorkspaceTests(Base):
             for handler in ('H1', 'H2'):
                 with self.subTest(root=root.name, handler=handler):
                     self.assertEqual(self.hook(handler, 'none', value=self.input(handler, root), where=root), '{}')
-                    self.assertEqual([line.split('|', 1)[1] for line in self.git_log.read_text().splitlines()],
-                                     [asked.format(root)])
+                    version, *rest = [line.split('|', 1)[1] for line in self.git_log.read_text().splitlines()]
+                    self.assertRegex(version, rf'^-C {re.escape(str(self.temporary))}/\S+ version\|$')
+                    self.assertEqual(rest, [asked.format(root)])
                     self.assertEqual([line.split()[-1] for line in self.lines()], record)
 
     def test_a_root_whose_path_has_a_colon_is_read(self):

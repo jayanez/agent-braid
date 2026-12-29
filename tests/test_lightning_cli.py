@@ -177,6 +177,9 @@ BL2_ALLOWED = {'plugin_registry', 'harness_host_claude',  # SPEC-070/071 runner 
                'spec079_freeze',  # SPEC-079: the v4 freeze definition and boundary check a v4-test run applies
                'spec091_build_items',  # SPEC-091 T008: the label-freeze check a noise pilot run applies
                'spec090_pilot',  # SPEC-091 T008: the SPEC-090 sizing input the gate B pilot report emits
+               # #2054: the lab scripts take only ``require`` from it, which ends them when nothing counts their sessions. It uses
+               # ``import_module``, but only for the launchers of its fixed lists and only from its own command.
+               'beta_host_launch',
                'host_registry'}  # SPEC-087 T005: the host lists; stdlib only, reads and launches nothing
 BL2_FORBIDDEN_NAMES = {'decide', 'begin', 'execute', 'recover', 'harness_promotion',
                        'import_module', '__import__'}  # no dynamic import around the static checks

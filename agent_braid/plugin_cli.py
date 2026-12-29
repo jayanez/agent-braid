@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shlex
 import sys
 
@@ -15,6 +16,7 @@ from . import git_place
 from . import plugin_data
 from . import plugin_notices
 from . import plugin_registry as registry
+from .git_analysis_env import MINIMUM_GIT
 
 _PLUGIN = 'agent-braid@agent-braid'
 _COMPANION = 'agent-braid-notify@agent-braid'
@@ -249,6 +251,14 @@ def _doctor(args, home):
         problem('git-unavailable', 'Git was not found on PATH or does not run',
                 'xcode-select --install' if sys.platform == 'darwin' else
                 'install the git package with the system package manager, for example: sudo apt-get install git', 'failed')
+    elif not (number := re.match(r'(\d+)\.(\d+)', git)):
+        problem('git-version-unreadable', 'Git runs, but its answer to git --version has no version number that doctor can read, '
+                'so nothing says that it is 2.31 or later',
+                'put a Git 2.31 or later first on PATH whose git --version starts with "git version" and the number', 'failed')
+    elif tuple(map(int, number.groups())) < MINIMUM_GIT:
+        problem('git-too-old', f'Git {git} is too old: before 2.31 it does not know the variables that turn off the hooks and '
+                'the file system monitor of a repository, so an analysis can start them',
+                'install Git 2.31 or later and put it first on PATH', 'failed')
     try:
         registry.inspect_registry(home)
     except registry.MigrationRequired:

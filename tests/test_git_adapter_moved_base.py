@@ -448,6 +448,15 @@ class MovedBaseTests(unittest.TestCase):
                 self.assertNotIn("4711", str(caught.exception))
                 self.assertNotIn("git observation failed", str(caught.exception).lower())
 
+    def test_a_revision_with_a_null_character_is_refused_with_a_pointer(self):
+        self.commit("left", "x.txt", "left\n", self.first)
+        self.commit("right", "y.txt", "right\n", self.first)
+        for request, pointer in ((self.request(left="left\0"), "/operations/0/source/revision"),
+                                 (self.request(base="main\0"), "/baseRevision")):
+            with self.subTest(pointer=pointer), self.assertRaisesRegex(InvalidGitAnalysis, "invalid Git revision") as caught:
+                analyze_git_with_provenance(request)
+            self.assertEqual(caught.exception.pointer, pointer)
+
     def test_a_foreign_worktree_is_refused_with_a_pointer(self):
         self.commit("right", "y.txt", "right\n", self.first)
         foreign = self.root / "foreign"

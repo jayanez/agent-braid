@@ -13,9 +13,10 @@ import re
 import tempfile
 
 from .analysis import _canonical, _digest
-from .git_analysis_env import analysis_command, analysis_environment
+from .git_analysis_env import (
+    REFUSALS, absolute_search_path, analysis_command, analysis_environment, asked_once, closed_environment, git_refusal,
+)
 from .git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
-from .git_analysis_env import absolute_search_path
 from .utility_budget_observer import observe_git_budget
 from .git_process import (
     GitCommandBudget,
@@ -73,6 +74,7 @@ def _sanitized_environment(home: Path) -> dict[str, str]:
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_ALLOW_PROTOCOL": "file",
         "GIT_PROTOCOL_FROM_USER": "0",
+        "GIT_NO_LAZY_FETCH": "1",
     }
     return return_env
 
@@ -204,6 +206,7 @@ def _mark_unsupported_binary_patches(
 def _patches(request: dict, provenance: dict, env: dict[str, str],
              budget: GitCommandBudget) -> dict[str, bytes]:
     root = Path(request["repository"]).expanduser().resolve()
+    env = closed_environment(env)
     patches: dict[str, bytes] = {}
     aggregate = 0
     for item in provenance["operations"]:
@@ -240,6 +243,8 @@ def _replay_orders(request: dict, provenance: dict, patches: dict[str, bytes],
     _git(temp_root, source_env, "init", "--bare", "--quiet", str(scratch), budget=budget)
     scratch_env = dict(source_env)
     scratch_env["GIT_CONFIG_GLOBAL"] = os.devnull
+    refusal = git_refusal(source_env, budget, fetch_from=root)
+    _require(refusal is None, refusal or "")
     _git(scratch, scratch_env, "-c", "protocol.file.allow=always", "fetch",
          "--no-tags", "--no-recurse-submodules", "--depth=1", "--", str(root),
          provenance["baseCommit"],
@@ -320,6 +325,7 @@ def _bundle_digest(bundle: dict) -> str:
     return _hash_digest(payload)
 
 
+@asked_once()
 def _build_evidence(request: dict, *, order_selector=None,
                     budget: GitCommandBudget | None = None) -> dict:
     _validate_request(request)
@@ -337,9 +343,10 @@ def _build_evidence(request: dict, *, order_selector=None,
         temp_root = Path(directory)
         # What reads the index, the files or a diff of the user's repository runs as every other analysis, so that nothing
         # its configuration names starts. The scratch repository has no configuration of its own. Its fetch is the
-        # exception: it needs the `file` protocol, and `git upload-pack` in the user's repository reads only objects.
+        # exception: it needs the `file` protocol, and `git upload-pack` in the user's repository reads only objects. With
+        # a Git that would fetch a missing one there, `_replay_orders` refuses a repository that has where to fetch from.
         source_env = analysis_environment()
-        env = {**_sanitized_environment(temp_root / "home"), "GIT_NO_LAZY_FETCH": "1"}
+        env = _sanitized_environment(temp_root / "home")
         budget = budget if budget is not None else GitCommandBudget(
             temp_root=temp_root,
             wall_seconds=MAX_REPLAY_SECONDS,
@@ -518,6 +525,7 @@ def _validate_plan_shape(value: object) -> dict:
     return value
 
 
+@asked_once()
 def produce(request: object, *, budget: GitCommandBudget | None = None) -> tuple[dict, dict]:
     """Return an evidence bundle and plan after producer-side replay checking."""
     bundle = _build_evidence(request, budget=budget)
@@ -629,7 +637,7 @@ def verify(bundle: object, repository: str, *,
     except InvalidGitReplay as exc:
         text = str(exc)
         status = "unverified" if any(token in text.lower() for token in
-                                      ("unavailable", "not found", "could not be started")) else "rejected"
+                                      ("unavailable", "not found", "could not be started")) or text in REFUSALS else "rejected"
         return {"status": status, "reason": text}
     except GitInfrastructureFailure as exc:
         return {"status": "unverified", "category": exc.category, "reason": str(exc)}

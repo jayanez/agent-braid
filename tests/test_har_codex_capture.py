@@ -61,6 +61,9 @@ class CaptureTests(unittest.TestCase):
         self.auth.mkdir(mode=0o700)
         (self.auth / "auth.json").write_text("{}")
         self.private, self.evidence = base / "private", base / "evidence"
+        counted = mock.patch.object(capture.run_once, "reserves", True, create=True)  # as scripts/beta_host_launch.py sets it
+        counted.start()
+        self.addCleanup(counted.stop)
 
     def tearDown(self):
         self.tmp.cleanup()

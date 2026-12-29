@@ -39,6 +39,7 @@ from agent_braid import lightning_store as store_mod
 from agent_braid.lightning_arm import PACKAGED_SKILL
 from scripts import spec091_build_items as items_mod
 from scripts import spec091_pilot_run as pilots
+from scripts.beta_host_launch import require
 from scripts.spec091_pilot_run import HOST, REHEARSAL, PilotRunError, dump, git, sha256_file
 
 ROOT = pilots.ROOT
@@ -328,6 +329,7 @@ def main(argv: list[str] | None = None) -> int:
             print(dump(rehearse(args.home, args.run_id, co_skills_dir=args.co_skills_dir, prompts=args.prompts)),
                   end='')
         elif args.command == 'run':
+            require(runner.run_process)
             print(dump(run(args.home, args.run_id, co_skills_dir=args.co_skills_dir)), end='')
         else:
             value = report(args.home, args.run_id, rehearsal=args.rehearsal)

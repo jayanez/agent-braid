@@ -17,6 +17,7 @@ import threading
 
 from research.lab.model import Invalid, loads
 from .analysis import _digest
+from .git_analysis_env import asked_once
 from . import git_runtime, git_replay, runtime_policy, runtime_scheduler
 from .git_process import GitInfrastructureFailure
 
@@ -106,6 +107,7 @@ class RuntimeTools:
         _require(path.parent==self.results, 'destination is outside the configured result parent')
         _require(path.name not in {'','.','..'} and not path.is_symlink(), 'invalid result name')
 
+    @asked_once()
     def invoke(self, name, args, cancel_event):
         _require(name in TOOLS, 'unknown runtime tool')
         _require(isinstance(args,dict), 'tool arguments must be an object')

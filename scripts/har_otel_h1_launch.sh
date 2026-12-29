@@ -230,6 +230,8 @@ lab() {
       echo "== done (auth status exit $auth)"; exit "$auth"
       ;;
     run)
+      # The lab account cannot open the ledger of scripts/beta_session_ledger.py, so its sessions cannot be counted (#2054).
+      stop "run is refused: this command reserves no session in the shared ledger"
       [ -t 0 ] || stop "run needs your terminal: it asks for the yes line"
       [ ! -e "$work/run-$attempt.txt" ] && [ ! -L "$work/run-$attempt.txt" ] \
         && [ ! -e "$work/lab/$attempt" ] && [ ! -L "$work/lab/$attempt" ] \

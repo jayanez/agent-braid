@@ -397,4 +397,6 @@ def main(argv: Sequence[str] | None = None, *, env: dict[str, str] | None = None
 
 
 if __name__ == "__main__":
+    if "--plan" not in sys.argv:  # the lab account cannot open the session ledger, so its sessions cannot be counted (#2054)
+        sys.exit("STOP: only --plan runs: this script reserves no session in scripts/beta_session_ledger.py")
     sys.exit(main())

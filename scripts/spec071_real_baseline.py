@@ -11,7 +11,8 @@ dedicated private laboratory home (never the plugin registry you use day to day)
 the profile there through their preview/apply digests, runs, and writes a redacted evidence record:
 
     read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN
-    .venv-speckit/bin/python -m scripts.spec071_real_baseline
+    .venv-speckit/bin/python -m scripts.beta_host_launch --ledger LEDGER --purpose rehearsal --route subscription -- \\
+        scripts.spec071_real_baseline
 
 The report compares the first-attempt proportion with the T010 one and labels it ``route-changed comparison``
 (T010 used an API key). Inside or outside the T010 interval is a finding, not a pass condition (owner, 2026-11-10).
@@ -31,6 +32,7 @@ from agent_braid import lightning_config as config  # noqa: E402
 from agent_braid import lightning_runner as runner  # noqa: E402
 from agent_braid import plugin_registry as registry  # noqa: E402
 from agent_braid.lightning_hosts import Secrets, utc_now  # noqa: E402
+from scripts.beta_host_launch import require  # noqa: E402
 
 T010 = ROOT / "specs/069-aim-request-authoring/evidence/native-runs-baseline-anthropic.json"
 OUT = ROOT / "specs/071-lightning-rollouts-reward/evidence/native-baseline.json"
@@ -45,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default=T010_MODEL, help="pinned Claude Code model (default: the T010 model)")
     parser.add_argument("--output", type=Path, default=OUT)
     args = parser.parse_args(argv)
+    require(runner.run_process)
 
     try:
         runner.parent_gate(dict(os.environ))

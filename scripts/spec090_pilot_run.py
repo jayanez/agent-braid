@@ -31,6 +31,7 @@ from agent_braid import lightning_config as config_mod
 from agent_braid import lightning_runner as runner
 from agent_braid import lightning_store as store_mod
 from scripts import spec090_pilot as pilot
+from scripts.beta_host_launch import require
 
 ROOT = pilot.ROOT
 FREEZE = f'{pilot.PILOT}/FREEZE.json'
@@ -354,6 +355,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == 'rehearse':
             print(pilot.dump(rehearse(args.home, args.run_id, prompts=args.prompts)), end='')
         elif args.command == 'run':
+            require(runner.run_process)
             print(pilot.dump(run(args.home, args.run_id)), end='')
         else:
             value = report(args.home, args.run_id)

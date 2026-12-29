@@ -42,6 +42,7 @@ from agent_braid import lightning_levers as levers
 from agent_braid import lightning_runner as runner
 from agent_braid import lightning_store as store_mod
 from scripts import spec091_build_items as items_mod
+from scripts.beta_host_launch import require
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = 'specs/091-invocation-gate'
@@ -554,6 +555,7 @@ def main(argv: list[str] | None = None) -> int:
             print(dump(rehearse(args.home, args.task, args.run_id, co_skills_dir=args.co_skills_dir,
                                 prompts=args.prompts)), end='')
         elif args.command == 'run':
+            require(runner.run_process)
             print(dump(run(args.home, args.task, args.run_id, co_skills_dir=args.co_skills_dir)), end='')
         else:
             value = report(args.home, args.task, args.run_id, rehearsal=args.rehearsal)
