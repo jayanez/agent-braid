@@ -9,11 +9,11 @@ Stable task IDs. Completion requires obtained evidence. No task changes a tool, 
   The threshold is the owner's decision 7; decision 8 lets the tech lead agent fix the rest. Closes when an independent agent
   has tried to refute the record and failed, and SPEC-079 T010 (#1513) has converged.
   Dependencies: SPEC-079 T010. Files: `evidence/t001-owner-decisions.md`.
-  Verification: procedure_001, procedure_008. Obtained: the record, 2026-12-29; its refutation is pending.
+  Verification: procedure_001, procedure_008. Obtained: the record, 2026-12-29, changed on the same day after the host facts of T005; its refutation is pending.
 
 ## Phase P1 — instrument and package, no measured session
 
-- [ ] T002 (REQ-003 / SC-003, REQ-005 / SC-005, REQ-009 / SC-009, REQ-010 / SC-010): Build the driver in a change of its own: session ledger, isolated profiles, preflight, stop rules, the five checks around the unchanged scorer (section 4), the reading of the raw streams, the list of command forms, the independent count of calls and the kept diagnostic output included, the check between sessions (section 8) with its tests, and the package check (section 3).
+- [ ] T002 (REQ-003 / SC-003, REQ-005 / SC-005, REQ-009 / SC-009, REQ-010 / SC-010): Build the driver in a change of its own: session ledger, isolated profiles, preflight, stop rules, the five checks around the unchanged scorer (section 4), the reading of the raw streams, the reading of the scripts of Codex, the list of command forms, the independent count of calls and the kept diagnostic output included, the check between sessions (section 8) with its tests, and the package check (section 3).
   Dependencies: T001. Files: `scripts/beta_measurement.py`, `tests/test_beta_measurement.py`.
   Verification: procedure_003, procedure_005, procedure_009, procedure_010, with synthetic streams and fake hosts. Obtained: none.
 - [ ] T003 (REQ-006 / SC-006, REQ-011 / SC-011): Write the protocol and the brief of the author; an independent agent reviews both. Neither has a prompt of the set.
@@ -22,10 +22,10 @@ Stable task IDs. Completion requires obtained evidence. No task changes a tool, 
 - [ ] T004 (REQ-002 / SC-002, REQ-011 / SC-011): Four agents make the set: author, reference writer, reader, reviewer (section 7). The package stays outside the repository; its hash, its readers and the result of the package check are recorded.
   Dependencies: T002, T003. Files: `evidence/c1-package-check.json`.
   Verification: procedure_002, procedure_011. Obtained: none.
-- [ ] T005 (REQ-007 / SC-007, REQ-012 / SC-012): After the owner has signed in, and without a session, fix the route, the version, the model id and the settings of each host, `execute` of OpenCode included, the source of the independent count of calls, the places that the check between sessions looks at and the order of the sessions; then the first freeze record, before the candidate is fixed, and the record of the published candidate with its package check.
+- [ ] T005 (REQ-007 / SC-007, REQ-012 / SC-012): After the owner has signed in, and without a session, fix the route, the version, the model id and the settings of each host, the denied tools of OpenCode and the two forms of Codex included, the prompt of the route trials, the source of the independent count of calls, the places that the check between sessions looks at and the order of the sessions; then the first freeze record, before the candidate is fixed, and the record of the published candidate with its package check.
   Dependencies: T003, T004. Files: `evidence/c1-freeze-1.json`, `evidence/c1-candidate.json`.
   Verification: procedure_002, procedure_007, procedure_012. Obtained: none.
-- [ ] T006 (REQ-007 / SC-007, REQ-012 / SC-012): Authorize the route trials with their own dated entry (section 5) and run them, at most three for each host and all published; one trial has a request for a tool that does not exist, for the independent count (section 4); then the second freeze record, which adds only the closed lists with the kind of each tool.
+- [ ] T006 (REQ-007 / SC-007, REQ-012 / SC-012): Authorize the route trials with their own dated entry (section 5) and run them, at most three for each host and all published; one trial has a request for a tool that does not exist, for the independent count (section 4); then the second freeze record, which adds only the closed lists with the kind of each tool, the hosts that need the count and the form of Codex that holds.
   Dependencies: T005. Files: `evidence/c1-trials-authorization.md`, `evidence/c1-route-trials.json`, `evidence/c1-freeze-2.json`.
   Verification: procedure_007, procedure_012. Obtained: none.
 

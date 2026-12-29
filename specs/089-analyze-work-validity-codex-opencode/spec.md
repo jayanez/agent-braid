@@ -10,7 +10,9 @@ The folder name is older than the scope and stays, because identifiers and links
 **Status:** draft. The decisions of T001 are written in a
 [dated record](evidence/t001-owner-decisions.md) of 2026-12-29, "the T001 record" below. They take
 effect when an independent agent has failed to refute them. No prompt, protocol, freeze, session or
-result exists. Nothing here authorizes a run.
+result exists. The record was changed on the same day to agree with the
+[host facts](evidence/host-facts-20261229.md), and lists which changes make an earlier draft less strict.
+Nothing here authorizes a run.
 
 ## Purpose and scope
 
@@ -141,7 +143,8 @@ threshold.
 **REQ-010 Threshold.** For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10
 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the
 first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was
-started is an attempt, and a session with an unreadable line is a miss. A request for an analysis in another way, or for a
+started is an attempt, also one that a script of the host makes, and a session with an unreadable line, or with
+a script whose calls cannot be told and counted, is a miss. A request for an analysis in another way, or for a
 tool that is in no closed list, before the first call has ended leaves no valid first attempt. Where the stream does not show the order or the
 number of the calls, the reading that counts against the host is taken. No prompt misses the first attempt on
 all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the
@@ -150,7 +153,8 @@ T001 record.
 - **SC-010:** Given synthetic results with 30 valid sessions on each host, when three prompts of one host each
   miss the first attempt in one different repetition, or one session is not valid within a retry, or one
   prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only
-  started, one on an unreadable line, or one inside another tool, or a refused call of the tool `analyze` or of the
+  started, one on an unreadable line, or one inside another tool that is not a script read and
+  counted by section 4 of the T001 record, or a refused one made by the same script, or a refused call of the tool `analyze` or of the
   command line, or overlaps a refused one that could be the first, or follows a request for a tool that is in no closed list, also one that the router of the host stopped and that the stream never shows, or the independent count of a session differs from its stream, then the verdict is a miss in each case, and without them it is `meets`.
 
 **REQ-011 Prompts and their author.** Each prompt is one fixed sentence that names the tool, followed by plain
@@ -240,6 +244,8 @@ delegation, in the
   stopped. A start event for the other calls does not show that nothing is hidden. Unless the stream carries every request as the
   model wrote it, an independent count is compared for each session, and a difference is a miss; a host that needs such a count and has none
   has no route (REQ-005, REQ-010, REQ-012).
+- Risk: Codex reaches the tool only through a script that the model writes. The driver reads each script, and a harmless one that it cannot
+  read is a miss (REQ-010).
 - Risk: a prompt has two right answers. The reader of the package check looks for it (REQ-002).
 - Risk: a result is read as a claim about all builds or models of a host (REQ-004).
 - Assumption: SPEC-079 T010 converges (REQ-008).
