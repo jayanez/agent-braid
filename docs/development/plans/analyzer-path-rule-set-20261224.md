@@ -994,7 +994,8 @@ Real old versions (run 52406057642 of `old-git.yml`, on `8a86fee1`; the six reco
 started through Agent Braid, in any of the 16 tries of each job. The controls show that plain Git commands do start them: in all
 six versions `git status` started the monitor and the hook, `git diff` the monitor, and `git cat-file` the program of the promisor
 remote. A plain `git fetch` started that last program with the five built versions and not with the one of Debian; the rule goes by
-the number and refuses the partial clone there too. 2.30.2 was refused in every way. From 2.31.0 on, commits and working trees were
+the number and refuses the partial clone there too. 2.30.2 was refused in every way but one that
+this run cannot tell: the hook check answered `{}`, as it does with every version. From 2.31.0 on, commits and working trees were
 answered in the repositories of the user itself, and `analyze`, `prepare` and the integration command refused the partial clone. So findings 3 and 26 of the security
 review are corrected for what these jobs tried.
 
