@@ -177,7 +177,7 @@ def _own_data(root: str, together: frozenset[str]) -> Path | None:
         if kind != 'own':
             if where.name != '.git' or str(where.parent) not in together:
                 return None
-            git_place.own_refs(where)  # only now: nothing of a repository outside the workspace is opened
+            git_place.own_refs(where)  # only now: of a repository outside the workspace `place` opens the two link files
         return where
     except git_place.Elsewhere:
         return None
@@ -309,10 +309,11 @@ class _Run:
                           separators=(',', ':'))
 
 
+MAX_TEXT = 2000  # characters, as `view_inbox.MAX_TEXT_LENGTH`; that module is loaded only to send
 INBOX_DEADLINE = 1.5  # seconds, for H3 to H6
 INBOX_GRACE = 0.2  # after it, instead of GRACE: with the start of Python, the process ends within 2 s
 # Handler -> its event, and the envelope fields it adds with their names in the hook input, as the host probe fixed them
-# (O4.5). The text of a question is not among them: SPEC-061 T095 has not recorded its decision, so no switch is read.
+# (O4.5). The text of a question is not among them: it is added only with the user's switch on (`_question_text`).
 ENVELOPES = {
     'H3': ('Stop', {}),
     'H4': ('PreToolUse', {'toolName': 'tool_name', 'toolUseId': 'tool_use_id', 'agentId': 'agent_id'}),
@@ -325,7 +326,15 @@ _NO_FAILURE = ('sent', 'no-viewer', 'several-viewers')
 _FAILURES = {'timeout': 'timeout', 'invalid': 'malformed-input'}
 
 
-def _envelope(handler: str, raw: bytes) -> tuple[str, dict]:
+def _question_text(call) -> str | None:
+    """The question strings of an `AskUserQuestion` call and nothing else of it, or None: without them the row still matters."""
+    questions = call.get('questions') if isinstance(call, dict) else None
+    asked = [item['question'] for item in questions if isinstance(item, dict) and isinstance(item.get('question'), str)
+             ] if isinstance(questions, list) else []
+    return '\n'.join(asked)[:MAX_TEXT] or None
+
+
+def _envelope(handler: str, raw: bytes, with_text: bool) -> tuple[str, dict]:
     """The `cwd` of the input and the envelope without its branch. The sender checks the values, by the viewer's rules."""
     if len(raw) > MAX_INPUT:
         raise Failure('over-bound')
@@ -337,6 +346,8 @@ def _envelope(handler: str, raw: bytes) -> tuple[str, dict]:
     _need(isinstance(value, dict) and value.get('hook_event_name') == event and isinstance(value.get('cwd'), str))
     fields = {field: value[name] for field, name in {'sessionId': 'session_id', **names}.items()
               if value.get(name) is not None}
+    if with_text and handler == 'H4' and (text := _question_text(value.get('tool_input'))) is not None:
+        fields['text'] = text
     return value['cwd'], {'v': 1, 'handler': handler, 'event': event, **fields}
 
 
@@ -360,7 +371,8 @@ class _InboxRun(_Run):
     def _check(self) -> None:
         if notices.setting(self.home, notices.INBOX)[0] != 'on':
             return
-        cwd, envelope = _envelope(self.handler, sys.stdin.buffer.read(MAX_INPUT + 1))
+        cwd, envelope = _envelope(self.handler, sys.stdin.buffer.read(MAX_INPUT + 1),
+                                  notices.setting(self.home, notices.INBOX_TEXT)[0] == 'on')
         usable, registered = _roots(self.home)
         with suppress(OSError):
             notices.sweep(registered)

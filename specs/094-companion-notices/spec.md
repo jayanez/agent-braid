@@ -455,7 +455,7 @@ The session and agent identifiers travel only in the body of that loopback reque
 
 The text of a question leaves the hook process only when the user has turned that on at the source with `agent-braid plugin notices --inbox-text on` (default `off`) and has also started the viewer with its own text switch. Text means only the question strings of an `AskUserQuestion` call seen by H4, at most 2,000 characters: no option labels, no header, nothing from H5 or H6, and never an answer. It then travels only in the body of the loopback request. It is never written to the record, an argument, an environment value or a temporary file.
 
-Until the security review of SPEC-061 T095 has recorded its decision on the stale owner file of ADR 0032, the envelope never carries `text`, whatever the two switches say. The reason is that with text on, a foreign process that listens on the viewer's port would receive question content (item 14 of the [record of SPEC-061 T089](../061-activity-viewer/evidence/delegated-decisions-inbox-20261224.md)).
+SPEC-061 T095 decided on 2026-12-29 that a text leaves the process only after the viewer has [proved itself](../061-activity-viewer/amendment-inbox-20261224.md#the-proof-before-a-text) on the same connection. The reason is that with text on, a foreign process that listens on the viewer's port would receive question content (item 14 of the [record of SPEC-061 T089](../061-activity-viewer/evidence/delegated-decisions-inbox-20261224.md)).
 
 ### The seeded measurement (T012)
 
