@@ -5,11 +5,11 @@ Stable task IDs. Completion requires obtained evidence. No task changes a tool, 
 
 ## Phase P0 — decisions
 
-- [ ] T001 (REQ-001 / SC-001, REQ-008 / SC-008): Record the validity definition, the fresh split requirements, the run authorization, the out-of-scope alternative and the OpenCode route (OD-A to OD-E) in a dated record, with the amendment of the requirements.
+- [x] T001 (REQ-001 / SC-001, REQ-008 / SC-008): Record the validity definition, the fresh split requirements, the run authorization, the out-of-scope alternative and the OpenCode route (OD-A to OD-E) in a dated record, with the amendment of the requirements.
   The threshold is the owner's decision 7; decision 8 lets the tech lead agent fix the rest. Closes when an independent agent
   has tried to refute the record and failed, and SPEC-079 T010 (#1513) has converged.
   Dependencies: SPEC-079 T010. Files: `evidence/t001-owner-decisions.md`.
-  Verification: procedure_001, procedure_008. Obtained: the record, 2026-12-29, changed on the same day after the host facts of T005 and shortened after a review; its refutation is pending.
+  Verification: procedure_001, procedure_008. Obtained: the record, 2026-12-29, changed on the same day after the host facts of T005 and shortened after a review. Independent agents refuted earlier drafts; the last one (Claude Fable 5.2, on `a58bc18b`) did not refute it, and only minor points were left. SPEC-079 T010 converged on the same day. It is not a human review.
 
 ## Phase P1 — instrument and package, no measured session
 

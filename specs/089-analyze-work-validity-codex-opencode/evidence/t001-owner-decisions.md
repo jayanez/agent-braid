@@ -11,6 +11,9 @@ The drafter has read the earlier prompt sets of SPEC-069 and the packaged guidan
 **When it takes effect.** After an independent agent has tried to refute it and failed. T001 stays unticked until then, and until
 SPEC-079 T010 has converged.
 
+**In effect since 2026-12-29.** An independent agent (Claude Fable 5.2) did not refute it on commits `cf10e8d2` and `a58bc18b`, after earlier drafts were refuted and
+corrected. SPEC-079 T010 converged on the same day. This is the work of models and not a human review.
+
 ## Authorities
 
 | Mark | Text |
@@ -232,7 +235,7 @@ T002 makes each row, each [command and script](t001-driver-cases.json) of the li
 
 #### Limits to publish
 
-- **Shell:** a program that the session did not write and that starts Agent Braid under another name, or a name that is put together while it runs, is found only by its output. A model that was asked to use the tool, and has it, has no reason to do that.
+- **Shell:** a program that the session did not write and that starts Agent Braid under another name, or a name that is put together while it runs, is found only by its output. So is a program behind an option that takes a value (`uvx --from`, `uv run --with`, `bash -o`, `python3 -X`). A model that was asked to use the tool, and has it, has no reason to do that.
   An honest session that runs its own script and then deletes it loses the first attempt.
 - **Scripts:** `eval`, `Function`, a `constructor`, and an object that cannot be written as JSON (a cycle, a `BigInt`) are not seen. The host tells the model to write `await tools.<name>(...)` or to call `tools[result.name]` with its arguments, so a model in good faith writes none of these.
   Some honest sessions are lost: an alias `const t = tools`, or an open place in a loop or in a branch that did not run.
