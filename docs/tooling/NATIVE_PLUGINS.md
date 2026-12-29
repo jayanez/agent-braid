@@ -27,6 +27,7 @@ page is reference:
 | `analyze-work` request kinds and the alpha.8 release notes | [`analyze-work` request kinds](#analyze-work-request-kinds-spec-069) |
 | Where data lives, updating and removal | [Storage, updates and removal](#storage-updates-and-removal) |
 | Maintainer build of a local distribution | [Build a local distribution](#build-a-local-distribution-maintainers) |
+| Check that a release comes from the build workflow | [Check a release before you install it](#check-a-release-before-you-install-it) |
 | Cut and publish a release (maintainers) | [RELEASE_RUNBOOK.md](RELEASE_RUNBOOK.md) |
 | Alpha.9 release notes | [RELEASE_NOTES_ALPHA9.md](RELEASE_NOTES_ALPHA9.md) |
 | Alpha.10 release notes | [RELEASE_NOTES_ALPHA10.md](RELEASE_NOTES_ALPHA10.md) |
@@ -61,7 +62,7 @@ The previous `0.1.0-alpha.6` is pinned by tag `agent-braid--v0.1.0-alpha.6` at
 `78cc45a3f1c5dbc7b43e0ce5024fc5d1c5da053e` and is the rollback target; it adds registry
 quarantine, the `telemetry-audit` skill and `pluginVersion` in `plugin-status` (see the
 [alpha.6 record](../../specs/046-native-ai-plugins/release-acceptance-alpha6.md)).
-The Python package version (`0.1.0a3` in this source tree) is a separate line from the plugin version
+The Python package version (in `agent_braid/__init__.py`) is a separate line from the plugin version
 (see the version update notes under local telemetry consent).
 The earlier `0.1.0-alpha.5` is pinned by tag `agent-braid--v0.1.0-alpha.5` at
 `07e5973fe819591854e6df8bca169b5ec82eae05`; it adds opt-in
@@ -153,7 +154,7 @@ and none found is refused) as appropriate. `--host opencode` refuses when
 `claude` only and never touches OpenCode. A reviewed source commit can
 replace `develop` in the download URL; `--ref TAG` pins the distribution ref.
 `--marketplace /absolute/local/catalog` supports an unpublished local candidate.
-The installer needs curl only for fetching this script and never downloads a
+For OpenCode that catalog must be a Git repository. The installer needs curl only for fetching this script and never downloads a
 Python environment, uses sudo, starts a provider session or modifies repository
 configuration. Every selected host is preflighted before the first mutation.
 
@@ -163,7 +164,11 @@ The installer stops with exit code 2, before any change, when:
   later. It names the platform it found and points to the [Python fallback](INSTALL.md).
   On WSL it installs the Linux package and says that WSL has not been observed;
 - Claude Code is selected and is older than 2.1.292, the oldest version on which an
-  installation of this plugin was observed, or its version cannot be read.
+  installation of this plugin was observed, or its version cannot be read;
+- after `0.1.0-alpha.10`: Codex is older than 0.164.0 or OpenCode is older than 2.1.4, the oldest versions on which an
+  installation was observed, or the version cannot be read;
+- after `0.1.0-alpha.10`: Codex or OpenCode is selected and the package, or the OpenCode configuration, does not pass the
+  checks of [the next section](#what-the-installer-does-on-codex-and-opencode).
 
 For Claude Code, a rerun also updates: when the `agent-braid` marketplace is already there,
 the installer runs `claude plugin marketplace update agent-braid` and
@@ -190,18 +195,71 @@ If a host has to ask something, run its native command from this page yourself.
 If a native manager fails after an earlier operation succeeds, inspect its
 output and rerun the same selection; native managers own idempotency.
 
+### What the installer does on Codex and OpenCode
+
+After `0.1.0-alpha.10`, `--host codex` and `--host opencode` install and update in the same way. The commands come from the public
+source of [Codex 0.177.4](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/cli/src/marketplace_cmd.rs) and
+[OpenCode 2.1.4](https://github.com/anomalyco/opencode/tree/v2.1.4/packages/cli/src/commands/handlers/plugin).
+
+**What was run with the real hosts:** this installer with Codex 0.180.0 and OpenCode 2.6.7, on macOS on 2026-12-29, without a session
+and with a local repository in the place of the public address. It installed a tag and `plugin-dist`, updated along `plugin-dist` with
+a rerun, to a test package made from `0.1.0-alpha.10`, and changed from `0.1.0-alpha.9` to `0.1.0-alpha.10` and back with the steps of the
+[table below](#update-pin-roll-back-uninstall). **Tested only with programs that stand in for the hosts:** the refusals, a run that is
+interrupted, and `--uninstall`. Not run: Linux, and the public address.
+
+1. **Before a host changes,** it downloads the package with Git into a private directory below `~/.cache/agent-braid` and
+   compares names, bytes and executable bits with `package-inventory.json`. A release tag must be the version in the package.
+   The directory is removed at the end. The host then downloads the package again, so the download is twice as large. This
+   finds a damaged package; it does not prove who published it.
+2. **It runs the commands of the host.** Codex: `plugin marketplace add`, on a rerun also
+   [`plugin marketplace upgrade`](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/core-plugins/src/marketplace_upgrade.rs),
+   then `plugin add`. OpenCode: `plugin add`, and `plugin update` only when
+   [its cache](https://github.com/anomalyco/opencode/blob/v2.1.4/packages/util/src/npm.ts) has another package. `plugin update`
+   can start the background service of OpenCode; no model session starts. Until that service has loaded its plugins, OpenCode 2.6.7
+   answers that the source is not configured; the installer then asks again, for about a minute.
+   Codex 0.177.4 stops each Git command of `plugin marketplace upgrade` after 30 seconds, and has no setting for it; read in the
+   source, not measured. `plugin marketplace add` has no such limit. When the upgrade fails, the installer prints the way around:
+   `codex plugin marketplace remove agent-braid` and the line to run again. The installed plugin stays in the cache of Codex until
+   the new one replaces it.
+3. **It compares what the host installed** with the verified package, and only then prints the version. Any difference ends with
+   exit code 2. `opencode plugin update` keeps its cached copy while the Git revision is the same, even when a file in it was
+   added or changed; the installer then prints the command that deletes the copy.
+
+**Another source is refused** with exit code 2, the command that removes it and the line to run again. A tag and `plugin-dist` are
+two sources. On Codex the host decides. On OpenCode the installer reads the user and system configuration, the file in
+`OPENCODE_CONFIG` and the text in `OPENCODE_CONFIG_CONTENT` before it changes a host, and refuses every other source of the plugin,
+an MCP server named `agent-braid` and copied `agent-braid-*` skills: with two of them, one hides the other. It also refuses a copy
+or a link of the package in the directories `plugin` and `plugins` of the user and system configuration, which
+[OpenCode loads without an entry](https://github.com/anomalyco/opencode/blob/v2.1.4/packages/core/src/plugin/source-directory.ts).
+It does not look at project files or at the directories in `skills.paths`. For the project files and for the `skills.paths` of the
+user and project configuration run [`plugin doctor --host opencode`](#the-same-server-or-skills-twice). The doctor does not read
+`OPENCODE_CONFIG`, `OPENCODE_CONFIG_CONTENT`, `OPENCODE_CONFIG_DIR` or the system configuration, so nothing checks the `skills.paths`
+that those name. Neither of the two reads the `plugin` and `plugins` directories of a project, the managed preferences of macOS
+(`ai.opencode.managed.plist`), a configuration that OpenCode loads from a server, or a value written as `{env:NAME}` or
+`{file:PATH}`. The variables are those of the terminal that runs the installer.
+
+**If a run is interrupted,** run it again. The old installation stays until the host has the new one.
+
+`--uninstall --host codex`, `claude`, `opencode` or `all` removes the plugin and its marketplace with the commands of the
+[table below](#update-pin-roll-back-uninstall); for OpenCode it finds the exact source. What it cannot remove, it names, with exit
+code 2; so it does when a host fails to list what it has. A command that fails does not stop the removal from the other hosts. Workspaces, results and consents stay, and installing never gives a consent.
+
 ### Update, pin, roll back, uninstall
 
-`<version>` is a published version, such as `0.1.0-alpha.10`; the installer is the file from the section above. Restart the host
+`<version>` is a published version, such as `0.1.0-alpha.10`; `agent-braid-install.sh` is the file that you downloaded in
+[Install for your user](#install-for-your-user). Restart the host
 or reconnect MCP afterwards.
 
 | | Claude Code | Codex (not qualified for the pilot) | OpenCode (not qualified for the pilot) |
 |---|---|---|---|
-| **Update** from the same source | `claude plugin marketplace update agent-braid && claude plugin update agent-braid@agent-braid --scope user` | no observed command: see `codex plugin --help` | `opencode plugin update`; a source pinned to a tag reports no update |
-| **Pin** one version, or change to another one | `claude plugin marketplace remove agent-braid`, then `sh agent-braid-install.sh --host claude --ref agent-braid--v<version>` | not observed; `sh agent-braid-install.sh --host codex --ref agent-braid--v<version>`, then check the version with `codex plugin list` | [remove it](#opencode-from-010-alpha7), then `sh agent-braid-install.sh --host opencode --ref agent-braid--v<version>` |
-| **Roll back** | as **Pin**, with the earlier version | as **Pin**, with the earlier version; not observed | as **Pin**, with the earlier version (`0.1.0-alpha.7` or later) |
-| **Uninstall** | `claude plugin uninstall agent-braid@agent-braid --scope user && claude plugin marketplace remove agent-braid` | `codex plugin remove agent-braid@agent-braid` | `opencode plugin remove '<the exact source in its configuration>'` |
+| **Update** from the same source | `claude plugin marketplace update agent-braid && claude plugin update agent-braid@agent-braid --scope user` | rerun `sh agent-braid-install.sh --host codex`, or `codex plugin marketplace upgrade agent-braid`. If the upgrade times out after 30 seconds, as **Pin**, with the same source | rerun `sh agent-braid-install.sh --host opencode`, which compares the result ([the command of the host can do nothing](#opencode-from-010-alpha7)); a source pinned to a tag reports no update |
+| **Pin** one version, or change to another one | `claude plugin marketplace remove agent-braid`, then `sh agent-braid-install.sh --host claude --ref agent-braid--v<version>` | `codex plugin marketplace remove agent-braid`, then `sh agent-braid-install.sh --host codex --ref agent-braid--v<version>`; check the version with `codex plugin list` | [remove it](#opencode-from-010-alpha7), then `sh agent-braid-install.sh --host opencode --ref agent-braid--v<version>` |
+| **Roll back** | as **Pin**, with the earlier version | as **Pin**, with the earlier version | as **Pin**, with the earlier version (`0.1.0-alpha.7` or later) |
+| **Uninstall** | `claude plugin uninstall agent-braid@agent-braid --scope user && claude plugin marketplace remove agent-braid` | `codex plugin remove agent-braid@agent-braid && codex plugin marketplace remove agent-braid` | `opencode plugin remove '<the exact source in its configuration>'` |
 
+- On which Codex and OpenCode these steps were run is in [the section above](#what-the-installer-does-on-codex-and-opencode).
+- On Codex the removal of the marketplace alone does not uninstall the plugin: `codex mcp list` still shows its server, until the
+  installer puts the other version there.
 - None of these commands changes your registry, results and consents. To delete them too, run [`plugin delete-data`](#delete-all-local-data)
   **before** you uninstall.
 - An earlier version has the defects that a later one corrected, and can refuse a consent that it does not know: read the
@@ -284,7 +342,9 @@ outside every tool, skill and command.
 - `opencode plugin update` reinstalls a branch-pinned source (the default
   `plugin-dist`) into a new cache directory under `$XDG_CACHE_HOME/opencode/npm/`;
   the configuration string is unchanged and the old directory stays on disk. A
-  tag-pinned source reports no update.
+  tag-pinned source reports no update. With OpenCode 2.6.7, when the command itself had to start the background service,
+  `opencode plugin update SOURCE` ended with "Plugin is not configured", because the plugins were not loaded yet: run it again. Without a source
+  it can end with no error and no update for the same reason: check the version afterwards, or rerun the installer.
 - `opencode plugin remove` needs the **exact** source string from the
   configuration. The plugin id and the package name `agent-braid` answer "not
   configured" with exit status 0. Removal edits the global configuration and
@@ -1290,6 +1350,53 @@ entries/skills are removed; modified/shared bytes and results are retained and
 reported. Registration in the new plugin is a separate preview. Unreceipted
 configuration is not adopted. Existing Python environments can remain installed.
 
+## Check a release before you install it
+
+**For versions after `0.1.0-alpha.10`.** That version and the earlier ones have no attestation, and the check fails for them.
+
+Each release has two files: the source archive, and an inventory with the SHA-256 of every file of the tag. The
+[plugin build workflow](../../.github/workflows/plugin-build.yml) attests both: GitHub signs that this workflow of this repository made them from one commit.
+The commands below verify that statement, and then compare the tag with the inventory.
+
+You need Git, `shasum`, `bash` and the [GitHub CLI](https://cli.github.com/) with a login of any account (2.108 has these options; older versions were not looked at). Put this in a file, in a new empty
+directory, with the version and the **source** commit that the release page names, and run it with `bash`:
+
+<!-- step: check-release -->
+```sh
+set -euo pipefail
+VERSION=<version, such as 0.1.0-alpha.11>
+SOURCE=<source commit, 40 characters>
+REPO=jayanez/agent-braid
+INVENTORY=agent-braid-$VERSION-files.sha256
+ARCHIVE=agent-braid-$VERSION-source.tar.gz
+gh release download "agent-braid--v$VERSION" --repo "$REPO" --pattern "$INVENTORY" --pattern "$ARCHIVE"
+for FILE in "$INVENTORY" "$ARCHIVE"; do
+  gh attestation verify "$FILE" --repo "$REPO" --signer-workflow "$REPO/.github/workflows/plugin-build.yml" \
+    --source-ref refs/heads/develop --source-digest "$SOURCE" --deny-self-hosted-runners
+done
+git -c advice.detachedHead=false clone -q --depth 1 --branch "agent-braid--v$VERSION" "https://github.com/$REPO.git" package
+(cd package && find . -path ./.git -prune -o ! -type d -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | diff "$INVENTORY" -
+grep -q "\"sourceCommit\": \"$SOURCE\"" package/plugins/agent-braid/provenance.json
+grep -qxF "  \"version\": \"$VERSION\"," package/plugins/agent-braid/provenance.json
+echo 'the tag is what the workflow attested'
+```
+
+Only the last line means that it passed. A changed, missing or added file is shown by `diff`; a changed inventory or archive, or another commit, is refused by `gh`.
+When the package says another version than the release, as an older build under a new name does, it stops without a message.
+Afterwards `package/plugins/agent-braid/launch plugin doctor` also compares the executable bits.
+
+**What it does not prove.**
+
+- It is not a signature of the owner. It says which workflow and which commit made the files, not that a person approved them or that the code is good.
+  Whoever controls the repository can have other files attested, from another commit.
+- It does not say that this build is the one that was chosen for the release. Every build on `develop` is attested, also several commits with the same version, and
+  each commit in three variants: without the [notices companion](#notices-companion-experimental-unreleased), with its inbox only, and with all of it. The check does not say
+  which variant a release has; `scripts/check_notices_release.py` does.
+- Your host does not do this check, and it downloads the package again. `plugin-dist`, which the default installation follows, is a branch that the host
+  reads without verifying and that can move. To install exactly what you checked, give your host the absolute path of `package` as the marketplace, without `--ref`.
+  An installation from a directory gets no updates from GitHub.
+- It trusts GitHub, which runs the workflow and keeps the attestation.
+
 ## Build a local distribution (maintainers)
 
 Use an isolated **Python 3.12** environment with the hash-locked build tools, a clean
@@ -1341,7 +1448,8 @@ output path. On a CI runner set `HOME` to a temporary directory, because upstrea
 files contain the runner's own home path. The
 [plugin build workflow](../../.github/workflows/plugin-build.yml) builds twice on macOS arm64
 and Linux x86_64, compares the digests and the source archives, and uploads the build with its source archive beside it. It does so for each of the three
-variants of the notices companion: `none`, `inbox` and `full`. It publishes nothing.
+variants of the notices companion: `none`, `inbox` and `full`. It publishes nothing. On `develop` it also attests the inventory and the source archive of the Linux
+builds, for the [check of a release](#check-a-release-before-you-install-it).
 
 The candidate for a publication is one artifact, `agent-braid-plugin-ubuntu-24.04-VARIANT`, uploaded by
 the run of that workflow on the release commit and kept there for 14 days. It carries both
@@ -1401,8 +1509,8 @@ not replace the reviews and host observations that SPEC-094 asks for.
 
 Use the resulting absolute catalog path with the commands above, omitting `--ref`
 for local directories. Installed diagnostics verify file inventory and executable
-modes; that detects drift, not publisher authenticity. Verify the release/ref and
-provenance before installing. See [submission readiness](plugin-submissions/README.md)
+modes; that detects drift, not publisher authenticity. [Check the release](#check-a-release-before-you-install-it)
+before installing. See [submission readiness](plugin-submissions/README.md)
 for official ecosystem constraints and [SPEC-046](../../specs/046-native-ai-plugins/spec.md)
 for requirements, validation boundaries and remaining acceptance.
 

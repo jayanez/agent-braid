@@ -15,20 +15,23 @@ without `--ref`, or updates such an installation. Moving it is a separate decisi
 | source archive | the corresponding source, in the directory `build-source` beside the build. The package does not have it: `provenance.json` has its SHA-256 and its address in the release |
 | digest | the `treeSha256` of the build: one hash over every path, content and executable bit |
 | candidate | the Linux artifact of the run of `plugin-build.yml` on the source commit. One artifact carries both runtimes, and exactly its bytes are qualified and published |
+| release inventory | `agent-braid-<version>-files.sha256` in that artifact: the SHA-256 of every file of the tag, so of the build and of the `README.md` that step 5 adds |
+| attestation | the statement that `plugin-build.yml` signs through GitHub: this workflow, on this commit of `develop`, made a file with this SHA-256. It is made for the release inventory and the source archive |
 | variant | whether the build has the notices companion: `none`, `inbox` or `full`. Only `none` is an ordinary release |
 
-You need: write access to the repository, `gh` with a login, Git 2.31 or later, `bash`, `shasum`, Python 3.12 or later, 5 GB of disk,
+You need: write access to the repository, `gh` with a login (2.108 has every option used here; older versions were not looked at), Git 2.31 or later, `bash`, `shasum`, Python 3.12 or later, 5 GB of disk,
 and for the qualification on macOS an official copy of the host. Keep one private directory for the release, outside every repository.
 
 ## 1. Set the version
 
 In one pull request to `develop`:
 
-1. `VERSION` in `scripts/build_native_plugin.py`; the same text in `integrations/agent-braid-notify/.claude-plugin/plugin.json`, in the
-   example of `--ref` in `install.sh`, in `tests/test_plugin_package.py` and, with the name of the new notes, in `tests/test_pilot_docs.py`, and in every installed path, example and
-   statement about the current version that `git grep -n '<old version>' -- docs/pilot docs/tooling install.sh integrations scripts` shows.
-   A record of what was measured or observed on the old version keeps its number, and so do the notes of that version.
-2. The Python package has a version of its own (`pyproject.toml`, `agent_braid/__init__.py`). Change it only for a release of that package.
+1. `VERSION` in `scripts/build_native_plugin.py`, and the same text in `tests/test_plugin_package.py`. The builder writes it into every manifest, also into the one
+   of the notices companion. Then read what `git grep -n '<old version>' -- docs/tooling install.sh integrations scripts` shows: a statement about the source tree
+   should not name a version. What names the published release, such as `docs/pilot`, changes after the publication ([step 8](#8-check-it-as-a-user)), and a record of
+   what was measured or observed on the old version keeps its number.
+2. The Python package has a version of its own: `pyproject.toml`, `agent_braid/__init__.py`, `scripts/verify_installed_tooling_v2.py`, `README.md`, `docs/STATUS.md`
+   and `tests/test_spec060_release.py`. Change it only for a release of that package.
 3. New release notes, `docs/tooling/RELEASE_NOTES_ALPHA<N>.md`, marked as a draft: what changed, how to install, update and go back, the known
    limits, what was checked on which system, and what [GOVERNANCE.md](../../GOVERNANCE.md) asks of every release, with its `independent_validation` state. Link them from
    `NATIVE_PLUGINS.md`.
@@ -49,11 +52,46 @@ In one pull request to `develop`:
 Merge it when the CI is green. No product file may change between this commit, the source commit, and the publication: each change needs a new build and
 every later step again.
 
+### The release commit of the beta
+
+The beta is built from a commit of its own, which differs from the candidate commit only in labels. The [exit matrix](../development/plans/alpha-exit-matrix-20261222.md)
+(item 9 of AXM-V, item 5 of AXM-P) lists the files that may change. A change anywhere else makes rows that were met on the candidate not evaluable for the beta. So:
+
+- Everything else is done before the candidate, item 4 above included. The notes of the beta are in the release commit, but the link to them in `NATIVE_PLUGINS.md` comes
+  after the publication.
+- Nothing else is merged to `develop` between the two commits, because step 3 accepts only a build of `develop`.
+- The candidate is itself published between the two commits, by this runbook, as a pre-release still labelled alpha: rows AXM-08 and AXM-09 need it. **Its edits of the
+  repository in steps 4 and 8 wait:** the figures in the release notes, the acceptance record, and the pages, tests and scripts that name the latest release. The figures go
+  only into the release page (`NOTES`), and all of it is kept in the private directory or in a pull request that is not merged. For the candidate, the commit with the
+  final texts in step 4 is the candidate commit, also for `CHECKOUT` and the links of `NOTES`.
+- Merge these edits, and the evaluation record that names both commits, after the release commit and its two builds of step 2, or when it is decided that there is no beta.
+- `ARCHITECTURE.md` is in the list. Leave it alone: it has no maturity label, and assurance records have its SHA-256.
+
+Try that commit before the candidate is fixed, and again on the candidate. The script clones the commit that is checked out into a temporary directory, changes the labels
+there, commits, and runs the tests that read them. It pushes nothing and needs no network. Use an environment that has the dependencies of the tests. `--version` and
+`--package-version` give other versions than the first beta:
+
+```sh
+python3 scripts/try_release_commit.py
+```
+
+Exit status 0 means that the changes are allowed, that no other file names a version of the Python package, and that none of these tests fails only in the release commit. It does not replace the CI. Read the lines that it prints at
+the end. `LABELS` in the script has the edits of the trial; the words of the real maturity labels are decided with the release. When the release commit exists, compare
+the two. This prints every changed line for the evaluation record, and ends with 1 when a change is not
+allowed: a listed file may only be edited, and only release notes and a release record may be new:
+
+```sh
+python3 scripts/try_release_commit.py --compare <candidate commit> <release commit>
+```
+
 ## 2. Build twice
 
 The merge starts `plugin-build.yml` on `develop` (or start it by hand: `gh workflow run plugin-build.yml --ref develop`). It builds each variant
 twice on both systems, compares the files, runs `plugin doctor`, the false-safe corpus and `scripts/reproduce_native_plugin.py` on the build, and uploads
 it for 14 days. The digest is in the summary of the run.
+
+When all of that passed, a last job attests the release inventory and the source archive of each Linux artifact, and checks that a changed copy of them is refused.
+It runs only on `develop`. A run whose attestation failed is not successful, and step 3 refuses its build.
 
 Start the workflow a second time by hand before `develop` moves, because it takes the tip, so that you have two artifacts of two runs of one commit.
 Then, in the private directory, put this in a file and run it with `bash`:
@@ -68,12 +106,16 @@ for run in "$RUN_ID" "$SECOND_RUN_ID"; do
   gh run download "$run" --name "agent-braid-plugin-ubuntu-24.04-$VARIANT" --dir "$run"
   tar -xzf "$run/agent-braid-plugin.tar.gz" -C "$run"
 done
-diff -r "$RUN_ID/build" "$SECOND_RUN_ID/build" && diff -r "$RUN_ID/build-source" "$SECOND_RUN_ID/build-source" && echo identical
+diff -r "$RUN_ID" "$SECOND_RUN_ID" -x agent-braid-plugin.tar.gz && echo identical
 "$RUN_ID/build/plugins/agent-braid/launch" plugin doctor
 ```
 
 `gh` must run inside a clone of the repository, or with `--repo OWNER/NAME`. Any difference stops the release. `plugin doctor` must say that
 `package.status` is `verified` and show the new `pluginVersion`.
+
+**The published build is the attested one because its bytes are.** Take the build, the release inventory and the source archive from the artifact of the first run, never from
+a build of your own. An attestation is bound to the SHA-256 of a file and to the source commit, not to a run. Both runs make the same bytes on one commit, so
+both attest the same files, and either statement is enough. Step 4 stops when the files that you are about to publish have none.
 
 To check the package by hand as the workflow does, without a host (`macos-arm64` or `linux-x86_64`; `CHECKOUT` is a clone at the source commit):
 
@@ -87,9 +129,12 @@ RUN_ID=<first run> CHECKOUT=<absolute path of the clone>
 
 1. Run `plugin-qualification.yml` from `develop` with the version, the number of the first run, the variant and its digest; once more with `host`
    set to `claude-code` if the first had none. It installs, updates from the published version, goes back to it and uninstalls.
-2. On macOS run `scripts/qualify_beta_candidate.py` by hand with `--host claude-code`; its first lines and `--help` give the parameters. `--baseline` is a clone of the published
+2. On macOS run `scripts/qualify_beta_candidate.py` by hand with `--host claude-code`; its first lines and `--help` give the parameters. Then again with
+   `--host codex` and with `--host opencode`. `--host-executable` is the program of that host in an exact version, never the one that a user works with. `--baseline` is a clone of the published
    tag without its `.git` but with its `README.md`, `--baseline-sha256` the `BASELINE_SHA256` of step 1, `--source-archive` the file in `build-source` of the first artifact, and `--second-build` the build of the other.
-3. Exit status 0 is complete, 3 means that a check was not run, 1 that one failed. Say in the release notes which were not run. The checks that need a
+3. Exit status 0 is complete, 3 means that a check was not run, 1 that one failed. For Codex and OpenCode 3 is the best possible result: the four `session-*`
+   checks are written for Claude Code only and stay `not-run`, and on OpenCode `reinstall-after-deletion` too, because it has no command for that step. Every
+   other check must pass there. Say in the release notes which were not run. The checks that need a
    model session spend sessions of an account: start them only when that is decided.
 4. `python3 scripts/check_notices_release.py BUILD --variant none` must print `"status": "passed"` and the same digest.
 5. Follow the installation page that the release names, line by line, in a new home directory, against a local copy of the build.
@@ -99,8 +144,9 @@ Whoever decides about the release now judges the records of steps 2 and 3. Witho
 
 ## 4. Prepare the publication
 
-- Put the figures of this build into the release notes: source commit, run numbers, digest and results. Merge them. Only files that are not in the build may differ from the source commit:
-  texts, tests, and workflows or scripts that do not make the build.
+- Put the figures of this build into the release notes: source commit, run numbers, digest and results. Merge them, but not for [the candidate of the beta](#the-release-commit-of-the-beta). Only files that are not in the build may differ from the source commit:
+  texts, tests, and workflows or scripts that do not make the build. `integrations/plugin-dist/README.md` may not differ either: the tag has it, and the release inventory
+  has its SHA-256.
 - `NOTES` is a file with the text of the release page: the release notes with the real tag and commit, without draft marks, and with every
   relative link turned into a full address at a fixed commit, the one that merged the final texts, because a release page does not resolve relative links. It has no local path.
   `<commit>` is the **source** commit: the tag has no `install.sh`. The page also gives the **package** commit, which step 5 makes and prints:
@@ -137,6 +183,8 @@ digest() { PYTHONPATH="$CHECKOUT" python3 -B -c 'import sys
 from pathlib import Path
 from scripts.build_native_plugin import tree_digest
 print(tree_digest(Path(sys.argv[1])))' "$1"; }
+sums() { (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256); }
+INVENTORY="${BUILD%/*}/agent-braid-$VERSION-files.sha256"
 [ "$(digest "$BUILD")" = "$DIGEST" ]
 grep -q "\"sourceCommit\": \"$SOURCE\"" "$BUILD/plugins/agent-braid/provenance.json"
 grep -q "\"sourceDirty\": false" "$BUILD/plugins/agent-braid/provenance.json"
@@ -144,6 +192,11 @@ ARCHIVE_SHA256=$(shasum -a 256 "$BUILD-source/agent-braid-$VERSION-source.tar.gz
 grep -q "\"sha256\": \"$ARCHIVE_SHA256\"" "$BUILD/plugins/agent-braid/provenance.json"
 grep -q "/releases/download/$TAG/agent-braid-$VERSION-source.tar.gz\"" "$BUILD/plugins/agent-braid/provenance.json"
 (cd "$BUILD" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256) | diff "${BUILD%/*}/files.sha256" -
+{ sums "$BUILD"; (cd "$CHECKOUT/integrations/plugin-dist" && shasum -a 256 ./README.md); } | LC_ALL=C sort -k 2 | diff "$INVENTORY" -
+for FILE in "$INVENTORY" "$BUILD-source/agent-braid-$VERSION-source.tar.gz"; do
+  gh attestation verify "$FILE" --repo jayanez/agent-braid --signer-workflow jayanez/agent-braid/.github/workflows/plugin-build.yml \
+    --source-ref refs/heads/develop --source-digest "$SOURCE" --deny-self-hosted-runners
+done
 python3 -B "$CHECKOUT/scripts/check_notices_release.py" "$BUILD" --variant "$VARIANT"
 ```
 
@@ -151,7 +204,8 @@ python3 -B "$CHECKOUT/scripts/check_notices_release.py" "$BUILD" --variant "$VAR
 
 A first try that stopped leaves `$PUB`: delete it before the next. The commit has one file besides the build: `README.md`, a copy of
 [`integrations/plugin-dist/README.md`](../../integrations/plugin-dist/README.md), which people see on the page of the branch. Every release takes it, because a published tag
-cannot get it later. It names no version. It is not part of the digest, so the comparisons check it against its source and leave it out, and nothing else.
+cannot get it later. It names no version. It is not part of the digest, so the comparisons with the build check it against its source and leave it out, and nothing else.
+The release inventory has it.
 
 **If the package commit was already made, and pushed or measured as a candidate, do not run this block again:** the time is part of a commit, so it would make
 another one, and the records would name a commit that the tag does not. Use the `$PUB` of that time. Check that `git --git-dir="$PUB/publish.git" rev-parse "$TAG^{commit}"`
@@ -183,6 +237,7 @@ git log -1 --format='%H%n%an <%ae>%n%cn <%ce>%n%P%n%n%B' "$COMMIT"
 unset GIT_DIR
 git -c advice.detachedHead=false clone -q --no-local --branch "$TAG" --depth 1 "file://$PUB/publish.git" "$PUB/before"
 mv "$PUB/before/.git" "$PUB/before.git"
+sums "$PUB/before" | diff "$INVENTORY" -
 cmp "$CHECKOUT/integrations/plugin-dist/README.md" "$PUB/before/README.md"
 rm "$PUB/before/README.md"
 [ "$(digest "$PUB/before")" = "$DIGEST" ]
@@ -212,6 +267,7 @@ PARENT=$(cat "$PUB/parent")
 [ "$(git ls-remote "$REMOTE" refs/heads/plugin-dist | cut -f1)" = "$PARENT" ]
 git -c advice.detachedHead=false clone -q --branch "$TAG" --depth 1 "$REMOTE" "$PUB/after"
 mv "$PUB/after/.git" "$PUB/after.git"
+sums "$PUB/after" | diff "$INVENTORY" -
 cmp "$CHECKOUT/integrations/plugin-dist/README.md" "$PUB/after/README.md"
 rm "$PUB/after/README.md"
 [ "$(digest "$PUB/after")" = "$DIGEST" ]
@@ -221,13 +277,12 @@ diff -r "$BUILD" "$PUB/after" && echo "the public tag is the qualified build"
 ## 7. Publish the pre-release
 
 Directly after step 6, in a clone of the repository, and not "latest". Until this step the address in the package does not answer; its README names the source
-commit as the other way to the source. The release has two assets: the source archive, and the SHA-256 of every file of the build. The values of the files above are not set in your shell:
+commit as the other way to the source. The release has two assets: the source archive, and the release inventory. Upload the two files of the artifact as they are: another byte, and the attestation does not hold. The values of the files above are not set in your shell:
 
 ```sh
 VERSION=<version> NOTES=<absolute path of the text of the release page> BUILD=<the same as in step 4>
 TAG=agent-braid--v$VERSION
 SUMS="${BUILD%/*}/agent-braid-$VERSION-files.sha256"
-cp "${BUILD%/*}/files.sha256" "$SUMS"
 gh release create "$TAG" "$BUILD-source/agent-braid-$VERSION-source.tar.gz" "$SUMS" --verify-tag --prerelease --latest=false --title "Agent Braid $VERSION" --notes-file "$NOTES"
 gh release view "$TAG" --json tagName,isPrerelease,isDraft,assets,publishedAt,url
 ```
@@ -245,8 +300,20 @@ if grep -q "\"sha256\": \"$FOUND\"" "$PROVENANCE"; then echo "the public archive
 If it says STOP, upload the right file with `gh release upload "$TAG" FILE --clobber` and check again. **The archive stays as long as a tag or a branch serves the package,** also
 after a withdrawal: the licence asks for the source of what is offered. If it is lost, a build of the source commit makes it again.
 
-Anybody can check a clone of the tag with the second asset: `shasum -a 256 -c agent-braid-<version>-files.sha256`, inside the clone. It covers every file but `README.md`. It
-shows a changed file; it does not prove who made the package, because the release is not signed.
+Then check the release as anybody can, with the commands of [Check a release before you install it](NATIVE_PLUGINS.md#check-a-release-before-you-install-it), in a new directory.
+They must end with `the tag is what the workflow attested`. If they do not, treat it as a wrong release and go to step 10.
+
+**What the attestation does not prove:**
+
+- It is not a signature of the owner or of a maintainer. It says that a workflow of this repository made the files, not that a person looked at them or decided to publish them.
+- Whoever can change `develop` or its workflows can have other files attested, with another source commit. That is why the check names the commit.
+- It does not say that a build is the one that was chosen for the release. Every build on `develop` is attested, also several commits with the same version. The check of a user compares
+  the version and the commit with the package, so an older build does not pass under a new version.
+- The builds of the three variants (`none`, `inbox`, `full`) are all attested, so the check does not say which variant a release has. `check_notices_release.py` does, in step 4.
+- It trusts GitHub, and every job of the run. One of them, on macOS, installs test packages without hashes after its own upload.
+- It covers paths and contents, not the executable bits, the commit of the package or the text of the tag. `plugin doctor` compares the bits.
+- The hosts do not verify it. They read the tag or `plugin-dist`, a branch, as it is at that moment. Only a person who runs the check is protected.
+- It says nothing about the quality of the code. `0.1.0-alpha.10` and earlier versions have none.
 
 ## 8. Check it as a user
 
@@ -265,13 +332,38 @@ a new home; `scripts/qualify_beta_candidate.py` shows how to close it (`SHIELD`)
    `gh workflow run pilot-first-answer.yml --ref develop -f ref=agent-braid--v<version> -f ref_commit=<package commit> -f source=<source commit>`.
    Publish every run, also a failed one.
 
-Then write the acceptance record of the release in the repository: tag object, commit, tree, digest, run numbers, what was observed and what was not.
+If `plugin-dist` is to move to this version, run [the check of the public tags](#the-check-of-the-public-tags-on-the-three-hosts) now, before the texts.
+
+Then write the acceptance record of the release in the repository (for [the candidate of the beta](#the-release-commit-of-the-beta) this and the edits of this paragraph wait): tag object, commit, tree, digest, run numbers, what was observed and what was not.
 The [record of alpha.9](../../specs/066-system-one-shadow/release-acceptance-alpha9.md) is an example. Update `README.md`, `docs/STATUS.md`, `NATIVE_PLUGINS.md`, the pages of
-`docs/pilot` and `DATA_AND_LICENSE_NOTE.md`: replace `<tag>`, `<commit>` and every "pending the published build". Delete `$PUB`.
+`docs/pilot`, `INSTALL.md` and `DATA_AND_LICENSE_NOTE.md`: replace `<tag>`, `<commit>` and every "pending the published build". With the pages of `docs/pilot` go
+`RELEASE_NOTES` in `tests/test_pilot_docs.py`, `TAG` and `COMMIT` in `scripts/try_managed_settings.py` with its test, and the default `TAG` of
+[REPRODUCTION_PLUGIN_CANDIDATE.md](../releases/REPRODUCTION_PLUGIN_CANDIDATE.md). Delete `$PUB`.
+
+### The check of the public tags on the three hosts
+
+`plugin-dist` moves only to a version for which all three commands ended with 0 ([step 9](#9-move-plugin-dist-only-when-that-is-decided)). Each one installs the new tag in a new profile, installs
+0.1.0-alpha.9, registers repositories, updates, goes back and uninstalls, and compares the registry, the consents and the results after each step. For the update from another
+version, such as the last published one, add `--baseline-version`. Run them in a clone at the source commit, because the `install.sh` of the clone is the one that is tried:
+
+```sh
+python3 scripts/check_public_tags.py --host claude-code --host-executable CLAUDE --version <version> --work WORK/claude-code --output WORK/claude-code.json
+python3 scripts/check_public_tags.py --host codex --host-executable CODEX --version <version> --work WORK/codex --output WORK/codex.json
+python3 scripts/check_public_tags.py --host opencode --host-executable OPENCODE --version <version> --work WORK/opencode --output WORK/opencode.json
+```
+
+`CLAUDE`, `CODEX` and `OPENCODE` are absolute paths of the programs, and `WORK` is an existing directory outside every Git repository. The hosts get new homes, start no session and need no
+sign-in; on macOS they get no Keychain. Exit status 1 means that a check failed and 3 that one was not run: in both cases the branch stays where it is. A run with
+`--repository` is a rehearsal with a local copy of the tags, and its record says so: it does not count. For `host-connection` on Codex the script starts
+`codex app-server --stdio`, without a thread, a turn or a sign-in. Keep the three records with the acceptance record.
+
+Rehearsed on 2026-12-29 on macOS, with the `install.sh` that verifies the package before a host changes, from 0.1.0-alpha.9 to 0.1.0-alpha.10 and back, with no connection to another
+machine: all nine checks passed with Codex 0.180.0 and with OpenCode 2.6.7. Claude Code was not rehearsed with this `install.sh`. The tests of the script use stand-ins, not the real programs.
 
 ## 9. Move `plugin-dist`, only when that is decided
 
-A candidate stops before this step. When a release is to be the default, move the branch to the commit of its tag, as a fast-forward:
+A candidate stops before this step. It needs the three records of [the check of the public tags](#the-check-of-the-public-tags-on-the-three-hosts) for this version, each with status `passed`,
+`publicTags` `true` and `baselineVersion` `0.1.0-alpha.9`. When a release is to be the default, move the branch to the commit of its tag, as a fast-forward:
 
 ```sh
 REMOTE=<address of the repository> TAG=agent-braid--v<version>
@@ -281,6 +373,9 @@ git --git-dir="$MOVE" fetch -q "$REMOTE" "refs/tags/${TAG}:refs/tags/${TAG}" ref
 git ls-remote "$REMOTE" refs/heads/plugin-dist "refs/tags/$TAG^{}"
 git --git-dir="$MOVE" push "$REMOTE" "refs/tags/$TAG^{commit}:refs/heads/plugin-dist"
 ```
+
+No host verifies what the branch holds: this push reaches everybody who follows it, attested or not. A clone of the branch can be compared with the release inventory as
+one of the tag.
 
 The commit of step 5 has the `README.md` of the branch. A tag that was made before that file was tracked (0.1.0-alpha.10) has none: do not move the branch to it. Delete `$MOVE` afterwards.
 

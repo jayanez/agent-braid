@@ -33,7 +33,7 @@ The store is at `~/.local/share/agent-braid/telemetry/`, or at `telemetry/` in `
 
 ### Which store a command uses
 
-This is not in a published version yet. `0.1.0-alpha.10` and earlier always use `~/.local/share/agent-braid/telemetry/`, also with
+This is newer than `0.1.0-alpha.10`. That version and earlier ones always use `~/.local/share/agent-braid/telemetry/`, also with
 `AGENT_BRAID_HOME` set.
 
 - **Without `AGENT_BRAID_HOME`** nothing changes: the store and its data stay where they were.

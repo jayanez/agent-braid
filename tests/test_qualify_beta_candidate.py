@@ -13,6 +13,7 @@ import platform
 import re
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -125,6 +126,8 @@ data, registry, counters = home / {data!r}, home / {data!r} / "registry.json", h
 rows = json.loads(registry.read_text()) if registry.exists() else []
 reports = sorted(data.glob("results/*/*/report.json"))
 def count(step):
+    if not counters.exists():  # without the consent
+        return
     with sqlite3.connect(counters / "metrics.sqlite3") as db:
         db.execute("CREATE TABLE IF NOT EXISTS cells (kind TEXT, day TEXT, count INTEGER, PRIMARY KEY(kind, day))")
         db.execute("INSERT INTO cells VALUES ('call', 'today', 5) ON CONFLICT DO UPDATE SET count = count + ?", (step,))
@@ -137,14 +140,14 @@ def add(root):
 if sys.argv[1] == "serve":
     for line in sys.stdin:
         message = json.loads(line)
-        if message["method"] == "tools/call":
+        if message["method"] == "tools/call" and "workspaceId" in message["params"]["arguments"]:
             result = data / "results" / message["params"]["arguments"]["workspaceId"] / uuid.uuid4().hex
             result.mkdir(parents=True)
             (result / "report.json").write_text(result.name)
             count(1)
         if "id" in message:
-            print(json.dumps({{"jsonrpc": "2.0", "id": message["id"], "result": {{"structuredContent": {{
-                "status": "ok", "summary": "", "result": {{"report": {{"executionAuthorization": False, "interactions": [
+            print(json.dumps({{"jsonrpc": "2.0", "id": message["id"], "result": {{"tools": [{{"name": name}} for name in {tools!r}], "structuredContent": {{
+                "status": "ok", "summary": "", "result": {{"status": "configured", "pluginVersion": {version!r}, "report": {{"executionAuthorization": False, "interactions": [
                     {{"classification": "independent-candidate"}}]}}}}}}}}}}), flush=True)
 elif sys.argv[2] == "workspaces":
     print(json.dumps({{"workspaces": rows}}))
@@ -161,6 +164,14 @@ else:
         count(0)
     print(json.dumps({{"previewDigest": "x"}}))
 """
+
+
+def product(package: Path, version: str, harm: str = "") -> None:
+    data = "Library/Application Support/AgentBraid" if sys.platform == "darwin" else ".local/share/agent-braid"
+    (package / "launch").write_text(PRODUCT.format(python=sys.executable, data=data, version=version, harm=harm, tools=module.TOOLS))
+    (package / "launch").chmod(0o755)
+    (package / ".mcp.json").write_text(json.dumps({"mcpServers": {"agent-braid": {
+        "command": "${CLAUDE_PLUGIN_ROOT}/launch", "args": ["serve"]}}}))
 
 
 def confirmed() -> dict:
@@ -280,8 +291,9 @@ class CommandTests(Case):
         ready = {**sessions, "ledger": ledger, "preflight": receipt["good"]}
         self.stand_in_account()
         for changes, reason in (
-                ({"platform": other}, "not this machine"), ({"host": "codex"}, "not written yet"),
+                ({"platform": other}, "not this machine"), ({"host": "codex"}, "needs --host-executable"),
                 ({"host": "claude-code"}, "needs --host-executable"), ({"run-host-sessions": True}, "no sessions"),
+                *(({**sessions, "host": name}, "for Claude Code only") for name in ("codex", "opencode")),
                 (sessions, "needs --ledger"), ({**sessions, "ledger": ledger}, "--preflight"),
                 *(({**ready, "preflight": receipt[name]}, "not confirmed") for name in ("failed", "other-route", "other-protocol")),
                 ({**ready, "preflight": ledger}, "missing or damaged"), (ready, "no installed host"),
@@ -289,6 +301,7 @@ class CommandTests(Case):
                 ({"build": self.directory / "missing"}, "does not exist"),
                 ({"source-archive": self.directory / "missing"}, "--source-archive does not exist"), ({"work": self.directory}, "already exists"),
                 ({"output": self.directory / "work/record.json"}, "directory of --output"),
+                ({"work": self.folder("repository/.git").parent / "work"}, "inside a Git repository"),
                 ({"second-build": self.directory / "build"}, "the build itself"), ({"version": "0.1.0-alpha.9"}, "are the same")):
             with self.subTest(reason=reason, changes=sorted(changes)):
                 code, errors = self.main(**changes)
@@ -534,11 +547,7 @@ class KeptDataTests(Case):
         for build, version, harm in ((args.build, args.version, new), (args.baseline, args.baseline_version, old)):
             package = build / "plugins/agent-braid"
             package.mkdir(parents=True)
-            data = "Library/Application Support/AgentBraid" if sys.platform == "darwin" else ".local/share/agent-braid"
-            (package / "launch").write_text(PRODUCT.format(python=sys.executable, data=data, version=version, harm=harm))
-            (package / "launch").chmod(0o755)
-            (package / ".mcp.json").write_text(json.dumps({"mcpServers": {"agent-braid": {
-                "command": "${CLAUDE_PLUGIN_ROOT}/launch", "args": ["serve"]}}}))
+            product(package, version, harm)
         args.work.mkdir()
         owner = module.Qualification(args)
         owner.tools.mkdir()
@@ -587,6 +596,25 @@ class KeptDataTests(Case):
                 for names in ((), ("a/1",), ("a/1", "a/2"), ("a/1", "a/2", "b/1")):
                     with self.assertRaisesRegex(module.CheckFailed, "new results in"):
                         module.kept_state(before, after(*names), 2)
+        with self.subTest("the other tables of the telemetry"):
+            database = self.folder("tables") / module.COUNTERS
+            def read(*statements):
+                with contextlib.closing(sqlite3.connect(database)) as db, db:
+                    for statement in statements:
+                        db.execute(statement)
+                return {module.COUNTERS: ["0o600", module.file_hash(database), module.counters(database)]}
+            before = read("CREATE TABLE cells (kind TEXT, count INTEGER)", "INSERT INTO cells VALUES ('total', 5)",
+                          "CREATE TABLE losses (day TEXT, count INTEGER)", "INSERT INTO losses VALUES ('today', 3)",
+                          "CREATE TABLE batches (id TEXT, digest TEXT, expires TEXT)", "INSERT INTO batches VALUES ('a', 'b', 'today')",
+                          "CREATE TABLE pending (id INTEGER, payload BLOB, expires TEXT, calls INTEGER)", "INSERT INTO pending VALUES (1, x'ff', 'today', 2)")
+            more = read("UPDATE losses SET count = 4", "INSERT INTO batches VALUES ('c', 'd', 'today')")
+            module.kept_state(before, more, 0)
+            for harm in ("UPDATE losses SET count = 2", "UPDATE pending SET payload = x'fe'", "DELETE FROM losses", "DELETE FROM batches", "DELETE FROM pending"):
+                with self.subTest(harm):
+                    saved = database.read_bytes()
+                    with self.assertRaisesRegex(module.CheckFailed, "a row is gone"):
+                        module.kept_state(before, read(harm), 0)
+                    database.write_bytes(saved)
         with self.subTest("the baseline after a rollback"):  # the third repository is registered by the candidate
             results = self.results(old="if len(rows) == 3: shutil.rmtree(reports[0].parent)")
             self.assertEqual([value["result"] for value in results.values()], ["pass", "fail"], results)
@@ -929,7 +957,7 @@ class WorkflowTests(unittest.TestCase):
     def test_only_the_linux_job_gets_the_host_and_only_when_asked(self):
         choice = self.TEXT.split("\n      host:\n", 1)[1].split("\npermissions:", 1)[0]
         self.assertIn("        default: none\n", choice)
-        self.assertIn(f"        options: [{', '.join((module.NO_HOST, *module.WRITTEN_HOSTS))}]\n", choice)
+        self.assertIn(f"        options: [{', '.join((module.NO_HOST, module.ClaudeCode.route))}]\n", choice)
         self.assertIn("      PLUGIN_HOST: ${{ matrix.platform == 'linux-x86_64' && inputs.host || 'none' }}\n", self.TEXT)
         self.assertEqual(self.TEXT.count("inputs.host"), 1)  # everything else asks what this job has
         qualify = self.step("Qualify the build")

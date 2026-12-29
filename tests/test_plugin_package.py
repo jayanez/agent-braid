@@ -292,17 +292,20 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
 
     def test_the_source_archive_goes_with_the_build_to_the_qualification(self):
         work = '"$RUNNER_TEMP/plugin'
-        self.assertIn(f'        run: tar -czf {work}/agent-braid-plugin.tar.gz" -C {work}/first" build build-source files.sha256\n', self.TEXT)
+        self.assertIn(f'          tar -czf {work}/agent-braid-plugin.tar.gz" -C "$first" build build-source files.sha256 "$inventory"\n', self.TEXT)
         qualification = (ROOT / '.github/workflows/plugin-qualification.yml').read_text(encoding='utf-8')
         self.assertIn('          tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build build-source\n', qualification)
         self.assertIn('            --source-archive "$work/first/build-source/agent-braid-$VERSION-source.tar.gz" \\\n', qualification)
 
     def test_actions_are_pinned_and_the_token_only_reads(self):
         uses = re.findall(r'uses: *(\S+)', self.TEXT)
-        self.assertEqual(len(uses), 3)
+        self.assertEqual(len(uses), 5)
         for action in uses:
             self.assertRegex(action, r'^actions/[a-z-]+@[0-9a-f]{40}$')
-        self.assertEqual(re.findall(r'^ *permissions:\n((?: +.*\n)+)', self.TEXT, re.MULTILINE), ['  contents: read\n'])
+        # Only the job that attests has more; tests/test_release_attestation.py checks what that job is.
+        self.assertEqual(re.findall(r'^( *)permissions:\n((?:\1  \S.*\n)+)', self.TEXT, re.MULTILINE),
+                         [('', '  contents: read\n'), ('    ', '      id-token: write\n      attestations: write\n')])
+        self.assertEqual(self.TEXT.count(': write'), 2)
         self.assertIn('persist-credentials: false\n', self.TEXT)
         self.assertIn('        os: [macos-15, ubuntu-24.04]\n', self.TEXT)
         self.assertIn('    runs-on: ${{ matrix.os }}\n', self.TEXT)
@@ -313,7 +316,7 @@ printf '{\\n  "treeSha256": "%s",\\n}\\n' "$(printf "%064d" 0 | tr 0 "$digest")"
         self.assertEqual(len(filters), 2)
         self.assertEqual(filters[0], filters[1])
         for path in ('agent_braid/**', 'integrations/agent-braid/**', 'integrations/agent-braid-notify/**', 'integrations/agent-braid-view/web/**',
-                     'scripts/build_native_plugin.py', 'build_support.py', 'MANIFEST.in', 'pyproject.toml',
+                     'integrations/plugin-dist/README.md', 'scripts/build_native_plugin.py', 'build_support.py', 'MANIFEST.in', 'pyproject.toml',
                      'requirements-build.txt', 'requirements-native-plugin.txt', '.github/workflows/plugin-build.yml',
                      'scripts/run_false_safe_corpus.py', 'examples/analysis/false-safe-corpus.json',
                      'scripts/reproduce_native_plugin.py', 'examples/analysis/file-edits.json'):

@@ -14,18 +14,20 @@ digest; another digest fails ``build-digest`` and nothing else runs on it. Witho
 progress, and the record says that it is not the candidate. The number of the run is what the caller says; the digest is checked.
 
 The digest is the ``treeSha256`` that ``build_native_plugin.py`` prints. The baseline is the published ``0.1.0-alpha.9``:
-the files of its tag. ``--host none`` checks the package without a host. The installer and the false-safe corpus come from
+the files of its tag. ``--host none`` checks the package without a host. The public tags are checked by ``check_public_tags.py``,
+which uses the parts of this script. The installer and the false-safe corpus come from
 ``--source-archive``, the file that the builder writes beside the build. Its SHA-256 must be the one in the ``provenance.json`` of
 the build, or ``build-digest`` fails and nothing is unpacked. The MCP calls are JSON-RPC lines over the real stdio of the installed
 package. A baseline needs no source archive; one of a version up to 0.1.0-alpha.10 has it inside, and that one is compared too.
 
 Isolation. Every command gets an environment made here: a new HOME, configuration and temporary directory below ``--work``,
 no variable of the caller, no system Git configuration, and Git limited to local files. The marketplace address of the
-installer is answered by a local repository with the two builds. Nothing is read from or written to the profile of the user, except by
+installer is answered by a local repository with the two builds. OpenCode downloads an address of GitHub as an archive, without Git,
+so it gets that repository by its ``file:`` address (``--marketplace`` of the installer). Nothing is read from or written to the profile of the user, except by
 the host itself in the sessions below.
 Claude Code asks for the Keychain also in a new HOME and for a command that needs no session, so on macOS every such command runs
 under ``sandbox-exec`` without the Keychain and without connections to other machines; the system resolver can still look up a
-name. The script must not run inside another sandbox, where the shield cannot be applied: it refuses. The sessions below run
+name. Codex and OpenCode run under the same shield. The script must not run inside another sandbox, where the shield cannot be applied: it refuses. The sessions below run
 without the shield, because the host needs its sign-in.
 
 Results. Every check of ``CHECKS`` is in the record as ``pass``, ``fail`` or ``not-run``; the last two have a reason. A
@@ -33,7 +35,13 @@ check whose prerequisite did not pass is ``not-run``. Exit status: 0 when every 
 failed and at least one was not run; 64 when the command was refused, or 2 when an argument has a wrong form, and then there is
 no record. So 0 also needs the host sessions and the second build.
 
-Host sessions. The checks with ``needs: session`` start a model session. They run only with ``--run-host-sessions``. One complete
+Hosts. ``--host-executable`` is the program of the host; nothing looks for one in PATH. That the host starts the server of the
+installed plugin is asked in the way of each host, without a session and without a sign-in: ``claude mcp list``; for Codex, whose
+``mcp list`` only shows the configuration, its ``app-server``, which lists the tools and gets no thread and no turn; for OpenCode
+``opencode mcp list``, which starts a service in the background. That service gets a free port, because the usual one can belong to the OpenCode of the
+user, and it is stopped after each use.
+
+Host sessions, which are written for Claude Code only. The checks with ``needs: session`` start a model session. They run only with ``--run-host-sessions``. One complete
 run spends exactly 4 sessions, one for each check, and repeats none; the plan has 12, for three runs. Each one is reserved in the
 ledger of the plan (``beta_session_ledger.py``) before it starts, and none starts at the cap of the ledger, after the twelfth, or
 while another session of the host is open. ``--list`` prints what a command would run and the sessions it would spend; it starts
@@ -62,13 +70,16 @@ limit of the queue. The condition of the pilot that eight parallel calls all ans
 no refusal.
 
 Data. The update and the rollback compare the data twice: after the change of version, when it must be identical, and after the
-version now in place was used in every workspace. Then every earlier path has the same mode and content, the only new paths are
-whole directories of new results, and the telemetry database, the one file that use changes, has no counter that went down.
+version now in place was used in every workspace. OpenCode itself starts the server while it follows the branch, and the server counts its start:
+there the first comparison is the second one, with no new results. In that second one every earlier path has the same mode and content, the only new paths are
+whole directories of new results, and the telemetry database, the one file that use changes, has no counter that went down
+and no row that is gone, in any of its tables.
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
@@ -82,6 +93,7 @@ import re
 import shlex
 import shutil
 import signal
+import socket
 import sqlite3
 import subprocess
 import sys
@@ -97,22 +109,23 @@ if str(ROOT) not in sys.path:
 
 from agent_braid import host_registry  # noqa: E402
 from agent_braid.plugin_package import file_hash, inventory  # noqa: E402
-from scripts import check_notices_release as notices, spec094_measure as measure  # noqa: E402
+from scripts import check_notices_release as notices, reproduce_native_plugin as reproduce, spec094_measure as measure  # noqa: E402
 from scripts.beta_session_ledger import Ledger, LedgerRefusal  # noqa: E402
 
 SCHEMA = "agent-braid-beta-qualification/v1"
 NO_HOST = "none"
-WRITTEN_HOSTS = ("claude-code",)  # Codex and OpenCode: the part of T7 that belongs to the beta candidate
 PLATFORMS = {"macos-arm64": ("Darwin", "arm64"), "linux-x86_64": ("Linux", "x86_64")}
 MARKETPLACE = "https://github.com/jayanez/agent-braid.git"  # the default of install.sh
 BRANCH = "plugin-dist"
 PLUGIN = "agent-braid@agent-braid"
+SUBDIRECTORY = "::path:plugins/agent-braid"  # of the marketplace, in a source of OpenCode
 CANDIDATE_WORKFLOW = "plugin-build.yml"
 CANDIDATE_ARTIFACT = "agent-braid-plugin-ubuntu-24.04"  # and "-" with the variant
 TOOLS = ["analyze", "analyze-work", "plugin-status", "prepare", "workspaces"]
 COUNTERS = "metrics.sqlite3"  # local telemetry: the only file that using a version may change
 RESULT = re.compile(r".*/results/[0-9a-f]{32}/[^/]+")  # one analysis or run of one workspace
 LONG_SECONDS = 10
+SERVICE_SECONDS = 90  # for the service of OpenCode, which loads its plugins after it answers
 CLIENT_LIMIT_SECONDS = 60
 PLANNED_SESSIONS = 12  # section 12 of the protocol of the measurement: three runs with 4 sessions
 PASS, FAIL, NOT_RUN = "pass", "fail", "not-run"
@@ -154,10 +167,10 @@ CHECKS = {
     "reinstall-after-deletion": ("host", "The plugin works again after the host reinstalls it, with the same data"),
     "delete-data": ("build", "delete-data shows, refuses a foreign file, deletes all data and leaves the repositories"),
     "update-keeps-data": ("build", "The update from the baseline, and the use of the new version after it, keep all the data"),
-    "installer-update-tag": ("host", "After the documented steps the host has only the new tag, with the files of the build"),
-    "installer-update-branch": ("host", "The installer run again follows plugin-dist to the new version, and its use keeps all the data"),
+    "installer-update-tag": ("host", "After the steps to another tag the host has only the new one, with the files of the build"),
+    "installer-update-branch": ("host", "The update of the host follows plugin-dist to the new version, and its use keeps all the data"),
     "rollback-keeps-data": ("build", "The rollback to the baseline, and the use of the baseline after it, keep all the data"),
-    "installer-rollback": ("host", "After the documented steps back the host has only the tag of the baseline, with its files"),
+    "installer-rollback": ("host", "After the same steps back the host has only the tag of the baseline, with its files"),
     "uninstall-keeps-data": ("host", "The host removes the plugin and leaves every data file identical"),
     "session-explicit-analysis": ("session", "A model session that is asked for one analysis gets its class"),
     "session-parallel-8": ("session", "A model session that is asked for eight calls at once gets eight results"),
@@ -189,14 +202,15 @@ def need(condition: object, message: str) -> None:
 class Record:
     """The result of every check, each written once."""
 
-    def __init__(self) -> None:
+    def __init__(self, checks: dict[str, tuple[str, str]] = CHECKS) -> None:
+        self.checks = checks
         self.results: dict[str, dict] = {}
         self.hidden: list[tuple[str, str]] = []  # (local path, what the record says instead)
 
     def put(self, name: str, result: str, reason: str | None = None, detail: Any = None, seconds: float = 0.0) -> None:
-        if name not in CHECKS or name in self.results:
+        if name not in self.checks or name in self.results:
             raise RuntimeError(f"check {name} is unknown or already has a result")
-        self.results[name] = {"id": name, "needs": CHECKS[name][0], "says": CHECKS[name][1], "result": result,
+        self.results[name] = {"id": name, "needs": self.checks[name][0], "says": self.checks[name][1], "result": result,
                               "reason": reason, "seconds": round(seconds, 1), "detail": detail}
 
     def passed(self, name: str) -> bool:
@@ -226,10 +240,10 @@ class Record:
 
     def finish(self) -> dict:
         """Counts and status. A check that nobody reached is written down as not run."""
-        for name in CHECKS:
+        for name in self.checks:
             if name not in self.results:
                 self.put(name, NOT_RUN, "not reached")
-        checks = [self.results[name] for name in CHECKS]
+        checks = [self.results[name] for name in self.checks]
         counts = {result: sum(check["result"] == result for check in checks) for result in (PASS, FAIL, NOT_RUN)}
         status = "failed" if counts[FAIL] else "incomplete" if counts[NOT_RUN] else "passed"
         return {"status": status, "exitCode": EXIT[status], "counts": counts,
@@ -302,14 +316,14 @@ def base_environment(home: Path, temporary: Path, tools: Path) -> dict[str, str]
             "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "file"}
 
 
-def place_host(executable: Path, tools: Path) -> None:
+def place_host(executable: Path, tools: Path, name: str = "claude", shield: str = SHIELD) -> None:
     """The host command that every check without a session uses."""
-    command = tools / "claude"
+    command = tools / name
     if sys.platform != "darwin":
         command.symlink_to(executable)
         return
     profile = tools / "host.sb"
-    profile.write_text(SHIELD, encoding="utf-8")
+    profile.write_text(shield, encoding="utf-8")
     command.write_text(f'#!/bin/sh\nexec /usr/bin/sandbox-exec -f {shlex.quote(str(profile))} {shlex.quote(str(executable))} "$@"\n',
                        encoding="utf-8")
     command.chmod(0o755)
@@ -423,11 +437,17 @@ class Profile:
 
 
 def counters(database: Path) -> dict[str, int]:
+    """The number of each row of ``cells`` and ``losses``, and 1 for a row of any other table: exports made, imported or not yet delivered."""
+    found = {}
     connection = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
     try:
-        return {json.dumps(key): count for *key, count in connection.execute("SELECT * FROM cells")}
+        for table, in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall():
+            for row in connection.execute(f'SELECT * FROM "{table}"'):
+                *key, count = row if table in ("cells", "losses") else (*row, 1)
+                found[json.dumps([table, *key], default=bytes.hex)] = count
     finally:
         connection.close()
+    return found
 
 
 def difference(before: dict, after: dict) -> str:
@@ -447,7 +467,7 @@ def kept_state(before: dict, after: dict, analyses: int) -> dict:
         need(name in after, f"{name} is gone; {difference(before, after)}")
         need(after[name][0] == mode, f"{name} has another mode")
         if counts:
-            need(all(after[name][2].get(key, -1) >= count for key, count in counts[0].items()), f"a counter of {name} went down")
+            need(all(after[name][2].get(key, -1) >= count for key, count in counts[0].items()), f"a counter of {name} went down or a row is gone")
             grown += after[name][1] != content
         else:
             need(after[name][1] == content, f"{name} has another content")
@@ -484,46 +504,229 @@ class PackageOnly:
     change = restore = place
 
 
-class ClaudeCode:
-    """The release installer and the native commands of Claude Code. No command here starts a session."""
+class NativeHost:
+    """The release installer and the native commands of one host. No command here starts a session.
 
-    route = "claude-code"
+    ``market`` is the local repository of the versions; without one the host uses the public address."""
 
-    def __init__(self, profile: Profile, builds: dict[str, Path], installer: Path) -> None:
-        self.profile, self.builds, self.installer = profile, builds, installer
+    route: str
+    program: str  # the name of the host command, which is also the one that the installer has for the host
+    ENVIRONMENT: dict[str, str] = {}
+    follow_starts_server = False  # ``follow`` and ``confirmed`` start the server of the plugin, which counts its start
+    no_reinstallation = ""  # why the commands of the host cannot put a deleted package back
+
+    def __init__(self, profile: Profile, builds: dict[str, Path], installer: Path, market: Path | None = None) -> None:
+        self.profile, self.builds, self.installer, self.market = profile, builds, installer, market
+        profile.env.update(self.ENVIRONMENT)
+
+    def host(self, *arguments: object) -> str:
+        return self.profile.command(self.program, *arguments).stdout
 
     def install(self, version: str | None) -> None:
-        self.profile.command("/bin/sh", self.installer, "--host", "claude", *(["--ref", tag_of(version)] if version else []))
+        self.profile.command("/bin/sh", self.installer, "--host", self.program, *(["--ref", tag_of(version)] if version else []))
 
-    def rows(self) -> list[dict]:
-        rows = json.loads(self.profile.command("claude", "plugin", "list", "--json").stdout)
-        return [row for row in rows if row["id"] == PLUGIN]
+    def has_files(self, path: Path, version: str) -> bool:
+        given = plugin_of(self.builds[version])
+        return (inventory(path, allow_host_markers=True) == inventory(given)
+                and file_hash(path / "package-inventory.json") == file_hash(given / "package-inventory.json"))
+
+    def checked(self, path: Path, version: str) -> Path:
+        need(path.is_relative_to(self.profile.home), "the plugin is installed outside the isolated home")
+        need(self.has_files(path, version), "the files of the installed package are not the ones of the given build")
+        return path
+
+    def rows(self) -> list:
+        """What the host has of this plugin."""
+        raise NotImplementedError
 
     def installed(self, version: str) -> Path:
-        rows = self.rows()
-        need(len(rows) == 1 and rows[0]["version"] == version, f"the host has {[row['version'] for row in rows]}, not {version}")
-        path = Path(rows[0]["installPath"])
-        need(path.is_relative_to(self.profile.home), "the plugin is installed outside the isolated home")
-        given = plugin_of(self.builds[version])
-        need(inventory(path, allow_host_markers=True) == inventory(given)
-             and file_hash(path / "package-inventory.json") == file_hash(given / "package-inventory.json"),
-             "the files of the installed package are not the ones of the given build")
-        return path
+        raise NotImplementedError
+
+    def confirmed(self, version: str) -> Path:
+        """``installed``, and what else the host can say about the version that it uses."""
+        return self.installed(version)
 
     def place(self, version: str) -> Path:
         self.install(version)
         return self.installed(version)
 
     def change(self, version: str) -> Path:
-        """Another tag, by the two documented steps: Claude Code keeps the source of a marketplace that it already has."""
-        self.profile.command("claude", "plugin", "marketplace", "remove", "agent-braid")
+        """Another tag: the host keeps the source of a marketplace that it already has, so that one goes first."""
+        self.host("plugin", "marketplace", "remove", "agent-braid")
         return self.place(version)
 
     def restore(self, version: str) -> Path:
         """The reinstallation that doctor names."""
-        self.profile.command("claude", "plugin", "uninstall", PLUGIN, "--scope", "user")
-        self.profile.command("claude", "plugin", "install", PLUGIN, "--scope", "user")
+        raise NotImplementedError
+
+    def follow(self) -> None:
+        """The update of an installation that follows the branch: the installer runs again."""
+        self.install(None)
+
+    def uninstall(self) -> None:
+        raise NotImplementedError
+
+    def connection(self, package: Path) -> dict:
+        """The host starts the server of the installed plugin."""
+        raise NotImplementedError
+
+
+class ClaudeCode(NativeHost):
+    route = "claude-code"
+    program = "claude"
+
+    def rows(self) -> list[dict]:
+        return [row for row in json.loads(self.host("plugin", "list", "--json")) if row["id"] == PLUGIN]
+
+    def installed(self, version: str) -> Path:
+        rows = self.rows()
+        need(len(rows) == 1 and rows[0]["version"] == version, f"the host has {[row['version'] for row in rows]}, not {version}")
+        return self.checked(Path(rows[0]["installPath"]), version)
+
+    def restore(self, version: str) -> Path:
+        self.uninstall()
+        self.host("plugin", "install", PLUGIN, "--scope", "user")
         return self.installed(version)
+
+    def uninstall(self) -> None:
+        self.host("plugin", "uninstall", PLUGIN, "--scope", "user")
+
+    def connection(self, package: Path) -> dict:
+        lines = [line for line in self.host("mcp", "list").splitlines() if "plugin:agent-braid:" in line]
+        need(len(lines) == 1 and "Connected" in lines[0], f"the host says: {lines or 'no server of this plugin'}")
+        return {"connected": True}
+
+
+class Codex(NativeHost):
+    route = "codex"
+    program = "codex"
+
+    def servers(self) -> list[Path]:
+        """The packages whose server Codex would start. It can have one that ``plugin list`` no longer shows."""
+        return [Path(row["transport"]["command"]).parent for row in json.loads(self.host("mcp", "list", "--json"))
+                if row["name"] == "agent-braid"]
+
+    def rows(self) -> list:
+        listed = [row["version"] for row in json.loads(self.host("plugin", "list", "--json"))["installed"] if row["pluginId"] == PLUGIN]
+        return listed or self.servers()
+
+    def installed(self, version: str) -> Path:
+        rows, servers = self.rows(), self.servers()
+        need(rows == [version] and len(servers) == 1, f"the host has {[str(row) for row in rows]} and {len(servers)} servers, not {version}")
+        return self.checked(servers[0], version)
+
+    def restore(self, version: str) -> Path:
+        self.uninstall()
+        self.host("plugin", "add", PLUGIN)
+        return self.installed(version)
+
+    def uninstall(self) -> None:
+        self.host("plugin", "remove", PLUGIN)
+
+    def connection(self, package: Path) -> dict:
+        found = asyncio.run(reproduce.codex_inventory(Path(self.profile.env["PATH"].partition(":")[0], self.program),
+                                                      self.profile.env, self.profile.home, package))
+        return {"connected": True, "tools": sorted(found["mcpServer"]["tools"]), "skills": len(found["skills"])}
+
+
+class OpenCode(NativeHost):
+    route = "opencode"
+    program = "opencode"
+    # The second one: without it the host also reads .opencode in every directory above the current one.
+    ENVIRONMENT = {"OPENCODE_DISABLE_AUTOUPDATE": "1", "OPENCODE_CONFIG_PROJECT_DISABLE": "1"}
+    follow_starts_server = True
+    no_reinstallation = ("OpenCode has no command for it: with a source that names a tag, plugin remove and plugin add use the rest of the "
+                         "deleted directory again and fail")
+
+    def install(self, version: str | None) -> None:
+        """An update inside the installer starts the service of the host."""
+        where = ["--marketplace", self.market, "--ref", tag_of(version) if version else BRANCH] if self.market else \
+            ["--ref", tag_of(version)] if version else []
+        with self.service():
+            self.profile.command("/bin/sh", self.installer, "--host", self.program, *where)
+
+    def rows(self) -> list[str]:
+        """The sources of the plugin in the global configuration, the only place where the host keeps them."""
+        path = self.profile.home / ".config/opencode/opencode.json"
+        return [source for source in read_json(path).get("plugins", ()) if SUBDIRECTORY in str(source)] if path.exists() else []
+
+    def installed(self, version: str) -> Path:
+        """The host names no directory and keeps the old ones, so this is the newest one of the version; ``connection`` checks it."""
+        rows = self.rows()
+        need(len(rows) == 1 and rows[0].endswith((f"#{tag_of(version)}{SUBDIRECTORY}", f"#{BRANCH}{SUBDIRECTORY}")),
+             f"the host has {rows}, not {version}")
+        found = [path.parent for path in self.profile.home.glob(".cache/opencode/npm/*/*/node_modules/agent-braid/package-inventory.json")
+                 if read_json(path)["version"] == version]
+        need(found, f"the host has no files of {version}")
+        return self.checked(max(found, key=lambda path: int(path.parents[1].name)), version)
+
+    def confirmed(self, version: str) -> Path:
+        package = self.installed(version)
+        self.connection(package)
+        return package
+
+    def change(self, version: str) -> Path:
+        """Another tag is another source, and the host would keep both."""
+        self.uninstall()
+        return self.place(version)
+
+    def restore(self, version: str) -> Path:
+        """The script deletes the rest of the directory, which no command of the host does."""
+        source, = self.rows()
+        self.uninstall()
+        for path in self.profile.home.glob(".cache/opencode/npm/*/*"):
+            if not (path / "node_modules/agent-braid").exists():
+                shutil.rmtree(path)
+        self.host("plugin", "add", source)
+        return self.installed(version)
+
+    def uninstall(self) -> None:
+        for source in self.rows():  # it takes only the exact source; another name ends with 0 and removes nothing
+            self.host("plugin", "remove", source)
+
+    def connection(self, package: Path) -> dict:
+        with self.service():
+            self.until(("mcp", "list"), r"\bagent-braid\s+connected\b")
+            running = [command for command in processes().values() if "plugin serve" in command and str(self.profile.home) in command]
+        need(len(running) == 1 and running[0].endswith(f"--plugin-root {package}"), f"the host runs the server of another package: {running}")
+        return {"connected": True}
+
+    def until(self, arguments: tuple[str, ...], expected: str) -> None:
+        end = time.monotonic() + SERVICE_SECONDS
+        while not re.search(expected, text := self.host(*arguments)):
+            need(time.monotonic() < end, f"after {SERVICE_SECONDS} s the host says: {text.strip()[-300:]}")
+            time.sleep(1)
+
+    @contextmanager
+    def service(self):
+        """The commands inside start a service of the host by themselves. It gets a free port, and nothing of it is left."""
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+        settings = self.profile.home / ".config/opencode/service.json"
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        settings.write_text(json.dumps({"port": port}), encoding="utf-8")
+        try:
+            yield
+        finally:
+            state = self.profile.home / ".local/state/opencode/service.json"
+            number = read_json(state)["pid"] if state.exists() else None
+            for signal_number in (signal.SIGTERM, signal.SIGKILL):
+                end = time.monotonic() + 20
+                if "serve --service" in processes().get(number, ""):  # still the one that wrote the file
+                    os.kill(number, signal_number)
+                while "serve --service" in processes().get(number, "") and time.monotonic() < end:
+                    time.sleep(0.2)
+
+
+def processes() -> dict[int, str]:
+    """The command line of every process."""
+    done = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True, timeout=60, check=True)
+    return {int(number): command for number, _, command in (line.strip().partition(" ") for line in done.stdout.splitlines())}
+
+
+HOSTS = {host.route: host for host in (ClaudeCode, Codex, OpenCode)}
+WRITTEN_HOSTS = tuple(HOSTS)
 
 
 # ----------------------------------------------------------------------------
@@ -674,8 +877,10 @@ def class_of(value: dict) -> str:
 # The checks without a session
 # ----------------------------------------------------------------------------
 class Qualification:
+    checks = CHECKS
+
     def __init__(self, args: argparse.Namespace) -> None:
-        self.args, self.record = args, Record()
+        self.args, self.record = args, Record(self.checks)
         self.work: Path = args.work
         self.builds = {args.version: args.build, args.baseline_version: args.baseline}
         self.tools = self.work / "tools"
@@ -699,7 +904,7 @@ class Qualification:
         self.tools.mkdir()
         (self.tools / "git").symlink_to(shutil.which("git"))
         if self.hosted:
-            place_host(args.host_executable, self.tools)
+            place_host(args.host_executable, self.tools, HOSTS[args.host].program)
         record.run("build-digest", lambda: check_build(args.build, args.build_sha256, args.version, args.platform,
                                                        source_archive=args.source_archive))
         record.run("build-identical", self.build_identical, after=("build-digest",))
@@ -710,6 +915,8 @@ class Qualification:
                 self.stage(self.first_use)
                 if record.passed("baseline-digest"):
                     self.stage(self.update_and_rollback)
+                    if self.hosted:
+                        record.run("installer-update-branch", self.follow_branch)
         self.close_open_checks()
         self.stage(Sessions(self).run)
         self.close_open_checks()
@@ -762,10 +969,10 @@ class Qualification:
                 reason = "prerequisite without a pass: baseline-digest"
             self.record.put(name, NOT_RUN, reason)
 
-    def profile(self, name: str) -> tuple[Profile, PackageOnly | ClaudeCode]:
+    def profile(self, name: str) -> tuple[Profile, PackageOnly | NativeHost]:
         profile = Profile(self.work / name, self.tools, self.market.path if self.market else None)
         if self.hosted:
-            return profile, ClaudeCode(profile, self.builds, self.source / "install.sh")
+            return profile, HOSTS[self.args.host](profile, self.builds, self.source / "install.sh", self.market.path)
         (profile.root / "cache").mkdir()
         return profile, PackageOnly(profile, self.builds)
 
@@ -846,7 +1053,7 @@ class Qualification:
 
         run("plugin-status", status, after=ready)
         if self.hosted:
-            run("host-connection", lambda: self.host_connection(profile), after=ready)
+            run("host-connection", lambda: driver.connection(package()), after=ready)
 
         def classes(kind: str, requests: list[tuple[dict, str]]) -> dict:
             with connected(profile, package()) as client:
@@ -877,11 +1084,6 @@ class Qualification:
         run("parallel-8-long", lambda: self.parallel_long(profile, package(), place["workspace"]), after=("long-call",))
         self.deleted_directory(profile, driver, place, repo, ready)
         run("delete-data", lambda: self.delete_data(profile, package(), repo, trees), after=ready)
-
-    def host_connection(self, profile: Profile) -> dict:
-        lines = [line for line in profile.command("claude", "mcp", "list").stdout.splitlines() if "plugin:agent-braid:" in line]
-        need(len(lines) == 1 and "Connected" in lines[0], f"the host says: {lines or 'no server of this plugin'}")
-        return {"connected": True}
 
     def corpus(self, profile: Profile, package: Path) -> dict:
         python = package / "runtime" / self.args.platform / "bin/python3.12"
@@ -939,7 +1141,7 @@ class Qualification:
         need(set(again) <= {"ok"}, f"a call sent again has no result: {detail}")
         return detail
 
-    def deleted_directory(self, profile: Profile, driver: PackageOnly | ClaudeCode, place: dict, repo: Path, ready: tuple) -> None:
+    def deleted_directory(self, profile: Profile, driver: PackageOnly | NativeHost, place: dict, repo: Path, ready: tuple) -> None:
         """An update can delete the directory of a running server. One connection serves the two checks."""
         run, held = self.record.run, {}
         runtime = profile.repository("runtime")
@@ -998,10 +1200,14 @@ class Qualification:
             return same_state(before, profile.state())
 
         deleted_now = "package" in place and not place["package"].exists()
-        if self.hosted:
+        reason = getattr(driver, "no_reinstallation", "")
+        if self.hosted and not reason:
             run("reinstall-after-deletion", reinstall, after=() if deleted_now else ("version-dir-deleted",))
-        elif deleted_now:
-            driver.restore(self.args.version)  # a copy made by this script, for delete-data: it says nothing about the product
+            return
+        if reason:
+            self.record.put("reinstall-after-deletion", NOT_RUN, reason)
+        if deleted_now:  # put back by this script, for delete-data: it says nothing about the product
+            place["package"] = driver.restore(self.args.version)
 
     @staticmethod
     def delete_data(profile: Profile, package: Path, repo: Path, trees: list[Path]) -> dict:
@@ -1059,18 +1265,24 @@ class Qualification:
                 need(found == "independent-candidate", f"the class is {found}")
         return len(rows)
 
-    def moved(self, profile: Profile, old: Path, version: str, change: Callable[[], Path]) -> tuple[Path, dict]:
-        """Change the version and use every workspace with it. The data is compared after the change and again after the use."""
+    def moved(self, profile: Profile, old: Path, version: str, change: Callable[[], Path], server_starts: bool = False) -> tuple[Path, dict]:
+        """Change the version and use every workspace with it. The data is compared after the change and again after the use.
+
+        ``server_starts``: the host starts the server during the change, so the counters may already grow there, and nothing else."""
         rows = self.rows(profile, old)
         before = profile.state()  # after the last command of the old version
         package = change()
-        same_state(before, profile.state())
+        if server_starts:
+            kept_state(before, profile.state(), 0)
+        else:
+            same_state(before, profile.state())
         need(self.rows(profile, package) == rows, "the two versions read other workspaces from one registry")
         doctor = profile.plugin(package, "doctor")
         need(doctor["package"]["status"] == "verified" and doctor["pluginVersion"] == version, "doctor does not verify the package")
         need(doctor.get("verdict", "ok") == "ok" and doctor["status"] == "configured", "doctor finds a problem")
         used = self.use(profile, package)
-        return package, {**kept_state(before, profile.state(), used), "workspacesUsed": used}
+        return package, {**kept_state(before, profile.state(), used), "workspacesUsed": used, "version": version,
+                         "doctor": {"package": doctor["package"]["status"], "status": doctor["status"], "verdict": doctor.get("verdict")}}
 
     def update_and_rollback(self) -> None:
         run, args = self.record.run, self.args
@@ -1096,26 +1308,13 @@ class Qualification:
 
         def on_host(version: str) -> dict:
             """What the host itself has now, read again after the use."""
-            return {"version": version, "packageInventorySha256": file_hash(driver.installed(version) / "package-inventory.json")}
+            return {"version": version, "packageInventorySha256": file_hash(driver.confirmed(version) / "package-inventory.json")}
 
         def uninstall() -> dict:
             before = profile.state()
-            profile.command("claude", "plugin", "uninstall", PLUGIN, "--scope", "user")
+            driver.uninstall()
             need(not driver.rows(), "the host still lists the plugin")
             return same_state(before, profile.state())
-
-        def by_branch() -> dict:
-            other, installer = self.profile("branch")
-            installer.install(None)
-            package = installer.installed(args.baseline_version)
-            self.populate(other, package)
-
-            def follow() -> Path:
-                self.market.follow(args.version)
-                installer.install(None)
-                return installer.installed(args.version)
-
-            return self.moved(other, package, args.version, follow)[1]
 
         run("update-keeps-data", update)
         if self.hosted:
@@ -1124,7 +1323,19 @@ class Qualification:
         if self.hosted:
             run("installer-rollback", lambda: on_host(args.baseline_version), after=("rollback-keeps-data",))
             run("uninstall-keeps-data", uninstall, after=("rollback-keeps-data",))
-            run("installer-update-branch", by_branch)
+
+    def follow_branch(self) -> dict:
+        profile, driver = self.profile("branch")
+        driver.install(None)
+        package = driver.installed(self.args.baseline_version)
+        self.populate(profile, package)
+
+        def follow() -> Path:
+            self.market.follow(self.args.version)
+            driver.follow()
+            return driver.confirmed(self.args.version)
+
+        return self.moved(profile, package, self.args.version, follow, driver.follow_starts_server)[1]
 
 
 # ----------------------------------------------------------------------------
@@ -1189,6 +1400,8 @@ class Sessions:
     def switched_off(self) -> str | None:
         if not self.owner.hosted:
             return "needs a host session, and this run has no host (--host none)"
+        if self.args.host != ClaudeCode.route:
+            return "needs a host session, and the sessions are written for Claude Code only"
         if not self.args.run_host_sessions:
             return "needs a host session; declared and not started (--run-host-sessions was not given)"
         if not signed_in():
@@ -1444,18 +1657,18 @@ def run_argument(text: str) -> int:
 
 
 def host_argument(text: str) -> str:
-    try:
-        return NO_HOST if text == NO_HOST else host_registry.normalize(text)
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError(str(exc)) from exc
+    found = NO_HOST if text == NO_HOST else host_registry.normalize(text)
+    if found is None:
+        raise argparse.ArgumentTypeError(f"expected {', '.join(WRITTEN_HOSTS)} or none")
+    return found
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
     parser.add_argument("--version", type=version_argument, required=True, help="the version of the build")
     parser.add_argument("--platform", choices=PLATFORMS, required=True, help="the platform of this machine")
-    parser.add_argument("--host", type=host_argument, required=True, help="claude-code, or none for the package without a host")
-    parser.add_argument("--host-executable", type=Path, help="the host command; needed with a host")
+    parser.add_argument("--host", type=host_argument, required=True, help=f"{', '.join(WRITTEN_HOSTS)}, or none for the package without a host")
+    parser.add_argument("--host-executable", type=Path, help="the program of the host; needed with a host, and never looked for in PATH")
     parser.add_argument("--build", type=Path, required=True, help="the output directory of build_native_plugin.py")
     parser.add_argument("--build-sha256", type=digest_argument, required=True, help="its treeSha256")
     parser.add_argument("--source-archive", type=Path, required=True, help="the archive that build_native_plugin.py wrote beside the build, in "
@@ -1477,6 +1690,45 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def this_platform() -> str:
+    system = (platform.system(), platform.machine())
+    for name, known in PLATFORMS.items():
+        if known == system:
+            return name
+    raise Refused(f"there is no package for this machine ({' '.join(system)})")
+
+
+def resolve_inputs(args: argparse.Namespace, names: tuple[str, ...]) -> None:
+    for name in names:
+        path = getattr(args, name)
+        if path is not None:
+            if not path.exists():
+                raise Refused(f"--{name.replace('_', '-')} does not exist")
+            setattr(args, name, path.resolve())
+
+
+def check_outputs(args: argparse.Namespace) -> None:
+    args.work, args.output = args.work.absolute(), args.output.absolute()
+    for path, label in ((args.work, "--work"), (args.output, "--output")):
+        if os.path.lexists(path):
+            raise Refused(f"{label} already exists")
+        if not path.parent.is_dir() or path.parent.resolve() != path.parent:
+            raise Refused(f"the directory of {label} must exist, and its path must have no symbolic link")
+    if any((path / ".git").exists() for path in args.work.parents):
+        raise Refused("--work is inside a Git repository, where Agent Braid keeps no telemetry and registers no other repository in one step")
+    if args.output.is_relative_to(args.work):
+        raise Refused("--output is inside --work, which is deleted at the end")
+    if shutil.which("git") is None:
+        raise Refused("Git was not found")
+
+
+def write_record(output: Path, document: dict) -> int:
+    with output.open("x", encoding="utf-8") as stream:
+        stream.write(json.dumps(document, indent=2) + "\n")
+    print(json.dumps({key: document[key] for key in ("status", "exitCode", "counts", "failed", "notRun")}))
+    return document["exitCode"]
+
+
 def validate(args: argparse.Namespace) -> None:
     """Refuse before anything is written."""
     system = (platform.system(), platform.machine())
@@ -1484,34 +1736,20 @@ def validate(args: argparse.Namespace) -> None:
         raise Refused(f"--platform {args.platform} is not this machine ({' '.join(system)})")
     if args.version == args.baseline_version:
         raise Refused("the version and the baseline version are the same")
-    for name in ("build", "source_archive", "second_build", "baseline", "host_executable", "ledger", "preflight"):
-        path = getattr(args, name)
-        if path is not None:
-            if not path.exists():
-                raise Refused(f"--{name.replace('_', '-')} does not exist")
-            setattr(args, name, path.resolve())
+    resolve_inputs(args, ("build", "source_archive", "second_build", "baseline", "host_executable", "ledger", "preflight"))
     if args.second_build == args.build:
         raise Refused("--second-build is the build itself")
     if args.host == NO_HOST:
         if args.host_executable or args.run_host_sessions:
             raise Refused("--host none has no host executable and no sessions")
-    elif args.host not in WRITTEN_HOSTS:
-        raise Refused(f"the checks for {args.host} are not written yet; this script has {', '.join(WRITTEN_HOSTS)} and none")
     elif args.host_executable is None:
         raise Refused("a host needs --host-executable")
+    elif args.run_host_sessions and args.host != ClaudeCode.route:
+        raise Refused("the host sessions are written for Claude Code only")
     if args.run_host_sessions:
         if args.ledger is None or args.preflight is None:
             raise Refused("--run-host-sessions needs --ledger and --preflight")
-    args.work, args.output = args.work.absolute(), args.output.absolute()
-    for path, label in ((args.work, "--work"), (args.output, "--output")):
-        if os.path.lexists(path):
-            raise Refused(f"{label} already exists")
-        if not path.parent.is_dir() or path.parent.resolve() != path.parent:
-            raise Refused(f"the directory of {label} must exist, and its path must have no symbolic link")
-    if args.output.is_relative_to(args.work):
-        raise Refused("--output is inside --work, which is deleted at the end")
-    if shutil.which("git") is None:
-        raise Refused("Git was not found")
+    check_outputs(args)
     if args.run_host_sessions and signed_in():
         try:
             check_route(args)
@@ -1570,7 +1808,7 @@ def environment(args: argparse.Namespace) -> dict:
     found = {"system": platform.system(), "release": platform.release(), "machine": platform.machine(),
              "python": platform.python_version(), "git": version("git"), "host": None}
     if args.host_executable:
-        found["host"] = {"id": args.host, "version": version("claude"), "sha256": file_hash(args.host_executable),
+        found["host"] = {"id": args.host, "version": version(HOSTS[args.host].program), "sha256": file_hash(args.host_executable),
                          "shield": "sandbox-exec: no Keychain, no connection to another machine" if sys.platform == "darwin" else "a new HOME only"}
     return {**found, **problems}
 
@@ -1606,6 +1844,8 @@ def qualify(args: argparse.Namespace) -> dict:
                                                          "the published bytes."]),
                        "A check that was not run is not a pass.",
                        "The marketplace was a local repository: no download from GitHub and no download time was measured.",
+                       *(["OpenCode installed from the file address of that repository. Its public address is another route: the host "
+                          "downloads an archive of GitHub."] if args.host == OpenCode.route else []),
                        "It is an engineering record of a script: no human observation, approval or release decision.",
                        "Eight parallel calls that all answer is claimed from parallel-8. parallel-8-long shows the documented limit "
                        "of the queue: it accepts the refusal admission-busy once for each call, and its detail has the counts.",
@@ -1630,10 +1870,7 @@ def main(argv: list[str] | None = None) -> int:
     except (Refused, LedgerRefusal) as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return EXIT_REFUSED
-    with args.output.open("x", encoding="utf-8") as stream:
-        stream.write(json.dumps(document, indent=2) + "\n")
-    print(json.dumps({key: document[key] for key in ("status", "exitCode", "counts", "failed", "notRun")}))
-    return document["exitCode"]
+    return write_record(args.output, document)
 
 
 if __name__ == "__main__":

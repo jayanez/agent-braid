@@ -1,6 +1,5 @@
 {
   "name": "agent-braid-notify",
-  "version": "0.1.0-alpha.10",
   "description": "Experimental, advisory notices for Agent Braid. It needs the agent-braid plugin of the same marketplace and does nothing without it.",
   "engines": {
     "claude-code": ">=2.1.358"

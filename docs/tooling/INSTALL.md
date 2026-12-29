@@ -43,7 +43,7 @@ When `python3` is older than 3.12, the first line says so and no environment is 
 ```sh
 python3 -c 'import sys; sys.exit(None if sys.version_info >= (3, 12) else "Agent Braid needs Python 3.12 or later, and this is " + sys.version.split()[0])' &&
 python3 -m venv /absolute/private/tooling-environment
-/absolute/private/tooling-environment/bin/python -m pip install '/absolute/artifacts/agent_braid-0.1.0a3-py3-none-any.whl[tooling]'
+/absolute/private/tooling-environment/bin/python -m pip install '/absolute/artifacts/agent_braid-<version>-py3-none-any.whl[tooling]'
 /absolute/private/tooling-environment/bin/agent-braid tooling --help
 ```
 
@@ -62,8 +62,8 @@ and [ADR 0031](../adr/0031-portable-prompt-names.md).
 The carrier version is Python package `0.1.0a2`, published on 2026-10-27 as GitHub
 pre-release `v0.1.0-alpha.2` (no PyPI; see the
 [release record](../../specs/060-portable-prompt-names/evidence/release-0.1.0a2.md)); no plugin release
-accompanied it, because the plugin publishes no prompts. The source tree is `0.1.0a3`, which is
-not published. The native plugin has its own version line
+accompanied it, because the plugin publishes no prompts. The source tree has a later
+version, in `agent_braid/__init__.py`. The native plugin has its own version line
 (latest published `0.1.0-alpha.10`, only by its tag; `plugin-dist` still has the withdrawn `0.1.0-alpha.9`; see [Native AI plugins](NATIVE_PLUGINS.md)). To update, update the
 package and reconnect the host. **An entry that a version before 2026-12-27 wrote must be replaced too:** it can load code of the
 repository that you open. Run `agent-braid tooling update` once for each host, with the options of the installation (preview, then

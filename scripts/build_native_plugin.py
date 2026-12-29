@@ -101,6 +101,16 @@ build. The release notes say why.
 '''
 
 
+def stamp_companion(companion):
+    """Write VERSION after the name in a copy of the companion's manifest: the source has no version, so it cannot be another one."""
+    path = companion / '.claude-plugin/plugin.json'
+    value = json.loads(path.read_text())
+    if 'version' in value:
+        raise ValueError('The manifest of the companion has a version in the source; the builder writes it')
+    value = {'name': value.pop('name'), 'version': VERSION, **value}
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + '\n')
+
+
 def keep_inbox_hooks(companion):
     """Take H1 and H2 out of a copy of the companion, and say so in its description and its README."""
     def write(path, value):  # in the order of the source, so that the two builds differ in nothing else
@@ -713,6 +723,7 @@ exec "$plugin_python" -I -B -m agent_braid "$@"
         if include_notices:
             companion = staging / 'plugins' / NOTICES_NAME
             copy_tracked_workflows(NOTICES_SOURCE, companion)
+            stamp_companion(companion)
             if include_notices == 'inbox':
                 keep_inbox_hooks(companion)
             manifest = json.loads((companion / '.claude-plugin/plugin.json').read_text())

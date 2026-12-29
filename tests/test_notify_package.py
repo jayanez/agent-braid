@@ -83,7 +83,11 @@ class BuildTests(unittest.TestCase):
         self.assertEqual((value['version'], set(value['files'])), (VERSION, LAYOUT))
         self.assertEqual({name for name, entry in value['files'].items() if entry['executable']}, {'scripts/notify-hook.sh'})
         self.assertEqual(verify_package(companion)['status'], 'verified')
-        for name in LAYOUT:
+        manifest = '.claude-plugin/plugin.json'
+        source = json.loads((NOTICES_SOURCE / manifest).read_text())
+        self.assertNotIn('version', source)  # the builder writes it
+        self.assertEqual(json.loads((companion / manifest).read_text()), {**source, 'version': VERSION})
+        for name in LAYOUT - {manifest}:
             self.assertEqual((companion / name).read_bytes(), (NOTICES_SOURCE / name).read_bytes(), name)
         copy = self.copy() / 'plugins/agent-braid-notify'
         value['files'].pop('README.md')
@@ -111,7 +115,7 @@ class BuildTests(unittest.TestCase):
         entry = json.loads(inbox['.claude-plugin/marketplace.json'][0])['plugins'][1]
         manifest = json.loads(inbox[prefix + '.claude-plugin/plugin.json'][0])
         source = json.loads((NOTICES_SOURCE / '.claude-plugin/plugin.json').read_text())
-        self.assertEqual({**manifest, 'description': source['description']}, source)
+        self.assertEqual({**manifest, 'description': source['description']}, {**source, 'version': VERSION})
         self.assertEqual(entry['description'], manifest['description'])
         self.assertIn('it sends no notice', manifest['description'])
         self.assertIn('**This build has the inbox events only.**', inbox[prefix + 'README.md'][0].decode())
@@ -229,11 +233,6 @@ esac
         self.assertEqual(self.calls(), [] if missed else ['run'])
         return not missed
 
-    def calls(self):
-        lines = self.log.read_text().splitlines() if self.log.exists() else []
-        self.log.unlink(missing_ok=True)
-        return lines
-
     def test_only_the_option_installs_the_companion(self):
         self.claude()
         result = self.run_installer('--host', 'claude')
@@ -309,7 +308,7 @@ esac
         for name in ('codex', 'opencode'):
             self.host(name)
             script = self.base / name
-            script.write_text(script.read_text() + f"umask >'{self.base}/{name}.umask'\n")
+            script.write_text(script.read_text().replace('\n', f"\numask >'{self.base}/{name}.umask'\n", 1))
         for options, modes in ((['--with-notices'], [0o755] * 3), ([], [0o775] * 3)):
             self.claude()
             self.assertEqual(self.run_installer('--host', 'all', *options, umask=0o002).returncode, 0)

@@ -27,7 +27,9 @@ curl -fsSL https://raw.githubusercontent.com/jayanez/agent-braid/develop/install
 ```
 
 `--host all` installs for every supported host found on your PATH (Codex, Claude Code,
-OpenCode); `--host codex`, `--host claude` or `--host opencode` selects one.
+OpenCode); `--host codex`, `--host claude` or `--host opencode` selects one. A rerun updates.
+For Codex and OpenCode it verifies the package before the host changes. `--uninstall` with
+`--host` removes the plugin and keeps registered workspaces, results and consents.
 
 Open Agent Braid setup, select repositories, inspect and apply the exact preview,
 and reconnect MCP (in OpenCode, `opencode reload`). Availability across repositories does not grant unrestricted
@@ -35,7 +37,7 @@ filesystem access. Analysis is the default; setup does not issue execution grant
 or start provider sessions. Native managers own updates and removal; private
 configuration/results live outside their plugin caches.
 
-This is a research-alpha engineering package. It has its documentation in `plugins/agent-braid/README.md`, its
+This is an engineering package. It has its documentation, with its maturity, in `plugins/agent-braid/README.md`, its
 provenance in `plugins/agent-braid/provenance.json`, the complete file inventory in
 `plugins/agent-braid/package-inventory.json`, the list of components in `plugins/agent-braid/sbom.cdx.json` and the
 licenses in `plugins/agent-braid/LICENSES/`.
