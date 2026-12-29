@@ -312,7 +312,7 @@ route of the viewer can answer, approve or deny.
 - The rows live in memory, at most 256; beyond that the oldest are kept and the rest are counted. Question text
   is shown only if you turn it on twice: `agent-braid plugin notices --inbox-text on`, where the hooks run, and `--inbox-text`
   when you start the viewer. Otherwise it does not leave the hook, or the viewer discards it. With both on, every browser that opened the
-  viewer can read the text. It is never written to disk, a recording, an export or a log. Line breaks and tabs
+  viewer can read the text. Leave it off where a container shares the runtime directory of the viewer: a process there could receive it. It is never written to disk, a recording, an export or a log. Line breaks and tabs
   become spaces; a text with other control characters is not kept, and its row says so.
 
 ## Hosts

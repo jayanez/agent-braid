@@ -22,7 +22,8 @@ Critical: none. High: none. Medium: none open. One decision was pending and is t
 
 **Decision of T095: the stale owner file.** The lock on the owner file is strict enough for an envelope without text. It is not strict enough for a question text, because the order in which the kernel closes
 the lock and the port of a killed viewer is not in our hands, and a container can share the runtime directory and not the network. So the viewer first proves, on the same connection, that it holds the owner
-token, and the text leaves the process only after that ([how](../../../specs/061-activity-viewer/amendment-inbox-20261224.md#the-proof-before-a-text)).
+token, and the text leaves the process only after that. This closes the case of the killed viewer. In the case of the container it stops a listener that cannot reach the live viewer, and a relay
+stays possible (I7) ([how](../../../specs/061-activity-viewer/amendment-inbox-20261224.md#the-proof-before-a-text)).
 
 | | Severity | Finding | State |
 |---|---|---|---|
@@ -31,6 +32,7 @@ token, and the text leaves the process only after that ([how](../../../specs/061
 | I3 | low | A viewer of an earlier version that still runs gets no question once the source switch is on: `timeout` after 1.5 s in the background, and the row is missing (run) | Documented in the amendment. Restart the viewer after an update |
 | I4 | low | The viewer's own hooks (`view env`) post the whole input of a tool call, so also a question and its answer, to the viewer, whatever the two text switches say. The viewer drops the text on arrival (read) | Open, as in the contract. These hooks are set by hand |
 | I5 | information | Without the viewer's own hooks an unconfirmed row does not leave. After 256 rows the new ones are only counted (run) | By design, REQ-044 |
+| I7 | low | A listener in a container that shares the runtime directory and can also reach the port of the viewer on the host can relay the challenge, return the proof and receive the question text. It needs both text switches on, and that sharing. Found by the independent review of this difference, by reading; not reproduced | Open, documented in the amendment |
 | I6 | information | The text is in the memory of the viewer and of each browser that opened it. The system can write memory to disk, and an extension of the browser can read the page | Not in our hands |
 
 **Findings of the pilot review that touch this path.** 35: the comment is corrected; the order of the two reads did not change. 36, 37 and 38 did not change, and are open as low or information.
@@ -63,4 +65,4 @@ Linux: the 28 tests of `test_notify_fail_open` and the 34 tests of `test_plugin_
 
 ## Verdict
 
-Approved at `3adc60d1`, without question text. The path of the text has no finding of medium or higher that its author knows, and needs its independent review before a release turns it on.
+Approved at `3adc60d1`, without question text. The path of the text has no finding of medium or higher that its author knows; the relay from a container (I7) stays open as low. It needs its independent review before a release turns it on.

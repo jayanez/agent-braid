@@ -257,7 +257,8 @@ which the kernel closes a killed viewer, and a container that shares the runtime
 process would receive an envelope, with host identifiers that are not yet salted, and the ingest token. The
 [inbox amendment](../amendment-inbox-20261224.md#the-stale-owner-file-input-for-t095) lists what that is worth to it.
 T095 decided the case on 2026-12-29: question text goes only to a viewer that has first proved that it holds the owner token
-([inbox sender](#inbox-sender)); for the rest the lock is enough.
+([inbox sender](#inbox-sender)); for the rest the lock is enough. The proof does not stop a listener in such a container that can
+also reach the live viewer and [relays the proof](../amendment-inbox-20261224.md#the-proof-before-a-text).
 
 ### Deviations from the never-collect list
 

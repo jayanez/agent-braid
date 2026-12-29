@@ -132,7 +132,7 @@ Off by default. It is shown only when both are on: the source switch of the comp
 
 Text means only the question strings of an `AskUserQuestion` call seen by H4, at most 2,000 characters. It holds no option labels, no header, nothing from H5 or H6, and never an answer.
 
-T095 decided on 2026-12-29 what happens before a text travels: the viewer proves itself first ([The proof before a text](#the-proof-before-a-text)). Without that, a foreign process that has the port of a viewer that has just ended could receive question content.
+T095 decided on 2026-12-29 what happens before a text travels: the viewer proves itself first ([The proof before a text](#the-proof-before-a-text)). Without that, a foreign process that has the port of a viewer that has just ended could receive question content. A relay from a container that shares the runtime directory stays possible.
 
 When on, the text lives only in the inbox object in process memory, is returned only by `GET /pending` to a client with the read credential, and is destroyed with its row. It is never part of a Loom event, `/events`, `/snapshot`, a recording, a replay, an export, telemetry, a log line or standard output. Answers are never read.
 
@@ -285,7 +285,11 @@ Built on 2026-12-29, for an envelope with a `text` only. Undo: refuse a `text` i
 2. The viewer checks the ingest token and the size as always. Then it answers `100 Continue` with `Agent-Braid-Proof`, the HMAC-SHA256 of the challenge with its owner token as the key, and reads the body.
 3. The sender computes the same answer from the owner file that it holds open. It sends the body only if the answer is equal, byte for byte. With any other answer it stops with `refused`, and without one with `timeout`.
 
-The owner token is new at every start and does not travel here. So whoever has the port of a viewer that has ended cannot give the answer, also with the ingest token in hand, and an answer to another challenge is worth nothing. This closes the first two points of the list above for the text and for the rest of that envelope. **It does not close them for the ingest token, which is in the head, nor for an envelope without a text.** A process of the same user can read the owner file, so against it nothing changes.
+The owner token is new at every start and does not travel here. So whoever has the port of a viewer that has ended cannot give the answer, also with the ingest token in hand, and an answer to another challenge is worth nothing. This closes the first point of the list above, the dying viewer, for the text and for the rest of that envelope. **It does not close it for the ingest token, which is in the head, nor for an envelope without a text.**
+
+**The second point, the other network namespace, is closed only against a listener that cannot reach the live viewer.** The proof is not bound to the connection: the viewer answers any challenge that comes with the ingest token, and the sender puts both in the head that it gives to the listener. So a listener in the container that can also reach the port of the viewer on the host, through a helper process or a forwarded port, can pass the head on, return the proof and receive the text. This was found by reading (review of 2026-12-29) and was not reproduced. Do not turn question text on where a container shares the runtime directory.
+
+A process of the same user can read the owner file, so against it nothing changes.
 
 A viewer of `0.1.0-alpha.10` that still runs does not know the challenge. With the source switch on it gets no question, and the record gets `timeout`; restart the viewer after an update.
 
@@ -295,7 +299,7 @@ A viewer of `0.1.0-alpha.10` that still runs does not know the challenge. With t
 - Question text is double opt-in and memory only, in the viewer process and in the browser (REQ-040). With both switches on, the Loom read cookie is enough to read it. Answers are never read.
 - The envelope is reduced at the source, before anything leaves the hook process, and it is sent only for a `cwd` inside a registered workspace (REQ-045).
 - The ingest token stays out of arguments, environment and logs (REQ-046).
-- Residual risk, already recorded in ADR 0032 for the existing hooks: another local process that holds the port of a viewer that has stopped receives what a hook sends there. For the sender, a stale owner file no longer leads there, because only a file that a running viewer holds locked counts; [what is left](#the-stale-owner-file-input-for-t095) is listed. With text on, such a process would also receive question content. So a text travels only after the proof of the viewer (T095, 2026-12-29; item 14 of the record of T089).
+- Residual risk, already recorded in ADR 0032 for the existing hooks: another local process that holds the port of a viewer that has stopped receives what a hook sends there. For the sender, a stale owner file no longer leads there, because only a file that a running viewer holds locked counts; [what is left](#the-stale-owner-file-input-for-t095) is listed. With text on, such a process would also receive question content. So a text travels only after the proof of the viewer (T095, 2026-12-29; item 14 of the record of T089), which leaves a [relay from a container](#the-proof-before-a-text).
 
 ## Risks and assumptions
 

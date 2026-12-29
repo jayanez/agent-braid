@@ -9,7 +9,8 @@ hook and, with `view_serve`, the only viewer module that uses the network (ADR 0
 * It never waits past the deadline, however the other side behaves, never raises, prints nothing and writes nothing.
 * The ingest token is read from its owner-only file and goes into the request and nowhere else.
 * Only the closed envelope leaves, by the viewer's own rules. One with a `text` leaves only after the listener has proved, on
-  the same connection, that it is the viewer that wrote the owner file (`view_serve.proof_answer`; the decision of T095).
+  the same connection, that it has the answer of the viewer that wrote the owner file (`view_serve.proof_answer`; the decision
+  of T095). A listener that can reach that viewer could relay it; the inbox amendment says where that is possible.
 
 The port is the one in the name of the owner file that a running viewer holds locked. A file without that lock is stale,
 whatever listens on its port. The lock is looked at before the connection opens and again before the first byte leaves,
