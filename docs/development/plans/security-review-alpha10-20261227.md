@@ -307,5 +307,6 @@ open are in section 19 of the [path rules](analyzer-path-rule-set-20261224.md).
   directories are not given to Git, as the row proposed: Git opens a path in `GIT_DIR` by its name each time as well, so that would not help.
 - **7, corrected with a limit on size.** A file above 8 MB gives `unknown` or an unavailable merge, with the reason. No limit on memory was set, because macOS has none
   for a process that would do it.
-- **8, corrected.** The comparison no longer visits every pair of spellings, and a call can be cancelled in it. No new limit on entries was set. A list of very
+- **8, corrected.** The comparison no longer visits every pair of spellings, and a call can be cancelled in it. The same holds for the loop over files with one
+  last name that the correction of 7 added to the merge as text; its first version compared each file with all the others and could not be cancelled. No new limit on entries was set. A list of very
   deep names still takes its time.
