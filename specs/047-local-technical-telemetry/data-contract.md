@@ -1,5 +1,7 @@
 # Local telemetry data contract v1 / batch v4
 
+> **Amended 2026-12-29: the store follows `AGENT_BRAID_HOME`, and `telemetry purge` needs `--yes`.** With the variable set, the store is `telemetry/` in that directory; without it, the fixed user-local directory as before. A value that is not an absolute path is refused and never replaced by the fixed directory. The span store of SPEC-086 stays beside this one. `telemetry purge` without `--yes` deletes nothing, writes the store directory and the names and sizes of the files that it would delete to standard error, and exits with 2. The reason: a script that isolated itself with the variable deleted the real telemetry of a user. The store format, the batch schema and the consent are unchanged.
+
 > **Amended 2026-12-27: `telemetry purge` removes the database file.** It takes the store lock, makes the same private-file checks and unlinks `metrics.sqlite3` and its journal without opening them, so a damaged, oversized or foreign database goes too. It no longer rewrites the cells inside the file. `store.lock` stays. The consent is not in the store and does not change. The refusal of a `telemetry` command names the store directory, in that local command only. The store format and the batch schema are unchanged.
 
 > **Amended by HAR wave 1 (2026-11-16): batch schema v4.** Export writes `agent-braid-local-telemetry-batch/v4`; the store format is unchanged. v4 adds the harness CLI vocabulary in [Batch v4 additions](#batch-v4-additions-har-wave-1). Everything else is unchanged.

@@ -101,6 +101,53 @@ class PluginTelemetryTests(unittest.TestCase):
                                 ('mcp', 'workspaces', 'ok', 'calls', 'all'): 1,
                                 ('mcp', 'workspaces', 'refused', 'calls', 'all'): 1})
 
+    def test_an_open_session_stops_counting_when_the_consent_or_the_data_goes(self):
+        for name, withdraw in (('consent off', lambda: self.consent('off')),
+                               ('data deleted', lambda: (shutil.rmtree(self.store), (self.home / 'registry.json').unlink()))):
+            with self.subTest(name):
+                router = self.start()
+                wid = self.identifier()
+                self.call(router, 'plugin-status', {})
+                before = self.cells()
+                self.assertTrue(before)
+                self.assertEqual(router.status()['telemetry']['activeMode'], 'local')
+                withdraw()
+                self.assertEqual(router.status()['telemetry']['activeMode'], 'off')
+                self.call(router, 'plugin-status', {})
+                self.assertEqual(self.call(router, args={'workspaceId': wid, 'kind': 'aim', 'request': SAMPLE})['status'], 'refused')
+                if name == 'data deleted':
+                    self.assertFalse(self.store.exists())
+                else:
+                    self.assertEqual(self.cells(), before)
+
+    def test_status_names_the_store_that_the_server_writes_which_is_not_in_the_registry_home(self):
+        self.install()
+        router, user = PluginRouter(self.home), self.base / 'user'
+        for value, location in (('', '~/.local/share/agent-braid/telemetry'), (str(user / 'x y'), '~/x y/telemetry'),
+                                (str(self.home), str(self.home / 'telemetry')), ('relative', None)):
+            with self.subTest(value), patch.dict('os.environ', {'HOME': str(user), 'AGENT_BRAID_HOME': value}):
+                status = router.status()
+                self.assertEqual(status['telemetry']['store'], {'location': location})
+                self.assertEqual(status['registryHome'], str(self.home))
+                if location:
+                    written = Path(location).expanduser()
+                    self.assertFalse(written.exists())  # the status creates nothing
+                    telemetry.Store().record('cli', 'analyze', 'ok', 1)
+                    self.assertTrue((written / 'metrics.sqlite3').is_file())
+
+    def test_a_consent_withdrawn_during_a_call_is_not_counted(self):
+        router = self.start()
+        dispatch = router._dispatch
+
+        def withdrawn(*args):
+            envelope = dispatch(*args)
+            self.consent('off')
+            return envelope
+
+        with patch.object(router, '_dispatch', withdrawn):
+            self.assertEqual(self.call(router, 'plugin-status', {})['status'], 'ok')
+        self.assertFalse(self.store.exists())
+
     def test_consent_off_writes_nothing_for_any_plugin_event(self):
         router = self.start('off')
         wid = self.identifier()

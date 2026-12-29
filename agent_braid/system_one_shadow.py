@@ -34,7 +34,7 @@ import time
 import uuid
 
 # Shared canonical JSON, UTC day and private no-symlink path rules.
-from .tooling_telemetry import _canonical, _path, today
+from .tooling_telemetry import _canonical, _path, display, today
 
 SCHEMA = 'agent-braid-s1-episode/v0.2'
 SCHEMA_V01 = 'agent-braid-s1-episode/v0.1'
@@ -204,11 +204,7 @@ def replay_directory() -> Path:
 
 def display_location() -> str:
     """The store location with the home directory shown as `~`, so no user name is exposed."""
-    directory = default_directory()
-    try:
-        return '~/' + directory.relative_to(Path.home()).as_posix()
-    except ValueError:
-        return str(directory)
+    return display(default_directory())
 
 
 def _safe(path: Path, *, directory=False) -> Path:

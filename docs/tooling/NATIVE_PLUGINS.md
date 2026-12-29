@@ -352,6 +352,32 @@ one question. Only `y` or `yes` registers; no answer changes nothing.
 The registry keeps its format, so `0.1.0-alpha.9` reads the result. Then reconnect the MCP server in the sessions that are
 already open (in Claude Code, `/mcp`).
 
+### Registration prepared by an administrator
+
+An administrator can prepare the analysis-only registration as a script that each user runs once in a terminal. It uses only
+`plugin register`, so it needs nothing from this version that `0.1.0-alpha.10` does not have:
+
+<!-- prepared-registration -->
+```sh
+#!/bin/sh
+# Usage: sh prepared-registration.sh /installed/plugin/launch
+launch=$1
+for repository in "$HOME/projects/service" "$HOME/projects/web client"; do
+  if [ -d "$repository" ]; then
+    "$launch" plugin register --repository "$repository"
+  else
+    echo "Not here, left out: $repository" >&2
+  fi
+done
+```
+
+- **The administrator decides** the list of repositories and the installed version. **The user decides** each registration: the command
+  shows the repository, its worktrees and the registry, and asks. No answer is a no. Do not add `--yes`: it takes that step away.
+- It gives no execution authority and changes no consent, for telemetry or System One either.
+- A directory that is not there is left out. Running the script again is safe: what is registered already asks nothing.
+- There is no file or managed setting that registers by itself, and this is on purpose: a registration lets a model read a
+  repository through the server, and only the user who works there knows whether that is right.
+
 ### Where the Git data of a root is
 
 From `0.1.0-alpha.10`.
@@ -570,11 +596,42 @@ As the code of a refused call, `reconnect-required` stops only the calls to that
 | `registryProblem` | `null`, or `code`, `reason` and `repair` (what to do, in words) for an unusable registry |
 | `evidenceInventory` | what this connection keeps in memory: `count` and `sizeBytes`, with their limits `maxCount` (128) and `maxSizeBytes` (32 MiB). A full inventory still serves calls: the oldest results that can be produced again go first. Only when what is never removed leaves no room is a new call refused with `inventory-full` ([details](#service-changes-in-010-alpha10)); then reconnect to empty it |
 | `systemOne.promotion` | the owner decisions for System One advice (also in `0.1.0-alpha.9`). From `0.1.0-alpha.10` it is `null` when the registry cannot be used, because nothing is read then |
+| `telemetry.store.location` | after `0.1.0-alpha.10`: the [telemetry store](TELEMETRY.md#which-store-a-command-uses) that this connection writes when it has the consent, with your home directory as `~`; `null` when `AGENT_BRAID_HOME` is not an absolute path. It is not in `registryHome` unless that variable is set |
 | `reconnectRequired`, `baselineDigest`, `currentDigest` | whether the whole configuration changed since the connection started (also in `0.1.0-alpha.9`) |
 
 **Parallel calls.** Up to two `analyze-work` calls run at once in a connection, and any other tool runs alone. The rest
 wait in order for up to 30 seconds. After that a call answers `refused` with the code `admission-busy`: nothing ran, and the
 same call can be sent again. `plugin-status`, `workspaces` and resource reads do not wait.
+
+### A report for support
+
+After `0.1.0-alpha.10`. The normal report of `plugin doctor` has local paths, so do not send it to anybody. For somebody who helps you, use:
+
+```sh
+"/installed/plugin/launch" plugin doctor --host claude --support
+```
+
+It has only versions (Agent Braid, plugin, Python, Git, host), the platform, the codes of the problems with their number, counts of workspaces and
+worktrees, the consents (`telemetry`, `systemOne`) and values that are yes or no. It has no path, repository name, branch,
+content, account or identifier, and no text of another program: a version with an unknown form is `unrecognized` and an unknown code is `other`.
+With `--host` it also runs that host with `--version`; it starts no session. Nothing is sent: you decide who gets the text.
+The exit status is that of `plugin doctor`. Your own report, without `--support`, has the command that repairs each problem.
+
+### The same server or skills twice
+
+After `0.1.0-alpha.10`, `plugin doctor --host claude`, `codex` or `opencode`, started with the launcher of the installed plugin, also
+looks for a second source. The verdict is then `action-required`, and nothing is changed for you:
+
+| Code | What it found | Command that comes next |
+|---|---|---|
+| `duplicate-server` | your user configuration of the host also starts Agent Braid, for example from a [Python installation](INSTALL.md); for Claude Code, also the servers of one project that only you have | the preview of `plugin legacy` when that installation has its receipt; else the remove command of the host, or the entry to remove |
+| `duplicate-skills` | the skills `agent-braid-*` of a Python installation are in your user skill directory | the same preview, or the list of the directories |
+| `duplicate-plugin-source` | the OpenCode configuration loads the plugin from more than one source | `opencode plugin remove` with the exact source, for every source but the first; for a project file, or for the same source twice, the entry to remove |
+
+It does not read the project files `.mcp.json` and `.codex/config.toml`, and does not find two installations of the plugin from different
+marketplaces. When it cannot read a configuration, `notChecked` has `standalone-installation`: then no duplicate in the list does not mean
+that there is none. A next step that is a sentence and not a command is for you to do by hand. These rules were tested on
+written configurations, not with a running host.
 
 ## Optional Claude-only gate workflow (unreleased)
 
@@ -605,8 +662,10 @@ apply it like any other setup change, then reconnect MCP:
 "/installed/plugin/launch" telemetry report
 ```
 
-Use `--telemetry off` the same way to stop future collection. The consent is one
-global key in the user registry; each MCP connection snapshots it at startup, and
+Use `--telemetry off` the same way to stop future collection. After `0.1.0-alpha.10`, a session that is open then stops
+counting at once, also when `plugin delete-data` deletes the registry: it reads the consent again before each write.
+In `0.1.0-alpha.10` and earlier it counts until it is reconnected. The consent is one
+global key in the user registry; each MCP connection snapshots it at startup, so a new consent needs a reconnect, and
 `plugin-status` / `plugin doctor` report the configured and active modes. Skills
 and environment variables never enable it. Delegated workspace calls are recorded
 as surface `mcp` under the [local telemetry](TELEMETRY.md) contract; export, merge
@@ -1151,6 +1210,7 @@ Both hosts share Agent Braid's registry and results outside plugin caches:
   A native host must forward custom environment variables to its MCP process
   for an environment override to take effect there; inspect the returned
   `registryHome` instead of assuming a shell variable survived host filtering.
+  After `0.1.0-alpha.10` the variable also moves [local telemetry](TELEMETRY.md#which-store-a-command-uses); `--home` does not.
 
 The home and registry are private, owned paths. Each workspace has a stable ID,
 explicit canonical source root and its own fixed result root. No global active
@@ -1183,12 +1243,12 @@ and what blocks the deletion.
 |---|---|
 | Registry with its backup copy: repositories, worktrees, consents, execution settings; and the owner decisions on System One (`system-one-promotion.json`) | yes |
 | Results: analysis reports and execution runs of every repository | yes |
-| Local telemetry and the tokens of the activity viewer | yes |
+| Local telemetry and the tokens of the activity viewer | yes. After `0.1.0-alpha.10`, when `AGENT_BRAID_HOME` or `--home` selects a home that is not the default one, only the telemetry in that home goes. The telemetry written without the variable, also by a server started with `--home`, and the viewer tokens are listed and stay: they go with the default home. To delete that home with everything in it, run the command without the variable and without `--home` |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
-| Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
-| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` with a copy of the index, and `agent-braid-config-*` in the system temporary directory) | no, and not listed: delete them by hand |
+| Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read. Registered means in the registry of the home that is deleted: a repository that only another home has does not count. After `0.1.0-alpha.10`, they go only with the default home; for any other home they are listed and stay, because the temporary directory is one for all homes |
+| Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` with a copy of the index, and `agent-braid-config-*` in the system temporary directory) | after `0.1.0-alpha.10`: yes, with the same conditions as the line above, and any that holds something else than files of this user is listed and stays. In `0.1.0-alpha.10`: no, and not listed: delete them by hand |
 | The settings of the companion, in the directory of its record | no: without them, a companion that you turned off would be on again |
-| Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
+| Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning`. System One has one place for the user, so it goes whatever home is selected. After `0.1.0-alpha.10`, the spans follow the rule of the telemetry above |
 | Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |
 | `.DS_Store` files that macOS Finder left in these directories | with their directory: listed, and deleted or kept as it is |
 | Your repositories, files that you exported, receipts of an old Python installation | no |
@@ -1199,6 +1259,9 @@ and what blocks the deletion.
   list and `blockers` have every such path with its reason. The dry run ends with exit status 0; without `--dry-run` the
   command asks nothing, deletes nothing and ends with 2. Look at each path, move or remove it, and run the command again.
   Inside one analysis or run directory of the results, every regular file counts as a result.
+- **After `0.1.0-alpha.10`, a directory that other users can write** also blocks the deletion, unless a directory above it keeps
+  them out: they could have changed what is in it. Each file is removed relative to the open directory that was listed, so
+  a directory that somebody exchanges after the list is shown loses nothing.
 - **It refuses while Agent Braid is writing,** or when the data changed after the list was shown.
 - **If a file cannot be removed,** the answer is `incomplete` with the paths in `remaining` and exit status 1. The registry
   goes first, so no consent stays configured. Run the command again after you solve the cause.

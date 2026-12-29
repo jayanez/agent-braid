@@ -48,6 +48,7 @@ relative to each other was not compared, and the diagnosis below assumes an orde
 | `collision` | A non-plugin definition has one of the seven ids; it names the path that wins under the documented order. |
 | `duplicate-guidance` | The prefixed legacy skills (`agent-braid-*`) are also visible to OpenCode, so the same guidance appears twice. |
 | `server-collision` | A configuration file defines an `agent-braid` MCP entry that differs from the plugin's, with the differing fields. |
+| `duplicate-plugin-source` | More than one entry of the configuration loads the plugin, with the remedy for each one but the first (after `0.1.0-alpha.10`; it also makes the verdict `action-required`). |
 
 The section also lists the configuration files read and an `ambiguous-configuration`
 warning when `opencode.json` and `opencode.jsonc` coexist. `--project` also scans the

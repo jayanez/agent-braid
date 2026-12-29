@@ -29,7 +29,26 @@ The activity viewer has its own opt-in: `agent-braid view serve --telemetry loca
 
 ## What is retained
 
-The store at `~/.local/share/agent-braid/telemetry/` contains SQLite daily counters and coarse duration histograms for portable MCP tool invocations and CLI `analyze` / `analyze-git` / `system-one` / `harness`. CLI timing begins after argument parsing and covers dispatched input reading, analysis and output; MCP timing covers the service invocation through its envelope (for the native plugin, the router call including its own checks). Exact durations exclude the final store write, whose added cost is measured separately. `ok` means interface completion, not execution authorization or a positive domain verdict. Protocol and schema refusals that never reach a tool are outside coverage, but every refusal inside the plugin router is counted as a `refused` call (reconnect-required after a registry change, unknown workspace, malformed arguments, busy admission, full inventory), and the plugin `plugin-status` and `workspaces` calls are counted too, by `calls` only. It counts reliability outcomes (ok/refused/error/cancelled/unknown), a closed `refusal-reason` for each refused plugin call and each degraded plugin start, and only the four analyzer summary categories: independent-candidate, ordered, conflicting, unknown. Missing/incomplete summaries, including results returned by artifact reference, are counted as unavailable. Internal calls are not counted again. Discovery, prompts, resources, parsing errors before CLI dispatch, forecasts and external hosts are outside coverage.
+The store is at `~/.local/share/agent-braid/telemetry/`, or at `telemetry/` in `AGENT_BRAID_HOME` when that variable is set ([which store a command uses](#which-store-a-command-uses)). It contains SQLite daily counters and coarse duration histograms for portable MCP tool invocations and CLI `analyze` / `analyze-git` / `system-one` / `harness`. CLI timing begins after argument parsing and covers dispatched input reading, analysis and output; MCP timing covers the service invocation through its envelope (for the native plugin, the router call including its own checks). Exact durations exclude the final store write, whose added cost is measured separately. `ok` means interface completion, not execution authorization or a positive domain verdict. Protocol and schema refusals that never reach a tool are outside coverage, but every refusal inside the plugin router is counted as a `refused` call (reconnect-required after a registry change, unknown workspace, malformed arguments, busy admission, full inventory), and the plugin `plugin-status` and `workspaces` calls are counted too, by `calls` only. It counts reliability outcomes (ok/refused/error/cancelled/unknown), a closed `refusal-reason` for each refused plugin call and each degraded plugin start, and only the four analyzer summary categories: independent-candidate, ordered, conflicting, unknown. Missing/incomplete summaries, including results returned by artifact reference, are counted as unavailable. Internal calls are not counted again. Discovery, prompts, resources, parsing errors before CLI dispatch, forecasts and external hosts are outside coverage.
+
+### Which store a command uses
+
+This is not in a published version yet. `0.1.0-alpha.10` and earlier always use `~/.local/share/agent-braid/telemetry/`, also with
+`AGENT_BRAID_HOME` set.
+
+- **Without `AGENT_BRAID_HOME`** nothing changes: the store and its data stay where they were.
+- **With it,** every writer and every `telemetry` command uses `$AGENT_BRAID_HOME/telemetry/`, and the harness spans use
+  `$AGENT_BRAID_HOME/otel-spans/`. So a test or a script that sets the variable does not reach the data of the user. A value that
+  is not an absolute path is refused: nothing is counted or deleted, and the other store is not used in its place.
+- **If you had the variable set before the update,** your earlier counters are still in the old place and the reports begin
+  empty. To see them, run the command once without the variable: `env -u AGENT_BRAID_HOME agent-braid telemetry report`.
+- **The server and your shell can differ:** a host can keep the variable from its MCP server, or give it one that your shell does not
+  have. `telemetry.store.location` of the MCP tool `plugin-status` shows the store that the server writes. `plugin doctor` shows
+  there the store of its own shell. If the location of the server is `~/.local/share/agent-braid/telemetry`, run the `telemetry` commands without
+  the variable; if it is another directory, set the variable to the directory that contains that `telemetry`. Do not use
+  `registryHome` as the value: without the variable, or with `--home`, the store is not in that directory, and the report would be empty.
+- `telemetry purge` does not withdraw a consent, so a server that has it creates the store again at its next call.
+- The [System One shadow store](SYSTEM_ONE_SHADOW.md) does not follow the variable.
 
 ## Refusal reasons and plugin starts
 
@@ -51,7 +70,8 @@ agent-braid telemetry report
 agent-braid telemetry report --format json
 agent-braid telemetry export /absolute/private/telemetry-batch.json --format json
 agent-braid telemetry merge /absolute/private/received-batch.json --format json
-agent-braid telemetry purge --format json
+agent-braid telemetry purge          # deletes nothing: it says what it would delete, and where
+agent-braid telemetry purge --yes --format json
 ```
 
 Create/select a private parent directory outside repositories for export. Export creates a private local file; it never sends it anywhere. Only incremental, previously unexported local cells are drained. Two batches may cover the same date but contain disjoint measurement sets. Imports contribute to reports and are never re-exported, avoiding transitive overlap. Copy a batch unchanged to another local store for explicit merge. Strict schema, finite integer bounds, fixed enums, valid dates, row and 1 MiB input limits apply. Exports use batch schema v4; merge accepts v1 to v4. The store format is unchanged, so an older build still writes to and reports the same store, but it refuses newer batches and cannot export a store that holds cells of a newer vocabulary: export and merge with a current build. Imported aggregates are self-reported; these checks cannot authenticate their origin or detect copies deliberately assigned a different ID. Unknown fields and duplicate JSON members refuse (exit 2 with a fixed diagnosis); successful management commands return 0.
@@ -60,7 +80,7 @@ A fresh random UUID v4 identifies each batch; there is no persistent installatio
 
 Each retry synchronizes the matching file itself and its parent directory before clearing the pending export. A synchronization failure preserves the pending batch. Import and retry reads validate the opened regular file with no-follow/nonblocking flags, so a final-path replacement by a symlink or special file is refused. Imported inputs need not be private or outside repositories. When required secure-opening flags are unavailable, management commands return the fixed refusal diagnosis; export checks directory-sync support before draining a batch. Failed export-writer initialization closes the descriptor and retains the pending batch for retry. Keep parent directories under owner control; protection against a hostile process rewriting ancestor paths under the same OS identity is outside this storage domain. Merge deduplication compares canonical JSON content: whitespace/object-key order is insignificant, while row order remains significant.
 
-Uninstall removes receipt-owned integration assets and keeps metrics. `purge` removes the database file with the local cells, pending exports and deduplication; the lock file stays. It does not open the database, so it also removes a damaged one. The file is deleted and not overwritten: its old content can stay on the disk until the system uses the space again. It does not change the consent. A command on the store that is refused names the store directory. Stop/disable separately authorized active collectors first if you need it to remain empty. Purge resets deduplication, so importing old batches afterwards can count them again. Exported files, filesystem snapshots and backups are user-managed and are not removed or revoked by purge. Unexpired batch IDs are retained until their last contained date expires; expired imports refuse.
+Uninstall removes receipt-owned integration assets and keeps metrics. `purge` needs the option `--yes`: without it the command deletes nothing, names the directory and the files that it would delete, and ends with exit status 2 (`0.1.0-alpha.10` and earlier delete at once). It removes the database file with the local cells, pending exports and deduplication; the lock file stays. It does not open the database, so it also removes a damaged one. The file is deleted and not overwritten: its old content can stay on the disk until the system uses the space again. It does not change the consent. A command on the store that is refused names the store directory. Stop/disable separately authorized active collectors first if you need it to remain empty. Purge resets deduplication, so importing old batches afterwards can count them again. Exported files, filesystem snapshots and backups are user-managed and are not removed or revoked by purge. Unexpired batch IDs are retained until their last contained date expires; expired imports refuse.
 
 ## Audit host logs against the store
 
@@ -93,7 +113,7 @@ repository name. Untimed tool events are counted, never given invented times, an
 required attribute missing from a record is flagged as a conformance gap, never
 guessed.
 
-**Store.** A private directory beside the telemetry store (`.../agent-braid/otel-spans`,
+**Store.** A private directory beside the telemetry store (`otel-spans`, also in `AGENT_BRAID_HOME` when it is set;
 0700 directory, 0600 files, no links, outside any repository), bounded by the SPEC-047
 size limits, with the current UTC date and 29 earlier dates kept (30 UTC days) when
 `trace derive` writes.

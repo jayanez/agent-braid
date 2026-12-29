@@ -51,7 +51,7 @@ class Base(unittest.TestCase):
         os.chmod(self.base, 0o700)
         self.home = self.base / "home"
         self.home.mkdir(mode=0o700)
-        patcher = mock.patch.dict(os.environ, {"HOME": str(self.home)})
+        patcher = mock.patch.dict(os.environ, {"HOME": str(self.home), "AGENT_BRAID_HOME": ""})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.spans = self.home / ".local" / "share" / "agent-braid" / "otel-spans"
@@ -249,6 +249,27 @@ class StoreGuardTests(Base):
         self.assertNotIn(str(self.base), json.dumps(out))
         self.assertEqual(out["store"]["droppedAttributes"],
                          store._dropped(self.files()[0].read_bytes()))
+
+
+class StoreLocationTests(Base):
+    """The span store follows AGENT_BRAID_HOME with the SPEC-047 store, so an isolated script reaches no data of the user."""
+
+    def test_the_variable_moves_the_store_into_a_private_home(self):
+        other = self.base / "other home"
+        with mock.patch.dict(os.environ, {"AGENT_BRAID_HOME": str(other)}):
+            self.assertEqual(self.derive()[0], 0)
+            self.assertEqual(len(list((other / "otel-spans").glob("*.otlp.json"))), 1)
+        self.assertEqual(other.stat().st_mode & 0o777, 0o700)  # or the registry would refuse this home
+        self.assertFalse(self.spans.exists())
+
+    def test_a_variable_that_is_not_an_absolute_path_is_refused_and_never_means_the_fixed_place(self):
+        for value in (".", "state"):
+            with self.subTest(value), mock.patch.dict(os.environ, {"AGENT_BRAID_HOME": value}):
+                with self.assertRaises(store.StoreError) as caught:
+                    store.default_directory()
+                self.assertEqual(caught.exception.reason, "store-unsafe")
+                self.assertNotEqual(self.derive()[0], 0)
+        self.assertFalse(self.spans.exists())
 
 
 class LossAndControlTests(Base):

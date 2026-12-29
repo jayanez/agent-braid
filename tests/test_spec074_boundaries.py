@@ -52,7 +52,7 @@ class BoundaryTests(unittest.TestCase):
         self.home = self.base / 'state'
         self.telemetry_calls = []
         self.guard = ExitStack()
-        self.guard.enter_context(patch.dict(os.environ, {'HOME': str(self.base / 'user')}))
+        self.guard.enter_context(patch.dict(os.environ, {'HOME': str(self.base / 'user'), 'AGENT_BRAID_HOME': ''}))
         for module, names in BLOCKED.items():
             for name in names:
                 if hasattr(module, name):

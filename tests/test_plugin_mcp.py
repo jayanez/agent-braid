@@ -220,8 +220,9 @@ class PluginRouterTests(unittest.TestCase):
         self.install()
         router = PluginRouter(self.home)
         self.assertEqual({s.config.telemetry for s in router.services.values()}, {'off'})
+        from agent_braid import tooling_telemetry as telemetry
         self.assertEqual(router.status()['telemetry'], {'configuredMode': 'off', 'activeMode': 'off',
-            'retentionDays': 30, 'automaticUpload': False})
+            'store': {'location': telemetry.display_location()}, 'retentionDays': 30, 'automaticUpload': False})
         preview = plan_setup(self.home, [], telemetry='local')
         apply(self.home, preview, preview['previewDigest'])
         status = router.status()

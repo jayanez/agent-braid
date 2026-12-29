@@ -78,7 +78,10 @@ class ExportStopped(StoreError):
 
 def default_directory() -> Path:
     """Beside the SPEC-047 store (``.../agent-braid/telemetry``), never inside it."""
-    return tooling_telemetry.default_directory().parent / "otel-spans"
+    try:
+        return tooling_telemetry.default_directory().parent / "otel-spans"
+    except ValueError:  # an AGENT_BRAID_HOME that names no absolute path
+        raise StoreError("store-unsafe") from None
 
 
 def _today() -> date:
@@ -183,7 +186,8 @@ class SpanStore:
         import fcntl  # POSIX only; the store fails closed elsewhere.
         root = _safe(self.directory, directory=True)
         try:
-            root.mkdir(parents=True, mode=0o700, exist_ok=True)
+            root.parent.mkdir(parents=True, mode=0o700, exist_ok=True)  # it can be the plugin home, which must be private
+            root.mkdir(mode=0o700, exist_ok=True)
         except OSError:
             raise StoreError("store-unavailable") from None
         root = _safe(root, directory=True)
