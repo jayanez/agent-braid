@@ -8,7 +8,8 @@ decisions, acceptance or evidence by themselves.
 **Last update:** 2026-12-29: the work goes to the beta. `0.1.0-alpha.10` stays the published pilot. What is missing for the beta is listed, the first
 corrections are merged (#2098 to #2100), and the route of the measurement is decided on paper (#2101). SPEC-079 T009 and T010 are closed as work of a model. The draft of the compatibility
 statement is merged (#2103), and the rules of the measurement (SPEC-089 T001) are in effect. Merged on the same day: the inbox with its security review (#2104), the support report and local data (#2106), the lighter package (#2107), the low findings (#2108) and the
-list of defaults (#2118). In review: the measurement kit of SPEC-089, and the installer, qualification, attestation and release-commit check for the three hosts.
+list of defaults (#2118), the measurement kit of SPEC-089 (#2120), and the installer, qualification, attestation and release-commit check for the three hosts (#2121). What is still missing before the candidate
+is in [one list](beta-remaining-20261229.md), and the open findings in the files of SPEC-065 are [triaged](spec-065-residuals-20261229.md) and [judged](spec-065-judgement-20261229.md).
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -136,7 +137,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 188 at the entry of 2026-12-26; the later ones were not counted one by one. The repository cannot confirm it | none |
-| Pull requests of the plan merged | 44 (#2046 to #2053, #2073 to #2076, #2079 to #2108, #2117, #2118) | none |
+| Pull requests of the plan merged | 46 (#2046 to #2053, #2073 to #2076, #2079 to #2108, #2117, #2118, #2120, #2121) | none |
 | Pilot conditions met | 12 of 14 on the build of `10c36e9f`: all but 7 and 11, the notices, where the fallback of the gate applies | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (alpha.10 is published; no row was judged on it) | 12; AXM-11 is waived, not met |
@@ -157,7 +158,7 @@ condition closer, the scope is reduced.
 | SPEC-094, notices companion | designed, probed on a host (10 of 12 sessions used), reviewed (#2053) and built (#2084); not measured, and not in `0.1.0-alpha.10` | see T8 |
 | T0, SPEC-079 freeze check | done (#2047) | none |
 | SPEC-079 T009 and T010 | done on 2026-12-29 by a model, not a human review: 77 prompts `model` and 2 `instrument` (V4T-036, V4T-043), so the v4 run is invalidated; H1 to H4 inconclusive; REQ-012 not obtained; v4 is not used again | the lessons for the wording go into the new set of SPEC-089 |
-| SPEC-089, confirmatory measurement | T001 is in effect since 2026-12-29: ten new prompts, three repetitions, the same threshold as decision 7. The facts of the three hosts were read without a session ([facts](../../../specs/089-analyze-work-validity-codex-opencode/evidence/host-facts-20261229.md)). No prompt, no session | T002, the driver; T003, the protocol and the brief of the author |
+| SPEC-089, confirmatory measurement | T001 is in effect since 2026-12-29: ten new prompts, three repetitions, the same threshold as decision 7. The facts of the three hosts were read without a session ([facts](../../../specs/089-analyze-work-validity-codex-opencode/evidence/host-facts-20261229.md)). No prompt, no session | T002, the driver, and the protocol are merged (#2120). T004, the set of prompts: it needs the sign-ins of the owner, because its author works in an isolated profile |
 | Shared contracts and ADR 0050, 0051 | code and schemas done (#2051); the two ADRs and SPEC-094 done (#2053) | none |
 | T1, analyzer: false "safe" answers | done (#2074, #2092, #2094). Every written line is judged ([table](pilot-acceptance-lines-20261227.md)); the corpus has 157 cases | none |
 | T2, Git: environment, moved base, textual merge | done (#2052, #2092, #2093, #2094, #2096), after it was **entered as done by mistake** twice. Every written line is judged ([table](pilot-acceptance-lines-20261227.md)) | none |
@@ -175,7 +176,7 @@ condition closer, the scope is reduced.
 | Pilot kit 3: data and licence note | written for the pilot build in #2086, with the deletion command and the licences of the bundled libraries; run again on the published build and corrected (#2097) | none |
 | Pilot kit 4: protocol with stop criteria | done (#2081), reviewed three times; its values were run again on the published build (#2097) | none |
 | Pilot kit 5: invitation, draft | done (#2081), reviewed three times | only the owner sends it |
-| Decision 2, SPEC-065 withdrawal | **not in effect** | a dated record, just before the pr-1049 and pr-1363 fixes |
+| Decision 2, SPEC-065 withdrawal | **not in effect.** 22 findings of the twelve files are judged security-relevant, 4 of them medium; the ones in the eight laboratory modules leave the package with those modules | a dated record, just before the pr-1049 and pr-1363 fixes |
 
 ## Pilot conditions
 
@@ -266,6 +267,9 @@ One line for each reversible decision: what, why, how to undo it.
 | 2026-12-29 | Codex is measured in its default form, where the model calls the tool from a script; one other form is fixed in advance and used only if the streams do not show what the count needs | It is what a user has | A new record before the first freeze |
 | 2026-12-29 | A hook or `analyze-work` call that meets a repository which changes all the time gives no answer instead of an old one. In a test that saved a file by rename and ran `git status` every 2 seconds, 11 of 30 calls had no answer; with 10 seconds between the changes, none | The place of the Git data is looked at again before the answer, and a doubtful answer is worse than none | Remove the second look (#2108) |
 | 2026-12-29 | Branches that wait for their merge are also tested together, before the first one is merged | #2104 and #2106 passed alone, and together they made `develop` red for one test (#2117) | None needed |
+| 2026-12-29 | The eight laboratory modules of SPEC-065 leave the plugin and the Python package. The files stay in the repository, with the same bytes | No command, server, hook or skill that ships uses them. Three security-relevant findings in them have no known correction, and AXM-06 (a) admits none open in a packaged file. Moving the files was not chosen, because their bytes are pinned. `pr-1049` and `pr-1363` are still corrected by name | Empty the list `LABORATORY_MODULES` in `build_support.py` |
+| 2026-12-29 | The record of decision 2 may be written when every line of T4, T5 and T10 that needs no session and no release is merged. The others stay open until the candidate has its evidence | The owner's text asks that those tasks end before the candidate, and that the record comes just before the corrections. Read as "all lines first", the order of the plan is circular: some lines need the published candidate. Confirmed by an independent judgement ([section 5](spec-065-judgement-20261229.md)) | Wait with the record |
+| 2026-12-29 | The author of the measurement prompts works in the isolated signed-in profile of Claude Code, without tools; its sessions count | The subagents that were tried see the name of the project and its instructions, so they cannot be a blind author | Another isolated author, before the first freeze |
 
 Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent
 refutation before it is applied.

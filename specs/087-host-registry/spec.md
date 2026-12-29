@@ -8,6 +8,9 @@ host) registers through this registry.
 this specification's first PR. The owner approved the spec and plan on 2026-11-27 (T001,
 [record](evidence/owner-decisions-20261127.md)); code (T002 onward) may start.
 
+**Status line 2026-12-29:** T002 to T006 are done (`agent_braid/host_registry.py` and its callers); T007 to T010 are open.
+Human review stays pending.
+
 ## Purpose and scope
 
 Host identity is spread over 63 literal collections in 34 Python files plus `hosts.json` (34 collections are product

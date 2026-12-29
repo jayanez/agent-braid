@@ -72,7 +72,7 @@ result and never grants authority. Its current state is in [STATUS](docs/STATUS.
 - **Keep a portable record.** Every result is a versioned report that states its
   inputs, method and limits, so another person or tool can reconstruct and check
   it.
-- **Work where the agents already run.** Native plugins for Codex and Claude Code
+- **Work where the agents already run.** Native plugins for Claude Code, Codex and OpenCode
   and a bounded six-tool stdio MCP server bring the same checks into the agent's
   own loop.
 - **Try a decision layer without trusting it.** The opt-in System One shadow mode
@@ -395,7 +395,7 @@ or experimental, and none of it can authorize execution.
 </p>
 
 1. **Admit.** A single-use admission grant lets `harness prepare` import a verified candidate; its only effect is one new private directory.
-2. **Attempt.** Context assembly feeds a deterministic fixture runner with `simulated` containment. A native Claude backend (SPEC-065) is built but refuses until it is qualified.
+2. **Attempt.** Context assembly feeds a deterministic fixture runner with `simulated` containment. A native Claude backend (SPEC-065) is built but refuses until it is qualified; after `0.1.0-alpha.10` it is only in a checkout, not in the package.
 3. **Record.** Each attempt writes a hash-chained journal and observation records with loss and privacy accounting.
 4. **Evaluate.** Verifiers and cost reconciliation produce an evaluation report (`harness evaluation-summary`, `harness compare`).
 5. **Promote by human decision only.** No verdict promotes or activates a profile by itself. State of the promotion step: [STATUS](docs/STATUS.md). See [Harnessing](docs/tooling/HARNESSING.md).

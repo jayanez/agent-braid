@@ -8,6 +8,14 @@ from setuptools.command.build_py import build_py
 # The first-party activity-viewer web bundle (SPEC-061 T043) with its vendored files, manifest and licence.
 VIEW_WEB_SOURCE = Path(__file__).resolve().parent / "integrations" / "agent-braid-view" / "web"
 
+# The modules of agent_braid that stay in the repository and out of the wheel, the source distribution and the plugin: the
+# laboratory that starts native host sessions (SPEC-065). No command, tool or skill uses them; they need the scripts of a
+# checkout, an account of their own and a qualification. So their open findings are not in what a user installs (AXM-06).
+# scripts/build_native_plugin.py reads this list from the text of this file.
+LABORATORY_MODULES = (
+    "harness_containment_macos", "harness_host_claude", "harness_hosts", "harness_hosts_native", "harness_qualification_probes",
+    "harness_quota", "harness_t014_native", "harness_transport_claude")
+
 
 def _view_web_files(source):
     if not (source / "index.html").is_file():
@@ -25,6 +33,10 @@ def _view_web_files(source):
 
 
 class ToolingBuildPy(build_py):
+    def find_package_modules(self, package, package_dir):
+        return [entry for entry in super().find_package_modules(package, package_dir)
+                if entry[0] != "agent_braid" or entry[1] not in LABORATORY_MODULES]
+
     def _asset_mapping(self):
         root = Path(__file__).resolve().parent
         source = root / "integrations" / "agent-braid"
