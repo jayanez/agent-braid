@@ -6,8 +6,8 @@ request of the plan closes. Entries are made by the tech lead agent under the ow
 decisions, acceptance or evidence by themselves.
 
 **Last update:** 2026-12-29: the work goes to the beta. `0.1.0-alpha.10` stays the published pilot. What is missing for the beta is listed, the first
-corrections are merged (#2098) or in review (#2099, #2100), and the route of the measurement is decided on paper. Next: the lighter package, the rest of T10, the low
-findings and the inbox.
+corrections are merged (#2098 to #2100), and the route of the measurement is decided on paper (#2101). SPEC-079 T009 and T010 are closed as work of a model. In review: the compatibility
+statement and the T001 record of SPEC-089. In work: the lighter package, the rest of T10, the low findings and the inbox.
 
 **Alpha.9:** an independent Fable tried to refute the [record on alpha.9](beta-decision-alpha9-20261224.md) before this branch was
 pushed. It agreed, with corrections that are applied.
@@ -135,7 +135,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 188 at the entry of 2026-12-26; the later ones were not counted one by one. The repository cannot confirm it | none |
-| Pull requests of the plan merged | 32 (#2046 to #2053, #2073 to #2076, #2079 to #2098) | none |
+| Pull requests of the plan merged | 35 (#2046 to #2053, #2073 to #2076, #2079 to #2101) | none |
 | Pilot conditions met | 12 of 14 on the build of `10c36e9f`: all but 7 and 11, the notices, where the fallback of the gate applies | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (alpha.10 is published; no row was judged on it) | 12; AXM-11 is waived, not met |
@@ -155,6 +155,8 @@ condition closer, the scope is reduced.
 | Session and money counter | done (#2046) | all launchers use one ledger file outside the repository, at the location that the orchestrating agent passes as `--ledger`; its counters are copied here when each pull request closes; releasing an earmark needs a dated line here with purpose, amount and reason. The older launchers pass through it with #2100 |
 | SPEC-094, notices companion | designed, probed on a host (10 of 12 sessions used), reviewed (#2053) and built (#2084); not measured, and not in `0.1.0-alpha.10` | see T8 |
 | T0, SPEC-079 freeze check | done (#2047) | none |
+| SPEC-079 T009 and T010 | done on 2026-12-29 by a model, not a human review: 77 prompts `model` and 2 `instrument` (V4T-036, V4T-043), so the v4 run is invalidated; H1 to H4 inconclusive; REQ-012 not obtained; v4 is not used again | the lessons for the wording go into the new set of SPEC-089 |
+| SPEC-089, confirmatory measurement | the T001 record is written and in its last rounds of refutation; **not in effect**, no session | T002, the driver |
 | Shared contracts and ADR 0050, 0051 | code and schemas done (#2051); the two ADRs and SPEC-094 done (#2053) | none |
 | T1, analyzer: false "safe" answers | done (#2074, #2092, #2094). Every written line is judged ([table](pilot-acceptance-lines-20261227.md)); the corpus has 157 cases | none |
 | T2, Git: environment, moved base, textual merge | done (#2052, #2092, #2093, #2094, #2096), after it was **entered as done by mistake** twice. Every written line is judged ([table](pilot-acceptance-lines-20261227.md)) | none |
@@ -257,6 +259,8 @@ One line for each reversible decision: what, why, how to undo it.
 | 2026-12-29 | The plugin stays one package with both runtimes; the copies of the interpreter and `sources/` leave it | Most of the saving in download with one tag, one digest and no change of source for users. Line T10-2a is not met, and the owner is told | [Record](beta-package-split-20261228.md) |
 | 2026-12-29 | `develop` is frozen between the last merge that makes the candidate and the release commit | The qualification workflow accepts only commits of `develop`, and the matrix allows only label edits after the candidate | Change the workflow and the runbook, with review |
 | 2026-12-29 | A launcher whose bytes are pinned stays able to start without the ledger when somebody runs it directly; the wrapper and the texts prevent it | A change of its bytes would break the evidence that names them | None needed |
+| 2026-12-29 | The two doubtful prompts of SPEC-079 v4 are called faults of the instrument, which invalidates the run | The text says "first" without saying before which jobs. The gate is missed under every reading (17 of 100, 19 of 100, 17 of 98), so the label improves nothing | Read both as `model`: the run is then a missed gate |
+| 2026-12-29 | An agent runs every `agent-braid` command with its own `HOME` | The telemetry store ignores `AGENT_BRAID_HOME`, and the owner's data was deleted that way | None needed |
 
 Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent
 refutation before it is applied.
