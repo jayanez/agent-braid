@@ -11,7 +11,7 @@ product, the guidance, the tool texts and the frozen files of SPEC-069, SPEC-078
 | Part | File | Where it is made |
 |---|---|---|
 | Decisions | `evidence/t001-owner-decisions.md` | this specification, T001 |
-| Driver with the ledger, the preflight, the four checks around the scorer and the package check | `scripts/beta_measurement.py`, `tests/test_beta_measurement.py` (planned names) | a separate change, T002 |
+| Driver with the ledger, the preflight, the five checks around the scorer and the package check | `scripts/beta_measurement.py`, `tests/test_beta_measurement.py` (planned names) | a separate change, T002 |
 | Protocol and author brief | `measurement-protocol.md`, `author-brief.md` | T003 |
 | Prompts and references | outside the repository until the last session of the cycle; only hashes before | T004 |
 | Freeze records, route trials, results | `evidence/` | T005 to T009 |
@@ -42,7 +42,7 @@ The order follows the beta plan: driver, prompts, protocol and scoring are fixed
 2. T002 and T003 can go side by side. T004 writes the set.
 3. T005 needs the owner's sign-ins. It pins the hosts and makes the first freeze record; then the candidate is fixed and published, the package check runs on
    it, and its record is made.
-4. T006 runs the route trials and makes the second record. Then come the authorization, the preflights and the sessions (T007).
+4. T006 authorizes and runs the route trials and makes the second record. Then come the authorization of the cycle, the preflights and the sessions (T007).
 5. T008 scores and publishes. T009 is a second cycle, only if its conditions hold.
 
 If a dependency fails: without SPEC-079 T010 no prompt is written; without a route a host is `unobserved` (REQ-005) and the threshold is not met (REQ-009);

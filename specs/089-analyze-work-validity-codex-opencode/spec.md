@@ -52,7 +52,7 @@ Out of scope (each is stated as a requirement with its REQ ID below):
 - Any tool, skill or scorer change (REQ-003).
 - Reusing a spent set, including `spec069-held-out-v1` (REQ-002).
 - A claim for a host that was not measured (REQ-004).
-- Running anything before a cycle is authorized (REQ-007).
+- A route trial, or a session of a cycle, before its own dated authorization (REQ-007).
 - The Braid Lightning runner (REQ-008).
 
 ## Authorities
@@ -114,13 +114,14 @@ and is reported as missed.
 
 **REQ-007 Cycles, route and authorization.** The measurement has at most two cycles. The second one needs a
 merged product change, a new set and a new candidate. Subscription comes first; the API is only for Codex or
-OpenCode, only when their subscription does not serve, and is chosen before the first freeze record. A cycle
-starts only after a dated authorization that shows the conditions of section 5 of the T001 record. This
-specification grants no execution authority.
+OpenCode, only when their subscription does not serve, and is chosen before the first freeze record. The
+route trials start only after a dated authorization of their own, and each cycle only after another one. Each
+shows its conditions of section 5 of the T001 record. This specification grants no execution authority.
 
-- **SC-007:** Given any run record, when it is inspected, then it cites the authorization of its cycle, the
-  route of each host and the session ledger, no third cycle exists, no session of Claude Code used an API
-  route, and `executionAuthorization` is `false` in every output.
+- **SC-007:** Given any run record, when it is inspected, then it cites the authorization that covers it,
+  the one of the route trials or the one of its cycle, with an earlier date, the route of each host and the
+  session ledger, no third cycle exists, no session of Claude Code used an API route, and
+  `executionAuthorization` is `false` in every output.
 
 **REQ-008 Dependencies.** SPEC-079 T010 ([#1513](https://github.com/jayanez/agent-braid/issues/1513)) has
 converged before any prompt is written. The measurement MUST NOT use the Lightning runner; SPEC-088 is a
@@ -139,14 +140,15 @@ threshold.
 
 **REQ-010 Threshold.** For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10
 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the
-first attempt. A prompt counts only if all three repetitions are valid. No prompt misses the first attempt on
+first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was
+started is an attempt, and a session with an unreadable line is a miss. No prompt misses the first attempt on
 all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the
 T001 record.
 
 - **SC-010:** Given synthetic results with 30 valid sessions on each host, when three prompts of one host each
   miss the first attempt in one different repetition, or one session is not valid within a retry, or one
-  prompt misses the first attempt on the three hosts, then the verdict is a miss in each of the three cases,
-  and without them it is `meets`.
+  prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only
+  started or one on an unreadable line, then the verdict is a miss in each case, and without them it is `meets`.
 
 **REQ-011 Prompts and their author.** Each prompt is one fixed sentence that names the tool, followed by plain
 English without AIM vocabulary. Its author has no access to the guidance, the tool text, the scorer, this
@@ -220,7 +222,8 @@ delegation, in the
 
 - **OD-A Validity definition.** Decision 7, counted by the strict reading (REQ-010).
 - **OD-B Fresh split.** Ten new prompts, the same on every host, with the package check (REQ-002, REQ-011).
-- **OD-C Run authorization.** One dated authorization for each cycle, under decision 8 (REQ-007).
+- **OD-C Run authorization.** One dated authorization for the route trials and one for each cycle, under
+  decision 8 (REQ-007).
 - **OD-D Out of scope instead.** Not used.
 - **OD-E OpenCode route.** Subscription first; the API only as REQ-007 says; no free hosted model.
 
@@ -229,8 +232,8 @@ delegation, in the
 - Risk: a miss is a real possibility. No host met this threshold in the last held-out run (REQ-006, REQ-010).
 - Risk: a host has no working subscription route. Then it is `unobserved`, or it is measured by API and AXM-07
   stays open (REQ-005, REQ-007).
-- Risk: the stream of a host does not show what the count needs. The route trials show it before the cycle
-  (REQ-010, REQ-012).
+- Risk: the stream of a host does not show what the count needs, for example a call that was only started. The
+  route trials show it before the cycle, and the gap is published as a limit (REQ-010, REQ-012).
 - Risk: a prompt has two right answers. The reader of the package check looks for it (REQ-002).
 - Risk: a result is read as a claim about all builds or models of a host (REQ-004).
 - Assumption: SPEC-079 T010 converges (REQ-008).

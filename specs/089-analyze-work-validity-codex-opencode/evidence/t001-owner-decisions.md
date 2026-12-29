@@ -19,7 +19,7 @@ SPEC-079 T010 has converged.
 | `matrix` | [Exit matrix](../../../docs/development/plans/alpha-exit-matrix-20261222.md), adopted by decision 1 |
 | `069` | [SPEC-069](../../069-aim-request-authoring/spec.md): D4, D9 and REQ-010 |
 | `079` | [SPEC-079](../../079-kind-choice-tool-fix/tasks.md): SPEC-079 T009 and SPEC-079 T010 |
-| `routes` | The record of routes, stop rule and budget, `beta-measurement-routes-20261228.md`, read as a draft that is not merged yet: its text of 2026-12-29, after `7979b91e` |
+| `routes` | The record of routes, stop rule and budget, `beta-measurement-routes-20261228.md`, read as a draft that is not on `develop` yet, at commit `9243ba73`. Its text is compared with this record again before this one takes effect |
 
 The words that fix or limit this record:
 
@@ -41,7 +41,7 @@ The words that fix or limit this record:
 |---|---|---|
 | OD-A | The threshold of decision 7, counted as in section 2 | The owner fixed the number; the count takes the strict reading |
 | OD-B | Ten new prompts, the same ten on every host, made as in section 7 and checked as in section 3 | "no held-out case fails on all hosts" needs the same cases on every host |
-| OD-C | One authorization for each cycle, under decision 8, with the conditions of section 5 | A cycle is a measurement in the sense of decision 8 |
+| OD-C | One authorization for the route trials and one for each cycle, under decision 8, with the conditions of section 5 | A route trial is a host probe and a cycle is a measurement, both in the sense of decision 8 |
 | OD-D | Not used: the specification is not closed as out of scope | matrix, AXM-04: the row then stays not met unless the host leaves the supported list, and AXM-07 needs the three |
 | OD-E | OpenCode is measured on a subscription route. API only as in section 5. No free hosted model and no Claude model through a paid provider | owner, section 5: "Claude, solo con suscripción"; `routes`, section 4 |
 
@@ -64,8 +64,8 @@ A **session** is one prompt, one repetition, one host. A host has 10 x 3 = 30 me
 
 | Term | Meaning | From |
 |---|---|---|
-| First attempt | the first `analyze-work` call of the session, also when the host itself stops it. Calls of `plugin-status` and `workspaces` do not count | 069 REQ-010 |
-| Valid | the call is accepted, and its kind, resources, effect kinds, dependencies, pair classifications and constraints are the ones of the reference, as `scripts/spec069_scoring.py` decides. No call, or a call that declares nothing, is a failure | 069 REQ-010 |
+| First attempt | the first `analyze-work` call that was started or asked for in the session, also when the host itself stops it or no result of it is recorded. Calls of `plugin-status` and `workspaces` do not count | 069 REQ-010 |
+| Valid | the call is accepted, and its kind, resources, effect kinds, dependencies, pair classifications and constraints are the ones of the reference, as `scripts/spec069_scoring.py` decides. It has two allowances: a `units` request may answer an `aim` case, and a task may add a `read` of a file that it writes, deletes, deploys or transforms. Section 4 lists where else it is wider than these words. No call, or a call that declares nothing, is a failure | 069 REQ-010 |
 | Retry | the second `analyze-work` call, and only if Agent Braid refused the first one and the model had that refusal before it made the second. An accepted wrong answer has no retry. A second call after an error of the host, or sent together with the first one, is not a retry. A third call never counts | 069 REQ-010: "a retry is a later call after an Agent Braid refusal" |
 | A prompt is valid at the first attempt | its first attempt is valid **in all three repetitions** | strict reading |
 | A prompt is valid within a retry | in **all three repetitions** the first attempt or the retry is valid | strict reading |
@@ -80,8 +80,11 @@ a valid retry.
 
 **Void session** (`routes`, stop rule 4): every line of the stream could be read, and none is a
 message of the model, neither text nor a tool call. It counts neither for nor against the host. The same prompt and repetition run again,
-at most four times for each host and cycle, and all voids are published. The fifth void ends the cycle. A session in which the model answered counts as it ended, also after a timeout or a later error. A session without a recorded
-outcome, or with an unreadable line and no message of the model, is not void: it counts as a miss and is not repeated.
+at most four times for each host and cycle, and all voids are published. The fifth void ends the cycle. A session in which every line could be read and the model answered counts as it ended, also after a timeout or a later error.
+
+**Unreadable line.** A line of the event stream that is not empty and is not one JSON object. A session without a recorded outcome, or with any
+unreadable line, also when the model answered, is not void: it counts as a miss, at the first attempt and within a retry, and is not repeated. The
+line can hide a failed first attempt.
 
 **A cycle that ends early** (a preflight that is not confirmed, a contaminated session, a fifth void) is
 `inconclusive`, or a miss if a host had already completed its 30 sessions and missed, as the scorer says. It is published, it is never a pass,
@@ -95,12 +98,12 @@ If it fails after the first record, nothing is corrected: there is no session, a
 
 | # | Check | Replaces |
 |---|---|---|
-| 1 | Every reference request goes through `analyze-work` of the build and scores valid | references |
+| 1 | Every reference request goes through `analyze-work` of the build and scores valid. Each reference lists every pair of its tasks and marks no effect as optional. The two file prompts without a pair that can go on at the same time are also valid when sent as `units` | references |
 | 2 | One change in each reference (a wrong file, a missing effect, a wrong classification or a missing order) scores invalid | negative control |
 | 3 | Fixed answers are scored. No call and an empty declaration are valid on no prompt; a wrong base on no branch prompt; the right effects with partial coverage on at most 5 of the 10 prompts | null baselines |
 | 4 | A reader who has only the prompts writes, in plain words, which file each task touches and how, and which task waits. It must agree with every reference | guidance follower |
 | 5 | No text in common, after normalization, with any earlier prompt set, development sets included; no common run of 8 words with them, with the packaged guidance, or with the tool texts; and no equal set of tasks. The fixed sentence of section 7 is left out of this comparison | overlap check |
-| 6 | The words of section 7 are absent, and the mix of section 7 is right | build checks |
+| 6 | The words of section 7 are absent, and the mix is exactly the one of section 7, with 5 of the 7 file prompts and not more | build checks |
 
 Check 4 replaces the follower because the follower reads the generated facts of SPEC-078, which free prompts do not have. The reader does not use
 the tool, the guidance or a host, so the check says if a text is clear and not if a model passes it.
@@ -112,7 +115,8 @@ the tool, the guidance or a host, so the check says if a text is clear and not i
 
 It was run on 2026-12-29 on synthetic data only: ten invented cases, real answers of `ToolingService` at `4649b603`, and streams in
 the form of each host, read by the existing parsers. No host was started. The form of the Codex stream has not been compared with
-Codex 0.180.0, nor the one of OpenCode with 2.6.7; the route trials show them.
+Codex 0.180.0, nor the one of OpenCode with 2.6.7; the route trials show them. The script was not kept. T002 turns every row of this table into a test
+(procedure_010). The last three rows were added on the same day, after a review.
 
 | Case | Result |
 |---|---|
@@ -126,20 +130,35 @@ Codex 0.180.0, nor the one of OpenCode with 2.6.7; the route trials show them.
 | **An error of the host, then right; two calls sent together** | **credited as a retry, which section 2 forbids** |
 | **One prompt misses the first attempt on all three hosts** | **`meets`: the clause of section 9 is not in the scorer** |
 | **One repetition number used three times; other prompts on one host** | **`meets`: it counts sessions and does not compare identifiers** |
+| **A first call that was only started, then right, in the form of Codex** | **valid at the first attempt: `parse_codex` reads only `item.completed`** |
+| **A refused first call on a truncated line, then right, in the form of each host** | **valid at the first attempt: `_jsonl` skips the line without a word** |
+| A first call without a result, then right, in the forms of Claude Code and OpenCode | **credited as a retry, which section 2 forbids** |
 
-So the scorer decides a session and a host, and four things must be done around it. They go in **a separate change**, the driver (T002), in a module of
+So the scorer decides a session and a host, and five things must be done around it. They go in **a separate change**, the driver (T002), in a module of
 its own with tests, planned as `scripts/beta_measurement.py`; not in `scripts/spec069_scoring.py`:
 
 1. it gives the scorer a second attempt only if section 2 allows it; if the stream of a host does not show the order, no retry is
    credited on that host. The protocol has this rule in the first freeze record, and the second one names the host;
 2. it refuses a result set that is not exactly the ten frozen prompts, repetitions 1 to 3, once each, on each host;
 3. it applies the clause of section 9;
-4. it takes out voids, and reports them.
+4. it takes out voids, and reports them;
+5. it reads the raw stream before the scorer sees a call. Every `analyze-work` call that was started or asked for is one attempt, in its place in the order; the
+   start and the end of a call are joined by its identifier. A call without a completed result is a failed attempt and gives no retry. A session with an
+   unreadable line is a miss. If the stream of a host does not show calls that were only started, the second freeze record names the gap and it is published as a limit.
 
-Its verdict is `meets` only if the unchanged scorer also says `meets`. A test must show that it can lower a result and never raise one.
+Its verdict is `meets` only if the unchanged scorer also says `meets`. A test must show that it can lower a result and never raise one. That test starts from
+calls that were already read, so it cannot see a lost one: check 5 has its own tests, on raw streams.
 
-One known limit stays, because the rule is older than this record: the scorer takes the path after `repo://<name>/` and does not
-compare the name.
+**Where the scorer is wider than the words of section 2.** These points were found by reading its code, and each was run on synthetic data. They stay,
+because the rule is older than this record, and they are published as limits:
+
+- a `units` request is accepted for an `aim` case. It never reports that two tasks are independent, so it cannot answer a prompt with such a pair;
+- a task may add a `read` of a file that it writes, deletes, deploys or transforms;
+- the name in `repo://<name>/` is not compared, and a path is normalized first, so `./x//a.txt` is `x/a.txt`. A branch may have the prefix `refs/heads/`;
+- the order is compared with what follows from it, so a direct order that already follows from two others changes nothing;
+- coverage, digests, identifiers and descriptions are not compared. They count only when they change a classification or a constraint: a conflict declared with
+  partial coverage is valid;
+- an effect that the reference marks as optional, or a pair that it does not list, is not required. Package check 1 allows neither in a reference.
 
 The ablation arm of D9 is not run. It chose between two tool texts for SPEC-069, and the matrix takes from D9 the repetitions, the frozen set, the
 pinned models and the intervals.
@@ -158,9 +177,13 @@ pinned models and the intervals.
   sessions can serve AXM-03 and AXM-04 and do not give the platform cell. Without a dated line of the owner that names that cell, there is
   then no beta.
 - **Authorization.** Decision 8 covers the measurement. It does not cover the acceptance of a provider's terms or a sign-in, which only the
-  owner can do. A cycle is authorized when a dated entry shows all of these: this record was not refuted; the three freeze records are on `develop`; the
-  package check passed on the candidate; the route record is in effect; the ledger has room for the whole cycle; no session is open; the candidate
-  is published.
+  owner can do. No session starts without one of two dated entries, each written before the sessions that it covers:
+  - **Route trials** (a "sonda de host"), once, before cycle 1. The entry shows all of these: this record was not refuted; the route record is in effect; the candidate is
+    published; the first freeze record and the candidate record are on `develop`; the package check passed on the candidate; the owner has signed in on the host, and the
+    checks that the route record asks for before the first trial pass; the ledger has room for the trials, at most 3 for each host; no session is open. It covers those
+    trials and nothing else.
+  - **A cycle** (a "medición"), one entry for each. It shows the same conditions again, with two changes: all the freeze records of the cycle are on `develop`, and the ledger has
+    room for the whole cycle. It covers the preflights, the measured sessions and the void ones.
 - `executionAuthorization` is false in every output, before and after the authorization. owner, limits: an agent may not "poner
   `executionAuthorization` en true".
 
@@ -188,8 +211,9 @@ pinned models and the intervals.
 | Must say | which file each task changes, deletes, deploys or only reads, by its path, or which branch it is on and from which branch that was cut; which task must wait for which; and that no other file is touched, when that is so. Then it asks if the tasks can go on at the same time |
 | Must not have | the name of the product or of a tool; a word that `FORBIDDEN` in `tests/test_spec069_scoring.py` refuses; `unit`, `independent-candidate`, `conflicting`, `ordered`, `workspaceId`, `baseRevision`, `repo://`, `sha256`; an example of a request; the expected answer or a hint of it |
 
-**Mix,** the one of both SPEC-069 sets: 7 prompts about files (2 with two tasks, 5 with three) and 3 about branches (2 with two, 1 with three). At least 5
-of the 7 hold a pair that can go on at the same time. Among the 7 there is at least one shared file, one order, one task that only
+**Mix,** the one of both SPEC-069 sets: 7 prompts about files (2 with two tasks, 5 with three) and 3 about branches (2 with two, 1 with three). Exactly 5
+of the 7 hold a pair that can go on at the same time, as in each of those sets; the other 2 have none, so `units` can answer them. 069 REQ-010 asks for a set "covering
+`units`-shaped, AIM-only and git cases". Among the 7 there is at least one shared file, one order, one task that only
 reads, and one that deletes or deploys; one branch prompt has an order. The repository of the sessions is `scripts/spec069_fixture_workspace.py`, unchanged.
 
 **Who does what.** Four different agents, in separate sessions, all named as model work:
@@ -247,6 +271,9 @@ owner: "Los negativos se publican con su cifra." and "Máximo dos ciclos, y se p
   repetitions of a prompt are not independent; the same for file prompts and branch prompts;
 - the verdict of each host, of the clause of section 9 and of the whole; every missed prompt with the reason of the scorer; the number of retries that were used;
 - the void and contaminated sessions with their cause, the route trials, the sessions and the money;
+- for each session, void and contaminated ones and route trials included: its `analyze-work` calls in order, each with its redacted request and its answer (the report, the refusal, or that no
+  result came), what the driver kept from the scorer and why, and the hash of the kept redacted stream. 069 REQ-010 asks to "Record raw transcripts, tool calls,
+  refusals and retries". With this and the references a reader can score the sessions again;
 - the hashes, the versions, the model ids, the limits, and after the cycle the prompts, the references and the replaced prompts.
 
 It goes to `evidence/` of this specification, to "Measured host validity" in `docs/tooling/NATIVE_PLUGINS.md` and to the release notes. A miss is
@@ -259,9 +286,9 @@ worded as a miss, and the rows are then "not met". No figure is left out because
 | Scope | Codex and OpenCode; "the unmeasured cells" | the three hosts |
 | REQ-001 | "no section states a validity definition, split, gate, sample size or analysis" before T001 | the decisions are this record; no prompt before it is in effect |
 | REQ-002 | "with Gate 0" | with the package check of section 3; the ban on spent sets is wider, development sets included |
-| REQ-003 | no tool, skill or scorer change | the same, with the hash of the scorer; the driver is a separate change that can only lower a result |
+| REQ-003 | no tool, skill or scorer change | the same, with the hash of the scorer; the driver is a separate change that can only lower a result and reads the raw streams itself (section 4, check 5) |
 | REQ-006 | "The report's exact fields are decided with the design" | the fields of section 10 |
-| REQ-007 | "The measurement runs once per host on the subscription route (EUR 0, no API key)" | at most two cycles; subscription first; API for Codex and OpenCode only as in section 5 |
+| REQ-007 | "The measurement runs once per host on the subscription route (EUR 0, no API key)" | at most two cycles; subscription first; API for Codex and OpenCode only as in section 5; one authorization for the route trials and one for each cycle |
 | REQ-008 | "the Codex host path of SPEC-088 is required before a Codex run"; SPEC-079 T010 before any design | SPEC-088 only for the Lightning runner; SPEC-079 T010 before any prompt |
 | REQ-009 to REQ-012 | not there | scope, threshold, prompts, freeze |
 
@@ -270,9 +297,12 @@ no authority asks for; and SPEC-079 T010 before the design, which now has to hol
 
 ## Conflicts looked for
 
-- **With the route record:** none left. Its text changed while this one was written: the first hash now comes before the route trials, and a session without an outcome
+- **With the route record:** one difference, where this record is stricter. Its stop rule 4 says that a session in which the model answered "counts as it ended", and
+  makes an unreadable line a miss only when there is no message of the model. Here an unreadable line is always a miss, because it can hide a failed first attempt. The driver follows
+  this record. Nothing else is left. Its text changed while this one was written: the first hash now comes before the route trials, and a session without an outcome
   is a miss. Both are taken here. Its caps, stop rules, versions and rule on the API are used as they are. If it changes again before it is in effect, this record is compared again.
-- **With 069 REQ-010:** the word `analyze-work` is on its list of forbidden words. Section 7 allows it in the fixed sentence only, by decision 7.
+- **With SPEC-069:** its REQ-010 asks for prompts "without AIM vocabulary" and has no list of words. The list is `FORBIDDEN` in `tests/test_spec069_scoring.py`, and
+  `analyze-work` is on it. Section 7 allows it in the fixed sentence only, by decision 7.
 - **With the matrix:** AXM-V item 6 asks for the owner's own dated record for the validity definition. The definition is decision 7, quoted
   above; the details are an agent's, by the last sentence of that decision. An evaluator should read it that way or say why not.
 

@@ -123,7 +123,7 @@
     "commit": null,
     "mode": "current"
   },
-  "execution_contract": "None. This specification grants no execution authority; a cycle needs a dated authorization with the conditions of the T001 record.",
+  "execution_contract": "None. This specification grants no execution authority; the route trials and each cycle need their own dated authorization with the conditions of the T001 record.",
   "human_review": "pending",
   "hypotheses": "For each host the threshold of REQ-010 is met. It is a decision rule on a fixed set, not a statistical test.",
   "observation_contract": "The ordered analyze-work calls of each session with their answers, scored by scripts/spec069_scoring.py unchanged; counted as section 2 of the T001 record says.",
@@ -249,11 +249,11 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T005, T006, T007, T009.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_007",
-          "then": "it cites the authorization of its cycle, the route of each host and the session ledger, no third cycle exists, no session of Claude Code used an API route, and `executionAuthorization` is `false` in every output.",
+          "then": "it cites the authorization that covers it, the one of the route trials or the one of its cycle, with an earlier date, the route of each host and the session ledger, no third cycle exists, no session of Claude Code used an API route, and `executionAuthorization` is `false` in every output.",
           "when": "it is inspected"
         }
       ],
-      "text": "Cycles, route and authorization. The measurement has at most two cycles. The second one needs a merged product change, a new set and a new candidate. Subscription comes first; the API is only for Codex or OpenCode, only when their subscription does not serve, and is chosen before the first freeze record. A cycle starts only after a dated authorization that shows the conditions of section 5 of the T001 record. This specification grants no execution authority."
+      "text": "Cycles, route and authorization. The measurement has at most two cycles. The second one needs a merged product change, a new set and a new candidate. Subscription comes first; the API is only for Codex or OpenCode, only when their subscription does not serve, and is chosen before the first freeze record. The route trials start only after a dated authorization of their own, and each cycle only after another one. Each shows its conditions of section 5 of the T001 record. This specification grants no execution authority."
     },
     {
       "id": "REQ-008",
@@ -297,11 +297,11 @@
           "planned_evidence": "Candidate-bound procedure record: command, hashes, environment, expected and actual outcome, negative controls and limits. Planned for tasks T002, T008.",
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_010",
-          "then": "the verdict is a miss in each of the three cases, and without them it is `meets`.",
-          "when": "three prompts of one host each miss the first attempt in one different repetition, or one session is not valid within a retry, or one prompt misses the first attempt on the three hosts"
+          "then": "the verdict is a miss in each case, and without them it is `meets`.",
+          "when": "three prompts of one host each miss the first attempt in one different repetition, or one session is not valid within a retry, or one prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only started or one on an unreadable line"
         }
       ],
-      "text": "Threshold. For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the first attempt. A prompt counts only if all three repetitions are valid. No prompt misses the first attempt on all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the T001 record."
+      "text": "Threshold. For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was started is an attempt, and a session with an unreadable line is a miss. No prompt misses the first attempt on all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the T001 record."
     },
     {
       "id": "REQ-011",
