@@ -13,6 +13,11 @@ assert that the machine is qualified today: a build, version, profile or catalog
 The approval grants no execution (`executionAuthorization` false), does not extend the issuance and does not qualify
 Codex.
 
+**Status line 2026-12-29:** no qualification is in force. The last one, of 2026-12-15 (T016), is withdrawn and not renewed by decision 2 of the
+owner's delegation of 2026-12-24, with effect from the merge of the [withdrawal record](../../docs/development/plans/spec-065-withdrawal-20261229.md).
+No native laboratory session runs until a new qualification, which only the owner issues. Files that this feature pins change after that record;
+each change has its hashes in `evidence/post-withdrawal/`. No requirement, limit, threshold or evidence changes here.
+
 Approval binding: the owner approval covers `spec.md` as reviewed (sha256 `bced74ca…5007e` in
 [owner-review-a768e6d3.json](reviews/owner-review-a768e6d3.json), reviewed commit `a768e6d3`). Later edits are
 form-only refinement (structure, wording, traceability) and do not change the approved scope.

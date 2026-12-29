@@ -1,5 +1,9 @@
 # SPEC-065: Quickstart
 
+**Status line 2026-12-29:** the last qualification is withdrawn ([record](../../docs/development/plans/spec-065-withdrawal-20261229.md)).
+Do not run a native step of this page (`check`, `diag` or `run` of a launcher, or a driver) until the owner decides on a new qualification. The unit
+tests and the undo lines stay valid.
+
 Implementation in progress: T003 to T008 are done at unit level, the pre-T009 fixes (#979) and the mini delta
 re-check (GO for engineering readiness, #985) are merged, and the founder gave a conditional go for T009
 (`evidence/founder-decisions-20261103.json`). Nothing native has run. The structural checks and the unit tests
