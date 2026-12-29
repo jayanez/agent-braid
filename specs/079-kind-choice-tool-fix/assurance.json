@@ -246,7 +246,7 @@
           "when": "it is read"
         }
       ],
-      "text": "The disjoint units behaviour change is recorded in the release record and NATIVE_PLUGINS.md with its version, released only after the v4 result."
+      "text": "The disjoint units behaviour change is recorded in the release record and NATIVE_PLUGINS.md with its version, released only after the v4 result. Note 2026-12-29: 0.1.0-alpha.10 was published with the change on 2026-12-27, under owner decisions 6 and 15 of 2026-12-24, before the T010 record of that result."
     },
     {
       "id": "REQ-006",
@@ -365,7 +365,7 @@
           "planned_evidence": "Unit test output, T010.",
           "test_file": "specs/079-kind-choice-tool-fix/validation-plan.md",
           "test_name": "ShadowCheckTests.test_too_few_calls_is_inconclusive",
-          "then": "the verdict is inconclusive and release stays blocked",
+          "then": "the verdict is inconclusive and release stays blocked (amended 2026-12-24, owner decision 6: it no longer blocks a release)",
           "when": "the shadow script runs"
         }
       ]

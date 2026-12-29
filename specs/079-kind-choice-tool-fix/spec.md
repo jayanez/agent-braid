@@ -272,7 +272,7 @@ rather than add REQs ([owner decisions](evidence/owner-decisions-20261126.md)):
 - **`validFirstAttempt` / `validWithinRetry`:** per-trial scorer outcomes; the second allows
   one retry after a refusal (H4, REQ-009).
 - **Zero-prompt review:** the owner classifies each 0/3 prompt as `model` or `instrument`
-  (plan.md; T009).
+  (plan.md; T009). Since 2026-12-24 a model may classify them, labelled as such (owner decision 6), and a model did.
 - **Shadow check:** the real-session check of REQ-012 (OD-E); statistics S1 to S4 and
   verdicts pass, failed or inconclusive.
 - **Hypothesis outcomes:** supported, not supported or inconclusive (tasks.md T010).
@@ -328,13 +328,16 @@ left out (17/98).
 | H3 `analyze`-only below 6/300 | inconclusive | 0/300; 221 rollouts called no tool |
 | H4 `validWithinRetry` share | inconclusive | 17/100, equal to the first-attempt share; 2 redirects, both followed by an accepted `aim` request |
 
-- **What can be said.** On this host, model, build and set, the tool change did not show a valid first attempt for
-  natural requests that do not name the product: 247 of 300 rollouts never called `analyze-work`. The low `units` and
-  `analyze`-only counts do not show that the tool texts work, because the tool was seldom called.
+- **What can be said.** On this host, model, build and set, whose 100 prompts do not name the product, most rollouts
+  did not lead to a call: 247 of 300 never called `analyze-work`. Of the 53 that called it, 51 had a valid first
+  request and 2 sent `units`, which was refused. The 17 passing prompts are 10 of 10 `git-branch`, 6 of 10
+  `analyze-tempting` and 1 of 20 `disjoint-parallel`. In `overlap-write`, `dependency-order`, `read-only-shared` and
+  `kind-choice-probe` no rollout called the tool and no prompt passed. The low `units` and `analyze`-only counts do
+  not show that the tool texts work, because the tool was seldom called.
 - **What cannot be said.** Whether the change improves the kind choice when the tool is called, and why the host did
   not call it. The redacted transcripts are not in the repository, so the cause was not seen.
 - **Release.** The change is in `0.1.0-alpha.10` ([notes](../../docs/tooling/RELEASE_NOTES_ALPHA10.md)), published on
-  2026-12-27 under owner decision 6 and before this record, not after it as OD-D asked.
+  2026-12-27 under owner decisions 6 and 15 of 2026-12-24 and before this record, not after it as OD-D asked.
 - **REQ-012.** Not obtained: SC-015 and SC-016 have no evidence.
 - **v4 is spent.** No second run, no corrected v4, no new score. The fault goes to the design of the set of
   [SPEC-089](../089-analyze-work-validity-codex-opencode/spec.md); the review lists what that design has to avoid.
