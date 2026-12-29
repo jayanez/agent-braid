@@ -2182,6 +2182,7 @@ def starts_no_session(host: str, arguments: Sequence[str]) -> None:
 # ----------------------------------------------------------------------------
 # The sessions
 # ----------------------------------------------------------------------------
+SANDBOX = "/usr/bin/sandbox-exec"  # the measurement runs on macOS only
 SHIELD = """(version 1)
 (allow default)
 (deny process-exec (literal "/usr/bin/security"))
@@ -2359,7 +2360,7 @@ class Driver:
         shield = self.place / "no-keychain.sb"
         if not shield.is_file() or shield.read_text(encoding="utf-8") != SHIELD:
             refuse("shield", "no-keychain.sb is missing or was changed")
-        return ["/usr/bin/sandbox-exec", "-f", str(shield), *command]
+        return [SANDBOX, "-f", str(shield), *command]
 
     def ask(self, host: str, arguments: Sequence[str], cwd: Path | None = None, timeout: int = 120, server: tuple[str, str] | None = None) -> str:
         """A command of the host that starts no session. ``server``: the private server of OpenCode that is asked, and its password."""

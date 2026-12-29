@@ -1048,6 +1048,11 @@ def setUpModule() -> None:
     folder = Path(os.path.realpath(tempfile.gettempdir()))
     if any((parent / ".git").exists() for parent in (folder, *folder.parents)):
         raise RuntimeError("TMPDIR must stand outside every Git checkout: the driver refuses to keep anything inside one")
+    if sys.platform != "darwin":  # the shield exists on macOS only; the stand-in takes the same words and starts the program
+        stand_in = Path(unittest.enterModuleContext(tempfile.TemporaryDirectory())) / "sandbox-exec"
+        stand_in.write_text('#!/bin/sh\nshift 2\nexec "$@"\n', encoding="utf-8")
+        stand_in.chmod(0o755)
+        unittest.enterModuleContext(mock.patch.object(driver, "SANDBOX", str(stand_in)))
 
 
 SOURCES = {"claude-code": {"source": {"source": "git", "url": "https://example.invalid/agent-braid.git", "ref": "agent-braid--v{}"}},
@@ -1673,7 +1678,7 @@ class SessionRunTests(RunnerCase):
         for host in driver.HOSTS:
             command = whole.session_command(host, "a prompt", "default")
             self.assertIn(str(self.bench.programs[host]), command)
-            self.assertEqual("/usr/bin/sandbox-exec" in command, host != "codex")
+            self.assertEqual(driver.SANDBOX in command, host != "codex")
             self.assertFalse(driver.FORBIDDEN_ARGUMENTS & set(command))
             self.assertEqual("--standalone" in command, host == "opencode")
             env = whole.environment(host, driver.Folder(Path("/s")))
