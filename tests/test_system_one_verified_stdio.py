@@ -30,6 +30,11 @@ class VerifiedStdioTests(unittest.TestCase):
     def setUp(self):
         self.builder = fixtures.VerifiedSelectionTests()
         self.builder.setUp()
+        # Each context here also starts a process, so it gets four times the time of the selection tests on a busy machine.
+        short = self.builder.budgets()
+        times = {key: 4 * short[key] for key in ('decisionBudgetMs', 'acquisitionBudgetMs', 'prepareBudgetMs')}
+        stages = {stage: 4 * value for stage, value in short['stageBudgetMs'].items()}
+        self.builder.budgets = lambda: {**deepcopy(short), **times, 'stageBudgetMs': dict(stages)}
 
     def context(self, lang='en', rep='controlled', request=None, **kw):
         return transport.StdioRequestContext(canonical(request or self.builder.request(lang, rep)),

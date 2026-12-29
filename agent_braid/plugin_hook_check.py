@@ -173,14 +173,20 @@ def _own_data(root: str, together: frozenset[str]) -> tuple[str, Path] | None:
     without its main checkout, a submodule and a separate Git directory. All of them are silent. Before a check uses
     what `git` says there, `git` confirms that it reads this directory (`_confirm`).
     """
+    def inside(shared: Path) -> bool:
+        return shared.name == '.git' and str(shared.parent) in together
+
     try:
+        # The path in the file first: of a repository outside the workspace nothing is opened and no directory is listed.
+        if not os.path.isdir(os.path.join(root, '.git')) and not inside(git_place.shared_by_name(Path(root))):
+            return None
         kind, where = git_place.place(Path(root))
         if kind != 'own':
-            if where.name != '.git' or str(where.parent) not in together:
+            if not inside(where):
                 return None
-            git_place.own_refs(where)  # only now: of a repository outside the workspace `place` opens the two link files
+            git_place.own_refs(where)
         return kind, where
-    except git_place.Elsewhere:
+    except (git_place.Elsewhere, OSError):
         return None
 
 

@@ -112,6 +112,9 @@ class LifecycleTests(unittest.TestCase):
     def test_only_a_server_of_ours_that_looks_in_its_start_directory_is_outdated(self):
         serve = ["-m", "agent_braid", "tooling", "serve"]
         for arguments, outdated in ((serve, True), (["-P", *serve], True), (["-E", *serve], True), (["-B", *serve], True),
+                                    (["-Bm", *serve[1:]], True), (["-magent_braid", "tooling"], True), (["-EBmagent_braid"], True),
+                                    (["-W", "ignore", "-Bm", *serve[1:]], True), (["-Xm", *serve], True),
+                                    (["-Im", *serve[1:]], False), (["-EPmagent_braid"], False), (["-manother_server"], False),
                                     (["-WIgnore", *serve], True), (["-m", "agent_braid.tooling_mcp"], True),
                                     (["-E", "-P", *serve], False), (["-PE", *serve], False), (["-I", *serve], False), (["-IB", *serve], False),
                                     (["tooling", "serve"], False), (["run", "-m", "512m", "image"], False), (["-m"], False), ([], False),

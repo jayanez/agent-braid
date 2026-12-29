@@ -2,6 +2,8 @@
 
 **Milestone:** HAR.3 — Braid Harness adaptation and integration.
 
+**Milestone line 2026-12-29:** HAR.3 (#23) closed on 2026-12-23. This specification is open in Deferred (#24).
+
 **Status:** draft. The first PR (#1515) was documentation only. A dated amendment of
 2026-12-19 adds REQ-011 (cycle 2) after the T010 miss. A dated amendment of 2026-12-22
 adds delegated start conditions and a release rule for cycle 2. A dated amendment of

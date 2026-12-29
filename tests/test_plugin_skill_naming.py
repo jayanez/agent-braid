@@ -88,6 +88,10 @@ class SkillNamingTests(unittest.TestCase):
         for refusal in ('transcripts', 'private destination', 'registry', 'upload'):
             self.assertIn(refusal, text)
         self.assertIn('causality', text)
+        # The audit reads the logs of one host (telemetry_audit.default_cache_root), and the skill says so.
+        self.assertIn('only the MCP logs that Claude Code writes', text)
+        self.assertIn('never a log of Codex or OpenCode', text)
+        self.assertIn('Always say that the log side is Claude Code only', text)
         self.assertNotIn('telemetry-audit', {skill.name for skill in load_skill_bundle(source_checkout=True).skills})
         self.assertIn('telemetry-audit', (self.plugin / 'skills/setup/SKILL.md').read_text())
 

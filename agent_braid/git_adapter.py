@@ -389,23 +389,40 @@ def _require(condition: bool, message: str, *, pointer: str | None = None,
         raise error
 
 
+# No answer needs the file system monitor or a hook file, and both start a program that the repository names; see "The
+# commands" in ``git_analysis_env``.
+_OWNERSHIP_OPTIONS = ("-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}")
+
+
+def _command_name(args) -> str:
+    """The Git command for a message, without the ``-c`` options before it."""
+    start = 0
+    while args[start] == "-c":
+        start += 2
+    return args[start]
+
+
 def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
                 budget: GitCommandBudget | None = None,
                 allow_failure: bool = False, input_bytes: bytes | None = None):
     args = analysis_command(args)  # the one place that decides what a Git command of an analysis may be
+    if "GIT_CONFIG_COUNT" not in (env or {}):  # the ownership commands, which run under the user's own configuration
+        args = (*_OWNERSHIP_OPTIONS, *args)
+        # An answer can need a missing object of a partial clone: then the command fails, and nothing is fetched.
+        env = {**(env or os.environ), "GIT_NO_LAZY_FETCH": "1"}
     if budget is not None:
         try:
             return run_git(cwd, args, env=env or os.environ.copy(), budget=budget,
                            allow_failure=allow_failure, input_bytes=input_bytes)
         except GitCommandFailure as exc:
-            raise InvalidGitAnalysis(f"Git observation failed: {args[0]}") from exc
+            raise InvalidGitAnalysis(f"Git observation failed: {_command_name(args)}") from exc
     try:
         return subprocess.run(
             ["git", "-C", str(cwd), *args], capture_output=True, check=False,
             env=env, timeout=COMMAND_SECONDS, input=input_bytes,
         )
     except subprocess.TimeoutExpired as exc:
-        raise InvalidGitAnalysis(f"Git observation failed: {args[0]} timed out") from exc
+        raise InvalidGitAnalysis(f"Git observation failed: {_command_name(args)} timed out") from exc
 
 
 def _git(cwd: Path, *args: str, env: dict[str, str] | None = None,
@@ -417,7 +434,7 @@ def _git(cwd: Path, *args: str, env: dict[str, str] | None = None,
         messages.extend(process.stderr.splitlines())
     if process.returncode:
         reason = process.stderr.decode("utf-8", "replace").strip()
-        raise InvalidGitAnalysis(f"Git observation failed: {reason or args[0]}")
+        raise InvalidGitAnalysis(f"Git observation failed: {reason or _command_name(args)}")
     _require(len(process.stdout) <= MAX_GIT_OUTPUT, "Git observation exceeds 8 MB")
     return process.stdout
 
@@ -752,12 +769,22 @@ def _checked(items, budget: GitCommandBudget | None):
         yield item
 
 
+def _one_ref(revision: str, messages: bytes) -> bool:
+    """Whether Git had one meaning for the revision: it takes a tag before a branch of the same name and only warns, and the
+    caller most likely means the branch. A full commit id is always the commit, also when a ref has that name."""
+    return b"ambiguous" not in messages or re.fullmatch("[0-9a-fA-F]{40}", revision) is not None
+
+
 def _resolve(root: Path, revision: str, env: dict[str, str] | None = None,
              budget: GitCommandBudget | None = None, pointer: str | None = None) -> str:
     _require(isinstance(revision, str) and revision.strip() and "\0" not in revision, "invalid Git revision",
              pointer=pointer, expected="a non-blank string without a null character" if pointer is not None else None)
     if pointer is None:
-        output = _git(root, "rev-parse", "--verify", f"{revision}^{{commit}}", env=env, budget=budget)
+        messages: list[bytes] = []
+        output = _git(root, "-c", "core.warnAmbiguousRefs=true", "rev-parse", "--verify", f"{revision}^{{commit}}",
+                      env=env, budget=budget, messages=messages)
+        # HEAD is the one of the working tree, also when a ref has that name.
+        _require(revision == "HEAD" or _one_ref(revision, b"\n".join(messages)), "revision is ambiguous: more than one ref has this name")
     else:
         # The revision is a request value: the refusal names its place, never the value or Git's message.
         found = {"pointer": pointer, "expected": "an existing local branch, tag or commit"}
@@ -765,9 +792,7 @@ def _resolve(root: Path, revision: str, env: dict[str, str] | None = None,
         process = _git_result(root, "-c", "core.warnAmbiguousRefs=true", "rev-parse", "--verify", f"{revision}^{{commit}}",
                               env=env, budget=budget, allow_failure=True)
         _require(process.returncode == 0, "revision not found", **found)
-        # Git takes a tag before a branch of the same name and only warns; the caller most likely means the branch.
-        # A full commit id is always the commit, also when a ref has that name.
-        _require(b"ambiguous" not in process.stderr or re.fullmatch("[0-9a-fA-F]{40}", revision) is not None,
+        _require(_one_ref(revision, process.stderr),
                  "revision is ambiguous: more than one ref has this name", pointer=pointer,
                  expected="a full commit id, or a full name such as refs/heads/ followed by the name of the branch")
         output = process.stdout
@@ -897,7 +922,8 @@ class _Paths:
             if fits:
                 self._count(path, key, self.files, self.above, self.spelled)
                 # A directory, or a spelling of one, not seen before is a key as long as its depth; a shared one is there once.
-                self.size += (200 + 60 * depth + 4 * (len(path) + sum(map(len, key)))
+                # Each name is kept twice, as written and folded, and one that is not ASCII takes more for itself.
+                self.size += (200 + (70 if path.isascii() else 140) * depth + 4 * (len(path) + sum(map(len, key)))
                               + (len(self.above) + len(self.spelled) - known) * (500 + 8 * depth))
             _require(fits and self.size <= INDEX_SIZE,
                      "the changed or ignored paths of a source lie in too many nested directories")

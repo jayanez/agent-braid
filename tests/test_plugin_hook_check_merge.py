@@ -300,13 +300,15 @@ class BoundaryTests(Base):
         marker = self.hostile(self.zq)
         before = tree(self.zq)
         for command in ('git merge zq-side', 'git merge zq-shared'):
-            self.merge(command)
+            output = self.hook(stand_in='none', TEST_DEADLINE=15, value=self.input(
+                cwd=self.zq, tool_input={'command': command}, **self.unread()))
             self.assertNotEqual(self.lines(), [])
             self.assertFalse(marker.exists())
             self.assertEqual(tree(self.zq), before)
             self.assertEqual(list(self.temporary.iterdir()), [])
             self.assertEqual({Path(row[1][0]).name for row in self.trace('subprocess.Popen')}, {'git'})
             self.assertNotIn('"socket.', self.trace_file.read_text())
+            self.assertNotIn('unread-', output + self.trace_file.read_text() + self.git_log.read_text())
             self.assertNotIn(' config ', self.git_log.read_text())
 
     def test_no_text_of_the_repository_is_in_the_notice(self):

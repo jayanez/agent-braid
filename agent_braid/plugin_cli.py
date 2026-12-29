@@ -80,6 +80,11 @@ def _shown(path: str) -> str:
     return path if path.isprintable() else ascii(path)
 
 
+def _printable(text: str, keep: str = '') -> str:
+    """Text for the terminal: a character that it would obey or hide, such as an escape, is written as its code."""
+    return ''.join(c if c.isprintable() or c in keep else json.dumps(c)[1:-1] for c in text)
+
+
 def _register(args, home) -> tuple[dict, int]:
     """One step for one repository: show exactly what is registered, ask once, apply that same preview."""
     unsupported = _unsupported_platform()
@@ -99,7 +104,7 @@ def _register(args, home) -> tuple[dict, int]:
         lines += ['Left out:', *(f"  {_shown(entry['path'])}: {entry['reason']}" for entry in plan['skipped'])]
     lines += [f'Registry: {home / registry.REGISTRY_NAME}',
               'Analysis only: this gives no execution authority and changes no consent and no other repository.']
-    print('\n'.join(lines), file=sys.stderr)
+    print('\n'.join(map(_printable, lines)), file=sys.stderr)
     if plan['complete']:
         status = 'already-registered'
     elif args.dry_run:
@@ -134,7 +139,7 @@ def _delete_data(args, home) -> tuple[dict, int]:
     if blockers:
         lines += [f'What blocks the deletion ({len(blockers)}). Look at each one, move or remove it yourself, then run this again:',
                   *(f"  {_shown(entry['path'])}: {entry['reason']}" for entry in blockers)]
-    print('\n'.join(lines), file=sys.stderr)
+    print('\n'.join(map(_printable, lines)), file=sys.stderr)
     remaining = []
     if blockers:
         status = 'blocked'
@@ -322,7 +327,8 @@ def _doctor(args, home):
         problem('no-usable-workspace' if rows or output['unsafeWorkspaces'] else 'setup-required',
                 'No registered repository can be used; from a repository, preview its registration, then apply its digest. '
                 'plugin register does it in one step, worktrees included, with one question'
-                + (f'. {registry.COPY_NOTE}' if registry.copy_without_registry(home) else ''), register)
+                + (f'. {registry.COPY_NOTE}' if registry.copy_without_registry(home) else
+                   f'. {registry.EARLIER_NOTE}' if registry.earlier_without_registry(home) else ''), register)
 
     output['notChecked'] = ['host-connection']
     if root:
@@ -415,11 +421,12 @@ def run(args):
                 runtime=args.runtime, grant_store=args.grant_store, worktree_roots=args.worktree_root,
                 telemetry=telemetry, system_one=system_one, prune_stale=prune, lightning=lightning)
             output = registry.apply(home, preview, args.preview_digest) if args.apply else preview
-        print(json.dumps(output, ensure_ascii=False, sort_keys=True, indent=2))
+        # Outside its strings, the only character of this JSON that is not printable is the line end.
+        print(_printable(json.dumps(output, ensure_ascii=False, sort_keys=True, indent=2), '\n'))
         return code
     except (ValueError, OSError, RuntimeError, ImportError) as exc:
-        print(f'plugin refused: {exc}', file=sys.stderr)
+        print(f'plugin refused: {_printable(str(exc))}', file=sys.stderr)
         repair = getattr(exc, 'repair', None)
         if repair:
-            print(f"{repair['path']}: {repair['note']}\nnext: {repair['command']}", file=sys.stderr)
+            print(f"{_printable(repair['path'])}: {repair['note']}\nnext: {repair['command']}", file=sys.stderr)
         return 2

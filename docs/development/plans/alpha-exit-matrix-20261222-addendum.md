@@ -126,3 +126,77 @@ The corpus is `examples/analysis/false-safe-corpus.json`: 157 cases, SHA-256
 `python3.13 scripts/run_false_safe_corpus.py`, and the same with `--service` for the MCP service. The threshold does not change.
 The count on a candidate belongs to the record of that candidate and is not written here. A later version of the corpus only adds
 cases, and gets a line of its own with its hash.
+
+## 2026-12-29
+
+Prepared by a model agent (Claude Opus 5.6). It evaluates no row and changes no item of section 4.1. The numbers are those of that section.
+
+### Items that stay open because an edit would need a snapshot
+
+Items 8, 26 and 53 are texts in `docs/adr` and `ARCHITECTURE.md`. The validator hashes those files, and 25 `specs/*/assurance.json` records in
+`current` mode, all with `human_review: pending`, hold the hashes. An edit makes the 25 stale. The documented way to renew them is
+`python3 scripts/validate_spec_kit.py snapshot`, which this delivery may not run, so no file of the three items was edited. What the texts should say:
+
+- **Item 8.** `docs/adr/0045-hybrid-harness-evaluation-substrate.md:114` says that no gate has run. The gate of SPEC-084 T003 ran and passed on
+  2026-12-01 (`specs/084-harbor-evaluation-substrate/evidence/t003-runtime-pinning.json`).
+- **Item 26.** `docs/adr/0034-system-one-shadow-advisory-boundary.md:123-124`, `scripts/spec066_go_packet.py:30` and
+  `specs/066-system-one-shadow/release-acceptance-alpha9.md:88-89` keep 2026-11-28 and 2026-11-30. `specs/066-system-one-shadow/tasks.md:461-462`
+  moved them to 2026-11-30 and 2026-12-02. T406 was then reviewed on 2026-12-24, and the DP-1 `advise` go was not renewed
+  ([record](../FOUNDER_DECISIONS_20261224.md)).
+- **Item 53.** `ARCHITECTURE.md:21` says that ADR 0045 is Proposed and that nothing is implemented. It is Accepted since 2026-11-30, and SPEC-080
+  has code.
+
+To close them: one commit with the three edits and the renewed hashes of the 25 records, by somebody who may run the snapshot. `human_review` stays
+`pending` in each record.
+
+### Items answered here, because a record holds the hash of the file
+
+- **Item 20.** `specs/050-braid-harness-adaptation/tasks.md:3` says that all tasks remain pending. T001 to T011 are ticked and T012 is open.
+  `evidence/t012-refresh-20261222.json` and `evidence/integration/portfolio-20261222.json` hold the SHA-256 of the file, so it was not edited.
+- **Item 21.** `specs/050-braid-harness-adaptation/capability-report.md` lists as pending an entry in `THIRD_PARTY.md` that exists since #1326, and
+  work of SPEC-048 and SPEC-049 that is closed. The same two records hold its hash. `t012-refresh-20261222.json`, `staleStatements`, answers each of
+  these lines.
+- **Item 51, two of the seven.** SPEC-050 and SPEC-082 name a closed milestone in line 3 of `spec.md`. HAR.3 (#23) and HAR.4 (#37) closed on
+  2026-12-23, and `github-tracking.json` places both specs in Deferred (#24), open. The first file is hashed by `t012-refresh-20261222.json`, the second by
+  `specs/082-harness-task-qa-infra-controls/corpus/reviews/adjudication/adjudication.json`. The other five specs (080, 083, 084, 085, 086) have a dated
+  line in the file.
+
+### Items that are not a contradiction
+
+- **Item 34.** The seven private commitments are placeholders. Real ones go into a new manifest version, not into this one
+  (`specs/082-harness-task-qa-infra-controls/evidence/t016-freeze.json`, `privateCommitments`).
+- **Item 35.** pr-1074 and pr-1084 were rejected as not expressible and never built, so they have no record (same file, `recordValidation`).
+- **Item 37.** The index describes the critiques of 2026-12-14. The live files give 21 rejected and 6 accepted (same file, first entry of `errata`).
+- **Item 38.** 56 hunks and 0.222 are superseded by 55 and 0.20 in `t009-ablation.json` (same file, second entry of `errata`).
+- **Item 43.** The body of #1961 describes that pull request. Its record `specs/084-harbor-evaluation-substrate/evidence/t007-feasibility.json` was
+  corrected on 2026-12-22, and lines 5 to 7 of the record say what was wrong and who corrected it.
+- **Item 45.** #1571 is open for a task that will not be done. `specs/083-capability-regression-evals/tasks.md:80-86` says so, with the dated line of
+  2026-12-23: the task is in Deferred, its issue stays open, and the box stays unticked.
+
+### Items corrected in their file
+
+- **Items 14 and 55.** Dated notes in `specs/067-assurance-profiles/spec.md`. The approval of 2026-11-22 is bound to commit `2b48a5d6`, not to the
+  current bytes.
+- **Item 54.** The last of its files, `specs/067-assurance-profiles/validation-plan.md`, has a dated line.
+- **Item 44.** The result of SPEC-091 T007 was compared with the task and has each thing that it asks for. The task is ticked, with its evidence. It
+  was never skipped, so it is rightly missing from the list in `evidence/converge.md`. Issue #1786 is still open.
+
+### Item 27, a proposal
+
+`GOVERNANCE.md` says what a release record must declare. It does not say in words that each plugin version needs a record. Proposed reading, for
+the owner: a file in `docs/releases/records` is for a milestone release (M0.5 to M3 today), and a plugin pre-release has its published release and its
+release notes. If the owner reads the rule the other way, each plugin version needs a record. The item stays open until the owner decides.
+
+### Features F17 to F19, for section 4.4 (AXM-12)
+
+The table of 2026-12-24 says "none yet" for three documentation lines and "none" for two tests. They exist now. Full names of the tests:
+`tests/test_beta_defaults.py`; list with each clause: [defaults](beta-defaults-20261229.md).
+
+| Id | Documentation line | Test |
+|---|---|---|
+| F17 | `docs/tooling/NATIVE_PLUGINS.md`, where the install option is: "experimental, unreleased" | `test_a_build_carries_the_companion_only_on_request` and seven more |
+| F18 | `docs/tooling/COMPATIBILITY.md:111-113`: "Experimental and not covered" | `test_only_a_registered_root_that_holds_the_cwd_is_read`; `test_a_run_changes_nothing_but_the_record` |
+| F19 | `docs/tooling/VIEWER.md:294`: "Experimental" | `test_the_inbox_is_wired_to_both_hook_routes_and_keeps_text_only_with_the_option` and three more |
+
+The three tests that had not been tried with a change on purpose (F08, F13, F04) were tried on this date, and each one failed as it should
+([what was run](beta-defaults-20261229.md#what-was-run)). None of this ran on a candidate, which the row needs.

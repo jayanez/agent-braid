@@ -192,4 +192,30 @@ That is the candidate. It is published with an alpha label, and only then come A
 | AXM-09, protocol for a candidate | `docs/releases/REPRODUCTION_PLUGIN_CANDIDATE.md` (#2103) |
 | AXM-10, text | `docs/tooling/COMPATIBILITY.md` (#2103), a draft |
 
+## Done after this list, on the branch of the key "Texts"
+
+The rows above are not changed. "Addendum" is the entry of 2026-12-29 of the [addendum](alpha-exit-matrix-20261222-addendum.md#2026-12-29).
+
+| Line | Result | Where it shows |
+|---|---|---|
+| Items 14, 54, 55 | done | dated notes in `specs/067-assurance-profiles/spec.md` and `validation-plan.md` |
+| Items 20, 21 | answered; the files stay as they are, two records hold their hashes | addendum |
+| Items 34, 35, 37, 38, 43, 45 | "not a contradiction", with the place | addendum |
+| Item 44 | done; the box is ticked, and issue #1786 is open | `specs/091-invocation-gate/tasks.md`, T007 |
+| Item 51 | done | line under the milestone in `spec.md` of SPEC-080, 083, 084, 085 and 086; for SPEC-050 and 082, addendum |
+| Items 8, 26, 53 | **open.** An edit needs the snapshot of 25 assurance records | addendum, with what each text should say |
+| Item 27 | **open.** A proposal for the owner | addendum |
+| Items 33, 40 | **open**, the owner's | – |
+| Item 23 | **open.** Another branch has the plugin page, and STATUS is of the key "Status" | – |
+| Loom drawing | done | `docs/assets/agent-braid-loom.archify.json` and `.svg`, edited by hand with the same geometry; the tool that draws it was not run. It names no OTLP source: that ingest is VIS.1b. `tests/test_view_docs.py` checks this |
+| "Exact-resource" texts | done where nothing pins the file: `docs/strategy/ECOSYSTEM.md`, `docs/tooling/M45_ALIGNMENT.md`, and the example output in `README.md`. Left: `docs/STATUS.md` (Status), the files that evidence pins, and `scripts/capture_feature_evidence.py:125`, which names the corpus and not the rule | those files |
+| AXM-10; #760, #771 | the text is there, and waits for the owner | `docs/tooling/COMPATIBILITY.md` |
+| AXM-12, F17 to F19 | done | addendum |
+| AXM-12, the three trials | done; each test failed as it should. The run on the candidate is open | [defaults](beta-defaults-20261229.md#what-was-run) |
+| #1589, #1602 | procedures 008 and 009 of SPEC-086 have a record. **Open**, the owner's: 003 of SPEC-085 and 004 of SPEC-086, so both issues stay open | `specs/086-harness-otel-telemetry/evidence/procedures-008-009-20261229.json` |
+| SPEC-094 T004, T005 | done; the boxes are ticked, and issues #2059 and #2060 are open | `specs/094-companion-notices/tasks.md` |
+| SPEC-094 T006 to T011, T013, T015 | **open**; a dated line says what each one lacks | the same file |
+| SPEC-061 T091, T092, T093 | **open**; a dated line says what each one lacks | `specs/061-activity-viewer/amendment-inbox-20261224.md` |
+| SPEC-061 T096 | **open.** The public documents and source are read; the observation, and T094 before it, are missing | the same file |
+
 No host, build or session was run for this file.

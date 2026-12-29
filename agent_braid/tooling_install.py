@@ -240,13 +240,17 @@ ISOLATED = ("-E", "-P")
 
 def _loads_from_start_directory(arguments: list[str]) -> bool:
     """Whether a configured server is one of an earlier version, which loads agent_braid from where it starts."""
-    if "-m" not in arguments[:-1]:
-        return False
-    place = arguments.index("-m")
-    before, module = arguments[:place], arguments[place + 1].partition(".")[0]
-    # Python takes several short options in one word, such as -IB; the word after -W or -X is a value.
-    letters = {letter for word in before if word[:1] == "-" and word[1:2] not in ("-", "W", "X") for letter in word[1:]}
-    return module == "agent_braid" and "I" not in letters and not {"E", "P"} <= letters
+    # Python takes several short options in one word, such as -IB, and -m, -W and -X also with their value: -Bmagent_braid.
+    letters: set[str] = set()
+    for place, word in enumerate(arguments):
+        if word[:1] != "-" or word[1:2] == "-":
+            continue
+        flags, option, value = re.fullmatch(r"-([^mWX]*)([mWX]?)(.*)", word, re.DOTALL).groups()
+        letters.update(flags)
+        if option == "m":
+            module = value or "".join(arguments[place + 1:place + 2])
+            return module.partition(".")[0] == "agent_braid" and "I" not in letters and not {"E", "P"} <= letters
+    return False
 
 
 def _pairs(pairs):

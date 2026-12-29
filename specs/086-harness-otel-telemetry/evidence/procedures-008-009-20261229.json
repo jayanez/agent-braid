@@ -1,0 +1,82 @@
+{
+  "artifacts": [
+    {
+      "path": "agent_braid/harness_otel.py",
+      "sha256": "ab48875a5939394e3f80412c2e859cde825b950db8e519482ba5c687ea87e9d9"
+    },
+    {
+      "path": "agent_braid/harness_otel_store.py",
+      "sha256": "c0d6c7fef587c9666788281bce0cfa2359cabb710568c1b952848efec6e38edb"
+    },
+    {
+      "path": "agent_braid/tooling_telemetry.py",
+      "sha256": "ee99e26e5bd456aa8c30a4fd69edaa0c677b48dbffeacfbb59d9f6156e4abf8e"
+    },
+    {
+      "path": "tests/test_harness_otel.py",
+      "sha256": "8267b3bef94d955c7664ccc73b8d84fac5d9827b2e7d54e20ae968ebd531396a"
+    },
+    {
+      "path": "tests/test_harness_otel_store.py",
+      "sha256": "f5280c5afacf2568ce5624d7a23acb51972d4a598aeca97a7c388ae02234009a"
+    },
+    {
+      "path": "tests/test_harness_cli_telemetry.py",
+      "sha256": "08610b2176ef2bfb3923f40d9a4ea145271e60303b5507243ba4470b9eb0b4d7"
+    },
+    {
+      "path": "tests/test_tooling_telemetry.py",
+      "sha256": "5b04c5de80f45b2454b4eb6203a5a83fdec91b8a0a53032abd82f5698f30bfc1"
+    }
+  ],
+  "baseCommit": "da59977227929e3b2462c97f767fc7e47a23f2b1",
+  "environment": "macOS arm64, Python 3.13.11, 2026-12-29, private HOME, AGENT_BRAID_HOME and TMPDIR",
+  "executionAuthorization": false,
+  "format": "braid-har-task-evidence/v0.1",
+  "humanReview": "pending",
+  "preparedBy": "model agent (Claude Opus 5.6)",
+  "procedures": {
+    "procedure_008": {
+      "outcome": "passed",
+      "commands": [
+        "python3 -m unittest tests.test_harness_otel_store",
+        "python3 -m unittest tests.test_tooling_telemetry tests.test_harness_cli_telemetry"
+      ],
+      "results": [
+        "57 tests with tests.test_harness_otel, OK",
+        "54 tests, OK, with an empty data directory",
+        "54 tests, OK, with a span file that `trace derive` wrote in the data directory and OTEL_TRACES_EXPORTER and OTEL_EXPORTER_OTLP_ENDPOINT set; the data directory held the same span file and its lock afterwards, and nothing else"
+      ],
+      "tests": {
+        "fixed v4 batch, emission on and off, with a harness command under --telemetry local": "GuardTests.test_a_fixed_v4_batch_gives_the_same_store_and_export_with_and_without_spans",
+        "every trace command leaves the SPEC-047 store unchanged": "GuardTests.test_spec047_store_is_unchanged_by_every_trace_command",
+        "no harness-trace cell": "ConsentTests.test_store_sits_beside_the_spec047_store_and_records_no_trace_cell"
+      },
+      "control": "A derivation that also records one cell in the SPEC-047 store, patched in memory, makes the fixed batch test fail."
+    },
+    "procedure_009": {
+      "outcome": "passed",
+      "commands": [
+        "python3 -m unittest tests.test_harness_otel.OutcomeTests tests.test_harness_otel.ConversionTests"
+      ],
+      "results": [
+        "9 tests, OK"
+      ],
+      "tests": {
+        "correct, incorrect, not-attempted and the six infrastructure subclasses, each with its own error.type; no score or verdict": "OutcomeTests.test_trial_outcomes_and_one_error_type_per_infra_subclass",
+        "correct, incorrect, ungraded and not-completed never set an error": "OutcomeTests.test_evaluation_outcomes_never_set_error",
+        "absent outcome is unobserved": "ConversionTests.test_reconciled_attempt_is_unobserved_not_ok",
+        "not-attempted cells are counted": "ConversionTests.test_not_attempted_cells_are_counted_on_the_workflow"
+      },
+      "control": "Two changes of the converter, in memory, one at a time: a failed task marked as an error, and a missing outcome given as correct. The tests fail for each."
+    }
+  },
+  "limits": [
+    "Synthetic fixtures only; no host session and no exporter ran.",
+    "The telemetry suite uses its own temporary stores, so the run with emission on shows that spans and OTEL_* change none of its results; the comparison of bytes is the fixed batch test.",
+    "In that test the duration of the harness command is fixed, because its bucket depends on the clock.",
+    "This record is about procedures 008 and 009 only. procedure_004 is not met, so the reopen condition of delegated-decisions-20261223.md is not met either.",
+    "Not an approval, and no task changes."
+  ],
+  "outcome": "procedure_008 and procedure_009 passed"
+}

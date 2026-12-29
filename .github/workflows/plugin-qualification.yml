@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version of the build, such as 0.1.0-alpha.10"
+        description: "Version of the build, as its commit has it, such as 0.1.0-beta.1"
         required: true
         type: string
       run_id:
@@ -41,9 +41,6 @@ permissions:
   actions: read
 
 env:
-  BASELINE_VERSION: 0.1.0-alpha.9
-  # The digest of the files of the tag agent-braid--v0.1.0-alpha.9, commit fb6db542f547db28df41ea34e7bbe997ed09c81a.
-  BASELINE_SHA256: 4977be595055f5202d2b5919034f9d31530a0253e71603439c7e47d47bf4cf48
   # The two lines of pilot-managed-settings.yml: platforms.linux-x64.checksum in the manifest.json of that release.
   CLAUDE_VERSION: 2.1.358
   CLAUDE_SHA256: b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5
@@ -86,19 +83,30 @@ jobs:
           echo "python=$python" >> "$GITHUB_OUTPUT"
 
   qualify:
-    name: Package on ${{ matrix.os }}
+    name: Package on ${{ matrix.os }}, from ${{ matrix.baseline }}
     needs: candidate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-24.04, macos-15]
+        # The two versions that users can have: the default installation gives alpha.9, and the pilot has alpha.10.
+        baseline: [0.1.0-alpha.9, 0.1.0-alpha.10]
         include:
           - os: ubuntu-24.04
             platform: linux-x86_64
           - os: macos-15
             platform: macos-arm64
+          # The digest of the files of the tag agent-braid--v0.1.0-alpha.9, commit fb6db542f547db28df41ea34e7bbe997ed09c81a.
+          - baseline: 0.1.0-alpha.9
+            baseline_sha256: 4977be595055f5202d2b5919034f9d31530a0253e71603439c7e47d47bf4cf48
+          # The same for agent-braid--v0.1.0-alpha.10, commit d5d036186f9dd9d551e0acbdc0aaf701175769f8.
+          - baseline: 0.1.0-alpha.10
+            baseline_sha256: 8c380871f3769099061089d9785cd6fb829e80566f5d0bff5bac279bf501119a
     env:
+      BASELINE_VERSION: ${{ matrix.baseline }}
+      BASELINE_SHA256: ${{ matrix.baseline_sha256 }}
       PLUGIN_HOST: ${{ matrix.platform == 'linux-x86_64' && inputs.host || 'none' }}
     steps:
       - name: Check out repository
@@ -112,7 +120,20 @@ jobs:
           # Only the second build, on Linux, needs the interpreter of the candidate, and macOS runners may not have that number.
           python-version: ${{ runner.os == 'Linux' && needs.candidate.outputs.python || '3.12' }}
 
+      # Until the source has its next version, it has that of the last release, and scripts/qualify_beta_candidate.py refuses that pair.
+      # This says so before the build. A candidate needs the record of every pair, so there the job fails.
+      - name: Compare the version with the baseline
+        id: pair
+        shell: bash
+        run: |
+          if [ "$VERSION" = "$BASELINE_VERSION" ]; then
+            echo "same=true" >> "$GITHUB_OUTPUT"
+            echo "No record from $BASELINE_VERSION: the build has the same version, and it cannot be updated from itself." | tee -a "$GITHUB_STEP_SUMMARY"
+            test -z "$RUN_ID"
+          fi
+
       - name: Install the hash-locked build tools
+        if: ${{ steps.pair.outputs.same != 'true' }}
         shell: bash
         run: |
           python3 -m venv "$RUNNER_TEMP/plugin/venv"
@@ -121,6 +142,7 @@ jobs:
       # As in plugin-build.yml: each build has a HOME, a checkout and a cache of its own. The candidate is only compared with a
       # second build on Linux: a build made on macOS has another digest, because it records another interpreter.
       - name: Build
+        if: ${{ steps.pair.outputs.same != 'true' }}
         shell: bash
         env:
           CANDIDATE_COMMIT: ${{ needs.candidate.outputs.commit }}
@@ -149,6 +171,7 @@ jobs:
           fi
 
       - name: Get the published baseline by its tag
+        if: ${{ steps.pair.outputs.same != 'true' }}
         shell: bash
         run: |
           git fetch -q --depth 1 origin "refs/tags/agent-braid--v$BASELINE_VERSION"
@@ -157,7 +180,7 @@ jobs:
 
       # The same step as in pilot-managed-settings.yml.
       - name: Get Claude Code in its exact version
-        if: ${{ env.PLUGIN_HOST == 'claude-code' }}
+        if: ${{ env.PLUGIN_HOST == 'claude-code' && steps.pair.outputs.same != 'true' }}
         shell: bash
         run: |
           curl -fsSL -o "$RUNNER_TEMP/claude" "https://downloads.claude.ai/claude-code-releases/$CLAUDE_VERSION/linux-x64/claude"
@@ -178,6 +201,7 @@ jobs:
           tar -xzf "$work/artifact/agent-braid-plugin.tar.gz" -C "$work/first" build build-source
 
       - name: Qualify the build
+        if: ${{ steps.pair.outputs.same != 'true' }}
         shell: bash
         run: |
           work="$RUNNER_TEMP/plugin"
@@ -207,7 +231,7 @@ jobs:
             --baseline "$work/baseline" --baseline-version "$BASELINE_VERSION" --baseline-sha256 "$BASELINE_SHA256" \
             --work "$work/qualification" --output "$record" || status=$?
           test -s "$record"
-          jq -r '"qualification of \(.parameters.buildSha256) on \(.parameters.platform), host \(.parameters.host), notices \(.parameters.variant), candidate: \(.parameters.buildOrigin.candidate): \(.status), \(.counts)",
+          jq -r '"qualification of \(.parameters.buildSha256) on \(.parameters.platform), from \(.parameters.baselineVersion), host \(.parameters.host), notices \(.parameters.variant), candidate: \(.parameters.buildOrigin.candidate): \(.status), \(.counts)",
                  (.checks[] | select(.result != "pass") | "- \(.id): \(.result), \(.reason)")' "$record" | tee -a "$GITHUB_STEP_SUMMARY"
           # 3 is "nothing failed, something was not run". That is right only for the checks that need a session, for those that
           # need a host where there is none, and for the comparison with a second build where there is none.
@@ -218,10 +242,10 @@ jobs:
           jq -e --argjson second "$second" --argjson hosted "$hosted" '.failed == [] and all(.checks[]; .result == "pass" or (.result == "not-run" and (.needs == "session" or (.needs == "host" and ($hosted | not)) or (.id == "build-identical" and ($second | not)))))' "$record"
 
       - name: Upload the record
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pair.outputs.same != 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: agent-braid-qualification-${{ matrix.platform }}-${{ inputs.variant }}${{ env.PLUGIN_HOST != 'none' && format('-{0}', env.PLUGIN_HOST) || '' }}
+          name: agent-braid-qualification-${{ matrix.platform }}-from-${{ matrix.baseline }}-${{ inputs.variant }}${{ env.PLUGIN_HOST != 'none' && format('-{0}', env.PLUGIN_HOST) || '' }}
           path: ${{ runner.temp }}/plugin/qualification.json
           if-no-files-found: error
           retention-days: 90

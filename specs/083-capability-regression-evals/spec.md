@@ -3,6 +3,8 @@
 **Milestone:** HAR.4 — Harness evaluation platform. Implements owner decision F3 of
 the [harnessing benchmark](../../docs/strategy/HARNESSING_BENCHMARK.md) (2026-11-22).
 
+**Milestone line 2026-12-29:** HAR.4 (#37) closed on 2026-12-23. This specification is open in Deferred (#24).
+
 **Status:** draft. Documentation only; nothing is implemented, registered or run by
 this specification's first PR. `executionAuthorization` is false throughout.
 

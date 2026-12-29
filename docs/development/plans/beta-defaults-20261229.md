@@ -99,10 +99,20 @@ On macOS arm64, 2026-12-29, not on a candidate:
   the test failed. They cover the first test of all 19 features. One more change was not seen by the test of F19 that was tried: the default of
   `show_text` in `view_inbox.py:80`. It has no effect on `view serve`, which always gives that value.
 - Three listed tests were not tried in that way: the refusal of a host run without consent (F08), because without the refusal the test could
-  start a model host; `test_missing_grant_cannot_execute` (F13); and `test_delivery_only_by_the_export_command_and_never_resent` (F04).
+  start a model host; `test_missing_grant_cannot_execute` (F13); and `test_delivery_only_by_the_export_command_and_never_resent` (F04). They were tried
+  later the same day, below.
 - `tests.test_beta_defaults` failed for a seeded true value in a Python file, in a constant and in a JSON file, and for a renamed test. After the
   search was widened it failed for a parameter default in `agent_braid`, a schema with `type` before `const`, a line in `install.sh` and a
   `.toml` file in `scripts`.
 - `test_an_analysis_makes_no_decision` failed also for a decision whose exception is swallowed where System One attaches to an analysis.
 - After the dotted and hyphenated names were added, the module failed also when the guard at `harness_otel.py:143` accepted true instead of
   false. The search as it was before did not see the new seeded cases.
+
+Later on the same day, on macOS arm64, not on a candidate, the three tests that were missing. Each passed without a change. Each change was made only in the
+memory of the test process, so no file was edited:
+
+- **F08.** The refusal of a host run without consent was removed. A stand-in took the place of the run, so that no host could start.
+  `test_dry_run_fake_run_status_report_and_consent` failed, and the stand-in was reached once: without the refusal a run would have started.
+- **F13.** A missing grant was replaced by another grant of the store. `test_missing_grant_cannot_execute` failed: nothing was refused.
+- **F04.** Two changes, one at a time: a span file that was already delivered is offered again, and `trace derive` sends by itself.
+  `test_delivery_only_by_the_export_command_and_never_resent` failed for each.

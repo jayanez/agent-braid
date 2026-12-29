@@ -32,7 +32,7 @@ The technical graph is acyclic. SPEC-047 validation precedes the future pilot; n
 
 ## Consumed contracts and external boundaries
 
-- M1: advisory exact-resource analysis and conservative unknowns (ADRs 0007/0008); no algorithm change or new execution authorization.
+- M1: advisory analysis of declared resources (exact strings when this was written, path overlap since 2026-12-24) and conservative unknowns (ADRs 0007/0008); no algorithm change or new execution authorization.
 - M2: immutable Git replay and advisory planning (ADR 0013); measurements do not alter replay/equivalence or supply a concurrency proof.
 - M4: existing private bounded fixed-patch/grant/isolation/recovery contracts (ADRs 0019/0020); historical negative utility and G4 NO-GO retained.
 - SPEC-034: permissioned workload data keeps its source consent/yield and cancellation boundaries. Product diagnostics are not an admitted workload feed.

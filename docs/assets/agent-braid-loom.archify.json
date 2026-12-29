@@ -2,7 +2,7 @@
   "schema_version": 2,
   "diagram_type": "workflow",
   "meta": {
-    "title": "Loom activity viewer (in development): from agent activity to a read-only braid view",
+    "title": "Loom activity viewer (experimental): from agent activity to a read-only braid view",
     "locale": "en",
     "quality_profile": "showcase",
     "output": "docs/assets/agent-braid-loom.html",
@@ -18,10 +18,10 @@
           "label": "In-memory store"
         },
         "messagebus": {
-          "label": "Planned transport"
+          "label": "Loopback transport"
         },
         "frontend": {
-          "label": "Planned viewer"
+          "label": "Viewer page"
         }
       }
     }
@@ -37,7 +37,7 @@
     },
     {
       "id": "planned",
-      "label": "Planned: VIS.1a / VIS.1b",
+      "label": "Started by view serve",
       "variant": "exception"
     }
   ],
@@ -57,7 +57,7 @@
     },
     {
       "id": "show",
-      "label": "Show (planned)",
+      "label": "Show (opt-in)",
       "fromCol": 4,
       "toCol": 5,
       "variant": "dashed"
@@ -87,8 +87,8 @@
       "col": 1,
       "type": "external",
       "label": "Host telemetry",
-      "sublabel": "Claude Code hooks, OTLP, Codex",
-      "tag": "planned adapters"
+      "sublabel": "Claude Code hooks",
+      "tag": "opt-in adapters"
     },
     {
       "id": "adapters",
@@ -137,7 +137,7 @@
       "type": "frontend",
       "label": "Three.js braid viewer",
       "sublabel": "replay and live",
-      "tag": "not built yet"
+      "tag": "experimental"
     }
   ],
   "edges": [
@@ -151,7 +151,7 @@
       "id": "stream",
       "from": "hooks",
       "to": "adapters",
-      "label": "planned",
+      "label": "opt-in",
       "variant": "dashed"
     },
     {
@@ -176,7 +176,7 @@
       "id": "serve",
       "from": "model",
       "to": "server",
-      "label": "planned",
+      "label": "opt-in",
       "variant": "dashed"
     },
     {
@@ -200,7 +200,7 @@
       "title": "Today",
       "items": [
         "Event contract, adapters, ring store and viewer model are merged as library code",
-        "No CLI, server or UI yet; VIS.1 go/no-go due by 2027-01-31"
+        "agent-braid view serve starts the loopback server and the page; experimental and read-only"
       ]
     }
   ]

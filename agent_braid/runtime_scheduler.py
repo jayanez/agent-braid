@@ -16,6 +16,7 @@ import time
 
 from .analysis import _canonical, _digest
 from . import git_runtime as runtime
+from .git_analysis_env import analysis_environment
 from .path_overlap import paths_overlap as _overlap
 
 VERSION = '0.1.0-alpha'
@@ -292,7 +293,7 @@ def verify_preparations(manifest: dict, schedule: object, evidence: object, *, c
     source = Path(manifest['request']['repository']).resolve()
     with tempfile.TemporaryDirectory(prefix='agent-braid-worker-scope-') as directory:
         temp = Path(directory)
-        common_raw = runtime._git(source, runtime._environment(temp / 'home'),
+        common_raw = runtime._git(source, analysis_environment(),
                                   runtime._budget(temp, cancel_event), 'rev-parse', '--git-common-dir')
     common = (source / common_raw.decode().strip()).resolve(strict=True)
     wall = evidence['wallNs']

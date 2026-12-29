@@ -1,0 +1,172 @@
+{
+  "format": "spec043-sc001-receipt-v1",
+  "task": "SPEC-043/T001",
+  "requirement": "REQ-001/SC-001",
+  "recordedOn": "2026-12-29",
+  "candidate": {
+    "gitHead": "0969e6d9350258f7ecb6330d8657cddd81346fd4",
+    "gitTree": "6ae7600c4a9d31208dbc3e5fa9447e7614e76356",
+    "workingTree": "clean",
+    "headAfter": "0969e6d9350258f7ecb6330d8657cddd81346fd4",
+    "workingTreeAfter": "clean",
+    "files": {
+      "examples/journey/run_journey.py": "9fb43de98df3a10e3fb14a7605c1949313af899b8e1a13f985df05019465f2af",
+      "tests/test_journey_synthetic.py": "8b2e13e51aa45af352b9c1d3fc4aa193b25826c1073cad055f316e4b3eddd506"
+    }
+  },
+  "environment": {
+    "system": "Darwin",
+    "release": "27.2.0",
+    "machine": "arm64",
+    "python": "3.13.11",
+    "git": "git version 2.54.0 (Apple Git-157)",
+    "home": "new and empty, made for this run",
+    "variables": [
+      "AGENT_BRAID_HOME",
+      "HOME",
+      "LANG",
+      "PATH",
+      "TMPDIR"
+    ],
+    "filesInHomeAfterwards": []
+  },
+  "commands": [
+    {
+      "command": "python3 examples/journey/run_journey.py --output <private>/receipt.json",
+      "startedAt": "2026-12-29T16:22:53+00:00",
+      "exitCode": 0
+    },
+    {
+      "command": "python3 -m unittest tests.test_journey_synthetic",
+      "startedAt": "2026-12-29T16:23:29+00:00",
+      "exitCode": 0,
+      "result": [
+        "Ran 7 tests in 76.992s",
+        "OK"
+      ]
+    }
+  ],
+  "receiptSha256": "cc9f0144ff40dae5c9aa9f1346f700135c34afacb7d649f78b9108d1c991a59d",
+  "receipt": {
+    "domain": "synthetic-local",
+    "executionAuthorization": false,
+    "executionAuthorizationNote": "The tooling service and skills issue no authority; grants come only from the local test operator in this script.",
+    "fixtureId": "m45-inspect-recover-interruption-01",
+    "hostConnection": false,
+    "limits": [
+      "Synthetic local control, not actual-host observation, native discovery, user approval, provider call or M4.5 evaluation attempt.",
+      "Grants are test-operator grants on owned temporary roots; no model or tool issues authority.",
+      "Hashes embed per-run temporary paths: they bind one run, not comparable across runs.",
+      "Network claim covers in-process sockets only (blocked during the run); Git runs as a local subprocess.",
+      "Interruption is an in-process cancellation at a committed checkpoint, not a process kill.",
+      "Structural checks only; no claim of general concurrency safety or speedup."
+    ],
+    "modelSpend": false,
+    "negativeControls": [
+      {
+        "held": true,
+        "name": "no-grant-tool-exposed"
+      },
+      {
+        "held": true,
+        "name": "unissued-grant-refused"
+      },
+      {
+        "held": true,
+        "name": "mismatched-acknowledgement-refused"
+      }
+    ],
+    "networkUsed": false,
+    "receiptVersion": "1",
+    "sourceUnchanged": true,
+    "status": "passed",
+    "steps": [
+      {
+        "hosts": [
+          "codex",
+          "claude"
+        ],
+        "previewBeforeApply": true,
+        "step": "install"
+      },
+      {
+        "skillCount": 5,
+        "skillSha256": {
+          "agent-braid-analyze": "514868f6016cdfee1b062aa6ed4714f9641280460767bc664a733783252788e7",
+          "agent-braid-evidence": "052877cbeddb905e017f0a6f42e28afce1fbe0843caed96a7c2a1400b62b204a",
+          "agent-braid-execute": "f94a4a6aaf8f40bd2cb554a942a92dd8b6d1ab03016d9bb3ae5829426e3dc10d",
+          "agent-braid-plan": "f410e026d70006cf632d51ee8bf195ae56998006738c2eb41dfa61cc1b7dc7cc",
+          "agent-braid-recover": "4c40d1c74293a4d08578a96293e65361783734e394aec374ad07484279cb1bc0"
+        },
+        "step": "discovery",
+        "tools": [
+          "analyze",
+          "analyze-work",
+          "execute",
+          "prepare",
+          "recover",
+          "status",
+          "verify"
+        ]
+      },
+      {
+        "envelopeSha256": "de9ca442afade7b6ca3fc41740d0ed108d8ad99c9a2db43c345a8da5b5557d92",
+        "step": "analysis",
+        "toolStatus": "ok"
+      },
+      {
+        "planDigest": "sha256:89bdfb7c124d786c05c461cccd496fbda03ba5ffcb208dfa77cd84ecf2def0da",
+        "runCreated": false,
+        "step": "plan",
+        "toolStatus": "ok"
+      },
+      {
+        "grantsIssued": false,
+        "runCreated": false,
+        "step": "grant-refusal",
+        "toolStatus": "refused"
+      },
+      {
+        "inspectedStatus": "verified-prefix",
+        "interruption": "in-process cancellation after a committed checkpoint, not a process kill",
+        "step": "execute-interrupted",
+        "toolStatus": "unknown"
+      },
+      {
+        "action": "resume",
+        "distinctGrant": true,
+        "step": "recover",
+        "toolStatus": "ok"
+      },
+      {
+        "resultTreeMatchesExpected": true,
+        "runtimeStatus": "verified-completed",
+        "step": "verify"
+      },
+      {
+        "deterministic": true,
+        "files": {
+          "evidence.json": "60c3ad891f5c66fb93b45208489d31897576eafd20648f535f782816d2f77ff5",
+          "graph.svg": "ac0a46ff5b7a6333c63cde98e81e421a4692696a6a0ec887cf386fcc2a2905bb",
+          "index.html": "0b442e7535c3465f5e2eb9d230b41e6cb08046999979e87f1cef67d16eb289e2",
+          "receipt.json": "94158a800f69aa1f7be452a7ce4f1e167c88a1fb684c4bcd5afc6a972d800ad9",
+          "summary.md": "2a1a7ae25f883a8b46bad53bbc658f6390632248e3b1af7502fdc125fe674626"
+        },
+        "step": "export"
+      },
+      {
+        "assetsRemoved": true,
+        "step": "uninstall"
+      }
+    ],
+    "task": "SPEC-043/T001"
+  },
+  "runBy": "a model agent on a workstation; not a human review",
+  "limits": [
+    "No host, no session, no network and no model: this shows the synthetic journey, not a journey in Codex or Claude Code, which procedure_full_journey also describes.",
+    "The names codex and claude in the step install are the formats of the installed files; neither program was started.",
+    "The interruption is an exception inside the process at a committed checkpoint, not the end of a process.",
+    "It does not close T001: the criterion of 2026-10-31 also asks for a decision to reopen it."
+  ],
+  "executionAuthorization": false
+}

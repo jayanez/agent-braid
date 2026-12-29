@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import subprocess
 
+from .git_analysis_env import absolute_search_path
+
 PREPARED_MANIFEST_SHA256 = 'ec8f36b21dd745df8443acd6035ff75a4b01bd61fd004470ce0315a655908734'
 _BLOCK_HASHES = {
     'independent-2-1024': '9511c2722566b878dfa1b3505c0703a7a0a988af4681b1966666f6cbcb10f67a',
@@ -87,7 +89,7 @@ def _destination(value: str | Path) -> Path:
 
 
 def _environment(root: Path) -> dict[str, str]:
-    return {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': str(root),
+    return {'PATH': absolute_search_path(os.environ.get('PATH')), 'HOME': str(root),
             'LC_ALL': 'C', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull,
             'GIT_CONFIG_COUNT': '0', 'GIT_DEFAULT_HASH': 'sha1',
             'GIT_NO_REPLACE_OBJECTS': '1', 'GIT_TERMINAL_PROMPT': '0',

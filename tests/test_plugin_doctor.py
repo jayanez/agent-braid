@@ -332,6 +332,16 @@ class PluginDoctorTests(unittest.TestCase):
                 self.shell(report['problems'][0]['next'])
                 self.assertEqual(self.doctor()['verdict'], 'ok')
 
+    def test_a_stop_that_leaves_only_the_earlier_copy_is_named(self):
+        self.install()
+        (self.home / 'registry.json').unlink()
+        (self.home / 'registry.json.bak').rename(self.home / 'registry.json.earlier')
+        problem, = self.doctor()['problems']
+        self.assertEqual(problem['code'], 'setup-required')
+        self.assertIn('registry.json.earlier is the copy of an earlier registry', problem['summary'])
+        self.install()
+        self.assertEqual(self.doctor()['problems'], [])
+
     def test_damaged_registry_without_a_backup_is_moved_aside(self):
         self.install()
         registry = self.home / 'registry.json'

@@ -1001,6 +1001,17 @@ class BoundedInputTests(unittest.IsolatedAsyncioTestCase):
             self.refused(7, "frame-too-deep"), self.refused("call-8", "frame-duplicate-member"),
             self.refused(9, "frame-non-finite-number")])
 
+    async def test_a_number_that_python_does_not_read_is_answered_for_its_id(self):
+        frame = '{"jsonrpc":"2.0","id":%s,"method":"tools/call","params":{"name":"x","arguments":{"n":%s}}}\n'
+        digits = "9" * 5000
+        for value, cause in (("1e999", "frame-non-finite-number"), ("-1e999", "frame-non-finite-number"),
+                             (digits, "frame-malformed")):
+            with self.subTest(value[:6]):
+                self.assertEqual(await self.lines((frame % (7, value)).encode()), [self.refused(7, cause)])
+        self.assertEqual(await self.lines((frame % (digits, 1)).encode()), ["{\n"])  # an id that cannot be echoed
+        for value in ("-0.0", "1e308", "9" * 40):
+            self.assertEqual(await self.lines((frame % (7, value)).encode()), [frame % (7, value)])
+
     async def test_a_request_with_a_lone_surrogate_is_answered_for_its_id(self):
         """Written as an escape or as bytes, the SDK would drop the frame with no reply."""
         following = '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n'

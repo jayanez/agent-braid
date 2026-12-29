@@ -480,6 +480,9 @@ class ClaudeUpdateTests(InstallerCase):
                                         text=True, input=text[:end])
                 self.assertEqual(result.stdout, '')
                 self.assertFalse(self.log.exists())
+                if end > text.index('\nset -eu\n'):  # only a cut in the comments at the top ends like an empty script
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('the script is not complete', result.stderr)
 
 
 class OpenCodeInstallerTests(InstallerCase):

@@ -15,6 +15,11 @@ and `executionAuthorization` stays false. The founder decided Q1 to Q6 on
 [founder record](evidence/founder-decisions-20261102.json), T001); the decisions
 authorize no standing authorization, merge or release.
 
+**Status line 2026-12-29:** T012 and T013 are done since 2026-12-13, each with its own evidence
+([t012.json](evidence/t012.json), [t013.json](evidence/t013.json), #1953). The five places that call them open are the text
+of the approval of 2026-11-22, and each has a short note now. That approval is bound to commit `2b48a5d6` and does not cover the code of T012 and T013.
+No requirement, limit or evidence changes.
+
 ## Purpose and scope
 
 The robustness practices of agentic development in this repository are not
@@ -325,7 +330,7 @@ No latency, memory or cost threshold is stated in this specification, its plan o
 - A standing authorization stores the verbatim owner statement in a hashed JSON record; only the founder issues it (REQ-002).
 - Configuration is never read from a model, tool call or agent-writable file, and an agent cannot change its own depth or mode (REQ-008).
 - The receipt digest detects inconsistent edits only; an author who recomputes it is not detected, which is why the store is operator-owned (REQ-007).
-- Track-brief free-text fields are not yet restricted to an identifier charset (T012, open; accepted limit A in the owner review).
+- Track-brief free-text fields are not yet restricted to an identifier charset (T012, open; accepted limit A in the owner review). Note of 2026-12-29: restricted since 2026-12-13 (T012 done).
 - No credential or personal-data obligation beyond the above is stated in the sources.
 
 ## Terminology
@@ -345,8 +350,8 @@ Shared terms follow the root [TERMINOLOGY.md](../../TERMINOLOGY.md). "Review dep
 - Risk: a receipt is read as proof that a review was sound or happened (REQ-007; accepted limit C).
 - Risk: review agents are fallible and correlated, so a higher depth is more review, not a guarantee (REQ-005; Scientific boundaries).
 - Risk: path and size classification misses semantic risk; it can only raise (REQ-004).
-- Risk: track-brief free text carries sensitive or `@` text (REQ-006, T012).
-- Risk: a profile journal over its byte cap becomes unreadable (REQ-008, T013).
+- Risk: track-brief free text carries sensitive or `@` text (REQ-006, T012). Note of 2026-12-29: `@` is refused since 2026-12-13; a character set cannot recognise a short secret.
+- Risk: a profile journal over its byte cap becomes unreadable (REQ-008, T013). Note of 2026-12-29: refused at save since 2026-12-13 (T013 done).
 - Risk: profiles that derive the same reasons can share a classification (REQ-004; accepted limit D).
 - Risk: H1 has no data, so no utility claim is supportable (REQ-009).
 - Assumption: single-operator repository; without a profile the baseline is the documented `quick`, `pr` and `sensitive` profiles (`assurance.json` assumptions; REQ-010).
@@ -358,11 +363,11 @@ Verification of this specification is complete when:
 
 - Each scenario SC-001 to SC-010 is traced to a test or review in [validation-plan.md](validation-plan.md) and [assurance.json](assurance.json); the obtained process-logic evidence is `evidence/t002.json` to `evidence/t009.json` and `evidence/t011.json` (all exist).
 - The Codex review triage `evidence/review/codex-t011-20261116.json` and `evidence/review/codex-t011-20261121.json` exist; the owner review record [owner-review-2b48a5d6.json](reviews/owner-review-2b48a5d6.json) approves the specification with limits A to E.
-- Open: T012 and T013 stay open with their own tests and evidence as planned in tasks.md; no evidence for them exists yet.
+- Open: T012 and T013 stay open with their own tests and evidence as planned in tasks.md; no evidence for them exists yet. Note of 2026-12-29: both are done, with evidence.
 - `evidence/t009.json` is a registration of H1 only; no observation exists (REQ-009).
 
 Passing tests do not show review quality or that higher depths help (tasks.md).
 
 ## Open questions
 
-Open decisions are limited to what the sources record: T012 and T013 (accepted limits A and B in the owner review) and the proposed shared-file changes in [plan.md](plan.md#proposed-shared-file-changes), which belong to the owners of those files. No other unresolved question is recorded; Q1 to Q6, S1, P1 and O1 to O3 are decided (see [Clarifications](#clarifications) and [Evidence and unresolved questions](#evidence-and-unresolved-questions)).
+Open decisions are limited to what the sources record: T012 and T013 (accepted limits A and B in the owner review) and the proposed shared-file changes in [plan.md](plan.md#proposed-shared-file-changes), which belong to the owners of those files. No other unresolved question is recorded; Q1 to Q6, S1, P1 and O1 to O3 are decided (see [Clarifications](#clarifications) and [Evidence and unresolved questions](#evidence-and-unresolved-questions)). Note of 2026-12-29: T012 and T013 are done and no longer open.

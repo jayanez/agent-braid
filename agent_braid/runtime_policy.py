@@ -18,6 +18,7 @@ import uuid
 from .analysis import _canonical, _digest
 from research.lab.model import loads
 from . import git_replay, git_runtime, runtime_scheduler
+from .git_analysis_env import analysis_environment
 
 VERSION = "0.1.0-alpha"
 POLICY = "owned-operator-grant-v1"
@@ -73,7 +74,7 @@ def policy_definition(mode: str = "serial") -> dict:
 def _common_directory(repository: str, cancel_event=None) -> str:
     with tempfile.TemporaryDirectory(prefix="agent-braid-policy-common-") as directory:
         temp = Path(directory)
-        raw = git_runtime._git(Path(repository), git_runtime._environment(temp / 'home'),
+        raw = git_runtime._git(Path(repository), analysis_environment(),
                                git_runtime._budget(temp, cancel_event), 'rev-parse', '--git-common-dir')
     return str((Path(repository) / raw.decode().strip()).resolve(strict=True))
 

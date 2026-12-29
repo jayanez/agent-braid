@@ -2,6 +2,7 @@
 """One-command owned synthetic journey (SPEC-043 T001); no host, network or model."""
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -61,6 +62,19 @@ class SyntheticJourneyTests(unittest.TestCase):
         for path in (tempfile.gettempdir(), Path(tempfile.gettempdir()).resolve(), ROOT):
             self.assertNotIn(str(path), text)
         self.assertNotIn("/private/var", text)
+
+    def test_the_recorded_run_is_a_complete_one_and_says_what_it_is_not(self):
+        text = (ROOT / "specs/043-ai-tooling-journey/evidence/sc-001.json").read_text(encoding="utf-8")
+        record = json.loads(text)
+        receipt = record["receipt"]
+        self.assertEqual(hashlib.sha256((json.dumps(receipt, indent=2, sort_keys=True) + "\n").encode()).hexdigest(), record["receiptSha256"])
+        self.assertEqual(("passed", STEPS), (receipt["status"], [step["step"] for step in receipt["steps"]]))
+        self.assertEqual([True] * 3, [control["held"] for control in receipt["negativeControls"]])
+        self.assertEqual([0, 0], [command["exitCode"] for command in record["commands"]])
+        self.assertEqual(("clean", []), (record["candidate"]["workingTree"], record["environment"]["filesInHomeAfterwards"]))
+        self.assertIn("No host, no session", record["limits"][0])
+        for private in ("/Users/", "/home/", "/private/"):
+            self.assertNotIn(private, text)
 
     def test_failure_is_loud_and_removes_stale_receipt(self):
         module = _load()

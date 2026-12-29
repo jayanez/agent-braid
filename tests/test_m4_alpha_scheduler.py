@@ -12,6 +12,7 @@ from unittest.mock import patch
 from agent_braid import git_runtime as runtime, runtime_scheduler as scheduler
 from agent_braid import runtime_policy as policy, git_replay
 from agent_braid.analysis import _digest
+from agent_braid.git_analysis_env import analysis_environment
 from agent_braid.git_process import GitExecutionCancelled, GitCommandLimitExceeded
 from tests import test_git_runtime as fixtures
 
@@ -69,6 +70,16 @@ class RuntimeSchedulerTests(unittest.TestCase):
                          scheduler.verify_preparations(self.manifest,self.schedule,self.evidence)['status'])
         self.assertEqual(self.fixture.before,self.fixture.snapshot(self.fixture.repo))
         self.assertFalse((self.fixture.root/'unused-result').exists())
+
+    def test_the_question_for_the_shared_git_directory_has_the_environment_of_an_analysis(self):
+        source=str(self.fixture.repo)
+        for name,ask in (('scheduler',lambda:scheduler.verify_preparations(self.manifest,self.schedule,self.evidence)),
+                         ('policy',lambda:policy._common_directory(source))):
+            with self.subTest(name),patch.object(runtime,'run_owned_git',wraps=runtime.run_owned_git) as run:
+                ask()
+                asked=[call.kwargs['env'] for call in run.call_args_list if '--git-common-dir' in call.args[1]]
+                self.assertTrue(asked)
+                for env in asked:self.assertEqual(analysis_environment(),env)
 
     def test_dependencies_serialize_waves_and_reversed_order_is_safe(self):
         for dependency, order in ((True,['a','b']),(False,['b','a'])):

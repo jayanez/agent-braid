@@ -38,6 +38,8 @@ sink = os.open(trace, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
 def audit(event, args):
     if event == 'open' and args[0] != trace:
         row = [event, os.fsdecode(args[0]) if isinstance(args[0], (str, bytes)) else args[0], args[2]]
+    elif event in ('os.listdir', 'os.scandir'):
+        row = ['list', os.fsdecode(args[0]) if isinstance(args[0], (str, bytes)) else args[0]]
     elif event == 'subprocess.Popen':
         row = [event, [os.fsdecode(a) for a in args[1]], args[2] or os.getcwd()]
     elif event.startswith('socket.'):
@@ -155,6 +157,13 @@ class Base(unittest.TestCase):
         if handler == 'H1':
             value = {'hook_event_name': 'Stop', 'stop_hook_active': False, 'background_tasks': []}
         return {**value, 'session_id': 's', 'cwd': str(cwd or self.repo), **fields}
+
+    def unread(self):
+        """Fields that no check may read, each with `unread-` in its value. The transcript is a real file."""
+        transcript = self.base / 'unread-transcript.jsonl'
+        transcript.write_text('unread-content')
+        return {'transcript_path': str(transcript), 'session_id': 'unread-session', 'last_assistant_message': 'unread-message',
+                'tool_response': 'unread-response', 'prompt': 'unread-prompt', 'user_prompt': 'unread-prompt'}
 
     def start(self, handler='H2', stand_in='merge', where=None, **environment):
         self.runs += 1
@@ -381,7 +390,8 @@ class WorkspaceTests(Base):
             with self.subTest(cwd=str(cwd), handler=handler):
                 self.assertEqual(self.hook(handler, value=self.input(handler, cwd), where=cwd), '{}')
                 self.assertEqual((self.trace('subprocess.Popen'), self.git_log.read_text(), self.lines()), ([], '', []))
-                self.assertFalse([row for row in self.trace('open') if str(row[1]).startswith(tuple(map(str, closed)))])
+                self.assertFalse([row for row in self.trace('open') + self.trace('list')
+                                  if str(row[1]).startswith(tuple(f'{path}' for path in closed))])
 
     def test_a_registered_root_whose_git_file_names_another_repository_is_not_read(self):
         """Git would follow the file and read the refs and objects of a repository that nobody registered."""
@@ -392,8 +402,7 @@ class WorkspaceTests(Base):
             self.register(pointer)
             self.point(pointer, target)
             self.assertIn(str(pointer), registry.registered_roots(self.home)[0])  # the row is still there
-            self.silent(pointer, private / '.git' / 'objects', private / '.git' / 'refs', private / '.git' / 'HEAD',
-                        private / '.git' / 'config', private / 'file')
+            self.silent(pointer, private)
         borrowed = self.repository('borrowed')
         self.register(borrowed)
         (borrowed / '.git' / 'commondir').write_text(f'{private}/.git\n')
@@ -464,13 +473,11 @@ class WorkspaceTests(Base):
             output = self.hook(handler, value=self.input(handler, together), where=together)
             self.assertEqual('additionalContext' in output, handler == 'H2')
             self.assertEqual(len(self.lines()), 1)
-        # Of the place that a `.git` file names, only the two link files of a worktree entry are ever opened.
-        data = [lone / 'file', *(lone / '.git' / name for name in ('objects', 'refs', 'HEAD', 'config', 'index'))]
-        self.silent(alone, *data)
+        self.silent(alone, lone)
         self.silent(self.repo / 'module', self.repo / '.git' / 'modules')
         # Registered in another workspace is not enough: the worktree of `lone` stays silent beside `w`.
         self.register(self.repo, [together, alone])
-        self.silent(alone, *data)
+        self.silent(alone, lone)
         self.register(lone, [alone])
         self.assertIn('additionalContext', self.hook(value=self.input('H2', alone), where=alone))
         self.lines()
@@ -519,17 +526,13 @@ class WorkspaceTests(Base):
                 self.assertNotIn(str(other), log)
 
     def test_only_the_closed_fields_are_read_and_nothing_is_kept(self):
-        transcript = self.base / 'transcript-zq.jsonl'
-        transcript.write_text('zq-transcript')
-        secret = {'session_id': 'zq-session', 'transcript_path': str(transcript), 'last_assistant_message': 'zq-message',
-                  'tool_response': 'zq-response', 'prompt': 'zq-prompt', 'user_prompt': 'zq-prompt'}
         for handler, stand_in in (('H1', 'merge'), ('H2', 'merge'), ('H2', 'broken')):
-            value = self.input(handler, **secret)
+            value = self.input(handler, **self.unread())
             if handler == 'H2':
-                value['tool_input']['command'] = 'git merge zq-command'
+                value['tool_input']['command'] = 'git merge unread-command'
             output = self.hook(handler, stand_in, value)
             kept = ''.join(path.read_text() for path in (self.home / 'notify').iterdir())
-            self.assertNotIn('zq-', output + kept + self.git_log.read_text() + self.trace_file.read_text())
+            self.assertNotIn('unread-', output + kept + self.git_log.read_text() + self.trace_file.read_text())
             self.assertEqual(self.trace('open')[0][0], 'open')
             self.assertEqual([row for row in self.trace_file.read_text().splitlines() if '"socket.' in row], [])
             self.assertEqual({Path(row[1][0]).name for row in self.trace('subprocess.Popen')} - {'git'}, set())

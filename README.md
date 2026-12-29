@@ -176,7 +176,7 @@ agent-braid analyze examples/analysis/file-edits-conflict.json --format json
 
 ```text
 edit-readme / edit-readme-intro: conflicting
-  - At least one exact shared resource has a write-like effect.
+  - At least one overlapping resource path has a write-like effect.
   constraints: serialize-or-isolate
 Execution authorization: false
 ```
