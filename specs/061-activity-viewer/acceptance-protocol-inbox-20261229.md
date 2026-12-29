@@ -1,0 +1,122 @@
+# SPEC-061 SC-047: acceptance protocol of the pending-attention inbox
+
+Dated 2026-12-29. Written by a Claude Opus 5.6 agent, before any session of it. **Nothing here has run on a host.** It serves T094 of the
+[inbox amendment](amendment-inbox-20261224.md#tasks). The script is `scripts/spec061_inbox_acceptance.py`. It was tested with a stand-in for the
+host only (`tests/test_spec061_inbox_acceptance.py`), so every statement about the real host below is a reading of the
+[probe of SPEC-094](../094-companion-notices/evidence/probe-20261224.md) or unknown.
+
+**It opens no session by itself.** Before the first one: an independent agent has not refuted this protocol; the
+[route record](../../docs/development/plans/beta-measurement-routes-20261228.md) is in effect and the owner has answered its requests;
+and the progress record names the commit of this file.
+
+## What runs
+
+Three groups of three sessions of Claude Code, in this order. The three sessions of a group run at the same time.
+
+| Group | Viewer | Companion | What it shows |
+|---|---|---|---|
+| `viewer-open` | open, with `--inbox-text`, and its own hooks from `view env` | on | the three rows, and what each does after the answer |
+| `viewer-closed` | closed | on | the delay |
+| `without-companion` | closed | off for that session (`enabledPlugins` in `--settings`) | the run to compare with |
+
+In every group one session waits for an approval (`touch` of a new file through `Bash`), one for an answer to a question, and one has ended its
+turn. Each has a new registered repository with a branch of its own, and the branch tells the row of each session. The two groups for the delay
+repeat their situation five times in the same session, because one pair of times says nothing.
+
+The question holds a new random code, the **sentinel**. The prompt gives it in two halves, because the host keeps its own history of prompts and
+the search below must be able to find the whole code only where the question went.
+
+**Profile.** `claude-inbox` of the route record: own HOME, configuration and Agent Braid data, outside the home of the account, with the shield without
+Keychain. The two plugins are installed from the candidate, in the variant that has H3 to H6. The script asks the host, without a
+session, whether it is signed in and which plugins it has, and refuses to start with any plugin more or less, the built-in ones of the host excepted. It
+types only the return key at the question whether the folder that it made is trusted, the prompts, the answers and `/exit`. At a sign-in or a first
+choice of the host it types nothing. It does not open the sign-in file.
+
+**Ledger.** Every session is reserved in `scripts/beta_session_ledger.py` with the purpose `inbox-test`, on the subscription route, before it starts.
+
+## Numbers
+
+<!-- registered-parameters -->
+```json
+{
+  "mostSessions": 12,
+  "groupAttempts": 2,
+  "rounds": 5,
+  "rowSeconds": 2.0,
+  "holdSeconds": 8.0,
+  "changeSeconds": 5.0,
+  "delayShare": 0.5,
+  "handlerRuns": 20,
+  "pollSeconds": 0.1,
+  "readySeconds": 60,
+  "modelSeconds": 180,
+  "screenSeconds": 30,
+  "exitSeconds": 20
+}
+```
+
+| Number | Where it comes from |
+|---|---|
+| `mostSessions` 12, `groupAttempts` 2 | 9 planned and at most 3 void sessions, from the route record |
+| `rowSeconds` 2 | REQ-042: `hook-check` ends within 2 s, so a row that is not there by then was not sent. Counted from the dialog on the screen, or from the last message of the turn |
+| `holdSeconds` 8 | the host's own notice about an approval came after 6.0 s (O4.3), and must add no row. It is below the 60.1 s of the notice about an idle session |
+| `changeSeconds` 5 | SC-047 names no time. 5 s is the limit of the viewer's own hooks in `view env` |
+| `delayShare` 0.5 | SC-047 says "no session is delayed" and names no number, and two runs never take the same time. See the next section |
+| the others | limits of the script. No check compares with them |
+
+## Checks
+
+All thirteen must hold. Nothing is rounded in favour of the product.
+
+1. **Three rows** (three checks): one row for each session, of the type `question`, `approval` or `turn-ended`, `pending`, with the right tool, and for the
+   question with its text. Each opened within `rowSeconds`.
+2. **No other row** after `holdSeconds`, a different session for each, the oldest first.
+3. **Each row changes by itself** (three checks): after the answer in the host, or after the end of the ended session, it is gone or `unconfirmed`
+   within `changeSeconds`. The script asks the viewer only with GET.
+4. **It only notifies**: every answer says `executionAuthorization: false`, and no row has another state than `pending` and `unconfirmed`.
+5. **The page** of the viewer in a real browser with a new profile shows the text and does not have it in its title.
+6. **No delay with the viewer closed** (three checks). For the question and the approval the time is from the call in the transcript to the dialog on the
+   screen. For the ended turn it is from the last message to the moment when the host takes the next prompt, which is typed before and sent at once. The
+   figure is the median of five with the companion minus the median of five without it. A host that waited for the handler would add at least the
+   time of the handler, so before the comparison the script runs each handler 20 times without a host and takes the shortest. The session is delayed if the
+   figure is **half of that time or more**. For the ended turn the return key must also have come early enough to see such a wait. A time that is missing means that the
+   check does not hold.
+7. **The sentinels are nowhere on disk**: not in any file of the profile, the data, the runtime directory, the telemetry store, the work directory or the browser profile, not in the
+   output of the viewer, and in no Git object of the repositories, in UTF-8 and UTF-16. It counts only if the search finds a sentinel in a transcript of the
+   host, which is outside the search by SC-047, and if every file could be read. Not opened: the sign-in file. Not seen: compressed or encrypted copies, and the memory that the system writes to disk.
+
+## Outcomes and stop rule
+
+- **`accepted`**: the thirteen checks hold. T094 is met on that host version, for that build.
+- **`negative`**: the nine sessions ran and a check does not hold. It is published with its figure, "n of 13 checks", the failed ones and all times, and an issue says what is
+  missing. Nothing is run again for a better result.
+- **`not-carried-out`**: the script stopped before the nine sessions had a result. The receipt has the reason and what was seen. **This is not a negative of the inbox**, and
+  does not meet the condition of the owner for the beta candidate.
+
+| Case | What happens |
+|---|---|
+| **Void session**: every line of the transcript could be read, and none is a message of the model | its group has no data and runs again, once, with three new sessions. A second void session in that group, or one in another group after that, ends the acceptance, because twelve sessions are not enough any more |
+| The model answered but did not bring the session into its situation, or a dialog was not seen | it counts as it ended: the check does not hold, and `problems` says why |
+| A line of a transcript cannot be read and there is no message of the model | the same: a miss, not a void session |
+| A file with a fixed hash changed, the ledger refuses, or the viewer does not start | it stops |
+| The script is ended or crashes | its sessions stay counted, and the directory cannot be used again. No receipt means `not-carried-out` |
+
+A second acceptance needs a merged change of the product and new sessions in the budget, as in the route record.
+
+## Hashes
+
+`plan` writes the hashes of this file, the script, the ledger module, the host, both plugins, the shield and the route into `plan.json`, and `start` checks them before each
+group. The SHA-256 of `plan.json` goes into the progress record before `start`.
+
+## What the receipt holds
+
+Hashes, numbers, times, booleans and closed codes. No path, identifier, prompt, text or name of an account.
+
+## Known limits
+
+- One host version, one computer, one run of each group.
+- The words that the script looks for on the screen ("Do you want to proceed", "I trust this folder", the sentinel) are in the program of version 2.1.358 or in the prompt. That they appear
+  in this way in a session was not observed by this script. If they do not, the result is a negative or `not-carried-out`, and `problems` says `no-dialog` or `no-prompt-shown`.
+- The transcript format is not a stable interface of the host.
+- A profile that still asks for a colour theme at its first start gives void sessions. After the sign-in, look with the owner that the host starts at its prompt.
+- A person who waits longer than a minute sees an `idle` row in the place of the `turn-ended` one. The script ends that session before it.
