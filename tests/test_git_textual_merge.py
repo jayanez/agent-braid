@@ -158,6 +158,41 @@ class TextualMergeTests(unittest.TestCase):
         with patch.object(git_textual_merge, "FILE_BYTES", 1000), TextualMerge(self.repo) as merge:
             self.assertEqual(merge.merge(renames, top), large)
 
+    def test_a_large_new_file_that_meets_another_one_through_a_renamed_directory_is_not_merged(self):
+        """Git moves the new file of one side into the directory that the other side renamed, and merges two contents."""
+        def commit(name, start, files, *command):
+            _git(self.repo, "checkout", "-q", "-b", name, start)
+            if command:
+                _git(self.repo, *command)
+            for path, content in files.items():
+                (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+                (self.repo / path).write_text(content)
+            _git(self.repo, "add", "-A")
+            _git(self.repo, "commit", "-q", "-m", name)
+            return _git(self.repo, "rev-parse", "HEAD").strip()
+
+        big, move = "line\n" * 400, ("mv", "x", "y")
+        base = commit("before", self.base, {"x/one": "one\n" * 9, "x/two": "two\n" * 9})
+        adds = commit("adds", base, {"x/new": big})
+        large = {"status": "unavailable", "reason": "file-too-large"}
+        moves = {"both": commit("moves", base, {"y/new": big + "end\n"}, *move),
+                 "one": commit("moves-small", base, {"y/new": "small\n"}, *move)}
+        for name, side in moves.items():
+            with self.subTest(large=name), TextualMerge(self.repo) as merge:
+                self.assertEqual(merge.merge(side, adds), {"status": "conflict"})  # the two contents did meet
+            for pair in ((side, adds), (adds, side)):
+                with self.subTest(large=name, first=pair[0] == side), patch.object(git_textual_merge, "FILE_BYTES", 1000), \
+                        TextualMerge(self.repo) as merge:
+                    self.assertEqual(merge.merge(*pair), large)
+        # A large file that meets no other one stays without a limit: another last name, the same new file, nothing moved.
+        alone = commit("alone", base, {"y/other": "small\n"}, *move)
+        same = [commit(name, base, {"z/new": big, **more}, *command)
+                for name, more, command in (("same-1", {}, move), ("same-2", {"b.txt": "changed\n"}, ()))]
+        apart = commit("apart", base, {"w/new": "small\n"})
+        with patch.object(git_textual_merge, "FILE_BYTES", 1000), TextualMerge(self.repo) as merge:
+            for left, right in ((alone, adds), same, (apart, adds)):
+                self.assertNotEqual(merge.merge(left, right), large)
+
     def test_a_base_that_the_caller_knows_saves_the_question(self):
         base = _git(self.repo, "merge-base", self.left, self.clash).strip()
         with patch.object(git_textual_merge, "run_git", wraps=git_textual_merge.run_git) as commands, \

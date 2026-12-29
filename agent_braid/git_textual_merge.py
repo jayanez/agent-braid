@@ -31,9 +31,13 @@ Rules
   and for very short lines it needs about 100 times the size of the file as
   memory. No system limit does the same on macOS and Linux, so the sizes are
   asked first, and a file above ``FILE_BYTES`` in either side or in a merge base
-  is not merged, whatever it holds. A file that one side alone changed is taken
-  whole and has no limit. A file that a side renamed can be up to twice as large
-  as the one that was looked at.
+  is not merged, whatever it holds. When a side renames a directory, Git moves
+  the new files of the other side with it, and one can meet another file there.
+  So where a side deletes a file, the limit also counts for a new file and a new
+  or changed file of the other side with the same last name, in any directory.
+  Every other file that one side alone changed is taken whole and has no limit.
+  A file that a side renamed can be up to twice as large as the one that was
+  looked at.
 - A cancellation (``GitExecutionCancelled``) propagates to the caller.
 - The check has its own time budget (``wall_seconds`` for all merges of one
   instance), so a slow merge cannot use up the budget of the caller.
@@ -210,6 +214,9 @@ class TextualMerge:
                              if left_side[name] != right_side[name] or left_side[name].endswith(b" D")}
                 for name in names:
                     objects.update(*(self._files(side[name]) for side in sides if name in side))
+                if any(line.endswith(b" D") for side in sides for line in side.values()):  # perhaps a renamed directory
+                    for line in self._namesakes(*sides) | self._namesakes(*reversed(sides)):
+                        objects.update(self._files(line))
         ask = [name for name in objects if name not in self._sizes]
         if ask:
             sizes = self._git("cat-file", "--batch-check=%(objectsize)", given="".join(f"{name}\n" for name in ask).encode())
@@ -228,6 +235,20 @@ class TextualMerge:
                 self._changes[base, side] = (None if listed.returncode or len(parts) % 2 == 0
                                              else dict(zip(parts[1::2], parts[::2])))
         return self._changes[base, side]
+
+    @staticmethod
+    def _namesakes(one: dict[bytes, bytes], other: dict[bytes, bytes]) -> set[bytes]:
+        """The lines of each new file of ``one`` and of the files of ``other`` that differ from it and have its last name."""
+        new: dict[bytes, set[bytes]] = {}
+        for name, line in one.items():
+            if line.endswith(b" A"):
+                new.setdefault(name.rpartition(b"/")[2], set()).add(line)
+        found: set[bytes] = set()
+        for name, line in other.items():
+            facing = new.get(name.rpartition(b"/")[2], set()) - {line}
+            if facing and not line.endswith(b" D"):
+                found |= facing | {line}
+        return found
 
     @staticmethod
     def _files(header: bytes) -> list[str]:
