@@ -9,6 +9,9 @@
 #   scripts/spec080_t010_run.sh probe DRIVER-ARGS...   build + check + real probe (1 prompt x 1 repetition per host)
 #   scripts/spec080_t010_run.sh run DRIVER-ARGS...     build + check + the measured run (10 x 3 per host)
 #
+# probe and run refuse since 2026-12-28: T010 is closed, and this command does not reserve its sessions in the ledger of
+# scripts/beta_session_ledger.py (#2054). What they did is kept below as the record of the closed runs.
+#
 # DRIVER-ARGS are passed to scripts/spec080_heldout_runs.py --real, for example
 #   --keys-from-keychain --auth token --model claude-code=claude-sonnet-5-5 --model codex=gpt-6.2-sol \
 #   --model opencode=claude-agent/claude-sonnet-5-5 --opencode-bin "<OpenCode 2.6 or newer CLI>" \
@@ -52,6 +55,8 @@ for arg in "$@"; do
       stop "$arg is set by this script, not by the owner" ;;
   esac
 done
+
+[ "$MODE" = check ] || stop "T010 is closed, and this command reserves no session in the ledger; use scripts/beta_host_launch.py"
 
 REPO=$(cd "$(dirname "$0")/.." && pwd -P)
 EVIDENCE=$REPO/specs/080-harness-skill-every-host/evidence

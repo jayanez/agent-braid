@@ -14,10 +14,12 @@ environment, redaction and secret scan), and records:
   forwarder; only tool names, hashes and presence are kept, never request bodies or headers), which shows
   whether the schema was loaded eagerly or after a tool-search step.
 
-    python -m scripts.spec069_host_probe --model claude-code=<id> --model opencode=anthropic/<id>
+    python -m scripts.beta_host_launch --ledger LEDGER --purpose probe --route api --worst-case-eur N -- \\
+        scripts.spec069_host_probe --hosts codex --model codex=<id>       # with CODEX_API_KEY in the environment
     python -m scripts.spec069_host_probe serve DEFINITION.json RECORD.jsonl   # the test double
 
-A host without a credential in the environment is reported as a declared limit.
+A host without a credential in the environment is reported as a declared limit. The Claude Code and OpenCode probes take
+only ``ANTHROPIC_API_KEY``, a paid Claude credential that the session ledger refuses, so only Codex can be probed now.
 """
 
 from __future__ import annotations
@@ -368,7 +370,10 @@ def main(argv: list[str] | None = None) -> int:
     sys.path.insert(0, str(ROOT))
     from scripts import spec069_fixture_workspace as fixture
     from scripts import spec069_native_runs as nr
+    from scripts.beta_host_launch import require
 
+    if not args.fake_hosts:
+        require(nr.run_process)
     models = dict(item.split("=", 1) for item in args.model)
     secrets = nr.Secrets()
     home = args.real_home or nr.real_home()

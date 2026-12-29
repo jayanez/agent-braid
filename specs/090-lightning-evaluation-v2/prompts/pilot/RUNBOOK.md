@@ -103,6 +103,10 @@ unset ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GEMINI_API_KEY GOOGLE_API_K
 
 If the run still refuses with `paid-route-refused`, its message names the remaining variable to unset.
 
+Since 2026-12-28 this command refuses without the session ledger. Put `python3.13 -m scripts.beta_host_launch --ledger LEDGER
+--purpose measurement --route subscription --` in front of `scripts.spec090_pilot_run run ...`, in the place of `python3.13 -m`
+(#2054, `scripts/beta_host_launch.py`).
+
 ```bash
 python3.13 -m scripts.spec090_pilot_run run --run-id spec090-pilot-1
 ```

@@ -41,3 +41,7 @@ bytes now kept in `policy-20261216.txt` (SHA-256 `5141d151d1d42b5c37a5e17575426c
 the `policy.sha256` every critique record cites). `policy.md` itself was edited afterwards only
 to rewrite one quoted relative link so that it resolves from this folder; verify a critique's
 policy hash against `policy-20261216.txt`.
+
+Since 2026-12-28 these scripts are started through `scripts/beta_host_launch.py`, which counts one Codex session for each task
+(#2054): name `driver.py`, `driver_supplementary.py` or `critique.py` by its path from the root of the repository. Their bytes do not change, so a direct
+start is not refused and is not counted: do not use it. `resume_amended.py` has no counted form, because its pass is closed.

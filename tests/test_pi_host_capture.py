@@ -113,6 +113,9 @@ class CaptureTests(unittest.TestCase):
         self.auth.chmod(0o700)
         self.private = self.real_home / "agent-braid-private" / "pi-capture"
         self.evidence = base / "evidence"
+        counted = mock.patch.object(capture.run, "reserves", True, create=True)  # without it the prompt is refused
+        counted.start()
+        self.addCleanup(counted.stop)
 
     def tearDown(self):
         self.tmp.cleanup()

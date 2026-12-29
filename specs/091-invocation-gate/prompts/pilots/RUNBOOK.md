@@ -99,6 +99,10 @@ Directory: the checkout root. No provider API key may be set in this shell:
 unset ANTHROPIC_API_KEY OPENAI_API_KEY CODEX_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_API_KEY AWS_BEARER_TOKEN_BEDROCK ANTHROPIC_BASE_URL && read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN
 ```
 
+Since 2026-12-28 the two commands below refuse without the session ledger. Put `python3.13 -m scripts.beta_host_launch --ledger LEDGER
+--purpose measurement --route subscription --` in front of `scripts.spec091_pilot_run run ...`, in the place of `python3.13 -m`
+(#2054, `scripts/beta_host_launch.py`).
+
 ```bash
 python3.13 -m scripts.spec091_pilot_run run --task T008 --run-id gate-b-noise-pilot-2 --co-skills-dir ~/.claude/plugins/cache/claude-plugins-official/superpowers/7.0.2/skills
 ```
