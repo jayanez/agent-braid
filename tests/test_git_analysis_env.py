@@ -294,11 +294,16 @@ class InheritedEnvironmentTests(unittest.TestCase):
         self.assertEqual(report["interactions"][0]["classification"], "independent-candidate")
         self.assertFalse(self.marker.exists())
 
-    def test_an_explicit_environment_is_used_as_given(self):
+    def test_an_explicit_environment_is_used_and_closed(self):
         env = analysis_environment()
         with patch("agent_braid.git_adapter.analysis_environment") as default:
             analyze_git_with_provenance(self.request(), env=env)
         default.assert_not_called()
+        _git(self.repo, "config", "core.fsmonitor", str(self.script()))
+        (self.repo / "a.txt").write_text("edited in the worktree\n")
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.root)}  # nothing in it turns the monitor off
+        analyze_git_with_provenance(self.request(left={"kind": "worktree", "path": str(self.repo)}), env=env)
+        self.assertFalse(self.marker.exists())
 
 
 class UserIgnoreFileTests(unittest.TestCase):

@@ -31,7 +31,7 @@ import time
 from . import git_place
 from . import plugin_notices as notices
 from . import plugin_registry as registry
-from .git_analysis_env import analysis_command, analysis_environment
+from .git_analysis_env import analysis_command, analysis_environment, asked_once, git_refusal
 from .git_process import (GitCommandBudget, GitCommandFailure, GitCommandLimitExceeded, GitExecutionCancelled,
                           GitExecutionTimeout, GitOutputLimitExceeded, GitProcessStartFailure, GitScratchLimitExceeded, run_git)
 from .git_textual_merge import TextualMerge
@@ -72,6 +72,9 @@ def _output_or_none(found) -> bytes:
 
 
 def _confirm(root: Path, shared: Path, env: dict, budget: GitCommandBudget) -> None:
+    """The first commands of every check: a Git that would start the hooks of the root is as good as none."""
+    if git_refusal(env, budget) is not None:
+        raise Failure('git-unavailable')
     found = run_git(root, analysis_command(git_place.QUESTION), env=env, budget=budget, allow_failure=True)
     git_place.confirm(root, shared, _output_or_none(found))
 
@@ -376,7 +379,7 @@ class _InboxRun(_Run):
 
     def _branch(self, root: str, shared: Path) -> str | None:
         """The branch of HEAD, also before its first commit; None when detached, or for a name that the inbox cannot show."""
-        budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=2,
+        budget = GitCommandBudget(temp_root=Path(os.devnull), wall_seconds=INBOX_DEADLINE, max_commands=3,
                                   cancel_event=self.stopped)  # these commands write nothing, so there is no directory
         env = analysis_environment()
         _confirm(Path(root), shared, env, budget)
@@ -400,6 +403,7 @@ def refuse(_message: str):
     raise SystemExit(0)
 
 
+@asked_once()
 def main(handler: str, home: Path | None = None) -> int:
     run = (_InboxRun if handler in ENVELOPES else _Run)(handler)
     run.watch()

@@ -16,10 +16,10 @@ from . import git_place
 from . import plugin_data
 from . import plugin_notices
 from . import plugin_registry as registry
+from .git_analysis_env import MINIMUM_GIT
 
 _PLUGIN = 'agent-braid@agent-braid'
 _COMPANION = 'agent-braid-notify@agent-braid'
-_MINIMUM_GIT = (2, 31)  # the first that reads GIT_CONFIG_COUNT, with which an analysis turns hooks and the monitor off
 _FALLBACK = 'https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/INSTALL.md'
 # The setup skill and NATIVE_PLUGINS.md have these two sentences too; a test keeps the three equal.
 _RECONNECT_MEANING = ('The session is older than the registry: either the registry could not be used when the session connected '
@@ -255,7 +255,7 @@ def _doctor(args, home):
         problem('git-version-unreadable', 'Git runs, but its answer to git --version has no version number that doctor can read, '
                 'so nothing says that it is 2.31 or later',
                 'put a Git 2.31 or later first on PATH whose git --version starts with "git version" and the number', 'failed')
-    elif tuple(map(int, number.groups())) < _MINIMUM_GIT:
+    elif tuple(map(int, number.groups())) < MINIMUM_GIT:
         problem('git-too-old', f'Git {git} is too old: before 2.31 it does not know the variables that turn off the hooks and '
                 'the file system monitor of a repository, so an analysis can start them',
                 'install Git 2.31 or later and put it first on PATH', 'failed')

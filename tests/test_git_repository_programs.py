@@ -444,7 +444,7 @@ class OnePlaceTests(Fixture):
         with patch("agent_braid.git_textual_merge.analysis_command", side_effect=analysis_command) as built:
             with TextualMerge(self.repo) as merge:
                 self.assertEqual(merge.merge(self.base, self.base)["status"], "clean")
-        self.assertEqual([call.args[0][0] for call in built.call_args_list], ["version", "rev-parse", "init", "merge-tree"])
+        self.assertEqual([call.args[0][0] for call in built.call_args_list], ["rev-parse", "init", "merge-tree"])  # the version is asked in git_analysis_env
 
 
 
@@ -499,9 +499,12 @@ class ConfiguredCommandTests(Fixture):
     def test_a_git_that_does_not_know_the_setting_starts_no_transport_either(self):
         self.branch("left", "a.txt", "left\n")
         self.missing()
-        env = analysis_environment()
-        del env["GIT_NO_LAZY_FETCH"]  # as a Git before 2.45 reads it
-        allowed = env["GIT_ALLOW_PROTOCOL"]
+        fixed = {name: value for name, value in git_analysis_env.FIXED.items() if name != "GIT_NO_LAZY_FETCH"}
+        started = patch.object(git_analysis_env, "FIXED", fixed)  # as a Git before 2.45 reads it
+        started.start()
+        self.addCleanup(started.stop)
+        self.assertNotIn("GIT_NO_LAZY_FETCH", analysis_environment())
+        allowed = fixed["GIT_ALLOW_PROTOCOL"]
         self.assertIn("\n", allowed)  # a word, or words, would allow a helper, or an alias, of that name
         for helper in (None, allowed, *allowed.split()):
             if helper is not None:
@@ -511,7 +514,7 @@ class ConfiguredCommandTests(Fixture):
                     _git(self.repo, "config", f"alias.{name}", f"!{self.tool}")
                     _git(self.repo, "config", f"alias.{name}.command", f"!{self.tool}")
             with self.subTest(helper=helper), self.assertRaises(git_adapter.InvalidGitAnalysis):
-                analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}), env=env)
+                analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}))
             self.assertFalse(self.marker.exists())
 
     def test_a_configuration_that_cannot_be_read_refuses_the_working_tree(self):

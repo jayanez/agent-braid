@@ -15,6 +15,7 @@ from time import monotonic_ns
 from collections.abc import Mapping
 
 from . import git_replay, git_runtime
+from .git_analysis_env import git_refusal
 from .git_process import (GitCommandBudget, GitInfrastructureFailure, run_git,
                           GitCommandLimitExceeded, GitExecutionTimeout)
 from .system_one import canonical, digest, freeze, parse_json, thaw
@@ -200,6 +201,7 @@ class CoreRequestContext:
                                    budget=budget, input_bytes=data).stdout
                 git(root, 'init', '--bare', '--template=', '--quiet', str(repo))
                 source = self._context.request['source']['task']['request']['repository']
+                _require(git_refusal(env, budget, fetch_from=Path(source)) is None, 'unsupported-effect')
                 git(repo, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules',
                     '--', source, snapshot['snapshot']['base'])
                 git(repo, 'read-tree', snapshot['snapshot']['base'])

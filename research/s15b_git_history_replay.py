@@ -78,7 +78,7 @@ _OID = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 _VERSION = re.compile(r"(\d+)\.(\d+)")
 _FILE = re.compile(r"^replay-(\d{4}-\d{2}-\d{2})\.jsonl$")
 _ENV_KEYS = ("PATH", "HOME", "TMPDIR", "LC_ALL", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL",
-             "GIT_TERMINAL_PROMPT", "GIT_OPTIONAL_LOCKS", "GIT_ALLOW_PROTOCOL", "GIT_PROTOCOL_FROM_USER",
+             "GIT_TERMINAL_PROMPT", "GIT_OPTIONAL_LOCKS", "GIT_ALLOW_PROTOCOL", "GIT_PROTOCOL_FROM_USER", "GIT_NO_LAZY_FETCH",
              "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1",
              "GIT_CONFIG_KEY_2", "GIT_CONFIG_VALUE_2", "GIT_CONFIG_KEY_3", "GIT_CONFIG_VALUE_3")
 # Command-line config overrides repository-local config: these keys can make a read-only Git command run
@@ -113,7 +113,7 @@ def sanitized_environment(home: Path) -> dict:
     return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "TMPDIR": str(home),
             "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_ALLOW_PROTOCOL": "file",
-            "GIT_PROTOCOL_FROM_USER": "0", "GIT_CONFIG_COUNT": str(len(_FORCED_CONFIG)),
+            "GIT_PROTOCOL_FROM_USER": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_CONFIG_COUNT": str(len(_FORCED_CONFIG)),
             **{f"GIT_CONFIG_{part}_{index}": value for index, pair in enumerate(_FORCED_CONFIG)
                for part, value in zip(("KEY", "VALUE"), pair)}}
 

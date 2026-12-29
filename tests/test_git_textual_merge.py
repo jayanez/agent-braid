@@ -107,13 +107,10 @@ class TextualMergeTests(unittest.TestCase):
                                      {"status": "unavailable", "reason": "git-failed"})
 
     def test_git_older_than_2_38_is_unavailable(self):
-        with patch.object(git_textual_merge, "_git_version", return_value=(2, 37)):
+        with patch.object(git_textual_merge, "_git_version", return_value=(2, 37, 9)):
             with TextualMerge(self.repo) as merge:
                 self.assertEqual(merge.merge(self.left, self.right),
                                  {"status": "unavailable", "reason": "git-too-old"})
-        self.assertEqual(git_textual_merge._parse_version(b"git version 2.37.1 (Apple Git-1)\n"), (2, 37))
-        self.assertEqual(git_textual_merge._parse_version(b"git version 2.54.0\n"), (2, 54))
-        self.assertIsNone(git_textual_merge._parse_version(b"something else\n"))
 
     def test_a_timeout_is_unavailable_and_a_cancellation_propagates(self):
         with TextualMerge(self.repo) as merge:
