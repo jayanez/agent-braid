@@ -72,14 +72,14 @@ closed.
 | [requalification sheet](har-065-requal-sheet-20261214.md):59 | "From the merge on, no native Claude session runs until the new issuance" |
 | [requalification packet](har-065-requal-packet-20261222.md):51, 105-107 | "No native Claude lab session between the lapse and the next issuance"; on "The hashed files": "No native session runs on them before a new issuance" |
 | [SPEC-065](../../../specs/065-native-claude-containment/spec.md):54 | "Nothing here qualifies, launches or prepares Codex" |
-| owner:62 | Linux is supported only after "una sesión nativa con el build candidato" |
+| owner:62 | Linux is supported only if "una sesión nativa con el build candidato" was observed; "si no, «fallback install, not observed»" |
 
 **They are not, by the narrow reading, and the owner is told that a wide one exists.** Against it: by their words alone, item 7 of the
 ADR's Decision, the founder's decision 8, the owner packet and the sheet cover every native Claude session, and these are `claude -p` too.
 For it: the owner's latest text, the withdrawal itself, says "de laboratorio" (owner:56), the harness laboratory of SPEC-048 and SPEC-065.
 The older texts all speak of the qualification of that laboratory: the ADR of "The Braid Harness laboratory" (16) and its "laboratory
-sessions" (29), decision 8 of the "SPEC-065 re-qualification timing", and the later packet of a "lab session". The same delegation orders
-a session with the candidate (owner:62), fixed only after the withdrawal (owner:53), and allows sessions on the three hosts
+sessions" (29), decision 8 of the "SPEC-065 re-qualification timing", and the later packet of a "lab session". The same delegation provides
+for a session with the candidate (owner:62), fixed only after the withdrawal (owner:53), and allows sessions on the three hosts
 (owner:204-207). The wide reading would forbid the Claude Code part of both and of step 7. The ten probe sessions of
 [SPEC-094](../../../specs/094-companion-notices/evidence/probe-20261224.md) ran outside SPEC-065, but while its qualification was valid,
 so they do not decide it. No text says this in one sentence: request 5.
@@ -131,12 +131,14 @@ measured profile lacks them is published as a limit.
 | Host | Documented switch [R] | Tried without a real sign-in [O] |
 |---|---|---|
 | Claude Code | [`disableClaudeAiConnectors: true`](https://code.claude.com/docs/en/mcp#disable-claude-ai-connectors) in any settings file, or `ENABLE_CLAUDEAI_MCP_SERVERS=false` for one session: both are used. In `claude -p` connectors rank above the servers of plugins. Also [`syncClaudeAiSkills: false` and `syncClaudeAiPlugins: false`](https://code.claude.com/docs/en/settings-reference) in the user settings | With an invented sign-in and no network, `mcp list` tried to fetch the connectors. With either switch its log says "Disabled via", and with `--setting-sources user` too. The two sync settings: not tried, the sync starts with a session |
-| Codex | [`features.apps = false`](https://learn.chatgpt.com/docs/config-file/config-reference) (connectors; on by default) and `features.remote_plugin = false` (remote plugin catalog; on by default) in `config.toml` | `features list` shows both `false`; the installed Agent Braid and its server stay enabled. With an invented sign-in and no network, the failed request that `plugin list` reported was for the installed plugins of the account by default, and for the catalog with the switches |
+| Codex | In `config.toml`, all in the [reference](https://learn.chatgpt.com/docs/config-file/config-reference): `features.apps = false` (connectors), `features.remote_plugin = false` (remote catalog) and `[plugins._default] enabled = false`, the default of installed plugins; `plugins.<plugin>.enabled` overrides it. The first two are not enough: the [account sync still runs, by design](https://github.com/openai/codex/issues/39682), and can start the servers of a plugin. With the third it may still download one, but not load it: [test of OpenAI at the tag of 0.180.0](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core-plugins/src/manager/runtime_cache_tests.rs#L192) | With an invented sign-in and a local server that answered with one invented account plugin, `plugin list` asked for the installed plugins with and without the switches. With the first two it hid that plugin, and `mcp list` never showed it; `-c features.remote_plugin=true plugin list` showed it "installed, enabled" with two switches and "installed, disabled" with three. A local plugin stayed "installed, enabled", with its server: `plugin add` writes its own `enabled = true` |
 | OpenCode | No page read says that a ChatGPT sign-in brings connectors, and none names a switch for that. [Configuration of an organization](https://opencode.ai/docs/enterprise/) comes with a Console or company sign-in, which is not used. A [policy](https://opencode.ai/docs/policies/) denies `mcp.use` for `*` and allows it for `agent-braid` | With two invented servers in the configuration, `mcp list` showed both without the policy and only the allowed one with it |
 
 What a real sign-in brings is [N]. So after it, **before the first route trial**, `claude mcp list`, `codex mcp list` and
 `opencode mcp list` must show only the server of the plugin; `claude plugin list --json` no plugin `@synced`; the configuration directory no
-synced skill; and `codex features list` both switches `false`.
+synced skill; `codex features list` both features `false`; and `codex -c features.remote_plugin=true plugin list` no plugin "installed, enabled"
+but Agent Braid. One "installed, disabled" is off. That list asks only for the global plugins of the account, not for those of a workspace
+or made by the user; the default covers them too.
 
 ### What the owner types
 
@@ -166,7 +168,7 @@ env -i HOME="$PWD/opencode/home" XDG_CONFIG_HOME="$PWD/opencode/config" XDG_DATA
 ```
 
 The inbox (T11) has its own directory because its companion would change the measured one. To sign out: the same lines with
-`auth logout`, `logout` and `auth logout openai`.
+`auth logout`, `logout` and `auth logout openai --standalone`.
 
 ### What a preflight must show
 
@@ -280,7 +282,7 @@ Neither the ledger nor a preflight sees credits that an account uses after its l
 | 3 | **Paid extra use:** is it off in both accounts, and will it stay off? | yes / no |
 | 4 | **API and AXM-07:** if Codex or OpenCode works only by API, does your yes to the expense (owner:200) also count for its platform cell (matrix:427-429)? Without a yes there is then no beta | yes / no |
 | 5 | **To know:** these sessions are not read as the "sesión nativa de laboratorio" of your decision 2. Four texts say it without that limit: your own decision 8 of 2026-11-30 ("no native Claude session can run"), item 7 of the Decision of ADR 0035 (67-69) with its context (18-22), the owner packet of 2026-12-13 (230-232) and the requalification sheet (59). If you meant these sessions too, no session of Claude Code can run after the withdrawal, and there is no beta until you issue a new qualification | only if you object |
-| 6 | **Sign out** when the agent says that the last session is over: the four lines of request 1 with `auth logout` (Claude Code, twice), `logout` (Codex) and `auth logout openai` (OpenCode). Then the agent deletes the directories | "done" |
+| 6 | **Sign out** when the agent says that the last session is over: the four lines of request 1 with `auth logout` (Claude Code, twice), `logout` (Codex) and `auth logout openai --standalone` (OpenCode). Then the agent deletes the directories | "done" |
 | 7 | **To know:** a second cycle asks you to sign in and out again, in new directories | none |
 
 ## 8. Not done
