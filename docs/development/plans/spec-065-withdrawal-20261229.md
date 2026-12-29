@@ -117,4 +117,8 @@ The first of them also ends condition (f) of the delegated freeze of [SPEC-082 T
 SPEC-065-hashed file changes before 2027-01-14T14:51:03Z". Decision 2 replaces that date in AXM-06 and AXM-P and not there. So from that change on
 the open box of T016 cannot be ticked by the delegated route and waits for the owner. No condition is relaxed.
 
+Texts and code that speak of the time before this record and stay as they are: the heading "Decision 2 is not in effect yet" of the
+[owner's delegation](beta-owner-delegation-20261224.md), which says what was true on its day, and `scripts/spec080_cycle2.py`, which keeps the twelve files
+as they were until 2027-01-14 for the second cycle of SPEC-080. That cycle ended without a session, and no batch of it is authorized.
+
 **How to undo it:** the withdrawal is not undone by a revert. A new qualification by the owner is the only way back to native sessions.

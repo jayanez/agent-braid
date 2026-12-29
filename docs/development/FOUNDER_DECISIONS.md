@@ -102,7 +102,7 @@ Each source names its predecessor, so the chain is
 | 2026-12-01 | 4 | SPEC-085 corpus hash = SHA-256 of the corpus manifest file bytes | SPEC-085 | same |
 | 2026-12-01 | 5 | A SPEC-083 report names the registration seal hash; the SPEC-085 gate accepts only that | SPEC-083, SPEC-085 | same |
 | 2026-12-24 | 1 | SPEC-066 T406: the DP-1 `advise` go of 2026-12-16 is not renewed; back to `shadow` | SPEC-066 | [FOUNDER_DECISIONS_20261224.md](FOUNDER_DECISIONS_20261224.md) |
-| 2026-12-24 | 1–18 | Pilot and beta: matrix adopted with changes, AXM-11 waived, pilot and beta releases authorized under conditions, companion notices plugin, delegation to a tech lead agent. **Decision 2 (withdrawal of the SPEC-065 qualification) is not in effect** until a later dated record says so | SPEC-046, SPEC-048, SPEC-058, SPEC-059, SPEC-061, SPEC-065, SPEC-066, SPEC-079, SPEC-080, SPEC-089 and others | [beta-owner-delegation-20261224.md](plans/beta-owner-delegation-20261224.md) |
+| 2026-12-24 | 1–18 | Pilot and beta: matrix adopted with changes, AXM-11 waived, pilot and beta releases authorized under conditions, companion notices plugin, delegation to a tech lead agent. **Decision 2 (withdrawal of the SPEC-065 qualification) is not in effect** until a later dated record says so; that is the [record of 2026-12-29](plans/spec-065-withdrawal-20261229.md), in effect from its merge | SPEC-046, SPEC-048, SPEC-058, SPEC-059, SPEC-061, SPEC-065, SPEC-066, SPEC-079, SPEC-080, SPEC-089 and others | [beta-owner-delegation-20261224.md](plans/beta-owner-delegation-20261224.md) |
 
 The 2026-11-08 record also points to program decisions L1–L5 in the
 [BL program](../../specs/070-braid-lightning-foundations/program.md).
