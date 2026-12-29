@@ -19,7 +19,7 @@ from unittest.mock import patch
 from agent_braid import git_adapter
 from agent_braid.analysis import exact_keys, _canonical
 from agent_braid.git_adapter import (
-    MAX_GIT_OUTPUT, InvalidGitAnalysis, analyze_git_with_provenance, _EMPTY_SNAPSHOT, _decode, _git_result,
+    FILE_BYTES, MAX_GIT_OUTPUT, InvalidGitAnalysis, analyze_git_with_provenance, _EMPTY_SNAPSHOT, _decode, _git_result,
     _parse_name_status, _repo_root, _require, _resolve, _start, _text,
 )
 from agent_braid.git_analysis_env import analysis_environment
@@ -350,21 +350,61 @@ class CommitDifferentialTests(BatchTestCase):
             tree["small"] = ("100644", b"small\n")
             trees[case] = tree
         self.commits(**trees)
-        messages = set()
+        messages = {}
         for case, (_, plain, budgeted) in cases.items():
             for limits, expected in ((None, plain), ({}, budgeted)):
                 with self.subTest(case=case, budget=limits is not None):
-                    result = self.assert_same(case, limits)
+                    if max(cases[case][0]) > FILE_BYTES:  # refused with another reason, before the diff
+                        previous, result = self.both(case, limits)
+                        self.assertEqual(previous[0], "refusal")
+                    else:
+                        result = self.assert_same(case, limits)
                     self.assertEqual(result[0], expected, result)
-                    messages.add(result[2] if expected == "refusal" else None)
-        self.assertEqual(messages, {None, "Git observation exceeds 8 MB",
-                                    "Git stdout/stderr exceeded the bounded output budget"})
+                    messages.setdefault(result[2] if expected == "refusal" else None, set()).add(case)
+        self.assertEqual(messages, {None: {"below"}, "Git observation exceeds 8 MB": {"above"},
+                                    "Git observation failed: a changed file exceeds 8 MB before or after the change":
+                                        {"over-the-budget", "first-counts", "first-counts-reversed"}})
         # Without a budget nothing stops a command that prints too much, so such a file is not even read.
         name = git(self.repo, "rev-parse", "above:above-0").decode().strip()
         with patch.object(git_adapter, "_git", wraps=git_adapter._git) as commands, \
                 self.assertRaisesRegex(InvalidGitAnalysis, "exceeds 8 MB"):
             git_adapter._nul_in_blobs(self.repo, [name], analysis_environment())
         self.assertEqual(commands.call_count, 1)
+
+    def test_a_file_above_the_limit_is_refused_before_git_compares_its_lines(self):
+        """Before or after the change, in a commit and in a working tree; for short lines Git needs a lot of memory."""
+        large, small = b"a\n" * 600, b"a\n" * 500
+        self.commits(main={"shrinks": ("100644", large), "grows": ("100644", small), "goes": ("100644", large),
+                           "stays": ("100644", large), "x": ("100644", b"x\n")},
+                     **{name: {**{other: ("100644", large if other in {"shrinks", "goes", "stays"} else small)
+                                  for other in ("shrinks", "grows", "goes", "stays") if (name, other) != ("goes", "goes")},
+                               "x": ("100644", b"x\n"), **change}
+                        for name, change in (("shrinks", {"shrinks": ("100644", small)}), ("grows", {"grows": ("100644", large)}),
+                                             ("goes", {}), ("other", {"x": ("100644", b"y\n")}))})
+        tree = self.worktree("tree")
+        sources = {name: name for name in ("shrinks", "grows", "goes", "other")}
+        original, commands = git_adapter._git, []
+
+        def recording(*args, **options):
+            commands.append(args)
+            return original(*args, **options)
+        with patch.object(git_adapter, "FILE_BYTES", 1100), patch.object(git_adapter, "_git", recording):
+            for name in ("shrinks", "goes", "other"):  # a new version on disk has its own limit
+                git(tree, "checkout", "-q", "--detach", "main")
+                git(tree, "checkout", "-q", "--force", "--detach", name)
+                git(tree, "reset", "-q", "--soft", "main")
+                for source in (sources[name], tree):
+                    commands.clear()
+                    outcome = self.outcome(lambda source=source: git_adapter._snapshot(
+                        self.repo, "main", self.source(source), analysis_environment(), self.budget()))
+                    with self.subTest(name=name, source=type(source).__name__):
+                        self.assertEqual(outcome[0], "answer" if name == "other" else "refusal", outcome)
+                        self.assertEqual(any("--binary" in command for command in commands), name == "other")
+                        if name != "other":
+                            self.assertEqual(outcome[2], "Git observation failed: a changed file exceeds 8 MB before or after "
+                                                         "the change")
+            self.assertEqual(self.outcome(lambda: git_adapter._snapshot(
+                self.repo, "main", self.source("grows"), analysis_environment(), self.budget()))[0], "refusal")
 
     def test_an_object_read_alone_keeps_its_place_after_a_batch(self):
         names = [git(self.repo, "hash-object", "-w", "--stdin", data=data).decode().strip()

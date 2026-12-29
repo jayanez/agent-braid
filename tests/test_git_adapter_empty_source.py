@@ -176,7 +176,8 @@ class ObservedKeywordTests(unittest.TestCase):
                 "operations": [{"instanceId": name, "attemptId": name + "-1", "dependencies": [], "uncertainPaths": [],
                                 "source": {"kind": "commit", "revision": "main"}} for name in ("left", "right")]})
         (_, keywords), = [(call.args, call.kwargs) for call in analyze.call_args_list]
-        self.assertEqual(keywords, {"observed": True})
+        self.assertIs(keywords.pop("observed"), True)
+        self.assertEqual(list(keywords), ["check"])  # the time limit of the call, which changes no answer
 
     def test_no_other_module_passes_the_observed_keyword_to_the_analyzer(self):
         # Every call with a keyword named ``observed`` in the package and the scripts, by file.
