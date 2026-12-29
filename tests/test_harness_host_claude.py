@@ -484,6 +484,14 @@ class ClaudeHostTests(unittest.TestCase):
         self.assertFalse(hc.model_matches("claude-test", 7))
         self.assertTrue(hc.model_matches("haiku", "claude-haiku-4-5"))
 
+    def test_equal_values_that_are_not_text_never_match(self):
+        # pr-1363: "a non-string reported value never matches", also when the requested value is the same one
+        for value in (None, 7, True, b"haiku", ["haiku"], ("haiku",), {"a": 1}):
+            with self.subTest(value=value):
+                self.assertFalse(hc.model_matches(value, value))
+        self.assertFalse(hc.model_matches(["haiku"], "claude-haiku-4-5"))  # unhashable: a refusal and no error
+        self.assertTrue(hc.model_matches("claude-test", "claude-test"))
+
     def test_versions_with_leading_zeros_are_refused(self):
         for text in ("02.1.292", "2.1.00", "2.01.3", "2.1.292 (Claude Code)x", "00.0.0"):
             with self.assertRaises(hc.ClaudeHostError, msg=text):

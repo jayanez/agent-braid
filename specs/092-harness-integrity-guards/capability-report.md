@@ -50,6 +50,22 @@ carries `executionAuthorization: false`. Evidence files are in `evidence/`.
   proposal, a Bash command, a fact, a stop turn, a skill request and a lint input; it
   appears in no serialized output.
 
+**Dated note 2026-12-29, protected files after the withdrawal.** The SPEC-065 qualification of 2026-12-15 is
+[withdrawn](../../docs/development/plans/spec-065-withdrawal-20261229.md), so the files that it fixed by bytes may now be
+corrected. The sentence above about the 5 other protected files is of 2026-12-13. Two of them no longer equal their bytes at
+`5d20247d`. SPEC-065 T012 changed both before, by the owner's decisions of 2026-12-13 and 2026-12-15; these corrections change
+them again:
+
+| File | Finding | What changed | SHA-256 now |
+|---|---|---|---|
+| `agent_braid/harness_containment_macos.py` | pr-1049 | the exit codes of the compile check stay in the evidence when a later run cannot start or runs out of time | `012254a851e9802053ecac0be72f11c522d835579747296cc736ecd851298a53` |
+| `agent_braid/harness_host_claude.py` | pr-1363 | a model value that is not text never matches | `fdff92cea8733e38d3b9cf628892d340b9bb8b707d6bb364cca560db505041cb` |
+
+Each change has a record with the old and the new hash in
+[`evidence/post-withdrawal/`](../065-native-claude-containment/evidence/post-withdrawal/) of SPEC-065. The boundary test
+reads the newest record of each file, and a change without a record still fails. No qualification covers the new bytes.
+Nothing is activated.
+
 ## Remaining gaps and limits
 
 1. G1 does not detect `bash -c`, `python -c` or `dd` writes, other write forms outside
@@ -82,3 +98,14 @@ carries `executionAuthorization: false`. Evidence files are in `evidence/`.
 12. Mutation controls in the task evidence edit one rule at a time and were reverted;
     they are not a mutation-testing tool run. `quick` and the full suite were not run by
     this task.
+13. **Added 2026-12-29: limits of the protected SPEC-065 files.** `pr-1049` and `pr-1363` are corrected. Open, with their
+    places and reasons in the [triage](../../docs/development/plans/spec-065-residuals-20261229.md) and its
+    [judgement](../../docs/development/plans/spec-065-judgement-20261229.md):
+    - judged security-relevant, medium: R1, R2, R3, R4;
+    - judged security-relevant, low: R5, R7, R9, R12, R16, T012-04, T012-05, T012-06, T012-07 (the model half), T012-11,
+      CRED-05, "sessions", PROC-ESC-1, R-PURGE-7, MDRV-01, DRV-04 (first half), DRV-13 and N1. R5, PROC-ESC-1 and DRV-13
+      have no known correction in code;
+    - the other rows of those tables, judged not security-relevant.
+
+    These modules are laboratory code. Eight of them are not in the plugin or the Python package since #2122;
+    `harness_lab.py`, `harness_manifest.py`, `harness_context.py`, `harness_observation.py` and `system_one.py` are.

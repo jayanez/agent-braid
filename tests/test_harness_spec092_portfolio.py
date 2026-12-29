@@ -25,6 +25,7 @@ from agent_braid import harness_search as hs
 from agent_braid import harness_skill_admission as sa
 from agent_braid.system_one import thaw
 
+from tests import spec065_records
 from tests import test_harness_config_lint as tcl
 from tests import test_harness_hooks as thk
 from tests import test_harness_search as tsearch
@@ -38,9 +39,10 @@ PROTECTED_AT_BASE = (
     "agent_braid/harness_containment_macos.py", "agent_braid/harness_lab.py",
     "agent_braid/harness_host_claude.py", "agent_braid/harness_transport_claude.py",
     "agent_braid/harness_quota.py")
-# SPEC-065 T012 (owner decisions of 2026-12-13 and 2026-12-15) re-qualifies harness_containment_macos.py and harness_host_claude.py on purpose. The
-# sha256 it may have is read from the SPEC-065 re-qualification evidence record (single source of truth);
-# every other protected path must still equal its bytes at BASE_COMMIT.
+# SPEC-065 T012 (owner decisions of 2026-12-13 and 2026-12-15) re-qualified harness_containment_macos.py and
+# harness_host_claude.py on purpose; its record has the sha256 they had then. After the withdrawal of 2026-12-29 the files
+# change again, and each change has a record in evidence/post-withdrawal/ (tests/spec065_records.py follows them). A
+# protected path that is in neither must still equal its bytes at BASE_COMMIT.
 T012_EVIDENCE = ROOT / "specs/065-native-claude-containment/evidence/requal/t012-review-fixes-20261214.json"
 NEW_MODULES = ("harness_integrity", "harness_skill_admission", "harness_config_lint")
 CHANGED_MODULES = NEW_MODULES + ("harness_search", "harness_host_codex", "harness_refinement")
@@ -67,9 +69,16 @@ def t012_accepted_hashes() -> dict[str, str]:
     return recorded
 
 
+def accepted_hashes() -> dict[str, str]:
+    """``{path: sha256}`` of the protected files that a record lets differ from BASE_COMMIT, by the newest record of each."""
+    now = spec065_records.current_hashes()
+    changed = {path for record in spec065_records.post_withdrawal_records() for path in record["files"]}
+    return t012_accepted_hashes() | {path: now[path] for path in PROTECTED_AT_BASE if path in changed}
+
+
 def protected_file_ok(path: str, data: bytes, base: bytes, accepted: dict[str, str]) -> bool:
-    """A protected file is acceptable when it equals its bytes at BASE_COMMIT or, for a path SPEC-065 T012
-    changes, when its sha256 is the one recorded in the T012 evidence."""
+    """A protected file is acceptable when it equals its bytes at BASE_COMMIT or, for a path that a SPEC-065 record
+    changes, when its sha256 is the one of the newest record."""
     if path in accepted:
         return sha256(data).hexdigest() == accepted[path]
     return data == base
@@ -343,26 +352,52 @@ class BoundaryTests(unittest.TestCase):
     def test_the_five_hashed_files_equal_their_bytes_at_the_base_commit(self):
         if not base_available():
             self.skipTest(f"git or commit {BASE_COMMIT} is not available here")
-        accepted = t012_accepted_hashes()
+        accepted = accepted_hashes()
         for path in PROTECTED_AT_BASE:
             with self.subTest(path=path):
                 data = (ROOT / path).read_bytes()
                 self.assertTrue(protected_file_ok(path, data, git("show", f"{BASE_COMMIT}:{path}"), accepted),
-                                f"{path} differs from {BASE_COMMIT} and from the SPEC-065 T012 record")
+                                f"{path} differs from {BASE_COMMIT} and from the newest SPEC-065 record")
 
-    def test_only_the_t012_modules_are_exempt_and_the_exemption_is_exact(self):
-        # SPEC-065 T012: the containment module and, since the owner decision of 2026-12-15 (D1), the host module
-        self.assertEqual(set(t012_accepted_hashes()), {"agent_braid/harness_containment_macos.py",
-                                                       "agent_braid/harness_host_claude.py"})
-        for path, recorded in t012_accepted_hashes().items():
+    def test_only_the_recorded_modules_are_exempt_and_the_exemption_is_exact(self):
+        # SPEC-065 T012: the containment module and, since the owner decision of 2026-12-15 (D1), the host module.
+        # The corrections after the withdrawal changed the same two
+        self.assertEqual(set(accepted_hashes()), {"agent_braid/harness_containment_macos.py",
+                                                  "agent_braid/harness_host_claude.py"})
+        for path, recorded in accepted_hashes().items():
             self.assertEqual(sha256((ROOT / path).read_bytes()).hexdigest(), recorded, path)
 
+    def test_the_twelve_files_of_spec065_have_the_hash_of_their_newest_record(self):
+        current = spec065_records.current_hashes()
+        self.assertEqual(len(current), 12)
+        for path, recorded in current.items():
+            with self.subTest(path=path):
+                self.assertEqual(sha256((ROOT / path).read_bytes()).hexdigest(), recorded)
+
+    def test_a_record_that_does_not_follow_the_chain_is_an_error(self):
+        path, other = "agent_braid/harness_quota.py", "agent_braid/harness_lab.py"
+
+        def record(sequence, before, after, **over):
+            return {"recordVersion": spec065_records.RECORD_VERSION, "sequence": sequence, "qualification": "none",
+                    "executionAuthorization": False,
+                    "files": {path: {"sha256Before": before, "sha256After": after}}} | over
+        start = {path: "a", other: "z"}
+        first, second = record(1, "a", "b"), record(2, "b", "c")
+        self.assertEqual(spec065_records.follow([second, first], start), {path: "c", other: "z"})
+        for label, records in (("gap", [record(2, "a", "b")]), ("repeated", [first, record(1, "b", "c")]),
+                               ("wrong before", [first, record(2, "a", "c")]), ("no change", [record(1, "a", "a")]),
+                               ("unknown file", [record(1, "a", "b", files={"x.py": {"sha256Before": "a", "sha256After": "b"}})]),
+                               ("qualification", [record(1, "a", "b", qualification="issued")]),
+                               ("authorization", [record(1, "a", "b", executionAuthorization=True)])):
+            with self.subTest(label), self.assertRaises(ValueError):
+                spec065_records.follow(records, start)
+
     def test_a_byte_change_to_any_protected_file_still_fails(self):
-        accepted = t012_accepted_hashes()
+        accepted = accepted_hashes()
         for path in PROTECTED_AT_BASE:
             with self.subTest(path=path):
                 data = (ROOT / path).read_bytes()
-                # ``base`` stands for the bytes at BASE_COMMIT: unchanged files equal them, T012's ignore them
+                # ``base`` stands for the bytes at BASE_COMMIT: unchanged files equal them, the recorded ones ignore them
                 self.assertTrue(protected_file_ok(path, data, data, accepted))
                 self.assertFalse(protected_file_ok(path, data + b"\n", data, accepted))
                 self.assertFalse(protected_file_ok(path, data[:-1], data, accepted))
