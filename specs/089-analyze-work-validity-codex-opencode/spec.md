@@ -141,14 +141,16 @@ threshold.
 **REQ-010 Threshold.** For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10
 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the
 first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was
-started is an attempt, and a session with an unreadable line is a miss. No prompt misses the first attempt on
+started is an attempt, and a session with an unreadable line is a miss. Where the stream does not show the order or the
+number of the calls, the reading that counts against the host is taken. No prompt misses the first attempt on
 all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the
 T001 record.
 
 - **SC-010:** Given synthetic results with 30 valid sessions on each host, when three prompts of one host each
   miss the first attempt in one different repetition, or one session is not valid within a retry, or one
   prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only
-  started or one on an unreadable line, then the verdict is a miss in each case, and without them it is `meets`.
+  started, one on an unreadable line, or one inside another tool, or overlaps a refused one that could be the
+  first, or the independent count of a session differs from its stream, then the verdict is a miss in each case, and without them it is `meets`.
 
 **REQ-011 Prompts and their author.** Each prompt is one fixed sentence that names the tool, followed by plain
 English without AIM vocabulary. Its author has no access to the guidance, the tool text, the scorer, this
@@ -160,7 +162,7 @@ roles.
   author, the mix is right, and no role was held by the same agent as another one.
 
 **REQ-012 Freeze and pins.** Prompts, references, brief, T001 record, protocol, scorer, driver, fixture
-repository, host programs and versions, model ids and settings are fixed by SHA-256 on `develop` before the
+repository, host programs and versions, model ids, settings and the order of the sessions are fixed by SHA-256 on `develop` before the
 candidate; the candidate and the result of its package check, before the first route trial; the closed lists
 of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later.
 Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes.
@@ -233,7 +235,8 @@ delegation, in the
 - Risk: a host has no working subscription route. Then it is `unobserved`, or it is measured by API and AXM-07
   stays open (REQ-005, REQ-007).
 - Risk: the stream of a host does not show what the count needs, for example a call that was only started. The
-  route trials show it before the cycle, and the gap is published as a limit (REQ-010, REQ-012).
+  route trials show it before the cycle. Then an independent count is compared for each session, and a difference is a miss; a
+  host without such a count has no route (REQ-005, REQ-010, REQ-012).
 - Risk: a prompt has two right answers. The reader of the package check looks for it (REQ-002).
 - Risk: a result is read as a claim about all builds or models of a host (REQ-004).
 - Assumption: SPEC-079 T010 converges (REQ-008).

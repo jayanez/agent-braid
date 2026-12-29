@@ -298,10 +298,10 @@
           "test_file": "specs/089-analyze-work-validity-codex-opencode/validation-plan.md",
           "test_name": "procedure_010",
           "then": "the verdict is a miss in each case, and without them it is `meets`.",
-          "when": "three prompts of one host each miss the first attempt in one different repetition, or one session is not valid within a retry, or one prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only started or one on an unreadable line"
+          "when": "three prompts of one host each miss the first attempt in one different repetition, or one session is not valid within a retry, or one prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only started, one on an unreadable line, or one inside another tool, or overlaps a refused one that could be the first, or the independent count of a session differs from its stream"
         }
       ],
-      "text": "Threshold. For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was started is an attempt, and a session with an unreadable line is a miss. No prompt misses the first attempt on all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the T001 record."
+      "text": "Threshold. For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was started is an attempt, and a session with an unreadable line is a miss. Where the stream does not show the order or the number of the calls, the reading that counts against the host is taken. No prompt misses the first attempt on all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the T001 record."
     },
     {
       "id": "REQ-011",
@@ -333,7 +333,7 @@
           "when": "hashes and dates are compared"
         }
       ],
-      "text": "Freeze and pins. Prompts, references, brief, T001 record, protocol, scorer, driver, fixture repository, host programs and versions, model ids and settings are fixed by SHA-256 on `develop` before the candidate; the candidate and the result of its package check, before the first route trial; the closed lists of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later. Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes."
+      "text": "Freeze and pins. Prompts, references, brief, T001 record, protocol, scorer, driver, fixture repository, host programs and versions, model ids, settings and the order of the sessions are fixed by SHA-256 on `develop` before the candidate; the candidate and the result of its package check, before the first route trial; the closed lists of plugins, tools, servers and stream fields, before the first preflight. Nothing fixed earlier changes later. Until the last session of the cycle the repository MUST NOT contain the prompts, only their hashes."
     }
   ],
   "scientific_limits": "Prompts and references are model work. Repetitions are not independent, so intervals are descriptive. A pass says nothing about spontaneous use of the tool, usefulness, speed, or other models. No session has run. A passing profile is not human review or approval.",
