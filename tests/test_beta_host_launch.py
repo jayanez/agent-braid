@@ -377,7 +377,8 @@ echo '{{}}' > "$2"
 # Every script that can start a host
 # ----------------------------------------------------------------------------
 # These reserve in their own code.
-RESERVES = {"scripts/beta_session_ledger.py", "scripts/qualify_beta_candidate.py", "scripts/spec094_measure.py"}
+RESERVES = {"scripts/beta_session_ledger.py", "scripts/qualify_beta_candidate.py", "scripts/spec061_inbox_acceptance.py",
+            "scripts/spec094_measure.py"}
 WRAPPED = {name.replace(".", "/") + ".py" for name in launch.LAUNCHERS}
 # Of those, the ones that do not call ``require``: a record holds the hash of their bytes, or, for the packaged command, its users have
 # no ledger. Started directly, they reserve nothing.

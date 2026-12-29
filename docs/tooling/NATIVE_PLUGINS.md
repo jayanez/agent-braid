@@ -30,6 +30,7 @@ page is reference:
 | Cut and publish a release (maintainers) | [RELEASE_RUNBOOK.md](RELEASE_RUNBOOK.md) |
 | Alpha.9 release notes | [RELEASE_NOTES_ALPHA9.md](RELEASE_NOTES_ALPHA9.md) |
 | Alpha.10 release notes | [RELEASE_NOTES_ALPHA10.md](RELEASE_NOTES_ALPHA10.md) |
+| Compatibility statement (draft) | [COMPATIBILITY.md](COMPATIBILITY.md) |
 
 ## Published experimental marketplace
 

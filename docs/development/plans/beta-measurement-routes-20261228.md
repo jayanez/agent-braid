@@ -59,6 +59,31 @@ closed.
 | 6 | A second cycle needs "un cambio de producto fusionado y un conjunto nuevo" (owner:154), also when the first one gave no data, and a new candidate and new directories. All its hashes, lists included, come before its first session; it has no route trials. There is no third (owner:266) |
 | 7 | A possible exposed secret, a loss of data or a cost outside the caps stops everything, and the owner is told |
 
+**Dated notes of 2026-12-29,** added after this record took effect, to agree with the
+[T001 record of SPEC-089](../../../specs/089-analyze-work-validity-codex-opencode/evidence/t001-owner-decisions.md). The table keeps its text. Each
+note only makes a rule stricter, except the ones marked as a reading, and where the two differ the note holds. The independent check of the T001 record covers these notes too.
+
+- **Rule 1.** The route trials start only after a dated authorization of their own, written before the first of them. It covers those trials and
+  nothing else. Each cycle has another one (T001 record, section 5).
+- **Rule 3, two more causes.** A session is also contaminated if the check before it finds something of an earlier session, in the profile or in the place
+  of the sessions; if its stream has a path that leads into something of an earlier session or into what the driver keeps; or if it shows a
+  setting that is not the frozen one, such as `execute` of OpenCode when it is turned off. The first two make a route
+  trial a failed trial, also when the check stopped it before its start. Section 8 of the T001 record has the exact words.
+- **Rule 3, a reading.** "Something outside the frozen lists" is what the host offers or runs, as points 2 and 5 of the preflight say ("equal the frozen lists", "ran"). A tool that the
+  model only asked for in a direct request, and that the host answers that it does not have, is not contamination. It is a call against the host: before the end of the first `analyze-work` call it leaves no valid first attempt
+  and no retry. So a mistake of the model is a miss with its figure and does not end the cycle without one. After the calls that count it changes nothing, and there the other reading would
+  have ended the cycle. A request whose answer is in no source, when nothing shows that something ran, is the same miss. The T001 record, section 4, check 5, has the exact words.
+- **Second hash.** The closed list of tools also gives the kind of each tool with its source, and the second record names the hosts whose own record must be compared with the stream. As a reading of "only adds", it also says which of the two forms of Codex holds,
+  the default or the one that lists tools directly. Both, and the only condition to change, are in the first hash, as for the second launch form of section 5. A valid or invalid answer is never that condition.
+- **Rule 1, the prompt.** It is in the first hash. It asks also for a shell command and for a tool that does not exist. If a trial has such a request and the record of the host does not show it, the host has no route. If no trial of a host has one,
+  the source of the host or, for Claude Code, recorded sessions are the evidence; the second hash names the host, and it is published as a limit (T001 record, section 4).
+- **Rule 4, unreadable line.** A session with an unreadable line is a miss and is not repeated, also when the model answered: the line can hide a failed
+  first attempt.
+- **Rule 4, void session.** Any output of the model, of any kind, keeps a session from being void: text, reasoning, or a tool call that was started
+  or asked for. A token count above zero for the output or for the reasoning shows output. So does any doubt about it. Section 2 of the T001 record has the exact words. A count that is absent is not known, and never zero.
+- **Section 3, the preflight, a reading.** For Claude Code "first event" is the `init` event, found by its type and not by its place. For Codex and OpenCode the model may be observed in the record of the host.
+- **Section 3, commands of OpenCode.** Every one has `--standalone`.
+
 ## 2. Its sessions are not SPEC-065 laboratory sessions
 
 | Text | What it says [R] |

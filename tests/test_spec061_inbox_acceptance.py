@@ -1,0 +1,425 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The acceptance script of the inbox (SPEC-061 T094) with a stand-in for the host. No host runs.
+
+The stand-in draws dialogs in a real pseudo-terminal, writes a transcript and starts the hooks of the companion as its `hooks.json`
+says. The wrapper, `hook-check`, the viewer and the ledger are the real ones.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+from scripts import spec061_inbox_acceptance as acceptance
+from scripts.beta_session_ledger import Ledger
+from scripts.build_native_plugin import keep_inbox_hooks
+
+ROOT = Path(__file__).resolve().parents[1]
+FAST = {"rounds": 2, "holdSeconds": 3.0, "handlerRuns": 3, "pollSeconds": 0.05, "readySeconds": 20, "modelSeconds": 15, "screenSeconds": 5,
+        "exitSeconds": 10, "rowSeconds": 8.0, "changeSeconds": 10.0}  # the last two: a loaded computer must not fail a test
+
+HOST = r'''
+import json, os, re, select, subprocess, sys, termios, time, tty
+from datetime import datetime, timezone
+knobs = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "knobs.json")))
+if sys.argv[1:] == ["auth", "status"]:
+    print(json.dumps({"loggedIn": knobs.get("signedIn", True)})); sys.exit()
+if sys.argv[1:] == ["plugin", "list", "--json"]:
+    print(json.dumps(knobs["plugins"])); sys.exit()
+option = lambda name: sys.argv[sys.argv.index(name) + 1]
+session, settings, config = option("--session-id"), json.loads(option("--settings")), os.environ["CLAUDE_CONFIG_DIR"]
+with open(os.path.join(config, "starts"), "a") as stream:
+    stream.write("x")
+silent = os.path.getsize(os.path.join(config, "starts")) <= knobs.get("silent", 0)
+for plugin in (row["installPath"] for row in knobs["plugins"] if "installPath" in row):  # as Claude Code does, and it does not always remove it
+    os.makedirs(plugin + "/.in_use", exist_ok=True)
+    open(f"{plugin}/.in_use/{os.getpid()}", "w").close()
+root = next(row["installPath"] for row in knobs["plugins"] if row["id"].startswith("agent-braid-notify"))
+registered = [(event, group, root) for event, groups in json.load(open(root + "/hooks/hooks.json"))["hooks"].items() for group in groups
+              ] if settings["enabledPlugins"]["agent-braid-notify@agent-braid"] else []
+registered += [(event, group, "") for event, groups in settings.get("hooks", {}).items() for group in groups]
+folder = os.path.join(config, "projects", re.sub(r"[^A-Za-z0-9]", "-", os.getcwd()))
+os.makedirs(folder, exist_ok=True)
+transcript = os.path.join(folder, session + ".jsonl")
+running = []
+def record(kind, content, **more):
+    now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    with open(transcript, "a") as stream:
+        stream.write(json.dumps({"type": kind, "timestamp": now, "message": {"content": content, **more}}) + "\n")
+def fire(event, subject=None, **fields):
+    value = json.dumps({"hook_event_name": event, "session_id": session, "cwd": os.getcwd(), "transcript_path": transcript, **fields}).encode()
+    for name, group, plugin in registered:
+        matcher = group.get("matcher")
+        if name != event or matcher and not (re.search(matcher, subject) if matcher[0] == "^" else subject in matcher.split("|")):
+            continue
+        for hook in group["hooks"]:
+            child = subprocess.Popen(["/bin/sh", "-c", hook["command"]], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL, env={**os.environ, "CLAUDE_PLUGIN_ROOT": plugin})
+            child.stdin.write(value); child.stdin.close()
+            running.append(child)
+            if not hook.get("async") or knobs.get("waits"):
+                child.wait()
+def show(text):
+    sys.stdout.write(text); sys.stdout.flush()
+def key(seconds=None):
+    return os.read(0, 1).decode("utf-8", "ignore") if select.select([0], [], [], seconds)[0] else None
+def enter(notice=None):
+    pressed = key(0.4 if notice else None)
+    if pressed is None:
+        fire("Notification", "permission_prompt", notification_type="permission_prompt", message="waits")
+        pressed = key()
+    while pressed != "\r":
+        pressed = key()
+def turn(prompt):
+    record("user", prompt)
+    if silent:
+        return
+    time.sleep(0.1)
+    word = re.search(r"done\d+", prompt)[0]
+    if "AskUserQuestion" in prompt:
+        left, right = re.search(r"codes (\S+) and (\S+) together", prompt).groups()
+        name, given = "AskUserQuestion", {"questions": [{"question": f"Keep {left}{right}?", "header": "Code", "options": [{"label": "Yes"}, {"label": "No"}]}]}
+    elif "touch" in prompt:
+        name, given = "Bash", {"command": re.search(r"touch \S+", prompt)[0]}
+    else:
+        name = None
+    if name:
+        call = "toolu_" + word
+        record("assistant", [{"type": "tool_use", "id": call, "name": name, "input": given}], stop_reason="tool_use")
+        if name == "AskUserQuestion":
+            fire("PreToolUse", name, tool_name=name, tool_input=given, tool_use_id=call)
+            if knobs.get("leaks"):
+                open(os.path.join(config, "debug.txt"), "a").write(json.dumps(given))
+            dialog = given["questions"][0]["question"]
+        else:
+            fire("PermissionRequest", name, tool_name=name, tool_input=given)
+            dialog = "Do you want to\x1b[1Cproceed?"
+        show("\x1b[2J\x1b[H\u256d\u2500\u2500\u256e\r\n\u2502 " + dialog + "\r\n\u276f 1. Yes\r\n  2. No")
+        enter(notice=name == "Bash")
+        show("\x1b[2J\x1b[H")
+        record("user", [{"type": "tool_result", "tool_use_id": call, "content": "ok"}])
+        time.sleep(knobs.get("late", 0) if name == "AskUserQuestion" else 0)
+        fire("PostToolUse", name, tool_name=name, tool_input=given, tool_use_id=call)
+    record("assistant", [{"type": "text", "text": word}], stop_reason="end_turn")
+    fire("Stop", stop_hook_active=False)
+tty.setraw(0)
+show("\x1b[?1049h\x1b[HQuick safety check\r\n\u276f 1. Yes, I trust this\r\n folder")
+enter()
+show("\x1b[2J\x1b[H\u276f ")
+typed = ""
+while True:
+    pressed = key()
+    if pressed != "\r":
+        typed += pressed
+        continue
+    prompt, typed = typed, ""
+    with open(os.path.join(config, "history.jsonl"), "a") as stream:
+        stream.write(json.dumps({"display": prompt}) + "\n")
+    if prompt == "/exit":
+        fire("SessionEnd", reason="exit")
+        for child in running:
+            child.wait()
+        sys.exit()
+    turn(prompt)
+'''
+
+BROWSER = r'''
+import http.client, json, os, sys
+port, path = sys.argv[-1].split("/")[2].split(":")[1], "/" + sys.argv[-1].split("/", 3)[3]
+def get(path, cookie=""):
+    connection = http.client.HTTPConnection("127.0.0.1", int(port))
+    connection.request("GET", path, headers={"Cookie": cookie})
+    response = connection.getresponse()
+    return response, response.read()
+cookie = get(path)[0].getheader("Set-Cookie").split(";")[0]
+profile = next(a for a in sys.argv if a.startswith("--user-data-dir=")).split("=", 1)[1]
+os.makedirs(profile)
+open(os.path.join(profile, "Cookies"), "w").write(cookie)
+rows = json.loads(get("/pending", cookie)[1])["rows"]
+print("<html><title>(3) Loom</title><body>" + " ".join(row.get("text", "") for row in rows) + "</body></html>")
+'''
+
+
+class ScreenTests(unittest.TestCase):
+    def shown(self, *parts):
+        screen = acceptance.Screen()
+        for part in parts:
+            screen.feed(part)
+        return screen.text()
+
+    def test_what_is_drawn_in_pieces_is_read_as_a_person_reads_it(self):
+        for parts, text in ((("Do you\x1b[1Cwant\x1b[5G?",), "Doy?uwant"), (("abc\x1b[2D", "X"), "aXc"), (("ab\x1b[3", "1mcd\x1b[0m"), "abcd"),
+                            (("old text\r\x1b[Knew",), "new"), (("a\r\nb\x1b[1A\x1b[1Gc",), "cb"), (("a\x1b[2J\x1b[Hb",), "b"),
+                            (("\x1b]0;title\x07x\x1b[?25l",), "x"), (("\u2502 a \u2502",), "a"), (("abcd\x1b[2G\x1b[2X",), "ad"),
+                            (("a\x1b[1;160Hbc",), "abc"), (("gone" + "\n" * 60 + "x",), "x"), (("\u754cab\x1b[3Gc",), "\u754ccb")):
+            with self.subTest(parts):
+                self.assertEqual(self.shown(*parts), text)
+
+
+class AcceptanceCase(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(directory.cleanup)
+        self.base = Path(directory.name).resolve()
+        for name in ("home", "config", "data"):
+            (self.base / name).mkdir(mode=0o700)
+        cache = self.base / "config/plugins/cache/agent-braid"
+        self.companion = cache / "agent-braid-notify/1"
+        shutil.copytree(ROOT / "integrations/agent-braid-notify", self.companion)
+        keep_inbox_hooks(self.companion)
+        self.main = cache / "agent-braid/1"
+        self.main.mkdir(parents=True)
+        package = f'PYTHONPATH="{ROOT}" PYTHONDONTWRITEBYTECODE=1 exec "{sys.executable}" -m agent_braid "$@"'
+        launch = self.program("launch", package, self.main)
+        self.knobs(plugins=[{"id": "agent-braid@agent-braid", "enabled": True, "installPath": str(self.main)},
+                            {"id": "agent-braid-notify@agent-braid", "enabled": True, "installPath": str(self.companion)},
+                            {"id": "cc-plugin-verbs@builtin", "enabled": True}])
+        self.route = {"host": self.python("host", HOST), "model": "stand-in", "home": str(self.base / "home"), "config": str(self.base / "config"),
+                      "data": str(self.base / "data"), "main": str(self.main), "companion": str(self.companion), "viewer": [launch],
+                      "browser": self.python("browser", BROWSER), "shield": None}
+        self.ledger, self.work = self.base / "ledger", self.base / "work"
+        Ledger(self.ledger).init()
+        self.numbers = acceptance.numbers() | FAST
+        for patch in (mock.patch.object(acceptance, "numbers", lambda: self.numbers), mock.patch("builtins.print")):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def program(self, name, body, where=None):
+        path = (where or self.base) / name
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(0o755)
+        return str(path)
+
+    def python(self, name, text):
+        (self.base / f"{name}.py").write_text(text)
+        return self.program(name, f'exec "{sys.executable}" "{self.base / name}.py" "$@"')
+
+    def knobs(self, **values):
+        path = self.base / "knobs.json"
+        path.write_text(json.dumps((json.loads(path.read_text()) if path.exists() else {}) | values))
+
+    def command(self, action, *arguments):
+        return acceptance.main([action, "--work", str(self.work), *arguments])
+
+    def plan(self):
+        (self.base / "route.json").write_text(json.dumps(self.route))
+        return self.command("plan", "--route", str(self.base / "route.json"), "--ledger", str(self.ledger))
+
+    def run_all(self, **knobs):
+        self.knobs(**knobs)
+        self.assertEqual(self.plan(), 0)
+        code = self.command("start")
+        return code, json.loads((self.work / "receipt.json").read_text())
+
+    def outcomes(self):
+        return [json.loads(line)["outcome"] for line in self.ledger.read_text().splitlines() if '"type":"settle"' in line]
+
+
+class WholeRunTests(AcceptanceCase):
+    def test_a_host_that_behaves_is_accepted_and_the_receipt_names_nobody(self):
+        code, receipt = self.run_all()
+        self.assertEqual((code, receipt["outcome"], [name for name, held in receipt["checks"].items() if not held]), (0, "accepted", []),
+                         json.dumps(receipt, indent=1))
+        self.assertEqual(receipt["figure"], "13 of 13 checks")
+        self.assertEqual(receipt["groups"]["viewer-open"]["after"], {"finished": "removed", "question": "removed", "approval": "unconfirmed"})
+        self.assertLess(max(receipt["groups"]["viewer-open"]["afterSeconds"].values()), FAST["changeSeconds"])
+        self.assertTrue(all(list((plugin / ".in_use").iterdir()) for plugin in (self.main, self.companion)))  # the markers were there
+        self.assertEqual({group: {name: len(times) for name, times in receipt["groups"][group]["delays"].items()}
+                          for group in ("viewer-closed", "without-companion")},
+                         dict.fromkeys(("viewer-closed", "without-companion"), dict.fromkeys(("question", "approval", "finished"), 2)))
+        self.assertEqual((receipt["sessions"], self.outcomes()), ({"started": 9, "void": 0}, ["completed"] * 9))
+        summary = Ledger(self.ledger).summary()
+        self.assertEqual((summary["sessions"]["claude-code"]["byPurpose"], summary["open"]), ({"inbox-test": 9}, []))
+        self.assertGreater(receipt["search"]["gitObjects"], 8)
+        text = json.dumps(receipt)
+        for private in (str(self.base), "zq", "Keep", os.environ.get("USER") or "no-user"):
+            self.assertNotIn(private, text)
+        self.assertEqual(self.command("start"), acceptance.EXIT_REFUSED)  # once
+        self.assertEqual(len(self.outcomes()), 9)
+
+    def test_a_host_that_waits_for_its_hooks_and_keeps_the_question_is_a_negative_with_its_figure(self):
+        code, receipt = self.run_all(waits=True, leaks=True)
+        self.assertEqual((code, receipt["outcome"]), (1, "negative"))
+        failed = {name for name, held in receipt["checks"].items() if not held}
+        self.assertEqual(failed, {"not-delayed-question", "not-delayed-approval", "not-delayed-finished", "text-nowhere-on-disk"},
+                         json.dumps(receipt, indent=1))
+        self.assertEqual((receipt["figure"], receipt["search"]["hits"]), ("9 of 13 checks", 1))
+
+    def test_a_row_that_changes_too_late_is_a_negative_also_when_the_turn_goes_on(self):
+        """The time counts from the answer, and not from the end of the turn that follows it."""
+        self.numbers["changeSeconds"] = 3.0
+        with mock.patch.object(acceptance, "GROUPS", {"viewer-open": (True, True)}), mock.patch.object(acceptance.Acceptance, "delay", dict):
+            code, receipt = self.run_all(late=5)
+        group = receipt["groups"]["viewer-open"]
+        self.assertEqual((code, receipt["outcome"], receipt["checks"]["changes-question"], group["after"]["question"]), (1, "negative", False, None),
+                         json.dumps(receipt, indent=1))
+        self.assertGreater(group["afterSeconds"]["question"], 4.5)
+
+    def test_rows_that_leave_with_the_row_of_another_session_do_not_count_as_changed_by_their_own_matter(self):
+        real, seen = acceptance.Viewer.get, []
+
+        def get(viewer, path, cookie=""):
+            raw, response = real(viewer, path, cookie)
+            if path == "/pending":
+                document = json.loads(raw)
+                ended = any(row["type"] == "turn-ended" for row in document["rows"])
+                if seen and not ended:
+                    raw = json.dumps(document | {"rows": []}).encode()
+                elif ended:
+                    seen.append(True)
+            return raw, response
+
+        with mock.patch.object(acceptance, "GROUPS", {"viewer-open": (True, True)}), mock.patch.object(acceptance.Acceptance, "delay", dict), \
+                mock.patch.object(acceptance.Viewer, "get", get):
+            _, receipt = self.run_all()
+        group = receipt["groups"]["viewer-open"]
+        self.assertEqual((receipt["outcome"], group["rows"], group["waited"], group["after"], group["problems"]),
+                         ("negative", dict.fromkeys(acceptance.SITUATIONS, True), {"finished": True, "approval": False, "question": False},
+                          {"finished": "removed", "approval": None, "question": None}, {}), json.dumps(receipt, indent=1))
+        self.assertEqual([receipt["checks"][f"changes-{situation}"] for situation in acceptance.SITUATIONS], [False, False, True])
+
+    def test_without_sessions_for_the_groups_that_are_left_a_void_group_is_not_run_again(self):
+        self.numbers |= {"modelSeconds": 1, "mostSessions": 11}
+        _, receipt = self.run_all(silent=3)
+        self.assertEqual((receipt["outcome"], receipt["stopped"], receipt["sessions"]), ("not-carried-out", "no-sessions-left", {"started": 3, "void": 3}))
+
+    def test_a_group_with_a_void_session_runs_again_and_a_second_one_ends_it(self):
+        self.numbers["modelSeconds"] = 1
+        code, receipt = self.run_all(silent=6)
+        self.assertEqual((code, receipt["outcome"], receipt["stopped"]), (1, "not-carried-out", "void-sessions"))
+        self.assertEqual((receipt["sessions"], self.outcomes()), ({"started": 6, "void": 6}, ["void"] * 6))
+
+
+class RefusedTests(AcceptanceCase):
+    def refused(self, code, call, used=0):
+        with mock.patch.object(acceptance, "Terminal", side_effect=AssertionError("a session was started")), \
+                mock.patch("builtins.print") as printed:
+            self.assertEqual(call(), acceptance.EXIT_REFUSED)
+        self.assertEqual(json.loads(printed.call_args.args[0]), {"refused": code})
+        self.assertEqual(Ledger(self.ledger).summary()["sessions"]["claude-code"]["used"], used)
+
+    def test_nothing_starts_when_the_profile_or_a_file_is_not_the_one_of_the_plan(self):
+        self.assertEqual(self.plan(), 0)
+        start = lambda: self.command("start")
+        plugins = json.loads((self.base / "knobs.json").read_text())["plugins"]
+        self.knobs(signedIn=False)
+        self.refused("not-signed-in", start)
+        self.knobs(signedIn=True, plugins=[*plugins, {"id": "another@market", "enabled": True, "installPath": "/x"}])
+        self.refused("plugins", start)
+        self.knobs(plugins=plugins)
+        for name in (".in_use/note.txt", "README.md"):  # the first is where the host has its markers, and is not one
+            path = self.companion / name
+            before = path.read_text() if path.exists() else None
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("changed")
+            with self.subTest(name):
+                self.refused("something-changed", start)
+            path.unlink() if before is None else path.write_text(before)
+
+    def test_a_companion_with_the_checks_for_conflicts_is_refused(self):
+        shutil.copytree(ROOT / "integrations/agent-braid-notify", self.companion, dirs_exist_ok=True)
+        self.refused("companion-variant", self.plan)
+        (self.companion / "hooks/hooks.json").write_text('{"hooks": {}}')
+        self.refused("companion-variant", self.plan)
+
+    def stopped(self, sessions, **stops):
+        """SIGTERM at the end of the given call of each name. A thread that blocks no signal takes it, as the kernel can choose any."""
+        self.assertEqual(self.plan(), 0)
+        numbers = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+        before = [signal.getsignal(number) for number in numbers]
+        self.addCleanup(lambda: [signal.signal(*pair) for pair in zip(numbers, before)])
+        over, started, calls = threading.Event(), [], []
+        other = threading.Thread(target=over.wait)
+        other.start()
+        self.addCleanup(other.join)
+        self.addCleanup(over.set)
+
+        def watched(owner, name):
+            real = getattr(owner, name)
+
+            def call(*arguments, **options):
+                result = real(*arguments, **options)
+                calls.append(name)
+                if name == "Terminal":
+                    started.append(result)
+                if calls.count(name) == stops.get(name):
+                    signal.pthread_kill(other.ident, signal.SIGTERM)
+                    time.sleep(0.05)
+                return result
+
+            return mock.patch.object(owner, name, call)
+
+        with watched(acceptance, "Terminal"), watched(Ledger, "reserve"), watched(Ledger, "settle"), self.assertRaises(KeyboardInterrupt):
+            self.command("start")
+        self.assertEqual([terminal.process.poll() is None for terminal in started], [False] * sessions)
+        self.assertEqual((self.outcomes(), Ledger(self.ledger).summary()["open"]), (["interrupted"] * sessions, []))
+        self.assertEqual([signal.getsignal(number) for number in numbers], before)
+        self.refused("started-before", lambda: self.command("start"), used=sessions)
+
+    def test_a_script_stopped_while_a_host_starts_leaves_no_host_and_no_open_entry(self):
+        self.stopped(2, Terminal=2)
+
+    def test_a_script_stopped_while_a_session_is_reserved_leaves_no_host_and_no_open_entry(self):
+        self.stopped(1, reserve=1)
+
+    def test_a_script_stopped_again_while_it_cleans_up_settles_every_session(self):
+        self.stopped(3, Terminal=3, settle=1)
+
+    def test_a_ledger_that_refuses_one_entry_leaves_no_host_no_viewer_and_only_that_entry_open(self):
+        self.assertEqual(self.plan(), 0)
+        started, settle, calls = [], Ledger.settle, []
+
+        def kept(real):
+            def call(*arguments):
+                started.append(real(*arguments))
+                return started[-1]
+            return call
+
+        def refuses_first(*arguments, **options):
+            calls.append([running.process.poll() is None for running in started])
+            if len(calls) == 1:
+                raise acceptance.LedgerRefusal("ledger-busy")
+            return settle(*arguments, **options)
+
+        with mock.patch.object(acceptance, "Terminal", kept(acceptance.Terminal)), mock.patch.object(acceptance, "Viewer", kept(acceptance.Viewer)), \
+                mock.patch.object(Ledger, "settle", refuses_first), mock.patch.object(acceptance.Session, "ready", side_effect=KeyboardInterrupt):
+            self.assertEqual(self.command("start"), 1)
+        self.assertEqual(calls, [[False] * 4] * 3)  # the viewer and the three hosts had ended before the first entry
+        self.assertEqual((self.outcomes(), len(Ledger(self.ledger).summary()["open"])), (["interrupted"] * 2, 1))
+        self.assertEqual(json.loads((self.work / "receipt.json").read_text())["stopped"], "ledger-ledger-busy")
+
+    def test_a_place_in_the_home_of_the_account_and_a_split_cache_are_refused(self):
+        with mock.patch.object(acceptance.pwd, "getpwuid", return_value=mock.Mock(pw_dir=str(self.base))):
+            self.refused("inside-the-home-of-the-account", self.plan)
+        self.route["main"] = str(self.base / "elsewhere/agent-braid/1")
+        self.refused("plugins-not-in-one-cache", self.plan)
+
+    def test_an_open_session_or_a_ledger_without_room_stops_before_a_host(self):
+        entry = Ledger(self.ledger).reserve("claude-code", "other", "subscription", "0", env={})
+        self.assertEqual(self.plan(), 0)
+        with mock.patch.object(acceptance, "Terminal", side_effect=AssertionError("a session was started")):
+            self.assertEqual(self.command("start"), acceptance.EXIT_REFUSED)
+            Ledger(self.ledger).settle(entry, None, "completed")
+            with mock.patch.object(Ledger, "reserve", side_effect=acceptance.LedgerRefusal("session-cap-reached")):
+                self.assertEqual(self.command("start"), 1)
+        receipt = json.loads((self.work / "receipt.json").read_text())
+        self.assertEqual((receipt["outcome"], receipt["stopped"], receipt["sessions"]["started"]),
+                         ("not-carried-out", "ledger-session-cap-reached", 0))
+
+
+class ProtocolTests(unittest.TestCase):
+    def test_the_numbers_of_the_protocol_hold_the_budget_of_the_route_record(self):
+        numbers = acceptance.numbers()
+        self.assertEqual((numbers["mostSessions"], len(acceptance.GROUPS) * len(acceptance.SITUATIONS)), (12, 9))
+        self.assertEqual(set(FAST) - set(numbers), set())
+        self.assertLess(numbers["holdSeconds"], 60)
+
+
+if __name__ == "__main__":
+    unittest.main()

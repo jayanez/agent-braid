@@ -30,7 +30,7 @@ Read literally, REQ-005 forbids question text in Loom, and the [SPEC-061 inbox a
 Two limits were added by the record of T089:
 
 - Text means only the question strings of an `AskUserQuestion` call: no option labels, no header, never an answer, and at most 2,000 characters.
-- No text travels until the security review of the inbox (SPEC-061 T095) has recorded its decision on the stale owner file of ADR 0032. Until then the question text of the inbox stays unbuilt in effect: the envelope never carries it.
+- No text travels until the security review of the inbox (SPEC-061 T095) has recorded its decision on the stale owner file of ADR 0032. Until then the question text of the inbox stays unbuilt in effect: the envelope never carries it. (2026-12-29: [decided](../../docs/development/plans/security-review-inbox-20261229.md). It is built, off by default, and no release has it.)
 
 ## What stays the same
 
