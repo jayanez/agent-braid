@@ -17,7 +17,7 @@ import subprocess
 import sys
 import time
 
-HERE, HOME, NAME, WORDS = Path(sys.argv[0]).parent, Path(os.environ["HOME"]), Path(sys.argv[0]).name, sys.argv[1:]
+HERE, HOME, NAME, WORDS = Path(sys.argv[0]).resolve().parent, Path(os.environ["HOME"]), Path(sys.argv[0]).name, sys.argv[1:]
 FAULTS = json.loads((HERE / "faults").read_text()) if (HERE / "faults").exists() else []
 STATE = HOME / f".{NAME}/state.json"
 CLONE = HOME / f".{NAME}/marketplace"
