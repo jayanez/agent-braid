@@ -1054,3 +1054,27 @@ Decided on this date, by the tech lead agent under the owner's delegation of 202
 Still not observed: uncommitted work inside a submodule when the other source neither changes it nor holds files in it; a
 change that Git takes away on commit (line endings, the text inside `$Id$`); a revision that is no ref but that Git still
 resolves (`no-such-branch-1-g<id>`, a remote name alone): compare the commit in the provenance with the one you meant.
+
+## 19. The low findings 6, 7, 8 and 36 of the security review of alpha.10 (2026-12-29)
+
+After alpha.10, by a model agent. The review of this change belongs to its pull request and is not claimed here. The rules for
+paths do not change.
+
+| | On `3adc60d1` | Now | Undo |
+|---|---|---|---|
+| 6 and 36: another process puts the `.git` of a repository that is not registered in place after the check of the place, and takes it away again | the answer could hold names and ids of that repository | the place is checked again when the answer is there, and nothing of it is given when an entry on the way to `.git` may have been exchanged, also when it is back: a rename gives the entry and its directory a new change time. `analyze-work`, `analyze` and `prepare` answer `unknown` or refuse, also instead of an error of Git; a hook check answers `{}` and sends nothing | `Held` in `git_place.py`; `_held_checkouts` in `tooling_mcp.py` |
+| 7: a big file of very short lines | Git compared its lines with almost 30 times its size as memory (816 MB for 30 MB), and merged it with about 100 times (2.7 GB for 30 MB) | the sizes are asked first, because macOS has no limit on the memory of a process that would do it. A changed file above 8 MB, before or after the change, makes the call `unknown` with that reason. A merge as text of a file above 8 MB that both sides changed is `unavailable` (`file-too-large`), never clean | `_require_small` in `git_adapter.py`; `_obstacle` in `git_textual_merge.py` |
+| 8: thousands of names that differ only in letter case, or very deep names | every spelling was compared with every other, and a cancelled call went on to the end | the spellings are counted, with the same answer; every loop over the paths of a request looks at the cancellation and the time at each path. The limits for the size of a list and of an index are the ones of before | `_decided` and `check` in `analysis.py`; `_checked` and `_Paths.meets` in `git_adapter.py` |
+
+What is not closed:
+
+- The second check sees an exchange of `.git`, of the checkout and of a directory above it. It does not see one inside the Git directory
+  (of `refs`, or a `commondir` that comes and goes), one of the checkout or a directory above it that is undone and followed by a
+  new entry there, a mount, or a Git directory that was put in place as a whole before the call and stays.
+  A path in `GIT_DIR` would not help: Git opens it by its name each time as well.
+- Two ordinary writes during one call, one in `.git` and one at the top of the checkout, look like an exchange. The answer then asks to
+  ask again. A commit alone, or a new file alone, does not.
+- `execute`, `recover`, `status` and `verify`, registration and the command line do not have the second check.
+- At the limit of 8 MB Git still needs up to 0.25 GB for a diff and 0.9 GB for a merge, and a hook check makes up to four merges at once.
+- A file that was above 8 MB and is now below it was answered before when its diff was small; now it is `unknown`.
+- A list of very deep names still takes its time, up to the 300 seconds of a call; now it can be cancelled.
