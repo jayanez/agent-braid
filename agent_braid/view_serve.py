@@ -78,6 +78,7 @@ COOKIE_PREFIX = "braid_view"  # each server names its own cookie "<prefix>_<port
 HOOK_PATH = "/hook/claude"
 INBOX_HOOK_PATH = "/hook/pending"  # reduced envelopes for the pending-attention inbox (view_inbox)
 INBOX_PATH = "/pending"
+CHALLENGE_HEADER = "Agent-Braid-Challenge"  # on the inbox route: prove that you are the viewer before the body comes
 USAGE_PATH = "/v1/usage"  # closed UI interaction names for opt-in local telemetry
 USAGE_BODY_LIMIT = 256
 EVENT_POLL_SECONDS = 0.25
@@ -502,6 +503,16 @@ def _remove_owner_token_file(path: Path, identity: tuple[int, int]) -> None:
         _remove_same_file(directory, path.name, identity)
     finally:
         os.close(directory)
+
+
+def proof_answer(owner_token: str, challenge: str) -> bytes:
+    """What only the viewer that wrote `owner_token` can answer to `challenge`: an interim response, before the body is read.
+
+    The token itself never travels. It is new at every start, so the port of a viewer that has ended cannot give this answer,
+    whoever has the port and even if the ingest token is known there.
+    """
+    proof = hmac.new(owner_token.encode("ascii"), b"agent-braid-inbox-challenge:" + challenge.encode("ascii"), hashlib.sha256)
+    return f"HTTP/1.1 100 Continue\r\nAgent-Braid-Proof: {proof.hexdigest()}\r\n\r\n".encode("ascii")
 
 
 def request_open_code(viewer: OwnerFile, timeout: float = 5.0) -> tuple[str, int]:
@@ -1151,6 +1162,15 @@ class _Handler(BaseHTTPRequestHandler):
         length = int(declared) if len(declared) < 12 else _BODY_LIMITS[path] + 1
         if length > _BODY_LIMITS[path]:
             return self._send(413)
+        challenge = self.headers.get(CHALLENGE_HEADER) if path == INBOX_HOOK_PATH else None
+        if challenge is not None:
+            owner_token = getattr(self.server, "_owner_token", None)  # a viewer on ::1 has none
+            if owner_token is None or not _TOKEN_SHAPE.fullmatch(challenge):
+                return self._send(400)
+            try:
+                self.wfile.write(proof_answer(owner_token, challenge))
+            except OSError:
+                return self._send(400)
         try:
             data = self.rfile.read(length)
         except OSError:
@@ -1201,5 +1221,5 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 __all__ = ["BodyError", "IngestRefusal", "OPEN_CODE_PATH", "OWNER_TOKEN_PREFIX", "OwnerFile", "ROUTES", "ServeError",
-           "USAGE_PATH", "ViewServer", "load_replay", "parse_json_body", "read_replay_file", "replay_events", "request_open_code",
+           "USAGE_PATH", "ViewServer", "load_replay", "parse_json_body", "proof_answer", "read_replay_file", "replay_events", "request_open_code",
            "running_viewers"]

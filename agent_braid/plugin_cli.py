@@ -190,7 +190,7 @@ def add_parser(subparsers):
             command.add_argument('--status', action='store_true', help='show the settings and the record as counts; the default')
             command.add_argument('--mode', choices=plugin_notices.MODES, help='what the companion does; off turns it off')
             command.add_argument('--inbox', choices=plugin_notices.SWITCH, help='let the companion report waiting sessions to the local viewer')
-            command.add_argument('--inbox-text', choices=plugin_notices.SWITCH, help='allow the text of a question in the viewer; this version never sends it')
+            command.add_argument('--inbox-text', choices=plugin_notices.SWITCH, help='send the text of a question to the local viewer, which shows it only with "view serve --inbox-text"')
             command.add_argument('--reset', action='store_true', help='remove the mode and both switches, as after a new install')
         if name in {'setup', 'workspaces'}:
             command.add_argument('--source-root', type=Path, action='append', default=[])

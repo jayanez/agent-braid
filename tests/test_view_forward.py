@@ -12,6 +12,7 @@ import inspect
 import io
 import json
 import os
+import shutil
 import signal
 import socket
 import stat
@@ -270,31 +271,115 @@ class RunningViewerTests(ForwardCase):
 
 
 class QuestionTextTests(ForwardCase):
-    """REQ-040: no envelope carries text until T095 has recorded its decision, whatever the two switches say."""
+    """REQ-040 and the decision of T095: a text leaves only after the listener has proved that it is the running viewer."""
 
-    def test_text_is_refused_in_the_four_combinations_of_the_switches(self):
+    ACCEPT = b"HTTP/1.0 204 No Content\r\n\r\n"
+
+    def talk(self, first, seconds=5.0, envelope=None):
+        """Forward a question with a text to a stand-in that answers `first(request head)`: `(code, all it received)`."""
+        received = bytearray()
+        with socket.create_server((LOOPBACK, 0)) as server:
+            self.credentials(server.getsockname()[1])
+
+            def serve():
+                connection, _ = server.accept()
+                with connection:
+                    connection.settimeout(5)
+                    while b"\r\n\r\n" not in received:
+                        received.extend(connection.recv(65536))
+                    connection.sendall(first(bytes(received)))
+                    with contextlib.suppress(OSError):
+                        while part := connection.recv(65536):
+                            received.extend(part)
+                            if part.endswith(b"}"):
+                                connection.sendall(self.ACCEPT)
+
+            thread = threading.Thread(target=serve, daemon=True)
+            thread.start()
+            code = self.forward(envelope or question(text=SENTINEL), seconds)
+            thread.join(10)
+        return code, bytes(received)
+
+    @staticmethod
+    def challenge(head):
+        (line,) = [line for line in head.split(b"\r\n") if line.startswith(view_serve.CHALLENGE_HEADER.encode())]
+        return line.split(b": ")[1].decode()
+
+    def test_the_viewer_shows_a_text_only_with_its_switch(self):
         for options in ((), ("--inbox-text",)):
-            process, port, url = self.viewer(*options)
-            cookie = {"Cookie": read_cookie(port, url)}
-            for source in ("off", "on"):
-                with self.subTest(viewer=options, source=source):
-                    plugin_notices.store(self.agent_home, plugin_notices.INBOX_TEXT, source)
-                    self.assertEqual(self.forward(question(call=source, text=SENTINEL)), "invalid")
-                    self.assertEqual(self.forward(question(call=source)), "sent")
-                    body = http_request(port, "GET", "/pending", cookie)[2].decode()
-                    self.assertEqual(json.loads(body)["questionText"], bool(options))
-                    self.assertNotIn(SENTINEL, body)
-                    self.assertNotIn('"text"', body)
-            process.terminate()
-            process.wait(10)
+            with self.subTest(viewer=options):
+                process, port, url = self.viewer(*options)
+                self.assertEqual(self.forward(question(text=SENTINEL)), "sent")
+                body = http_request(port, "GET", "/pending", {"Cookie": read_cookie(port, url)})[2].decode()
+                self.assertEqual([row.get("text") for row in json.loads(body)["rows"]], [SENTINEL if options else None])
+                self.assertEqual(SENTINEL in body, bool(options))
+                process.terminate()
+                process.wait(10)
 
-    def test_text_never_reaches_a_socket_not_even_an_empty_one(self):
-        listener = Listener(self, b"HTTP/1.0 204 No Content\r\n\r\n")
+    def test_the_longest_texts_fit(self):
+        _, port, url = self.viewer("--inbox-text")
+        for index, (text, kept) in enumerate((("\U0001f9f5" * 2000, True), ('"' * 2000, True), ("\x01" * 2000, False),
+                                              ("a\ud800b", True))):
+            with self.subTest(text=text[:3]):
+                self.assertEqual(self.forward(question(f"s{index}", branch="\U0001f9f5" * 256, text=text)), "sent")
+        rows = json.loads(http_request(port, "GET", "/pending", {"Cookie": read_cookie(port, url)})[2])["rows"]
+        self.assertEqual([row.get("text") for row in rows], ["\U0001f9f5" * 2000, '"' * 2000, None, "a?b"])
+        self.assertTrue(rows[2]["textNotKept"])
+
+    def test_the_right_proof_lets_the_body_leave(self):
+        code, received = self.talk(lambda head: view_serve.proof_answer(OWNER, self.challenge(head)))
+        self.assertEqual(code, "sent")
+        self.assertIn(SENTINEL.encode(), received)
+        self.assertNotIn(OWNER.encode(), received)
+
+    def test_a_listener_without_the_owner_token_gets_no_text(self):
+        """It has the ingest token, from the request itself, and it may have seen the proof of another challenge."""
+        answers = {
+            "accepts": lambda head: self.ACCEPT,
+            "continues without a proof": lambda head: b"HTTP/1.1 100 Continue\r\n\r\n" + self.ACCEPT * 5,
+            "proof with the ingest token": lambda head: view_serve.proof_answer(TOKEN, self.challenge(head)),
+            "proof of another challenge": lambda head: view_serve.proof_answer(OWNER, "x" * 43),
+            "closes": lambda head: b"",
+        }
+        for name, answer in answers.items():
+            with self.subTest(name):
+                code, received = self.talk(answer, 0.5)
+                self.assertIn(code, ("refused", "timeout"))
+                self.assertNotIn(SENTINEL.encode(), received)
+                self.assertNotIn(b"session-1", received)
+                shutil.rmtree(self.runtime)
+
+    def test_a_challenge_is_used_once(self):
+        listener = Listener(self, b"HTTP/1.0 503 Busy\r\n\r\n")
         self.credentials(listener.port)
-        for text in (SENTINEL, "", None, [SENTINEL]):
-            with self.subTest(text=text):
-                self.assertEqual(self.forward(question(text=text)), "invalid")
-        self.assertEqual(listener.requests, [])
+        with mock.patch.object(Listener, "_whole", staticmethod(lambda data: b"\r\n\r\n" in data)):
+            for _ in range(2):
+                self.assertEqual(self.forward(question(text=SENTINEL)), "refused")
+        first, second = listener.requests
+        self.assertNotEqual(self.challenge(first), self.challenge(second))
+        self.assertNotIn(SENTINEL.encode(), first + second)
+
+    def test_the_viewer_answers_a_challenge_only_with_the_ingest_token_and_only_there(self):
+        _, port, _ = self.viewer()
+        (owner,) = self.runtime.glob(f"{OWNER_TOKEN_PREFIX}*")
+        token = owner.read_text().split("\n")[0]
+        challenge = "c" * 43
+        body = json.dumps(turn_end())
+        for path, bearer, sent, answer in (
+                ("/hook/pending", self.ingest_token(), challenge, view_serve.proof_answer(token, challenge)),
+                ("/hook/pending", "x" * 43, challenge, b"HTTP/1.0 404 "), ("/hook/claude", self.ingest_token(), challenge, b"HTTP/1.0 4"),
+                ("/hook/pending", self.ingest_token(), "short", b"HTTP/1.0 400 ")):
+            with self.subTest(path=path, sent=sent, bearer=bearer[:1]), socket.create_connection((LOOPBACK, port), 5) as connection:
+                connection.sendall(f"POST {path} HTTP/1.0\r\nHost: {LOOPBACK}:{port}\r\nAuthorization: Bearer {bearer}\r\n"
+                                   f"Content-Type: application/json\r\n{view_serve.CHALLENGE_HEADER}: {sent}\r\n"
+                                   f"Content-Length: {len(body)}\r\n\r\n{body}".encode())
+                received = b""
+                with contextlib.suppress(ConnectionError):
+                    while part := connection.recv(65536):
+                        received += part
+                self.assertTrue(received.startswith(answer), received[:80])
+                self.assertEqual(received.count(b"Agent-Braid-Proof"), int(answer.startswith(b"HTTP/1.1 100")))
+                self.assertNotIn(token.encode(), received)
 
 
 class NothingToSendTests(ForwardCase):

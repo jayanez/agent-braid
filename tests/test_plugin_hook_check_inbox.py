@@ -190,26 +190,56 @@ class ViewerTests(InboxCase):
         self.assertNotIn('zq-', json.dumps(rows))
         self.assertEqual(self.lines(), [])
 
-    def test_no_text_in_any_combination_of_the_switches(self):
-        """REQ-040: SPEC-061 T095 has not recorded its decision."""
+    def test_the_text_in_the_four_combinations_of_the_switches(self):
+        """SC-040: only with both on, only the question strings, and nowhere but in `GET /pending`."""
+        asked = {'questions': [{'question': 'zq-question one', 'header': 'zq-header', 'options': [{'label': 'zq-option', 'description': 'zq-more'}]},
+                               {'question': 'and two'}], 'answers': {'zq-question one': 'zq-answer'}}
         for options in ((), ('--inbox-text',)):
-            process, port, url = self.viewer(*options)
+            process, port, url = self.viewer(*options, '--telemetry', 'local')  # its store is below the HOME of the test
             cookie = {'Cookie': read_cookie(port, url)}
             for source in ('off', 'on'):
                 with self.subTest(viewer=options, source=source):
                     notices.store(self.home, notices.INBOX_TEXT, source)
-                    self.hook('H4', value=self.input('H4', tool_use_id=source))
+                    self.assertEqual(self.hook('H4', value=self.input('H4', tool_use_id=source, tool_input=asked)), '{}')
                     self.assertEqual(self.lines(), [])
-                    [*_, row] = self.rows(port, cookie)
-                    self.assertEqual((row['type'], row.keys() & {'text', 'textNotKept'}), ('question', set()))
-            self.assertEqual(len(self.rows(port, cookie)), 2)
+                    self.assertNotIn('zq-', json.dumps(self.trace('subprocess.Popen')) + self.git_log.read_text())
+                    _, response, body = http_request(port, 'GET', '/pending', cookie)
+                    self.assertEqual(response.getheader('Cache-Control'), 'no-store')
+                    [*_, row] = json.loads(body)['rows']
+                    shown = 'zq-question one and two' if options and source == 'on' else None
+                    self.assertEqual((row['type'], row.get('text')), ('question', shown))
+                    self.assertNotIn(b'zq-', body.replace(b'zq-question', b''))
+                    self.assertNotIn(b'zq-', http_request(port, 'GET', '/snapshot', cookie)[2])
+                    self.assertEqual(http_request(port, 'GET', '/', cookie)[0], 200)
             process.terminate()
+            self.assertNotIn('zq-', process.stdout.read())
             process.wait(10)
+        self.assertTrue(any(path.is_file() for path in (self.user / '.local/share/agent-braid/telemetry').rglob('*')))
+        holding = [path for path in self.base.rglob('*') if path.is_file() and b'zq-question' in path.read_bytes()]
+        self.assertEqual([path for path in holding if path != self.transcript], [])
+
+    def test_a_source_switch_that_cannot_be_read_and_a_call_without_a_question_send_no_text(self):
         listener = self.listener()
         notices.store(self.home, notices.INBOX_TEXT, 'on')
-        for handler in HANDLERS:
-            self.hook(handler)
-        self.assertEqual(self.taken(listener), [self.envelope(handler) for handler in HANDLERS])
+        for handler in ('H3', 'H5', 'H6'):  # only H4 has one, also when another input carries the same field
+            self.hook(handler, value=self.input(handler, tool_input=self.input('H4')['tool_input']))
+        self.assertEqual(self.taken(listener), [self.envelope(handler) for handler in ('H3', 'H5', 'H6')])
+        for call in (None, 'zq-text', {}, {'questions': None}, {'questions': 'zq-text'}, {'questions': []},
+                     {'questions': ['zq-text', {'question': 7}, {'question': ''}, {'header': 'zq-header'}]}):
+            self.hook('H4', value=self.input('H4', tool_input=call))
+            self.assertEqual(self.taken(listener), [self.envelope('H4')])
+        (self.home / 'notify' / notices.INBOX_TEXT).write_text('maybe')
+        self.hook('H4')
+        self.assertEqual(self.taken(listener), [self.envelope('H4')])
+        self.assertEqual(self.lines(), [])
+
+    def test_the_text_does_not_reach_a_listener_without_the_proof(self):
+        notices.store(self.home, notices.INBOX_TEXT, 'on')
+        listener = self.listener()
+        with mock.patch.object(Listener, '_whole', staticmethod(lambda data: b'\r\n\r\n' in data)):
+            self.assertEqual(self.hook('H4'), '{}')
+        self.failed('H4', 'internal')
+        self.assertNotIn(b'zq-', b''.join(listener.requests))
 
     def test_no_viewer_or_more_than_one_is_not_a_failure(self):
         self.assertEqual(self.hook(), '{}')
