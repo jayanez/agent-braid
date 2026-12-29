@@ -296,3 +296,16 @@ is weak evidence. Taking back each of seven corrections made a test fail.
 alpha.9 line by line.
 
 **Verdict of the eighth pass:** approved for the pilot plugin at `10c36e9f`, with the three medium findings named above in the texts of the release.
+
+## Note of 2026-12-29 on findings 6, 7, 8 and 36
+
+Corrected after alpha.10, so the published package does not have it. The rows above stay as they were written. What changed, the measurements and what stays
+open are in section 19 of the [path rules](analyzer-path-rule-set-20261224.md).
+
+- **6 and 36, corrected in part.** The place is checked again before an answer is given or sent. An exchange of `.git` or of the checkout gave no foreign
+  answer. One of a directory above the checkout that a new entry in it follows still did (1 of 60 attempts), and one inside the Git directory is not seen. The checked
+  directories are not given to Git, as the row proposed: Git opens a path in `GIT_DIR` by its name each time as well, so that would not help.
+- **7, corrected with a limit on size.** A file above 8 MB gives `unknown` or an unavailable merge, with the reason. No limit on memory was set, because macOS has none
+  for a process that would do it.
+- **8, corrected.** The comparison no longer visits every pair of spellings, and a call can be cancelled in it. No new limit on entries was set. A list of very
+  deep names still takes its time.
