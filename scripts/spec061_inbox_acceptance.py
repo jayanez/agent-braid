@@ -640,9 +640,11 @@ class Session:
         self.terminal.keys("\r")
         return self.terminal.close(self.rules["exitSeconds"])
 
-    def settle(self, ledger: Ledger, interrupted: bool) -> None:
+    def stop(self) -> None:
         if self.terminal is not None and self.terminal.process.poll() is None:
             self.terminal.close(0)
+
+    def settle(self, ledger: Ledger, interrupted: bool) -> None:
         if self.entry:
             ledger.settle(self.entry, None, "interrupted" if interrupted else "void" if self.void() else "failed" if self.problem else "completed")
 
@@ -712,11 +714,25 @@ class Acceptance:
         return True
 
     def end(self, sessions: list[Session], viewer: Viewer | None, interrupted: bool) -> None:
+        """First every program ends, and then every entry is settled. A step that fails does not stop the others; the first error is raised
+        after them."""
+        errors: list[Exception] = []
+
+        def attempt(step: Callable[..., None], *arguments: Any) -> None:
+            try:
+                step(*arguments)
+            except Exception as error:
+                errors.append(error)
+
         for session in sessions:
-            session.settle(self.ledger, interrupted)
+            attempt(session.stop)
         if viewer is not None:
-            viewer.close()
+            attempt(viewer.close)
             self.viewer_output = "".join(viewer.output)
+        for session in sessions:
+            attempt(session.settle, self.ledger, interrupted)
+        if errors:
+            raise errors[0]
 
     # -- the group with the viewer --------------------------------------------------------------
 
@@ -727,7 +743,7 @@ class Acceptance:
                 session.ask(1)
         time.sleep(self.rules["holdSeconds"])  # past the host's own notice about an approval, which must add no row
         rows = viewer.rows(time.time() - 5) or []
-        result: dict[str, Any] = {"rows": {}, "rowDelays": {}, "after": {}, "afterSeconds": {}, "otherRows": len(rows) - sum(
+        result: dict[str, Any] = {"rows": {}, "rowDelays": {}, "waited": {}, "after": {}, "afterSeconds": {}, "otherRows": len(rows) - sum(
             any(row["branch"] == session.branch and row["type"] == ROW_TYPES[session.situation] for session in sessions) for row in rows)}
         for session in sessions:
             own = [row for row in rows if row["branch"] == session.branch]
@@ -744,6 +760,7 @@ class Acceptance:
         result["oldestFirst"] = [row["waitingMs"] for row in rows] == sorted((row["waitingMs"] for row in rows), reverse=True)
         result["page"] = self.page(viewer, sessions[0])
         for session in reversed(sessions):  # the ended turn first, before the notice of an idle session replaces its row
+            result["waited"][session.situation] = waited = self.waits(session, viewer)
             since = time.time()
             if session.problem is None:
                 if session.situation == "finished":
@@ -752,13 +769,21 @@ class Acceptance:
                 else:
                     session.answer()
             result["after"][session.situation], result["afterSeconds"][session.situation] = (
-                self.after(session, viewer, since) if session.problem is None else (None, None))
+                self.after(session, viewer, since) if waited and session.problem is None else (None, None))
         for session in sessions:
             if session.terminal.process.poll() is None:
                 session.leave()
         result["onlyNotifies"] = all(document["executionAuthorization"] is False and row["state"] in ("pending", "unconfirmed")
                                      for _, document in viewer.history for row in document["rows"])
         return result
+
+    def waits(self, session: Session, viewer: Viewer) -> bool:
+        """Whether the row of ``session`` is still there and ``pending`` in an answer that is asked for from now on. A row that left or changed
+        before its matter was over did not change because of it."""
+        since, limit = time.time(), time.monotonic() + self.rules["changeSeconds"]
+        while (rows := viewer.rows(since)) is None and time.monotonic() < limit:
+            time.sleep(0.01)
+        return any(row["branch"] == session.branch and row["type"] == ROW_TYPES[session.situation] and row["state"] == "pending" for row in rows or [])
 
     def after(self, session: Session, viewer: Viewer, since: float) -> tuple[str | None, float | None]:
         """How the row first changed by itself in an answer that was asked for after ``since``, ``removed`` or ``unconfirmed``, and how many

@@ -261,6 +261,29 @@ class WholeRunTests(AcceptanceCase):
                          json.dumps(receipt, indent=1))
         self.assertGreater(group["afterSeconds"]["question"], 4.5)
 
+    def test_rows_that_leave_with_the_row_of_another_session_do_not_count_as_changed_by_their_own_matter(self):
+        real, seen = acceptance.Viewer.get, []
+
+        def get(viewer, path, cookie=""):
+            raw, response = real(viewer, path, cookie)
+            if path == "/pending":
+                document = json.loads(raw)
+                ended = any(row["type"] == "turn-ended" for row in document["rows"])
+                if seen and not ended:
+                    raw = json.dumps(document | {"rows": []}).encode()
+                elif ended:
+                    seen.append(True)
+            return raw, response
+
+        with mock.patch.object(acceptance, "GROUPS", {"viewer-open": (True, True)}), mock.patch.object(acceptance.Acceptance, "delay", dict), \
+                mock.patch.object(acceptance.Viewer, "get", get):
+            _, receipt = self.run_all()
+        group = receipt["groups"]["viewer-open"]
+        self.assertEqual((receipt["outcome"], group["rows"], group["waited"], group["after"], group["problems"]),
+                         ("negative", dict.fromkeys(acceptance.SITUATIONS, True), {"finished": True, "approval": False, "question": False},
+                          {"finished": "removed", "approval": None, "question": None}, {}), json.dumps(receipt, indent=1))
+        self.assertEqual([receipt["checks"][f"changes-{situation}"] for situation in acceptance.SITUATIONS], [False, False, True])
+
     def test_without_sessions_for_the_groups_that_are_left_a_void_group_is_not_run_again(self):
         self.numbers |= {"modelSeconds": 1, "mostSessions": 11}
         _, receipt = self.run_all(silent=3)
@@ -347,6 +370,29 @@ class RefusedTests(AcceptanceCase):
 
     def test_a_script_stopped_again_while_it_cleans_up_settles_every_session(self):
         self.stopped(3, Terminal=3, settle=1)
+
+    def test_a_ledger_that_refuses_one_entry_leaves_no_host_no_viewer_and_only_that_entry_open(self):
+        self.assertEqual(self.plan(), 0)
+        started, settle, calls = [], Ledger.settle, []
+
+        def kept(real):
+            def call(*arguments):
+                started.append(real(*arguments))
+                return started[-1]
+            return call
+
+        def refuses_first(*arguments, **options):
+            calls.append([running.process.poll() is None for running in started])
+            if len(calls) == 1:
+                raise acceptance.LedgerRefusal("ledger-busy")
+            return settle(*arguments, **options)
+
+        with mock.patch.object(acceptance, "Terminal", kept(acceptance.Terminal)), mock.patch.object(acceptance, "Viewer", kept(acceptance.Viewer)), \
+                mock.patch.object(Ledger, "settle", refuses_first), mock.patch.object(acceptance.Session, "ready", side_effect=KeyboardInterrupt):
+            self.assertEqual(self.command("start"), 1)
+        self.assertEqual(calls, [[False] * 4] * 3)  # the viewer and the three hosts had ended before the first entry
+        self.assertEqual((self.outcomes(), len(Ledger(self.ledger).summary()["open"])), (["interrupted"] * 2, 1))
+        self.assertEqual(json.loads((self.work / "receipt.json").read_text())["stopped"], "ledger-ledger-busy")
 
     def test_a_place_in_the_home_of_the_account_and_a_split_cache_are_refused(self):
         with mock.patch.object(acceptance.pwd, "getpwuid", return_value=mock.Mock(pw_dir=str(self.base))):

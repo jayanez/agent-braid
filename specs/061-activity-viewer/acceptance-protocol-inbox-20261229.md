@@ -72,10 +72,11 @@ All thirteen must hold. Nothing is rounded in favour of the product.
    question with its text. Each opened within `rowSeconds`.
 2. **No other row** after `holdSeconds`, a different session for each, the oldest first.
 3. **Each row changes by itself** (three checks): after the answer in the host, or after the end of the ended session, it is gone or `unconfirmed`
-   within `changeSeconds`. For the question the time counts from the answer in the transcript, also when the model goes on after it. For the approval it counts from the last
+   within `changeSeconds`. Directly before the script answers or ends a session, a new answer of the viewer must still have the row of that session, `pending`.
+   If it does not (`waited` is `false`), the row did not change because of its matter: `after` is `null` and the check does not hold. For the question the time counts from the answer in the transcript, also when the model goes on after it. For the approval it counts from the last
    message of the turn: the viewer cannot match an approval with its call, so the end of the turn is the first sign that it gets. For the ended session it counts from the end of its process.
    The script asks the viewer only with GET. The receipt has the time of each row (`afterSeconds`), to the `pollSeconds` between two looks; a row that did not change in time is `null` in
-   `after`. A time below zero means that the row changed before that moment, for example because the host ran its hook before it wrote the answer.
+   `after`. What is not seen: a row that leaves for another reason in the moment between that last look and the answer. A time below zero means that the row changed after that last look and before the moment from which the time counts, for example because the host ran its hook before it wrote the answer.
 4. **It only notifies**: every answer says `executionAuthorization: false`, and no row has another state than `pending` and `unconfirmed`.
 5. **The page** of the viewer in a real browser with a new profile shows the text and does not have it in its title.
 6. **No delay with the viewer closed** (three checks). For the question and the approval the time is from the call in the transcript to the dialog on the
@@ -102,7 +103,7 @@ All thirteen must hold. Nothing is rounded in favour of the product.
 | The model answered but did not bring the session into its situation, or a dialog was not seen | it counts as it ended: the check does not hold, and `problems` says why |
 | A line of a transcript cannot be read and there is no message of the model | the same: a miss, not a void session |
 | A file with a fixed hash changed, the ledger refuses, or the viewer does not start | it stops |
-| The script is ended or crashes | a stop signal ends its hosts and settles their entries first; after a crash or a kill, look for hosts and open entries. Its sessions stay counted, and the directory cannot be used again. No receipt means `not-carried-out` |
+| The script is ended or crashes | a stop signal first ends its hosts and the viewer and then settles the entries, each on its own. An entry that the ledger refuses to settle stays open, and the others do not wait for it; after a crash or a kill, look for hosts, a viewer and open entries. Its sessions stay counted, and the directory cannot be used again. No receipt means `not-carried-out` |
 
 A second acceptance needs a merged change of the product and new sessions in the budget, as in the route record.
 
