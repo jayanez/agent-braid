@@ -505,7 +505,7 @@ class PluginRouter:
                 'registryProblem': problem,
                 'baselineDigest': self.baseline_digest, 'currentDigest': current_digest,
                 'telemetry': {'configuredMode': current['telemetry'] if current else 'off',
-                              'activeMode': self.snapshot['telemetry'],
+                              'activeMode': self.snapshot['telemetry'] if problem or self._still_counts(found) else 'off',
                               'retentionDays': 30, 'automaticUpload': False},
                 'systemOne': {'configuredMode': configured_one,
                               'activeMode': self.system_one, 'reason': self.system_one_reason,
@@ -570,13 +570,28 @@ class PluginRouter:
         from .tooling_telemetry import record_lifecycle
         record_lifecycle('serve-start', 'refused' if self._start_reason else 'ok', self._start_reason)
 
+    def _still_counts(self, found):
+        """Whether this connection, which started with the consent, still has it in the registry as it is now.
+
+        A missing registry, after `plugin delete-data`, is no consent. The value applies to this connection only downwards:
+        a consent that is given later still needs a reconnect.
+        """
+        return self.snapshot['telemetry'] == 'local' and found is not None and found['value']['telemetry'] == 'local'
+
+    def _may_count(self):
+        """The same, read just before each write. A registry that cannot be read withdraws nothing: its refusals are counted."""
+        try:
+            return self._still_counts(self._inspect())
+        except (RegistryError, OSError):
+            return True
+
     def invoke(self, name, args, cancelled):
         """The one owner of plugin call measurement: services only report their refusal reason into it."""
         if self.snapshot['telemetry'] != 'local':
             return self._dispatch(name, args, cancelled, None)
         from .tooling_telemetry import mcp_operation, observe
         operation = mcp_operation(name)
-        with observe('local', 'mcp', operation) as observation:
+        with observe('local', 'mcp', operation, allowed=self._may_count) as observation:
             envelope = self._dispatch(name, args, cancelled, observation)
             observation.complete(operation, envelope, cancelled)
             return envelope

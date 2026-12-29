@@ -604,8 +604,10 @@ apply it like any other setup change, then reconnect MCP:
 "/installed/plugin/launch" telemetry report
 ```
 
-Use `--telemetry off` the same way to stop future collection. The consent is one
-global key in the user registry; each MCP connection snapshots it at startup, and
+Use `--telemetry off` the same way to stop future collection. After `0.1.0-alpha.10`, a session that is open then stops
+counting at once, also when `plugin delete-data` deletes the registry: it reads the consent again before each write.
+In `0.1.0-alpha.10` and earlier it counts until it is reconnected. The consent is one
+global key in the user registry; each MCP connection snapshots it at startup, so a new consent needs a reconnect, and
 `plugin-status` / `plugin doctor` report the configured and active modes. Skills
 and environment variables never enable it. Delegated workspace calls are recorded
 as surface `mcp` under the [local telemetry](TELEMETRY.md) contract; export, merge

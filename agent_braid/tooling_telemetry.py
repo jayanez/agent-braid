@@ -511,8 +511,11 @@ class Observation:
 
 
 @contextmanager
-def observe(mode, surface, operation, *, directory=None):
-    """Optional fail-open wrapper: preserves original return/exception/streams."""
+def observe(mode, surface, operation, *, directory=None, allowed=lambda: True):
+    """Optional fail-open wrapper: preserves original return/exception/streams.
+
+    `allowed` is asked just before the write: a consent can be withdrawn while a server that had it still runs.
+    """
     observation = Observation()
     if mode != 'local':
         yield observation
@@ -530,9 +533,10 @@ def observe(mode, surface, operation, *, directory=None):
         raise
     finally:
         try:
-            Store(directory).record(surface, operation, observation.outcome,
-                                    (time.perf_counter() - started) * 1000, observation.classifications,
-                                    observation.reason)
+            duration = (time.perf_counter() - started) * 1000
+            if allowed():
+                Store(directory).record(surface, operation, observation.outcome, duration, observation.classifications,
+                                        observation.reason)
         except Exception:
             _note_failure()
 

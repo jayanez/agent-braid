@@ -101,6 +101,38 @@ class PluginTelemetryTests(unittest.TestCase):
                                 ('mcp', 'workspaces', 'ok', 'calls', 'all'): 1,
                                 ('mcp', 'workspaces', 'refused', 'calls', 'all'): 1})
 
+    def test_an_open_session_stops_counting_when_the_consent_or_the_data_goes(self):
+        for name, withdraw in (('consent off', lambda: self.consent('off')),
+                               ('data deleted', lambda: (shutil.rmtree(self.store), (self.home / 'registry.json').unlink()))):
+            with self.subTest(name):
+                router = self.start()
+                wid = self.identifier()
+                self.call(router, 'plugin-status', {})
+                before = self.cells()
+                self.assertTrue(before)
+                self.assertEqual(router.status()['telemetry']['activeMode'], 'local')
+                withdraw()
+                self.assertEqual(router.status()['telemetry']['activeMode'], 'off')
+                self.call(router, 'plugin-status', {})
+                self.assertEqual(self.call(router, args={'workspaceId': wid, 'kind': 'aim', 'request': SAMPLE})['status'], 'refused')
+                if name == 'data deleted':
+                    self.assertFalse(self.store.exists())
+                else:
+                    self.assertEqual(self.cells(), before)
+
+    def test_a_consent_withdrawn_during_a_call_is_not_counted(self):
+        router = self.start()
+        dispatch = router._dispatch
+
+        def withdrawn(*args):
+            envelope = dispatch(*args)
+            self.consent('off')
+            return envelope
+
+        with patch.object(router, '_dispatch', withdrawn):
+            self.assertEqual(self.call(router, 'plugin-status', {})['status'], 'ok')
+        self.assertFalse(self.store.exists())
+
     def test_consent_off_writes_nothing_for_any_plugin_event(self):
         router = self.start('off')
         wid = self.identifier()

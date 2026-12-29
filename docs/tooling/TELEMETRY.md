@@ -43,6 +43,7 @@ This is not in a published version yet. `0.1.0-alpha.10` and earlier always use 
 - **If you had the variable set before the update,** your earlier counters are still in the old place and the reports begin
   empty. To see them, run the command once without the variable: `env -u AGENT_BRAID_HOME agent-braid telemetry report`.
 - A host can keep the variable from its MCP server. `registryHome` of `plugin-status` shows the directory that the server uses.
+- `telemetry purge` does not withdraw a consent, so a server that has it creates the store again at its next call.
 - The [System One shadow store](SYSTEM_ONE_SHADOW.md) does not follow the variable.
 
 ## Refusal reasons and plugin starts
