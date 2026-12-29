@@ -1403,7 +1403,18 @@ Each release has two files: the source archive, and an inventory with the SHA-25
 The commands below verify that statement, and then compare the tag with the inventory.
 
 You need Git, `shasum`, `bash` and the [GitHub CLI](https://cli.github.com/) with a login of any account (2.108 has these options; older versions were not looked at). Put this in a file, in a new empty
-directory, with the version and the **source** commit that the release page names, and run it with `bash`:
+directory, with the version and the source commit, and run it with `bash`.
+
+**Take the source commit from `develop`, not from the release page.** Whoever can write to the repository can change the page, but `develop` changes only by a pull request. The
+[list of releases](plugin-releases.json) has the `sourceCommit` of each attested release and the path of its acceptance record, which names the same commit. This prints the entry:
+
+```sh
+gh api 'repos/jayanez/agent-braid/contents/docs/tooling/plugin-releases.json?ref=develop' -H 'Accept: application/vnd.github.raw' \
+  --jq '.attested[] | select(.version == "<version>")'
+```
+
+If the release page, the list and the record do not name one commit, or the entry has `withdrawn`, do not install the release. If the list has no entry, there is only the release page, and the check
+proves less: that the files were built from the commit that the page names.
 
 <!-- step: check-release -->
 ```sh
@@ -1437,7 +1448,8 @@ Afterwards `package/plugins/agent-braid/launch plugin doctor` also compares the 
   each commit in three variants: without the [notices companion](#notices-companion-experimental-unreleased), with its inbox only, and with all of it. The check does not say
   which variant a release has; `scripts/check_notices_release.py` does.
 - Your host does not do this check, and it downloads the package again. `plugin-dist`, which the default installation follows, is a branch that the host
-  reads without verifying and that can move. To install exactly what you checked, give your host the absolute path of `package` as the marketplace, without `--ref`.
+  reads without verifying and that can move. A [daily workflow](RELEASE_RUNBOOK.md#the-watch-of-plugin-dist) compares it with the attested releases, which notices a change afterwards
+  and prevents none. To install exactly what you checked, give your host the absolute path of `package` as the marketplace, without `--ref`.
   An installation from a directory gets no updates from GitHub.
 - It trusts GitHub, which runs the workflow and keeps the attestation.
 

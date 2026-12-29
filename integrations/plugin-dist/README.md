@@ -48,5 +48,9 @@ CC-BY-SA-4.0; bundled dependencies retain their included licenses. Inventory
 verification is not publisher authentication, scientific acceptance or official
 directory approval.
 
+No host verifies where this branch comes from. You can compare a release with what the build workflow
+attested: [check a release before you install it](https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/NATIVE_PLUGINS.md#check-a-release-before-you-install-it).
+That attestation is not a signature of the publisher, and older releases have none.
+
 [Full installation guide](https://github.com/jayanez/agent-braid/blob/develop/docs/tooling/NATIVE_PLUGINS.md)
 · [Support](https://github.com/jayanez/agent-braid/issues)

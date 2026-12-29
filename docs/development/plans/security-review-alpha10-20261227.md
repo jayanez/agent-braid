@@ -335,3 +335,7 @@ write the change says whether it closes it. What changed:
 
 What it leaves: there is no signature of the owner, whoever controls the repository can have other files attested from another commit, and the hosts read `plugin-dist` and
 the tag without verifying anything. No attestation has been made yet: the tests use a stand-in for `gh`.
+
+**Later on 2026-12-29.** The workflow has run on `develop` and made its first attestations. Somebody who did not write the change, a model and not a person, [judged them](release-origin-judgement-20261229.md):
+the finding closes only on conditions C1 to C3, which need an attested release, three settings of the owner and a checked `plugin-dist`. The runbook has the steps for them now. No attested release exists
+and no setting is made, so **the finding stays open and medium.**

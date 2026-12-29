@@ -218,4 +218,83 @@ The rows above are not changed. "Addendum" is the entry of 2026-12-29 of the [ad
 | SPEC-061 T091, T092, T093 | **open**; a dated line says what each one lacks | `specs/061-activity-viewer/amendment-inbox-20261224.md` |
 | SPEC-061 T096 | **open.** The public documents and source are read; the observation, and T094 before it, are missing | the same file |
 
+
+## Done after this list, for the keys "Plugin" and "Status"
+
+Entry of 2026-12-29, by a model agent. The rows above are not changed; where this table says something else, this table is the later one. The files
+were read for each line. No writing to GitHub was done.
+
+| Line | Result | Where it shows |
+|---|---|---|
+| T5-step-1c, 1d, 1g to 1j, T5-acc-1c | done and in `develop`: #2121 was merged on 2026-12-29 | `install.sh`, `tests/test_plugin_installer.py` |
+| T5-step-3c | done with a dated line: the qualification with `--host opencode` has the steps | `scripts/reproduce_native_plugin.py`, its introduction and `LIMITS`; `tests/test_reproduce_native_plugin.py` |
+| T5-step-6b | done, read in the public source of Codex and not observed: Codex follows `plugin-dist` by itself, and a tag stops that | `docs/tooling/NATIVE_PLUGINS.md:267` |
+| T5-step-8b | done: four times the time for the contexts that start a process | `tests/test_system_one_verified_stdio.py:33` |
+| T4-issue-447, page and test | done. The receipt `sc-008.json` is still missing, so #447 stays open | `docs/tooling/ONBOARDING.md`, `tests/test_onboarding_docs.py` |
+| T10-6, check of the public source | done. The two plugins were never run together | `docs/tooling/NATIVE_PLUGINS.md:710`, "Together with ECC" |
+| Qualification baseline | done: alpha.9 and alpha.10, each with its digest. The workflow was not run here | `.github/workflows/plugin-qualification.yml:95-107` |
+| #1735 | the skill says that it reads the logs of Claude Code only. The issue is open | `integrations/agent-braid/plugin/telemetry-audit/SKILL.md:17,31` |
+| #440 | the receipt exists. The box of T001 is not ticked and the issue is open: no journey with a host was observed | `specs/043-ai-tooling-journey/evidence/sc-001.json`; `specs/043-ai-tooling-journey/tasks.md:7` |
+| Item 23 | done: one target, `0.1.0-alpha.9`, equal in both pages | `docs/STATUS.md:435`; `docs/tooling/NATIVE_PLUGINS.md:43` |
+| Item 2, AXM-13 (c) | done: each row was read from the milestones API on 2026-12-29, with #41 and #42 | `docs/STATUS.md:28` |
+| Item 3 | done | `docs/STATUS.md:305` |
+| Items 4, 5 | done | `docs/STATUS.md:297` and `:296` |
+| Item 9 | done | `docs/STATUS.md:300`; the VIS table of `ROADMAP.md` |
+| Item 10 | the boxes are ticked, after each verification passed. Issues #845 and #1708 are open until the tracking tool writes | `specs/061-activity-viewer/tasks.md`, T021; `specs/066-system-one-shadow/tasks.md`, T407 |
+| Item 28 | done | `docs/STATUS.md:22`; `docs/development/GITHUB_TRACKING.md` |
+| Item 44, for STATUS | done: SPEC-091 has 15 of 23 tasks | `docs/STATUS.md:305` |
+| Item 49 | done | `docs/STATUS.md:304` |
+| Section 4.3 | the four figures are there, each with its evidence file | `docs/STATUS.md:304` and `:305`, SPEC-079, 090 and 091; `:294`, SPEC-080 |
+| Milestones that say that alpha.10 is not published | done in the source for #23, #24 and #41. The descriptions on GitHub need a write by hand, the tool does not compare them | `docs/development/github-tracking.json` |
+| #1736 | STATUS says that it comes back. The move from Deferred to BETA is a write on GitHub by hand, not done: the tracking tool does not manage this issue | `docs/STATUS.md:297` |
+| Second check of SPEC-091 T007, SPEC-094 T004 and T005 | the three boxes stay ticked, because the work of each task is done; a dated line says what was run. The coverage clause of SC-019 (T007) is **not met** in the 15 clustered cells of 30 | the `tasks.md` of both |
+| The description of the repository omits OpenCode | **open.** It is a write on GitHub, not done. Proposed text, which only adds the host: "Building an open, model-agnostic coordination layer for AI agents: inspectable decisions, evidence-aware scheduling, authorized execution, recovery and verifiable results. Experimental MCP/skills tooling for Claude Code, Codex and OpenCode; native acceptance and further intelligence remain gated." | GitHub, read on 2026-12-29 |
+| Items 8, 26, 53 | **open**, but earlier changes used a way without the snapshot: next section | – |
+
+### Items 8, 26 and 53: how earlier changes did it
+
+The addendum says that the documented way is the snapshot. `docs/development/SPEC_KIT.md` documents only that one, and it sets the human review
+back to `pending`. Merged changes used another way: they replaced only the lines of the changed hashes, or of the added ADRs, in the records in
+`current` mode: #1846 (22 records, four added lines each), #1856 (22 records, two replaced lines each), #2053 (24), #2074, #2084 and #2107
+(25 each). #2074 also renewed four hashes of evidence files.
+
+What the owner allowed in words:
+
+- **New schema files, #1846 only.** Decision 13 of the [decisions of 2026-11-30](../FOUNDER_DECISIONS_20261130.md) allows the four added lines of
+  the new SPEC-082 schemas "and nothing else in them". It does not cover the replaced hash of an edited file.
+- **The hash of an edited ADR or of `ARCHITECTURE.md`.** No permission in words was found for it in the decision records, neither for #1856 nor for
+  the later changes. #1856 says in its description that it replaces the two lines, and names no permission.
+- **The text edits of items 8 and 26.** Decision 9 of the [delegation of 2026-12-24](beta-owner-delegation-20261224.md) accepts the changes under
+  `docs/adr` that they ask for. It also says that, when an edit voids an approval or a hash, a separate dated note is added. It does not say that the
+  hash lines of the records may be replaced, and it does not name item 53 or `ARCHITECTURE.md`.
+
+No text makes it a general rule. So the steps below are how it was done, and not a permission to do it.
+
+In one commit:
+
+1. The three text edits that the addendum gives, as dated notes.
+2. In each of the 25 records, `authority_snapshot.hashes`: the new SHA-256 of `ARCHITECTURE.md`,
+   `docs/adr/0034-system-one-shadow-advisory-boundary.md` and `docs/adr/0045-hybrid-harness-evaluation-substrate.md`. That is 75 lines, and the diff
+   of the records shows nothing else.
+3. `python3 -m scripts.validate_spec_kit`, which compares the hashes.
+
+The 25 records are `specs/*/assurance.json` of SPEC-047, 051, 052, 053, 057, 058, 059, 068, 076, 077 and 080 to 094. Each one has the authority in
+`current` mode, the stage `draft`, `human_review` as `pending` and no review record. No approved or historical record has the hash of one of these
+three files as something to compare with the present: those records are in `historical` mode and are not touched. The two other files of item 26,
+`scripts/spec066_go_packet.py` and `specs/066-system-one-shadow/release-acceptance-alpha9.md`, are in no record.
+
+### A proposal for #321: a go that ends
+
+For the owner to decide; nothing of it is in the code. Today `_point` in `agent_braid/system_one_promotion.py` gives `advise` for any go whose
+manifest digest is the current one, however old it is.
+
+- A go gets a required date, `reviewBy`. The preview shows it, and it is part of the digest that the owner confirms, so the date cannot change
+  between the preview and the record.
+- After that day the active mode is `shadow`, with the reason `go-expired`. The day itself still counts. Recording goes on.
+- A renewal is a new go, with a new preview and a new confirmation. Nothing renews itself.
+- A go without a date counts as expired. So a go that exists today stops at the update, and its record stays valid and unchanged.
+- Suggested longest time: 30 days after the decision. A later date is refused.
+
+One consequence: a version from before the change refuses a registry that has the new field, and falls back to `shadow`. That is the safe side.
+
 No host, build or session was run for this file.

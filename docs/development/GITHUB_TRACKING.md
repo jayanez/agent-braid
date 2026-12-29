@@ -168,9 +168,9 @@ Private Project membership and custom status remain a separate verification.
 ### Deliberately unpublished milestones
 
 `unpublished_milestones` in `github-tracking.json` lists declared milestones that
-are deliberately kept off GitHub. It currently names only
+are deliberately kept off GitHub. It currently names
 `M4.6 — Claude Code dynamic workflows` (SPEC-052, SPEC-053, SPEC-057, SPEC-058
-and SPEC-059). Without the list, every post-merge and weekly full audit failed on
+and SPEC-059) and `Switchboard — single-host pilot` (SPEC-093). Without the list, every post-merge and weekly full audit failed on
 the roughly 370 operations that M4.6 always leaves pending, which hid real drift.
 
 The full audit (no scope flag) still computes and prints those operations: they

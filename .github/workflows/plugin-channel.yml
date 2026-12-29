@@ -1,0 +1,37 @@
+name: Watch plugin-dist
+
+# plugin-dist is what everybody gets who installs without --ref, and no host verifies it. This says every day whether its files are those
+# of a release that passes the documented check. It only reads: it prevents nothing, it makes a change of the branch noticeable.
+# Before the first attested release it passes with a warning, only while the branch stays where it is and only until a fixed day:
+# docs/tooling/plugin-releases.json and scripts/check_plugin_channel.py.
+on:
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  watch:
+    name: Check the files of plugin-dist
+    # A run by hand from another branch would use the list of that branch.
+    if: ${{ github.ref == 'refs/heads/develop' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+
+      - name: Compare plugin-dist with the releases of the list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/check_plugin_channel.py
