@@ -48,3 +48,10 @@ class ForecastPolicyTests(unittest.TestCase):
         r=request();r['policy']['maximumIntervalWidth']=0
         self.assertEqual('abstained',advise(r)['status'])
         r['mode']='off';self.assertEqual('disabled',advise(r)['status'])
+
+    def test_no_mode_is_assumed_and_off_keeps_the_reference(self):
+        r=request();del r['mode']
+        with self.assertRaisesRegex(ForecastError,'invalid-record-fields'):advise(r)
+        r['mode']='off';a=advise(r)
+        self.assertEqual(('disabled',None,'serial'),(a['status'],a['proposedAction'],a['selectedAction']))
+        self.assertIs(a['executionAuthorization'],False)

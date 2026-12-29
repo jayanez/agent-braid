@@ -16,10 +16,10 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
-from agent_braid import mcp_runtime
-from agent_braid import runtime_policy
+from agent_braid import cli, mcp_runtime
+from agent_braid import runtime_policy, tooling_mcp
 from agent_braid.tooling_mcp import (
     CHUNK_BYTES,
     INLINE_RESULT_BYTES,
@@ -70,6 +70,17 @@ class ToolingServiceTests(unittest.TestCase):
         result = self.service.invoke("execute", {}, threading.Event())
         self.assertEqual(result["status"], "refused")
         self.assertFalse(any("grant" in name.lower() for name in self.service.tools))
+
+    def test_both_server_commands_start_with_every_option_off(self):
+        roots = ["--source-root", str(self.source)]
+        for main, argv in ((cli.main, ["tooling", "serve", *roots, "--result-root", str(self.results)]),
+                           (tooling_mcp.main, [*roots, "--result-parent", str(self.results)])):
+            with self.subTest(argv=argv[0]), patch.object(tooling_mcp, "serve_stdio", new_callable=AsyncMock) as serve:
+                self.assertEqual(main(argv), 0)
+                config = serve.call_args.args[0]
+                self.assertEqual((config.runtime_enabled, config.grant_store, config.telemetry, config.system_one),
+                                 (False, None, "off", "off"))
+                self.assertEqual(ToolingService(config).tools, ("analyze-work", "analyze", "prepare"))
 
     def test_worktree_paths_must_be_in_operator_allowlist(self):
         request = {"gitAnalysisRequestVersion": "0.1.0-alpha",

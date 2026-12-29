@@ -440,7 +440,7 @@ Watch the same synthetic session in the [delegation overview](docs/assets/loom-d
 3. **See plans.** The plugin's `analyze-work` reports appear as plan maps: operations in dependency order, with "may collide", "must wait" and "independent" pairs. No time is invented for a plan.
 4. **Explore.** The Explore 3D view shows the same lanes in depth, with camera presets and fly-to-selected.
 
-The viewer is read-only, keeps no access log and makes no speedup claim; every event carries `executionAuthorization: false`. Supported hosts and limits: [hosts](docs/tooling/VIEWER.md#hosts). Guide: [docs/tooling/VIEWER.md](docs/tooling/VIEWER.md); spec: [SPEC-061](specs/061-activity-viewer/spec.md).
+The viewer is experimental and read-only, keeps no access log and makes no speedup claim; every event carries `executionAuthorization: false`. Supported hosts and limits: [hosts](docs/tooling/VIEWER.md#hosts). Guide: [docs/tooling/VIEWER.md](docs/tooling/VIEWER.md); spec: [SPEC-061](specs/061-activity-viewer/spec.md).
 
 </details>
 
@@ -484,11 +484,11 @@ command's required artifacts, destinations and acknowledgements.
 | `plan-git`, `verify-git`, `verify-plan` | Produce and reconstruct bounded Git replay evidence and advisory plans. |
 | `prototype-git` | Compare isolated patch preparation with serial scratch integration in disposable state. |
 | `propose-exchange`, `verify-exchange` | Produce and regenerate restricted anchored-sequence exchange evidence. |
-| `prepare-git-run`, `execute-git-run`, `recover-git-run`, `verify-git-run` | Prepare, explicitly authorize, recover or verify the bounded local Git runtime. |
-| `prepare-policy-run`, `verify-policy-plan`, `grant-policy-run`, `execute-policy-run`, `inspect-policy-run`, `recover-policy-run` | Prepare and reconstruct an operator policy, issue a digest-bound grant, then execute or inspect/recover the private result. |
-| `system-one capabilities`, `system-one decide` | Inspect or run opt-in offline synthetic decision diagnostics. |
+| `prepare-git-run`, `execute-git-run`, `recover-git-run`, `verify-git-run` | Experimental: prepare, explicitly authorize, recover or verify the bounded local Git runtime. |
+| `prepare-policy-run`, `verify-policy-plan`, `grant-policy-run`, `execute-policy-run`, `inspect-policy-run`, `recover-policy-run` | Experimental: prepare (serial unless you give `--mode parallel`) and reconstruct an operator policy, issue a digest-bound grant, then execute or inspect/recover the private result. |
+| `system-one capabilities`, `system-one decide` | Experimental: inspect or run opt-in offline synthetic decision diagnostics. |
 | `system-one report`, `system-one purge` | Count or delete the episodes recorded by the opt-in System One shadow mode (SPEC-066); both accept `--telemetry local`. |
-| `forecast capabilities`, `forecast predict`, `forecast advice`, `forecast inspect`, `forecast export`, `forecast serve-mcp` | Run opt-in local numeric forecasts and heuristic advice, or serve them over a read-only stdio MCP transport. |
+| `forecast capabilities`, `forecast predict`, `forecast advice`, `forecast inspect`, `forecast export`, `forecast serve-mcp` | Experimental: run opt-in local numeric forecasts and heuristic advice, or serve them over a read-only stdio MCP transport. |
 | `telemetry status`, `telemetry report`, `telemetry export`, `telemetry merge`, `telemetry purge`, `telemetry audit-logs` | Inspect, move or clear default-off local numeric telemetry; `purge` deletes only with `--yes`; `audit-logs` is a read-only comparison of the plugin's host MCP logs with the local store. |
 | `plugin setup` (including `--prune-stale`), `plugin discover`, `plugin doctor`, `plugin workspaces`, `plugin serve` | Configure and diagnose the native user plugin and its workspace registry; `--prune-stale` previews removing deleted worktree roots and unsafe registrations. |
 | `lightning init`, `lightning validate`, `lightning status`, `lightning purge`, `lightning run`, `lightning report` | Configure and inspect the opt-in Braid Lightning optimization laboratory; plan (`--dry-run`) or run rollouts with a verifiable reward (`--fake-hosts`, or real hosts on the subscription route after `plugin setup --lightning lab`); report per-host results; delete runs. |
