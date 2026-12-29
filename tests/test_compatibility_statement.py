@@ -8,8 +8,10 @@ import contextlib
 import copy
 import io
 import json
+import os
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -219,8 +221,10 @@ class RequestTests(unittest.TestCase):
         self.service = core.ToolingService(core.ToolingConfig(self.repo, base / "results"))
 
     def git(self, *args) -> str:
+        # GIT_DIR of a Git hook would send these commits to the repository of the user, also with `-C`.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         return subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                               "-c", "commit.gpgSign=false", *args], check=True, capture_output=True, text=True).stdout.strip()
+                               "-c", "commit.gpgSign=false", *args], check=True, capture_output=True, text=True, env=env).stdout.strip()
 
     def requests(self) -> list[tuple[str, dict]]:
         self.git("init", "-q")
@@ -293,20 +297,30 @@ class CommandTests(unittest.TestCase):
         named = section("### Commands").split("**Experimental and not covered:**")[1]
         self.assertEqual(set(re.findall(r"`([^`]+)`", named)), set(commands()) - set(COMMANDS))
 
+    def assert_refused(self, command: list[str]):
+        with self.subTest(command[:2]), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertNotEqual(cli.main(command), 0)
+
     def test_a_refused_command_does_not_have_status_0(self):
-        """The commands whose refusal no other test runs through `main`. The store is a file here: never the one of the user."""
+        """The commands whose refusal no other test runs through `main`.
+
+        `telemetry purge` is a real one. The store is a file here, and HOME is a temporary directory too, so that the purge
+        does not reach the store of the user when the code looks for it in another way."""
         with tempfile.TemporaryDirectory() as name:
             base = Path(name).resolve()
             store = base / "store"
             store.write_text("not a directory")
             place = ["--home", str(base / "home")]
-            with mock.patch.object(tooling_telemetry, "default_directory", return_value=store):
+            with mock.patch.object(tooling_telemetry, "default_directory", return_value=store), \
+                    mock.patch.dict(os.environ, HOME=str(base / "user")):
+                os.environ.pop("AGENT_BRAID_HOME", None), os.environ.pop("XDG_DATA_HOME", None)
                 for command in (["telemetry", "status"], ["telemetry", "report"], ["telemetry", "purge"],
                                 ["telemetry", "export", str(base / "batch")], ["telemetry", "merge", str(base / "absent")],
                                 ["plugin", "workspaces", *place, "--apply"], ["plugin", "discover", *place, "--max-entries", "0"]):
-                    with self.subTest(command[:2]), contextlib.redirect_stdout(io.StringIO()), \
-                            contextlib.redirect_stderr(io.StringIO()):
-                        self.assertNotEqual(cli.main(command), 0)
+                    self.assert_refused(command)
+                # Without the extra `tooling`. The submodule too: once it is imported, blocking `mcp` alone lets the server start.
+                with mock.patch.dict(sys.modules, {"mcp": None, "mcp.server.stdio": None}):
+                    self.assert_refused(["plugin", "serve", *place])
 
     def test_a_command_or_an_option_taken_away_is_found(self):
         for name, options in COMMANDS.items():
