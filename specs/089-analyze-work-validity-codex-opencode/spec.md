@@ -141,8 +141,8 @@ threshold.
 **REQ-010 Threshold.** For each host, over 10 prompts and 3 repetitions with explicit invocation, 10 of 10
 prompts are valid with at most one retry after a refusal by Agent Braid, and at least 8 of 10 are valid at the
 first attempt. A prompt counts only if all three repetitions are valid. Every `analyze-work` call that was
-started is an attempt, and a session with an unreadable line is a miss. A request for an analysis in another way
-before the first call has ended leaves no valid first attempt. Where the stream does not show the order or the
+started is an attempt, and a session with an unreadable line is a miss. A request for an analysis in another way, or for a
+tool that is in no closed list, before the first call has ended leaves no valid first attempt. Where the stream does not show the order or the
 number of the calls, the reading that counts against the host is taken. No prompt misses the first attempt on
 all three hosts. The words valid, first attempt, retry and void session have the meaning of section 2 of the
 T001 record.
@@ -151,7 +151,7 @@ T001 record.
   miss the first attempt in one different repetition, or one session is not valid within a retry, or one
   prompt misses the first attempt on the three hosts, or in one session a valid call follows one that was only
   started, one on an unreadable line, or one inside another tool, or a refused call of the tool `analyze` or of the
-  command line, or overlaps a refused one that could be the first, or the independent count of a session differs from its stream, then the verdict is a miss in each case, and without them it is `meets`.
+  command line, or overlaps a refused one that could be the first, or follows a request for a tool that is in no closed list, also one that the router of the host stopped and that the stream never shows, or the independent count of a session differs from its stream, then the verdict is a miss in each case, and without them it is `meets`.
 
 **REQ-011 Prompts and their author.** Each prompt is one fixed sentence that names the tool, followed by plain
 English without AIM vocabulary. Its author has no access to the guidance, the tool text, the scorer, this
@@ -236,9 +236,10 @@ delegation, in the
 - Risk: a miss is a real possibility. No host met this threshold in the last held-out run (REQ-006, REQ-010).
 - Risk: a host has no working subscription route. Then it is `unobserved`, or it is measured by API and AXM-07
   stays open (REQ-005, REQ-007).
-- Risk: the stream of a host does not show what the count needs, for example a call that was only started. The
-  route trials show it before the cycle. Then an independent count is compared for each session, and a difference is a miss; a
-  host without such a count has no route (REQ-005, REQ-010, REQ-012).
+- Risk: the stream of a host does not show what the count needs, for example a request that the router of the host
+  stopped. A start event for the other calls does not show that nothing is hidden. Unless the stream carries every request as the
+  model wrote it, an independent count is compared for each session, and a difference is a miss; a host that needs such a count and has none
+  has no route (REQ-005, REQ-010, REQ-012).
 - Risk: a prompt has two right answers. The reader of the package check looks for it (REQ-002).
 - Risk: a result is read as a claim about all builds or models of a host (REQ-004).
 - Assumption: SPEC-079 T010 converges (REQ-008).

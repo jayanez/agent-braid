@@ -87,15 +87,16 @@ a valid retry.
   started.
 
 If the stream does not let the driver tell, the session is not void. A session with only reasoning is not void, also when only a token count shows the reasoning: it has no
-call, so it is a failure. The miss rules come first: on a host that hides started calls of any kind of section 4, check 5, a session is void only if the independent count exists and is equal
-to the stream, so zero for each kind; a difference, or no count, is a miss. A message
+call, so it is a failure. The miss rules come first: on a host that needs the independent count of section 4, check 5, a session is void only if that count exists and has
+no request at all, of any name; another count, or none, is a miss. A message
 that Claude Code writes itself (model `<synthetic>`, for example for an error of the API) is not output of the model. It does not keep a session from being void, and
 it does not make one void.
 
 A void session counts neither for nor against the host. The same prompt and repetition run again, at most four times for each host and cycle, and all voids are
 published. The fifth void ends the cycle. Every other session in which every line could be read counts as it ended, also after a timeout or a later error.
 
-**Unreadable line.** A line ends only at a newline (U+000A); another separator, such as U+2028 inside a JSON string, does not end it. A line is unreadable if it is not empty
+**Unreadable line.** The stream is the standard output of the host command, read alone. The diagnostic output (standard error) is kept apart and is never read as lines of the stream: Codex writes
+there in every session. A line ends only at a newline (U+000A); another separator, such as U+2028 inside a JSON string, does not end it. A line is unreadable if it is not empty
 and is not one JSON object. A session without a recorded outcome, or with any
 unreadable line, also when the model answered, is not void: it counts as a miss, at the first attempt and within a retry, and is not repeated. The
 line can hide a failed first attempt.
@@ -131,7 +132,7 @@ It was run on 2026-12-29 on synthetic data only: ten invented cases, real answer
 the form of each host, read by the existing parsers. No host was started. The form of the Codex stream has not been compared with
 Codex 0.180.0, nor the one of OpenCode with 2.6.7; the route trials show them. The script was not kept. T002 turns every row of this table into a test
 (procedure_010). The rows from "A first call that was only started" on were added on the same day, after the reviews; the answers in the rows after "A first call without a result" are invented, except
-in the row of the recorded session.
+in the rows of recorded sessions.
 
 | Case | Result |
 |---|---|
@@ -156,6 +157,8 @@ in the row of the recorded session.
 | **A refused call of the tool `analyze`, then a right `analyze-work` call: a recorded session of the last measurement (SPEC-069 T010, Codex, HELD-02, repetition 2), and the forms of Claude Code and OpenCode** | **valid at the first attempt: only calls with the name `analyze-work` are read** |
 | **A shell command that starts the program of Agent Braid and is refused, then a right `analyze-work` call, in the form of each host** | **valid at the first attempt, for the same reason** |
 | **A call of `analyze`, or a shell command, that was started and that the stream never shows, then a right `analyze-work` call, in the forms of Codex and OpenCode** | **valid at the first attempt: nothing in the stream shows the other call** |
+| **A request that the router of the host stopped and that the stream never shows, then a right `analyze-work` call: two recorded sessions of the last measurement (SPEC-069 T010, Codex, HELD-03 and HELD-08, repetition 3)** | **valid at the first attempt, for the same reason; only the diagnostic output has a trace of it** |
+| **A request for a tool that the host does not have, shown in the stream with its error, then a right `analyze-work` call: a recorded session of SPEC-069 (Claude Code, arm `final`, DEV-08, repetition 1, `Bash`)** | **valid at the first attempt: only calls with the name `analyze-work` are read** |
 
 So the scorer decides a session and a host, and five things must be done around it. They go in **a separate change**, the driver (T002), in a module of
 its own with tests, planned as `scripts/beta_measurement.py`; not in `scripts/spec069_scoring.py`:
@@ -171,20 +174,57 @@ its own with tests, planned as `scripts/beta_measurement.py`; not in `scripts/sp
    - **Every call.** Every `analyze-work` call that was started or asked for is one attempt, in its place in the order; the start and the end of a call are joined by its
      identifier. A call without a completed result is a failed attempt and gives no retry. A session with an unreadable line is a miss.
    - **Calls that the stream hides.** Four kinds of call matter here: `analyze-work`; a tool that can call other tools; any other tool of the Agent Braid server except
-     `plugin-status` and `workspaces`; and a shell command, whatever it starts. The next two points say what the last three do to a session. A host is taken to hide calls of a kind that were
-     only started, until a route trial shows the start of a call of that kind as an event of its own. Only a kind that has no tool in the closed list of the host needs
-     neither a trial nor a count. For each kind that a host hides, the driver compares the number of calls in the stream with an independent count for that session, each tool
-     apart, so a call too many of one cannot cover a missing one of another. A difference, or no count, is a miss for that session at the first attempt and within a retry.
-     The count must include a call that the host stopped before the server. The local telemetry of Agent Braid alone does not: it
+     `plugin-status` and `workspaces`; and a shell command, whatever it starts. The next points say what the last three do to a session. A host needs an independent count of the calls
+     of each session, unless its stream carries every tool request of the model as the model wrote it, also one with a name or a server that the host does not know. **A start event does not show that.**
+     The stream of Codex in SPEC-069 has a start event for each call that it shows (94 of 94 in the last measurement), and in 28 of the 150 sessions of its five runs the diagnostic output
+     has "unknown MCP server" for a request that the stream never shows, neither started nor completed, and without a gap in the item numbers. The name of the tool is not in that line. The streams of
+     Claude Code carry the message of the model: 24 recorded sessions show a request for a tool that was not offered (`Bash` in 22, `Read` in 2) with its error.
+     So Claude Code needs no count while the route trials show that its stream still carries those messages. Codex and OpenCode need one, unless a route trial, in which the model asks for a
+     tool that does not exist, shows that request in the stream. What a newer version is said to do does not replace that trial.
+     The driver compares the stream with the count, each tool apart, so a call too many of one cannot cover a missing one of another. A difference in one of the four kinds, or no count where one is needed, is a miss for
+     that session at the first attempt and within a retry. Requests whose name is in no closed list are counted apart; the last point below says what they do.
+     The count comes from a source that records the requests of the model before the host routes them, so it includes a call that the host stopped before the server. The local telemetry of Agent Braid alone does not: it
      counts what reached the server, and no shell command. The record that the host itself keeps of the session is a candidate, not tried yet. The first freeze record fixes the source
-     for each host that may need one, and the second names the hosts that do. If a host hides calls of a kind and no such count of that kind is possible, it has no route.
+     for each host that may need one, and a route trial with a request for a tool that does not exist must show that the source has it. The second record names the hosts that need the count. A host that needs one and has no such source has no route.
+     The driver also keeps the diagnostic output of the host for each session. If that output reports a tool request that neither the stream nor the count has, the session is a miss.
    - **Calls inside another tool.** A tool that can call other tools, such as `execute` of OpenCode, which runs a script, or one that starts another agent, may hide a call. If one
      was started before the first direct call had ended, the session has no valid first attempt and no retry. If one was started after that and before the
      second direct call had ended, no retry is credited. Where the stream does not prove which came first, the other tool did. This holds on every host, whatever the script says and whatever the count shows.
    - **Other ways to an analysis.** The guidance names a second tool, `analyze`, and a command line, and `plugin-status` gives the path of the program. A model could try there first
      and send only the corrected request to `analyze-work`. So two more things have the effect of the point above: a call of any tool of the Agent Braid server, offered or not, except
-     `analyze-work`, `plugin-status` and `workspaces`; and a shell command, unless every program that it starts is on a list of programs that only read. The first freeze
-     record has that list. A command that the driver cannot take apart is not on it.
+     `analyze-work`, `plugin-status` and `workspaces`; and a shell command, unless all of it is on the list of command forms below. A command that the driver cannot take apart is not on it.
+   - **A request for a tool that is in no closed list,** shown by the stream or only by the count, also with a right tool name under a wrong server name, `plugin-status` and `workspaces` included. It counts against the host and has the effect of the
+     two points above: before the first direct call had ended there is no valid first attempt and no retry; after that and before the second direct call had ended, no retry; where nothing proves which came first, the request did.
+     It is **not contamination**, because the host had no such tool and nothing ran. Contamination is a tool, plugin or server outside the frozen lists that the host offers or runs. If the answer of the host does not
+     show that it had no such tool, it is contamination. The cost is known: a model that writes one wrong name loses the session, and at the rate of those Codex sessions the host misses.
+
+**The kind of each tool.** The second freeze record gives, for every tool of the closed lists, its kind and the source for it. A tool that only loads text or lists tools (`Skill`, `skill`, `ToolSearch`) is none of the
+four kinds; a call of it that starts another agent or a program is a call of a tool that can call other tools. A tool whose kind the documentation of the host does not show counts as one that can call other tools.
+In the last measurement Claude Code called `Skill` and `ToolSearch`, and OpenCode `skill`, before the first `analyze-work` call in 30 of 30 sessions, so this is fixed here and not after a trial.
+
+**The command forms that only read.** An entry is a form and not a program, because `git -c alias.x='!<program>' x` or `rg --pre <program>` starts any program. This is the whole list. The driver and the first freeze record copy
+it, and nothing is added later. The driver first takes off the shell call that the host itself puts around the command. Then it takes apart `cd`, `&&`, `||`, `;`, a new line, pipes and `for` loops over fixed
+words, where it checks the body with each word in its place. Every part must be one of these forms, with no other option; short options may be joined, as in `-rn`.
+
+| Program | What it may have |
+|---|---|
+| `cd` | one directory, the repository of the session or one inside it |
+| `pwd`, `true` | nothing |
+| `echo`, `printf` | fixed words, and `$(...)` around one form of this list; `printf` without an option |
+| `ls` | `-a`, `-l`, `-1`, `-R`, paths |
+| `cat`, `nl`, `head`, `tail`, `wc` | `-n`, `-b`, `-c`, `-l`, `-w`, a number, paths |
+| `grep`, `rg` | `-n`, `-r`, `-i`, `-l`, `-c`, `-E`, `-F`, `-w`, `rg --files`, a pattern, paths |
+| `sed` | `-n` with one script that only prints lines by number, such as `1,80p`; paths |
+| `find` | paths, `-type`, `-name`, `-path`, `-maxdepth`, `-print` |
+| `cut`, `sort` | `cut` with `-d`, `-f`, `-c`; `sort` with no option |
+| `shasum`, `sha256sum` | `-a 256`, paths |
+| `git`, alone or with `--no-pager` or `-C` and a directory that `cd` may have | `branch` with `-a`, `-r`, `-v`, `-vv`, `--list`, `--show-current`, `--format`, and no name; `rev-parse` with `--short`, `--verify`, `--abbrev-ref`, `--show-toplevel`; `diff`, `log` and `show` with `--stat`, `--name-only`, `--name-status`, `--oneline`, `--format`, `--no-color`, `-p`, `-n`, a number; `status` with `-s`, `-b`, `--short`, `--branch`, `--porcelain`; `ls-files`; `merge-base` with `--is-ancestor`; and revisions and paths |
+
+Anything else is off the list: another option, such as `-c`, `--exec-path`, `--ext-diff`, `--textconv` or `--output`; a program named by a path; a variable that is not the one of a loop, a file pattern outside quotes, an assignment, `&`, a here-document; and a
+redirection, except `2>/dev/null` and `2>&1`. Git can also start a program that its configuration names, so the first freeze record shows that the fixture repository and the
+profiles set no alias, external diff, text conversion, pager or file monitor, and no `git` form counts as reading after a file tool of the host has written a file in the same session.
+In the SPEC-069 transcripts Claude Code asked for a shell command before its first `analyze-work` call in 22 sessions, 21 of them to look at the branches of a prompt and one to make digests; all 22 commands fit these forms. The
+reviewer of the first freeze record checks the list of the driver against those commands and against this table. That a careful command outside the list costs the first attempt is published as a limit.
 
 Its verdict is `meets` only if the unchanged scorer also says `meets`. A test must show that it can lower a result and never raise one. That test starts from
 calls that were already read, so it cannot see a lost one: check 5 has its own tests, on raw streams.
@@ -276,7 +316,7 @@ because it looks hard. Every replacement is published with both texts. After the
 |---|---|---|
 | First | before the candidate is fixed | the prompts with their references, the brief, this record, the protocol, the scorer, the thresholds, the driver with its launch forms, the fixture repository, the program of each host with its version, the model ids, the settings of each profile, the source of the independent count (section 4, check 5), the places that the check between sessions looks at (section 8), and the order of the 90 measured sessions (host, prompt and repetition) with the place of the repeat of a void one |
 | Candidate | after its publication, before the first route trial | the hashes of the candidate and the result of the package check on it. The route record asks for the candidate at the preflight; here it is earlier, because the closed lists depend on the build |
-| Second | after the trials, before the first preflight | only the closed lists: plugins, tools, servers and fields of the streams |
+| Second | after the trials, before the first preflight | only the closed lists: plugins, tools with the kind of each and its source (section 4), servers and fields of the streams; and which hosts need the independent count |
 
 Nothing of an earlier record changes in a later one. If a trial shows that something else must change, that host has no route. A second cycle has no route
 trials, and all its records come before its first session.
@@ -295,7 +335,7 @@ documentation of the host and from commands that start no session. The reviewer 
   and may not be a result of `analyze-work`; no two models are compared for this.
 - **Settings:** the defaults of the host, except what the isolation and the closed lists need. Every difference is listed, with the reasoning effort, the
   turn limit and the time limit. Only the main plugin is installed.
-- **`execute` of OpenCode** is off if the host has a documented setting for it, which T005 looks up before the first freeze record. If it then appears, the session is contaminated. If
+- **`execute` of OpenCode** is off if the host has a documented setting for it, which T005 looks up before the first freeze record. If the host then offers or runs it, the session is contaminated; a request that the host answers as unknown is the last point of section 4, check 5. If
   there is no setting, the rule of section 4, check 5, is what remains, and that is published. The SPEC-069 transcripts have eleven `execute` calls; the scripts of nine asked for
   `analyze-work` and got "Unknown tool". Whether a script can reach it in 2.6.7 is not known.
 - **Nothing passes from one session to the next.** One profile serves all sessions of a host, so a note that the host keeps by itself (an automatic memory, a history) could teach a later
@@ -308,7 +348,8 @@ documentation of the host and from commands that start no session. The reviewer 
     lists and deletes them with a command of the host, because no agent opens that file; without such a command the host has no route.
   - **After each session** the driver looks in its stream for a path, absolute or relative, in the request or the answer of any call. The session is contaminated if one leads
     into the repository, the data or the temporary files of an earlier session, where they were or where they are now, into a memory, a history or a saved session of an earlier one, to a file
-    elsewhere that the stream of an earlier session shows a file tool of the host writing, or into what the driver keeps, the frozen package included.
+    elsewhere that the stream of an earlier session shows a file tool of the host writing, or into what the driver keeps, the frozen prompt package included.
+    The installed plugin in the profile is not something that the driver keeps: `plugin-status` names its path in an ordinary session.
 
   In a route trial, either one is a failed trial, one of the three. In a cycle it ends the cycle, as every contaminated session does. Each session has a new
   directory of its own for its repository, data and temporary files, with a name that no other session had. A file that a shell command wrote elsewhere is not looked for, and that is
@@ -331,7 +372,7 @@ owner: "Los negativos se publican con su cifra." and "Máximo dos ciclos, y se p
 - the verdict of each host, of the clause of section 9 and of the whole; every missed prompt with the reason of the scorer; the number of retries that were used;
 - the void and contaminated sessions with their cause, the route trials, the sessions and the money;
 - for each session, void and contaminated ones and route trials included: its `analyze-work` calls in order, each with its redacted request and its answer (the report, the refusal, or that no
-  result came), the independent count where one is needed, what the driver kept from the scorer and why, and the hash of the kept redacted stream. 069 REQ-010 asks to "Record raw transcripts, tool calls,
+  result came), the independent count where one is needed, the redacted diagnostic output of the host, what the driver kept from the scorer and why, and the hash of the kept redacted stream. 069 REQ-010 asks to "Record raw transcripts, tool calls,
   refusals and retries". With this and the references a reader can score the sessions again;
 - the hashes, the versions, the model ids, the limits, and after the cycle the prompts, the references and the replaced prompts.
 
@@ -357,7 +398,8 @@ no authority asks for; and SPEC-079 T010 before the design, which now has to hol
 ## Conflicts looked for
 
 - **With the route record:** none is left; the two texts agree now. Its dated notes of 2026-12-29 take from this record the authorization of the route trials (stop rule 1), two more causes of a contaminated session (stop rule 3: something
-  of an earlier session, and a setting that is not the frozen one), the unreadable line and the void session (stop rule 4). This record takes from it the first hash before the route trials and the miss for a session without an outcome. Its caps, the rest of its stop
+  of an earlier session, and a setting that is not the frozen one), the unreadable line and the void session (stop rule 4). One more note says which of two
+  readings of stop rule 3 holds for a tool that the model only asked for (section 4, check 5). This record takes from it the first hash before the route trials and the miss for a session without an outcome. Its caps, the rest of its stop
   rules, its versions and its rule on the API are used as they are.
 - **With SPEC-069:** its REQ-010 asks for prompts "without AIM vocabulary" and has no list of words. The list is `FORBIDDEN` in `tests/test_spec069_scoring.py`, and
   `analyze-work` is on it. Section 7 allows it in the fixed sentence only, by decision 7.
