@@ -83,10 +83,14 @@ def _read_config(path: Path) -> tuple[dict, dict | None]:
     return {'path': str(path), 'status': 'ok'}, parsed
 
 
-def configurations(project: Path | None) -> list[tuple[Path, dict]]:
-    """Every configuration file that can be read, with its content: the global ones first, then those of `project`."""
+def configurations(project: Path | None) -> tuple[list[tuple[Path, dict]], bool]:
+    """Every configuration file that can be read, with its content, and whether that is every one that exists.
+
+    The global ones come first, then those of `project`."""
     chain = _chain(Path(project).expanduser().absolute()) if project is not None else None
-    return [(path, parsed) for path in _config_files(chain) if (parsed := _read_config(path)[1]) is not None]
+    read = [(path, *_read_config(path)) for path in _config_files(chain)]
+    return ([(path, parsed) for path, _, parsed in read if parsed is not None],
+            all(report['status'] in ('ok', 'absent') for _, report, _ in read))
 
 
 def _is_plugin_source(source: str) -> bool:
@@ -116,7 +120,7 @@ def _source_remedies(sources: list[dict]) -> list[str]:
         if Path(item['configFile']).parent == global_directory() and shared[item['source']] == 1:
             remedies.append(shlex.join(['opencode', 'plugin', 'remove', item['source']]))
         else:
-            remedies.append(f"remove one entry {shlex.quote(item['source'])} from {item['configFile']}")
+            remedies.append(f"remove one entry {shlex.quote(item['source'])} from {shlex.quote(item['configFile'])}")
     return remedies
 
 

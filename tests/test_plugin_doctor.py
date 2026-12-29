@@ -144,6 +144,30 @@ class PluginDoctorTests(unittest.TestCase):
         report = self.doctor('--host', 'opencode', '--plugin-root', str(plugin))
         self.assertIn(str(config), report['problems'][0]['next'])
 
+    def test_an_opencode_configuration_that_cannot_be_read_is_not_a_clean_result(self):
+        self.install()
+        arguments = ('--host', 'opencode', '--project', str(self.base), '--plugin-root', str(self.package()))
+        self.assertEqual(self.doctor(*arguments)['notChecked'], ['host-connection'])
+        self.put('.config/opencode/opencode.json', '{ bad')
+        (self.base / 'opencode.json').write_text(json.dumps({'mcp': {'zz': {'command': ['/venv/bin/agent-braid']}}}))
+        report = self.doctor(*arguments)
+        self.assertEqual(report['notChecked'], ['host-connection', 'standalone-installation'])
+        self.assertEqual(self.codes(report), ['duplicate-server'])  # what the other file has is still shown
+        self.assertEqual(self.doctor('--support', *arguments)['notChecked'], ['host-connection', 'standalone-installation'])
+
+    def test_a_remedy_in_words_quotes_what_it_takes_from_a_configuration(self):
+        self.install()
+        plugin = self.package()
+        project = self.base / 'p r;x'
+        project.mkdir()
+        config, name, source = project / 'opencode.json', 'z$(z)', '/a b/plugins/agent-braid'
+        config.write_text(json.dumps({'plugins': [source, source], 'mcp': {name: {'command': ['/venv/bin/agent-braid']}}}))
+        report = self.doctor('--host', 'opencode', '--project', str(project), '--plugin-root', str(plugin))
+        self.assertEqual(self.codes(report), ['duplicate-plugin-source', 'duplicate-server'])
+        for item, value in zip(report['problems'], (source, name)):
+            self.assertIn(shlex.quote(str(config)), item['next'])
+            self.assertIn(shlex.quote(value), item['next'])
+
     def test_the_support_report_has_nothing_from_the_computer(self):
         """A sentinel in every input: none is in the report, and every value has a closed form."""
         mark = 'sentinel'

@@ -68,13 +68,15 @@ def _codex_servers() -> list[tuple[str, str]]:
     return [(name, shlex.join(['codex', 'mcp', 'remove', name])) for name in _names(value.get('mcp_servers'))]
 
 
-def _opencode_servers(project: Path | None, plugin_root: Path) -> list[tuple[str, str]]:
+def _opencode_servers(project: Path | None, plugin_root: Path) -> tuple[list[tuple[str, str]], bool]:
+    """The servers of the files that can be read, and whether that is every file that exists."""
     found = []
-    for path, parsed in plugin_opencode.configurations(project):
+    configurations, complete = plugin_opencode.configurations(project)
+    for path, parsed in configurations:
         servers = parsed.get('mcp')
-        found += [(name, f'remove the server {json.dumps(name)} from "mcp" in {path}') for name in _names(servers)
+        found += [(name, f'remove the server {shlex.quote(name)} from "mcp" in {shlex.quote(str(path))}') for name in _names(servers)
                   if name != plugin_opencode.SERVER_NAME or plugin_opencode.server_differences(servers[name], plugin_root)]
-    return found
+    return found, complete
 
 
 def _skill_directory(host: str) -> Path:
@@ -94,8 +96,10 @@ def find(host: str, plugin_root: Path, legacy, project: Path | None = None) -> t
     host = host_registry.stored_input(host, 'plugin-assets')
     complete = True
     try:
-        servers = {'claude': _claude_servers, 'codex': _codex_servers,
-                   'opencode': lambda: _opencode_servers(project, plugin_root)}[host]()
+        if host == 'opencode':
+            servers, complete = _opencode_servers(project, plugin_root)
+        else:
+            servers = {'claude': _claude_servers, 'codex': _codex_servers}[host]()
     except (OSError, ValueError, RecursionError):
         servers, complete = [], False
     try:
