@@ -1242,12 +1242,12 @@ and what blocks the deletion.
 |---|---|
 | Registry with its backup copy: repositories, worktrees, consents, execution settings; and the owner decisions on System One (`system-one-promotion.json`) | yes |
 | Results: analysis reports and execution runs of every repository | yes |
-| Local telemetry and the tokens of the activity viewer | yes. After `0.1.0-alpha.10`: with `AGENT_BRAID_HOME` set, only the telemetry of that home goes, and the one written without the variable is listed and stays |
+| Local telemetry and the tokens of the activity viewer | yes. After `0.1.0-alpha.10`, when `AGENT_BRAID_HOME` or `--home` selects a home that is not the default one, only the telemetry in that home goes. The telemetry written without the variable, also by a server started with `--home`, and the viewer tokens are listed and stay: to delete them, run the command without the variable and without `--home` |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
 | Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
 | Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` with a copy of the index, and `agent-braid-config-*` in the system temporary directory) | after `0.1.0-alpha.10`: yes, with the same conditions as the line above, and any that holds something else than files of this user is listed and stays. In `0.1.0-alpha.10`: no, and not listed: delete them by hand |
 | The settings of the companion, in the directory of its record | no: without them, a companion that you turned off would be on again |
-| Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning` |
+| Laboratory stores: System One shadow, harness spans, Braid Lightning | only with `--include system-one`, `--include otel-spans` or `--include lightning`. System One has one place for the user, so it goes whatever home is selected. After `0.1.0-alpha.10`, the spans follow the rule of the telemetry above |
 | Execution grant stores, forecasting state, receipts of the capture laboratory (`~/.agent-braid`) and another Agent Braid home | no: listed with their paths when they are found |
 | `.DS_Store` files that macOS Finder left in these directories | with their directory: listed, and deleted or kept as it is |
 | Your repositories, files that you exported, receipts of an old Python installation | no |

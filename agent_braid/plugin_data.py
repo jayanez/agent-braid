@@ -63,6 +63,7 @@ _HOLDS = {'registry': 'repositories, consents and execution settings, with their
 
 
 _FOREIGN = 'is not something that Agent Braid writes'
+_DEFAULT = 'to delete it, run this again without AGENT_BRAID_HOME and without --home'
 
 
 def _shared() -> Path:
@@ -95,14 +96,18 @@ class _Scan:
         self.finder: list[Path] = []
         self.seen: dict[Path, tuple[int, int]] = {}  # the identity of each file and directory of this user
         shared = _shared()
-        # With the variable set, the counters and spans here are those of the sessions without it: another home's.
-        self.others = ({shared / 'telemetry', shared / 'otel-spans'} if os.environ.get('AGENT_BRAID_HOME')
-                       and home not in (shared, registry.default_home()) else set())
+        # Every session without AGENT_BRAID_HOME shares these counters and spans, and the user has one set of viewer tokens.
+        # They go with the default home only, however another home was selected: with the variable or with --home.
+        default = home in (shared, registry.default_home())
+        self.others = set() if default else {shared / 'telemetry', shared / 'otel-spans'}
         self._root(home, _HOME + (_SHARED if home == shared else _FOLLOWING))
         if home != shared:
             self._root(shared, _SHARED, others=_HOME)  # on Linux another home can be there
         for viewer in dict.fromkeys(_viewers()):
-            self._root(viewer, _VIEWER)
+            if default:
+                self._root(viewer, _VIEWER)
+            elif os.path.lexists(viewer):
+                self._keep(viewer, f'{_HOLDS["viewer"]}, which are the same for every Agent Braid home; {_DEFAULT}')
         try:
             roots = registry.registered_roots(home)[1]
         except (registry.RegistryError, OSError):
@@ -146,8 +151,7 @@ class _Scan:
             if match is None:
                 self._unknown(path)
             elif path in self.others:
-                self._keep(path, 'written without AGENT_BRAID_HOME, so it is of another Agent Braid home; unset the variable '
-                                 'and run this again for it')
+                self._keep(path, f'written without AGENT_BRAID_HOME, so it can be of another Agent Braid home; {_DEFAULT}')
             elif match not in others:
                 self._store(path, *match[1:])
 

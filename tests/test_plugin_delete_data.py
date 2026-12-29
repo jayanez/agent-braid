@@ -77,12 +77,33 @@ class DeleteDataTests(Base):
             code, output, err = self.delete('--yes')
             self.assertEqual((code, output['status']), (0, 'deleted'), err)
             self.assertEqual([area['paths'] for area in output['areas'] if area['name'] == 'telemetry'], [[str(other / 'telemetry')]])
-            self.assertIn(str(self.shared / 'telemetry'), {entry['path'] for entry in output['kept']})
+            self.assertLessEqual({str(self.shared / 'telemetry'), str(self.viewer)}, {entry['path'] for entry in output['kept']})
             self.assertFalse(other.exists())
             self.assertEqual(tree(self.shared / 'telemetry'), before)
             # The default home, named while the variable is set, still has the counters that its sessions wrote.
             self.assertEqual(self.delete('--yes', '--home', self.home)[1]['status'], 'deleted')
-            self.assertFalse((self.shared / 'telemetry').exists())
+            self.assertFalse((self.shared / 'telemetry').exists() or self.viewer.exists())
+
+    def test_a_home_of_the_option_leaves_what_every_home_shares(self):
+        self.fill()
+        self.laboratory()
+        shared = [self.shared / 'telemetry', self.shared / 'otel-spans', self.viewer]
+        before = [tree(path) for path in shared]
+        other = self.user / 'other home'
+        self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes', '--home', other)[0], 0)
+        code, output, err = self.delete('--yes', '--home', other, '--include', 'otel-spans')
+        self.assertEqual((code, output['status']), (0, 'deleted'), err)
+        self.assertFalse(other.exists())
+        self.assertEqual([tree(path) for path in shared], before)
+        reasons = {entry['path']: entry['reason'] for entry in output['kept']}
+        for path in shared:
+            self.assertIn('run this again without AGENT_BRAID_HOME and without --home', reasons[str(path)])
+        # System One has one place too, and goes with any home when it is named.
+        self.assertEqual({Path(path).name for area in self.delete('--yes', '--home', other, '--include', 'system-one')[1]['areas']
+                          for path in area['paths']}, {'system-one', 'system-one-replay'})
+        # What the reason says does delete them.
+        self.assertEqual(self.delete('--yes', '--include', 'otel-spans')[1]['status'], 'deleted')
+        self.assertFalse(any(path.exists() for path in shared))
 
     def test_deletes_everything_after_one_question_and_nothing_else(self):
         self.fill()
@@ -296,7 +317,7 @@ class DeleteDataTests(Base):
             self.assertIn(str(self.shared), {entry['path'] for entry in output['kept']})
             self.assertFalse(custom.exists())
             self.assertTrue((self.shared / 'registry.json').is_file())
-            self.assertFalse((self.shared / 'telemetry').exists())
+            self.assertTrue((self.shared / 'telemetry').is_dir() and self.viewer.is_dir())
             self.assertEqual(self.delete('--yes')[1]['status'], 'deleted')
             self.assertFalse(self.shared.exists())
 
