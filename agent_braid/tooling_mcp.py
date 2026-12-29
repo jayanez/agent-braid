@@ -15,6 +15,7 @@ import hashlib
 import itertools
 import json
 import math
+import os
 import re
 import sys
 import tempfile
@@ -1287,6 +1288,15 @@ async def _read_resource_bounded(service: ToolingService, uri: str) -> tuple[str
         raise
 
 
+def drop_opentelemetry_variables() -> None:
+    """Every stdio server calls this before it imports the SDK.
+
+    The SDK reads these variables on import, and a value it cannot load ends the server. Agent Braid uses none.
+    """
+    for name in [name for name in os.environ if name.startswith("OTEL_")]:
+        del os.environ[name]
+
+
 async def serve_stdio(config: ToolingConfig, stdin: Any = None, stdout: Any = None) -> None:
     """Serve MCP over stdio with bounded input.
 
@@ -1294,6 +1304,7 @@ async def serve_stdio(config: ToolingConfig, stdin: Any = None, stdout: Any = No
     ``readline(size)``. It is wrapped in the async iterator expected by the SDK;
     arbitrary AnyIO async file objects are not accepted by this entry point.
     """
+    drop_opentelemetry_variables()
     try:
         import anyio
         from mcp.server.stdio import stdio_server
