@@ -1150,6 +1150,7 @@ Both hosts share Agent Braid's registry and results outside plugin caches:
   A native host must forward custom environment variables to its MCP process
   for an environment override to take effect there; inspect the returned
   `registryHome` instead of assuming a shell variable survived host filtering.
+  After `0.1.0-alpha.10` the variable also moves [local telemetry](TELEMETRY.md#which-store-a-command-uses); `--home` does not.
 
 The home and registry are private, owned paths. Each workspace has a stable ID,
 explicit canonical source root and its own fixed result root. No global active
@@ -1182,7 +1183,7 @@ and what blocks the deletion.
 |---|---|
 | Registry with its backup copy: repositories, worktrees, consents, execution settings; and the owner decisions on System One (`system-one-promotion.json`) | yes |
 | Results: analysis reports and execution runs of every repository | yes |
-| Local telemetry and the tokens of the activity viewer | yes |
+| Local telemetry and the tokens of the activity viewer | yes. After `0.1.0-alpha.10`: with `AGENT_BRAID_HOME` set, only the telemetry of that home goes, and the one written without the variable is listed and stays |
 | The record of the companion (`notify/notices.log` and its rotation files), if there is one | yes |
 | Temporary directories that a stopped check of the companion left (`agent-braid-hook-check-*` in the system temporary directory) | yes, when they are older than 10 minutes and in no registered repository; any other is listed and stays, and so are all of them when the registry cannot be read |
 | Temporary directories that a killed analysis left, maybe with repository content (`agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` with a copy of the index, and `agent-braid-config-*` in the system temporary directory) | no, and not listed: delete them by hand |

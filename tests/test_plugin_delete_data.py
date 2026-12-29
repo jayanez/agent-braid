@@ -65,6 +65,24 @@ class DeleteDataTests(Base):
         with mock.patch.dict(os.environ, XDG_RUNTIME_DIR='/run/user/1'):
             self.assertEqual(plugin_data._viewers()[0], view_cli.default_runtime_dir())
 
+    def test_a_home_of_the_variable_has_its_own_counters_and_the_others_stay(self):
+        self.fill()
+        before = tree(self.shared / 'telemetry')
+        other = self.user / 'other home'
+        with mock.patch.dict(os.environ, AGENT_BRAID_HOME=str(other)):
+            self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes')[0], 0)
+            tooling_telemetry.Store().record('mcp', 'analyze-work', 'ok', 1)
+            self.assertIn(str(other), {entry['path'] for entry in self.delete('--dry-run', '--home', self.home)[1]['kept']})
+            code, output, err = self.delete('--yes')
+            self.assertEqual((code, output['status']), (0, 'deleted'), err)
+            self.assertEqual([area['paths'] for area in output['areas'] if area['name'] == 'telemetry'], [[str(other / 'telemetry')]])
+            self.assertIn(str(self.shared / 'telemetry'), {entry['path'] for entry in output['kept']})
+            self.assertFalse(other.exists())
+            self.assertEqual(tree(self.shared / 'telemetry'), before)
+            # The default home, named while the variable is set, still has the counters that its sessions wrote.
+            self.assertEqual(self.delete('--yes', '--home', self.home)[1]['status'], 'deleted')
+            self.assertFalse((self.shared / 'telemetry').exists())
+
     def test_deletes_everything_after_one_question_and_nothing_else(self):
         self.fill()
         outside = self.user / '.local/share/other'

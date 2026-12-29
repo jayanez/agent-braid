@@ -91,7 +91,14 @@ def today() -> date:
 
 
 def default_directory() -> Path:
-    """Fixed user-local location, independent of repository and host configuration."""
+    """`telemetry` in `AGENT_BRAID_HOME` when that is set, else a fixed user-local location.
+
+    A value that names no absolute path is refused as the registry refuses it. It never falls back to the fixed
+    location: whoever set the variable asked for another place.
+    """
+    if os.environ.get('AGENT_BRAID_HOME'):
+        from .plugin_registry import home_path  # only then: an analysis without the variable loads nothing more
+        return home_path() / 'telemetry'
     return Path.home() / '.local' / 'share' / 'agent-braid' / 'telemetry'
 
 
@@ -231,7 +238,8 @@ class Store:
         """The store directory under its lock: each file in it has a known name and is private to its user."""
         _require(hasattr(os, 'O_NOFOLLOW'), 'secure telemetry store opening is unsupported')
         import fcntl  # Optional telemetry fails closed on unsupported platforms.
-        root.mkdir(parents=True, mode=0o700, exist_ok=True)
+        root.parent.mkdir(parents=True, mode=0o700, exist_ok=True)  # it can be the plugin home, which must be private
+        root.mkdir(mode=0o700, exist_ok=True)
         _path(root, directory=True)
         lock_path = _path(root / 'store.lock')
         descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -459,6 +467,11 @@ class Store:
             self._add(db, 'imported', rows)
             db.execute('INSERT INTO batches VALUES (?,?,?)', (value['batchId'], digest, max(row[0] for row in rows)))
         return {'status': 'merged'}
+
+    def purgeable(self):
+        """Name and size of each file that `purge` removes; read-only."""
+        root = _path(self.directory, directory=True)
+        return [(name, (root / name).lstat().st_size) for name in DATABASE_FILES if os.path.lexists(root / name)]
 
     def purge(self):
         """Remove the database without opening it, so a damaged or oversized one goes too. Consent is not kept here."""

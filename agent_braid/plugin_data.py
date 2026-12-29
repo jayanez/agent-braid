@@ -35,11 +35,14 @@ _HOME = (
     _names('notices', r'notify', r'notices\.log(\.1|\.started|\.size-rotated)?'),
     _names('lightning', r'lightning|lightning-promotion', r'.*'),
 )
-_SHARED = (
+_FOLLOWING = (  # in AGENT_BRAID_HOME when it is set, else in the shared directory
     _names('telemetry', r'telemetry', r'store\.lock|metrics\.sqlite3(-journal)?'),
+    _names('otel-spans', r'otel-spans', rf'store\.lock|\.tmp-[0-9a-f]{{32}}|{_DAY}-[0-9a-f]{{64}}(\.otlp\.json|\.exported)'),
+)
+_SHARED = (
+    *_FOLLOWING,
     _names('system-one', r'system-one', rf'store\.lock|salt\.key(\.tmp)?|episodes-{_DAY}\.jsonl'),
     _names('system-one', r'system-one-replay', rf'store\.lock|episodes-{_DAY}\.jsonl'),
-    _names('otel-spans', r'otel-spans', rf'store\.lock|\.tmp-[0-9a-f]{{32}}|{_DAY}-[0-9a-f]{{64}}(\.otlp\.json|\.exported)'),
 )
 _VIEWER = (_names('viewer', r'view-ingest-token|view-owner-\d+|\.view-ingest-token\.\d+\.[0-9a-f]+'),)
 _HOLDS = {'registry': 'repositories, consents and execution settings, with their backup copy, and the owner decisions on '
@@ -57,7 +60,7 @@ _FOREIGN = 'is not something that Agent Braid writes'
 
 
 def _shared() -> Path:
-    """The stores that do not follow AGENT_BRAID_HOME are here. On Linux it is also the default home."""
+    """System One is always here; telemetry and spans without AGENT_BRAID_HOME. On Linux it is also the default home."""
     return Path.home() / '.local/share/agent-braid'
 
 
@@ -85,7 +88,10 @@ class _Scan:
         self.blockers: list[dict] = []
         self.finder: list[Path] = []
         shared = _shared()
-        self._root(home, _HOME + (_SHARED if home == shared else ()))
+        # With the variable set, the counters and spans here are those of the sessions without it: another home's.
+        self.others = ({shared / 'telemetry', shared / 'otel-spans'} if os.environ.get('AGENT_BRAID_HOME')
+                       and home not in (shared, registry.default_home()) else set())
+        self._root(home, _HOME + (_SHARED if home == shared else _FOLLOWING))
         if home != shared:
             self._root(shared, _SHARED, others=_HOME)  # on Linux another home can be there
         for viewer in dict.fromkeys(_viewers()):
@@ -126,6 +132,9 @@ class _Scan:
             match = next((item for item in (*table, *others) if item[0].fullmatch(path.name)), None)
             if match is None:
                 self._unknown(path)
+            elif path in self.others:
+                self._keep(path, 'written without AGENT_BRAID_HOME, so it is of another Agent Braid home; unset the variable '
+                                 'and run this again for it')
             elif match not in others:
                 self._store(path, *match[1:])
 
@@ -234,11 +243,12 @@ def _elsewhere(home: Path) -> list[tuple[Path, str]]:
         rows = []
     for grants in sorted({row['grantStore'] for row in rows if row['grantStore']}):
         kept.append((Path(grants), 'an execution grant store, which its operator owns'))
-    others = [registry.default_home()]
-    with suppress(registry.NoDataDirectory):  # the person can have named `home` because the environment names none
-        others.insert(0, registry.home_path())
-    for other in dict.fromkeys(others):
-        if other != home and any(os.path.lexists(other / name) for name in (registry.REGISTRY_NAME, 'results')):
+    others = {registry.default_home(): (registry.REGISTRY_NAME, 'results')}
+    if os.environ.get('AGENT_BRAID_HOME'):
+        with suppress(registry.NoDataDirectory):  # the person can have named `home` because the environment names none
+            others[registry.home_path()] = (registry.REGISTRY_NAME, 'results', 'telemetry', 'otel-spans')
+    for other, names in others.items():
+        if other != home and any(os.path.lexists(other / name) for name in names):
             kept.append((other, 'another Agent Braid home; run this again with --home for it'))
     for name, reason in (('.local/state/agent-braid', 'forecasting laboratory state and owner approvals'),
                          ('.config/agent-braid', 'forecasting laboratory state and owner approvals'),

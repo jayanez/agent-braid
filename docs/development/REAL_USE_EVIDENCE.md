@@ -36,7 +36,7 @@ when a task asks for real use.
 
 | Source | Location | Access |
 |---|---|---|
-| Local technical telemetry (SPEC-047) | `~/.local/share/agent-braid/telemetry/metrics.sqlite3` | `agent-braid telemetry status|report --format json`; `export FILE` only to a private destination outside repositories |
+| Local technical telemetry (SPEC-047) | `~/.local/share/agent-braid/telemetry/metrics.sqlite3`, or `$AGENT_BRAID_HOME/telemetry/metrics.sqlite3` when that is set | `agent-braid telemetry status|report --format json`; `export FILE` only to a private destination outside repositories |
 | Local evidence, coordination and identity stores | `~/.local/share/agent-braid/{evidence,coordination,identity}/` | Read-only |
 | Runtime state | `~/.local/state/agent-braid/` | Read-only |
 | Plugin workspace registry and results | `~/Library/Application Support/AgentBraid/` (macOS) | Read-only; the registry lists every repository where the plugin is configured |

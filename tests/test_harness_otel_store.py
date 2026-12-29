@@ -51,7 +51,7 @@ class Base(unittest.TestCase):
         os.chmod(self.base, 0o700)
         self.home = self.base / "home"
         self.home.mkdir(mode=0o700)
-        patcher = mock.patch.dict(os.environ, {"HOME": str(self.home)})
+        patcher = mock.patch.dict(os.environ, {"HOME": str(self.home), "AGENT_BRAID_HOME": ""})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.spans = self.home / ".local" / "share" / "agent-braid" / "otel-spans"
