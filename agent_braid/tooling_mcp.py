@@ -15,6 +15,7 @@ import hashlib
 import itertools
 import json
 import math
+import os
 import re
 import sys
 import tempfile
@@ -25,7 +26,7 @@ from urllib.parse import quote, unquote, urlsplit
 import uuid
 
 from . import __version__
-from . import analysis, analyze_work_schema, git_adapter, git_place, mcp_runtime
+from . import analysis, analyze_work_schema, git_adapter, git_analysis_env, git_place, mcp_runtime
 from . import git_replay, git_runtime, runtime_policy, runtime_scheduler
 # Imported here and not at the call: an update can delete the directory this server runs from.
 from . import units
@@ -580,6 +581,7 @@ class ToolingService:
             observation.reason = code
         return self._envelope(name, "refused", None, message, **kwargs)
 
+    @git_analysis_env.asked_once()
     def _invoke(self, name: str, args: Any, cancelled: threading.Event,
                 observation: Any = None) -> dict[str, Any]:
         if name not in self.tools:
@@ -750,6 +752,8 @@ class ToolingService:
         if (isinstance(exc, ToolingError) or type(exc) is analysis.InvalidAnalysis
                 or getattr(exc, "pointer", None) is not None):
             return str(exc)[:1024]
+        if str(exc) in git_analysis_env.REFUSALS:  # constants, whichever module of the runtime raised them
+            return str(exc)
         if isinstance(exc, GitInfrastructureFailure):
             # `category` is a fixed token of the exception class, never text from Git.
             return f"Git observation failed ({exc.category}); no relationship was determined"
@@ -1287,6 +1291,15 @@ async def _read_resource_bounded(service: ToolingService, uri: str) -> tuple[str
         raise
 
 
+def drop_opentelemetry_variables() -> None:
+    """Every stdio server calls this before it imports the SDK.
+
+    The SDK reads these variables on import, and a value it cannot load ends the server. Agent Braid uses none.
+    """
+    for name in [name for name in os.environ if name.startswith("OTEL_")]:
+        del os.environ[name]
+
+
 async def serve_stdio(config: ToolingConfig, stdin: Any = None, stdout: Any = None) -> None:
     """Serve MCP over stdio with bounded input.
 
@@ -1294,6 +1307,7 @@ async def serve_stdio(config: ToolingConfig, stdin: Any = None, stdout: Any = No
     ``readline(size)``. It is wrapped in the async iterator expected by the SDK;
     arbitrary AnyIO async file objects are not accepted by this entry point.
     """
+    drop_opentelemetry_variables()
     try:
         import anyio
         from mcp.server.stdio import stdio_server

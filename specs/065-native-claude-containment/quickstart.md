@@ -174,6 +174,9 @@ Terminal and run the one lab script with the pinned interpreter from the root-ow
 7 characters of `COMMIT`; `OPERATOR_ACCOUNT` is your daily account, `id -un` in your session; `ATTEMPT` is the label
 the orchestrator gave you):
 
+Since 2026-12-28 `har_t009_lab.py` runs only with `--plan`, and the second command below stops: the dedicated account
+cannot open the session ledger, so its sessions cannot be counted (#2054). The rest of this section records the T009 procedure.
+
 ```sh
 B=/usr/local/libexec/braid
 $B/python312/bin/python3.12 -B -I $B/repo-<short>/scripts/har_t009_lab.py \

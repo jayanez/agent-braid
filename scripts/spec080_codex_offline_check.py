@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """SPEC-080 T021 (S080-D2, cache-write tier): what the installed Codex binary sends, seen by a loopback stub. No model, no spend.
 
-    python -m scripts.spec080_codex_offline_check --codex-bin <native binary> --work-dir <directory> --output <record.json>
+    python -m scripts.beta_host_launch --ledger <ledger> --purpose other --route api --worst-case-eur 0.000001 -- \\
+        scripts.spec080_codex_offline_check --codex-bin <native binary> --work-dir <directory> --output <record.json>
+
+The placeholder key is a credential for the ledger, so its sessions count on the api route, at the smallest amount.
 
 It runs ``codex exec`` and ``codex exec resume`` with the driver's own ``RealSession`` (same flags, environment builder and
 sandbox profile), a temporary home and a placeholder key. The sandbox profile gets extra rules that deny every outbound
@@ -36,6 +39,7 @@ from typing import Any
 from agent_braid.lightning_hosts import HostConfig, Profile, real_home, run_process
 from scripts import spec069_native_runs as n69
 from scripts import spec080_heldout_runs as driver
+from scripts.beta_host_launch import require
 from scripts.spec080_codex_sandbox import CodexSandbox, codex_protected
 
 MODEL = "gpt-6.2-sol"
@@ -418,6 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--variant", action="append", choices=VARIANTS)
     parser.add_argument("--rollout-trace", action="store_true", help="also set CODEX_ROLLOUT_TRACE_ROOT, which the driver never sets")
     args = parser.parse_args(argv)
+    require(run_process)
     digest = hashlib.sha256(args.codex_bin.read_bytes()).hexdigest()
     runs = [run_variant(v, args.codex_bin.resolve(), args.work_dir, args.rollout_trace) for v in args.variant or VARIANTS]
     result = {"schema": "spec080-codex-offline-check/v1", "at": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),

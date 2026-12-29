@@ -108,6 +108,18 @@ class VerifiedCoreConsumerTests(unittest.TestCase):
                 for name in ('treeBuildCalls', 'nativeCalls', 'consumerCalls'):
                     self.assertEqual(result['counters'][name], 0)
 
+    def test_no_fetch_with_a_git_that_could_start_the_program_of_a_promisor_remote(self):
+        commands = []
+        run_git = consumers.run_git
+        with self.open() as c, patch.object(consumers, 'git_refusal', return_value='too old') as asked, \
+                patch.object(consumers, 'run_git', side_effect=lambda cwd, args, **options: (
+                    commands.append(args), run_git(cwd, args, **options))[1]):
+            with self.assertRaisesRegex(ValueError, '^unsupported-effect$'):
+                c.propose()
+        self.assertEqual(str(asked.call_args.kwargs['fetch_from']),
+                         self.request()['source']['task']['request']['repository'])
+        self.assertEqual([args[2] for args in commands], ['init'])
+
     def test_forged_rehashed_bodies_refuse_before_fresh_source_or_native(self):
         for lang in ('en', 'es'):
             for target in ('consumer', 'choice', 'tree', 'snapshot', 'request', 'extra'):

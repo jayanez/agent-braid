@@ -17,7 +17,8 @@ password of service ``agent-braid-claude-oauth``; it is never printed. It refuse
 any paid-route variable is set (``lightning_runner.parent_gate``)::
 
     .venv-speckit/bin/python -m scripts.spec072_development_arms            # cost summary only
-    .venv-speckit/bin/python -m scripts.spec072_development_arms --execute  # runs (owner yes required)
+    .venv-speckit/bin/python -m scripts.beta_host_launch --ledger LEDGER --purpose rehearsal --route subscription -- \\
+        scripts.spec072_development_arms --execute                          # runs (owner yes required)
 
 With ``--exploratory`` it runs instead the exploratory arms E1 (APO) and E2 (GEPA) of Amendment 1 item 6: the
 T010 guidance at the SPEC-069 BASELINE_COMMIT (``--source baseline``), seeded by the SPEC-071 T012 run, development
@@ -44,6 +45,7 @@ from agent_braid import lightning_config as config  # noqa: E402
 from agent_braid import lightning_runner as runner  # noqa: E402
 from agent_braid import plugin_registry as registry  # noqa: E402
 from agent_braid.lightning_hosts import Secrets, utc_now  # noqa: E402
+from scripts.beta_host_launch import require  # noqa: E402
 
 DEFAULT_HOME = Path.home() / ".local/state/agent-braid/lightning-lab"
 OUT = ROOT / "specs/072-lightning-prompt-optimization/evidence/development-arms.json"
@@ -145,6 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.execute:
         print("dry run: nothing launched. Add --execute to run.", file=sys.stderr)
         return 0
+    require(runner.run_process)
 
     try:
         runner.parent_gate(dict(os.environ))

@@ -1,0 +1,81 @@
+name: Try old versions of Git
+
+# It builds old releases of Git in a disposable container and runs scripts/try_old_git.py with each: the programs that a
+# prepared repository names must not start, a Git before 2.31 is refused, and before 2.45.1 only a partial clone is refused and
+# only by the tools that fetch. No login, no secret and no session of a host. It runs when this code changes, and by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["beta/old-git*"]
+  pull_request:
+    paths:
+      - ".github/workflows/old-git.yml"
+      - "agent_braid/cli.py"
+      - "agent_braid/git_*.py"
+      - "agent_braid/plugin_hook_check.py"
+      - "agent_braid/plugin_registry.py"
+      - "scripts/try_old_git.py"
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: Git ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # python:3.12-bookworm, which has a compiler and the Git of Debian 12.
+    container: python@sha256:1881c05f01b230414fa4b1fc23f0ac4890a34d1ebdfddbf8e06324dc0bf02ff3
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The commit of each release tag of https://github.com/git/git.
+          - {version: "2.30.2", commit: 94f6e3e283f2adfc518b39cfc39291f1c2832ad0}
+          - {version: "2.31.0", commit: a5828ae6b52137b913b978e16cd2334482eb4c1f}
+          - {version: "2.39.0", commit: c48035d29b4e524aed3a32f0403676f0d9128863}
+          - {version: "2.43.0", commit: 564d0252ca632e0264ed670534a51d18a689ef5d}
+          - {version: "2.45.0", commit: 786a3e4b8d754d2b14b1208b98eeb0a554ef19a8}
+          - {version: "of Debian 12", commit: ""}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          persist-credentials: false
+
+      - name: Build Git
+        if: ${{ matrix.commit != '' }}
+        env:
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          set -euo pipefail
+          git init -q /tmp/git-source
+          cd /tmp/git-source
+          git fetch -q --depth=1 https://github.com/git/git "$COMMIT"
+          git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          make -s -j"$(nproc)" prefix=/opt/git NO_CURL=1 NO_EXPAT=1 NO_GETTEXT=1 NO_OPENSSL=1 NO_PERL=1 NO_PYTHON=1 NO_TCLTK=1 install
+
+      - name: Try it
+        env:
+          COMMIT: ${{ matrix.commit }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "$COMMIT" ]; then
+            python3 scripts/try_old_git.py --git /opt/git/bin/git --expect "$VERSION" --output old-git.json
+          else
+            python3 scripts/try_old_git.py --git /usr/bin/git --output old-git.json
+          fi
+
+      - name: Upload the record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-braid-old-git-${{ strategy.job-index }}
+          path: old-git.json
+          if-no-files-found: error
+          retention-days: 90

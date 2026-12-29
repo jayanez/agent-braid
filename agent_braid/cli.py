@@ -21,7 +21,8 @@ from .runtime_policy import (InvalidRuntimePolicy, prepare_policy_run, verify_po
 from .trace_adapter import InvalidTrace, import_trace, read_trace, validate_destination
 from .analysis import InvalidAnalysis, analyze, render_text
 from .git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
-from .git_process import GitExecutionCancelled, GitInfrastructureFailure
+from .git_analysis_env import analysis_environment, asked_once, git_refusal
+from .git_process import GitCommandBudget, GitExecutionCancelled, GitInfrastructureFailure
 from .git_integration_prototype import (
     InvalidGitIntegrationPrototype,
     run_prototype as run_git_integration_prototype,
@@ -42,15 +43,29 @@ def _read(path: Path) -> object:
     return loads(path.read_text(encoding="utf-8"))
 
 
+def _refuse_unsafe_git(data: object, cancellation: threading.Event) -> None:
+    """The questions that the other tools ask in their own modules; the bytes of the prototype are bound by the M2 evidence."""
+    repository = data.get("repository") if isinstance(data, dict) else None
+    if not isinstance(repository, str) or not repository.strip():
+        return  # the prototype refuses the request before it starts Git
+    refusal = git_refusal(analysis_environment(), GitCommandBudget(temp_root=Path(os.devnull), cancel_event=cancellation),
+                          fetch_from=Path(repository).expanduser().resolve())
+    if refusal is not None:
+        raise InvalidGitIntegrationPrototype(refusal)
+
+
+@asked_once()
 def _run_cancellable_prototype(data: object) -> dict:
     cancellation = threading.Event()
     if threading.current_thread() is not threading.main_thread():
+        _refuse_unsafe_git(data, cancellation)
         return run_git_integration_prototype(data, cancel_event=cancellation)
     previous = {}
     try:
         for signum in (signal.SIGINT, signal.SIGTERM):
             previous[signum] = signal.getsignal(signum)
             signal.signal(signum, lambda _signum, _frame: cancellation.set())
+        _refuse_unsafe_git(data, cancellation)
         report = run_git_integration_prototype(data, cancel_event=cancellation)
         if cancellation.is_set():
             raise GitExecutionCancelled("Git integration prototype was cancelled")

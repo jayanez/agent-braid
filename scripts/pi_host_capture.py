@@ -12,7 +12,9 @@ hashes; no assistant text, command output, absolute path or user name) to
 Run it from the repository root, in your own terminal::
 
     python3 scripts/pi_host_capture.py --pi "$(command -v pi)" --dry-run   # checks only; no prompt
-    python3 scripts/pi_host_capture.py --pi "$(command -v pi)"             # RUNS one prompt
+
+Without ``--dry-run`` it would run one prompt. It refuses now: Pi is not a host of the session ledger
+(``scripts/beta_session_ledger.py``), so that session could not be counted (#2054).
 
 Fixed choices, not options:
 
@@ -58,6 +60,11 @@ import tempfile
 from typing import Any, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.beta_host_launch import require  # noqa: E402
+
 
 FORMAT = "braid-pi-capture/v0.1"
 AUTH_DIR = Path.home() / "agent-braid-auth" / "pi"
@@ -467,6 +474,8 @@ def main(argv: Sequence[str] | None = None, *, auth_dir: Path = AUTH_DIR, privat
     parser.add_argument("--dry-run", action="store_true",
                         help="check binary, version and sign-in location, print the plan, send no prompt")
     args = parser.parse_args(argv)
+    if not args.dry_run:
+        require(run, "Pi is not a host of the session ledger, so its session cannot be counted")
     real_home = real_home or Path.home()
     launcher: Path = args.pi
     stamp = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")

@@ -245,7 +245,7 @@ class CommandTests(Base):
         git('-C', self.zq, 'switch', '-q', 'main')
         self.assertEqual((self.merge('git merge zq-alone'), self.lines()), ('{}', []))
         real = shutil.which('git')
-        self.fake_git(f'case "$*" in *" version") echo git version 2.30.0;; *) exec {real} "$@";; esac')
+        self.fake_git(f'case "$*" in *" version") echo git version 2.37.9;; *) exec {real} "$@";; esac')
         self.assertEqual((self.merge('git merge zq-side'), self.lines()), ('{}', []))
 
     def test_several_merge_bases_are_not_a_shared_file(self):

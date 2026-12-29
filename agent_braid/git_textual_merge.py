@@ -50,7 +50,7 @@ import re
 import tempfile
 import threading
 
-from .git_analysis_env import analysis_command, analysis_environment
+from .git_analysis_env import analysis_command, analysis_environment, git_version as _git_version
 from .git_process import (
     GitCommandBudget, GitExecutionCancelled, GitInfrastructureFailure, run_git,
 )
@@ -72,7 +72,6 @@ ATTRIBUTES_LIMIT = (
 )
 
 _OID = re.compile(r"^[0-9a-f]{40}$")
-_VERSION = re.compile(rb"^git version (\d+)\.(\d+)")
 
 
 def _unavailable(reason: str) -> dict:
@@ -83,17 +82,6 @@ def _failure(exc: GitInfrastructureFailure) -> dict:
     if isinstance(exc, GitExecutionCancelled):
         raise exc
     return _unavailable(exc.category if exc.category in REASONS else "git-infrastructure-failure")
-
-
-def _parse_version(output: bytes) -> tuple[int, int] | None:
-    match = _VERSION.match(output)
-    return (int(match.group(1)), int(match.group(2))) if match else None
-
-
-def _git_version(cwd: Path, env: dict[str, str], budget: GitCommandBudget) -> tuple[int, int] | None:
-    """Major and minor Git version, or ``None`` when the output is not recognized."""
-    result = run_git(cwd, analysis_command(("version",)), env=env, budget=budget, allow_failure=True)
-    return _parse_version(result.stdout) if result.returncode == 0 else None
 
 
 class TextualMerge:
@@ -136,7 +124,7 @@ class TextualMerge:
 
     def _prepare(self, root: Path) -> dict | None:
         """Create the temporary repository; return why merges are unavailable, or ``None``."""
-        version = _git_version(root, self.env, self._budget)
+        version = _git_version(self.env, self._budget)
         if version is not None and version < MINIMUM_GIT:
             return _unavailable("git-too-old")
         common = run_git(self.repository, analysis_command(("rev-parse", "--git-common-dir")), env=self.env,

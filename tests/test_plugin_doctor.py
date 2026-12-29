@@ -95,6 +95,24 @@ class PluginDoctorTests(unittest.TestCase):
             self.assertIn(plugin_cli._RECONNECT_MEANING, text)
             self.assertIn(plugin_cli._RECONNECT_REMEDY, text)
 
+    def test_a_git_that_is_too_old_or_names_no_version_fails(self):
+        self.install()
+        tools = self.base / 'other git'
+        tools.mkdir()
+        real = shutil.which('git')
+        for version, codes in (('1.8.3.1', ['git-too-old']), ('2.9.5', ['git-too-old']), ('2.30.9', ['git-too-old']),
+                               ('2.31.0', []), ('2.50.1 (Apple Git-155)', []), ('3.0.0', []),
+                               ('next', ['git-version-unreadable']), ('v2.50.1', ['git-version-unreadable'])):
+            with self.subTest(version):
+                (tools / 'git').write_text(f'#!/bin/sh\n[ "$1" = --version ] && echo "git version {version}" && exit\n'
+                                           f'exec {shlex.quote(real)} "$@"\n')
+                (tools / 'git').chmod(0o755)
+                report = self.doctor(code=int(bool(codes)), PATH=f"{tools}{os.pathsep}{os.environ['PATH']}")
+                self.assertEqual((report['verdict'], self.codes(report)), ('failed' if codes else 'ok', codes))
+                self.assertEqual(report['gitVersion'], version)
+                if 'git-version-unreadable' in codes:
+                    self.assertIn('starts with "git version" and the number', report['problems'][0]['next'])
+
     def test_missing_or_broken_git_fails_and_setup_names_it(self):
         self.install()
         empty = self.base / 'no tools'
