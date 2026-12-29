@@ -218,6 +218,13 @@ class ViewerTests(InboxCase):
         holding = [path for path in self.base.rglob('*') if path.is_file() and b'zq-question' in path.read_bytes()]
         self.assertEqual([path for path in holding if path != self.transcript], [])
 
+    def test_a_very_long_question_is_cut_and_keeps_its_row(self):
+        notices.store(self.home, notices.INBOX_TEXT, 'on')
+        _, port, url = self.viewer('--inbox-text')
+        self.assertEqual(self.hook('H4', value=self.input('H4', tool_input={'questions': [{'question': 'q' * 20_000}]})), '{}')
+        self.assertEqual(self.lines(), [])
+        self.assertEqual([row['text'] for row in self.rows(port, {'Cookie': read_cookie(port, url)})], ['q' * 2000])
+
     def test_a_source_switch_that_cannot_be_read_and_a_call_without_a_question_send_no_text(self):
         listener = self.listener()
         notices.store(self.home, notices.INBOX_TEXT, 'on')
