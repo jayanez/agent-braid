@@ -134,8 +134,11 @@ object, ref or file to the selected repository and deletes the temporary
 repository, with the merged file content in it, afterwards. An analysis that is killed
 leaves its directories in the system temporary directory, maybe with repository content:
 `agent-braid-merge-*`, `agent-braid-analysis-*`, `agent-braid-index-*` (a copy of the
-index, with the names of all files) and the empty `agent-braid-config-*`. `plugin delete-data` does not list
-them; delete them by hand. The check applies no `.gitattributes`, merge driver or
+index, with the names of all files) and the empty `agent-braid-config-*`. After `0.1.0-alpha.10`,
+`plugin delete-data` lists them. When it deletes the default home, those that are older than 10 minutes, in no
+repository registered there and with only files of this user go too; any other is listed and stays
+([conditions](NATIVE_PLUGINS.md#delete-all-local-data)). In `0.1.0-alpha.10` it does not
+list them: delete them by hand. The check applies no `.gitattributes`, merge driver or
 repository merge setting, so its result can differ from a merge in the
 repository; a clean result is not evidence that two changes are independent,
 and an unavailable result (old Git, a time limit, an unexpected exit) is never

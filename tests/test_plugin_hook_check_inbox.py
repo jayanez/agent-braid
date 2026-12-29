@@ -195,7 +195,7 @@ class ViewerTests(InboxCase):
         asked = {'questions': [{'question': 'zq-question one', 'header': 'zq-header', 'options': [{'label': 'zq-option', 'description': 'zq-more'}]},
                                {'question': 'and two'}], 'answers': {'zq-question one': 'zq-answer'}}
         for options in ((), ('--inbox-text',)):
-            process, port, url = self.viewer(*options, '--telemetry', 'local')  # its store is below the HOME of the test
+            process, port, url = self.viewer(*options, '--telemetry', 'local')  # its store is in AGENT_BRAID_HOME, below the base of the test
             cookie = {'Cookie': read_cookie(port, url)}
             for source in ('off', 'on'):
                 with self.subTest(viewer=options, source=source):
@@ -214,7 +214,7 @@ class ViewerTests(InboxCase):
             process.terminate()
             self.assertNotIn('zq-', process.stdout.read())
             process.wait(10)
-        self.assertTrue(any(path.is_file() for path in (self.user / '.local/share/agent-braid/telemetry').rglob('*')))
+        self.assertTrue(any(path.is_file() for path in (self.home / 'telemetry').rglob('*')))
         holding = [path for path in self.base.rglob('*') if path.is_file() and b'zq-question' in path.read_bytes()]
         self.assertEqual([path for path in holding if path != self.transcript], [])
 

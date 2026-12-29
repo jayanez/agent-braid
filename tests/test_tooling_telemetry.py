@@ -286,6 +286,74 @@ class TelemetryTests(unittest.TestCase):
         rows = telemetry.Store(self.root / 'cancelled').report()['rows']
         self.assertEqual([r['outcome'] for r in rows if r['metric'] == 'calls'], ['cancelled'])
 
+class StoreLocationTests(unittest.TestCase):
+    """The store follows AGENT_BRAID_HOME, so a script that isolates itself with it never reaches the user's data."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.user = Path(tmp.name).resolve() / 'user'
+        self.other = Path(tmp.name).resolve() / 'other home'
+        self.fixed = self.user / '.local/share/agent-braid/telemetry'
+        environment = patch.dict(os.environ, {'HOME': str(self.user), 'AGENT_BRAID_HOME': ''})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def cli(self, *arguments):
+        from agent_braid.cli import main
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = main(['telemetry', *arguments])
+        return code, out.getvalue(), err.getvalue()
+
+    def cells(self):
+        return json.loads(self.cli('status', '--format', 'json')[1])['aggregateCells']
+
+    def test_the_variable_moves_the_store_and_without_it_the_data_is_where_it_was(self):
+        self.assertEqual(telemetry.default_directory(), self.fixed)
+        telemetry.Store().record('cli', 'analyze', 'ok', 1)
+        kept = (self.fixed / 'metrics.sqlite3').read_bytes()
+        with patch.dict(os.environ, {'AGENT_BRAID_HOME': str(self.other)}):
+            self.assertEqual(telemetry.default_directory(), self.other / 'telemetry')
+            self.assertEqual(self.cells(), 0)
+            self.assertFalse(self.other.exists())
+            telemetry.Store().record('cli', 'analyze', 'ok', 1)
+            self.assertGreater(self.cells(), 0)
+            self.assertEqual(stat.S_IMODE(self.other.stat().st_mode), 0o700)  # or the registry would refuse it
+            self.assertEqual(self.cli('purge', '--yes')[0], 0)
+            self.assertFalse((self.other / 'telemetry/metrics.sqlite3').exists())
+        self.assertEqual((self.fixed / 'metrics.sqlite3').read_bytes(), kept)
+        self.assertGreater(self.cells(), 0)
+
+    def test_a_variable_that_is_not_an_absolute_path_is_refused_and_never_means_the_fixed_place(self):
+        telemetry.Store().record('cli', 'analyze', 'ok', 1)
+        kept = (self.fixed / 'metrics.sqlite3').read_bytes()
+        for value in ('.', 'state', '~no-such-user-of-this-system/x'):
+            with self.subTest(value), patch.dict(os.environ, {'AGENT_BRAID_HOME': value}):
+                for command in (['status'], ['report'], ['purge'], ['purge', '--yes']):
+                    code, out, err = self.cli(*command)
+                    self.assertEqual((code, out), (2, ''))
+                    self.assertIn('AGENT_BRAID_HOME', err)
+                telemetry.record_lifecycle('serve-start', 'ok')  # fails open
+        self.assertEqual((self.fixed / 'metrics.sqlite3').read_bytes(), kept)
+
+    def test_purge_needs_its_option_and_says_what_it_would_delete_and_where(self):
+        code, out, err = self.cli('purge')
+        self.assertEqual((code, out), (2, ''))
+        self.assertIn(f'nothing to delete now in {self.fixed}', err)
+        self.assertFalse(self.fixed.exists())
+        telemetry.Store().record('cli', 'analyze', 'ok', 1)
+        database = self.fixed / 'metrics.sqlite3'
+        kept = database.read_bytes()
+        code, out, err = self.cli('purge', '--format', 'json')
+        self.assertEqual((code, out), (2, ''))
+        for text in ('--yes', str(self.fixed), f'metrics.sqlite3 ({len(kept)} bytes)', 'cannot be undone'):
+            self.assertIn(text, err)
+        self.assertEqual(database.read_bytes(), kept)
+        self.assertEqual(self.cli('purge', '--yes')[0], 0)
+        self.assertFalse(database.exists())
+
+
 class TelemetryIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -341,7 +409,7 @@ class TelemetryIntegrationTests(unittest.TestCase):
         self.assertEqual(report[0], 0)
         self.assertEqual(len(json.loads(report[1])['rows']), len(rows))
         self.assertEqual(self.cli(['telemetry', 'status'])[0], 0)
-        self.assertEqual(self.cli(['telemetry', 'purge'])[0], 0)
+        self.assertEqual(self.cli(['telemetry', 'purge', '--yes'])[0], 0)
         self.assertEqual(telemetry.Store().report()['rows'], [])
 
     def test_mcp_counts_boundary_once_and_preserves_envelope(self):

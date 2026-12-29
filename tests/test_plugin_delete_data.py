@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import tempfile
 import unittest
 from unittest import mock
 
@@ -17,9 +18,6 @@ from tests.test_plugin_register import Base, tree
 class DeleteDataTests(Base):
     def setUp(self):
         super().setUp()
-        temporary = self.base / 'tmp'
-        temporary.mkdir()
-        os.environ['TMPDIR'] = str(temporary)  # what a stopped check left there counts too; Base restores the environment
         self.shared = self.user / '.local/share/agent-braid'
         self.viewer = self.user / '.local/share/agent-braid-view'
 
@@ -64,6 +62,48 @@ class DeleteDataTests(Base):
         self.assertEqual(plugin_data._viewers(), [view_cli.default_runtime_dir()])
         with mock.patch.dict(os.environ, XDG_RUNTIME_DIR='/run/user/1'):
             self.assertEqual(plugin_data._viewers()[0], view_cli.default_runtime_dir())
+
+    def test_a_home_of_the_variable_has_its_own_counters_and_the_others_stay(self):
+        self.fill()
+        before = tree(self.shared / 'telemetry')
+        other = self.user / 'other home'
+        with mock.patch.dict(os.environ, AGENT_BRAID_HOME=str(other)):
+            self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes')[0], 0)
+            tooling_telemetry.Store().record('mcp', 'analyze-work', 'ok', 1)
+            self.assertIn(str(other), {entry['path'] for entry in self.delete('--dry-run', '--home', self.home)[1]['kept']})
+            code, output, err = self.delete('--yes')
+            self.assertEqual((code, output['status']), (0, 'deleted'), err)
+            self.assertEqual([area['paths'] for area in output['areas'] if area['name'] == 'telemetry'], [[str(other / 'telemetry')]])
+            self.assertLessEqual({str(self.shared / 'telemetry'), str(self.viewer)}, {entry['path'] for entry in output['kept']})
+            self.assertFalse(other.exists())
+            self.assertEqual(tree(self.shared / 'telemetry'), before)
+            # The default home, named while the variable is set, still has the counters that its sessions wrote.
+            self.assertEqual(self.delete('--yes', '--home', self.home)[1]['status'], 'deleted')
+            self.assertFalse((self.shared / 'telemetry').exists() or self.viewer.exists())
+
+    def test_a_home_of_the_option_leaves_what_every_home_shares(self):
+        self.fill()
+        self.laboratory()
+        shared = [self.shared / 'telemetry', self.shared / 'otel-spans', self.viewer]
+        before = [tree(path) for path in shared]
+        other = self.user / 'other home'
+        self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes', '--home', other)[0], 0)
+        code, output, err = self.delete('--yes', '--home', other, '--include', 'otel-spans')
+        self.assertEqual((code, output['status']), (0, 'deleted'), err)
+        self.assertFalse(other.exists())
+        self.assertEqual([tree(path) for path in shared], before)
+        reasons = {entry['path']: entry['reason'] for entry in output['kept']}
+        for path in shared:
+            self.assertIn('it goes with the default home: to delete that home with everything in it, run this again without '
+                          'AGENT_BRAID_HOME and without --home', reasons[str(path)])
+        # The default home alone does not take the spans, so the reason names their option too.
+        self.assertEqual([path.name for path in shared if '--include' in reasons[str(path)]], ['otel-spans'])
+        # System One has one place too, and goes with any home when it is named.
+        self.assertEqual({Path(path).name for area in self.delete('--yes', '--home', other, '--include', 'system-one')[1]['areas']
+                          for path in area['paths']}, {'system-one', 'system-one-replay'})
+        # What the reason says does delete them.
+        self.assertEqual(self.delete('--yes', '--include', 'otel-spans')[1]['status'], 'deleted')
+        self.assertFalse(any(path.exists() for path in shared))
 
     def test_deletes_everything_after_one_question_and_nothing_else(self):
         self.fill()
@@ -277,7 +317,7 @@ class DeleteDataTests(Base):
             self.assertIn(str(self.shared), {entry['path'] for entry in output['kept']})
             self.assertFalse(custom.exists())
             self.assertTrue((self.shared / 'registry.json').is_file())
-            self.assertFalse((self.shared / 'telemetry').exists())
+            self.assertTrue((self.shared / 'telemetry').is_dir() and self.viewer.is_dir())
             self.assertEqual(self.delete('--yes')[1]['status'], 'deleted')
             self.assertFalse(self.shared.exists())
 
@@ -299,22 +339,149 @@ class DeleteDataTests(Base):
 
     def test_a_partial_failure_is_reported_and_the_registry_is_already_gone(self):
         self.fill()
-        unlink = Path.unlink
+        unlink = os.unlink
         order = []
 
-        def refuse(path, missing_ok=False):
-            order.append(path.name)
-            if path.name == 'metrics.sqlite3':
+        def refuse(name, *, dir_fd):
+            order.append(name)
+            if name == 'metrics.sqlite3':
                 raise PermissionError(13, 'denied')
-            unlink(path, missing_ok=missing_ok)
+            unlink(name, dir_fd=dir_fd)
 
-        with mock.patch.object(Path, 'unlink', refuse):
+        with mock.patch.object(os, 'unlink', refuse):
             code, output, _ = self.delete('--yes')
         self.assertEqual((code, output['status']), (1, 'incomplete'))
         self.assertIn(str(self.shared / 'telemetry' / 'metrics.sqlite3'), output['remaining'])
         self.assertEqual((order[0], set(order[-2:])), ('registry.json', {'registry.lock', 'store.lock'}))
         self.assertFalse((self.home / 'registry.json').exists())
         self.assertEqual(self.delete('--yes')[1]['status'], 'deleted')
+
+    def test_a_directory_exchanged_after_the_listing_loses_nothing(self):
+        """The moment that counts: after the second look and before the files go."""
+        telemetry = self.shared / 'telemetry'
+        victim = self.base / 'victim'
+        victim.mkdir()
+        for name in ('metrics.sqlite3', 'store.lock'):
+            (victim / name).write_text('of somebody')
+        registry_file = self.home / 'registry.json'
+        for exchange in (lambda: telemetry.symlink_to(victim), lambda: shutil.copytree(victim, telemetry)):
+            with self.subTest():
+                self.fill()
+                unlink, aside = os.unlink, self.base / 'aside'
+
+                def first(name, *, dir_fd):
+                    if name == registry_file.name:
+                        telemetry.rename(aside)
+                        exchange()
+                    unlink(name, dir_fd=dir_fd)
+
+                planned = plugin_data.plan(self.home)
+                with mock.patch.object(os, 'unlink', first):
+                    remaining = plugin_data.delete(planned)
+                self.assertIn(str(telemetry / 'metrics.sqlite3'), remaining)
+                self.assertEqual({path.name for path in telemetry.iterdir()}, {'metrics.sqlite3', 'store.lock'})
+                self.assertEqual((victim / 'metrics.sqlite3').read_text(), 'of somebody')
+                self.assertTrue((aside / 'metrics.sqlite3').is_file())
+                telemetry.unlink() if telemetry.is_symlink() else shutil.rmtree(telemetry)
+                aside.rename(telemetry)
+
+    def test_a_file_replaced_after_the_listing_is_a_change(self):
+        self.fill()
+        planned = plugin_data.plan(self.home)
+        record = self.home / 'notify' / 'notices.log'
+        other = self.home / 'notify' / 'other'
+        other.write_text('x')  # the same name and size, another file
+        other.replace(record)
+        with self.assertRaisesRegex(registry.RegistryError, 'changed after it was shown'):
+            plugin_data.delete(planned)
+        self.assertTrue((self.home / 'registry.json').is_file())
+
+    def test_a_directory_that_others_can_write_blocks_the_deletion(self):
+        self.fill()
+        for path in (self.base, self.user, self.user / 'Library'):
+            path.is_dir() and path.chmod(0o755)
+        shut = plugin_data._shut  # the system's own temporary directory can be private, and is not part of this case
+        patch = mock.patch.object(plugin_data, '_shut', lambda path: path.is_relative_to(self.base) and shut(path))
+        patch.start()
+        self.addCleanup(patch.stop)
+        for path in (self.shared, self.viewer, self.home):
+            with self.subTest(path.relative_to(self.user)):
+                path.chmod(0o777)
+                before = tree(self.user)
+                code, output, err = self.delete('--yes')
+                self.assertEqual((code, output['status']), (2, 'blocked'))
+                self.assertIn(str(path), {entry['path'] for entry in output['blockers']})
+                self.assertIn('chmod go-w', err)
+                self.assertEqual(tree(self.user), before)
+                path.chmod(0o700)
+        # Nobody else gets to a directory below a private one: a run can hold a checkout made with umask 002.
+        run = next((self.home / 'results').iterdir()) / 'run-1'
+        run.chmod(0o775)
+        code, output, err = self.delete('--yes')
+        self.assertEqual((code, output['status']), (0, 'deleted'), err)
+
+    def left(self, name, content='x', *, old=True):
+        path = self.temporary / name
+        (path / 'objects' / 'ab').mkdir(parents=True)
+        path.chmod(0o700)
+        (path / 'objects' / 'ab' / 'cd').write_text(content)
+        if old:
+            os.utime(path, (1, 1))
+        return path
+
+    def test_what_a_killed_analysis_left_is_listed_and_goes(self):
+        self.fill()
+        gone = [self.left(f'agent-braid-{name}-abcd_123') for name in ('merge', 'analysis', 'index', 'config')]
+        young = self.left('agent-braid-merge-abcd_124', old=False)
+        linked = self.left('agent-braid-merge-abcd_125')
+        (linked / 'link').symlink_to(self.repo)
+        os.utime(linked, (1, 1))
+        for name in ('agent-braid-merge-mine', 'agent-braid-git-replay-abcd_123', 'other-abcd_123'):
+            self.left(name)
+        code, output, err = self.delete('--dry-run')
+        self.assertEqual((code, output['status']), (0, 'preview'))
+        area, = (area for area in output['areas'] if area['name'] == 'analysis-temporary')
+        self.assertEqual((set(area['paths']), area['files']), ({str(path) for path in gone}, 4))
+        self.assertEqual({entry['path'] for entry in output['kept']}, {str(young), str(linked)})
+        self.assertTrue(all(path.exists() for path in gone))
+        repository = tree(self.repo)
+        code, output, err = self.delete('--yes')
+        self.assertEqual((code, output['status']), (0, 'deleted'), err)
+        self.assertEqual({path.name for path in self.temporary.iterdir()},
+                         {young.name, linked.name, 'agent-braid-merge-mine', 'agent-braid-git-replay-abcd_123', 'other-abcd_123'})
+        self.assertEqual(tree(self.repo), repository)
+
+    def test_what_a_stopped_process_left_goes_with_the_default_home_only(self):
+        """One temporary directory for the user: a run for another home cannot know whose leftovers are there."""
+        self.fill()
+        left = [self.left('agent-braid-hook-check-old'), self.left('agent-braid-merge-abcd_123'),
+                self.left('agent-braid-merge-abcd_124', old=False)]
+        before = tree(self.temporary)
+        other = self.user / 'other home'
+        for variables, option in (({'AGENT_BRAID_HOME': str(other)}, ()), ({}, ('--home', other)),
+                                  # Not the default home on macOS, although it has the counters of the default one.
+                                  *([({}, ('--home', self.shared))] if self.shared != self.home else [])):
+            with self.subTest(variables=variables, option=option), mock.patch.dict(os.environ, variables):
+                self.assertEqual(self.run_cli('register', '--repository', self.repo, '--yes', *option)[0], 0)
+                code, output, err = self.delete('--yes', *option)
+                self.assertEqual((code, output['status']), (0, 'deleted'), err)
+                self.assertFalse({'notices-temporary', 'analysis-temporary'} & {area['name'] for area in output['areas']})
+                reasons = {entry['path']: entry['reason'] for entry in output['kept']}
+                for path in left:
+                    self.assertIn('it goes with the default home', reasons[str(path)])
+                self.assertEqual(tree(self.temporary), before)
+        # The default home takes them, also when it is named while the variable selects another.
+        with mock.patch.dict(os.environ, AGENT_BRAID_HOME=str(other)):
+            self.assertEqual(self.delete('--yes', '--home', self.home)[1]['status'], 'deleted')
+        self.assertEqual([path.exists() for path in left], [False, False, True])
+
+    def test_the_names_are_the_ones_that_an_analysis_uses(self):
+        for name, module in (('merge', 'git_textual_merge.py'), ('analysis', 'tooling_mcp.py'), ('index', 'git_adapter.py'),
+                             ('config', 'git_analysis_env.py')):
+            source = (Path(plugin_data.__file__).parent / module).read_text()
+            self.assertIn(f'TemporaryDirectory(prefix="agent-braid-{name}-")', source)
+            with tempfile.TemporaryDirectory(prefix=f'agent-braid-{name}-') as path:
+                self.assertTrue(plugin_data._ANALYSIS.fullmatch(Path(path).name))
 
     def test_a_damaged_registry_does_not_stop_the_deletion(self):
         self.fill()

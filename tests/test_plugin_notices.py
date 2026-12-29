@@ -21,9 +21,6 @@ DAY = 24 * 3600
 class Notices(Base):
     def setUp(self):
         super().setUp()
-        self.temporary = self.base / 'tmp'
-        self.temporary.mkdir()
-        os.environ['TMPDIR'] = str(self.temporary)  # Base restores the environment
         self.home.mkdir(parents=True, mode=0o700)
         self.directory = self.home / 'notify'
 

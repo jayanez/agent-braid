@@ -207,14 +207,16 @@ def new_temporary(roots) -> Path:
     return path
 
 
-def leftovers() -> list[tuple[Path, bool]]:
+def leftovers(ours=lambda name: name.startswith(TEMPORARY_PREFIX)) -> list[tuple[Path, bool]]:
     """Directories that a killed check left, each with whether it is old enough to be sure that the check ended.
+
+    `ours` tells their names; `plugin delete-data` also asks for those of an analysis.
 
     The place can be shared with other users, so only a real directory of this user with mode 700 counts.
     """
     found = []
     try:
-        entries = [entry for entry in _temporary_parent().iterdir() if entry.name.startswith(TEMPORARY_PREFIX)]
+        entries = [entry for entry in _temporary_parent().iterdir() if ours(entry.name)]
     except OSError:
         return found
     for path in sorted(entries):

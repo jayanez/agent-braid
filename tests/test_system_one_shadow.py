@@ -85,7 +85,7 @@ class Base(unittest.TestCase):
         patcher = patch.object(shadow, 'default_directory', return_value=self.store)
         patcher.start()
         self.addCleanup(patcher.stop)
-        home = patch.dict(os.environ, {'HOME': str(self.base / 'home-dir')})
+        home = patch.dict(os.environ, {'HOME': str(self.base / 'home-dir'), 'AGENT_BRAID_HOME': ''})
         home.start()
         self.addCleanup(home.stop)
         clock = still_clock()

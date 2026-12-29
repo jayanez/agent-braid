@@ -220,6 +220,9 @@ def add_parser(subparsers):
                                  choices=host_registry.stored('plugin-assets'),
                                  help='name the commands of this host; opencode also adds read-only skill and server collision findings')
             command.add_argument('--project', type=Path, help='with --host opencode, also scan this project directory')
+            command.add_argument('--support', action='store_true',
+                                 help='print a report that can be given to somebody who helps: only versions, codes, counts and yes or no; '
+                                      'with --host it also runs that host with --version')
         if name == 'discover':
             command.add_argument('--search-root', type=Path, action='append', default=[])
             command.add_argument('--current', type=Path)
@@ -228,7 +231,9 @@ def add_parser(subparsers):
 
 
 def _doctor(args, home):
-    """The diagnosis with one verdict and, for every problem, the next command. It reads only and runs only git."""
+    """The diagnosis with one verdict and, for every problem, the next command. It reads only and runs only git.
+
+    `--support` runs one command more, the host with `--version`, and shows a closed summary in place of this report."""
     if args.project and args.host != 'opencode':
         raise registry.RegistryError('--project requires --host opencode')
     from .plugin_mcp import SCHEMA, PluginRouter, _plugin_version
@@ -333,6 +338,17 @@ def _doctor(args, home):
     if args.host == 'opencode':
         from . import plugin_opencode
         output['opencode'] = plugin_opencode.diagnose(args.project, root)
+        for finding in output['opencode']['findings']:
+            for remedy in finding.get('remedies', ()):
+                problem('duplicate-plugin-source', f"OpenCode loads this plugin from {len(finding['sources'])} sources; keep one", remedy)
+    if args.host and root:  # without a package, a standalone installation is the only one and no duplicate
+        from . import plugin_duplicates
+        found, complete = plugin_duplicates.find(
+            args.host, root, lambda receipt: plugin('legacy', '--host', args.host, '--receipt', receipt), args.project)
+        for item in found:
+            problem(*item)
+        if not complete:
+            output['notChecked'].append('standalone-installation')
     if commands:
         output['host'] = {'name': args.host, 'connectionCommand': commands['connection']}
     output.update(problems=problems, statusHelp=_STATUS_HELP)
@@ -375,6 +391,9 @@ def run(args):
         elif args.plugin_command == 'doctor':
             output = _doctor(args, home)
             code = 1 if output['verdict'] == 'failed' else 0
+            if args.support:
+                from . import plugin_support
+                output = plugin_support.report(output, args.host, home, _unsupported_platform() is None)
         elif args.plugin_command == 'workspaces' and not (args.source_root or args.remove):
             if args.apply or args.preview_digest or args.runtime is not None or args.grant_store or args.worktree_root:
                 raise registry.RegistryError('Choose explicit source roots for configuration changes')

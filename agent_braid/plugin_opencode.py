@@ -16,6 +16,8 @@ from __future__ import annotations
 from collections import Counter
 import os
 from pathlib import Path
+import re
+import shlex
 
 from . import jsonc
 
@@ -41,7 +43,7 @@ def _skill_chain(project: Path) -> list[Path]:
     return [*reversed(project.parents), project]
 
 
-def _global_directory() -> Path:
+def global_directory() -> Path:
     """OpenCode global directory; T002 row 09: a relative XDG_CONFIG_HOME is used as given."""
     value = os.environ.get('XDG_CONFIG_HOME', '')
     return (Path(value) if value else Path.home() / '.config') / 'opencode'
@@ -50,7 +52,7 @@ def _global_directory() -> Path:
 def _skill_directories(chain: list[Path]) -> list[tuple[str, Path]]:
     home = Path.home()
     found = [('home-claude', home / '.claude' / 'skills'), ('home-agents', home / '.agents' / 'skills'),
-             ('opencode-config', _global_directory() / 'skills')]
+             ('opencode-config', global_directory() / 'skills')]
     for source, relative in (('project-claude', '.claude/skills'), ('project-agents', '.agents/skills'),
                              ('project-opencode', '.opencode/skills')):
         found += [(source, directory / relative) for directory in chain]
@@ -58,7 +60,7 @@ def _skill_directories(chain: list[Path]) -> list[tuple[str, Path]]:
 
 
 def _config_files(chain: list[Path] | None) -> list[Path]:
-    directories = [_global_directory()]
+    directories = [global_directory()]
     for directory in chain or ():
         directories += [directory, directory / '.opencode']
     return [directory / name for directory in directories for name in _CONFIG_NAMES]
@@ -79,6 +81,47 @@ def _read_config(path: Path) -> tuple[dict, dict | None]:
     if not isinstance(parsed, dict):
         return {'path': str(path), 'status': 'invalid', 'error': 'the configuration root must be an object'}, None
     return {'path': str(path), 'status': 'ok'}, parsed
+
+
+def configurations(project: Path | None) -> tuple[list[tuple[Path, dict]], bool]:
+    """Every configuration file that can be read, with its content, and whether that is every one that exists.
+
+    The global ones come first, then those of `project`."""
+    chain = _chain(Path(project).expanduser().absolute()) if project is not None else None
+    read = [(path, *_read_config(path)) for path in _config_files(chain)]
+    return ([(path, parsed) for path, _, parsed in read if parsed is not None],
+            all(report['status'] in ('ok', 'absent') for _, report, _ in read))
+
+
+def _is_plugin_source(source: str) -> bool:
+    """A source that names the plugin, by its repository or by the directory of a package. A miss is no proof."""
+    return re.search(r'(^agent-braid($|@)|jayanez/agent-braid($|[/#.@])|(^|[/:])plugins/agent-braid/?$)',
+                     source.strip().lower()) is not None
+
+
+def _plugin_sources(path: Path, parsed: dict) -> list[dict]:
+    """The entries of one configuration that load the plugin. `opencode plugin add` writes "plugins"."""
+    found = []
+    for key in ('plugin', 'plugins'):
+        entries = parsed.get(key)
+        for entry in entries if isinstance(entries, list) else ():
+            source = entry[0] if isinstance(entry, list) and entry else entry
+            if isinstance(source, str) and _is_plugin_source(source):
+                found.append({'source': source, 'configFile': str(path)})
+    return found
+
+
+def _source_remedies(sources: list[dict]) -> list[str]:
+    """What removes every source but the first. The host's command edits the global configuration only, by exact source."""
+    shared = Counter(item['source'] for item in sources if Path(item['configFile']).parent == global_directory())
+    remedies = []
+    for item in sources[1:]:
+        # A source that is there twice would go twice, and one of a project is out of reach of the command.
+        if Path(item['configFile']).parent == global_directory() and shared[item['source']] == 1:
+            remedies.append(shlex.join(['opencode', 'plugin', 'remove', item['source']]))
+        else:
+            remedies.append(f"remove one entry {shlex.quote(item['source'])} from {shlex.quote(item['configFile'])}")
+    return remedies
 
 
 def _explicit_skill_paths(config: Path, parsed: dict) -> list[Path]:
@@ -105,7 +148,7 @@ def _list_skills(directory: Path) -> list[tuple[str, Path]]:
         return []
 
 
-def _server_differences(entry: object, plugin_root: Path | None) -> list[str]:
+def server_differences(entry: object, plugin_root: Path | None) -> list[str]:
     """Names of the semantic fields in which ``entry`` differs from the plugin's own value."""
     if not isinstance(entry, dict):
         return ['type']
@@ -148,7 +191,7 @@ def diagnose(project: Path | None = None, plugin_root: Path | None = None) -> di
     for source, directory in _skill_directories(skill_chain):
         scan(source, directory)
 
-    reports, warnings, server = [], [], None
+    reports, warnings, sources, server = [], [], [], None
     for path in _config_files(chain):
         report, parsed = _read_config(path)
         if report['status'] != 'absent':
@@ -156,6 +199,7 @@ def diagnose(project: Path | None = None, plugin_root: Path | None = None) -> di
         if parsed is not None:
             for directory in _explicit_skill_paths(path, parsed):
                 scan('config-skills', directory)
+            sources += _plugin_sources(path, parsed)
             mcp = parsed.get('mcp')
             if isinstance(mcp, dict) and SERVER_NAME in mcp:
                 server = (path, mcp[SERVER_NAME])
@@ -171,8 +215,10 @@ def diagnose(project: Path | None = None, plugin_root: Path | None = None) -> di
             findings.append({'code': 'collision', 'skillId': skill_id, 'winner': found[-1], 'definitions': found})
     if legacy:
         findings.append({'code': 'duplicate-guidance', 'definitions': legacy})
+    if len(sources) > 1:
+        findings.append({'code': 'duplicate-plugin-source', 'sources': sources, 'remedies': _source_remedies(sources)})
     if server is not None:
-        differing = _server_differences(server[1], plugin_root)
+        differing = server_differences(server[1], plugin_root)
         if differing:
             findings.append({'code': 'server-collision', 'serverName': SERVER_NAME, 'configFile': str(server[0]),
                              'differingFields': differing})

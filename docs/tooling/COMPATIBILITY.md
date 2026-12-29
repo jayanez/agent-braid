@@ -162,6 +162,11 @@ What a caller can notice, from alpha.7 on. The full lists are in the notes of [a
 | alpha.10 | `plugin doctor` has `verdict` and `problems`, and status 1 when the verdict is `failed`; it was 0 | Read `verdict` |
 | alpha.10 | A relative `AGENT_BRAID_HOME` is refused, a relative or empty `XDG_DATA_HOME` is ignored, and `launch` drops the relative entries of `PATH` | Use absolute paths |
 | alpha.10 | New commands: `plugin register` and `plugin delete-data` | Nothing. `plugin setup` stays |
+| after alpha.10 | `telemetry purge` deletes only with `--yes`. Without it, it names the directory, the files and their sizes on standard error and exits with 2 | Add `--yes` to a script that means it. Alpha.10 and earlier do not have the option and delete at once |
+| after alpha.10 | With `AGENT_BRAID_HOME` set, local telemetry and the harness spans are in `telemetry/` and `otel-spans/` of that directory. A value that is not an absolute path is refused | Nothing without the variable. With it, read the earlier counters with `env -u AGENT_BRAID_HOME agent-braid telemetry report` |
+| after alpha.10 | `plugin delete-data` for a home that is not the default one keeps, and lists, what all homes share: telemetry and spans written without the variable, viewer tokens and leftovers in the temporary directory. It also lists what a killed analysis left | To delete those too, delete the default home |
+| after alpha.10 | `plugin doctor --host` also reports a second source of the same server or skills, so the verdict can be `action-required` where it was `ok`. The exit status does not change | Follow the remedy that it names |
+| after alpha.10 | `plugin-status` and the full `plugin doctor` report have the new field `store.location` in `telemetry`. `telemetry.activeMode` is `off` as soon as the consent is withdrawn | Take the new field |
 
 A version after alpha.10 adds its rows here before it is published.
 

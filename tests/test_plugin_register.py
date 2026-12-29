@@ -4,8 +4,10 @@ import io
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -39,8 +41,11 @@ class Base(unittest.TestCase):
         self.base = Path(temporary.name).resolve()
         self.user = self.base / 'user'
         self.user.mkdir()
+        self.temporary = self.base / 'tmp'  # `delete-data` lists, and deletes from, the one that TMPDIR names
+        self.temporary.mkdir()
         environment = {k: v for k, v in os.environ.items() if not k.startswith(('AGENT_BRAID', 'XDG_'))}
-        for patch in (mock.patch.dict(os.environ, dict(environment, HOME=str(self.user)), clear=True),
+        environment.update(HOME=str(self.user), TMPDIR=str(self.temporary))
+        for patch in (mock.patch.dict(os.environ, environment, clear=True),
                       mock.patch.object(plugin_cli, '_unsupported_platform', return_value=None)):
             patch.start()
             self.addCleanup(patch.stop)
@@ -63,6 +68,38 @@ class Base(unittest.TestCase):
         with redirect_stdout(out), redirect_stderr(err), mock.patch('sys.stdin', io.StringIO(answer)):
             code = main(['plugin', *map(str, argv)])
         return code, json.loads(out.getvalue()) if out.getvalue() else None, err.getvalue()
+
+
+class PreparedRegistrationTests(Base):
+    """The script of the guide for administrators: each user still answers, and no answer registers nothing."""
+
+    @unittest.skipIf(plugin_cli._unsupported_platform(), 'the command refuses this platform')
+    def test_the_documented_script_registers_only_what_the_user_accepts(self):
+        root = Path(__file__).resolve().parents[1]
+        text = (root / 'docs/tooling/NATIVE_PLUGINS.md').read_text()
+        script = self.base / 'prepared.sh'
+        script.write_text(text.split('<!-- prepared-registration -->\n```sh\n')[1].split('\n```')[0] + '\n')
+        self.assertNotIn('register --yes', script.read_text())
+        self.repository(self.user / 'projects' / 'web client')  # the other one of the list is not there
+        launch = self.base / 'the launcher'
+        launch.write_text(f'#!/bin/sh\nPYTHONPATH={shlex.quote(str(root))} exec {shlex.quote(sys.executable)} -m agent_braid "$@"\n')
+        launch.chmod(0o755)
+
+        def run(answer):
+            return subprocess.run(['/bin/sh', str(script), str(launch)], input=answer, capture_output=True, text=True, timeout=60)
+
+        for answer in ('', 'n\n'):
+            result = run(answer)
+            self.assertIn('[y/N]', result.stderr)
+            self.assertIn('Not here, left out:', result.stderr)
+            self.assertFalse(self.home.exists())
+        self.assertEqual(json.loads(run('y\n').stdout)['status'], 'registered')
+        value = registry.load()
+        row, = value['workspaces']
+        self.assertEqual((row['sourceRoot'], row['runtimeEnabled'], row['grantStore']),
+                         (str(self.user / 'projects' / 'web client'), False, None))
+        self.assertEqual((value['telemetry'], value.get('systemOne', 'off')), ('off', 'off'))
+        self.assertEqual(json.loads(run('').stdout)['status'], 'already-registered')
 
 
 class DataDirectoryTests(Base):
@@ -272,7 +309,7 @@ class RegisterTests(Base):
         self.assertIn('Agent Braid', reason(self.home / 'results', self.home))
         self.assertIsNone(reason(self.repo, self.home))
         self.assertIn('cannot be shown', reason(self.repo.parent / 'a\x1b[2Jb', self.home))
-        with mock.patch.dict(os.environ, HOME='/home/someone'):
+        with mock.patch.dict(os.environ, HOME='/home/someone', TMPDIR=str(self.base)):
             for path in ('/tmp/x', '/var/tmp/x', '/dev/shm/x', '/run/user/1000/x', self.repo):
                 self.assertIn('temporary', reason(Path(path).resolve(), self.home), path)
             self.assertIsNone(reason(Path('/run/media/someone/disk/repo'), self.home))  # a removable disk on Linux

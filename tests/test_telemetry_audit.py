@@ -254,7 +254,7 @@ class SpanAuditTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve() / 'home'
         self.home.mkdir(mode=0o700)
-        env = patch.dict(os.environ, {'HOME': str(self.home)})
+        env = patch.dict(os.environ, {'HOME': str(self.home), 'AGENT_BRAID_HOME': ''})
         env.start()
         self.addCleanup(env.stop)
         today = tooling_telemetry.today()
