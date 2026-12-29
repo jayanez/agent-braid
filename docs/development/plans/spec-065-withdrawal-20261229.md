@@ -113,4 +113,8 @@ installed there is not known here.
 Each one adds a dated file under `specs/065-native-claude-containment/evidence/post-withdrawal/` with the old and the new SHA-256 of each pinned
 file that it changes, and says that no qualification covers the new bytes. That directory, and not this file, has the numbers of those pull requests.
 
+The first of them also ends condition (f) of the delegated freeze of [SPEC-082 T016](../../../specs/082-harness-task-qa-infra-controls/tasks.md), "no
+SPEC-065-hashed file changes before 2027-01-14T14:51:03Z". Decision 2 replaces that date in AXM-06 and AXM-P and not there. So from that change on
+the open box of T016 cannot be ticked by the delegated route and waits for the owner. No condition is relaxed.
+
 **How to undo it:** the withdrawal is not undone by a revert. A new qualification by the owner is the only way back to native sessions.
