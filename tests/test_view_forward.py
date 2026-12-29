@@ -332,6 +332,33 @@ class QuestionTextTests(ForwardCase):
         self.assertIn(SENTINEL.encode(), received)
         self.assertNotIn(OWNER.encode(), received)
 
+    def test_a_listener_that_reaches_the_viewer_can_relay_its_proof_whatever_the_switch_of_the_viewer(self):
+        """The limit that the inbox amendment states, not a wish: here the connection of the sender is led to the listener, as in a container
+        that shares the runtime directory and not the network."""
+        connect = socket.socket.connect
+        for options in ((), ("--inbox-text",)):
+            with self.subTest(viewer=options):
+                process, port, _ = self.viewer(*options)
+                received = []
+                with socket.create_server((LOOPBACK, 0)) as server, socket.create_connection((LOOPBACK, port), 5) as viewer:
+                    def relay():
+                        connection, _ = server.accept()
+                        with connection:
+                            connection.settimeout(5)
+                            viewer.sendall(connection.recv(65536))
+                            connection.sendall(viewer.recv(65536))
+                            received.append(connection.recv(65536))
+                            connection.sendall(self.ACCEPT)
+
+                    thread = threading.Thread(target=relay, daemon=True)
+                    thread.start()
+                    with mock.patch.object(socket.socket, "connect", lambda one, _: connect(one, server.getsockname())):
+                        self.assertEqual(self.forward(question(text=SENTINEL)), "sent")
+                    thread.join(10)
+                self.assertIn(SENTINEL.encode(), received[0])
+                process.terminate()
+                process.wait(10)
+
     def test_a_listener_without_the_owner_token_gets_no_text(self):
         """It has the ingest token, from the request itself, and it may have seen the proof of another challenge."""
         answers = {
