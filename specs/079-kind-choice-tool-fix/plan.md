@@ -87,3 +87,6 @@ preregistration precedes observation. No blocker.
 
 OD-A to OD-D decided 2026-11-22. Owner yes still required for: the v4 freeze review, the rollout run,
 the zero-prompt classification and the release. No open scientific question beyond H1-H4. H4 reports `validWithinRetry` because a refused first attempt cannot pass the first-attempt gate.
+
+Dated note, 2026-12-29: owner decision 6 of 2026-12-24 lets a model agent classify the zero prompts, which it did (T009), and the tool change
+was released in `0.1.0-alpha.10` under decisions 6 and 15. The freeze review and the run had their own yes before T008. The outcome is in `spec.md`.
