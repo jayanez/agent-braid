@@ -4,7 +4,7 @@
   "sequence": 5,
   "step": "6: the rows of docs/development/plans/spec-065-remaining-20261230.md that were medium for their first reviewer, and the ones with a tried correction in the same functions",
   "date": "2026-12-30",
-  "pullRequest": "[PENDING: number, known when it is opened]",
+  "pullRequest": "#2131",
   "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
   "qualification": "none",
   "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
