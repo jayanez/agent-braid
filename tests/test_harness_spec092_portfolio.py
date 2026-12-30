@@ -363,11 +363,12 @@ class BoundaryTests(unittest.TestCase):
 
     def test_only_the_recorded_modules_are_exempt_and_the_exemption_is_exact(self):
         # SPEC-065 T012: the containment module and, since the owner decision of 2026-12-15 (D1), the host module.
-        # The corrections after the withdrawal changed the same two, the transport and the runner
+        # The corrections after the withdrawal changed the same two, the transport, the runner and the quota gate
         self.assertEqual(set(accepted_hashes()), {"agent_braid/harness_containment_macos.py",
                                                   "agent_braid/harness_lab.py",
                                                   "agent_braid/harness_host_claude.py",
-                                                  "agent_braid/harness_transport_claude.py"})
+                                                  "agent_braid/harness_transport_claude.py",
+                                                  "agent_braid/harness_quota.py"})
         for path, recorded in accepted_hashes().items():
             self.assertEqual(sha256((ROOT / path).read_bytes()).hexdigest(), recorded, path)
 

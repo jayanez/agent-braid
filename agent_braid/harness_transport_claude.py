@@ -16,15 +16,20 @@ profile and the NC-8 limits. This module adds what only the transport can know:
 * K1: the launcher streams stdout to ``on_output`` while the child runs; the first ``init``
   event with an ``apiKeySource`` outside the subscription set kills the group at once and
   the output is cut at that line, so no ``assistant``/``result`` event is ever accepted.
-  A launcher without ``on_output`` is refused: the check is never deferred to the end.
+  A later ``init`` with such a source kills the group too. A line counts as soon as its event is
+  complete, with or without its line end (R8). A launcher without ``on_output`` or ``on_start`` is
+  refused: neither check is ever deferred to the end.
 * R3: the plan must be the one that ``build_plan`` makes from its own request and prompt, so no
   argument that the request checks never saw reaches the launcher.
 * the quota gate (T004) before the launch, one attempt per transport instance, no retry and
   no alternative route.
-* R2: one session for each pair of manifest and attempt id, in every process. Right before the
-  launch the transport creates a claim file in ``.claims`` of the run root; when the file is
-  there, the attempt was used. A claim has no end date and no code removes it. The T009 probe
-  sessions have no manifest and no attempt id, so they take none: their runner counts them (NC-10).
+* R2: one session for each manifest, in every process, whatever the attempt id: the native profile
+  fixes ``maxNativeSessions`` at 1, so each unit of a cohort needs its own manifest. The launcher
+  calls ``on_start`` after all its checks and right before the process starts, and there the
+  transport creates a claim file in ``.claims`` of the run root; when the file is there, the
+  session was used. A launcher that refuses before that uses nothing. A claim has no end date and
+  no code removes it. The T009 probe sessions have no manifest and no attempt id, so they take
+  none: their runner counts them (NC-10).
 
 Results are evidence, never authorization; the stream, route and drift checks stay in
 ``run_claude``. Nothing here reads a quota source or a clock beyond the injected ones.
@@ -63,7 +68,7 @@ VERSION_MAX_OUTPUT_BYTES = 4096
 MAX_INIT_BYTES = 65_536  # an init line longer than this is not an init line
 _RELAY_SECONDS = 0.05
 CLAIMS = ".claims"  # in the run root, where the backend reserves every name that starts with a dot
-CLAIM_FORMAT = "braid-harness-attempt-claim/v0.1"
+CLAIM_FORMAT = "braid-harness-attempt-claim/v0.2"  # v0.1 had one claim for each pair of manifest and attempt id
 _DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 
@@ -92,18 +97,22 @@ def _sync(descriptor: int) -> None:
 
 
 class _InitWatch:
-    """Live K1 watcher fed with stdout chunks; decides at the first complete event line.
+    """Live K1 watcher fed with stdout chunks; decides at each complete event.
 
-    ``violation`` is ``"route"`` when ``init`` reports a key source outside the
+    ``violation`` is ``"route"`` when an ``init`` reports a key source outside the
     subscription set, ``"no-init"`` when an ``assistant``/``result`` event or an oversized
-    line comes first. ``keep`` is how many stdout bytes may reach ``run_claude``.
+    line comes before the first ``init``. ``keep`` is how many stdout bytes may reach ``run_claude``.
+    An event without its line end can already stop the session, up to the size of an ``init`` line; a longer one
+    waits for its line end, because the pieces of a long line would be read again and again. An ``init`` is
+    accepted only at its line end: more text on its line makes the line no ``init`` (W1).
     """
 
     def __init__(self, stop: threading.Event):
         self._stop = stop
-        self._buffer = b""
+        self._buffer = bytearray()  # the line that has no line end yet
         self._seen = 0  # bytes of complete lines consumed
         self.received = 0
+        self.started = False  # an ``init`` line with a subscription source ended
         self.done = False
         self.violation: str | None = None
         self.keep = 0
@@ -112,20 +121,27 @@ class _InitWatch:
         self.received += len(data)
         if self.done:
             return
-        self._buffer += data
-        while not self.done:
-            end = self._buffer.find(b"\n")
-            if (len(self._buffer) if end < 0 else end) > MAX_INIT_BYTES:
+        *ended, rest = data.split(b"\n")  # each byte is moved once, whatever the number of lines is
+        for piece in ended:
+            self._buffer += piece
+            line, start = bytes(self._buffer), self._seen
+            self._buffer.clear()
+            if not self.started and len(line) > MAX_INIT_BYTES:
+                self._reject("no-init", start)
+                return
+            self._seen += len(line) + 1
+            self._line(line, start, self._seen, ended=True)
+            if self.done:
+                return
+        self._buffer += rest
+        size = len(self._buffer)
+        if size > MAX_INIT_BYTES:
+            if not self.started:
                 self._reject("no-init", self._seen)
-                return
-            if end < 0:
-                return
-            line, start = self._buffer[:end], self._seen
-            self._seen += end + 1
-            self._buffer = self._buffer[end + 1:]
-            self._line(line, start, self._seen)
+        elif rest.rstrip().endswith(b"}"):  # the beginning of a JSON object is never one itself (R8)
+            self._line(bytes(self._buffer), self._seen, self._seen + size, ended=False)
 
-    def _line(self, line: bytes, start: int, end: int) -> None:
+    def _line(self, line: bytes, start: int, end: int, *, ended: bool) -> None:
         try:
             event = parse_json(line) if line.strip() else None
         except InvalidDecision:
@@ -134,10 +150,10 @@ class _InitWatch:
         if kind == "system" and event.get("subtype") == "init":
             source = event.get("apiKeySource")
             if type(source) is str and source in SUBSCRIPTION_KEY_SOURCES:  # unhashable values are a route violation
-                self.done = True
+                self.started = self.started or ended
             else:
                 self._reject("route", end)
-        elif kind in ("assistant", "result"):
+        elif not self.started and kind in ("assistant", "result"):
             self._reject("no-init", start)
 
     def _reject(self, violation: str, keep: int) -> None:
@@ -149,7 +165,7 @@ class NativeClaudeTransport(ClaudeTransport):
     """Single-attempt native transport over a verified ``ContainmentBackend``.
 
     ``backend`` must expose ``policy`` (pinned ``claude`` path and hash, ``claude_version``),
-    ``qualification``, ``host_qualification`` and ``launch`` with an ``on_output`` hook.
+    ``qualification``, ``host_qualification`` and ``launch`` with the hooks ``on_output`` and ``on_start``.
     ``quota`` selects the T004 gate: ``("cohort", state)`` or ``("probe", sessions_started)``;
     ``pre_reading`` is the fresh NC-6 reading and ``clock`` returns a timezone-aware datetime.
     """
@@ -163,7 +179,8 @@ class NativeClaudeTransport(ClaudeTransport):
                  and hasattr(backend, "policy") and hasattr(backend, "launch"), "invalid-backend")
         _require(isinstance(backend.qualification, Qualification)
                  and isinstance(backend.host_qualification, HostQualification), "invalid-backend")
-        _require("on_output" in inspect.signature(backend.launch).parameters, "live-init-unsupported")
+        _require({"on_output", "on_start"} <= set(inspect.signature(backend.launch).parameters),
+                 "live-init-unsupported")
         _require(type(quota) is tuple and len(quota) == 2 and type(quota[0]) is str
                  and quota[0] in ("cohort", "probe") and callable(clock), "invalid-quota")
         self.backend = backend
@@ -174,6 +191,7 @@ class NativeClaudeTransport(ClaudeTransport):
         self._environ = os.environ if environ is None else environ
         self._attempted = False
         self._attempt: tuple[str, str] | None = None
+        self._start_seen = False
         self.run_evidence: list[dict] = []
 
     # -- K2 -------------------------------------------------------------------------------
@@ -202,21 +220,23 @@ class NativeClaudeTransport(ClaudeTransport):
     # -- R2 -------------------------------------------------------------------------------
 
     def bind_attempt(self, manifest_sha256: str, attempt_id: str) -> None:
-        """Keep the pair in memory; ``run`` takes the claim, so a refusal before the launch uses nothing."""
+        """Keep the pair in memory; the start of the process takes the claim, so a refusal before it uses nothing."""
         _require(type(manifest_sha256) is str and _HASH.fullmatch(manifest_sha256) is not None
                  and type(attempt_id) is str and attempt_id != "", "invalid-launch-plan")
         self._attempt = (manifest_sha256, attempt_id)
 
     def _claim(self) -> None:
-        """Create the claim of the bound attempt, or refuse: ``attempt-exhausted`` when it is there already.
+        """Create the claim of the bound manifest, or refuse: ``attempt-exhausted`` when it is there already.
 
         Creation with ``O_EXCL`` decides between two processes, and the content decides nothing: a claim
         that a crash or a full disk cut short still says that the attempt was used.
         """
+        self._start_seen = True
         if self._attempt is None:
             return  # probe mode: ``run`` refused a cohort run already
-        pair = dict(zip(("manifestSha256", "attemptId"), self._attempt))
-        content = canonical(pair | {
+        manifest_sha256, attempt_id = self._attempt
+        content = canonical({
+            "manifestSha256": manifest_sha256, "attemptId": attempt_id,
             "format": CLAIM_FORMAT, "qualificationSha256": self.backend.qualification.sha256,
             "claimedAt": self._clock().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
         opened: list[int] = []
@@ -230,7 +250,7 @@ class NativeClaudeTransport(ClaudeTransport):
             info = os.fstat(folder)
             _require(info.st_uid == os.geteuid() and stat.S_IMODE(info.st_mode) == 0o700, "invalid-launch-plan")
             try:
-                claim = os.open(sha256(canonical(pair)).hexdigest(),
+                claim = os.open(sha256(canonical({"manifestSha256": manifest_sha256})).hexdigest(),
                                 os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
                                 0o600, dir_fd=folder)
             except FileExistsError:
@@ -261,11 +281,12 @@ class NativeClaudeTransport(ClaudeTransport):
         _require(not any(name in self._environ for name in ENV_DENY), "env-deny-present")
 
     def _launch(self, argv: tuple[str, ...], stdin: bytes, *, wall: int, max_output: int,
-                cancel: threading.Event, on_output: Callable[[bytes], None] | None = None) -> HostRun:
+                cancel: threading.Event, on_output: Callable[[bytes], None] | None = None,
+                on_start: Callable[[], None] | None = None) -> HostRun:
         try:
             return self.backend.launch(argv, stdin, cwd=self._workdir, wall_seconds=wall,
                                        max_output_bytes=max_output, cancel=cancel,
-                                       on_output=on_output)
+                                       on_output=on_output, on_start=on_start)
         except LabError as exc:
             raise ClaudeHostError(exc.reason) from None
 
@@ -314,7 +335,6 @@ class NativeClaudeTransport(ClaudeTransport):
         self._no_deny_variables()
         self._admit()  # T004 gate; the F4 check (NC-11) runs inside the backend's launch
         plan = replace(expected, argv=(self._pinned(), *expected.argv[1:]), env_allow=NATIVE_ENV_ALLOW)
-        self._claim()  # the last step before the launch: from here on the attempt is used
         stop, finished = threading.Event(), threading.Event()
         watch = _InitWatch(stop)
 
@@ -329,11 +349,12 @@ class NativeClaudeTransport(ClaudeTransport):
         try:
             run = self._launch(plan.argv, prompt, wall=limits.wall_seconds,
                                max_output=limits.max_output_bytes, cancel=stop,
-                               on_output=watch.feed)
+                               on_output=watch.feed, on_start=self._claim)
         finally:
             finished.set()
             relayer.join()
         _require(isinstance(run, HostRun) and type(run.stdout) is bytes, "invalid-transport-result")
+        _require(self._start_seen, "invalid-transport-result")  # a launcher that never asked: no claim holds the run
         watch.feed(run.stdout[watch.received:])  # bytes a launcher did not stream live
         return self._finish(run, watch)
 

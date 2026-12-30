@@ -9,10 +9,13 @@ import tempfile
 import unittest
 
 from agent_braid import harness_containment_macos as mac
+from agent_braid import harness_context as ctx
 from agent_braid import harness_host_claude as hc
 from agent_braid import harness_hosts as hh
 from agent_braid import harness_hosts_native as hn
+from agent_braid import harness_manifest as manifests
 from agent_braid import harness_quota
+from agent_braid.system_one import canonical
 from tests import spec065_records
 from tests.test_harness_hosts import caps, decisions
 from tests.test_harness_transport_claude import (
@@ -122,17 +125,18 @@ class QualifiedPolicyTests(unittest.TestCase):
         with self.assertRaises((hn.NativeWiringError, mac.LabError)):
             self.build(run_root="/Users/braidlab/other/run")  # profile bytes move, so profileSha256 drifts
 
-    def test_the_issued_environment_builds_the_policy_from_the_lab_paths(self):
-        # SPEC-065 T016: the 2026-12-15 issuance (t009-20261215b) covers the T012 probe catalog
+    def test_the_withdrawn_2026_12_15_environment_no_longer_matches_the_catalog(self):
+        # the issuance of T016 (t009-20261215b) was withdrawn on 2026-12-29, and step 6 after it moved the probe
+        # catalog: the policy built from its environment fails closed
         env = json.loads(ENVIRONMENT.read_bytes())
         self.assertEqual(env["environmentSha256"],
                          "4e2b3444f0f4b5e148ce491069730d84ad8302cbebc1c778b683a5de75975634")
         self.assertEqual(env["probeCatalogSha256"],
                          "b187be435692cc081378f7a56a2810fc17f5ea24503ee963be1feadac5d59fa7")
-        self.assertEqual(env["probeCatalogSha256"], hn.probe_catalog_sha256())
-        policy = self.build(env)
-        self.assertEqual((policy.claude_sha256, policy.sandbox_exec_sha256),
-                         (env["claudeSha256"], env["sandboxExecSha256"]))
+        self.assertNotEqual(env["probeCatalogSha256"], hn.probe_catalog_sha256())
+        with self.assertRaises(hn.NativeWiringError) as caught:
+            self.build(env)
+        self.assertEqual(caught.exception.reason, "environment-drift")
 
     def test_the_2026_11_17_environment_no_longer_matches_the_t012_catalog(self):
         # SPEC-065 T012-01/02 (re-qualification fixes, 2026-12-13) moved the probe catalog: the issuance of
@@ -330,6 +334,20 @@ class NativeUnitTests(unittest.TestCase):
         self.assertFalse(verdict.qualified)
         self.assertEqual(len(verdict.units), 1)
 
+    def test_an_after_reading_of_the_time_before_the_session_ended_is_stale(self):
+        # T012-06: it was only later than the admission, so a reading typed while the session ran passed as the one after
+        for over, breach in ((0, None), (-1, "stale-observation")):
+            for fraction in (0.0, 0.4):
+                with self.subTest(over=over, fraction=fraction):
+                    self.setUp()
+                    self.fx.launcher.during = lambda cancel: clock.update(at=NOW + 100 + fraction)
+                    clock = {"at": NOW}
+                    outcome = self.unit(
+                        now=lambda: datetime.fromtimestamp(clock["at"], timezone.utc),
+                        after=observation(observed_at=NOW + 100 + (1 if fraction else 0) + over,
+                                          five_hour_percent=22, weekly_percent=11))
+                    self.assertEqual(outcome.record.breach, breach)
+
     def test_a_host_error_settles_not_completed_latches_the_stop_and_reraises(self):
         self.fx.launcher.fail = hc.ClaudeHostError("transport-failed")
         with self.assertRaises(hc.ClaudeHostError):
@@ -368,7 +386,12 @@ class NativeUnitTests(unittest.TestCase):
         harness_quota.admit = spy
         try:
             self.fx.launcher.chunks = good_chunks()
-            self.unit(attempt_id="t008-u1", before=observation(observed_at=NOW + 125, weekly_percent=11),
+            manifest = self.manifest.to_dict()
+            manifest["task"]["id"] = "T008-UNIT-1"  # one session for each manifest (R2)
+            manifest = manifests.parse_manifest(canonical(manifest))
+            context = ctx.assemble_context(manifest, {"a/note.txt": hn.UNIT_NOTE}, budget=ctx.ContextBudget(
+                max_entries=4, max_entry_bytes=1024, max_total_bytes=2048, excerpt_bytes=128))
+            self.unit(attempt_id="t008-u1", manifest=manifest, context=context, before=observation(observed_at=NOW + 125, weekly_percent=11),
                       now=lambda: datetime.fromtimestamp(NOW + 130, timezone.utc),
                       after=observation(observed_at=NOW + 2000, five_hour_percent=24, weekly_percent=12),
                       settle_now=lambda: NOW + 2010)

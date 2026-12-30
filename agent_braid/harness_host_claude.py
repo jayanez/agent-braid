@@ -238,7 +238,7 @@ class ClaudeTransport:
         raise ClaudeHostError("native-host-unqualified")
 
     def bind_attempt(self, manifest_sha256: str, attempt_id: str) -> None:
-        """R2: keep which attempt the next ``run`` is, so that it can start only once.
+        """R2: keep which manifest and attempt the next ``run`` is, so that the manifest starts only one session.
 
         A native transport must override this; the default refuses.
         """
@@ -549,8 +549,10 @@ def run_claude(manifest: HarnessManifest, context: ContextPackage, *, transport:
     label = _check_transport(transport, manifest, qualification, now)
     _require(label == "native" or limits.wall_seconds <= MAX_WALL_SECONDS, "invalid-limits")
     if label == "native":  # T012-07: the evidence names the manifest, so the session runs the model it names
-        _require(request.model is not None and request.model == manifest.data["host"]["requested"]["model"],
-                 "invalid-model")
+        requested = manifest.data["host"]["requested"]
+        _require(request.model is not None and request.model == requested["model"], "invalid-model")
+        # no plan sends an effort and no event reports one, so a manifest that asks for one is not what would run
+        _require(requested["effort"] is None)
     try:
         prompt = render_verified(manifest, context).encode("utf-8")
     except ContextError as exc:

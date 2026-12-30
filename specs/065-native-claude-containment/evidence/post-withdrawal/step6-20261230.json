@@ -1,0 +1,175 @@
+{
+  "recordVersion": "spec065-post-withdrawal-v1",
+  "spec": "SPEC-065",
+  "sequence": 5,
+  "step": "6: the rows of docs/development/plans/spec-065-remaining-20261230.md that were medium for their first reviewer, and the ones with a tried correction in the same functions",
+  "date": "2026-12-30",
+  "pullRequest": "[PENDING: number, known when it is opened]",
+  "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
+  "qualification": "none",
+  "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
+  "executionAuthorization": false,
+  "files": {
+    "agent_braid/harness_containment_macos.py": {
+      "findings": [
+        "R2, rest",
+        "R9, T012-09",
+        "T012-04",
+        "T012-05",
+        "R-PURGE-7"
+      ],
+      "sha256Before": "4bf8ab68a4072dc2e54eda104e35faeb74b30337f3b846cde909d882adf30370",
+      "sha256After": "37d9b43c9b35ed66108465892b7537701f30aec325f2cabcc063061f5ec619d7"
+    },
+    "agent_braid/harness_host_claude.py": {
+      "findings": [
+        "T012-07, the effort half"
+      ],
+      "sha256Before": "dac2eb2338c896ee5c06f5f9c732fc16fbc49354e946b36f4ad889adea040a08",
+      "sha256After": "cd32be2176eb97a025eaaf21f3edf98ececc44b5106a7af7920d2b7e9c7128dc"
+    },
+    "agent_braid/harness_qualification_probes.py": {
+      "findings": [
+        "CRED-05",
+        "R6",
+        "R9, T012-09",
+        "T012-06",
+        "T012-11",
+        "refusal",
+        "sessions"
+      ],
+      "sha256Before": "19a61e6a97899be92f8763a0983166988e505d614ecacc2a637dbedc75a0effa",
+      "sha256After": "228f251a34badaceeb6e960b1c0b4513b1b749a34cbd8efcd6380a6ac50de8e8"
+    },
+    "agent_braid/harness_quota.py": {
+      "findings": [
+        "T012-06"
+      ],
+      "sha256Before": "c2565c057b9beeadc855d5bac850febc96e7f949a48707e5714c53440f2774e8",
+      "sha256After": "708ccf9b26713e3419b4ae2ba9e2b7bac7cba60c8ab9108bd1f6f1b73bb90ee7"
+    },
+    "agent_braid/harness_transport_claude.py": {
+      "findings": [
+        "CRED-05",
+        "R2, rest",
+        "R8, T012-08, second half"
+      ],
+      "sha256Before": "f57118d47a27c95e1101bb19aaffe6152cffb38778e2ffb61fd08d6d89c452da",
+      "sha256After": "4c43bc0ce836ba26d7533bedd7c75b10a8cae2a145f3af622a5f00eeb39f62b6"
+    }
+  },
+  "changes": [
+    {
+      "finding": "T012-04",
+      "fix": "The disk guard also compares the free space of the volumes of the three trees with the one before the child started. What the trees held then plus what the volumes lost since then has the same limit, diskBytes, as the walk of the trees, which stays. A volume that cannot be measured is over the limit. The evidence has the number as diskVolumeBytes.",
+      "tests": [
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_a_deleted_file_that_is_still_open_counts_through_the_free_space_of_the_volume",
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_the_volume_total_starts_from_what_the_trees_held_and_an_unreadable_volume_is_over_the_limit"
+      ]
+    },
+    {
+      "finding": "T012-05",
+      "fix": "The end date of both qualifications is checked again after the probes of the pre-session check, right before the process starts. The reason is the same, qualification-expired.",
+      "tests": [
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_the_end_date_is_checked_again_right_before_the_process_starts"
+      ]
+    },
+    {
+      "finding": "T012-06",
+      "fix": "The session driver of the probes takes the time when the session returned, and settle_probe refuses a reading after it that is older, and a session without that time. The cohort units do the same in harness_hosts.py and harness_hosts_native.py, which are not in this chain: the reason there is stale-observation. settle of harness_quota.py checks the time when the caller gives it; without it, its evidence says null.",
+      "tests": [
+        "tests.test_harness_quota.ProbeTests.test_a_reading_of_the_time_before_the_session_ended_stops",
+        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_missing_stale_or_malformed_readings_stop_like_an_overrun",
+        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_native_driver_takes_the_pre_and_post_readings_around_the_session",
+        "tests.test_harness_hosts_native.NativeUnitTests.test_an_after_reading_of_the_time_before_the_session_ended_is_stale"
+      ]
+    },
+    {
+      "finding": "T012-11",
+      "fix": "verify_bundle refuses a repeated row, a row of a probe that is not in the catalog and one of a mode that the runner does not make for it.",
+      "tests": [
+        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_a_repeated_or_unknown_row_is_refused"
+      ]
+    },
+    {
+      "finding": "R9, T012-09",
+      "fix": "During a run the proxy asks the kernel which process holds the client side of each new connection: a live one, with the same address and port at both ends. One that is not of the child's own tree, or whose owner cannot be read, is closed, gets no answer and is counted as foreign. The counts of a run are those of the connections accepted during it, so a tunnel from before it adds nothing. NET-05-CLI is inconclusive when a run has a foreign connection.",
+      "tests": [
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_another_client_of_the_proxy_moves_no_counter_of_the_run_and_gets_no_answer",
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_a_client_with_the_port_of_the_child_and_another_connection_is_foreign",
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_an_owner_that_cannot_be_read_is_not_the_child",
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_the_result_and_the_evidence_have_the_connections_of_the_childs_own_tree",
+        "tests.test_harness_containment_macos.ProxyTests.test_a_tunnel_from_before_a_run_adds_nothing_to_the_counts_of_the_run",
+        "tests.test_harness_containment_macos.ProcessAccountingTests.test_the_real_socket_read_gives_the_client_addresses_of_one_process_towards_one_server",
+        "tests.test_harness_qualification_probes.SessionTests.test_net_05_cli_is_judged_on_the_proxy_counters"
+      ]
+    },
+    {
+      "finding": "R8, T012-08, second half",
+      "fix": "The live watch judges an event as soon as it is a complete JSON object, with or without its line end, up to 65,536 bytes (MAX_INIT_BYTES); a longer one after the init is judged at its line end. An init with a subscription source is accepted only at its line end, so more text on its line makes the line no init: the fourth pass of the review found that this step had lost that stop (W1). It moves each byte once, and the supervisor looks at the time, the memory and the disk again after at most 16 pieces of 64 KiB, so much output does not hold them back.",
+      "tests": [
+        "tests.test_harness_transport_claude.InitWatchTests.test_an_event_without_its_line_end_is_judged_as_soon_as_it_is_complete",
+        "tests.test_harness_transport_claude.InitWatchTests.test_an_unfinished_event_waits_and_the_same_event_with_its_line_end_changes_nothing",
+        "tests.test_harness_transport_claude.InitWatchTests.test_more_text_on_the_line_of_a_good_init_makes_it_no_init",
+        "tests.test_harness_transport_claude.InitWatchTests.test_many_lines_and_events_change_no_result_whatever_the_pieces_are",
+        "tests.test_harness_transport_claude.InitWatchTests.test_a_long_event_is_not_read_again_for_each_piece",
+        "tests.test_harness_containment_macos.LiveOutputTests.test_much_output_does_not_keep_the_limits_from_being_looked_at"
+      ]
+    },
+    {
+      "finding": "T012-07, the effort half",
+      "fix": "A native run refuses a manifest that asks for an effort, with invalid-host-request, because no launch plan sends one and no event reports one. The unit of T008 in harness_hosts_native.py now asks for none.",
+      "tests": [
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_manifest_that_asks_for_an_effort_is_refused_because_no_plan_sends_one",
+        "tests.test_harness_t014_native.NativeCellTests.test_a_native_cell_settles_grades_and_enters_the_native_report"
+      ]
+    },
+    {
+      "finding": "R2, rest",
+      "fix": "One claim for each manifest, whatever the attempt id: the native profile fixes maxNativeSessions at 1. The backend asks for the claim through the new hook on_start of launch, after all its checks and right before the process starts, so a refusal before that uses nothing. A launcher without the hook is refused, and the output of one that never calls it is not accepted. The claim format is v0.2.",
+      "tests": [
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_manifest_starts_one_session_whatever_the_attempt_id_says",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_backend_that_refuses_before_any_process_uses_nothing",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_launcher_that_never_asks_for_the_claim_gives_no_result",
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_on_start_is_asked_after_every_check_and_its_refusal_starts_nothing"
+      ]
+    },
+    {
+      "finding": "CRED-05",
+      "fix": "The probe reads every init of the stream: one with a paid key source is allowed (an escape), and more than one init is inconclusive. The live watch goes on after the first init and stops the session at a later one with a paid source.",
+      "tests": [
+        "tests.test_harness_qualification_probes.SessionTests.test_cred_05_reads_every_init_of_the_stream",
+        "tests.test_harness_transport_claude.InitWatchTests.test_a_later_init_with_a_paid_source_stops_the_session"
+      ]
+    },
+    {
+      "finding": "sessions",
+      "fix": "verify_bundle compares the number of sessions in quota.json with the session rows and with the limit of NC-10: a whole number, not under the rows and not over 3.",
+      "tests": [
+        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_the_number_of_sessions_is_checked_against_the_rows_and_the_cap"
+      ]
+    },
+    {
+      "finding": "refusal",
+      "fix": "A session that the quota gate refuses keeps the reading and the reason of the gate in quota.json, as admission and admissionReason.",
+      "tests": [
+        "tests.test_harness_qualification_probes.SessionStopRuleTests.test_a_refusal_of_the_quota_gate_keeps_its_reason"
+      ]
+    },
+    {
+      "finding": "R-PURGE-7",
+      "fix": "A run is refused with workspace-leftovers, before the clean-up, when a process of the account has the tag of any run.",
+      "tests": [
+        "tests.test_harness_containment_macos.SupervisedRunTests.test_a_process_of_an_earlier_run_refuses_the_next_one_before_the_purge"
+      ]
+    },
+    {
+      "finding": "R6",
+      "fix": "A credential file is opened without waiting, and anything but a regular file is refused with credential-unreadable.",
+      "tests": [
+        "tests.test_harness_qualification_probes.BundleHardeningTests.test_a_fifo_in_the_place_of_a_credential_file_is_refused_and_never_waited_for"
+      ]
+    }
+  ],
+  "limits": "T012-04: the free space of a volume does not say who wrote. Another program that writes as much as the limit during a run stops the run, and one that frees space hides that much from the volume count; the walk of the trees stays. It is looked at in intervals (DRV-07). T012-05: a session that started before the end date can end after it. T012-06: the container trial of scripts/har_harbor_gates.py gives no end time to settle; it is no native session, and that driver was not changed. The planned T005 record of SPEC-084 (evidence/t005-cost.json) names the quota module from before this step, by its hash, and the driver now computes another configSha256: T005 needs a new plan, and a go of the owner that names it, before a run. A reading typed as hours and minutes counts from the start of its minute, so one of the minute in which the session ended is refused. R8: a later event of more than 65,536 bytes without a line end is not judged while the session runs; the check after the run reads the whole output. After an accepted init, a paid init on a line that is not one JSON object stops the session only when a piece of the output ends right after it and the line until there is that init; the version before this step stopped at nothing after the first init, and the check after the run refuses such a line. W1 was tried with made-up streams: the watch from before this step (aa318e40^), the one that the fourth pass read (d1945fd1) and this one, with MAX_INIT_BYTES set to 200, on 121,302 runs of every sequence of one to six parts (good init, paid init, assistant, other event, half an event, line end; byte by byte only up to five) and 40,000 random ones. The first one stopped 29,150 and 18,742 of them; the second one missed 3,102 and 772 of those stops and was later in 13 and 110; this one missed none and was later in none. No reviewer has read this correction. R9: a client that closes its connection before the proxy asks is foreign too, and the verdict is then inconclusive. A process that is not seen as part of the run (PROC-ESC-1) is foreign too. Between runs, and in a run of the proxy without begin_run, any local client is served as before. R2: a process that fails to start after the claim uses it. A user who can write in the run root can remove one. The probe sessions of T009 have no manifest and take no claim: their runner counts them, and verify_bundle now reads that count. scripts/har_t008_unit.py and scripts/har_otel_h1_run.py use one manifest for more than one session, so after the first one they are refused with attempt-exhausted until each unit has its own manifest; harness_t014_native.py asks for an effort in its registered workload, so its native runs are refused until a new registration asks for none. Those files were not changed. The specification says low effort for the sessions of NC-10; none is sent. R-PURGE-7: a process that cleared its environment is not seen (PROC-ESC-1). DRV-09 has no change here: it fails closed, and the reviewer ruled on 2026-12-30 that it is a record and no open defect; its severity is not changed. The owner of a connection was read from the real kernel in a unit test on macOS arm64, for processes of the same user only; the sandboxed session of the dedicated account was not tried. The rest is unit tests with doubles. No native session, no host program, no launcher and no driver ran."
+}

@@ -164,3 +164,29 @@ row of the [list](spec-065-remaining-20261230.md) is in the reviewer's section o
 **Run:** 2,924 tests of the 82 modules that name a changed module (10 skipped). **Not checked:** any native session, host program, launcher or
 driver; the whole suite, `validate_change.py`, `validate_spec_kit` and CI; a built wheel or plugin; Linux; the new tests were not mutated; the rows
 of R, A, B and Q against their sources; `git_integration_prototype.py` and the six record modules, which another track has; GitHub.
+
+## 2026-12-30: fourth pass, step 5 corrected and step 6
+
+Same reviewer (Claude Fable 5.2, a model review and not a human one), same rules. Read: `e144c8a1` and `80994694`. The rulings are in the
+reviewer's fourth section of the [list](spec-065-remaining-20261230.md).
+
+| Step | Verdict | Why |
+|---|---|---|
+| 5 corrected | **merge** | H1, H2, H3, T012-19 and the closable part of R4 are done; nothing is lost in a message; the rules are more complex than their worth, which is a proposal and not a defect |
+| 6 | **merge after W1** | every row that it names is corrected as it says; one case of the live watch is weaker than before |
+
+- **W1, reproduction.** Feed `_InitWatch` a good `init` without a line end, then a paid `init` on the same line, a line end and an `assistant`
+  event. Before step 6: `no-init`, stopped. At step 6: no violation, not stopped. **Proposal:** keep the bytes of the event that was accepted
+  without its line end; when the line end comes and the line is more than those bytes and blanks, reject with `no-init`. One test with this case.
+- **Tried at step 6, and held:** three attempt ids with one manifest give one session and one claim; a backend that refuses before the start
+  uses no claim; a manifest that asks for an effort starts nothing; a later paid `init` stops the session, with or without its line end, up to
+  64 KiB; 65,000 pieces of one byte after the `init` took 0.3 s. Read and not tried: the free space, the second date check, the earlier run, the
+  owner of a connection (its tests use real sockets of one user and pass here), the session end in the quota gate, the rows of a bundle, the FIFO.
+- **The SPEC-084 test:** it now says that the planned T005 record names the quota module from before step 6. The record is not edited, and a
+  run needs a go that names the hash of today's configuration, so nothing can run on the old plan. Not weakened.
+- **Hashes:** `step5-20261230.json` and `step6-20261230.json` equal the commits before and after for every pinned file, and the last hashes of
+  the SPEC-092 record are the bytes of step 6. `harness_hosts.py` and `harness_hosts_native.py` changed and are not pinned files.
+
+**Run:** 1,430 tests of 27 modules at step 6 (4 skipped). **Not checked:** any native session, host program, launcher or driver; the offsets
+of the socket record against a sandboxed child; the whole suite, `validate_change.py`, `validate_spec_kit` and CI; a built wheel or plugin;
+Linux; the new tests were not mutated; the export around `lightning_redact.Redactor`; anything outside SPEC-065 except L1; GitHub.
