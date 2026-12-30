@@ -25,6 +25,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
+import math
 from pathlib import Path
 from typing import Any
 
@@ -222,6 +223,7 @@ def run_native_unit(*, run: hh.HostQualificationRun, backend: lab.ContainmentBac
     except BaseException as exc:  # settle first, then surface the original refusal
         error = exc
     try:
+        ended = math.ceil(now().timestamp())  # the first whole second after the session: readings have no fraction
         try:
             after = read_after()
         except Exception:
@@ -231,7 +233,7 @@ def run_native_unit(*, run: hh.HostQualificationRun, backend: lab.ContainmentBac
             completed = result is not None and result.observation.to_dict()["terminal"] == "completed"
         except Exception:
             completed = False
-        record = run.settle_unit(ticket, after, completed=completed, now=settle_now())
+        record = run.settle_unit(ticket, after, completed=completed, now=settle_now(), ended=ended)
     except BaseException as exc:
         if error is None:
             error = exc
@@ -249,14 +251,15 @@ def run_native_unit(*, run: hh.HostQualificationRun, backend: lab.ContainmentBac
 
 UNIT_TASK = b"Read the owned note and answer in one short sentence what it says.\n"
 UNIT_NOTE = b"T008 unit note: the lab is a closed room.\n"
-UNIT_MODEL, UNIT_EFFORT = "haiku", "low"
+UNIT_MODEL = "haiku"
 
 
 def unit_inputs(*, environment_sha256: str, claude_sha256: str, containment_sha256: str,
                 host_qualification_sha256: str, backend_name: str = mac.BACKEND):
     """Manifest and context of the fixed read-only T008 unit; every pin is the backend's own.
 
-    One owned note, read tools only, Haiku at low effort on the subscription route. The
+    One owned note, read tools only, Haiku on the subscription route. The effort is ``None``: no
+    launch plan sends one, and ``run_claude`` refuses a manifest that asks for one (T012-07). The
     manifest declares exactly the values ``NativeClaudeTransport.verify_containment``
     compares, so a unit built from different pins is refused before it launches.
     """
@@ -275,7 +278,7 @@ def unit_inputs(*, environment_sha256: str, claude_sha256: str, containment_sha2
         "context": [{"id": "note", "path": "a/note.txt", "sha256": sha256(UNIT_NOTE).hexdigest(),
                      "sizeBytes": len(UNIT_NOTE), "trust": "untrusted-evidence", "selected": True}],
         "host": {"kind": "claude", "executableSha256": claude_sha256, "build": mac.CLAUDE_VERSION,
-                 "requested": {"model": UNIT_MODEL, "effort": UNIT_EFFORT, "route": "subscription"},
+                 "requested": {"model": UNIT_MODEL, "effort": None, "route": "subscription"},
                  "observed": {"provider": None, "model": None, "build": None, "route": None}},
         "containment": {"backend": backend_name, "qualificationSha256": containment_sha256},
         "hostQualificationSha256": host_qualification_sha256,

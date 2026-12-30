@@ -71,23 +71,36 @@ class FakePolicy:
 
 
 class FakeLauncher(lab.ContainmentBackend):
-    """Replays scripted stdout through ``on_output`` and honours ``cancel`` like the backend."""
+    """Replays scripted stdout through ``on_output`` and honours ``cancel`` like the backend.
+
+    ``calls`` are the launches that started. ``fail`` refuses before ``on_start``, as a check of the backend does, and
+    ``crash`` ends the launch after it.
+    """
 
     kind = "native"
 
     def __init__(self, policy, qualification, host_qualification, *, chunks=(), honour_kill=True,
-                 version_text=BUILD_TEXT, fail=None, during=None):
+                 version_text=BUILD_TEXT, fail=None, crash=None, during=None):
         self.policy, self.qualification, self.host_qualification = policy, qualification, host_qualification
         self.chunks, self.honour_kill, self.version_text = list(chunks), honour_kill, version_text
-        self.fail, self.during = fail, during
+        self.fail, self.crash, self.during = fail, crash, during
         self.calls, self.killed = [], False
 
-    def launch(self, argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None):
-        self.calls.append(dict(argv=argv, stdin=stdin, cwd=cwd, wall=wall_seconds, cancel=cancel))
+    def launch(self, argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None, on_start=None):
+        call = dict(argv=argv, stdin=stdin, cwd=cwd, wall=wall_seconds, cancel=cancel)
         if argv[1:] == ("--version",):
+            self.calls.append(call)
             return hc.HostRun(self.version_text.encode() + b"\n", 0)
         if self.fail is not None:
             raise lab.LabError(self.fail)
+        if on_start is not None:
+            try:
+                on_start()
+            except hc.ClaudeHostError as exc:
+                raise lab.LabError(exc.reason) from None
+        self.calls.append(call)
+        if self.crash is not None:
+            raise self.crash
         out = b""
         for chunk in self.chunks:
             if self.during is not None:
@@ -129,19 +142,23 @@ class MacLaunchSignature(mac.MacOSContainment):
         return {}, "candidate", 0
 
     def _spawn(self, entry, target, evidence, *, candidate, uid, wall, cpu, max_output, cancel, stdin,
-               on_output=None, capture_stderr=False):
+               on_output=None, capture_stderr=False, on_start=None):
         return self.fake.launch(tuple(target), stdin, cwd=candidate, wall_seconds=wall,
-                                max_output_bytes=max_output, cancel=cancel, on_output=on_output)
+                                max_output_bytes=max_output, cancel=cancel, on_output=on_output, on_start=on_start)
 
 
-def make_launcher_without_hook(policy, qualification, host_qualification):
+def make_launcher_without_hook(policy, qualification, host_qualification, *, output=False):
     class NoHook(lab.ContainmentBackend):
         kind = "native"
 
         def launch(self, argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel):
             raise AssertionError("never launched")
 
-    backend = NoHook()
+    class NoStart(NoHook):
+        def launch(self, argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None):
+            raise AssertionError("never launched")
+
+    backend = NoStart() if output else NoHook()
     backend.policy, backend.qualification, backend.host_qualification = policy, qualification, host_qualification
     return backend
 
@@ -183,6 +200,7 @@ class Fixture:
                                     "context/a/note.txt", "source/task.txt"]
         value["environment"]["sha256"] = self.env_sha
         value["host"]["executableSha256"] = self.exe_sha
+        value["host"]["requested"]["effort"] = None  # no launch plan sends one (T012-07)
         value["containment"] = {"backend": BACKEND, "qualificationSha256": self.qualification.sha256}
         value["hostQualificationSha256"] = self.host_qualification.sha256
         for setter in setters:
@@ -217,7 +235,98 @@ class InitWatchTests(unittest.TestCase):
         for value in sorted(hc.SUBSCRIPTION_KEY_SOURCES):
             watch = tc._InitWatch(threading.Event())
             watch.feed(canonical({"type": "system", "subtype": "init", "apiKeySource": value}) + b"\n")
-            self.assertEqual((watch.violation, watch.done), (None, True))
+            self.assertEqual((watch.violation, watch.started, watch.done), (None, True, False))
+
+    def test_an_event_without_its_line_end_is_judged_as_soon_as_it_is_complete(self):
+        # R8, second half: the program writes a whole event, no line end, and goes on running
+        paid = canonical({"type": "system", "subtype": "init", "apiKeySource": "ANTHROPIC_API_KEY"})
+        early = canonical({"type": "assistant", "message": {"content": []}})
+        hook = canonical({"type": "system", "subtype": "hook_started"}) + b"\n"
+        for label, text, violation, keep in (("paid init", paid, "route", len(paid)),
+                                             ("paid init after a line", hook + paid, "route", len(hook + paid)),
+                                             ("assistant first", hook + early, "no-init", len(hook))):
+            for size in (1, 7, len(text)):  # whatever the pieces are
+                with self.subTest(label, size=size):
+                    stop = threading.Event()
+                    watch = tc._InitWatch(stop)
+                    for at in range(0, len(text), size):
+                        self.assertFalse(stop.is_set())
+                        watch.feed(text[at:at + size])
+                    self.assertEqual((watch.violation, watch.keep, stop.is_set()), (violation, keep, True))
+
+    def test_an_unfinished_event_waits_and_the_same_event_with_its_line_end_changes_nothing(self):
+        good = canonical({"type": "system", "subtype": "init", "apiKeySource": "oauth", "x": {"y": {}}})
+        watch = tc._InitWatch(threading.Event())
+        for at in range(len(good) - 1):
+            watch.feed(good[at:at + 1])
+            self.assertFalse(watch.started or watch.done)
+        watch.feed(good[-1:])
+        self.assertFalse(watch.started or watch.done)  # more text can follow on its line (W1)
+        watch.feed(b"\n" + line(assistant({"type": "text", "text": "x"})) + line(result()))
+        self.assertEqual((watch.violation, watch.started, watch.done), (None, True, False))
+
+    def test_more_text_on_the_line_of_a_good_init_makes_it_no_init(self):
+        # W1: the first init was accepted without its line end, and the rest of its line was not judged with it
+        good = canonical({"type": "system", "subtype": "init", "apiKeySource": "oauth"})
+        paid = canonical({"type": "system", "subtype": "init", "apiKeySource": "ANTHROPIC_API_KEY"})
+        early = line(assistant({"type": "text", "text": "x"}))
+        for label, more in (("paid init", paid), ("good init", good), ("half an event", b'{"type":')):
+            text = good + more + b"\n" + early
+            for name, pieces in (("one feed", [text]), ("each part", [good, more, b"\n", early]),
+                                 ("each byte", [text[at:at + 1] for at in range(len(text))])):
+                with self.subTest(label, pieces=name):
+                    stop = threading.Event()
+                    watch = tc._InitWatch(stop)
+                    for piece in pieces:
+                        watch.feed(piece)
+                    self.assertEqual((watch.violation, watch.keep, stop.is_set()),
+                                     ("no-init", len(good + more) + 1, True))
+
+    def test_a_later_init_with_a_paid_source_stops_the_session(self):
+        # CRED-05: only the first init was read
+        first = canonical({"type": "system", "subtype": "init", "apiKeySource": "oauth"}) + b"\n"
+        paid = canonical({"type": "system", "subtype": "init", "apiKeySource": "apiKey"})
+        long = canonical({"type": "assistant", "message": "x" * (tc.MAX_INIT_BYTES + 1)}) + b"\n"
+        for between in (b"", long):  # after the first init the size of a line decides nothing
+            stop = threading.Event()
+            watch = tc._InitWatch(stop)
+            watch.feed(first + between)
+            watch.feed(first)  # another subscription one: run_claude reports it as duplicate-init
+            self.assertFalse(stop.is_set())
+            watch.feed(paid)
+            self.assertEqual((watch.violation, stop.is_set()), ("route", True))
+
+    def test_many_lines_and_events_change_no_result_whatever_the_pieces_are(self):
+        good = canonical({"type": "system", "subtype": "init", "apiKeySource": "oauth"}) + b"\n"
+        paid = canonical({"type": "system", "subtype": "init", "apiKeySource": "apiKey"}) + b"\n"
+        for filler in (b"\n" * (1 << 20), b'{"type":"x"}\n' * 20_000):
+            text = good + filler + paid
+            for size in (1009, 65_536, len(text) + 1):
+                with self.subTest(filler=filler[:12], size=size):
+                    watch = tc._InitWatch(threading.Event())
+                    for at in range(0, len(text), size):
+                        watch.feed(text[at:at + size])
+                    watch.feed(b"after")
+                    self.assertEqual((watch.violation, watch.keep, watch.received),
+                                     ("route", len(text), len(text) + 5))
+
+    def test_a_long_event_is_not_read_again_for_each_piece(self):
+        # each piece ends like a complete event, so the whole of a long line was parsed at each of them
+        read = []
+
+        def spy(raw):
+            read.append(len(raw))
+            return parse_json(raw)
+        good = canonical({"type": "system", "subtype": "init", "apiKeySource": "oauth"}) + b"\n"
+        paid = canonical({"type": "system", "subtype": "init", "apiKeySource": "apiKey"})
+        watch = tc._InitWatch(threading.Event())
+        with mock.patch.object(tc, "parse_json", spy):
+            watch.feed(good + b'{"type":"x","a":[{}')
+            for _ in range(64):
+                watch.feed(b",{}" * 10_000)
+            self.assertLess(sum(read), 2 * tc.MAX_INIT_BYTES)
+            watch.feed(b"]}\n" + paid)  # its line end judges it, and the watch goes on after it
+        self.assertEqual((read[-2] > 64 * 30_000, watch.violation), (True, "route"))
 
 
 class NativeTransportTests(unittest.TestCase):
@@ -343,7 +452,9 @@ class NativeTransportTests(unittest.TestCase):
                 ("missing", None, "invalid-backend"),
                 ("simulated", lab.SimulatedContainment(), "invalid-backend"),
                 ("no live hook", make_launcher_without_hook(fx.policy, fx.qualification, fx.host_qualification),
-                 "live-init-unsupported")):
+                 "live-init-unsupported"),
+                ("no start hook", make_launcher_without_hook(fx.policy, fx.qualification, fx.host_qualification,
+                                                             output=True), "live-init-unsupported")):
             with self.subTest(label), self.assertRaises(hc.ClaudeHostError) as cm:
                 fx.transport(backend=backend) if backend is not None else tc.NativeClaudeTransport(
                     None, workdir=fx.tmp, pre_reading=reading(), quota=("probe", 0), clock=lambda: CLOCK)
@@ -411,8 +522,8 @@ class NativeTransportTests(unittest.TestCase):
         original = self.fx.launcher.launch
         self.fx.launcher.chunks = good_chunks(apiKeySource="ANTHROPIC_API_KEY")
 
-        def launch(argv, stdin, *, on_output=None, **over):
-            run = original(argv, stdin, on_output=on_output, **over)
+        def launch(argv, stdin, *, on_output=None, on_start=None, **over):
+            run = original(argv, stdin, on_output=on_output, on_start=on_start, **over)
             return run if argv[1:] == ("--version",) else mac.ContainedHostRun(run.stdout, 0, timed_out=True, **measured)
         self.fx.launcher.launch = launch
         transport, kept = self.fx.transport(), []
@@ -452,9 +563,11 @@ class NativeTransportTests(unittest.TestCase):
 
     def test_launcher_that_never_streams_gets_the_same_decision_on_the_bytes(self):
         class Silent(FakeLauncher):
-            def launch(self, argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None):
+            def launch(self, argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None,
+                       on_start=None):
                 return super().launch(argv, stdin, cwd=cwd, wall_seconds=wall_seconds,
-                                      max_output_bytes=max_output_bytes, cancel=cancel, on_output=None)
+                                      max_output_bytes=max_output_bytes, cancel=cancel, on_output=None,
+                                      on_start=on_start)
 
         fx = self.fx
         silent = Silent(fx.policy, fx.qualification, fx.host_qualification,
@@ -497,9 +610,10 @@ class NativeTransportTests(unittest.TestCase):
         original = self.fx.launcher.launch
 
         def tamper_after_version(argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel,
-                                 on_output=None):
+                                 on_output=None, on_start=None):
             result_ = original(argv, stdin, cwd=cwd, wall_seconds=wall_seconds,
-                               max_output_bytes=max_output_bytes, cancel=cancel, on_output=on_output)
+                               max_output_bytes=max_output_bytes, cancel=cancel, on_output=on_output,
+                               on_start=on_start)
             if argv[1:] == ("--version",):
                 self.fx.exe.write_bytes(FAKE_CLAUDE + b"swapped")
             return result_
@@ -586,9 +700,9 @@ class NativeTransportTests(unittest.TestCase):
         fx = Fixture(self, fail="self-check-allowed")  # the NC-11 F4 check failing inside launch
         transport = fx.transport()
         self.refuses("self-check-allowed", fx=fx, transport=transport)
-        self.assertEqual(len(fx.launcher.run_calls), 1)
+        fx.launcher.fail = None
         self.refuses("attempt-exhausted", fx=fx, transport=transport)
-        self.assertEqual(len(fx.launcher.run_calls), 1)  # no retry, no alternative route
+        self.assertEqual(fx.launcher.run_calls, [])  # no retry, no alternative route
 
     def test_second_attempt_after_success_is_refused_too(self):
         transport = self.fx.transport()
@@ -609,35 +723,47 @@ class NativeTransportTests(unittest.TestCase):
         self.assertEqual(transport.run_evidence, [])
         self.assertEqual(self.fx.launcher.calls, [])
 
-    # --- one session for each manifest and attempt id (R2) ---
+    # --- one session for each manifest (R2) ---
 
     def test_a_second_transport_with_the_same_manifest_and_attempt_id_is_refused(self):
         self.assertEqual(self.state(self.go()), "completed")
         self.refuses("attempt-exhausted")  # go() makes a new transport each time
         self.assertEqual(len(self.fx.launcher.run_calls), 1)
 
-    def test_the_units_of_a_cohort_share_a_manifest_and_each_attempt_id_runs(self):
-        for attempt in ("t008-x-u0", "t008-x-u1", "t008-x-u2"):
-            self.assertEqual(self.state(self.go(attempt_id=attempt)), "completed")
-        self.assertEqual((len(self.fx.launcher.run_calls), len(self.fx.claims())), (3, 3))
-        self.refuses("attempt-exhausted", attempt_id="t008-x-u1")
-        # another manifest is another pair
+    def test_a_manifest_starts_one_session_whatever_the_attempt_id_says(self):
+        # maxNativeSessions of the native profile is 1: three attempt ids were three sessions
+        manifest, _ = self.fx.manifest()
+        self.assertEqual(manifest.data["limits"]["maxNativeSessions"], 1)
+        self.assertEqual(self.state(self.go(attempt_id="t008-x-u0")), "completed")
+        for attempt in ("t008-x-u1", "t008-x-u2"):
+            self.refuses("attempt-exhausted", attempt_id=attempt)
+        self.assertEqual((len(self.fx.launcher.run_calls), len(self.fx.claims())), (1, 1))
+        # the units of a cohort need a manifest each
         change = [lambda v: v["policy"].update(version="other-v1")]
         self.assertEqual(self.state(self.go(attempt_id="t008-x-u1", manifest_over=change)), "completed")
 
-    def test_a_backend_that_refuses_before_any_process_uses_the_claim_up(self):
-        # a stated limit of R2: the transport cannot tell this refusal from a session that started
+    def test_a_backend_that_refuses_before_any_process_uses_nothing(self):
         self.refuses("workspace-unsafe", transport=self.fx.transport(backend=FakeLauncher(
             self.fx.policy, self.fx.qualification, self.fx.host_qualification, fail="workspace-unsafe")))
-        self.refuses("attempt-exhausted")
-        self.assertEqual((self.fx.launcher.run_calls, len(self.fx.claims())), ([], 1))
+        self.assertEqual(self.fx.claims(), [])
+        self.assertEqual(self.state(self.go()), "completed")
+        self.assertEqual((len(self.fx.launcher.run_calls), len(self.fx.claims())), (1, 1))
+
+    def test_a_launcher_that_never_asks_for_the_claim_gives_no_result(self):
+        original = self.fx.launcher.launch
+
+        def launch(argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None, on_start=None):
+            return original(argv, stdin, cwd=cwd, wall_seconds=wall_seconds, max_output_bytes=max_output_bytes,
+                            cancel=cancel, on_output=on_output)
+        self.fx.launcher.launch = launch
+        self.refuses("invalid-transport-result")
 
     def test_a_claim_of_an_earlier_process_refuses_whatever_it_holds(self):
         manifest, _ = self.fx.manifest()
-        pair = canonical({"attemptId": "attempt-1", "manifestSha256": manifest.sha256})
+        name = canonical({"manifestSha256": manifest.sha256})
         folder = self.fx.run_root / ".claims"
         folder.mkdir(mode=0o700)
-        claim = folder / sha256(pair).hexdigest()
+        claim = folder / sha256(name).hexdigest()
         for content in (b"", b"cut off by a cra", canonical({"claimedAt": "2099-01-01T00:00:00Z"})):
             claim.write_bytes(content)
             self.refuses("attempt-exhausted")
@@ -649,28 +775,15 @@ class NativeTransportTests(unittest.TestCase):
         self.assertFalse((self.fx.tmp / "elsewhere").exists())
 
     def test_a_launcher_that_fails_after_the_claim_leaves_it_and_the_next_try_is_refused(self):
-        for label, fail in (("domain error", "supervisor-failed"), ("crash", KeyboardInterrupt)):
+        for label, crash in (("domain error", lab.LabError("supervisor-failed")), ("crash", KeyboardInterrupt())):
             with self.subTest(label):
-                fx = Fixture(self)
-                original = fx.launcher.launch
-
-                def launch(argv, stdin, *, fail=fail, original=original, fx=fx, **kw):
-                    if argv[1:] == ("--version",):
-                        return original(argv, stdin, **kw)
-                    self.assertEqual(len(fx.claims()), 1)  # it is there before the launcher is asked
-                    raise lab.LabError(fail) if type(fail) is str else fail
-
-                def signature(argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None):
-                    return launch(argv, stdin, cwd=cwd, wall_seconds=wall_seconds, max_output_bytes=max_output_bytes,
-                                  cancel=cancel, on_output=on_output)
-
-                fx.launcher.launch = signature
+                fx = Fixture(self, crash=crash)
                 with self.assertRaises((hc.ClaudeHostError, KeyboardInterrupt)):
                     self.go(fx=fx)
-                self.assertEqual(len(fx.claims()), 1)
-                fx.launcher.launch = original
+                self.assertEqual((len(fx.launcher.run_calls), len(fx.claims())), (1, 1))
+                fx.launcher.crash = None
                 self.refuses("attempt-exhausted", fx=fx)
-                self.assertEqual(fx.launcher.run_calls, [])
+                self.assertEqual(len(fx.launcher.run_calls), 1)
 
     def test_a_refusal_before_the_launch_leaves_no_claim(self):
         self.refuses("quota-stop", transport=self.fx.transport(pre=reading(weeklyPercent=81)))
@@ -724,7 +837,7 @@ class NativeTransportTests(unittest.TestCase):
         with mock.patch.object(tc.os, "write", side_effect=full):
             self.refuses("invalid-launch-plan", fx=fx)
         self.refuses("attempt-exhausted", fx=fx)
-        self.assertEqual(self.state(self.go(fx=fx, attempt_id="attempt-2")), "completed")
+        self.refuses("attempt-exhausted", fx=fx, attempt_id="attempt-2")
 
     def test_a_clock_that_goes_back_does_not_bring_an_attempt_back(self):
         self.assertEqual(self.state(self.go()), "completed")
@@ -737,10 +850,9 @@ class NativeTransportTests(unittest.TestCase):
     def test_at_the_same_moment_one_transport_wins(self):
         rounds, width = 10, 6
         for number in range(rounds):
-            manifest, _ = self.fx.manifest()
             transports = [self.fx.transport() for _ in range(width)]
-            for transport in transports:
-                transport.bind_attempt(manifest.sha256, f"race-{number}")
+            for index, transport in enumerate(transports):  # one manifest, another attempt id each
+                transport.bind_attempt(sha256(b"race-%d" % number).hexdigest(), f"race-{number}-{index}")
             gate, outcomes = threading.Barrier(width), []
 
             def claim(transport, gate=gate, outcomes=outcomes):
@@ -899,6 +1011,13 @@ class NativeTransportTests(unittest.TestCase):
                     transport.verify_containment(view, self.fx.host_qualification, NOW)
                 self.assertEqual(cm.exception.reason, "executable-mismatch" if way == "honest" else "invalid-host-request")
 
+    def test_a_manifest_that_asks_for_an_effort_is_refused_because_no_plan_sends_one(self):
+        for effort in ("low", "high"):
+            self.refuses("invalid-host-request", manifest_over=[
+                lambda v, effort=effort: v["host"]["requested"].update(effort=effort)])
+        self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
+        self.assertNotIn("effort", " ".join(hc.build_plan(hc.ClaudeRequest(SESSION, model=MODEL), b"p").argv))
+
     def test_a_resource_stop_is_named_in_the_result(self):
         for limit in ("cpu", "memory"):
             with self.subTest(limit):
@@ -906,9 +1025,9 @@ class NativeTransportTests(unittest.TestCase):
                 original = fx.launcher.launch
 
                 def launch(argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None,
-                           limit=limit, original=original):
+                           on_start=None, limit=limit, original=original):
                     run = original(argv, stdin, cwd=cwd, wall_seconds=wall_seconds, max_output_bytes=max_output_bytes,
-                                   cancel=cancel, on_output=on_output)
+                                   cancel=cancel, on_output=on_output, on_start=on_start)
                     if argv[1:] == ("--version",):
                         return run
                     return mac.ContainedHostRun(run.stdout, None, limit_exceeded=limit)

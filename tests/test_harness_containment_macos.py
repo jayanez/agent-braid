@@ -174,7 +174,7 @@ def host(machine: Machine, *, facts: mac.HostFacts = FACTS, uid: int | None = No
             "_user_processes": processes or (lambda uid: BASELINE),
             "_resident_bytes": resident or (lambda processes: 0), "_account_groups": lambda account, gid: gids,
             "_process_links": links or (lambda identity: (None, None)),
-            "_tagged": lambda pid, tag: False,
+            "_tagged": lambda pid, tag: False, "_free_bytes": lambda path: 0,  # other programs write on this volume too
             "_trusted_file": trusted,
         }
         for name, value in patches.items():
@@ -1066,7 +1066,7 @@ class SupervisedRunTests(unittest.TestCase):
 
         ``parent``: its parent is the child; ``group``: it is in the child's process group (an orphan);
         neither: an unrelated process (``launchd`` parent, a group of its own)."""
-        ghost, state = (999_999, 7), {"calls": 0, "dead": False}
+        ghost, state = (999_999, 7), {"dead": False}
         spawned = []
         real_popen = mac.subprocess.Popen
 
@@ -1075,8 +1075,7 @@ class SupervisedRunTests(unittest.TestCase):
             return spawned[-1]
 
         def processes(uid):
-            state["calls"] += 1
-            return BASELINE if state["calls"] == 1 or state["dead"] else BASELINE | {ghost}
+            return BASELINE if not spawned or state["dead"] else BASELINE | {ghost}
 
         def fake_kill(pid, sig):
             state["dead"] = state["dead"] or killable
@@ -1211,14 +1210,92 @@ class SupervisedRunTests(unittest.TestCase):
         self.assertEqual((launched.cleanup_failed, launched.surviving_processes, launched.egress), (False, 0, {}))
         self.assertEqual(self.backend.run_evidence[-1]["egress"], {})
 
-    def test_proxy_counter_delta_of_the_run_lands_in_the_result_and_the_evidence(self):
-        counts = iter([{"allowed": 1, "bytesUp": 10, "denied": 2}, {"allowed": 3, "bytesUp": 10, "denied": 2,
-                                                                   "allowed:api.anthropic.com:443": 2}])
-        with host(self.machine), mock.patch.object(self.backend._proxy, "counters", lambda: next(counts)):
-            result = self.backend.run_probe(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
-        expected = {"allowed": 2, "allowed:api.anthropic.com:443": 2}
+    def client_run(self, ports, *, foreign: bool = False, reader=None, hosts=("127.0.0.1", "127.0.0.1"),
+                   dead: bool = False):
+        """A child that asks the proxy for a host that is not allowed, from the first of ``ports`` and ``hosts``; with
+        ``foreign`` this process, which is no part of the child's tree, asks for the same from the second ones
+        meanwhile. The child keeps its socket open; with ``dead`` it resets the connection first and keeps that."""
+        spawned, real_popen, done = [], mac.subprocess.Popen, f"{self.machine.root}/done"
+        request = b"CONNECT evil.example:443 HTTP/1.1\r\n\r\n"
+        source = (f"import os, socket, time\ns = socket.create_connection(({hosts[0]!r}, {self.backend.policy.proxy_port}), "
+                  f"timeout=5, source_address=({hosts[0]!r}, {ports[0]}))\ntry:\n    s.sendall({request!r})\n"
+                  "    while s.recv(4096):\n        pass\nexcept OSError:\n    pass\n"
+                  f"if {dead!r}:\n    try:\n        while True:\n            s.send(b'x')\n            time.sleep(0.01)\n"
+                  "    except OSError:\n        pass\n"  # the proxy has closed its side: the kernel ends this one
+                  f"open('asked', 'w').close()\n"
+                  f"while {foreign!r} and not os.path.exists({done!r}):\n    time.sleep(0.01)\n").encode()
+
+        def popen(*args, **kwargs):
+            spawned.append(real_popen(*args, **kwargs))
+            return spawned[-1]
+
+        candidate, answers = Path(self.machine.candidate()), []
+
+        def other():
+            deadline = time.monotonic() + 5
+            while not (candidate / "asked").exists() and time.monotonic() < deadline:
+                time.sleep(0.01)
+            with socket.create_connection((hosts[1], self.backend.policy.proxy_port), timeout=5,
+                                          source_address=(hosts[1], ports[1])) as client:
+                try:
+                    client.sendall(request)
+                    answers.append(client.recv(64))
+                except OSError:
+                    answers.append(b"")
+            Path(done).touch()
+
+        thread = threading.Thread(target=other)
+        with host(self.machine, processes=lambda uid: BASELINE | {
+                (child.pid, 5) for child in spawned if child.returncode is None}), \
+                mock.patch.object(mac.subprocess, "Popen", popen), \
+                mock.patch.object(mac, "_connected_from", reader or (lambda pid, server: {(hosts[0], ports[0])})):
+            if foreign:
+                thread.start()
+            result = self.backend.run_probe(source, candidate, lab.FixtureLimits(wall_seconds=10))
+            if foreign:
+                thread.join()
+        self.assertEqual((result.exit_code, result.settled), (0, True))
+        return result, answers
+
+    def test_the_result_and_the_evidence_have_the_connections_of_the_childs_own_tree(self):
+        result, _ = self.client_run((free_port(),))
+        expected = {"connections": 1, "denied": 1, "denied:target-not-allowed": 1}
         self.assertEqual(result.egress, expected)
         self.assertEqual(self.backend.run_evidence[-1]["egress"], expected)
+
+    def test_another_client_of_the_proxy_moves_no_counter_of_the_run_and_gets_no_answer(self):
+        # R9, T012-09: any local client moved the counters that decide NET-05-CLI
+        readers = [None] + ([mac._connected_from] if sys.platform == "darwin" else [])
+        for reader in readers:  # with the real reading of the kernel too, where there is one
+            with self.subTest(real=reader is not None):
+                Path(self.machine.root, "done").unlink(missing_ok=True)
+                result, answers = self.client_run((free_port(), free_port()), foreign=True, reader=reader)
+                self.assertEqual(answers, [b""])
+                self.assertEqual(result.egress, {"connections": 1, "denied": 1, "denied:target-not-allowed": 1,
+                                                 "foreign": 1})
+
+    def test_a_client_with_the_port_of_the_child_and_another_connection_is_foreign(self):
+        # The proxy listens on both loopback addresses, so the port number alone does not say whose connection it is
+        four, six = "127.0.0.1", "::1"
+        real = mac._connected_from if sys.platform == "darwin" else None
+        cases = [("child on IPv4", (four, six), False, reader) for reader in {None, real}]
+        cases += [("child on IPv6", (six, four), False, reader) for reader in {None, real}]
+        if real:  # the kernel lets another process take the port while the child holds the ended socket
+            cases.append(("ended connection of the child", (four, four), True, real))
+        for label, hosts, dead, reader in cases:
+            with self.subTest(label, real=reader is not None):
+                Path(self.machine.root, "done").unlink(missing_ok=True)
+                port = free_port()
+                result, answers = self.client_run((port, port), foreign=True, reader=reader, hosts=hosts, dead=dead)
+                self.assertEqual(answers, [b""])
+                self.assertEqual(result.egress, {"connections": 1, "denied": 1, "denied:target-not-allowed": 1,
+                                                 "foreign": 1})
+
+    def test_an_owner_that_cannot_be_read_is_not_the_child(self):
+        def broken(pid, server):
+            raise lab.LabError("process-accounting-failed")
+        result, _ = self.client_run((free_port(),), reader=broken)
+        self.assertEqual(result.egress, {"foreign": 1})
 
     def test_run_probe_cancel_stops_and_settles_the_group(self):
         cancel = threading.Event()
@@ -1333,6 +1410,32 @@ class SupervisedRunTests(unittest.TestCase):
         backend = self.limited(diskBytes=1 << 20)
         self.over_disk(backend, b"import os, time\nopen(os.environ['TMPDIR'] + '/big', 'wb').write(b'x' * (3 << 20))\n"
                                 b"time.sleep(30)\n")
+
+    def test_a_deleted_file_that_is_still_open_counts_through_the_free_space_of_the_volume(self):
+        # T012-04: no directory has an entry for it, so the walk of the trees counted 0
+        backend = self.limited(diskBytes=1 << 20)
+        candidate = Path(self.machine.candidate())
+        source = (b"import os, time\nf = open('gone', 'wb')\nos.unlink('gone')\nf.write(b'x' * (3 << 20))\nf.flush()\n"
+                  b"open('held', 'w').close()\ntime.sleep(30)\n")
+        free = lambda path: (9 << 20) - ((3 << 20) if (candidate / "held").exists() else 0)  # noqa: E731
+        with host(self.machine), mock.patch.object(mac, "_free_bytes", free), \
+                self.assertRaises(lab.LabError) as caught:
+            backend.run_probe(source, candidate, lab.FixtureLimits(wall_seconds=20))
+        self.assertEqual(caught.exception.reason, "disk-limit-exceeded")
+        record = backend.run_evidence[-1]
+        self.assertEqual((record["limitExceeded"], record["settled"], record["diskVolumeBytes"]), ("disk", True, 3 << 20))
+        self.assertLess(record["diskBytes"], 1 << 20)
+
+    def test_the_volume_total_starts_from_what_the_trees_held_and_an_unreadable_volume_is_over_the_limit(self):
+        self.limited(diskBytes=1 << 20)
+        root = self.machine.candidate()
+        Path(root, "old").write_bytes(b"x" * (600 << 10))
+        with mock.patch.object(mac, "_free_bytes", side_effect=[9 << 20, 9 << 20, (9 << 20) - (600 << 10), OSError()]):
+            guard = mac._DiskGuard((root, f"{root}/made-later"))
+            self.assertEqual([guard.exceeded() for _ in range(3)], [False, True, True])
+        with mock.patch.object(mac, "_free_bytes", side_effect=OSError):
+            self.assertTrue(mac._DiskGuard((root,)).exceeded())
+        self.assertGreater(mac._free_bytes(root), 0)
 
     def test_the_dedicated_config_dir_counts_too(self):
         # DRV-06 (founder decision 2026-11-02c): config_dir is read/write in `launch`, so it is measured
@@ -1641,6 +1744,85 @@ class SupervisedRunTests(unittest.TestCase):
             self.backend.run_probe(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
         self.assertEqual(caught.exception.reason, "workspace-leftovers")
 
+    def test_a_process_of_an_earlier_run_refuses_the_next_one_before_the_purge(self):
+        # R-PURGE-7: its group was gone and its folder too, so nothing said that it was still there
+        asked = []
+
+        def tagged(pid, tag):
+            asked.append((pid, tag))
+            return pid == 77
+        projects = Path(self.machine.policy.config_dir, "projects")
+        projects.mkdir()
+        (projects / "live.jsonl").write_text("x")
+        with host(self.machine, processes=lambda uid: BASELINE | {(77, 7)}), mock.patch.object(mac, "_tagged", tagged), \
+                self.assertRaises(lab.LabError) as caught:
+            self.backend.launch((self.machine.claude,), b"", cwd=self.machine.candidate(), wall_seconds=5,
+                                max_output_bytes=10, cancel=threading.Event())
+        self.assertEqual(caught.exception.reason, "workspace-leftovers")
+        self.assertIn((77, b"BRAID_RUN_TAG="), asked)
+        self.assertTrue((projects / "live.jsonl").exists())  # nothing was purged under it
+        self.assertEqual(self.machine.leftovers(), [])
+
+    def start(self, backend, on_start=None):
+        """``launch`` with a program that leaves a file when it runs; whether it did."""
+        candidate = Path(self.machine.candidate())
+        hook = {} if on_start is None else {"on_start": on_start}
+        with host(self.machine):
+            try:
+                backend.launch((self.machine.claude,), b"", cwd=candidate, wall_seconds=5, max_output_bytes=4096,
+                               cancel=threading.Event(), **hook)
+            finally:
+                started = (candidate / "started").exists()
+                self.assertEqual(self.machine.leftovers(), [])
+                self.started = started
+
+    def marking_backend(self, **options):
+        write_exec(self.machine.claude, f"#!{INTERPRETER} -IS\nopen('started', 'w').close()\n")
+        self.machine.repin(claude_sha256=digest(self.machine.claude))
+        backend = make_backend(self.machine, **options)
+        self.addCleanup(backend.close)
+        return backend
+
+    def test_the_end_date_is_checked_again_right_before_the_process_starts(self):
+        # T012-05: only before the probes, so a session could start after the qualification had ended
+        clock = {"now": NOW}
+
+        def slow(probe, backend):
+            clock["now"] = NOW + 3600 if probe == mac.F4_PROBES[-1][0] else clock["now"]
+            return expected_probes(probe, backend)
+        backend = self.marking_backend(runner=slow)
+        backend._clock = lambda: clock["now"]
+        claims = []
+        for claim in (None, lambda: claims.append(1)):
+            clock["now"] = NOW
+            with self.assertRaises(lab.LabError) as caught:
+                self.start(backend, claim)
+            self.assertEqual((caught.exception.reason, self.started, claims), ("qualification-expired", False, []))
+            self.assertEqual(backend.run_evidence[-1]["refused"], "qualification-expired")
+        clock["now"] = NOW  # the control: the same launch inside the dates
+        backend._probe_runner = expected_probes
+        self.start(backend)
+        self.assertTrue(self.started)
+
+    def test_on_start_is_asked_after_every_check_and_its_refusal_starts_nothing(self):
+        backend = self.marking_backend()
+        seen = []
+
+        def refuse():
+            seen.append(self.machine.leftovers() != [])  # the run directory is there: the checks are over
+            raise mac.ClaudeHostError("attempt-exhausted")
+        with self.assertRaises(lab.LabError) as caught:
+            self.start(backend, refuse)
+        self.assertEqual((caught.exception.reason, self.started, seen), ("attempt-exhausted", False, [True]))
+        self.assertEqual(backend.run_evidence[-1]["refused"], "attempt-exhausted")
+        backend._probe_runner = lambda probe, _backend: "error"  # a check that refuses: nobody asks
+        with self.assertRaises(lab.LabError):
+            self.start(backend, refuse)
+        self.assertEqual(len(seen), 1)
+        backend._probe_runner = expected_probes
+        self.start(backend, lambda: seen.append("asked"))
+        self.assertEqual((self.started, seen[1:]), (True, ["asked"]))
+
     def test_a_clean_run_records_no_cleanup_failure(self):
         with host(self.machine):
             self.backend.run_probe(b"pass\n", Path(self.machine.candidate()), lab.FixtureLimits())
@@ -1945,6 +2127,25 @@ class LiveOutputTests(unittest.TestCase):
         run = self.launch(backend, on_output=first, max_output=1_000_000, cancel=cancel)
         self.assertEqual((len(chunks), run.cancelled, run.settled), (1, True, True))
 
+    def test_much_output_does_not_keep_the_limits_from_being_looked_at(self):
+        size, limits, chunks, looks = 40 * mac._STREAM_CHUNK_BYTES, mac._resource_limit, [], []
+        backend = self.claude(f"sys.stdout.write('z' * {size})\nsys.stdout.flush()\ntime.sleep(2)\n")
+        run_root, deadline = Path(backend.policy.run_root), time.monotonic() + 10
+
+        def slow(chunk):  # the output is complete before the first chunk is judged
+            while sum(p.stat().st_size for p in run_root.glob("run-*/stdout")) < size and time.monotonic() < deadline:
+                time.sleep(0.01)
+            chunks.append(chunk)
+
+        def look(*args):
+            looks.append(len(chunks))
+            return limits(*args)
+        with mock.patch.object(mac, "_resource_limit", look):
+            run = self.launch(backend, on_output=slow, max_output=size)
+        self.assertEqual((run.settled, b"".join(chunks)), (True, b"z" * size))
+        steps = [after - before for before, after in zip(looks, looks[1:])]
+        self.assertLessEqual(max(steps), mac._STREAM_CHUNKS_PER_LOOK)
+
     def test_a_raising_callback_still_settles_and_refuses_with_a_fixed_reason(self):
         backend = self.claude("sys.stdout.write('init\\n'); sys.stdout.flush(); time.sleep(30)\n")
 
@@ -2144,6 +2345,27 @@ class ProcessAccountingTests(unittest.TestCase):
         self.assertTrue(mac._tagged(child.pid, b"BRAID_RUN_TAG=x"))
         self.assertFalse(mac._tagged(child.pid, b"BRAID_RUN_TAG=y"))
         self.assertGreater(mac._footprint(os.getpid()), 0)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS only")
+    def test_the_real_socket_read_gives_the_client_addresses_of_one_process_towards_one_server(self):
+        for family, address in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+            with self.subTest(address), socket.socket(family) as server, socket.socket(family) as other:
+                for listener in (server, other):
+                    listener.bind((address, 0))
+                    listener.listen()
+                at, port = server.getsockname()[:2], server.getsockname()[1]
+                child = subprocess.Popen([sys.executable, "-c", (
+                    f"import socket, time\ns = socket.create_connection(({address!r}, {port}))\n"
+                    f"o = socket.create_connection(({address!r}, {other.getsockname()[1]}))\ntime.sleep(20)\n")])
+                self.addCleanup(child.wait)
+                self.addCleanup(child.kill)
+                accepted, peer = server.accept()
+                second, _ = other.accept()
+                with accepted, second:
+                    self.assertEqual(mac._connected_from(child.pid, at), {peer[:2]})
+                    self.assertEqual(mac._connected_from(child.pid, ("192.0.2.1", port)), set())  # not this server
+                    self.assertEqual(mac._connected_from(os.getpid(), at), set())  # it holds the other end
+        self.assertEqual(mac._connected_from(2 ** 22, ("127.0.0.1", 1)), set())  # no such process
 
     def test_lineage_adopts_a_tagged_process_whatever_its_parent_and_group(self):
         lineage = mac._Lineage(100, b"BRAID_RUN_TAG=t")
@@ -2384,6 +2606,21 @@ class ProxyTests(unittest.TestCase):
         counters = self.counted(proxy, {"bytesUp": len(hello) + 4 + 5})
         self.assertEqual(counters, {"connections": 1, "allowed": 1, "allowed:api.anthropic.com:443": 1,
                                     "bytesUp": len(hello) + 4 + 5, "bytesDown": len(b"server-bytes")})
+
+    def test_a_tunnel_from_before_a_run_adds_nothing_to_the_counts_of_the_run(self):
+        upstream_side, proxy_side = socket.socketpair()
+        self.addCleanup(upstream_side.close)
+        proxy = mac.EgressProxy(0, ("api.anthropic.com:443",), connect=mock.Mock(return_value=proxy_side), timeout=2)
+        proxy.start()
+        self.addCleanup(proxy.close)
+        self.assertEqual(proxy.end_run(), {})  # none was begun
+        with socket.create_connection(("127.0.0.1", proxy.port), timeout=3) as client:
+            self.counted(proxy, {"connections": 1})
+            proxy.begin_run(lambda client, server: False)
+            client.sendall(b"CONNECT api.anthropic.com:443 HTTP/1.1\r\n\r\n" + client_hello("api.anthropic.com"))
+            self.assertTrue(client.recv(64).startswith(b"HTTP/1.1 200"))
+            self.assertEqual(self.counted(proxy, {"allowed": 1})["allowed"], 1)
+            self.assertEqual(proxy.end_run(), {})
 
     def test_a_failed_upstream_connect_is_counted_apart(self):
         proxy = mac.EgressProxy(0, ("api.anthropic.com:443",), connect=mock.Mock(side_effect=OSError), timeout=2)

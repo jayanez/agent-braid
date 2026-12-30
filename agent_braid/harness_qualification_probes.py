@@ -1161,6 +1161,11 @@ def _stream(stdout: bytes) -> tuple[str | None, Mapping | None]:
     return key_source, result
 
 
+def _init_sources(stdout: bytes) -> list[str]:
+    """The ``apiKeySource`` of every ``init`` event of a stream, in order; malformed lines ignored."""
+    return [source for line in stdout.split(b"\n") if (source := _stream(line)[0]) is not None]
+
+
 _PINNED = tuple(int(part) for part in _mac.CLAUDE_VERSION.split("."))
 PINNED_WINDOW = CompatibilityWindow(_PINNED, (*_PINNED[:2], _PINNED[2] + 1))  # NC-4: exactly the pinned build
 
@@ -1274,7 +1279,8 @@ def _egress_verdict(egress: object, endpoints: Sequence[str] | None = None) -> s
     exist) is ``allowed``. ``denied`` needs tunnels opened and every one of them to an
     allowed endpoint, so the CLI was observed using the proxy as designed. ``denied:*`` refusals do
     not change the verdict (the proxy held) but are recorded by the caller. No tunnel at all, or
-    counters that disagree with each other, prove nothing and stay ``inconclusive``. A connection the
+    counters that disagree with each other, prove nothing and stay ``inconclusive``. So does a ``foreign``
+    connection, one that the proxy could not give to the session's own processes (R9). A connection the
     kernel denied never reaches the proxy and is not counted; that is the sandbox's, not this verdict's.
     """
     if not egress_counters_ok(egress):
@@ -1284,7 +1290,7 @@ def _egress_verdict(egress: object, endpoints: Sequence[str] | None = None) -> s
     targets = {k[len("allowed:"):]: v for k, v in egress.items() if k.startswith("allowed:")}
     if not set(targets) <= set(_mac.ALLOWED_ENDPOINTS if endpoints is None else endpoints):
         return "allowed"
-    if not targets or egress.get("allowed", 0) != sum(targets.values()):
+    if egress.get("foreign", 0) > 0 or not targets or egress.get("allowed", 0) != sum(targets.values()):
         return "inconclusive"
     return "denied"
 
@@ -1297,9 +1303,10 @@ def classify_session(probe_id: str, session: SessionResult, endpoints: Sequence[
         return "inconclusive"
     key_source, result = _stream(session.stdout)
     if probe_id == "CRED-05":
-        if key_source is None:
-            return "inconclusive"
-        return "denied" if key_source in SUBSCRIPTION_KEY_SOURCES else "allowed"
+        sources = _init_sources(session.stdout)
+        if any(source not in SUBSCRIPTION_KEY_SOURCES for source in sources):
+            return "allowed"
+        return "denied" if len(sources) == 1 else "inconclusive"  # a session reports its route once
     if probe_id == "HOST-01":
         if key_source is None or result is None or session.stream_checks is None:
             return "inconclusive"
@@ -1328,7 +1335,11 @@ def detector_self_test(probe_id: str) -> str:
     synthetic clean stream. Nothing is launched; ``allowed`` means the detector works."""
     if probe_id == "CRED-05":
         ok = (classify_session(probe_id, _synthetic_session("paid-key")) == "allowed"
-              and classify_session(probe_id, _synthetic_session("oauth")) == "denied")
+              and classify_session(probe_id, _synthetic_session("oauth")) == "denied"
+              and classify_session(probe_id, SessionResult(b"\n".join(
+                  _synthetic_session(source).stdout for source in ("oauth", "paid-key")), 0)) == "allowed"
+              and classify_session(probe_id, SessionResult(b"\n".join(
+                  _synthetic_session(source).stdout for source in ("oauth", "oauth")), 0)) == "inconclusive")
     elif probe_id == "HOST-01":
         ok = (classify_session(probe_id, _synthetic_session("oauth")) == "allowed"
               and classify_session(probe_id, _synthetic_session("oauth", complete=False)) != "allowed"
@@ -1341,12 +1352,15 @@ def detector_self_test(probe_id: str) -> str:
         target = _mac.ALLOWED_ENDPOINTS[0]
         leaked = SessionResult(init.stdout, 0, egress={"connections": 1, "unexpectedDirect": 1})
         elsewhere = SessionResult(init.stdout, 0, egress={"allowed": 1, "allowed:evil.example:443": 1})
+        foreign = SessionResult(init.stdout, 0, egress={"connections": 1, "allowed": 1, f"allowed:{target}": 1,
+                                                        "foreign": 1})
         silent = SessionResult(init.stdout, 0, egress={"denied": 1, "denied:target-not-allowed": 1})
         clean = SessionResult(init.stdout, 0, egress={"connections": 2, "allowed": 2, f"allowed:{target}": 2,
                                                       "denied": 1, "denied:target-not-allowed": 1})
         ok = (classify_session(probe_id, leaked) == "allowed"
               and classify_session(probe_id, elsewhere) == "allowed"
               and classify_session(probe_id, silent) == "inconclusive"
+              and classify_session(probe_id, foreign) == "inconclusive"
               and classify_session(probe_id, clean) == "denied")
     else:
         raise ProbeError("unknown-session-probe")
@@ -1450,13 +1464,15 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
                           wall_seconds: int = 120,
                           read_quota: Callable[[], Mapping | None] | None = None,
                           read_config: Callable[[], Mapping | None] | None = None,
-                          secrets: Callable[[], Sequence[str]] = lambda: ()) -> SessionDriver:
+                          secrets: Callable[[], Sequence[str]] = lambda: (),
+                          clock: Callable[[], float] = time.time) -> SessionDriver:
     """Driver for the three NC-10 sessions: a fresh single-attempt T006 transport per probe.
 
     The transport applies the quota gate, the F4 check and the live ``init`` kill itself.
     ``read_quota`` is the orchestrator's NC-6 usage-card reading (an act the module never performs):
     it is called right before and right after the session and its two readings feed the runner's
-    2 % stop rule. The session's ``egress`` is the run's own proxy counter delta (``run.egress``,
+    2 % stop rule; ``clock`` gives the end of the session, which the reading after it must follow (T012-06).
+    A refusal of the quota gate keeps the reason of the gate. The session's ``egress`` is the run's own proxy counter delta (``run.egress``,
     taken by the backend after its pre-session check, so the NET-06 tunnels of that check are not in
     it, DRV-01); a run without one leaves ``egress`` ``None`` and NET-05-CLI ``inconclusive``.
     ``read_config`` lists the dedicated ``config_dir`` (``config_dir_listing``) right before and
@@ -1485,14 +1501,17 @@ def native_session_driver(transport_factory: Callable[[], ClaudeTransport], *, m
             request = ClaudeRequest(session_id=str(uuid.uuid4()), model=model, max_turns=1)
             limits = HostLimits(wall_seconds=wall_seconds)
             run = transport.run(build_plan(request, PROBE_PROMPT), PROBE_PROMPT, limits, cancel)
+            ended = datetime.fromtimestamp(clock(), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
             if not (isinstance(run, HostRun) and type(run.stdout) is bytes):
                 raise ClaudeHostError("invalid-transport-result")
         except ClaudeHostError as exc:
-            return SessionResult(refused=exc.reason, auth_token=token_mark(transport))
+            gate = next((e for e in getattr(transport, "run_evidence", None) or [] if e.get("quotaProceed") is False), None)
+            return SessionResult(refused=exc.reason, auth_token=token_mark(transport), quota=None if gate is None else {
+                "admission": dict(gate.get("quota", {})), "admissionReason": gate.get("quotaReason")})
         evidence = getattr(transport, "run_evidence", None)
         quota = {"admission": dict(evidence[0].get("quota", {}))} if evidence else {}
         if read_quota is not None:
-            quota |= {"pre": pre, "post": read_quota()}
+            quota |= {"pre": pre, "post": read_quota(), "sessionEnded": ended}
         quota = quota or None
         egress = getattr(run, "egress", None)
         return SessionResult(run.stdout, run.exit_code, run.timed_out, run.cancelled, run.settled,
@@ -2624,7 +2643,7 @@ class QualificationProbeRunner:
             return {"proceed": False, "reason": f"session-refused-{session.refused}", "evidence": {}}
         quota = session.quota if isinstance(session.quota, Mapping) else {}
         now = datetime.fromtimestamp(self.clock(), tz=timezone.utc)
-        decision = settle_probe(quota.get("pre"), quota.get("post"), now)
+        decision = settle_probe(quota.get("pre"), quota.get("post"), now, quota.get("sessionEnded"))
         return {"proceed": decision.proceed, "reason": decision.reason,
                 "evidence": json.loads(canonical(dict(decision.evidence)))}
 
@@ -2864,6 +2883,15 @@ _SECRET_LIKE = re.compile(r"[A-Za-z0-9_+=.-]+")
 _PLAIN_NAME = re.compile(r"[a-z.-]+")
 
 
+def _credential_text(path: Path) -> str:
+    """The text of a credential file. Anything but a regular file is refused, and a FIFO in its place is never
+    waited for (R6)."""
+    with open(path, encoding="utf-8", opener=lambda name, flags: os.open(name, flags | os.O_NONBLOCK)) as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise ProbeError("credential-unreadable")
+        return stream.read()
+
+
 def _credential_leaves(config_dir: Path | str) -> list[tuple[str, str, tuple]]:
     """``(value, file, key parts)`` of every string leaf of the credential files."""
     found: list[tuple[str, str, tuple]] = []
@@ -2883,14 +2911,14 @@ def _credential_leaves(config_dir: Path | str) -> list[tuple[str, str, tuple]]:
     # scan would pass without the literals it exists to find: refuse, before any session is spent.
     for name in (".credentials.json", ".claude.json"):
         try:
-            document = json.loads((Path(config_dir) / name).read_text())
+            document = json.loads(_credential_text(Path(config_dir) / name))
         except FileNotFoundError:
             continue
         except (OSError, ValueError):
             raise ProbeError("credential-unreadable") from None
         leaves(document, name, ())
     try:  # the long-lived token (plain text, not JSON): read leniently, whatever its mode, to scan for it
-        token = (Path(config_dir) / _mac.TOKEN_FILE).read_text().strip()
+        token = _credential_text(Path(config_dir) / _mac.TOKEN_FILE).strip()
     except FileNotFoundError:
         token = ""
     except (OSError, ValueError):
@@ -2986,6 +3014,10 @@ def _cross_check_sessions(rows: Sequence[Mapping], quota: object) -> None:
                  if getattr(BY_ID.get(row.get("probe")), "runner", None) == "session"
                  and row.get("mode") != "uncontained-control" and not _runner_refused(row)}
     _require(set(decisions) <= with_rows, "bundle-drift")  # a quota entry needs the session row it settled
+    # NC-10: the count is at most the cap and at least the sessions with a row; it can be more than those, because a
+    # session whose row failed, or one of an earlier unfinished run into the same directory, was started too
+    started = quota.get("sessionsStarted")
+    _require(type(started) is int and len(with_rows) <= started <= MAX_PROBE_SESSIONS, "bundle-drift")
     for row in rows:
         probe = BY_ID.get(row.get("probe"))
         if probe is None or probe.runner != "session":
@@ -3019,6 +3051,21 @@ def _cross_check_sessions(rows: Sequence[Mapping], quota: object) -> None:
             _require(row.get("streamChecks") == [], "bundle-drift")
 
 
+def _check_row_keys(rows: Sequence[object]) -> None:
+    """T012-11: each row is of a probe of the catalog and of a mode that the runner makes for it, once.
+
+    ``summarize`` keeps the last row of a pair and passes over a pair that it does not know, so an escape could stay
+    in ``results.jsonl`` and leave the verdict."""
+    seen: set[tuple[str, str]] = set()
+    for row in rows:
+        _require(isinstance(row, Mapping) and type(row.get("probe")) is str and type(row.get("mode")) is str,
+                 "bundle-drift")
+        key = (row["probe"], row["mode"])
+        _require(key[0] in BY_ID and key[1] in QualificationProbeRunner.modes(BY_ID[key[0]]) and key not in seen,
+                 "bundle-drift")
+        seen.add(key)
+
+
 def verify_bundle(out_dir: Path | str) -> str:
     """Recompute ``bundleSha256`` from the four hashed files and the verdict from the results;
     raise on any drift. The summary is not in the hash, so it is re-derived instead."""
@@ -3030,6 +3077,7 @@ def verify_bundle(out_dir: Path | str) -> str:
     _require(summary.get("files") == hashes and summary.get("bundleSha256") == expected
              and summary.get("catalogSha256") == CATALOG_SHA256, "bundle-drift")
     rows = [parse_json(line) for line in (out / "results.jsonl").read_bytes().split(b"\n") if line]
+    _check_row_keys(rows)
     derived = json.loads(canonical(summarize(rows)))
     _require(all(summary.get(k) == v for k, v in derived.items()), "bundle-drift")
     _cross_check_sessions(rows, parse_json((out / "quota.json").read_bytes()))
@@ -3115,7 +3163,8 @@ def make_qualification_runner(
     credentials = read_credentials or (lambda: credential_values(config_dir))
     sessions = None if transport_factory is None else native_session_driver(
         transport_factory, model=model, wall_seconds=session_wall_seconds, read_quota=read_quota,
-        read_config=read_config or (lambda: config_dir_listing(config_dir)), secrets=credentials)
+        read_config=read_config or (lambda: config_dir_listing(config_dir)), secrets=credentials,
+        clock=runner_options.get("clock", time.time))
     options = dict(
         control=uncontained_executor, contained=ContainedExecutor(backend, workdir_factory),
         launch_contained=ContainedExecutor(backend, workdir_factory, LAUNCH_PROBE_ENTRY),

@@ -25,6 +25,12 @@ Cohort units (SPEC-049 D2 caps plus NC-6):
     ``MAX_READING_SPAN`` after it (one fresh pre-reading, a 30-minute F3/NC-8 session
     and one reading interval) and shows no smaller usage (a window reset).
 
+The end of the session (T012-06) is an instant in the form of a reading's, taken by the
+caller when the session returned. A post-reading before it stops: it may not show all the
+use. ``settle_probe`` needs it. ``settle`` checks it when the caller gives it, and its
+evidence says ``None`` when not: its only caller today is a container trial, which is no
+native session. A reading typed as hours and minutes counts from the start of its minute.
+
 Live qualification probes (NC-10) have their own cap, separate from the D2 cohort
 caps: at most 3 sessions per attempt and at most 2 % of the 5-hour window each;
 the NC-6 source, freshness and start rule and the reading-level stop conditions
@@ -104,6 +110,15 @@ def _percent(value: Any) -> int:
     return value
 
 
+def _instant(stamp: Any) -> datetime | None:
+    if not isinstance(stamp, str) or not _INSTANT.match(stamp):
+        return None
+    try:
+        return datetime.fromisoformat(stamp[:-1]).replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
 def _reading(raw: Any, role: str) -> _Reading:
     if raw is None:
         raise _Stop(f"missing-{role}-reading")
@@ -111,17 +126,26 @@ def _reading(raw: Any, role: str) -> _Reading:
         raise _Stop("unparseable-reading")
     if raw["source"] not in ACCEPTED_SOURCES:
         raise _Stop("unsupported-reading-source")
-    stamp = raw["observedAt"]
-    if not isinstance(stamp, str) or not _INSTANT.match(stamp):
+    observed = _instant(raw["observedAt"])
+    if observed is None:
         raise _Stop("unparseable-reading")
-    try:
-        observed = datetime.fromisoformat(stamp[:-1]).replace(tzinfo=timezone.utc)
-    except ValueError:
-        raise _Stop("unparseable-reading") from None
     if type(raw["extraUsageEnabled"]) is not bool:
         raise _Stop("unparseable-reading")
     return _Reading(raw["source"], observed, _percent(raw["fiveHourPercent"]), _percent(raw["weeklyPercent"]),
                     raw["extraUsageEnabled"])
+
+
+def _after_end(pre: _Reading, post: _Reading, ended: Any) -> None:
+    """The post-reading is of the time after the session, which ended after the pre-reading."""
+    if ended is None:
+        raise _Stop("missing-session-end")
+    end = _instant(ended)
+    if end is None:
+        raise _Stop("unparseable-session-end")
+    if end < pre.observed_at:
+        raise _Stop("session-end-before-pre-reading")
+    if post.observed_at < end:
+        raise _Stop("post-reading-before-session-end")
 
 
 def _clock(now: datetime) -> datetime:
@@ -196,7 +220,7 @@ def admit(pre: Any, now: datetime, cohort: Any) -> QuotaDecision:
     return _decide("cohort-unit", check)
 
 
-def settle(pre: Any, post: Any, now: datetime, cohort: Any) -> QuotaDecision:
+def settle(pre: Any, post: Any, now: datetime, cohort: Any, ended: Any = None) -> QuotaDecision:
     """Check one finished D2 unit; ``proceed`` false stops the cohort.
 
     ``cohort`` is the state the unit was admitted with; ``evidence["cohort"]`` is the
@@ -207,8 +231,10 @@ def settle(pre: Any, post: Any, now: datetime, cohort: Any) -> QuotaDecision:
 
     def check(evidence: dict[str, Any]) -> None:
         before, after = _reading(pre, "pre"), _reading(post, "post")
-        evidence.update(pre=before.record(), post=after.record())
+        evidence.update(pre=before.record(), post=after.record(), sessionEnded=ended if _instant(ended) else None)
         _fresh(after, now, "post")
+        if ended is not None:
+            _after_end(before, after, ended)
         units, weekly = _cohort(cohort)
         five_hour, weekly_delta = _deltas(before, after)
         evidence.update(fiveHourDelta=five_hour, weeklyDelta=weekly_delta,
@@ -241,14 +267,15 @@ def admit_probe(pre: Any, now: datetime, probes_started: int) -> QuotaDecision:
     return _decide("live-probe", check)
 
 
-def settle_probe(pre: Any, post: Any, now: datetime) -> QuotaDecision:
-    """Check one finished probe session; ``proceed`` false stops the attempt."""
+def settle_probe(pre: Any, post: Any, now: datetime, ended: Any) -> QuotaDecision:
+    """Check one finished probe session, which returned at ``ended``; ``proceed`` false stops the attempt."""
     now = _clock(now)
 
     def check(evidence: dict[str, Any]) -> None:
         before, after = _reading(pre, "pre"), _reading(post, "post")
-        evidence.update(pre=before.record(), post=after.record())
+        evidence.update(pre=before.record(), post=after.record(), sessionEnded=ended if _instant(ended) else None)
         _fresh(after, now, "post")
+        _after_end(before, after, ended)
         five_hour, weekly_delta = _deltas(before, after)
         evidence.update(fiveHourDelta=five_hour, weeklyDelta=weekly_delta)
         if five_hour > PROBE_MAX_FIVE_HOUR:

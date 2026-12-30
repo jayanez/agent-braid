@@ -25,6 +25,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import har_harbor_gates as gates  # noqa: E402
+from tests import spec065_records  # noqa: E402
 
 DOCKERFILE = (gates.IMAGE_DIR / "Dockerfile").read_text(encoding="utf-8")
 NONCE = "0123456789abcdef0123456789abcdef"
@@ -608,7 +609,16 @@ class PlanTests(unittest.TestCase):
         for gate in LATER:
             committed = json.loads(gates.GATE_EVIDENCE[gate].read_text(encoding="utf-8"))
             self.assertEqual(committed["status"], "planned", gate)
-            self.assertEqual(committed, gates.gate_plan(gate, gates.PINS, committed["candidateCommit"]), gate)
+            plan = gates.gate_plan(gate, gates.PINS, committed["candidateCommit"])
+            if gate == "T005":
+                # The plan names the quota module from before step 6 of SPEC-065, so it needs a new plan before a run.
+                # Every other field is the one of today, and the hash of the config follows from the replaced one.
+                path = "agent_braid/harness_quota.py"
+                step6 = json.loads((spec065_records.POST_WITHDRAWAL / "step6-20261230.json").read_text(encoding="utf-8"))
+                self.assertEqual(plan["config"]["quotaModuleSha256"], spec065_records.current_hashes()[path])
+                plan["config"]["quotaModuleSha256"] = step6["files"][path]["sha256Before"]
+                plan["configSha256"] = gates.canonical_sha256(plan["config"])
+            self.assertEqual(committed, plan, gate)
 
     def test_plans_name_command_preconditions_and_writes(self):
         for gate in LATER:

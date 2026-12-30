@@ -105,6 +105,18 @@ names of paid routes (R10); the environment hash covers it since step 3. These h
 | `agent_braid/harness_observation.py` | R4, H1 and H2 of the review | `observe` redacts credential shapes that nobody listed, and ordinary names are not taken for one; an inventory and an observation are made again from their bytes | `a900c6d44b95bf2241464b121c4e0f5f2b6ca26468720a5680cd63b9789ae45f` |
 | `agent_braid/subscription_route.py` | R10 | `ENV_DENY` has the Foundry switch and the Bedrock bearer token | `ed03b9608bf3d1d46a8d47b03736e4c3b6ea692d1e92a3b560eb4d30455d55f0` |
 
+**Second dated note 2026-12-30.** Step 6: the rows of that list that were medium for their first reviewer, and some low ones in the
+same functions. `agent_braid/harness_quota.py`, one of the five files of the table above, changes for the first time. These hashes
+replace those above; the last file is not one of the five:
+
+| File | Finding | What changed | SHA-256 now |
+|---|---|---|---|
+| `agent_braid/harness_containment_macos.py` | T012-04, T012-05, R9, R2, R-PURGE-7 | the disk guard compares the free space too; the end date is checked again before the start; the proxy serves only the child's own connections; `launch` has the hook `on_start`; a process of an earlier run refuses the next one | `37d9b43c9b35ed66108465892b7537701f30aec325f2cabcc063061f5ec619d7` |
+| `agent_braid/harness_host_claude.py` | T012-07 (the effort half) | a native run refuses a manifest that asks for an effort | `cd32be2176eb97a025eaaf21f3edf98ececc44b5106a7af7920d2b7e9c7128dc` |
+| `agent_braid/harness_transport_claude.py` | R2, R8, CRED-05 | one session for each manifest; the claim is taken when the process starts; an event can stop the session before its line end, and a good `init` counts only at its line end (W1 of the review); a later `init` with a paid source stops the session | `4c43bc0ce836ba26d7533bedd7c75b10a8cae2a145f3af622a5f00eeb39f62b6` |
+| `agent_braid/harness_quota.py` | T012-06 | a reading after a session must not be older than its end | `708ccf9b26713e3419b4ae2ba9e2b7bac7cba60c8ab9108bd1f6f1b73bb90ee7` |
+| `agent_braid/harness_qualification_probes.py` | T012-06, T012-11, R9, CRED-05, sessions, refusal, R6 | the verifier of a bundle and the session probes; the [record](../065-native-claude-containment/evidence/post-withdrawal/step6-20261230.json) names each change | `228f251a34badaceeb6e960b1c0b4513b1b749a34cbd8efcd6380a6ac50de8e8` |
+
 What stays open of SPEC-065 is in one [list](../../docs/development/plans/spec-065-remaining-20261230.md).
 
 ## Remaining gaps and limits
@@ -171,8 +183,14 @@ What stays open of SPEC-065 is in one [list](../../docs/development/plans/spec-0
     [record](../065-native-claude-containment/evidence/post-withdrawal/step5-20261230.json) names each one), and
     a long opaque secret in the path of an effect or of an artifact passes too when nobody lists it. In a path or an id a
     `sk-` key without a capital or without a digit passes too, because an ordinary run id refused the run there (H1); the
-    record names the other values that pass, and the names that are still refused. Each finding
-    that is open is a row of the [list](../../docs/development/plans/spec-065-remaining-20261230.md).
+    record names the other values that pass, and names that are still refused. The list has four more of those names (N2),
+    and nobody can list every one. Each finding that is open is a row of the
+    [list](../../docs/development/plans/spec-065-remaining-20261230.md).
+
+    Later on 2026-12-30: T012-04, T012-05, T012-06, T012-11, R9, the second half of R8, the effort half of T012-07, CRED-05,
+    "sessions", "refusal", R-PURGE-7 and R6 are corrected, and R2 now holds one session for each manifest. The text of
+    2026-12-29 above about three attempt ids and about a claim that a refusal of the backend uses up is history. The
+    [record](../065-native-claude-containment/evidence/post-withdrawal/step6-20261230.json) has the limits of each correction.
 
     These modules are laboratory code. Eight of them are not in the plugin or the Python package since #2122;
     `harness_lab.py`, `harness_manifest.py`, `harness_context.py`, `harness_observation.py` and `system_one.py` are.

@@ -381,15 +381,20 @@ class HostQualificationRun:
         return self._open
 
     def settle_unit(self, ticket: UnitTicket, after: QuotaObservation | None, *,
-                    completed: bool, now: int) -> UnitRecord:
-        """Record the unit against the caps; a breach or lost reading stops the cohort."""
+                    completed: bool, now: int, ended: int | None = None) -> UnitRecord:
+        """Record the unit against the caps; a breach or lost reading stops the cohort.
+
+        ``ended`` is the second in which the session was over: a reading before it is stale (T012-06).
+        """
         _require(ticket is not None and ticket == self._open and type(completed) is bool
-                 and _int(now, ticket.admitted_at, 1 << 40), "invalid-settlement")
+                 and _int(now, ticket.admitted_at, 1 << 40)
+                 and (ended is None or _int(ended, 0, 1 << 40)), "invalid-settlement")
         before, caps = ticket.before, self.caps
         five_hour = weekly = None
         if after is None:
             breach = "missing-observation"
-        elif not self._fresh(after, now) or after.observed_at <= ticket.admitted_at:
+        elif not self._fresh(after, now) or after.observed_at <= ticket.admitted_at \
+                or (ended is not None and after.observed_at < ended):
             breach = "stale-observation"
         elif after.extra_usage_enabled:
             breach = "extra-usage-enabled"

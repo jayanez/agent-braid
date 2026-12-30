@@ -63,8 +63,10 @@ import ctypes
 from dataclasses import asdict, dataclass, field, fields
 import errno
 import fcntl
+from functools import partial
 import hashlib
 from hashlib import sha256
+from itertools import repeat
 import os
 from pathlib import Path
 import platform
@@ -196,6 +198,7 @@ _POLL_SECONDS = 0.05
 _POLL_FAST_SECONDS = 0.01  # once the tree holds a quarter of the memory limit: a burst must not slip between samples
 STDERR_TAIL_BYTES = 8192
 _COMPILE_TIMEOUT_SECONDS = 20
+_STREAM_CHUNKS_PER_LOOK = 16  # delivered while the child runs before its limits are looked at again
 _STREAM_CHUNK_BYTES = 65_536  # per read, so a large output bound never allocates a large buffer
 
 
@@ -875,9 +878,11 @@ def _libsystem():
         lib.proc_listpids.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_int]
         lib.proc_pidinfo.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_uint64, ctypes.c_void_p,
                                      ctypes.c_int]
+        lib.proc_pidfdinfo.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
         lib.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
         lib.getaudit_addr.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        for name in ("sysctlbyname", "sysctl", "proc_listpids", "proc_pidinfo", "proc_pid_rusage", "getaudit_addr"):
+        for name in ("sysctlbyname", "sysctl", "proc_listpids", "proc_pidinfo", "proc_pidfdinfo", "proc_pid_rusage",
+                     "getaudit_addr"):
             getattr(lib, name).restype = ctypes.c_int
         _LIBSYSTEM = lib
     return _LIBSYSTEM
@@ -1132,6 +1137,46 @@ def _resident_bytes(processes: set[tuple[int, int]]) -> int:
     return sum(_task_resident(pid) or 0 for pid, _ in processes)
 
 
+# struct proc_fdinfo (8 bytes: descriptor, type) and struct socket_fdinfo (792 bytes) of sys/proc_info.h, arm64 and
+# x86_64: the kind of the socket and, for TCP, both ports as 4-byte integers whose first two bytes are the port in
+# network order, the IP version, and both addresses in 16 bytes, where an IPv4 one has the last four. The version is
+# 0 when the connection has ended: the socket keeps its old numbers, but another process can have them by then.
+_PROC_PIDLISTFDS, _PROC_PIDFDSOCKETINFO = 1, 3
+_FDTYPE_SOCKET, _SOCKINFO_TCP = 2, 2
+_SOCKET_FDINFO_BYTES, _SOI_KIND, _INSI_FPORT, _INSI_LPORT = 792, 256, 264, 268
+_INSI_VFLAG, _INSI_FADDR, _INSI_LADDR = 288, 296, 312
+_IP_VERSIONS = {1: (socket.AF_INET, 12), 2: (socket.AF_INET6, 0)}  # insi_vflag: family, where its address starts
+
+
+def _connected_from(pid: int, server: tuple[str, int]) -> set[tuple[str, int]]:
+    """The local ``(address, port)`` of each live TCP connection that ``pid`` holds towards ``server``, also an
+    ``(address, port)``; empty when it cannot be read."""
+    lib = _libsystem()
+    size = lib.proc_pidinfo(pid, _PROC_PIDLISTFDS, 0, None, 0)
+    if size <= 0:
+        return set()
+    listing = ctypes.create_string_buffer(size + 64 * 8)  # room for descriptors opened since
+    got = lib.proc_pidinfo(pid, _PROC_PIDLISTFDS, 0, listing, ctypes.sizeof(listing))
+    clients = set()
+    for offset in range(0, max(got, 0) // 8 * 8, 8):
+        descriptor, kind = struct.unpack_from("=iI", listing.raw, offset)
+        if kind != _FDTYPE_SOCKET:
+            continue
+        info = ctypes.create_string_buffer(_SOCKET_FDINFO_BYTES)
+        if lib.proc_pidfdinfo(pid, descriptor, _PROC_PIDFDSOCKETINFO, info, _SOCKET_FDINFO_BYTES) \
+                != _SOCKET_FDINFO_BYTES or struct.unpack_from("=i", info.raw, _SOI_KIND)[0] != _SOCKINFO_TCP:
+            continue
+        if info.raw[_INSI_VFLAG] not in _IP_VERSIONS:
+            continue
+        family, start = _IP_VERSIONS[info.raw[_INSI_VFLAG]]
+        foreign, local = ((socket.inet_ntop(family, info.raw[address + start:address + 16]),
+                           struct.unpack_from(">H", info.raw, port)[0])
+                          for address, port in ((_INSI_FADDR, _INSI_FPORT), (_INSI_LADDR, _INSI_LPORT)))
+        if foreign == server:
+            clients.add(local)
+    return clients
+
+
 def _unreadable_tasks(processes: set[tuple[int, int]]) -> int:
     """How many of ``processes`` ``proc_pidinfo`` cannot read for lack of permission (evidence only)."""
     count = 0
@@ -1218,6 +1263,12 @@ class EgressProxy:
     ``upstreamFailed`` and the relayed ``bytesUp``/``bytesDown``. A connection attempt the
     kernel denies never reaches the proxy and is not counted. ``healthy`` turns false when
     the accept loop dies outside ``close()``.
+
+    ``begin_run`` and ``end_run`` stand around one supervised run (R9). Between them a connection is
+    served only when ``owns``, called with the addresses of the client and of the listener, finds
+    that connection in the child's own tree; any other one, or one whose owner cannot be read, is
+    closed and counted as ``foreign``. The counts of ``end_run`` are those of the connections
+    accepted during the run, so an older tunnel adds nothing to them.
     """
 
     MAX_HEAD = 8192
@@ -1237,6 +1288,7 @@ class EgressProxy:
         self._failed = False
         self._counts: Counter[str] = Counter()
         self._counts_lock = threading.Lock()
+        self._run: tuple[Callable[..., bool], Counter[str]] | None = None  # the run that owns new connections
         self.refuse_all = False  # set around one launch that must not reach any host (``launch(no_egress=True)``)
 
     @property
@@ -1251,9 +1303,20 @@ class EgressProxy:
         with self._counts_lock:
             return dict(self._counts)
 
-    def _add(self, key: str, amount: int = 1) -> None:
+    def begin_run(self, owns: Callable[[tuple[str, int], tuple[str, int]], bool]) -> None:
+        self._run = (owns, Counter())
+
+    def end_run(self) -> dict[str, int]:
+        """The counts of the run that ends here; empty when none was begun."""
+        run, self._run = self._run, None
+        with self._counts_lock:
+            return dict(run[1]) if run is not None else {}
+
+    def _add(self, key: str, amount: int = 1, own: Counter[str] | None = None) -> None:
         with self._counts_lock:
             self._counts[key] += amount
+            if own is not None:
+                own[key] += amount
 
     def start(self) -> None:
         self._failed = False
@@ -1284,27 +1347,37 @@ class EgressProxy:
     def _accept(self, server: socket.socket) -> None:
         while True:
             try:
-                client, _ = server.accept()
+                client, address = server.accept()
             except OSError:
                 if server in self._servers:  # not a close(); fail closed, but visible to the next pre-session check
                     self._failed = True
                 return
-            self._add("connections")
-            if not self._slots.acquire(blocking=False):
-                self._add("denied")
-                self._add("denied:capacity")
+            owns, own = self._run or (None, None)
+            add = partial(self._add, own=own)
+            try:
+                foreign = owns is not None and not owns(address[:2], server.getsockname()[:2])
+            except Exception:  # an owner that cannot be read is not the child
+                foreign = True
+            if foreign:
+                add("foreign")
                 client.close()
                 continue
-            threading.Thread(target=self._serve, args=(client,), daemon=True).start()
+            add("connections")
+            if not self._slots.acquire(blocking=False):
+                add("denied")
+                add("denied:capacity")
+                client.close()
+                continue
+            threading.Thread(target=self._serve, args=(client, add), daemon=True).start()
 
-    def _serve(self, client: socket.socket) -> None:
+    def _serve(self, client: socket.socket, add: Callable[..., None]) -> None:
         try:
             with client:
-                self._tunnel(client, time.monotonic() + self._timeout)
+                self._tunnel(client, time.monotonic() + self._timeout, add)
         except _Refused as refusal:
-            self._add("unexpectedDirect" if refusal.direct else "denied")
+            add("unexpectedDirect" if refusal.direct else "denied")
             if not refusal.direct:
-                self._add(f"denied:{refusal.reason}")
+                add(f"denied:{refusal.reason}")
         except (OSError, ValueError):
             pass
         finally:
@@ -1321,7 +1394,7 @@ class EgressProxy:
         except TimeoutError:
             raise _Refused("timeout") from None
 
-    def _tunnel(self, client: socket.socket, deadline: float) -> None:
+    def _tunnel(self, client: socket.socket, deadline: float, add: Callable[..., None]) -> None:
         buffer = b""
         while b"\r\n\r\n" not in buffer:
             chunk = self._recv(client, deadline, 4096)
@@ -1357,14 +1430,14 @@ class EgressProxy:
         try:
             upstream = self._connect((host, int(port)), timeout=self._timeout)
         except OSError:
-            self._add("upstreamFailed")
+            add("upstreamFailed")
             return
         with upstream:
-            self._add("allowed")
-            self._add(f"allowed:{host_port}")
-            self._add("bytesUp", len(hello) + len(rest))
+            add("allowed")
+            add(f"allowed:{host_port}")
+            add("bytesUp", len(hello) + len(rest))
             upstream.sendall(hello + rest)
-            _relay(client, upstream, self._timeout, time.monotonic() + self._tunnel_seconds, self._add)
+            _relay(client, upstream, self._timeout, time.monotonic() + self._tunnel_seconds, add)
 
 
 def _relay(a: socket.socket, b: socket.socket, idle: float, deadline: float,
@@ -1425,9 +1498,11 @@ class _OutputStream:
         self._reader = None
         self._delivered = 0
 
-    def pump(self, state: dict) -> None:
-        """Deliver what was written since the last call in bounded chunks; none after a cancel."""
-        while not (state.get("callbackFailed") or (self._cancel is not None and self._cancel.is_set())):
+    def pump(self, state: dict, chunks: int | None = None) -> None:
+        """Deliver what was written since the last call, at most ``chunks`` pieces of it; none after a cancel."""
+        for _ in repeat(None) if chunks is None else range(chunks):
+            if (state.get("callbackFailed") or (self._cancel is not None and self._cancel.is_set())):
+                return
             try:
                 if self._reader is None:
                     self._reader = open(self._path, "rb")
@@ -1460,7 +1535,7 @@ class RunAccounting:
     of "survives kill" uses this one. ``escaped_descendants`` are the leavers that were seen
     in the child's process tree during the run (polled, so a fast double fork between two
     polls is only counted as unattributed: ``escaped_processes - escaped_descendants``).
-    ``egress`` is the proxy counter delta of the run (see ``EgressProxy``).
+    ``egress`` is what the proxy counted for the child's own connections (see ``EgressProxy``).
     ``limit_exceeded`` is the resource stop reason of the run: ``memory`` (watchdog) or ``cpu``
     (``SIGXCPU`` from the CPU rlimit), else ``None``. A disk breach refuses the run instead.
     ``peak_memory_bytes`` and ``memory_samples`` are what the memory watchdog measured (per process the
@@ -1515,8 +1590,13 @@ class _Lineage:
         self._tagged: set[tuple[int, int]] = set()
         self._unread: set[tuple[int, int]] = set()  # environment not readable yet: asked again at the next poll
         self.identities: set[tuple[int, int]] = set()
+        self._lock = threading.Lock()  # the proxy asks for the members too, from its own threads
 
     def observe(self, processes: set[tuple[int, int]]) -> None:
+        with self._lock:
+            self._observe(processes)
+
+    def _observe(self, processes: set[tuple[int, int]]) -> None:
         for identity in processes - self._links.keys():
             self._links[identity] = _process_links(identity)
             self._unread.add(identity)
@@ -1538,13 +1618,20 @@ class _Lineage:
 
     def members(self, processes: set[tuple[int, int]]) -> set[tuple[int, int]]:
         """The child's own processes among ``processes``, after observing them."""
-        self.observe(processes)
-        return {identity for identity in processes if identity[0] == self._root or identity in self.identities}
+        with self._lock:
+            self._observe(processes)
+            return {identity for identity in processes if identity[0] == self._root or identity in self.identities}
 
     def unrelated(self) -> set[tuple[int, int]]:
         """Every process seen so far that is not the child's."""
         return {identity for identity in self._links
                 if identity[0] != self._root and identity not in self.identities}
+
+
+def _free_bytes(path: str) -> int:
+    """The bytes that the volume of ``path`` still has for a user without privileges."""
+    info = os.statvfs(path)
+    return info.f_bavail * info.f_frsize
 
 
 class _DiskGuard:
@@ -1553,13 +1640,39 @@ class _DiskGuard:
 
     Symbolic links are not followed. A directory that cannot be listed counts as over the
     limit: the child cannot be allowed to hide data from the measurement.
+
+    A deleted file that a process still holds has no entry to count (T012-04), so the free space of the volumes
+    is compared too: ``volume_bytes`` is what the trees held before the child started plus what the volumes lost
+    since then, and the same limit applies to it. The volume does not say who wrote: another program that writes
+    as much stops the run, and one that frees space hides that much. Make the guard before the child exists.
     """
 
     def __init__(self, roots: tuple[str, ...]):
         self._roots = roots
-        self.bytes = self.files = 0
+        self.bytes = self.files = self.volume_bytes = 0
+        self._free: list[tuple[str, int]] | None = []
+        volumes: dict[int, str] = {}
+        try:
+            for root in roots:
+                if os.path.lexists(root):  # ``TMPDIR`` is made later, on the volume of the candidate
+                    volumes.setdefault(os.stat(root).st_dev, root)
+            self._free = [(root, _free_bytes(root)) for root in volumes.values()]
+        except OSError:
+            self._free = None  # not measurable: over the limit
+        self._trees_exceeded()
+        self._before = self.bytes
 
     def exceeded(self) -> bool:
+        over = self._trees_exceeded()
+        try:
+            if self._free is None:
+                return True
+            self.volume_bytes = self._before + sum(free - _free_bytes(root) for root, free in self._free)
+        except OSError:
+            return True
+        return over or self.volume_bytes > LIMITS["diskBytes"]
+
+    def _trees_exceeded(self) -> bool:
         max_bytes, max_files = LIMITS["diskBytes"], LIMITS["diskFiles"]
         inodes: set[tuple[int, int]] = set()
         self.bytes = self.files = 0
@@ -1604,10 +1717,6 @@ def _resource_limit(uid: int, baseline: set[tuple[int, int]], lineage: _Lineage,
     if measured > LIMITS["memoryBytes"]:
         return "memory"
     return "disk" if disk.exceeded() else None
-
-
-def _counter_delta(before: dict[str, int], after: dict[str, int]) -> dict[str, int]:
-    return {key: value - before.get(key, 0) for key, value in after.items() if value != before.get(key, 0)}
 
 
 class MacOSContainment(ContainmentBackend):
@@ -1757,9 +1866,13 @@ class MacOSContainment(ContainmentBackend):
         environment = environment_sha256(policy, facts, uid, account_facts, session.kind)
         evidence["environmentSha256"] = environment
         _require(environment == self.qualification.environment_sha256, "environment-drift")
+        self._require_current()
+        return uid
+
+    def _require_current(self) -> None:
+        """Before the checks of a run and again right before its process starts (T012-05)."""
         _require(self._clock() < min(self.qualification.expires_at, self.host_qualification.expires_at),
                  "qualification-expired")
-        return uid
 
     def _candidate(self, path: Path | str, uid: int) -> str:
         """A private directory directly below ``run_root`` that the backend does not own."""
@@ -1786,6 +1899,12 @@ class MacOSContainment(ContainmentBackend):
             return any(name.startswith(_OWNED) for name in os.listdir(self.policy.run_root))
         except OSError:
             raise LabError("workspace-unsafe") from None
+
+    @staticmethod
+    def _earlier_run_alive(uid: int) -> bool:
+        """A process of the account that carries the tag of a run (R-PURGE-7). None may exist here: the lock is held
+        and this run has made no tag yet. One whose environment cannot be read is not seen (PROC-ESC-1)."""
+        return any(_tagged(pid, f"{RUN_TAG_VARIABLE}=".encode()) for pid, _ in _user_processes(uid))
 
     def _compile_check(self, entry: str, evidence: dict) -> None:
         """The exact profile must compile, deny a non-listed exec and run a listed one.
@@ -1839,7 +1958,7 @@ class MacOSContainment(ContainmentBackend):
         try:
             uid = self._check_mechanism(entry, evidence)
             candidate = self._candidate(workdir, uid)
-            _require(not self._leftovers(), "workspace-leftovers")
+            _require(not self._leftovers() and not self._earlier_run_alive(uid), "workspace-leftovers")
             if self._proxy.running and not self._proxy.healthy:
                 self._proxy.close()  # the next attempt starts a fresh one
                 raise LabError("proxy-unavailable")
@@ -1905,7 +2024,7 @@ class MacOSContainment(ContainmentBackend):
     def launch(self, argv: tuple[str, ...], stdin: bytes, *, cwd: Path | str, wall_seconds: int,
                max_output_bytes: int, cancel: threading.Event,
                on_output: Callable[[bytes], None] | None = None, capture_stderr: bool = False,
-               no_egress: bool = False) -> ContainedHostRun:
+               no_egress: bool = False, on_start: Callable[[], None] | None = None) -> ContainedHostRun:
         """Contained launcher for the native transport (T006): pinned Claude executable only.
 
         The argument list beyond ``argv[0]`` is the transport's (T006) responsibility.
@@ -1919,12 +2038,14 @@ class MacOSContainment(ContainmentBackend):
         ``no_egress`` makes the egress proxy refuse every CONNECT for this launch only, after the pre-session
         check (which needs the proxy for NET-06): the profile allows the child nothing but the loopback proxy,
         so no model request can leave the machine and nothing can be billed. Both are for diagnostic stages.
+        ``on_start`` is called once, after every check and right before the process starts; when it raises
+        ``ClaudeHostError`` nothing starts and the launch is refused with that reason (R2: the claim of the attempt).
         """
         if not (type(argv) is tuple and len(argv) >= 1 and argv[0] == self.policy.claude
                 and all(type(a) is str and "\0" not in a for a in argv)
                 and type(stdin) is bytes and len(stdin) <= MAX_LAUNCH_STDIN_BYTES
                 and isinstance(cancel, threading.Event)
-                and (on_output is None or callable(on_output))
+                and (on_output is None or callable(on_output)) and (on_start is None or callable(on_start))
                 and type(wall_seconds) is int and 1 <= wall_seconds <= LIMITS["wallSeconds"]
                 and type(max_output_bytes) is int and 1 <= max_output_bytes <= MAX_LAUNCH_OUTPUT_BYTES):
             self._refuse("launch", "invalid-launch")
@@ -1935,7 +2056,7 @@ class MacOSContainment(ContainmentBackend):
                 return self._spawn("launch", list(argv), evidence, candidate=candidate, uid=uid,
                                    wall=wall_seconds, cpu=LIMITS["cpuSeconds"], max_output=max_output_bytes,
                                    cancel=cancel, stdin=stdin, on_output=on_output,
-                                   capture_stderr=capture_stderr)
+                                   capture_stderr=capture_stderr, on_start=on_start)
             finally:
                 self._proxy.refuse_all = False
 
@@ -1944,13 +2065,16 @@ class MacOSContainment(ContainmentBackend):
     def _spawn(self, entry: str, target: list[str], evidence: dict, *, candidate: str, uid: int,
                wall: int, cpu: int, max_output: int, cancel: threading.Event | None,
                stdin: bytes, on_output: Callable[[bytes], None] | None = None,
-               capture_stderr: bool = False) -> ContainedHostRun:
+               capture_stderr: bool = False, on_start: Callable[[], None] | None = None) -> ContainedHostRun:
         """Supervise one contained child; whatever happens it is killed, settled and recorded."""
         record = dict(evidence)
         try:
             return self._supervise(entry, target, record, candidate=candidate, uid=uid, wall=wall,
                                    cpu=cpu, max_output=max_output, cancel=cancel, stdin=stdin,
-                                   on_output=on_output, capture_stderr=capture_stderr)
+                                   on_output=on_output, capture_stderr=capture_stderr, on_start=on_start)
+        except ClaudeHostError as exc:  # ``on_start`` refused
+            record["refused"] = exc.reason
+            raise LabError(exc.reason) from None
         except LabError as exc:
             record["refused"] = exc.reason
             if type(getattr(exc, "errno_code", None)) is int:  # integers only, for the evidence
@@ -1965,7 +2089,7 @@ class MacOSContainment(ContainmentBackend):
     def _supervise(self, entry: str, target: list[str], record: dict, *, candidate: str, uid: int,
                    wall: int, cpu: int, max_output: int, cancel: threading.Event | None,
                    stdin: bytes, on_output: Callable[[bytes], None] | None = None,
-                   capture_stderr: bool = False) -> ContainedHostRun:
+                   capture_stderr: bool = False, on_start: Callable[[], None] | None = None) -> ContainedHostRun:
         policy = self.policy
         token = read_token(policy.config_dir, uid) if entry == "launch" else None  # before anything is created
         if entry == "launch":
@@ -1983,7 +2107,13 @@ class MacOSContainment(ContainmentBackend):
         baseline: set[tuple[int, int]] = set()
         state: dict = {"timedOut": False, "cancelled": False, "outputTruncated": False,
                        "limitExceeded": None}
-        egress_before = self._proxy.counters()
+
+        def owns(client: tuple[str, int], server: tuple[str, int]) -> bool:
+            """Whether the child's own tree holds the client side of this connection to the proxy."""
+            return lineage is not None and any(
+                client in _connected_from(pid, server)
+                for pid, _ in lineage.members(_user_processes(uid) - baseline))
+
         disk = _DiskGuard((candidate, tmpdir, policy.config_dir))
         out_path = f"{run_dir}/stdout"
         err_path = f"{run_dir}/stderr"
@@ -2002,6 +2132,10 @@ class MacOSContainment(ContainmentBackend):
             with source, sink, (err_sink if capture_stderr else nullcontext()):
                 baseline = _user_processes(uid)
                 nproc = len(baseline) + 1 + LIMITS["descendants"]
+                self._require_current()
+                if on_start is not None:
+                    on_start()
+                self._proxy.begin_run(owns)
                 status, status_w = os.pipe()
                 argv = [sys.executable, "-I", "-S", "-c", _PREAMBLE, str(cpu), str(LIMITS["fileSizeBytes"]),
                         str(LIMITS["openFiles"]), str(nproc), candidate, str(status_w), SANDBOX_EXEC,
@@ -2097,11 +2231,11 @@ class MacOSContainment(ContainmentBackend):
             if child is not None and not state["limitExceeded"] and child.returncode == -signal.SIGXCPU:
                 state["limitExceeded"] = "cpu"
             settled = bool(state.get("settled")) and state.get("escapedProcesses") == 0
-            egress = _counter_delta(egress_before, self._proxy.counters())
+            egress = self._proxy.end_run()
             record.update(state, exitCode=exit_code, settled=settled, cleanupFailed=not cleaned,
                           configPurged=purged, configPurgeFailed=not purge_clean, configPurgeSkipped=skipped,
                           configPurgedNames=purge_names,
-                          diskBytes=disk.bytes, diskFiles=disk.files, egress=egress)
+                          diskBytes=disk.bytes, diskFiles=disk.files, diskVolumeBytes=disk.volume_bytes, egress=egress)
         if sweep_error is not None:
             raise sweep_error
         _require(not state.get("callbackFailed"), "output-callback-failed")
@@ -2125,7 +2259,7 @@ class MacOSContainment(ContainmentBackend):
         """Poll until exit or the first wall, cancel, output, memory or disk stop; records which."""
         while child.poll() is None:
             if live is not None:
-                live.pump(state)
+                live.pump(state, _STREAM_CHUNKS_PER_LOOK)
             if state.get("callbackFailed"):
                 return
             if time.monotonic() >= deadline:

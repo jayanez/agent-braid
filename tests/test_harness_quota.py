@@ -21,6 +21,10 @@ def reading(at: datetime = NOW, five: int = 31, weekly: int = 41, extra: bool = 
     return value
 
 
+def stamp(at: datetime) -> str:
+    return at.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
 def cohort(units: int = 0, weekly: int = 0) -> dict:
     return {"unitsUsed": units, "cohortWeeklyPercent": weekly}
 
@@ -78,7 +82,7 @@ class AdmitTests(GateTest):
         self.assertProceeds(decision)
         self.assertEqual(decision.evidence["pre"], legacy)  # an older bundle's reading keeps its own label
         self.assertEqual(quota.admit(reading(), NOW, cohort()).evidence["pre"]["source"], quota.SOURCE)
-        both = quota.settle_probe(legacy, reading(LATER, five=32, source=quota.SOURCE), LATER)
+        both = quota.settle_probe(legacy, reading(LATER, five=32, source=quota.SOURCE), LATER, stamp(NOW))
         self.assertEqual(both.evidence["pre"]["source"], quota.LEGACY_SOURCE)
         self.assertEqual(both.evidence["post"]["source"], quota.SOURCE)
 
@@ -244,8 +248,29 @@ class ProbeTests(GateTest):
             with self.subTest(reason=reason):
                 self.assertRefused(quota.admit_probe(raw, NOW, 0), reason)
 
+    def test_a_reading_of_the_time_before_the_session_ended_stops(self):
+        # T012-06: only "after the reading before" was asked, so a reading of the middle of the session passed
+        def unit(pre, post, now, ended):
+            return quota.settle(pre, post, now, cohort(), ended)
+
+        for settle in (quota.settle_probe, unit):
+            for ended in (stamp(LATER), stamp(LATER - timedelta(microseconds=1)), stamp(NOW)):
+                decision = settle(reading(), reading(LATER), LATER, ended)
+                self.assertProceeds(decision)
+                self.assertEqual(decision.evidence["sessionEnded"], ended)
+            for ended, reason in ((stamp(LATER + timedelta(microseconds=1)), "post-reading-before-session-end"),
+                                  (stamp(LATER + timedelta(minutes=5)), "post-reading-before-session-end"),
+                                  (stamp(NOW - timedelta(hours=1)), "session-end-before-pre-reading"),
+                                  ("12:20", "unparseable-session-end"), (LATER, "unparseable-session-end"),
+                                  ("2026-13-41T10:15:00Z", "unparseable-session-end")):
+                with self.subTest(ended=ended):
+                    self.assertRefused(settle(reading(), reading(LATER), LATER, ended), reason)
+        self.assertRefused(quota.settle_probe(reading(), reading(LATER), LATER, None), "missing-session-end")
+        # a unit that is no native session (a container trial) has no end to give, and its evidence says so
+        self.assertIsNone(quota.settle(reading(), reading(LATER), LATER, cohort()).evidence["sessionEnded"])
+
     def test_settle_probe_within_cap(self):
-        decision = quota.settle_probe(reading(), reading(LATER, five=33), LATER)
+        decision = quota.settle_probe(reading(), reading(LATER, five=33), LATER, stamp(LATER))
         self.assertProceeds(decision)
         self.assertEqual(decision.evidence["fiveHourDelta"], 2)
 
@@ -261,7 +286,7 @@ class ProbeTests(GateTest):
         ]
         for post, now, reason in cases:
             with self.subTest(reason=reason):
-                self.assertRefused(quota.settle_probe(reading(), post, now), reason)
+                self.assertRefused(quota.settle_probe(reading(), post, now, stamp(NOW)), reason)
 
 
 class BindingTests(unittest.TestCase):

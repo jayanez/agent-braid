@@ -217,6 +217,17 @@ class NativeCellTests(unittest.TestCase):
             environment_sha256=fx.env_sha, claude_sha256=fx.exe_sha, containment_sha256=fx.qualification.sha256,
             host_qualification_sha256=fx.host_qualification.sha256)
         run = hh.HostQualificationRun(decisions(), caps(), "claude", fx.env_sha, observation(observed_at=NOW - 3600))
+
+        with self.assertRaises(hc.ClaudeHostError) as refused:  # its registered workload asks for an effort (T012-07)
+            hc.run_claude(manifest, context, transport=fx.transport(), request=hc.ClaudeRequest(
+                session_id=host.SESSION, model=tn.MODEL), compatibility=WINDOW, attempt_id="t014-L1-C01-a-B",
+                inventory=host.make_inventory(), now=NOW, retention_seconds=3600, qualification=fx.host_qualification)
+        self.assertEqual((refused.exception.reason, fx.launcher.calls), ("invalid-host-request", []))
+        with mock.patch.object(tn, "EFFORT", None):  # what a later registration has to say
+            manifest, context = tn.unit_inputs(
+                "L1-C01-a", "B", files, candidate_sha256=tn.ARM_SHA256["B"], registered=units,
+                environment_sha256=fx.env_sha, claude_sha256=fx.exe_sha, containment_sha256=fx.qualification.sha256,
+                host_qualification_sha256=fx.host_qualification.sha256)
         outcome = hn.run_native_unit(
             run=run, backend=fx.launcher, workdir=fx.tmp, containment=fx.host_qualification.canonical_bytes,
             containment_sha256=fx.host_qualification.sha256, manifest=manifest, context=context,

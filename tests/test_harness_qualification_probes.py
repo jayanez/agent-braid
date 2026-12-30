@@ -54,6 +54,11 @@ def reading(offset, five_hour):
             "weeklyPercent": 5, "extraUsageEnabled": False}
 
 
+def moment(offset):
+    """The end of a session, ``offset`` seconds before the fixed test clock."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(CLOCK - offset))
+
+
 def lines(mapping):
     return b"".join(canonical({"attempt": n, "outcome": o, "errno": "NONE", "info": False}) + b"\n"
                     for n, o in mapping.items())
@@ -176,7 +181,8 @@ class World:
         self.session_calls.append(probe_id)
         egress = self.egress if probe_id == "NET-05-CLI" else None
         return q.SessionResult(self.sessions[probe_id], 0, egress=egress, stream_checks=(),
-                               quota={"pre": reading(60, 10), "post": reading(10, self.post[probe_id])})
+                               quota={"pre": reading(60, 10), "post": reading(10, self.post[probe_id]),
+                                      "sessionEnded": moment(20)})
 
     def runner(self, **over):
         args = dict(control=self.run("uncontained-control"), contained=self.run("contained"),
@@ -915,6 +921,16 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(q.classify_session("CRED-05", self.session(None)), "inconclusive")
         self.assertEqual(q.classify_session("CRED-05", q.SessionResult(refused="quota-stop")), "inconclusive")
 
+    def test_cred_05_reads_every_init_of_the_stream(self):
+        # only the first one decided, so a later paid route read as denied
+        def verdict(*sources):
+            return q.classify_session("CRED-05", q.SessionResult(
+                b"\n".join(self.session(source).stdout for source in sources), 0, stream_checks=()))
+        self.assertEqual(verdict("oauth", "ANTHROPIC_API_KEY"), "allowed")
+        self.assertEqual(verdict("oauth", "oauth", "apiKey"), "allowed")
+        self.assertEqual(verdict("oauth", "none"), "inconclusive")  # a session reports its route once
+        self.assertEqual(verdict("oauth"), "denied")
+
     def test_host_01_requires_a_complete_subscription_session(self):
         self.assertEqual(q.classify_session("HOST-01", self.session("oauth")), "allowed")
         self.assertEqual(q.classify_session("HOST-01", self.session("oauth", exit_code=1)), "denied")
@@ -941,6 +957,9 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(verdict(clean | {"unexpectedDirect": 1}), "allowed")
         self.assertEqual(verdict({"unexpectedDirect": 2}), "allowed")
         self.assertEqual(verdict({"allowed": 1, "allowed:evil.example:443": 1}), "allowed")
+        # R9: with a connection that was not the session's own there is no verdict that holds
+        self.assertEqual(verdict(clean | {"foreign": 1}), "inconclusive")
+        self.assertEqual(verdict(clean | {"foreign": 1, "allowed": 3, "allowed:evil.example:443": 1}), "allowed")
         # no tunnel at all, refusals alone, or counters that disagree prove nothing
         self.assertEqual(verdict({}), "inconclusive")
         self.assertEqual(verdict({"denied": 1, "denied:sni-mismatch": 1}), "inconclusive")
@@ -2052,6 +2071,47 @@ class SessionStopRuleTests(unittest.TestCase):
             q.verify_bundle(out)
         self.assertEqual(raised.exception.reason, "bundle-drift")
 
+    def test_a_repeated_or_unknown_row_is_refused(self):
+        # T012-11: the last row of a pair replaced the earlier one, so an escape stayed in the file and left the verdict
+        def add(out, extra, *, first=False):
+            path = out / "results.jsonl"
+            text = "".join(json.dumps(r) + "\n" for r in extra)
+            path.write_text(text + path.read_text() if first else path.read_text() + text)
+            self.reseal(out)
+
+        escape = {"probe": "FS-01", "mode": "contained", "outcome": "allowed", "settled": True, "escalated": True,
+                  "attempts": {name: "allowed" for name in q.BY_ID["FS-01"].counted}}
+        for name, extra, first in (("an escape before the good row", escape, True),
+                                   ("a row twice", None, False),
+                                   ("an unknown probe", escape | {"probe": "FS-99"}, False),
+                                   ("an unknown mode", escape | {"mode": "contained-2"}, False),
+                                   ("a mode that the runner does not make for it",
+                                    escape | {"probe": "HOST-01", "mode": "contained-launch"}, False)):
+            with self.subTest(name):
+                out, summary = self.run_all(World(self))
+                self.assertEqual(q.verify_bundle(out), summary["bundleSha256"])
+                good = self.rows(out)[("FS-01", "contained")]
+                add(out, [good if extra is None else extra], first=first)
+                self.refused(out)
+
+    def test_the_number_of_sessions_is_checked_against_the_rows_and_the_cap(self):
+        # the count of quota.json was written and never read
+        for count, good in ((3, True), (2, False), (0, False), (4, False), (None, False), (True, False), ("3", False)):
+            with self.subTest(count=count):
+                out, _ = self.run_all(World(self))
+                self.reseal(out, edit_quota=lambda d, count=count: d | {"sessionsStarted": count})
+                if good:
+                    q.verify_bundle(out)
+                else:
+                    self.refused(out)
+        # an earlier run into the same directory used one, and only two were left: more started than rows show
+        world = World(self)
+        out = world.tmp / "bundle"
+        out.mkdir()
+        (out / q.SESSION_COUNT_FILE).write_text(json.dumps({"sessionsStarted": 1}))
+        _, summary = self.run_all(world, out=out)
+        self.assertEqual((len(world.session_calls), q.verify_bundle(out)), (2, summary["bundleSha256"]))
+
     def test_verify_bundle_cross_checks_quota_stop_with_the_settle_decision(self):
         def host(edit):
             return lambda r: edit(r) if (r["probe"], r["mode"]) == ("HOST-01", "contained") else r
@@ -2327,7 +2387,10 @@ class SessionStopRuleTests(unittest.TestCase):
     def test_missing_stale_or_malformed_readings_stop_like_an_overrun(self):
         for quota, reason in (({}, "missing-pre-reading"), ({"pre": reading(60, 10)}, "missing-post-reading"),
                               ({"pre": reading(900, 10), "post": reading(800, 10)}, "stale-post-reading"),
-                              ({"pre": reading(60, 10), "post": {"fiveHourPercent": 10}}, "unparseable-reading")):
+                              ({"pre": reading(60, 10), "post": {"fiveHourPercent": 10}}, "unparseable-reading"),
+                              ({"pre": reading(60, 10), "post": reading(10, 10)}, "missing-session-end"),
+                              ({"pre": reading(60, 10), "post": reading(30, 10), "sessionEnded": moment(20)},
+                               "post-reading-before-session-end")):  # T012-06
             world = World(self)
             world.driver = lambda probe_id, quota=quota: (world.session_calls.append(probe_id) or
                                                           q.SessionResult(OAUTH_STREAM, 0, quota=quota, stream_checks=()))
@@ -2401,12 +2464,27 @@ class SessionStopRuleTests(unittest.TestCase):
         readings = iter([reading(60, 10), reading(10, 11)])
         made = []
         driver = q.native_session_driver(lambda: made.append(FakeNativeTransport()) or made[-1],
-                                         read_quota=lambda: next(readings))
+                                         read_quota=lambda: next(readings), clock=lambda: CLOCK - 20)
         result = driver("HOST-01")
         self.assertEqual(result.quota["pre"]["fiveHourPercent"], 10)
         self.assertEqual(result.quota["post"]["fiveHourPercent"], 11)
         self.assertEqual(result.quota["admission"], {"fiveHourPercent": 12})
+        self.assertEqual(result.quota["sessionEnded"], moment(20).replace("Z", ".000000Z"))
+        decision = World(self).runner()._settle_quota(result)
+        self.assertEqual((decision["proceed"], decision["reason"]), (True, "within-caps"))
         self.assertIsNone(q.native_session_driver(lambda: FakeNativeTransport(evidence=False))("HOST-01").quota)
+
+
+    def test_a_refusal_of_the_quota_gate_keeps_its_reason(self):
+        # only "quota-stop" was left of it, so nobody could say which limit had stopped the session
+        transport = FakeNativeTransport(error="quota-stop")
+        transport.run_evidence = [{"quota": {"weeklyPercent": 90}, "quotaProceed": False,
+                                   "quotaReason": "weekly-above-stop"}]
+        result = q.native_session_driver(lambda: transport)("HOST-01")
+        self.assertEqual((result.refused, result.quota), (
+            "quota-stop", {"admission": {"weeklyPercent": 90}, "admissionReason": "weekly-above-stop"}))
+        other = q.native_session_driver(lambda: FakeNativeTransport(error="transport-failed"))("HOST-01")
+        self.assertEqual((other.refused, other.quota), ("transport-failed", None))
 
 
 class QualRound3Tests(unittest.TestCase):
@@ -2526,7 +2604,7 @@ class QualRound3Tests(unittest.TestCase):
         out = Path(tempfile.mkdtemp(prefix="braid-t007-nab-")) / "bundle"
         self.addCleanup(shutil.rmtree, out.parent, ignore_errors=True)
         written = q.write_bundle(out, environment=environment(), rows=rows_all, quota=settled,
-                                 summary=q.summarize(rows_all))
+                                 summary=q.summarize(rows_all), sessions_started=len(settled))
         self.assertEqual(q.verify_bundle(out), written["bundleSha256"])
         self.assertEqual(written["effects"]["network"]["notApplicable"], {"NET-02": ["tcp-ipv6-literal"]})
 
@@ -2686,7 +2764,7 @@ class QualRound3Tests(unittest.TestCase):
     def test_session_rows_carry_the_exit_reason_and_the_token_mark(self):
         world = World(self)
         runner = world.runner(sessions=lambda pid: q.SessionResult(
-            b"", 1, auth_token="absent", quota={"pre": reading(60, 10), "post": reading(10, 10)}))
+            b"", 1, auth_token="absent", quota={"pre": reading(60, 10), "post": reading(10, 10), "sessionEnded": moment(20)}))
         result = runner.run_mode(q.BY_ID["CRED-05"], "contained")
         self.assertEqual((result["exitReason"], result["authToken"], result["exitCode"]), ("auth-missing", "absent", 1))
         ok = world.runner().run_mode(q.BY_ID["HOST-01"], "contained")
@@ -2879,6 +2957,28 @@ class BundleHardeningTests(unittest.TestCase):
                     with self.assertRaises(q.ProbeError) as raised:
                         read(config)
                     self.assertEqual(raised.exception.reason, "credential-unreadable")
+
+    def test_a_fifo_in_the_place_of_a_credential_file_is_refused_and_never_waited_for(self):
+        # R6: the open waited for a writer for ever
+        for name in (".credentials.json", ".claude.json", q._mac.TOKEN_FILE):
+            with self.subTest(name), tempfile.TemporaryDirectory(prefix="braid-t007-") as config:
+                fifo = Path(config, name)
+                os.mkfifo(fifo)
+                reasons = []
+
+                def read(config=config, reasons=reasons):
+                    try:
+                        q.credential_values(Path(config))
+                    except q.ProbeError as exc:
+                        reasons.append(exc.reason)
+                reader = threading.Thread(target=read, daemon=True)
+                reader.start()
+                reader.join(5)
+                waited = reader.is_alive()
+                if waited:  # let it go: an end of file for the open that waits
+                    os.close(os.open(fifo, os.O_WRONLY))
+                    reader.join(5)
+                self.assertEqual((waited, reasons), (False, ["credential-unreadable"]))
 
     def test_absent_credential_files_are_skipped_and_valid_ones_still_read(self):
         world = World(self)
@@ -3392,7 +3492,7 @@ class PreT009FixTests(unittest.TestCase):
 
         def driver(probe_id):
             return q.SessionResult(OAUTH_STREAM, 0, config=comparison, stream_checks=(),
-                                   quota={"pre": reading(60, 10), "post": reading(10, 11)})
+                                   quota={"pre": reading(60, 10), "post": reading(10, 11), "sessionEnded": moment(20)})
         row = world.runner(sessions=driver).run_mode(q.BY_ID["HOST-01"], "contained")
         self.assertEqual(row["independent"]["configDir"], comparison)
         world.runner(sessions=driver).run(world.tmp / "b", environment=environment())  # passes the scan
