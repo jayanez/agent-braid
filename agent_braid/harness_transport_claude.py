@@ -17,8 +17,14 @@ profile and the NC-8 limits. This module adds what only the transport can know:
   event with an ``apiKeySource`` outside the subscription set kills the group at once and
   the output is cut at that line, so no ``assistant``/``result`` event is ever accepted.
   A launcher without ``on_output`` is refused: the check is never deferred to the end.
+* R3: the plan must be the one that ``build_plan`` makes from its own request and prompt, so no
+  argument that the request checks never saw reaches the launcher.
 * the quota gate (T004) before the launch, one attempt per transport instance, no retry and
   no alternative route.
+* R2: one session for each pair of manifest and attempt id, in every process. Right before the
+  launch the transport creates a claim file in ``.claims`` of the run root; when the file is
+  there, the attempt was used. A claim has no end date and no code removes it. The T009 probe
+  sessions have no manifest and no attempt id, so they take none: their runner counts them (NC-10).
 
 Results are evidence, never authorization; the stream, route and drift checks stay in
 ``run_claude``. Nothing here reads a quota source or a clock beyond the injected ones.
@@ -27,22 +33,24 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timezone
 from hashlib import sha256
+import fcntl
 import inspect
 import os
 from pathlib import Path
+import re
 import stat
 import threading
 from typing import Any
 
 from . import harness_quota
 from .harness_host_claude import (
-    ENV_DENY, SUBSCRIPTION_KEY_SOURCES, ClaudeHostError, ClaudeTransport, HostLimits,
-    HostQualification, HostRun, LaunchPlan, parse_version)
+    ENV_DENY, SUBSCRIPTION_KEY_SOURCES, ClaudeHostError, ClaudeRequest, ClaudeTransport, HostLimits,
+    HostQualification, HostRun, LaunchPlan, build_plan, checked_again, parse_version)
 from .harness_lab import ContainmentBackend, LabError, Qualification, _check_backend
 from .harness_manifest import NATIVE_BUILD, NATIVE_PROFILE, HarnessManifest
-from .system_one import InvalidDecision, parse_json
+from .system_one import InvalidDecision, canonical, parse_json
 
 # NC-5 (dedicated user, authenticated by the token file in its config dir, amended 2026-11-04) and NC-7
 # (config and temp locations): the variables the contained launcher takes from the plan. The token
@@ -53,6 +61,10 @@ VERSION_WALL_SECONDS = 10
 VERSION_MAX_OUTPUT_BYTES = 4096
 MAX_INIT_BYTES = 65_536  # an init line longer than this is not an init line
 _RELAY_SECONDS = 0.05
+CLAIMS = ".claims"  # in the run root, where the backend reserves every name that starts with a dot
+CLAIM_FORMAT = "braid-harness-attempt-claim/v0.1"
+_DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+_HASH = re.compile(r"[0-9a-f]{64}\Z")
 
 
 def _require(condition: bool, reason: str) -> None:
@@ -68,6 +80,14 @@ def _file_sha256(path: str) -> str | None:
         return sha256(Path(path).read_bytes()).hexdigest()
     except OSError:
         return None
+
+
+def _sync(descriptor: int) -> None:
+    """To the disk itself where the system can (macOS ``fsync`` stops at the cache of the drive)."""
+    try:
+        fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
+    except (AttributeError, OSError):
+        os.fsync(descriptor)
 
 
 class _InitWatch:
@@ -142,8 +162,8 @@ class NativeClaudeTransport(ClaudeTransport):
         _require(isinstance(backend.qualification, Qualification)
                  and isinstance(backend.host_qualification, HostQualification), "invalid-backend")
         _require("on_output" in inspect.signature(backend.launch).parameters, "live-init-unsupported")
-        _require(type(quota) is tuple and len(quota) == 2 and quota[0] in ("cohort", "probe")
-                 and callable(clock), "invalid-quota")
+        _require(type(quota) is tuple and len(quota) == 2 and type(quota[0]) is str
+                 and quota[0] in ("cohort", "probe") and callable(clock), "invalid-quota")
         self.backend = backend
         self._workdir = workdir
         self._pre_reading = pre_reading
@@ -151,6 +171,7 @@ class NativeClaudeTransport(ClaudeTransport):
         self._clock = clock
         self._environ = os.environ if environ is None else environ
         self._attempted = False
+        self._attempt: tuple[str, str] | None = None
         self.run_evidence: list[dict] = []
 
     # -- K2 -------------------------------------------------------------------------------
@@ -171,6 +192,53 @@ class NativeClaudeTransport(ClaudeTransport):
                  "qualification-mismatch")
         _require(data["host"]["executableSha256"] == policy.claude_sha256, "executable-mismatch")
         _require(data["host"]["build"] == policy.claude_version == NATIVE_BUILD, "build-mismatch")
+
+    # -- R2 -------------------------------------------------------------------------------
+
+    def bind_attempt(self, manifest_sha256: str, attempt_id: str) -> None:
+        """Keep the pair in memory; ``run`` takes the claim, so a refusal before the launch uses nothing."""
+        _require(type(manifest_sha256) is str and _HASH.fullmatch(manifest_sha256) is not None
+                 and type(attempt_id) is str and attempt_id != "", "invalid-launch-plan")
+        self._attempt = (manifest_sha256, attempt_id)
+
+    def _claim(self) -> None:
+        """Create the claim of the bound attempt, or refuse: ``attempt-exhausted`` when it is there already.
+
+        Creation with ``O_EXCL`` decides between two processes, and the content decides nothing: a claim
+        that a crash or a full disk cut short still says that the attempt was used.
+        """
+        if self._attempt is None:
+            return  # probe mode: ``run`` refused a cohort run already
+        pair = dict(zip(("manifestSha256", "attemptId"), self._attempt))
+        content = canonical(pair | {
+            "format": CLAIM_FORMAT, "qualificationSha256": self.backend.qualification.sha256,
+            "claimedAt": self._clock().astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        opened: list[int] = []
+        try:
+            opened.append(root := os.open(self.backend.policy.run_root, _DIRECTORY))
+            try:
+                os.mkdir(CLAIMS, 0o700, dir_fd=root)
+            except FileExistsError:
+                pass
+            opened.append(folder := os.open(CLAIMS, _DIRECTORY, dir_fd=root))
+            info = os.fstat(folder)
+            _require(info.st_uid == os.geteuid() and stat.S_IMODE(info.st_mode) == 0o700, "invalid-launch-plan")
+            try:
+                claim = os.open(sha256(canonical(pair)).hexdigest(),
+                                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                                0o600, dir_fd=folder)
+            except FileExistsError:
+                raise ClaudeHostError("attempt-exhausted") from None
+            opened.append(claim)
+            while content:
+                content = content[os.write(claim, content):]
+            for descriptor in (claim, folder, root):
+                _sync(descriptor)
+        except OSError:
+            raise ClaudeHostError("invalid-launch-plan") from None
+        finally:
+            for descriptor in opened:
+                os.close(descriptor)
 
     # -- launches -------------------------------------------------------------------------
 
@@ -228,14 +296,19 @@ class NativeClaudeTransport(ClaudeTransport):
             cancel: threading.Event) -> HostRun:
         _require(not self._attempted, "attempt-exhausted")  # no retry, no second route
         self._attempted = True
-        _require(isinstance(plan, LaunchPlan) and isinstance(limits, HostLimits)
-                 and isinstance(cancel, threading.Event) and type(prompt) is bytes
-                 and plan.argv[:1] == ("claude",) and plan.env_deny == ENV_DENY
-                 and plan.prompt_sha256 == sha256(prompt).hexdigest(), "invalid-launch-plan")
+        _require(type(plan) is LaunchPlan and isinstance(cancel, threading.Event)
+                 and type(prompt) is bytes, "invalid-launch-plan")
+        try:
+            limits = checked_again(limits, HostLimits)
+            expected = build_plan(checked_again(plan.request, ClaudeRequest), prompt)
+        except ClaudeHostError:
+            raise ClaudeHostError("invalid-launch-plan") from None
+        _require(plan == expected, "invalid-launch-plan")
+        _require(self._attempt is not None or self._quota[0] == "probe", "invalid-launch-plan")
         self._no_deny_variables()
         self._admit()  # T004 gate; the F4 check (NC-11) runs inside the backend's launch
-        argv = (self._pinned(), *plan.argv[1:])
-        plan = replace(plan, argv=argv, env_allow=NATIVE_ENV_ALLOW)
+        plan = replace(expected, argv=(self._pinned(), *expected.argv[1:]), env_allow=NATIVE_ENV_ALLOW)
+        self._claim()  # the last step before the launch: from here on the attempt is used
         stop, finished = threading.Event(), threading.Event()
         watch = _InitWatch(stop)
 

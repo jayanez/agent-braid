@@ -241,7 +241,7 @@ class NativeUnitTests(unittest.TestCase):
         kw = dict(run=self.run, backend=self.fx.launcher, workdir=self.fx.tmp,
                   containment=self.host_raw, containment_sha256=self.fx.host_qualification.sha256,
                   manifest=self.manifest, context=self.context,
-                  request=hc.ClaudeRequest(session_id=SESSION),
+                  request=hc.ClaudeRequest(session_id=SESSION, model=hn.UNIT_MODEL),
                   compatibility=WINDOW, inventory=make_inventory(), attempt_id="t008-u0",
                   before=before or observation(), read_after=lambda: after_obs, now=lambda: BASE,
                   retention_seconds=3600, settle_now=lambda: NOW + 130, environ={})
@@ -354,7 +354,7 @@ class NativeUnitTests(unittest.TestCase):
         harness_quota.admit = spy
         try:
             self.fx.launcher.chunks = good_chunks()
-            self.unit(before=observation(observed_at=NOW + 125, weekly_percent=11),
+            self.unit(attempt_id="t008-u1", before=observation(observed_at=NOW + 125, weekly_percent=11),
                       now=lambda: datetime.fromtimestamp(NOW + 130, timezone.utc),
                       after=observation(observed_at=NOW + 2000, five_hour_percent=24, weekly_percent=12),
                       settle_now=lambda: NOW + 2010)

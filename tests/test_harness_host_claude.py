@@ -1,10 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Claude host adapter controls with deterministic doubles; no native dispatch or qualification."""
-from dataclasses import FrozenInstanceError, replace
+import contextlib
+from dataclasses import FrozenInstanceError, dataclass, replace
 from hashlib import sha256
 import json
+from pathlib import Path
+import tempfile
 import threading
+import time
 import unittest
+from unittest import mock
 
 from agent_braid import harness_context as ctx
 from agent_braid import harness_host_claude as hc
@@ -66,6 +71,24 @@ def run(lines=GOOD, *, double=None, **over):
                 retention_seconds=60)
     args.update(over)
     return hc.run_claude(manifest, context, **args)
+
+
+class Posing(str):
+    """Text that a launcher reads as ``self`` and that compares and hashes as ``shown``."""
+
+    def __new__(cls, text, shown):
+        value = super().__new__(cls, text)
+        value.shown = shown
+        return value
+
+    def __eq__(self, other):
+        return other == self.shown
+
+    def __ne__(self, other):
+        return not self == other
+
+    def __hash__(self):
+        return hash(self.shown)
 
 
 class NativeStub(hc.ClaudeTransport):
@@ -164,6 +187,43 @@ class ClaudeHostTests(unittest.TestCase):
             with self.assertRaises(hc.ClaudeHostError):
                 hc.ClaudeRequest(SESSION, allowed_tools=tools)
 
+    def test_a_mode_or_a_tool_that_only_compares_as_an_allowed_one_is_refused(self):
+        # F3: both passed the ``in`` tests, and the launcher got ``Agent`` and ``bypassPermissions``
+        double = hc.ClaudeHostDouble(GOOD)
+        for change in (dict(permission_mode=Posing("bypassPermissions", "plan")),
+                       dict(allowed_tools=(Posing("Agent", "Read"),)),
+                       dict(allowed_tools=("Grep", Posing("Agent", "Read"))), dict(allowed_tools=(["Read"],))):
+            with self.subTest(change), self.assertRaises(hc.ClaudeHostError) as cm:
+                run(double=double, request=hc.ClaudeRequest(SESSION, **change))
+            self.assertEqual(cm.exception.reason, "permission-refused")
+        self.assertEqual(double.launches, [])
+
+    def test_a_request_a_limit_or_a_window_that_was_not_checked_starts_nothing(self):
+        double = hc.ClaudeHostDouble(GOOD)
+
+        def changed(value, name, to):
+            object.__setattr__(value, name, to)
+            return value
+
+        def unchecked(kind, *args, **fields):
+            return type("Unchecked", (kind,), {"__post_init__": lambda self: None})(*args, **fields)
+        cases = {
+            "request changed": ("permission-refused", dict(
+                request=changed(hc.ClaudeRequest(SESSION), "allowed_tools", ("Bash",)))),
+            "request subclass": ("invalid-host-request", dict(
+                request=unchecked(hc.ClaudeRequest, SESSION, permission_mode="bypassPermissions"))),
+            "request without fields": ("invalid-host-request", dict(request=object.__new__(hc.ClaudeRequest))),
+            "limits changed": ("invalid-limits", dict(limits=changed(hc.HostLimits(), "max_output_bytes", 1 << 40))),
+            "limits subclass": ("invalid-host-request", dict(limits=unchecked(hc.HostLimits, 1 << 40))),
+            "window changed": ("invalid-compatibility", dict(
+                compatibility=changed(hc.CompatibilityWindow((2, 0, 0), (3, 0, 0)), "below", (99999, 0, 0)))),
+            "window subclass": ("invalid-host-request", dict(
+                compatibility=unchecked(hc.CompatibilityWindow, (0, 0, 0), (99999, 0, 0))))}
+        for label, (reason, over) in cases.items():
+            with self.subTest(label):
+                self.refuses(reason, double=double, **over)
+        self.assertEqual(double.launches, [])
+
     def test_session_model_and_turn_limits_are_strict(self):
         for session in ("", "not-a-uuid", SESSION.upper(), SESSION + "0", None, 7):
             with self.assertRaises(hc.ClaudeHostError):
@@ -204,6 +264,87 @@ class ClaudeHostTests(unittest.TestCase):
         self.assertEqual(cm.exception.reason, "invalid-context")
         self.assertEqual(double.launches, [])
 
+    def test_a_credential_that_nobody_listed_is_redacted_by_its_shape(self):
+        # R4. Every value is made up and put together here, so that no scanner takes this file for a leak
+        body = "Ab3_" * 3
+        shapes = {"anthropic": "sk-" + "ant-" + body, "jwt": "ey" + "JhbGciOiJ9x." + "eyJzdWIiOjF9" + ".sIgNaTuRe",
+                  "github": "gh" + "p_" + "a1B2" * 6, "aws id": "AK" + "IA" + "ABCD1234" * 2,
+                  "google": "AI" + "za" + "Sy3_-" * 7,
+                  "aws secret": "wJal/XUt+FEM" * 4, "long run": "a1B2c3D4" * 5, "dotted": "ya29.a0Af_" * 4,
+                  "pem": "-----BEGIN " + "PRIVATE KEY-----\nMIIE\nq83v\n-----END " + "PRIVATE KEY-----",
+                  "pem without an end": "-----BEGIN " + "PRIVATE KEY-----\nMIIE\nq83v"}
+        for label, secret in shapes.items():
+            with self.subTest(label):
+                text = f"before {secret}"
+                outcome = run((init(), assistant({"type": "text", "text": text}), result()))
+                self.assertEqual(self.state(outcome), "completed")
+                message = outcome.observation.to_dict()["events"][1]["text"]
+                self.assertEqual(message, "before [redacted]")
+
+    def test_plain_text_is_not_redacted(self):
+        text = ("The note says: the lab is a closed room. See agent_braid/harness_lab.py, session "
+                f"{SESSION} and claude-haiku-4-5-20251001.")
+        outcome = run((init(), assistant({"type": "text", "text": text}), result()))
+        self.assertEqual(outcome.observation.to_dict()["events"][1]["text"], text)
+
+    def test_a_listed_secret_inside_a_longer_one_leaves_no_rest(self):
+        stream = hc._Stream(secrets=("abcdefgh", "abcdefgh-tail"))
+        self.assertEqual(stream.text("x abcdefgh-tail y"), "x [redacted] y")
+
+    def test_a_listed_secret_inside_an_unlisted_credential_leaves_no_rest_of_it(self):
+        # The listed value must not cut the longer token into parts that are too short for a shape
+        listed = "listedsecret"
+        for label, token in {"long run": "Ab3c" * 4 + listed + "dE5f" * 5, "one case": "a1b2" * 5 + listed + "c3d4" * 5,
+                             "github": "gh" + "p_" + "a1B2" * 2 + listed + "a1B2" * 2,
+                             "anthropic": "sk-" + "ant-" + "Ab3" + listed + "Ab3",
+                             "pem": "-----BEGIN " + "PRIVATE KEY-----\nMI" + listed + "IE\n-----END " + "PRIVATE KEY-----",
+                             "at the start": listed + "dE5f" * 8, "twice": ("Ab3c" * 3 + listed) * 2}.items():
+            with self.subTest(label):
+                self.assertEqual(hc._Stream(secrets=(listed,)).text(f"x {token} y"), "x [redacted] y")
+
+    def test_a_listed_secret_that_overlaps_a_credential_or_itself_leaves_no_rest(self):
+        key = "AK" + "IA" + "ABCD1234" * 2
+        for secret, text in (("words before " + key[:9], "words before " + key), ("abcdabcd", "abcdabcdabcd"),
+                             (key[:9], key[:9] + key)):
+            with self.subTest(secret[:9]):
+                self.assertEqual(hc._Stream(secrets=(secret,)).text(f"x {text} y"), "x [redacted] y")
+
+    def test_a_long_run_in_one_case_with_short_parts_stays(self):
+        # The known limit of R4: it can be a path or a dotted name, so only the inventory catches a secret of that form
+        run_ = "abcdef/" + "0a1b2c3d" * 4 + "/" + "4e5f6a7b" * 4
+        self.assertEqual(hc._Stream().text(run_), run_)
+        self.assertEqual(hc._Stream(secrets=(run_,)).text(run_), "[redacted]")
+
+    def test_a_credential_in_an_init_field_is_dropped(self):
+        shape = "sk-" + "ant-" + "Ab3_" * 3
+        outcome = run((init(model=shape, apiKeySource=shape), result()))
+        self.assertIsNone(outcome.host_model)
+        self.assertNotIn(shape, repr(outcome) + repr(outcome.to_dict()) + repr(outcome.observation.to_dict()))
+        self.assertEqual(outcome.observation.to_dict()["events"][-1]["state"], "refused")
+
+    def test_a_long_hostile_text_is_redacted_in_a_short_time(self):
+        for piece in ("ey" + "J", "-----BEGIN", "-----END", "sk-" + "ant-", "a1B2 " * 7 + "x", "a/", "a" * 12 + "/"):
+            started = time.monotonic()
+            hc._Stream(secrets=("-----END", "ant-sk-ant")).text(piece * (1_000_000 // len(piece)))
+            self.assertLess(time.monotonic() - started, 5, piece[:12])
+
+    def test_only_the_three_resource_stops_are_named(self):
+        # R1: a stop of NC-8 must not read as a host that simply gave no result
+        for limit, shown in (("cpu", "cpu"), ("memory", "memory"), ("disk", "disk"), (None, None), ("/tmp/x", None),
+                             (["cpu"], None)):
+            double = hc.ClaudeHostDouble((init(),), exit_code=None)
+            original = double.run
+
+            def limited(*args, original=original, limit=limit):
+                @dataclass(frozen=True)
+                class Run(hc.HostRun):
+                    limit_exceeded: object = None
+                return Run(original(*args).stdout, None, limit_exceeded=limit)
+            double.run = limited
+            outcome = run(double=double)
+            self.assertEqual((outcome.limit_exceeded, outcome.to_dict()["limitExceeded"]), (shown, shown))
+        self.assertIsNone(run().limit_exceeded)
+
     # --- native refusal and host separation ---
 
     def test_native_transport_is_refused_and_never_called(self):
@@ -225,12 +366,15 @@ class ClaudeHostTests(unittest.TestCase):
     def test_qualified_native_path_is_labelled_host_and_still_checks_the_stream(self):
         manifest, context = make_manifest_and_context()
         data = manifest.to_dict()
-        data["host"]["kind"] = "claude"
+        data["host"].update(kind="claude", requested={"model": "claude-test", "effort": None, "route": "subscription"})
         claude_manifest = replace(manifest, data=data)
 
         class Native(hc.ClaudeTransport):
             def verify_containment(self, manifest, qualification, now):
                 pass  # the K2 hook; the real check is covered by test_harness_transport_claude
+
+            def bind_attempt(self, manifest_sha256, attempt_id):
+                self.bound = (manifest_sha256, attempt_id)
 
             def version(self):
                 return VERSION
@@ -238,12 +382,13 @@ class ClaudeHostTests(unittest.TestCase):
             def run(self, plan, prompt, limits, cancel):
                 return hc.HostRun(b"\n".join(canonical(dict(e)) for e in GOOD), 0)
 
-        args = dict(transport=Native(), request=hc.ClaudeRequest(SESSION), compatibility=WINDOW,
+        args = dict(transport=Native(), request=hc.ClaudeRequest(SESSION, model="claude-test"), compatibility=WINDOW,
                     attempt_id="attempt-1", inventory=make_inventory(), now=NOW, retention_seconds=60,
                     qualification=qualify(qualification_wire()))
         outcome = hc.run_claude(claude_manifest, context, **args)
         self.assertEqual((outcome.transport, outcome.observation.to_dict()["source"]), ("native", "host"))
         self.assertEqual(self.state(outcome), "completed")
+        self.assertEqual(args["transport"].bound, (claude_manifest.sha256, "attempt-1"))
         with self.assertRaises(hc.ClaudeHostError) as cm:  # qualification does not bind a different environment
             hc.run_claude(claude_manifest, context, **{**args, "qualification": qualify(
                 qualification_wire(environmentSha256="b" * 64))})
@@ -260,6 +405,29 @@ class ClaudeHostTests(unittest.TestCase):
                           attempt_id="attempt-1", inventory=make_inventory(), now=NOW,
                           retention_seconds=60, qualification=qualify(qualification_wire()))
         self.assertEqual(cm.exception.reason, "native-host-unqualified")
+
+    def test_a_native_transport_that_binds_no_attempt_is_refused_before_the_version_probe(self):
+        manifest, context = make_manifest_and_context()
+        data = manifest.to_dict()
+        data["host"].update(kind="claude", requested={"model": "claude-test", "effort": None, "route": "subscription"})
+
+        class NoBind(NativeStub):  # version() and run() fail the test
+            def verify_containment(self, manifest, qualification, now):
+                pass
+        with self.assertRaises(hc.ClaudeHostError) as cm:
+            hc.run_claude(replace(manifest, data=data), context, transport=NoBind(),
+                          request=hc.ClaudeRequest(SESSION, model="claude-test"), compatibility=WINDOW,
+                          attempt_id="attempt-1", inventory=make_inventory(), now=NOW,
+                          retention_seconds=60, qualification=qualify(qualification_wire()))
+        self.assertEqual(cm.exception.reason, "native-host-unqualified")
+
+    def test_the_double_is_never_asked_to_bind_and_creates_nothing(self):
+        double = hc.ClaudeHostDouble(GOOD)
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder), \
+                mock.patch.object(hc.ClaudeTransport, "bind_attempt", side_effect=AssertionError("asked")):
+            for _ in range(2):  # the same attempt id twice: a replay is no session
+                self.assertEqual(self.state(run(double=double)), "completed")
+            self.assertEqual(list(Path(folder).iterdir()), [])
 
     def test_native_wall_bound_is_wider_but_shared_and_double_bounds_are_unchanged(self):
         self.assertEqual(hc.NATIVE_MAX_WALL_SECONDS, 1800)
@@ -585,12 +753,12 @@ class ClaudeHostTests(unittest.TestCase):
         self.assertEqual(data["loss"]["terminalEvents"], 1)  # the reserved slot held
         self.assertEqual(data["events"][-1], {"seq": len(data["events"]) - 1, "kind": "terminal",
                                               "state": "completed"})
-        big = run((init(), assistant({"type": "text", "text": "y" * 9000}), result()))
+        big = run((init(), assistant({"type": "text", "text": "y " * 4500}), result()))
         self.assertIn("field-truncated", big.observation.to_dict()["loss"]["transportErrors"])
         self.assertEqual(self.state(big), "unobserved")
 
     def test_secret_straddling_the_field_boundary_leaves_no_prefix(self):
-        text = "a" * (obs.MAX_FIELD_BYTES - 5) + SECRET
+        text = ("a " * obs.MAX_FIELD_BYTES)[:obs.MAX_FIELD_BYTES - 5] + SECRET
         outcome = run((init(), assistant({"type": "text", "text": text}), result()))
         self.assertNotIn(SECRET[:6], repr(outcome.observation.to_dict()))
         self.assertIn("field-truncated", outcome.observation.to_dict()["loss"]["transportErrors"])

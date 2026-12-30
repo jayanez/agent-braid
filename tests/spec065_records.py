@@ -4,6 +4,7 @@
 The withdrawn qualification fixed twelve files (``t016.json``, the launcher record of 2026-12-22 and ``UNHASHED``). A
 later change of one of them needs a record in ``evidence/post-withdrawal/``, with the hash before and after it. The
 records form one chain: a gap, a repeated number or a wrong "before" is an error, so no change passes without its own.
+A record can add a file that the environment hash covers from then on (``environmentInputsAdded``); the chain follows it too.
 """
 import json
 from pathlib import Path
@@ -36,6 +37,10 @@ def follow(records: list[dict], hashes: dict[str, str]) -> dict[str, str]:
             if current.get(path) != change["sha256Before"] or change["sha256After"] == change["sha256Before"]:
                 raise ValueError(f"record {number} does not follow the one before it: {path}")
             current[path] = change["sha256After"]
+        for path, added in record.get("environmentInputsAdded", {}).items():
+            if path in current:
+                raise ValueError(f"record {number} adds a file that the chain follows already: {path}")
+            current[path] = added
     return current
 
 

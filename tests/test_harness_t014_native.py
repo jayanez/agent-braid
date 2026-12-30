@@ -220,7 +220,7 @@ class NativeCellTests(unittest.TestCase):
         outcome = hn.run_native_unit(
             run=run, backend=fx.launcher, workdir=fx.tmp, containment=fx.host_qualification.canonical_bytes,
             containment_sha256=fx.host_qualification.sha256, manifest=manifest, context=context,
-            request=hc.ClaudeRequest(session_id=host.SESSION), compatibility=WINDOW,
+            request=hc.ClaudeRequest(session_id=host.SESSION, model=tn.MODEL), compatibility=WINDOW,
             inventory=host.make_inventory(), attempt_id="t014-L1-C01-a-B", before=observation(),
             read_after=lambda: observation(observed_at=NOW + 120, five_hour_percent=21, weekly_percent=10),
             now=lambda: BASE, retention_seconds=3600, settle_now=lambda: NOW + 130, environ={})

@@ -361,15 +361,19 @@ class BoundaryTests(unittest.TestCase):
 
     def test_only_the_recorded_modules_are_exempt_and_the_exemption_is_exact(self):
         # SPEC-065 T012: the containment module and, since the owner decision of 2026-12-15 (D1), the host module.
-        # The corrections after the withdrawal changed the same two
+        # The corrections after the withdrawal changed the same two, and the transport
         self.assertEqual(set(accepted_hashes()), {"agent_braid/harness_containment_macos.py",
-                                                  "agent_braid/harness_host_claude.py"})
+                                                  "agent_braid/harness_host_claude.py",
+                                                  "agent_braid/harness_transport_claude.py"})
         for path, recorded in accepted_hashes().items():
             self.assertEqual(sha256((ROOT / path).read_bytes()).hexdigest(), recorded, path)
 
-    def test_the_twelve_files_of_spec065_have_the_hash_of_their_newest_record(self):
+    def test_the_files_of_spec065_have_the_hash_of_their_newest_record(self):
         current = spec065_records.current_hashes()
-        self.assertEqual(len(current), 12)
+        # the twelve pinned files and the input that the environment hash got after the withdrawal
+        self.assertEqual(set(current) - set(spec065_records.qualified_hashes()), {"agent_braid/subscription_route.py"})
+        self.assertEqual(len(current), 13)
+        self.assertLessEqual({f"agent_braid/{name}" for name in native.mac._component_hashes()}, set(current))
         for path, recorded in current.items():
             with self.subTest(path=path):
                 self.assertEqual(sha256((ROOT / path).read_bytes()).hexdigest(), recorded)
@@ -384,7 +388,12 @@ class BoundaryTests(unittest.TestCase):
         start = {path: "a", other: "z"}
         first, second = record(1, "a", "b"), record(2, "b", "c")
         self.assertEqual(spec065_records.follow([second, first], start), {path: "c", other: "z"})
-        for label, records in (("gap", [record(2, "a", "b")]), ("repeated", [first, record(1, "b", "c")]),
+        added = record(1, "a", "b", environmentInputsAdded={"n.py": "n"})
+        changed = record(2, "", "", files={"n.py": {"sha256Before": "n", "sha256After": "o"}})
+        self.assertEqual(spec065_records.follow([added, changed], start), {path: "b", other: "z", "n.py": "o"})
+        for label, records in (("added again", [added, record(2, "b", "c", environmentInputsAdded={"n.py": "x"})]),
+                               ("added but pinned", [record(1, "a", "b", environmentInputsAdded={other: "x"})]),
+                               ("gap", [record(2, "a", "b")]), ("repeated", [first, record(1, "b", "c")]),
                                ("wrong before", [first, record(2, "a", "c")]), ("no change", [record(1, "a", "a")]),
                                ("unknown file", [record(1, "a", "b", files={"x.py": {"sha256Before": "a", "sha256After": "b"}})]),
                                ("qualification", [record(1, "a", "b", qualification="issued")]),
