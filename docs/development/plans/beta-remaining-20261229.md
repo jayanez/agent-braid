@@ -307,7 +307,7 @@ host, build or session was run for it.
 | Line | State | Where it shows |
 |---|---|---|
 | Decision 2: its record, pr-1049 and pr-1363 | done | [record](spec-065-withdrawal-20261229.md) (#2125), #2126 |
-| R1 to R4 and the other rows of SPEC-065 that a first reviewer called medium | corrected (#2127, #2128, #2130, #2131); what stays, with its proposals, is in one table | [what stays open](spec-065-remaining-20261230.md) |
+| R1 to R4 and the other rows of SPEC-065 that a first reviewer called medium | corrected (#2127, #2128, #2130, #2131), except DRV-09, which a model review ruled a closed record without a change, and the rest of R4, a stated limit; what stays, with its proposals, is in one file | [what stays open](spec-065-remaining-20261230.md) |
 | Laboratory modules | eleven are not in the plugin or the Python package | `build_support.py`, `LABORATORY_MODULES` |
 | Security corrections of the whole product | merged, #2129 to #2135, in no release | [ledger](beta-progress.md) |
 | Alpha.10 | stays published; its release notes say two medium defects with shared directories | [release page](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.10) |
