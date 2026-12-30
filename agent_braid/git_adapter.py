@@ -683,6 +683,16 @@ def _repo_root(path: Path, env: dict[str, str] | None = None, budget: GitCommand
     return root
 
 
+def _new_entry(path: Path) -> None:
+    """``git_place.new_entry`` for the ownership commands, which reach the package only through this module."""
+    try:
+        git_place.new_entry(path)
+    except git_place.Elsewhere as exc:
+        error = InvalidGitAnalysis(str(exc))
+        error.fixed = True
+        raise error from exc
+
+
 @contextmanager
 def _private_index(worktree: Path, env: dict[str, str] | None, budget: GitCommandBudget | None):
     """An environment in which Git reads and writes a private copy of the index of a working tree.

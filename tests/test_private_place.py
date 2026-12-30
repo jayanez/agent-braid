@@ -6,23 +6,27 @@ directories are below `/tmp`, which every user can enter; the temporary director
 """
 import ast
 import contextlib
+import errno
 import grp
 import io
 import json
 import os
 from pathlib import Path
 import pwd
+import select
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from agent_braid import cli, git_integration_prototype, git_place, git_replay, git_runtime, ownership, plugin_cli, plugin_registry, private_place, runtime_policy, tooling_install
+from agent_braid import cli, git_integration_prototype, git_place, git_replay, git_runtime, ownership, ownership_cli, plugin_cli, plugin_registry, private_place, runtime_policy, tooling_install, trace_adapter
 from agent_braid.tooling_mcp import ToolingConfig, ToolingError, ToolingService
+from tests import test_structured_exchange as exchange_request
 from tests.test_git_runtime import GitRuntimeTests
 
 MACOS = sys.platform == 'darwin'
@@ -773,7 +777,10 @@ class OpenedLaterTests(Directories):
             ('git_replay.py', '_build_evidence', 'ask_place'),
             # These do not ask, and say why.
             ('git_replay.py', 'verify', 'False'), ('git_runtime.py', '_prepare', 'False'),
-            ('ownership_cli.py', '_git_facts', 'False'), ('tooling_mcp.py', '_analyze_work', 'False')])
+            ('ownership_cli.py', '_git_facts', 'False'),
+            # The same word for the directory of a new run: it was asked already, and this plan can be of a started run.
+            ('runtime_policy.py', 'prepare_policy_run', 'False'), ('runtime_policy.py', 'verify_policy_plan', 'False'),
+            ('tooling_mcp.py', '_analyze_work', 'False')])
 
     def test_evidence_with_full_ids_is_still_verified_there(self):
         """The three tools of a run that was started make the same replay."""
@@ -824,6 +831,384 @@ class OpenedLaterTests(Directories):
                     self.assertEqual(code, 2)
                     self.assertIn(f'Git checkout at /operations/0/source/path is not accepted: {reason}', answer['reason'])
 
+
+
+class NewEntryTests(Directories):
+    """A directory where another user can exchange what this user makes: nothing new is written there by name."""
+
+    def test_the_sticky_bit_is_enough_for_an_entry_of_this_user(self):
+        private_place.way(self.directory(self.base / 'sticky', 0o1777), passed=True)
+        for path, how in ((self.directory(self.base / 'open', 0o777), 'mode'), (self.place, 'owner')):
+            with self.of_another_user(self.place), self.assertRaises(private_place.Open) as caught:
+                private_place.way(path, passed=True)
+            self.assertEqual((caught.exception.path, caught.exception.how), (path, how))
+
+    def test_ordinary_destinations_are_accepted(self):
+        (self.base / 'link').symlink_to(self.place)
+        private = self.directory(self.base / 'private', 0o700)
+        for path in (self.place / 'new', self.base / 'link/new', private / 'new', Path('/tmp/agent-braid-new'), Path('new')):
+            with self.subTest(path):
+                git_place.new_entry(path)
+
+    def test_the_way_is_looked_at_as_it_was_typed(self):
+        shared, private = self.directory(self.base / 'shared', 0o777), self.directory(self.base / 'private', 0o700)
+        (shared / 'link').symlink_to(private)
+        with self.assertRaises(git_place.Elsewhere) as caught:
+            git_place.new_entry(shared / 'link/new')
+        self.assertEqual((str(caught.exception), caught.exception.open.path), (git_place.OPEN_DIRECTORY, shared))
+
+
+class RunDestinationTests(Directories):
+    """A new private run is not started where another user can exchange its directory; a started one is finished."""
+
+    def setUp(self):
+        super().setUp()
+        source = GitRuntimeTests()
+        source.setUp()
+        self.addCleanup(source.doCleanups)
+        self.request, self.parent = source.request, self.directory(self.base / 'runs')
+
+    def test_no_run_is_prepared_or_started_there(self):
+        run = self.parent / 'run'
+        digest = git_runtime.prepare_run(self.request, run)['manifestDigest']
+        self.parent.chmod(0o777)
+        for start in (lambda: git_runtime.prepare_run(self.request, run),
+                      lambda: git_runtime.execute_run(self.request, run, digest)):
+            with self.assertRaisesRegex(git_runtime.InvalidGitRuntime, git_place.OPEN_DIRECTORY):
+                start()
+        self.assertEqual(list(self.parent.iterdir()), [])
+        self.parent.chmod(0o1777)  # nobody can exchange the entry of this user in a directory like /tmp
+        self.assertEqual(git_runtime.execute_run(self.request, run, digest)['status'], 'completed')
+
+    def test_a_started_run_is_verified_and_finished_after_its_parent_was_opened(self):
+        run, write = self.parent / 'run', git_runtime._atomic_json
+        digest = git_runtime.prepare_run(self.request, run)['manifestDigest']
+
+        def stop(root, name, value):
+            write(root, name, value)
+            if name == 'state.json' and value['nextIndex'] == 1:
+                raise OSError('stopped')
+        with mock.patch.object(git_runtime, '_atomic_json', stop), self.assertRaises(OSError):
+            git_runtime.execute_run(self.request, run, digest)
+        self.parent.chmod(0o777)
+        self.assertEqual(git_runtime.verify_run(self.request, run)['status'], 'verified-prefix')
+        self.assertEqual(git_runtime.recover_run(self.request, run, digest)['status'], 'completed')
+        self.assertEqual(git_runtime.verify_run(self.request, run)['status'], 'verified-completed')
+
+    def policy(self, run, **options):
+        evidence, advisory = git_replay.produce(git_runtime._analysis_request(self.request))
+        return runtime_policy.prepare_policy_run(self.request, run, replay_evidence=evidence, advisory_plan=advisory, **options)
+
+    def test_the_policy_commands_ask_the_same_before_they_use_a_grant(self):
+        for mode in ('serial', 'parallel'):
+            with self.subTest(mode):
+                run, stores = self.parent / mode, self.directory(self.base / ('stores-' + mode))
+                store = stores / 'grants'
+                plan = self.policy(run, mode=mode)
+
+                def grant(action='execute'):
+                    return runtime_policy.issue_operator_grant(plan, store, acknowledge=plan['planDigest'], action=action)['grantId']
+                first = grant()
+                for opened in (self.parent, stores):
+                    opened.chmod(0o777)
+                    for start in (grant, lambda: runtime_policy.execute_policy_run(plan, store, first)):
+                        with self.assertRaisesRegex(runtime_policy.InvalidRuntimePolicy, git_place.OPEN_DIRECTORY):
+                            start()
+                    opened.chmod(0o755)
+                self.parent.chmod(0o777)
+                with self.assertRaisesRegex(runtime_policy.InvalidRuntimePolicy, git_place.OPEN_DIRECTORY):
+                    self.policy(run, mode=mode)
+                self.parent.chmod(0o755)
+                # The refusals used nothing up.
+                self.assertEqual(runtime_policy.execute_policy_run(plan, store, first)['dispatch'], 'performed')
+                self.parent.chmod(0o777), stores.chmod(0o777)
+                self.assertEqual(runtime_policy.verify_policy_plan(plan), plan)
+                self.assertEqual(runtime_policy.inspect_policy_run(plan, store)['runtime']['status'], 'verified-completed')
+                self.assertEqual(runtime_policy.recover_policy_run(plan, store, grant('resume'), action='resume')['dispatch'], 'performed')
+                self.parent.chmod(0o755)
+
+    def test_the_tools_name_the_reason_and_not_the_place(self):
+        service = ToolingService(ToolingConfig(Path(self.request['repository']), self.parent, self.base / 'grants', True))
+        self.parent.chmod(0o777)
+        answer = service.invoke('prepare', {'request': self.request, 'runDirectory': str(self.parent / 'run')}, threading.Event())
+        self.assertEqual((answer['status'], answer['summary']), ('refused', 'prepare refused: ' + git_place.OPEN_DIRECTORY))
+
+
+class OutputTests(Directories):
+    """The file that a command writes for its user, at the path that he gave."""
+
+    def setUp(self):
+        super().setUp()
+        source = GitRuntimeTests()
+        source.setUp()
+        self.addCleanup(source.doCleanups)
+        operations = [{key: value for key, value in operation.items() if key != 'declaredWrites'}
+                      for operation in source.request['operations']]
+        git = {'gitAnalysisRequestVersion': '0.1.0-alpha', 'repository': source.request['repository'],
+               'baseRevision': source.request['baseRevision'], 'operations': operations}
+        self.notes = self.base / 'notes.txt'
+        self.notes.write_text('precious')
+        self.commands = {'analyze-git': (self.request('git', git), '--provenance-output'),
+                         'plan-git': (self.base / 'git.json', '--evidence-output'),
+                         'propose-exchange': (self.request('exchange', exchange_request.fixture()), '--evidence-output'),
+                         'prototype-git': (self.base / 'git.json', '--report-output')}
+
+    def request(self, name, value):
+        path = self.base / (name + '.json')
+        path.write_text(json.dumps(value))
+        return path
+
+    def run_command(self, name, output):
+        request, option = self.commands[name]
+        with mock.patch.object(cli, '_run_cancellable_prototype', lambda data: {'report': 'x'}), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            return cli.main([name, str(request), option, str(output)]), printed.getvalue()
+
+    def test_no_file_is_written_where_another_user_can_exchange_it(self):
+        shared = self.directory(self.base / 'shared', 0o777)
+        (shared / 'out').symlink_to(self.notes)
+        for name in self.commands:
+            for output in (shared / 'out', shared / 'new'):
+                with self.subTest(name, output=output.name):
+                    code, answer = self.run_command(name, output)
+                    self.assertEqual(code, 2, answer)
+                    self.assertIn(git_place.OPEN_DIRECTORY, answer)
+                    self.assertIn(f'{shared}: give a path in a directory of your own', answer)
+        self.assertEqual((self.notes.read_text(), [entry.name for entry in shared.iterdir()]), ('precious', ['out']))
+
+    def test_what_another_user_put_at_the_name_in_a_directory_with_the_sticky_bit_is_not_written(self):
+        sticky = self.directory(self.base / 'sticky', 0o1777)
+        (sticky / 'link').symlink_to(self.notes)
+        os.link(self.notes, sticky / 'second-name')
+        (sticky / 'his').write_text('')
+        for name in ('analyze-git', 'plan-git', 'propose-exchange'):
+            for output, reason in (('link', 'symbolic link'), ('second-name', 'second name')):
+                with self.subTest(name, output=output):
+                    code, answer = self.run_command(name, sticky / output)
+                    self.assertEqual(code, 2, answer)
+                    self.assertIn(reason, answer)
+        real = os.fstat
+        with mock.patch.object(cli.os, 'fstat', lambda descriptor: SimpleNamespace(
+                st_mode=real(descriptor).st_mode, st_uid=os.getuid() + 1, st_nlink=1)):
+            with self.assertRaisesRegex(cli.Invalid, 'another user'):
+                cli._write_output(sticky / 'his', {})
+        self.assertEqual((self.notes.read_text(), (sticky / 'his').read_text()), ('precious', ''))
+
+    def test_a_link_at_the_name_is_followed_where_only_this_user_can_have_put_it(self):
+        shared, sticky = self.directory(self.base / 'shared', 0o777), self.directory(self.base / 'sticky', 0o1777)
+        private = self.directory(self.base / 'private', 0o700)
+        (sticky / 'link').symlink_to(self.notes)
+        (sticky / 'own').write_text('')
+        for name, target in (('again', self.notes), ('second', 'again'), ('new', private / 'new'), ('sticky', sticky / 'own')):
+            (self.place / name).symlink_to(target)
+        for name, links in (('analyze-git', ('again', 'second', 'new', 'sticky')), ('plan-git', ['second']), ('propose-exchange', ['second'])):
+            for link in links:
+                with self.subTest(name, link=link):
+                    code, answer = self.run_command(name, self.place / link)
+                    self.assertEqual(code, 0, answer)
+                    target = (self.place / link).resolve()
+                    json.loads(target.read_text())
+                    self.assertTrue((self.place / link).is_symlink())
+                    target.write_text('')
+        self.assertEqual((private / 'new').stat().st_mode & 0o777, 0o600)
+        self.notes.write_text('precious')
+        os.link(self.notes, self.place / 'second-name')
+        for name, target, reason in (('shared', shared / 'new', git_place.OPEN_DIRECTORY), ('his', sticky / 'link', 'symbolic link'),
+                                     ('two', 'second-name', 'second name'), ('loop', 'loop', 'symbolic link')):
+            (self.place / name).symlink_to(target)
+            with self.subTest(name):
+                code, answer = self.run_command('analyze-git', self.place / name)
+                self.assertEqual(code, 2, answer)
+                self.assertIn(reason, answer)
+        # A link that he made before the directory was closed to him.
+        with self.of_another_user(self.place / 'again'), self.assertRaisesRegex(cli.Invalid, 'symbolic link'):
+            cli._write_output(self.place / 'again', {})
+        self.assertEqual((self.notes.read_text(), list(shared.iterdir())), ('precious', []))
+
+    def test_a_link_of_this_user_in_a_directory_with_the_sticky_bit_is_followed_by_no_command(self):
+        # Linux does not follow the link of another user there; macOS does, so the commands must see it themselves.
+        for directory, names in ((self.directory(self.base / 'sticky', 0o1777), ('analyze-git', 'plan-git', 'propose-exchange')),
+                                 (Path('/tmp'), ['analyze-git'])):
+            link = directory / f'{self.base.name}-link'
+            link.symlink_to(self.notes)
+            self.addCleanup(link.unlink, missing_ok=True)
+            for name in names:
+                with self.subTest(name, directory=directory):
+                    code, answer = self.run_command(name, link)
+                    self.assertEqual(code, 2, answer)
+                    self.assertIn('symbolic link', answer)
+            with self.assertRaises(trace_adapter.InvalidTrace):
+                trace_adapter.validate_destination(self.base / 'git.json', link)
+            with self.assertRaises(ownership_cli._Refusal) as caught:
+                ownership_cli._write_new(link, 'x', [])
+            self.assertEqual(caught.exception.code, 'ERR-OUTPUT-EXISTS')
+            with self.assertRaises(git_runtime.InvalidGitRuntime):
+                git_runtime._destination(link, self.place)
+            self.assertEqual(self.run_command('prototype-git', link)[0], 0)  # it replaces the link itself
+            self.assertFalse(link.is_symlink())
+            self.assertEqual(self.notes.read_text(), 'precious')
+
+    def test_a_link_that_appears_after_the_look_is_not_followed(self):
+        link = self.directory(self.base / 'sticky', 0o1777) / 'link'
+        look = git_place.output
+
+        def looked(path):
+            place = look(path)
+            link.symlink_to(self.notes)
+            return place
+        with mock.patch.object(git_place, 'output', looked), self.assertRaisesRegex(cli.Invalid, 'symbolic link'):
+            cli._write_output(link, {})
+        self.assertEqual((link.is_symlink(), self.notes.read_text()), (True, 'precious'))
+
+    def write_in_a_process(self, output, **options):
+        code = ('import sys; from pathlib import Path; from agent_braid import cli\n'
+                'cli._write_output(Path(sys.argv[1]), {"a": 1}); print("report")')
+        return subprocess.run([sys.executable, '-c', code, str(output)], cwd=Path(__file__).parents[1], timeout=60, **options)
+
+    def test_the_streams_that_are_open_already_are_written_as_they_are(self):
+        written = b'{\n  "a": 1\n}\n'
+        (self.place / 'link').symlink_to('/dev/stdout')
+        for output in ('/dev/stdout', '/dev/fd/1', self.place / 'link'):
+            with self.subTest(output, to='pipe'):
+                done = self.write_in_a_process(output, capture_output=True)
+                self.assertEqual((done.returncode, done.stdout, done.stderr), (0, written + b'report\n', b''))
+            with self.subTest(output, to='file'):
+                log = self.place / 'log'
+                log.write_bytes(b'before\n')
+                log.chmod(0o640)
+                os.link(log, self.place / 'log-too')
+                with log.open('ab') as stream:
+                    self.assertEqual(self.write_in_a_process(output, stdout=stream).returncode, 0)
+                self.assertEqual((log.read_bytes(), log.stat().st_mode & 0o777), (b'before\n' + written + b'report\n', 0o640))
+                (self.place / 'log-too').unlink()
+        done = self.write_in_a_process('/dev/stderr', capture_output=True)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, b'report\n', written))
+        reader, writer = os.pipe()
+        with open(reader, 'rb') as stream:
+            done = self.write_in_a_process(f'/dev/fd/{writer}', capture_output=True, pass_fds=(writer,))
+            os.close(writer)
+            self.assertEqual((done.returncode, stream.read()), (0, written), done.stderr)
+        for number in (writer, 2 ** 31, 2 ** 32 + 1, '1' * 5000):  # closed, or no number that a descriptor can have
+            with self.subTest(str(number)[:20]):
+                code, answer = self.run_command('analyze-git', f'/dev/fd/{number}')
+                self.assertEqual((code, json.loads(answer)['status']), (2, 'rejected'))
+
+    def test_a_pipe_with_a_name_waits_for_its_reader(self):
+        pipe, read = self.place / 'pipe', []
+        os.mkfifo(pipe, 0o600)
+
+        def slowly():
+            time.sleep(0.2)
+            with pipe.open('rb') as stream:
+                time.sleep(0.2)
+                read.append(stream.read())
+        reader = threading.Thread(target=slowly, daemon=True)
+        reader.start()
+        cli._write_output(pipe, 'x' * 1_000_000)
+        reader.join(30)
+        self.assertEqual(len(read[0]), 1_000_003)
+
+    def test_the_pipe_of_another_user_is_not_waited_for(self):
+        pipe, raised = self.directory(self.base / 'sticky', 0o1777) / 'pipe', []
+        os.mkfifo(pipe, 0o600)
+
+        def write():
+            try:
+                cli._write_output(pipe, {})
+            except OSError as exc:
+                raised.append(exc.errno)
+        with self.of_another_user(pipe):
+            writer = threading.Thread(target=write, daemon=True)
+            writer.start()
+            writer.join(10)
+            waited = writer.is_alive()
+            if waited:  # a reader lets it end
+                os.close(os.open(pipe, os.O_RDONLY | os.O_NONBLOCK))
+                writer.join(10)
+        self.assertEqual((waited, raised), (False, [errno.ENXIO]))
+
+    def test_a_terminal_takes_a_long_text_in_parts(self):
+        screen, terminal = os.openpty()
+        self.addCleanup(os.close, screen)
+        self.addCleanup(os.close, terminal)
+        read = []
+
+        def slowly():
+            time.sleep(0.2)
+            while sum(map(len, read)) < 200_004 and select.select([screen], [], [], 5)[0]:
+                read.append(os.read(screen, 65536))
+        reader = threading.Thread(target=slowly, daemon=True)
+        reader.start()
+        cli._write_output(Path(os.ttyname(terminal)), 'x' * 200_000)
+        reader.join(30)
+        self.assertEqual(b''.join(read), b'"' + b'x' * 200_000 + b'"\r\n')
+
+    def test_a_home_mark_is_not_read_as_the_home(self):
+        shared = self.directory(self.base / 'shared', 0o777)
+        self.directory(shared / '~', 0o755)
+        before = os.getcwd()
+        self.addCleanup(os.chdir, before)
+        os.chdir(shared)
+        with self.assertRaisesRegex(cli.Invalid, 'another user of this computer can change'):
+            cli._write_output(Path('~/out'), {})
+
+    def test_no_receipt_is_written_where_another_user_can_exchange_it(self):
+        shared, private = self.directory(self.base / 'shared', 0o777), self.directory(self.base / 'private', 0o700)
+        (shared / 'link').symlink_to(private)
+        for output in (shared / 'new', shared / 'link/new'):
+            with self.subTest(output), self.assertRaises(ownership_cli._Refusal) as caught:
+                ownership_cli._write_new(output, 'x', [])
+            refusal = caught.exception
+            self.assertEqual((refusal.code, refusal.rule, refusal.reason),
+                             ('ERR-MALFORMED-INPUT', 'output-parent-open', git_place.OPEN_DIRECTORY))
+        (self.base / 'his').symlink_to(private)
+        with self.of_another_user(self.base / 'his'), self.assertRaises(ownership_cli._Refusal) as caught:
+            ownership_cli._write_new(self.base / 'his/new', 'x', [])
+        self.assertEqual(caught.exception.rule, 'output-parent-open')
+        self.assertEqual((list(private.iterdir()), [entry.name for entry in shared.iterdir()]), ([], ['link']))
+        for directory in (self.place, private, self.directory(self.base / 'sticky', 0o1777)):
+            ownership_cli._write_new(directory / 'new', 'x', [])
+            self.assertEqual((directory / 'new').stat().st_mode & 0o777, 0o600)
+
+    def test_an_earlier_output_of_this_user_is_written_again(self):
+        for name in self.commands:
+            for directory in (self.place, self.base):
+                with self.subTest(name, directory=directory.name):
+                    output = directory / (name + '.out')
+                    output.write_text('x' * 100_000)
+                    code, answer = self.run_command(name, output)
+                    self.assertEqual(code, 0, answer)
+                    json.loads(output.read_text())
+                    output.unlink()
+                    self.assertEqual(self.run_command(name, output)[0], 0)
+                    self.assertEqual(output.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.run_command('analyze-git', os.devnull)[0], 0)
+
+    def test_a_trace_is_not_written_there_either(self):
+        shared = self.directory(self.base / 'shared', 0o777)
+        with self.assertRaisesRegex(trace_adapter.InvalidTrace, 'output-parent-open'):
+            trace_adapter.validate_destination(self.notes, shared / 'new')
+        self.assertEqual(trace_adapter.validate_destination(self.notes, self.place / 'new'), self.place / 'new')
+
+
+class InstallationTests(Directories):
+    def test_nothing_is_installed_where_another_user_can_exchange_it_and_it_can_be_removed_there(self):
+        source, results = self.directory(self.base / 'source'), self.directory(self.base / 'results')
+        host = self.directory(self.base / 'host')
+        selection = tooling_install.Selection(host='codex', scope='user', source_root=source, result_root=results,
+                                              home=self.base / 'home', destination=host / 'below')
+
+        def transact(operation):
+            transaction = tooling_install.plan(selection, operation=operation, source_checkout=True)
+            return tooling_install.apply(transaction, preview_digest=transaction.preview()['previewDigest'])['status']
+        host.chmod(0o777)
+        with self.assertRaisesRegex(tooling_install.InstallationRefused, git_place.OPEN_DIRECTORY):
+            transact('install')
+        self.assertEqual(list(host.iterdir()), [])
+        host.chmod(0o755)
+        self.assertEqual(transact('install'), 'applied')
+        host.chmod(0o777)
+        self.assertEqual(transact('uninstall'), 'applied')
 
 
 if __name__ == '__main__':

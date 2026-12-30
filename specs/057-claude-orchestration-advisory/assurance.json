@@ -228,7 +228,7 @@
               "limits": "Offline synthetic fixtures and a temporary Git repository; case aliases are always merged.",
               "outcome": "Negative controls (glob, directory, two creators, create prefix, case, Unicode, symlink, absolute spelling, bounds) yield conflicting or unknown, never an independent candidate; the shared overlap helper equals the pre-extraction rule on a generated pair table.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t014-t016.json",
-              "sha256": "e8cde19d5ecaafd2cdaf3ad4e29e5e64b968aea0455c4ad07479fb70638627ab"
+              "sha256": "b0a49047abd927eb906e1bafe1a93554d2400ee7fd56af0f9652a224403ff64f"
             }
           ],
           "planned_evidence": "tests/test_ownership_expansion.py (planned, not existing) and procedure_req_002; exact commands, hashes, failures and limits are recorded when it runs. Obtained: offline T014/T015 expansion controls only; host, G1 and review evidence: none. Tasks: T014, T015.",
@@ -252,7 +252,7 @@
               "limits": "Offline; the plugin MCP comparison depends on HV-1 and is not run; recipe and skill text lint belongs to T026.",
               "outcome": "AIM mapping, expand-ownership command, class table over 12 fixtures, closed vocabulary and wording lint (fails 13 seeded phrases), analyzer output pinned by digest.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t014-t016.json",
-              "sha256": "e8cde19d5ecaafd2cdaf3ad4e29e5e64b968aea0455c4ad07479fb70638627ab"
+              "sha256": "b0a49047abd927eb906e1bafe1a93554d2400ee7fd56af0f9652a224403ff64f"
             }
           ],
           "planned_evidence": "tests/test_ownership_preflight.py (planned, not existing) and procedure_req_003; exact commands, hashes, failures and limits are recorded when it runs. Obtained: offline T015/T016 controls only; MCP comparison, recipe text lint and host evidence: none. Tasks: T015, T016.",
@@ -276,7 +276,7 @@
               "limits": "Offline synthetic fixtures; class 1-syntactic exact paths at the snapshot; a busy lock is an index.lock in a source worktree; no host or review claim.",
               "outcome": "Pure comparison and the check-ownership command against temporary Git repositories: per-unit undeclared, sibling-area, declared-not-observed and unknown entries; unattributed writers unknown and excluded only by a named declared rule; shared tree attributing nothing; 65 changed paths truncated with a recorded total and no refusal; not-observed with two closed reasons; every output validated by the receipt schema.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t017-t019-t042.json",
-              "sha256": "f89627ca1e9929e5b4b41cc9acc099993f29f0dd047dc1d8fccb429c0b4901d1"
+              "sha256": "eb21155ef96c865c22352727cf07c839641a922f0fb00e53107699e5cd2ed3de"
             }
           ],
           "planned_evidence": "tests/test_ownership_receipt.py (planned, not existing) and procedure_req_004; exact commands, hashes, failures and limits are recorded when it runs. Obtained: offline T017, T018 and T042 controls only; host, G1 and review evidence: none. Tasks: T017, T018, T042.",
@@ -300,7 +300,7 @@
               "limits": "Offline synthetic fixtures; HV-9 and HV-10 pending, so the effective base a unit uses is not observed; the lint is a text heuristic; no host or review claim.",
               "outcome": "Layout, local HEAD against the origin default, closed settings keys, session counts and the agent() option lint are observations with a source and unknown when unreadable; a seeded env value, token, hook command, session name, waiting text and directory appear in no output or log; no verdict wording; only git is launched.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t020-t021.json",
-              "sha256": "57801731bc616a8c4bba7f2627ac8a4e17c7f6e81f8dbbbee438787002fc9068"
+              "sha256": "a7d70fd5ebe4ee0fa6ebcdbc4814822812c612ffbdb1560926800c9c2678f38c"
             }
           ],
           "planned_evidence": "tests/test_isolation_audit.py and procedure_req_005; exact commands, hashes, failures and limits are recorded when it runs. Obtained: offline T020 controls only; host, G1 and review evidence: none. Tasks: T020.",
@@ -355,7 +355,7 @@
               "limits": "Offline synthetic fixtures; HV-9 and HV-12 pending, so the listing is read in its documented shape and the task-directory and journal branches are not implemented; no host or review claim.",
               "outcome": "Untouched, dirty, published, conflicting and unknown units from Git evidence, live sibling overlap, the agent-view delete warning datum, field drift naming the field, unparseable and over-bound listings refused without a report, no session text or directory persisted, only git launched; the report validates against recovery-report.schema.json.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t020-t021.json",
-              "sha256": "57801731bc616a8c4bba7f2627ac8a4e17c7f6e81f8dbbbee438787002fc9068"
+              "sha256": "a7d70fd5ebe4ee0fa6ebcdbc4814822812c612ffbdb1560926800c9c2678f38c"
             }
           ],
           "planned_evidence": "tests/test_recovery_report.py and procedure_req_007; exact commands, hashes, failures and limits are recorded when it runs. Obtained: offline T021 controls only; host, G1 and review evidence: none. Tasks: T021.",
@@ -379,7 +379,7 @@
               "limits": "Library builder and reader only: no command emits a notice and no rendering by SPEC-058 or SPEC-059 exists; offline synthetic fixtures; no host or review claim.",
               "outcome": "Notice built from a receipt and from a pre-flight block; instruction fields byte-identical across adversarial strings and every text-exclusion sample; the schema rejects each exclusion class and a trailing line feed unless escaped, a malformed validUntil and duplicate units; the reader rejects expired, superseded, stale and impossible-date notices.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t017-t019-t042.json",
-              "sha256": "f89627ca1e9929e5b4b41cc9acc099993f29f0dd047dc1d8fccb429c0b4901d1"
+              "sha256": "eb21155ef96c865c22352727cf07c839641a922f0fb00e53107699e5cd2ed3de"
             }
           ],
           "planned_evidence": "tests/test_hazard_notice.py (planned, not existing) and procedure_req_008; exact commands, hashes, failures and limits are recorded when it runs. Obtained: offline T019 controls only; host, G1 and review evidence: none. Tasks: T019.",
@@ -568,7 +568,7 @@
               "limits": "Static and offline; AST checks of the three deliverable modules and the plugin source tree; the pointer from the recipe (T026) and the documentation fixes (T029) are not covered; no host or review claim.",
               "outcome": "Six source rules pass on the deliverables and fail on a seeded snippet each; the commands are named only by their own modules; every contract schema pins executionAuthorization to false and emitted objects authorize nothing; the plugin source holds no hook, mod, agent, monitor, channel or orchestration skill and the package test keeps its assertions; no compiler or planner module among the deliverables and the HAR.3 cross-reference names what is reused and what is independent.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t025-t040.json",
-              "sha256": "22bba443764334c027e8f5b85417c8396b76480587d2c3fdc715f291fa979404"
+              "sha256": "05d8541e8f5c9feb28e27d37f1a6def9074e279d312e3b8d1b6466f68829360e"
             }
           ],
           "planned_evidence": "tests/test_orchestration_governance.py and procedure_req_016; exact commands, hashes, failures and limits are in evidence/t025-t040.json. Obtained: the governance static tests (T025) and the cross-reference check of T028; the pointer from the recipe (T026) and T029 are pending. Tasks: T001, T025, T028, T029.",
@@ -599,21 +599,21 @@
               "limits": "Offline synthetic fixtures and temporary Git repositories; telemetry exclusions (T040, T041) and the remaining commands (T020, T021, T025) are not covered; no host or review claim.",
               "outcome": "Refusal matrix over expand-ownership and check-ownership: busy lock, unstable snapshot, unobservable source, over-bound, malformed input and existing output path each end with a closed error code, exit status 2, no result object and no written file; a seeded refusal emitted as a receipt fails the receipt schema; reporting bounds at and one past each limit; the receipt is created new, private and without file content.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t017-t019-t042.json",
-              "sha256": "f89627ca1e9929e5b4b41cc9acc099993f29f0dd047dc1d8fccb429c0b4901d1"
+              "sha256": "eb21155ef96c865c22352727cf07c839641a922f0fb00e53107699e5cd2ed3de"
             },
             {
               "command": ".venv-speckit/bin/python -m unittest tests.test_isolation_audit tests.test_recovery_report tests.test_orchestration_bounds -v",
               "limits": "Offline synthetic fixtures; telemetry exclusions (T040, T041) and T025 are not covered; no host or review claim.",
               "outcome": "Refusal contract of audit-isolation and report-recovery: unparseable, duplicate-key, non-list, over-bound (256 sessions, 1 MiB) and unreadable listings, a bad settings scope and an unreadable script end with a closed error code, exit status 2 and no result; bounds at and one past each limit; no network, no host binary, no write; session names, waiting text, directories and settings values outside the closed key list are in no output.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t020-t021.json",
-              "sha256": "57801731bc616a8c4bba7f2627ac8a4e17c7f6e81f8dbbbee438787002fc9068"
+              "sha256": "a7d70fd5ebe4ee0fa6ebcdbc4814822812c612ffbdb1560926800c9c2678f38c"
             },
             {
               "command": ".venv-speckit/bin/python -m unittest tests.test_orchestration_governance tests.test_orchestration_bounds -v",
               "limits": "Static and offline; the never-collect validator is test code, not a production filter; the deferred telemetry vocabulary (T041) is not touched; no host or review claim.",
               "outcome": "Never-collect validator tests over ten categories with a seeded fixture for each; no command module mentions or loads telemetry and no command has a telemetry option; the SPEC-047 vocabulary and modules name nothing of this specification and are untouched; the specification directory and tests/fixtures/ownership hold no telemetry record; the governance rules forbid socket, direct process launch and host binary in the deliverables.",
               "path": "specs/057-claude-orchestration-advisory/evidence/t025-t040.json",
-              "sha256": "22bba443764334c027e8f5b85417c8396b76480587d2c3fdc715f291fa979404"
+              "sha256": "05d8541e8f5c9feb28e27d37f1a6def9074e279d312e3b8d1b6466f68829360e"
             }
           ],
           "planned_evidence": "tests/test_orchestration_bounds.py (T013 declaration-side controls obtained in evidence/t012-t013.json) and procedure_req_017; exact commands, hashes, failures and limits are recorded when it runs. Obtained: T013 declaration-side bounds and the T018, T020, T021 and T042 refusal contract of the four commands; T025 and T040 are obtained in evidence/t025-t040.json and T041 is deferred. Tasks: T013, T018, T025, T040, T041, T042.",

@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 from pathlib import Path
 import signal
+import stat
 import tempfile
 import threading
 
@@ -91,7 +93,50 @@ def _run_cancellable_prototype(data: object) -> dict:
             signal.signal(signum, handler)
 
 
+def _ask_output(path: Path) -> None:
+    try:
+        git_place.new_entry(path)
+    except git_place.Elsewhere as exc:
+        raise Invalid(str(exc)) from exc
+
+
+def _write_output(path: Path, value: object) -> None:
+    """Write the artifact at the path that the user gave, also over an earlier one of his.
+
+    Never where another user can exchange it, nor through what he put at that name in a directory with the sticky bit."""
+    try:
+        place = git_place.output(path)
+    except git_place.Elsewhere as exc:
+        raise Invalid(str(exc)) from exc
+    serialized = json.dumps(value, sort_keys=True, indent=2) + "\n"
+    if isinstance(place, int):  # such as /dev/stdout: open already, so it is written where it stands and nothing is cut off
+        with os.fdopen(os.dup(place), "w", encoding="utf-8") as stream:
+            stream.write(serialized)
+        return
+    found = os.lstat(place) if os.path.lexists(place) else None
+    # The pipe of another user must not make the open wait for a reader; one of this user waits for his.
+    waits = found is not None and stat.S_ISFIFO(found.st_mode) and found.st_uid == os.getuid()
+    flags = getattr(os, "O_NOFOLLOW", 0) | (0 if waits else getattr(os, "O_NONBLOCK", 0))
+    try:
+        descriptor = os.open(place, os.O_WRONLY | os.O_CREAT | flags, 0o600)
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:  # put there after the look
+            raise Invalid(git_place.OPEN_LINK) from exc
+        raise
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        if hasattr(os, "O_NONBLOCK"):
+            os.set_blocking(descriptor, True)  # a terminal takes a long text in parts
+        info = os.fstat(descriptor)
+        if not stat.S_ISCHR(info.st_mode):  # such as /dev/null
+            require(not hasattr(os, "getuid") or info.st_uid == os.getuid(), "the output file belongs to another user")
+        if stat.S_ISREG(info.st_mode):
+            require(info.st_nlink == 1, "the output file has a second name (a hard link); give another path")
+            os.ftruncate(descriptor, 0)
+        stream.write(serialized)
+
+
 def _write_prototype_report(path: Path, serialized: str) -> None:
+    _ask_output(path)
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -365,9 +410,7 @@ def _run_command(args, observation=None) -> int:
             return 0
         if args.command == "propose-exchange":
             bundle = propose_exchange(data)
-            args.evidence_output.write_text(
-                json.dumps(bundle, sort_keys=True, indent=2) + "\n", encoding="utf-8"
-            )
+            _write_output(args.evidence_output, bundle)
             print(json.dumps({"status": "proposed", "proposal": bundle["proposal"],
                               "requestHash": bundle["requestHash"],
                               "executionAuthorization": False}, sort_keys=True))
@@ -378,9 +421,7 @@ def _run_command(args, observation=None) -> int:
             return 0 if result["status"] == "verified-bounded" else 1
         if args.command == "plan-git":
             bundle, plan = produce_git_replay(data)
-            args.evidence_output.write_text(
-                json.dumps(bundle, sort_keys=True, indent=2) + "\n", encoding="utf-8"
-            )
+            _write_output(args.evidence_output, bundle)
             print(json.dumps(plan, sort_keys=True, indent=2))
             return 0
         if args.command == "verify-git":
@@ -403,9 +444,7 @@ def _run_command(args, observation=None) -> int:
             else:
                 report, provenance = analyze_git_with_provenance(
                     data, allow_moved_base=args.allow_moved_base, textual_merge=args.textual_merge)
-                args.provenance_output.write_text(
-                    json.dumps(provenance, sort_keys=True, indent=2) + "\n", encoding="utf-8"
-                )
+                _write_output(args.provenance_output, provenance)
             if observation is not None:
                 observation.summary(report)
             print(render_text(report) if args.format == "text" else

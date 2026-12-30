@@ -20,6 +20,7 @@ import ctypes
 import errno
 import sys
 
+from . import git_place
 from .analysis import _canonical, _digest
 from .git_analysis_env import analysis_environment, asked_once, git_refusal
 from .git_adapter import analyze_git_with_provenance
@@ -102,6 +103,16 @@ def _destination(value: str | Path, source: Path) -> Path:
     resolved = parent / path.name
     _require(not resolved.is_relative_to(source), "run destination is inside source repository")
     return resolved
+
+
+def ask_destination(value: str | Path) -> None:
+    """Refuse a new run where another user can exchange its directory: Git and ``_atomic_json`` find it by its name.
+
+    Only a caller that prepares or starts a run asks: one that was started must stay possible to see and to finish."""
+    try:
+        git_place.new_entry(Path(value).expanduser())
+    except git_place.Elsewhere as exc:
+        raise InvalidGitRuntime(str(exc)) from exc
 
 
 def _path(value: object) -> str:
@@ -279,8 +290,12 @@ def _digest_bytes(value: bytes) -> str:
 
 def prepare_run(request: object, run_directory: str | Path, *,
                 cancel_event: threading.Event | None = None,
-                budget: GitCommandBudget | None = None) -> dict:
-    """Rehearse and describe a batch. Never allocate the persistent run directory."""
+                budget: GitCommandBudget | None = None, ask_place: bool = True) -> dict:
+    """Rehearse and describe a batch. Never allocate the persistent run directory.
+
+    ``ask_place=False`` is for a caller that asked for the directory itself, or that makes the plan of a started run again."""
+    if ask_place:
+        ask_destination(run_directory)
     with tempfile.TemporaryDirectory(prefix="agent-braid-runtime-prepare-",
                                      dir=budget.temp_root if budget is not None else None) as directory:
         return _prepare(request, run_directory, Path(directory), cancel_event, budget=budget)[0]
@@ -562,6 +577,7 @@ def _publish_directory(stage: Path, destination: Path) -> None:
 def execute_run(request: object, run_directory: str | Path, authorization: str, *,
                 cancel_event: threading.Event | None = None) -> dict:
     """Allocate and execute a new private run after matching explicit acknowledgement."""
+    ask_destination(run_directory)
     with tempfile.TemporaryDirectory(prefix="agent-braid-runtime-admission-") as directory:
         budget = _budget(Path(directory), cancel_event)
         manifest, patches = _prepare(request, run_directory, Path(directory), cancel_event, budget=budget)

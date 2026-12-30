@@ -31,6 +31,7 @@ A repository or a working tree is refused where another user of the computer can
 change its place, or where its Git data is not its own (``git_adapter._repo_root``,
 which gets each path as it was typed). ``audit-isolation`` then says that the
 repository is not observed, and ``report-recovery`` calls the unit ``unknown``.
+``check-ownership`` refuses to write the receipt where such a user can exchange it.
 """
 
 from __future__ import annotations
@@ -46,8 +47,8 @@ import tempfile
 from .analysis import analyze
 from .git_adapter import (
     _STRICT_STAT, InvalidGitAnalysis, _Disk, _git, _git_directory, _git_result, _ignore_options, _is_ancestor, _marks,
-    _private_index, _repo_root, _require, _require_git, _require_no_program, _resolve, _text, _uncommitted, _untracked,
-    analysis_environment, user_excludes_file,
+    _new_entry, _private_index, _repo_root, _require, _require_git, _require_no_program, _resolve, _text, _uncommitted,
+    _untracked, analysis_environment, user_excludes_file,
 )
 from .git_process import (
     GitCommandBudget, GitCommandLimitExceeded, GitInfrastructureFailure, GitOutputLimitExceeded,
@@ -320,6 +321,12 @@ def _observe_source(root: Path, base: str, kind: str, target: str, unit_id: str 
 
 
 def _write_new(path: Path, text: str, forbidden: list[Path]) -> None:
+    try:
+        _new_entry(path)
+    except InvalidGitAnalysis as exc:
+        raise _Refusal("ERR-MALFORMED-INPUT", "output-parent-open", reason=str(exc)) from None
+    except OSError:
+        raise _Refusal("ERR-MALFORMED-INPUT", "output-parent") from None
     target = Path(os.path.abspath(path))
     parent = target.parent.resolve()
     if not parent.is_dir():

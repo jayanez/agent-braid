@@ -230,6 +230,16 @@ def _toml_refusal_diff(*, raw: bytes, name: str, operation: str,
     return diagnostic
 
 
+def _ask_new(changes) -> None:
+    """Refuse to put a file where another user can exchange it or a directory on the way: the host starts what it names."""
+    for change in changes:
+        existing = next(parent for parent in change.path.parents if parent.exists())
+        try:
+            git_place.new_entry(existing / change.path.name)
+        except git_place.Elsewhere as exc:
+            raise InstallationRefused(f"installation destination is not accepted: {exc}: {exc.open.path}") from exc
+
+
 def _json(value) -> bytes:
     return (json.dumps(value, ensure_ascii=False, sort_keys=True, indent=2,
                        allow_nan=False) + "\n").encode("utf-8")
@@ -995,6 +1005,7 @@ def plan(selection: Selection, *, operation: str = "install", source_checkout: b
     if receipt_before != encoded:
         changes.append(Change(receipt_path, receipt_before, encoded))
     _require(len({c.path for c in changes}) == len(changes), "transaction destination collision")
+    _ask_new(changes)
     summary = {"operation": operation, "status": "preview", "host": selection.host,
                "scope": selection.scope, "serverName": selection.name,
                "server": server, "configPath": str(config), "skillsPath": str(skills),

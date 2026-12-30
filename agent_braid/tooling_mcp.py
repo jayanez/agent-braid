@@ -806,7 +806,7 @@ class ToolingService:
         if (isinstance(exc, ToolingError) or type(exc) is analysis.InvalidAnalysis
                 or getattr(exc, "pointer", None) is not None):
             return str(exc)[:1024]
-        if str(exc) in git_analysis_env.REFUSALS:  # constants, whichever module of the runtime raised them
+        if str(exc) in (*git_analysis_env.REFUSALS, git_place.OPEN_DIRECTORY):  # constants, whichever module of the runtime raised them
             return str(exc)
         if isinstance(exc, GitInfrastructureFailure):
             # `category` is a fixed token of the exception class, never text from Git.
