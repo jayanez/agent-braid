@@ -19,7 +19,7 @@ stays false and nothing here launches a host, model or paid route.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -32,7 +32,7 @@ import tempfile
 import time
 from typing import Any
 
-from .harness_manifest import HarnessManifest
+from .harness_manifest import HarnessManifest, ManifestError, require_view
 from .harness_observation import (
     MAX_ARTIFACT_BYTES, MAX_ARTIFACTS, MAX_EVENTS, MAX_SEQ, ExportInventory, Observation,
     ObservationError, _is_relative, observe)
@@ -314,14 +314,24 @@ def _execute(backend: ContainmentBackend, fixture: bytes, workdir: Path,
     return child, files, complete
 
 
+def _parsed_again(qualification: Any) -> Qualification:
+    """The qualification that a run may trust: parsed again from its own bytes, which must say the same."""
+    try:
+        _require(type(qualification) is Qualification)
+        again = verify_qualification(qualification.canonical_bytes, expected_sha256=qualification.sha256)
+        _require(again == qualification)
+    except Exception:  # a missing field, or a value whose own comparison fails
+        raise LabError("containment-unqualified") from None
+    return again
+
+
 def _check_backend(backend: Any, manifest: HarnessManifest, now: int) -> str:
     if type(backend) is SimulatedContainment:
         return "simulated"
     _require(isinstance(backend, ContainmentBackend) and backend.kind == "native",
              "invalid-backend")
-    qualification = backend.qualification
-    _require(isinstance(qualification, Qualification)
-             and manifest.data["host"]["kind"] != "offline"
+    qualification = _parsed_again(backend.qualification)
+    _require(manifest.data["host"]["kind"] != "offline"
              and _int(manifest.data["limits"].get("maxNativeSessions"), 1, 1 << 40)
              and qualification.environment_sha256 == manifest.data["environment"]["sha256"]
              and now < qualification.expires_at, "containment-unqualified")
@@ -335,18 +345,25 @@ def run_fixture(manifest: HarnessManifest, fixture: bytes, *, backend: Containme
     """Run an owned fixture under ``backend`` and observe it; refuse, never repair."""
     limits = limits or FixtureLimits()
     inputs = {} if inputs is None else inputs
-    _require(isinstance(manifest, HarnessManifest) and isinstance(limits, FixtureLimits))
+    try:
+        manifest = require_view(manifest)
+    except ManifestError:
+        raise LabError() from None
+    _require(type(limits) is FixtureLimits)
+    limits = replace(limits)  # its checks run again, on the values that the backend gets
+    _require(isinstance(inputs, Mapping), "invalid-inputs")
+    inputs = dict(inputs)  # one reading: what is checked here is what is written
     label = _check_backend(backend, manifest, now)
     manifest_limits = manifest.data["limits"]
     _require(type(fixture) is bytes and 0 < len(fixture) <= manifest_limits["maxFileBytes"],
              "invalid-fixture")
     _require(sha256(fixture).hexdigest() == manifest.bindings["fixture"], "fixture-drift")
     _require(limits.max_output_bytes <= manifest_limits["maxStageOutputBytes"], "invalid-limits")
-    _require(isinstance(inputs, Mapping) and len(inputs) <= min(MAX_FIXTURE_FILES, manifest_limits["maxFiles"])
-             and len({str(k).casefold() for k in inputs}) == len(inputs)
+    _require(len(inputs) <= min(MAX_FIXTURE_FILES, manifest_limits["maxFiles"])
              and all(_is_relative(k) and type(v) is bytes
                      and len(v) <= min(MAX_ARTIFACT_BYTES, manifest_limits["maxFileBytes"])
-                     for k, v in inputs.items()), "invalid-inputs")
+                     for k, v in inputs.items())
+             and len({k.casefold() for k in inputs}) == len(inputs), "invalid-inputs")
     source = "fixture" if label == "simulated" else "host"
     observe_args = dict(manifest_sha256=manifest.sha256, attempt_id=attempt_id, source=source,
                         inventory=inventory, now=now, retention_seconds=retention_seconds)
@@ -370,7 +387,7 @@ def run_fixture(manifest: HarnessManifest, fixture: bytes, *, backend: Containme
         if not complete:
             errors.append("artifact-unobservable")
         try:
-            observation = observe(events, before=dict(inputs), after=after,
+            observation = observe(events, before=inputs, after=after,
                                   transport_errors=errors, **observe_args)
         except ObservationError as exc:
             raise LabError(exc.reason) from None

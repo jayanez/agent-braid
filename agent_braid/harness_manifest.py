@@ -33,7 +33,7 @@ a caller-constructed view, producer digest or unknown host identity is no grant.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 import unicodedata
@@ -284,11 +284,26 @@ def _validate(value: dict, raw_size: int) -> None:
 
 @dataclass(frozen=True)
 class HarnessManifest:
-    """Immutable parsed view; construction is not independent verification."""
+    """Immutable view of the manifest whose canonical bytes are given; construction is not independent verification.
 
-    data: Mapping[str, Any]
+    ``data`` and ``bindings`` are read from the bytes and cannot be given (N1): a consumer takes its limits from them and
+    names the hash of the bytes in its evidence. So every value has an exact built-in type. ``parse_manifest`` also
+    validates the profile; the constructor does not.
+    """
+
     canonical_bytes: bytes
-    bindings: Mapping[str, str]
+    data: Mapping[str, Any] = field(init=False)
+    bindings: Mapping[str, str] = field(init=False)
+
+    def __post_init__(self) -> None:
+        try:
+            value = parse_json(self.canonical_bytes)
+            _require(canonical(value) == self.canonical_bytes)
+            bindings = _bindings(value)
+        except (KeyError, TypeError, ValueError):
+            raise ManifestError() from None
+        object.__setattr__(self, "data", freeze(value))
+        object.__setattr__(self, "bindings", freeze(bindings))
 
     @property
     def sha256(self) -> str:
@@ -299,6 +314,11 @@ class HarnessManifest:
         return thaw(self.data)
 
 
+def _bindings(value: Mapping[str, Any]) -> dict[str, str]:
+    return {name: digest(value[name]) for name in _SUBRECORDS} | {
+        "fixture": value["task"]["fixtureSha256"], "envelope": value["envelopeSha256"]}
+
+
 def parse_manifest(raw: bytes) -> HarnessManifest:
     """Parse strict bounded UTF-8 JSON and validate one closed manifest profile."""
     try:
@@ -307,9 +327,22 @@ def parse_manifest(raw: bytes) -> HarnessManifest:
         raise ManifestError("input-budget-exceeded" if exc.reason == "input-budget-exceeded"
                             else "invalid-json") from None
     _validate(value, len(raw))
-    bindings = {name: digest(value[name]) for name in _SUBRECORDS}
-    bindings.update(fixture=value["task"]["fixtureSha256"], envelope=value["envelopeSha256"])
-    return HarnessManifest(freeze(value), canonical(value), freeze(bindings))
+    return HarnessManifest(canonical(value))
+
+
+def require_view(manifest: Any) -> HarnessManifest:
+    """The view that a run must use: made again from the bytes of ``manifest``, which must say the same.
+
+    Refuses a subclass, an instance made without the constructor and one that was changed after it. Code in the same
+    process that replaces this module or its functions is outside of what it can check.
+    """
+    try:
+        _require(type(manifest) is HarnessManifest)
+        view = HarnessManifest(manifest.canonical_bytes)
+        _require(view == manifest)
+    except Exception:  # a missing field, or a value whose own comparison fails
+        raise ManifestError() from None
+    return view
 
 
 def verify_manifest(raw: bytes, *, expected_sha256: str,
@@ -322,7 +355,7 @@ def verify_manifest(raw: bytes, *, expected_sha256: str,
     _hash(expected_sha256)
     _require(isinstance(expected_bindings, Mapping), "invalid-expected-bindings")
     expected = dict(expected_bindings)
-    _require(set(expected) <= BINDING_NAMES, "invalid-expected-bindings")
+    _require(all(type(name) is str for name in expected) and set(expected) <= BINDING_NAMES, "invalid-expected-bindings")
     for value in expected.values():
         _hash(value)
     manifest = parse_manifest(raw)

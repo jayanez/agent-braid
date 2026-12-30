@@ -1,0 +1,71 @@
+{
+  "recordVersion": "spec065-post-withdrawal-v1",
+  "spec": "SPEC-065",
+  "sequence": 3,
+  "step": "4 of section 3.4 of docs/development/plans/spec-065-judgement-20261229.md",
+  "date": "2026-12-29",
+  "pullRequest": "#2128",
+  "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
+  "qualification": "none",
+  "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
+  "executionAuthorization": false,
+  "files": {
+    "agent_braid/harness_host_claude.py": {
+      "findings": [
+        "N1",
+        "a qualification that does not say what its bytes say"
+      ],
+      "sha256Before": "5577c34d4efe745c90e091e53d6027f3fece9cf7033e36a85343de1b7b9f461f",
+      "sha256After": "a7f130050e5176e1c17fd773203ba1fe646061d447c8c914d657b19366b6fba3"
+    },
+    "agent_braid/harness_lab.py": {
+      "findings": [
+        "N1",
+        "exact types of the limits and one reading of the inputs",
+        "a qualification that does not say what its bytes say"
+      ],
+      "sha256Before": "c6a4f43b6981ceec8ca4690ed9b4e71ae1133c8d323c5bfcce0abe11cd0e3744",
+      "sha256After": "96952926d8b94a6e08dba283667e8106f692e135d52d1a0e417219bb6f49a6dc"
+    },
+    "agent_braid/harness_manifest.py": {
+      "findings": [
+        "N1"
+      ],
+      "sha256Before": "6624d79de56e702062ba02cefb5cab3d6ec7a58b310c3520d7bdbe024df7fe61",
+      "sha256After": "c7287e8ca5645be1249529d254f9285e114542b0c096b9eb69f151c28f8b0b00"
+    }
+  },
+  "changes": [
+    {
+      "finding": "N1",
+      "fix": "A HarnessManifest is made from its canonical bytes only: data and bindings are read from them and cannot be given, so every value has an exact built-in type. require_view asks for exactly that class, makes the view again from its bytes and refuses one that does not say the same; run_claude and run_fixture call it first and use the view that it returns. So a view that was changed after it was made, one made without the constructor and one of a subclass start nothing. verify_manifest also asks for exact text in the names of the expected bindings.",
+      "tests": [
+        "tests.test_harness_manifest.HarnessManifestTests.test_a_view_is_made_from_its_canonical_bytes_and_from_nothing_else",
+        "tests.test_harness_manifest.HarnessManifestTests.test_a_consumer_gets_a_view_made_again_from_the_bytes_or_a_refusal",
+        "tests.test_harness_manifest.HarnessManifestTests.test_a_value_that_only_compares_as_the_one_of_the_bytes_does_not_stay",
+        "tests.test_harness_manifest.HarnessManifestTests.test_a_view_does_not_follow_later_changes_of_the_data_it_was_made_from",
+        "tests.test_harness_manifest.HarnessManifestTests.test_each_independent_binding_refuses_even_with_matching_complete_digest",
+        "tests.test_harness_lab.RunnerTests.test_a_forged_manifest_view_runs_nothing",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_forged_manifest_view_starts_no_session"
+      ]
+    },
+    {
+      "finding": "exact types of the limits and one reading of the inputs",
+      "fix": "run_fixture makes the limits again, so a subclass and limits that were changed after their checks do not reach the backend, and it reads the inputs once, so the files that it checked are the ones that it writes.",
+      "tests": [
+        "tests.test_harness_lab.RunnerTests.test_limits_that_were_not_checked_never_reach_the_backend",
+        "tests.test_harness_lab.RunnerTests.test_the_inputs_that_were_checked_are_the_ones_that_are_written",
+        "tests.test_harness_lab.RunnerTests.test_inputs_that_differ_only_in_case_are_refused_by_the_check"
+      ]
+    },
+    {
+      "finding": "a qualification that does not say what its bytes say",
+      "fix": "run_fixture for the qualification of a native backend, and run_claude for the host qualification, ask for exactly the class of the record, parse it again from its canonical bytes and refuse one that does not say the same; the environment and the expiry that they compare are those of the bytes. Before, a record with expired bytes ran after its expiry was changed with object.__setattr__.",
+      "tests": [
+        "tests.test_harness_lab.ContainmentTests.test_a_qualification_that_does_not_say_what_its_bytes_say_runs_nothing",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_host_qualification_that_does_not_say_what_its_bytes_say_never_launches"
+      ]
+    }
+  ],
+  "limits": "The check says that the view and its bytes agree, not that a parser accepted them: verify_manifest does that. N1 stays open for a caller in the same process that changes the modules themselves: no check here can stop it. The other modules that read a view ask only for its class. A backend that reads its own qualification records later, as the macOS one does at each launch, reads the parsed views: one that is changed after the check is not detected. harness_hosts_native.UNHASHED still names the bytes of the withdrawn qualification, so guard_unhashed refuses these bytes and each native driver stops there until a new qualification. Unit tests with doubles only. No native session, no host program and no launcher ran."
+}

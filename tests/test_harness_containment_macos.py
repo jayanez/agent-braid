@@ -891,8 +891,7 @@ class RefusalTests(unittest.TestCase):
             self.assertEqual(backend.run_evidence[-1]["refused"], "invalid-launch")
 
     def test_run_fixture_needs_supervisor_tmpdir_and_never_simulates(self):
-        manifest = native_manifest(fixture=FIXTURE)
-        manifest.data["environment"]["sha256"] = self.machine.environment()
+        manifest = native_manifest(fixture=FIXTURE, environment=self.machine.environment())
         backend = make_backend(self.machine)
         self.addCleanup(backend.close)
         args = dict(backend=backend, attempt_id="a-1", inventory=make_inventory(), now=NOW,
@@ -923,8 +922,7 @@ class SupervisedRunTests(unittest.TestCase):
                                     lab.FixtureLimits(wall_seconds=wall, max_output_bytes=max_output))
 
     def test_qualified_run_fixture_is_native_with_evidence(self):
-        manifest = native_manifest(fixture=FIXTURE)
-        manifest.data["environment"]["sha256"] = self.machine.environment()
+        manifest = native_manifest(fixture=FIXTURE, environment=self.machine.environment())
         with host(self.machine), mock.patch.object(tempfile, "tempdir", self.machine.policy.run_root):
             result = lab.run_fixture(manifest, FIXTURE, backend=self.backend, attempt_id="a-1",
                                      inventory=make_inventory(), now=NOW, retention_seconds=60,

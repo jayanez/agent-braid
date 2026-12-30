@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Offline manifest/consumer controls; no source or native execution acceptance."""
 from copy import deepcopy
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from hashlib import sha256
 import json
 import unittest
 
 from agent_braid import harness_manifest as manifests
-from agent_braid.system_one import canonical, digest, thaw
+from agent_braid.system_one import canonical, digest, freeze, thaw
 
 
 def make_manifest() -> dict:
@@ -152,7 +152,95 @@ OFFLINE_GOLDEN_CASES = 65
 OFFLINE_GOLDEN_SHA256 = "17ff237893c23585fefdd16fca875d8d9e5fc6b582041015504ec33186e68772"
 
 
+def unparsed_view(data: dict) -> manifests.HarnessManifest:
+    """A view of ``data`` that no parser has accepted, with the bytes of ``data``."""
+    return manifests.HarnessManifest(canonical(data))
+
+
+def forged_views(honest: manifests.HarnessManifest, data: dict) -> dict[str, manifests.HarnessManifest]:
+    """Views that say ``data`` under the bytes of ``honest``, one for each way around the constructor."""
+    def filled(view):
+        for name, value in (("data", freeze(data)), ("canonical_bytes", honest.canonical_bytes),
+                            ("bindings", honest.bindings)):
+            object.__setattr__(view, name, value)
+        return view
+
+    class Unchecked(manifests.HarnessManifest):
+        def __post_init__(self):
+            pass
+
+        @property
+        def sha256(self):
+            return honest.sha256
+
+        def __eq__(self, other):
+            return True
+    return {"changed after it was made": filled(manifests.parse_manifest(honest.canonical_bytes)),
+            "made without the constructor": filled(object.__new__(manifests.HarnessManifest)),
+            "subclass": filled(object.__new__(Unchecked))}
+
+
 class HarnessManifestTests(unittest.TestCase):
+    def test_a_view_is_made_from_its_canonical_bytes_and_from_nothing_else(self):
+        # N1: a copy with 99 sessions kept the hash of the manifest with one, and the evidence named that hash
+        good = manifests.parse_manifest(canonical(make_manifest()))
+        changed = good.to_dict()
+        changed["limits"]["maxNativeSessions"] = 99
+        self.assertEqual(manifests.HarnessManifest(good.canonical_bytes), good)
+        self.assertEqual(replace(good), good)
+        with self.assertRaises(TypeError):
+            manifests.HarnessManifest(changed, good.canonical_bytes, good.bindings)
+        # F1 (c): the constructor took a value that gives the same JSON text and is of another type
+        posing = good.to_dict()
+        posing["limits"]["maxNativeSessions"] = type("Count", (int,), {})(0)
+        with self.assertRaises(TypeError):
+            manifests.HarnessManifest(posing, good.canonical_bytes, good.bindings)
+        for change in (dict(data=changed), dict(bindings=dict(good.bindings, fixture="0" * 64))):
+            with self.assertRaises((TypeError, ValueError)):  # by the version of Python
+                replace(good, **change)
+        for label, raw in (("not canonical", good.canonical_bytes + b" "), ("not bytes", bytearray(good.canonical_bytes)),
+                           ("subclass", type("Raw", (bytes,), {})(good.canonical_bytes)), ("text", "{}"), ("none", None),
+                           ("no JSON", b"{"), ("no object", b"[]"), ("a part missing", b"{}"),
+                           ("another shape", canonical(make_manifest() | {"task": []}))):
+            with self.subTest(label), self.assertRaises(manifests.ManifestError) as cm:
+                manifests.HarnessManifest(raw)
+            self.assertEqual(cm.exception.reason, "invalid-manifest")
+
+    def test_a_consumer_gets_a_view_made_again_from_the_bytes_or_a_refusal(self):
+        good = manifests.parse_manifest(canonical(make_manifest()))
+        self.assertEqual(manifests.require_view(good), good)
+        changed = good.to_dict()
+        changed["limits"]["maxNativeSessions"] = 99
+        cases = forged_views(good, changed) | {
+            "no fields": object.__new__(manifests.HarnessManifest), "wire record": good.to_dict(), "none": None}
+        for name, value in (("bindings", dict(good.bindings, fixture="0" * 64)), ("canonical_bytes", canonical(changed)),
+                            ("data", None)):
+            cases[f"{name} changed"] = manifests.parse_manifest(good.canonical_bytes)
+            object.__setattr__(cases[f"{name} changed"], name, value)
+        for label, view in cases.items():
+            with self.subTest(label), self.assertRaises(manifests.ManifestError) as cm:
+                manifests.require_view(view)
+            self.assertEqual(cm.exception.reason, "invalid-manifest")
+
+    def test_a_value_that_only_compares_as_the_one_of_the_bytes_does_not_stay(self):
+        good = manifests.parse_manifest(canonical(make_manifest()))
+        posing = good.to_dict()
+        posing["limits"]["maxNativeSessions"] = type("Any", (int,), {"__eq__": lambda *_: True, "__hash__": None})(99)
+        view = manifests.parse_manifest(good.canonical_bytes)
+        object.__setattr__(view, "data", freeze(posing))
+        kept = manifests.require_view(view).data["limits"]["maxNativeSessions"]
+        self.assertEqual((type(kept), kept), (int, 0))
+
+    def test_a_view_does_not_follow_later_changes_of_the_data_it_was_made_from(self):
+        data = make_manifest()
+        view = unparsed_view(data)
+        data["limits"]["maxNativeSessions"] = 99
+        self.assertEqual(view.data["limits"]["maxNativeSessions"], 0)
+        with self.assertRaises(TypeError):
+            view.data["limits"]["maxNativeSessions"] = 99
+        with self.assertRaises(TypeError):
+            view.bindings["fixture"] = "0" * 64
+
     def test_offline_goldens_are_unchanged(self):
         outcomes = corpus_outcomes(offline_corpus())
         self.assertEqual(len(outcomes), OFFLINE_GOLDEN_CASES)
@@ -225,7 +313,8 @@ class HarnessManifestTests(unittest.TestCase):
                     manifests.ManifestError, "^binding-drift$"):
                 manifests.verify_manifest(raw, expected_sha256=result.sha256,
                                           expected_bindings={name: "f" * 64})
-        for expected in ({"source.commit": "f" * 64}, {"source": "short"}, {1: "f" * 64}, []):
+        posing = type("Name", (str,), {"__hash__": lambda _: hash("source"), "__eq__": lambda _, other: other == "source"})
+        for expected in ({posing("host"): result.bindings["source"]}, {"source.commit": "f" * 64}, {"source": "short"}, {1: "f" * 64}, []):
             with self.subTest(expected=expected), self.assertRaises(manifests.ManifestError):
                 manifests.verify_manifest(raw, expected_sha256=result.sha256,
                                           expected_bindings=expected)

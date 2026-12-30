@@ -13,6 +13,7 @@ from agent_braid import harness_host_claude as hc
 from agent_braid import harness_hosts as hh
 from agent_braid import harness_hosts_native as hn
 from agent_braid import harness_quota
+from tests import spec065_records
 from tests.test_harness_hosts import caps, decisions
 from tests.test_harness_transport_claude import (
     BUILD_TEXT, WINDOW, Fixture, good_chunks, init, line)
@@ -160,8 +161,20 @@ class QualifiedPolicyTests(unittest.TestCase):
 
 
 class UnhashedGuardTests(unittest.TestCase):
-    def test_current_files_match_the_qualified_commit(self):
-        hn.guard_unhashed(ROOT / "agent_braid")
+    """``UNHASHED`` names the bytes of the withdrawn qualification, so the guard refuses today's files."""
+
+    def setUp(self):
+        current = spec065_records.current_hashes()
+        self.recorded = {name: current[f"agent_braid/{name}"] for name in hn.UNHASHED}
+
+    def test_current_files_match_the_newest_record_and_not_the_withdrawn_qualification(self):
+        with self.assertRaises(hn.NativeWiringError) as cm:
+            hn.guard_unhashed(ROOT / "agent_braid")
+        self.assertEqual(cm.exception.reason, "unhashed-file-changed")
+        for name, recorded in self.recorded.items():
+            self.assertEqual(sha256((ROOT / "agent_braid" / name).read_bytes()).hexdigest(), recorded, name)
+        self.assertEqual({n for n in hn.UNHASHED if hn.UNHASHED[n] != self.recorded[n]}, {"harness_manifest.py"})
+        hn.guard_unhashed(ROOT / "agent_braid", approved=self.recorded)
 
     def test_a_symlinked_module_blocks(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -171,22 +184,22 @@ class UnhashedGuardTests(unittest.TestCase):
             (Path(tmp) / "system_one.py").rename(target)
             (Path(tmp) / "system_one.py").symlink_to(target)
             with self.assertRaises(hn.NativeWiringError):
-                hn.guard_unhashed(Path(tmp))
+                hn.guard_unhashed(Path(tmp), approved=self.recorded)
 
     def test_a_changed_file_blocks_unless_the_founder_approved_that_exact_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
             for name in hn.UNHASHED:
                 (Path(tmp) / name).write_bytes((ROOT / "agent_braid" / name).read_bytes())
-            hn.guard_unhashed(Path(tmp))
+            hn.guard_unhashed(Path(tmp), approved=self.recorded)
             changed = Path(tmp) / "system_one.py"
             changed.write_bytes(changed.read_bytes() + b"# edit\n")
             with self.assertRaises(hn.NativeWiringError) as cm:
-                hn.guard_unhashed(Path(tmp))
+                hn.guard_unhashed(Path(tmp), approved=self.recorded)
             self.assertEqual(cm.exception.reason, "unhashed-file-changed")
             digest = sha256(changed.read_bytes()).hexdigest()
-            hn.guard_unhashed(Path(tmp), approved={"system_one.py": digest})
+            hn.guard_unhashed(Path(tmp), approved=self.recorded | {"system_one.py": digest})
             with self.assertRaises(hn.NativeWiringError):
-                hn.guard_unhashed(Path(tmp), approved={"system_one.py": HEX})
+                hn.guard_unhashed(Path(tmp), approved=self.recorded | {"system_one.py": HEX})
 
 
 class ReadingTests(unittest.TestCase):

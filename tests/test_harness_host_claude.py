@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Claude host adapter controls with deterministic doubles; no native dispatch or qualification."""
 import contextlib
-from dataclasses import FrozenInstanceError, dataclass, replace
+from dataclasses import FrozenInstanceError, dataclass
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -16,7 +16,7 @@ from agent_braid import harness_host_claude as hc
 from agent_braid import harness_observation as obs
 from agent_braid.harness_manifest import parse_manifest
 from agent_braid.system_one import canonical
-from tests.test_harness_manifest import make_manifest
+from tests.test_harness_manifest import make_manifest, unparsed_view
 
 NOW = 1_800_000_000
 SECRET = "sk-test-SECRET-0123456789"
@@ -367,7 +367,7 @@ class ClaudeHostTests(unittest.TestCase):
         manifest, context = make_manifest_and_context()
         data = manifest.to_dict()
         data["host"].update(kind="claude", requested={"model": "claude-test", "effort": None, "route": "subscription"})
-        claude_manifest = replace(manifest, data=data)
+        claude_manifest = unparsed_view(data)
 
         class Native(hc.ClaudeTransport):
             def verify_containment(self, manifest, qualification, now):
@@ -400,7 +400,7 @@ class ClaudeHostTests(unittest.TestCase):
         data["host"]["kind"] = "claude"
         stub = NativeStub()  # inherits the refusing K2 default; any call would fail the test
         with self.assertRaises(hc.ClaudeHostError) as cm:
-            hc.run_claude(replace(manifest, data=data), context, transport=stub,
+            hc.run_claude(unparsed_view(data), context, transport=stub,
                           request=hc.ClaudeRequest(SESSION), compatibility=WINDOW,
                           attempt_id="attempt-1", inventory=make_inventory(), now=NOW,
                           retention_seconds=60, qualification=qualify(qualification_wire()))
@@ -415,7 +415,7 @@ class ClaudeHostTests(unittest.TestCase):
             def verify_containment(self, manifest, qualification, now):
                 pass
         with self.assertRaises(hc.ClaudeHostError) as cm:
-            hc.run_claude(replace(manifest, data=data), context, transport=NoBind(),
+            hc.run_claude(unparsed_view(data), context, transport=NoBind(),
                           request=hc.ClaudeRequest(SESSION, model="claude-test"), compatibility=WINDOW,
                           attempt_id="attempt-1", inventory=make_inventory(), now=NOW,
                           retention_seconds=60, qualification=qualify(qualification_wire()))

@@ -342,12 +342,14 @@ class ChainTests(unittest.TestCase):
 
 
 class BoundaryTests(unittest.TestCase):
-    def test_the_four_unhashed_files_equal_their_pinned_hashes(self):
+    def test_the_four_unhashed_files_equal_the_hashes_of_their_newest_record(self):
+        # ``UNHASHED`` names the bytes of the withdrawn qualification; it starts the chain that the records follow
+        current = spec065_records.current_hashes()
         self.assertEqual(set(native.UNHASHED), {"harness_manifest.py", "harness_context.py",
                                                 "harness_observation.py", "system_one.py"})
-        for name, pinned in native.UNHASHED.items():
+        for name in native.UNHASHED:
             actual = sha256((ROOT / "agent_braid" / name).read_bytes()).hexdigest()
-            self.assertEqual(actual, pinned, name)
+            self.assertEqual(actual, current[f"agent_braid/{name}"], name)
 
     def test_the_five_hashed_files_equal_their_bytes_at_the_base_commit(self):
         if not base_available():
@@ -361,8 +363,9 @@ class BoundaryTests(unittest.TestCase):
 
     def test_only_the_recorded_modules_are_exempt_and_the_exemption_is_exact(self):
         # SPEC-065 T012: the containment module and, since the owner decision of 2026-12-15 (D1), the host module.
-        # The corrections after the withdrawal changed the same two, and the transport
+        # The corrections after the withdrawal changed the same two, the transport and the runner
         self.assertEqual(set(accepted_hashes()), {"agent_braid/harness_containment_macos.py",
+                                                  "agent_braid/harness_lab.py",
                                                   "agent_braid/harness_host_claude.py",
                                                   "agent_braid/harness_transport_claude.py"})
         for path, recorded in accepted_hashes().items():

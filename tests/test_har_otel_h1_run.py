@@ -708,9 +708,10 @@ class GuardTests(unittest.TestCase):
             expected = current[name]
             with self.subTest(name=name):
                 self.assertEqual(sha256((ROOT / name).read_bytes()).hexdigest(), expected)
-        for name, expected in hn.UNHASHED.items():
+        for name in hn.UNHASHED:
             with self.subTest(name=name):
-                self.assertEqual(sha256((ROOT / "agent_braid" / name).read_bytes()).hexdigest(), expected)
+                self.assertEqual(sha256((ROOT / "agent_braid" / name).read_bytes()).hexdigest(),
+                                 current[f"agent_braid/{name}"])
 
     def test_driver_amendment_records_current_hashes(self):
         record = json.loads((EVIDENCE_DIR / "t017-driver-amendment-20261217.json").read_text())
