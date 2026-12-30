@@ -66,6 +66,16 @@ Each change has a record with the old and the new hash in
 reads the newest record of each file, and a change without a record still fails. No qualification covers the new bytes.
 Nothing is activated.
 
+**Second dated note 2026-12-29.** The next step of the same plan changes both files again and
+`agent_braid/harness_transport_claude.py`, which had its bytes of `5d20247d` until now. These hashes replace those of the table
+above:
+
+| File | Finding | What changed | SHA-256 now |
+|---|---|---|---|
+| `agent_braid/harness_containment_macos.py` | none | the environment hash also covers `agent_braid/subscription_route.py` | `4bf8ab68a4072dc2e54eda104e35faeb74b30337f3b846cde909d882adf30370` |
+| `agent_braid/harness_host_claude.py` | R1, R2, R3, R4, T012-07 (the model half) | the result names a resource stop; the attempt is bound; the plan carries its request, and only exact types pass its checks; credential shapes are redacted; the model must be the one of the manifest; two constants come from `subscription_route.py` | `5577c34d4efe745c90e091e53d6027f3fece9cf7033e36a85343de1b7b9f461f` |
+| `agent_braid/harness_transport_claude.py` | R2, R3 | one session for each manifest and attempt id, with a claim on disk; only a plan of `build_plan` launches | `7fa45c577a106f1dbb7281ca22b069ba1858ad0a90f4752527f4fd749828c229` |
+
 ## Remaining gaps and limits
 
 1. G1 does not detect `bash -c`, `python -c` or `dd` writes, other write forms outside
@@ -106,6 +116,19 @@ Nothing is activated.
       CRED-05, "sessions", PROC-ESC-1, R-PURGE-7, MDRV-01, DRV-04 (first half), DRV-13 and N1. R5, PROC-ESC-1 and DRV-13
       have no known correction in code;
     - the other rows of those tables, judged not security-relevant.
+
+    Later on the same date: R1, R2, R3 and the model half of T012-07 are corrected, and R4 in part. What is left of them:
+    - R4: a secret of another shape, shorter than 40 characters, or split between two messages still passes when the
+      inventory does not list it. So does a run of 40 or more in one case that "/" or "." divides into parts under 40
+      characters, such as groups of 32 hexadecimal characters: it is kept because it can be a path or a dotted name. A
+      long opaque text that is no secret is redacted too;
+    - R2: the probe sessions of the T009 runner take no claim, because they have no manifest and no attempt id; the runner
+      counts them (NC-10). A claim does not hold against someone who can write in the run root as the same user.
+      The library holds one session for each pair of manifest and attempt id, and not `maxNativeSessions` of the manifest:
+      three attempt ids with one manifest are three sessions, and only the driver counts the units. A claim is used up
+      also when the backend refuses after it and before any process starts, so that try needs another attempt id;
+    - R3: a caller in the same process that changes the modules themselves is not stopped by any check here;
+    - T012-07: the effort of the manifest is not compared, because the request has none.
 
     These modules are laboratory code. Eight of them are not in the plugin or the Python package since #2122;
     `harness_lab.py`, `harness_manifest.py`, `harness_context.py`, `harness_observation.py` and `system_one.py` are.

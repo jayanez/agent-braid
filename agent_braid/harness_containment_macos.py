@@ -802,13 +802,14 @@ class AccountFacts:
 
 
 # Trusted code read by path (no import: the transport imports this module). The transport builds the
-# Claude argv and pins the build, the quota module gates every session (DRV-05).
-_COMPONENT_FILES = ("harness_transport_claude.py", "harness_quota.py")
+# Claude argv and pins the build, the quota module gates every session (DRV-05), and the route module has the
+# denied variables and the key sources that the host module and the transport read.
+_COMPONENT_FILES = ("harness_transport_claude.py", "harness_quota.py", "subscription_route.py")
 
 
 def _component_hashes() -> dict[str, str]:
     """Trusted code the enforcement relies on: this backend, the lab, the host module, the Claude
-    transport and the quota gate."""
+    transport, the quota gate and the values of the subscription route."""
     hashes = {Path(m.__file__).name: sha256(Path(m.__file__).read_bytes()).hexdigest()
               for m in (sys.modules[__name__], harness_lab, harness_host_claude)}
     here = Path(__file__).resolve().parent

@@ -7,9 +7,10 @@ hash is pinned. The macOS backend is never constructed: ``MacLaunchSignature`` b
 its real ``launch`` entry point and replaces the supervision below it with the same fake.
 """
 import contextlib
+import errno
 import inspect
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -26,15 +27,16 @@ from agent_braid import harness_host_claude as hc
 from agent_braid import harness_lab as lab
 from agent_braid import harness_manifest as manifests
 from agent_braid import harness_transport_claude as tc
-from agent_braid.system_one import canonical
+from agent_braid.system_one import canonical, parse_json
 from tests.test_harness_host_claude import (
-    SESSION, assistant, init, make_inventory, make_manifest_and_context, qualification_wire, result)
+    SESSION, Posing, assistant, init as host_init, make_inventory, make_manifest_and_context, qualification_wire, result)
 from tests.test_harness_manifest import make_native_manifest
 
 NOW = 1_800_000_000
 CLOCK = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
 BUILD_TEXT = "2.1.292 (Claude Code)"  # `--version` output
 INIT_VERSION = "2.1.292"  # the init event reports the bare version
+MODEL, MODEL_ID = "haiku", "claude-haiku-4-5-20251001"  # what the native manifest requests, and its resolved id
 BACKEND = "macos-dedicated-user-sandbox-exec"
 FAKE_CLAUDE = b"#!/bin/sh\necho fake claude, never executed\n"
 NOTE = b"owned note\n"
@@ -43,6 +45,10 @@ WINDOW = hc.CompatibilityWindow((2, 1, 0), (2, 2, 0))
 
 def line(event):
     return canonical(dict(event)) + b"\n"
+
+
+def init(**over):
+    return host_init(**({"model": MODEL_ID} | over))
 
 
 def good_chunks(**init_over):
@@ -58,8 +64,9 @@ def reading(**over):
 
 
 class FakePolicy:
-    def __init__(self, path, digest):
+    def __init__(self, path, digest, run_root):
         self.claude, self.claude_sha256, self.claude_version = path, digest, "2.1.292"
+        self.run_root = str(run_root)
 
 
 class FakeLauncher(lab.ContainmentBackend):
@@ -148,7 +155,9 @@ class Fixture:
         self.exe.write_bytes(FAKE_CLAUDE)
         self.exe_sha = sha256(FAKE_CLAUDE).hexdigest()
         self.env_sha = "7" * 64
-        self.policy = FakePolicy(str(self.exe), self.exe_sha)
+        self.run_root = self.tmp / "run"
+        self.run_root.mkdir(mode=0o700)
+        self.policy = FakePolicy(str(self.exe), self.exe_sha, self.run_root)
         self.qualification = self.backend_qualification()
         self.host_qualification = self.host_record()
         self.launcher = FakeLauncher(self.policy, self.qualification, self.host_qualification,
@@ -183,10 +192,14 @@ class Fixture:
         return manifest, ctx.assemble_context(manifest, {"a/note.txt": NOTE}, budget=budget)
 
     def transport(self, *, pre=None, quota=("cohort", {"unitsUsed": 0, "cohortWeeklyPercent": 0}),
-                  environ=None, backend=None):
+                  environ=None, backend=None, clock=lambda: CLOCK):
         return tc.NativeClaudeTransport(
             backend or self.launcher, workdir=self.tmp, pre_reading=reading() if pre is None else pre,
-            quota=quota, clock=lambda: CLOCK, environ={} if environ is None else environ)
+            quota=quota, clock=clock, environ={} if environ is None else environ)
+
+    def claims(self):
+        folder = self.run_root / ".claims"
+        return sorted(folder.iterdir()) if folder.is_dir() else []
 
 
 class InitWatchTests(unittest.TestCase):
@@ -213,7 +226,7 @@ class NativeTransportTests(unittest.TestCase):
     def go(self, *, fx=None, transport=None, manifest_over=None, qualification="default", **over):
         fx = fx or self.fx
         manifest, context = fx.manifest(manifest_over or ())
-        args = dict(transport=transport or fx.transport(), request=hc.ClaudeRequest(SESSION),
+        args = dict(transport=transport or fx.transport(), request=hc.ClaudeRequest(SESSION, model=MODEL),
                     compatibility=WINDOW, attempt_id="attempt-1", inventory=make_inventory(),
                     now=NOW, retention_seconds=60,
                     qualification=fx.host_qualification if qualification == "default" else qualification)
@@ -498,9 +511,10 @@ class NativeTransportTests(unittest.TestCase):
                                                                                    "cohortWeeklyPercent": 0})))
 
     def test_invalid_quota_mode_is_refused_at_construction(self):
-        with self.assertRaises(hc.ClaudeHostError) as cm:
-            self.fx.transport(quota=("free", None))
-        self.assertEqual(cm.exception.reason, "invalid-quota")
+        for mode in ("free", Posing("cohort", "probe"), Posing("free", "cohort")):
+            with self.subTest(mode), self.assertRaises(hc.ClaudeHostError) as cm:
+                self.fx.transport(quota=(mode, None))
+            self.assertEqual(cm.exception.reason, "invalid-quota")
 
     def test_cancel_before_launch_starts_nothing(self):
         cancel = threading.Event()
@@ -546,6 +560,274 @@ class NativeTransportTests(unittest.TestCase):
             self.assertEqual(cm.exception.reason, "invalid-launch-plan")
         self.assertEqual(transport.run_evidence, [])
         self.assertEqual(self.fx.launcher.calls, [])
+
+    # --- one session for each manifest and attempt id (R2) ---
+
+    def test_a_second_transport_with_the_same_manifest_and_attempt_id_is_refused(self):
+        self.assertEqual(self.state(self.go()), "completed")
+        self.refuses("attempt-exhausted")  # go() makes a new transport each time
+        self.assertEqual(len(self.fx.launcher.run_calls), 1)
+
+    def test_the_units_of_a_cohort_share_a_manifest_and_each_attempt_id_runs(self):
+        for attempt in ("t008-x-u0", "t008-x-u1", "t008-x-u2"):
+            self.assertEqual(self.state(self.go(attempt_id=attempt)), "completed")
+        self.assertEqual((len(self.fx.launcher.run_calls), len(self.fx.claims())), (3, 3))
+        self.refuses("attempt-exhausted", attempt_id="t008-x-u1")
+        # another manifest is another pair
+        change = [lambda v: v["policy"].update(version="other-v1")]
+        self.assertEqual(self.state(self.go(attempt_id="t008-x-u1", manifest_over=change)), "completed")
+
+    def test_a_backend_that_refuses_before_any_process_uses_the_claim_up(self):
+        # a stated limit of R2: the transport cannot tell this refusal from a session that started
+        self.refuses("workspace-unsafe", transport=self.fx.transport(backend=FakeLauncher(
+            self.fx.policy, self.fx.qualification, self.fx.host_qualification, fail="workspace-unsafe")))
+        self.refuses("attempt-exhausted")
+        self.assertEqual((self.fx.launcher.run_calls, len(self.fx.claims())), ([], 1))
+
+    def test_a_claim_of_an_earlier_process_refuses_whatever_it_holds(self):
+        manifest, _ = self.fx.manifest()
+        pair = canonical({"attemptId": "attempt-1", "manifestSha256": manifest.sha256})
+        folder = self.fx.run_root / ".claims"
+        folder.mkdir(mode=0o700)
+        claim = folder / sha256(pair).hexdigest()
+        for content in (b"", b"cut off by a cra", canonical({"claimedAt": "2099-01-01T00:00:00Z"})):
+            claim.write_bytes(content)
+            self.refuses("attempt-exhausted")
+            self.assertEqual(claim.read_bytes(), content)  # a record: nothing rewrites it
+        self.assertEqual(self.fx.launcher.run_calls, [])
+        claim.unlink()
+        claim.symlink_to(self.fx.tmp / "elsewhere")
+        self.refuses("attempt-exhausted")
+        self.assertFalse((self.fx.tmp / "elsewhere").exists())
+
+    def test_a_launcher_that_fails_after_the_claim_leaves_it_and_the_next_try_is_refused(self):
+        for label, fail in (("domain error", "supervisor-failed"), ("crash", KeyboardInterrupt)):
+            with self.subTest(label):
+                fx = Fixture(self)
+                original = fx.launcher.launch
+
+                def launch(argv, stdin, *, fail=fail, original=original, fx=fx, **kw):
+                    if argv[1:] == ("--version",):
+                        return original(argv, stdin, **kw)
+                    self.assertEqual(len(fx.claims()), 1)  # it is there before the launcher is asked
+                    raise lab.LabError(fail) if type(fail) is str else fail
+
+                def signature(argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None):
+                    return launch(argv, stdin, cwd=cwd, wall_seconds=wall_seconds, max_output_bytes=max_output_bytes,
+                                  cancel=cancel, on_output=on_output)
+
+                fx.launcher.launch = signature
+                with self.assertRaises((hc.ClaudeHostError, KeyboardInterrupt)):
+                    self.go(fx=fx)
+                self.assertEqual(len(fx.claims()), 1)
+                fx.launcher.launch = original
+                self.refuses("attempt-exhausted", fx=fx)
+                self.assertEqual(fx.launcher.run_calls, [])
+
+    def test_a_refusal_before_the_launch_leaves_no_claim(self):
+        self.refuses("quota-stop", transport=self.fx.transport(pre=reading(weeklyPercent=81)))
+        self.refuses("env-deny-present", transport=self.fx.transport(environ={hc.ENV_DENY[0]: "x"}))
+        self.fx.exe.write_bytes(FAKE_CLAUDE + b"tampered")
+        self.refuses("executable-drift")
+        self.assertFalse((self.fx.run_root / ".claims").exists())
+        self.fx.exe.write_bytes(FAKE_CLAUDE)
+        self.assertEqual(self.state(self.go()), "completed")  # the attempt id was not used up
+
+    def test_an_unsafe_or_unwritable_claims_directory_refuses_and_launches_nothing(self):
+        def link(folder):
+            (folder.parent / "real").mkdir(mode=0o700)
+            folder.symlink_to(folder.parent / "real")
+
+        def shared(folder):
+            folder.mkdir()
+            folder.chmod(0o755)
+
+        def closed(folder):
+            folder.mkdir()
+            folder.chmod(0o500)
+        cases = {"link": link, "dangling link": lambda f: f.symlink_to(f.parent / "nowhere"),
+                 "file": lambda f: f.write_bytes(b""), "mode 0755": shared, "mode 0500": closed,
+                 "no run root": lambda f: f.parent.rmdir()}
+        for label, prepare in cases.items():
+            with self.subTest(label):
+                fx = Fixture(self)
+                prepare(fx.run_root / ".claims")
+                self.refuses("invalid-launch-plan", fx=fx)
+                self.assertEqual(fx.launcher.run_calls, [])
+                self.assertFalse((fx.run_root / "nowhere").exists())
+                if (fx.run_root / "real").exists():
+                    self.assertEqual(list((fx.run_root / "real").iterdir()), [])
+        fx = Fixture(self)
+        with mock.patch.object(tc.os, "geteuid", return_value=os.geteuid() + 1):  # another owner
+            self.refuses("invalid-launch-plan", fx=fx)
+        self.assertEqual(fx.launcher.run_calls, [])
+
+    def test_a_full_disk_refuses_and_the_attempt_id_is_used_up(self):
+        full = OSError(errno.ENOSPC, "No space left on device")
+        for label, name in (("write", "write"), ("sync", "_sync")):
+            with self.subTest(label):
+                fx = Fixture(self)
+                owner = tc.os if name == "write" else tc
+                with mock.patch.object(owner, name, side_effect=full):
+                    self.refuses("invalid-launch-plan", fx=fx)
+                self.assertEqual(fx.launcher.run_calls, [])
+        # the write failed after the file was made: no code clears it, so the safe answer is "used"
+        fx = Fixture(self)
+        with mock.patch.object(tc.os, "write", side_effect=full):
+            self.refuses("invalid-launch-plan", fx=fx)
+        self.refuses("attempt-exhausted", fx=fx)
+        self.assertEqual(self.state(self.go(fx=fx, attempt_id="attempt-2")), "completed")
+
+    def test_a_clock_that_goes_back_does_not_bring_an_attempt_back(self):
+        self.assertEqual(self.state(self.go()), "completed")
+        for moved in (CLOCK - timedelta(days=400), CLOCK + timedelta(days=400)):
+            stamp = (moved - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            self.refuses("attempt-exhausted", transport=self.fx.transport(
+                pre=reading(observedAt=stamp), clock=lambda moved=moved: moved))
+        self.assertEqual(len(self.fx.launcher.run_calls), 1)
+
+    def test_at_the_same_moment_one_transport_wins(self):
+        rounds, width = 10, 6
+        for number in range(rounds):
+            manifest, _ = self.fx.manifest()
+            transports = [self.fx.transport() for _ in range(width)]
+            for transport in transports:
+                transport.bind_attempt(manifest.sha256, f"race-{number}")
+            gate, outcomes = threading.Barrier(width), []
+
+            def claim(transport, gate=gate, outcomes=outcomes):
+                gate.wait()
+                try:
+                    transport._claim()
+                    outcomes.append("claimed")
+                except hc.ClaudeHostError as exc:
+                    outcomes.append(exc.reason)
+            threads = [threading.Thread(target=claim, args=(t,)) for t in transports]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            self.assertEqual(sorted(outcomes), ["attempt-exhausted"] * (width - 1) + ["claimed"])
+
+    def test_a_cohort_run_without_a_bound_attempt_is_refused(self):
+        plan = hc.build_plan(hc.ClaudeRequest(SESSION, model=MODEL), b"prompt")
+        with self.assertRaises(hc.ClaudeHostError) as cm:
+            self.fx.transport().run(plan, b"prompt", hc.HostLimits(), threading.Event())
+        self.assertEqual(cm.exception.reason, "invalid-launch-plan")
+        self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
+        for pair in ((None, "a"), ("a" * 64, None), ("short", "a"), ("a" * 64, "")):
+            with self.subTest(pair=pair), self.assertRaises(hc.ClaudeHostError):
+                self.fx.transport().bind_attempt(*pair)
+
+    def test_the_claim_names_the_attempt_and_holds_no_path_and_no_secret(self):
+        self.go()
+        claim, = self.fx.claims()
+        manifest, _ = self.fx.manifest()
+        raw = claim.read_bytes()
+        value = parse_json(raw)
+        self.assertEqual(value, {"format": tc.CLAIM_FORMAT, "manifestSha256": manifest.sha256, "attemptId": "attempt-1",
+                                 "qualificationSha256": self.fx.qualification.sha256, "claimedAt": "2026-11-01T12:00:00Z"})
+        self.assertEqual(raw, canonical(value))
+        self.assertNotRegex(raw.decode(), r"(^|\")/|sk-|home|work")
+        self.assertEqual((claim.stat().st_mode & 0o777, claim.parent.stat().st_mode & 0o777), (0o600, 0o700))
+
+    def test_the_backend_neither_counts_nor_accepts_the_claims_directory(self):
+        self.go()
+        backend = MacLaunchSignature(self.fx.launcher)
+        self.assertFalse(backend._leftovers())
+        with self.assertRaises(lab.LabError) as cm:
+            backend._candidate(self.fx.run_root / ".claims", os.getuid())
+        self.assertEqual(cm.exception.reason, "workdir-outside-run-root")
+
+    def test_probe_mode_takes_no_claim_because_nc_10_allows_three_sessions_for_an_attempt(self):
+        # the T009 runner drives the transport without run_claude, so there is no manifest and no attempt id; it counts
+        # the sessions itself
+        plan = hc.build_plan(hc.ClaudeRequest(SESSION, model=MODEL), b"prompt")
+        for started in range(3):
+            run = self.fx.transport(quota=("probe", started)).run(plan, b"prompt", hc.HostLimits(), threading.Event())
+            self.assertEqual(run.exit_code, 0)
+        self.assertEqual((len(self.fx.launcher.run_calls), (self.fx.run_root / ".claims").exists()), (3, False))
+        # a run that has an attempt id takes its claim in this mode too: the mode is no way around the rule
+        self.go(transport=self.fx.transport(quota=("probe", 0)))
+        self.refuses("attempt-exhausted", transport=self.fx.transport(quota=("probe", 0)))
+
+    # --- the plan is the one of build_plan (R3) and the model is the one of the manifest (T012-07) ---
+
+    def test_any_argument_that_build_plan_did_not_make_is_refused(self):
+        plan = hc.build_plan(hc.ClaudeRequest(SESSION, model=MODEL), b"prompt")
+        forged = hc.ClaudeRequest(SESSION, model=MODEL)
+        object.__setattr__(forged, "allowed_tools", ("Bash",))
+        argv = plan.argv
+        cases = {"permissions skipped": replace(plan, argv=(*argv, "--dangerously-skip-permissions")),
+                 "settings read": replace(plan, argv=(*argv, "--setting-sources", "user")),
+                 "no plan mode": replace(plan, argv=tuple("acceptEdits" if a == "plan" else a for a in argv)),
+                 "tool added": replace(plan, argv=tuple("Bash,Read" if a == "Read" else a for a in argv)),
+                 "deny list shorter": replace(plan, argv=tuple(a.replace("Bash,", "") for a in argv)),
+                 "argument removed": replace(plan, argv=tuple(a for a in argv if a != "--strict-mcp-config")),
+                 "order": replace(plan, argv=(*argv[:-2], argv[-1], argv[-2])),
+                 "other request": replace(plan, request=hc.ClaudeRequest(SESSION, model="opus")),
+                 "no request": replace(plan, request=None),
+                 "request changed after its checks": hc.build_plan(forged, b"prompt"),
+                 "environment": replace(plan, env_allow=("HOME", "PATH", "ANTHROPIC_API_KEY"))}
+        for label, bad in cases.items():
+            for quota in (("cohort", {"unitsUsed": 0, "cohortWeeklyPercent": 0}), ("probe", 0)):
+                with self.subTest(label, mode=quota[0]):
+                    transport = self.fx.transport(quota=quota)
+                    transport.bind_attempt("a" * 64, "attempt-1")
+                    with self.assertRaises(hc.ClaudeHostError) as cm:
+                        transport.run(bad, b"prompt", hc.HostLimits(), threading.Event())
+                    self.assertEqual(cm.exception.reason, "invalid-launch-plan")
+        self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
+
+    def test_a_mode_or_a_tool_that_only_compares_as_an_allowed_one_never_reaches_the_launcher(self):
+        # F3, on the way of a real session: the launcher received ``--tools Agent --allowedTools Agent``
+        for change in (dict(permission_mode=Posing("bypassPermissions", "plan")),
+                       dict(allowed_tools=(Posing("Agent", "Read"),))):
+            with self.subTest(change), self.assertRaises(hc.ClaudeHostError) as cm:
+                self.go(request=hc.ClaudeRequest(SESSION, model=MODEL, **change))
+            self.assertEqual(cm.exception.reason, "permission-refused")
+        self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
+
+    def test_limits_that_were_not_checked_never_reach_the_launcher(self):
+        # the T009 runner calls ``run`` without ``run_claude``, so the transport checks them too
+        class Unchecked(hc.HostLimits):
+            def __post_init__(self):
+                pass
+        changed = hc.HostLimits()
+        object.__setattr__(changed, "wall_seconds", 99_999)
+        plan = hc.build_plan(hc.ClaudeRequest(SESSION, model=MODEL), b"prompt")
+        for limits in (Unchecked(99_999), changed):
+            with self.assertRaises(hc.ClaudeHostError) as cm:
+                self.fx.transport(quota=("probe", 0)).run(plan, b"prompt", limits, threading.Event())
+            self.assertEqual(cm.exception.reason, "invalid-launch-plan")
+        self.assertEqual(self.fx.launcher.calls, [])
+
+    def test_the_session_must_ask_for_the_model_of_its_manifest(self):
+        for label, model, over in (("none", None, ()), ("another", "opus", ()), ("its resolved id", MODEL_ID, ()),
+                                   ("manifest without one", MODEL, [lambda v: v["host"]["requested"].update(model=None)]),
+                                   ("both without one", None, [lambda v: v["host"]["requested"].update(model=None)])):
+            with self.subTest(label):
+                self.refuses("invalid-model", request=hc.ClaudeRequest(SESSION, model=model), manifest_over=over)
+        self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
+
+    def test_a_resource_stop_is_named_in_the_result(self):
+        for limit in ("cpu", "memory"):
+            with self.subTest(limit):
+                fx = Fixture(self, chunks=[good_chunks()[0]])
+                original = fx.launcher.launch
+
+                def launch(argv, stdin, *, cwd, wall_seconds, max_output_bytes, cancel, on_output=None,
+                           limit=limit, original=original):
+                    run = original(argv, stdin, cwd=cwd, wall_seconds=wall_seconds, max_output_bytes=max_output_bytes,
+                                   cancel=cancel, on_output=on_output)
+                    if argv[1:] == ("--version",):
+                        return run
+                    return mac.ContainedHostRun(run.stdout, None, limit_exceeded=limit)
+
+                fx.launcher.launch = launch
+                outcome = self.go(fx=fx)
+                self.assertEqual((outcome.limit_exceeded, outcome.to_dict()["limitExceeded"]), (limit, limit))
+                self.assertNotEqual(self.state(outcome), "completed")
 
     def test_module_starts_no_process_itself(self):
         source = Path(tc.__file__).read_text()

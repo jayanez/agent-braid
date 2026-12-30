@@ -1596,11 +1596,11 @@ class SupervisedRunTests(unittest.TestCase):
         hashes = mac._component_hashes()
         here = Path(mac.__file__).parent
         for name in ("harness_transport_claude.py", "harness_quota.py", "harness_host_claude.py",
-                     "harness_lab.py", "harness_containment_macos.py"):
+                     "harness_lab.py", "harness_containment_macos.py", "subscription_route.py"):
             self.assertEqual(hashes[name], sha256((here / name).read_bytes()).hexdigest(), name)
         self.assertLessEqual({"harness_transport_claude.py", "harness_quota.py"}, set(hashes))
         base = self.machine.environment()
-        for name in ("harness_transport_claude.py", "harness_quota.py"):
+        for name in ("harness_transport_claude.py", "harness_quota.py", "subscription_route.py"):
             changed = dict(hashes, **{name: "0" * 64})
             with mock.patch.object(mac, "_component_hashes", lambda changed=changed: changed):
                 self.assertNotEqual(self.machine.environment(), base, name)

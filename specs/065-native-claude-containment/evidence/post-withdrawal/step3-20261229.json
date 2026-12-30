@@ -1,0 +1,118 @@
+{
+  "recordVersion": "spec065-post-withdrawal-v1",
+  "spec": "SPEC-065",
+  "sequence": 2,
+  "step": "3 of section 3.4 of docs/development/plans/spec-065-judgement-20261229.md",
+  "date": "2026-12-29",
+  "pullRequest": "#2127",
+  "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
+  "qualification": "none",
+  "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
+  "executionAuthorization": false,
+  "files": {
+    "agent_braid/harness_containment_macos.py": {
+      "findings": [
+        "constants of the subscription route"
+      ],
+      "sha256Before": "012254a851e9802053ecac0be72f11c522d835579747296cc736ecd851298a53",
+      "sha256After": "4bf8ab68a4072dc2e54eda104e35faeb74b30337f3b846cde909d882adf30370"
+    },
+    "agent_braid/harness_host_claude.py": {
+      "findings": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "T012-07 (the model half)",
+        "constants of the subscription route"
+      ],
+      "sha256Before": "fdff92cea8733e38d3b9cf628892d340b9bb8b707d6bb364cca560db505041cb",
+      "sha256After": "5577c34d4efe745c90e091e53d6027f3fece9cf7033e36a85343de1b7b9f461f"
+    },
+    "agent_braid/harness_transport_claude.py": {
+      "findings": [
+        "R2",
+        "R3"
+      ],
+      "sha256Before": "3ef09f0e3cc55f28ae677e88ffa5f36bc1080184d0d55b22a113add24da0258a",
+      "sha256After": "7fa45c577a106f1dbb7281ca22b069ba1858ad0a90f4752527f4fd749828c229"
+    }
+  },
+  "environmentInputsAdded": {
+    "agent_braid/subscription_route.py": "4378cc392e2a0d045695d44ce1fafe6e69f8caf325a0d1f6a6e0766f900f6216"
+  },
+  "changes": [
+    {
+      "finding": "R1",
+      "fix": "ClaudeHostResult names the resource stop of the backend: cpu, memory or disk, and nothing else.",
+      "tests": [
+        "tests.test_harness_host_claude.ClaudeHostTests.test_only_the_three_resource_stops_are_named",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_resource_stop_is_named_in_the_result"
+      ]
+    },
+    {
+      "finding": "R2",
+      "fix": "One session for each pair of manifest and attempt id, in every process. run_claude binds the pair to the native transport before the version probe; the transport creates a claim file in .claims of the run root right before the launch. A claim that exists refuses, whatever it holds. No code removes one.",
+      "tests": [
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_second_transport_with_the_same_manifest_and_attempt_id_is_refused",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_the_units_of_a_cohort_share_a_manifest_and_each_attempt_id_runs",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_claim_of_an_earlier_process_refuses_whatever_it_holds",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_backend_that_refuses_before_any_process_uses_the_claim_up",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_launcher_that_fails_after_the_claim_leaves_it_and_the_next_try_is_refused",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_refusal_before_the_launch_leaves_no_claim",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_an_unsafe_or_unwritable_claims_directory_refuses_and_launches_nothing",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_full_disk_refuses_and_the_attempt_id_is_used_up",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_clock_that_goes_back_does_not_bring_an_attempt_back",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_at_the_same_moment_one_transport_wins",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_cohort_run_without_a_bound_attempt_is_refused",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_the_claim_names_the_attempt_and_holds_no_path_and_no_secret",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_the_backend_neither_counts_nor_accepts_the_claims_directory",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_probe_mode_takes_no_claim_because_nc_10_allows_three_sessions_for_an_attempt",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_native_transport_that_binds_no_attempt_is_refused_before_the_version_probe",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_the_double_is_never_asked_to_bind_and_creates_nothing"
+      ]
+    },
+    {
+      "finding": "R3",
+      "fix": "A launch plan carries its request. The native transport checks the request again, makes the plan again from it and the prompt, and refuses any difference. The permission mode and each tool must be exact text (type str) before they are compared, because a subclass can compare as Read and be Agent for the launcher; the mode of the quota gate too. run_claude and the transport make the request and the limits again, so a subclass and an instance that was changed after its checks are refused; run_claude does the same with the version window.",
+      "tests": [
+        "tests.test_harness_transport_claude.NativeTransportTests.test_any_argument_that_build_plan_did_not_make_is_refused",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_mode_or_a_tool_that_only_compares_as_an_allowed_one_never_reaches_the_launcher",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_limits_that_were_not_checked_never_reach_the_launcher",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_invalid_quota_mode_is_refused_at_construction",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_mode_or_a_tool_that_only_compares_as_an_allowed_one_is_refused",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_request_a_limit_or_a_window_that_was_not_checked_starts_nothing"
+      ]
+    },
+    {
+      "finding": "R4",
+      "fix": "Message and tool text and the three init fields lose what is shaped like a credential, listed or not, before they are cut to size: the token shapes of the bundle scan, the key of a Google API (39 characters), key blocks, and runs of 40 or more token characters. A run in one case that \"/\" or \".\" divides into parts under 40 characters stays, because it can be a path or a dotted name. The listed secrets and the shapes are found in the same original text and their union goes, so a listed secret inside a longer credential leaves no rest of it.",
+      "tests": [
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_credential_that_nobody_listed_is_redacted_by_its_shape",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_plain_text_is_not_redacted",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_listed_secret_inside_a_longer_one_leaves_no_rest",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_listed_secret_inside_an_unlisted_credential_leaves_no_rest_of_it",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_listed_secret_that_overlaps_a_credential_or_itself_leaves_no_rest",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_long_run_in_one_case_with_short_parts_stays",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_credential_in_an_init_field_is_dropped",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_long_hostile_text_is_redacted_in_a_short_time"
+      ]
+    },
+    {
+      "finding": "T012-07 (the model half)",
+      "fix": "A native run needs a request that names the model of its manifest, the same text; anything else is invalid-model before a launch.",
+      "tests": [
+        "tests.test_harness_transport_claude.NativeTransportTests.test_the_session_must_ask_for_the_model_of_its_manifest"
+      ]
+    },
+    {
+      "finding": "constants of the subscription route",
+      "fix": "The host module reads ENV_DENY and SUBSCRIPTION_KEY_SOURCES from agent_braid/subscription_route.py, with the same values. The environment hash covers that file too, so a change of a value still ends a qualification.",
+      "tests": [
+        "tests.test_harness_containment_macos",
+        "tests.test_package_without_laboratory.ListTests.test_the_two_values_of_lightning_are_those_of_the_laboratory"
+      ]
+    }
+  ],
+  "limits": "R4 is partial: a secret of another shape, shorter than 40 characters, split between two messages, or in one case and divided by \"/\" or \".\" into parts under 40 characters (such as groups of 32 hexadecimal characters) still passes when the inventory does not list it; a long opaque text that is no secret is redacted too. A run without a bound attempt in probe mode takes no claim: the runner counts those sessions (NC-10). The library holds one session for each pair of manifest and attempt id, and not maxNativeSessions of the manifest: three attempt ids with one manifest are three sessions, and only the driver counts the units. A claim is used up also when the backend refuses after it and before any process starts (workspace-unsafe, for example), so that try needs another attempt id. A claim holds against a second try, not against someone who may write in the run root as the same user and removes it. R3 stays open for a caller in the same process that changes the modules themselves: no check here can stop it. The effort of the manifest is not compared with the request, which has no effort. Unit tests with doubles only. No native session, no host program and no launcher ran."
+}

@@ -19,7 +19,7 @@ Small bounds and the qualification shape deliberately mirror ``harness_lab`` but
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from hashlib import sha256
 import re
 import threading
@@ -30,6 +30,7 @@ from .harness_lab import ENFORCED_EFFECTS, MAX_WALL_SECONDS
 from .harness_manifest import HarnessManifest
 from .harness_observation import (
     MAX_EVENTS, MAX_FIELD_BYTES, ExportInventory, Observation, ObservationError, observe)
+from .subscription_route import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 from .system_one import InvalidDecision, canonical, parse_json
 
 HOST = "claude"
@@ -42,15 +43,12 @@ MAX_TURNS = 8
 # and every other host keep the shared ``MAX_WALL_SECONDS`` bound.
 NATIVE_MAX_WALL_SECONDS = 1800
 MAX_PROMPT_BYTES = 131_072
-# Fixture-level assumption about ``init.apiKeySource``; anything else is a possible
-# paid route and is refused until the T009 probe sessions observe the real values (the
-# probe bundle records the label the CLI reported, DRV-14).
-SUBSCRIPTION_KEY_SOURCES = frozenset({"none", "oauth"})
-# Typed policy for the native launcher (T006 transport); the double ignores it. HOME-derived
-# configuration stays reachable for authentication, so the launcher must contain it.
+# ``SUBSCRIPTION_KEY_SOURCES`` is a fixture-level assumption about ``init.apiKeySource``; anything
+# else is a possible paid route and is refused until the T009 probe sessions observe the real values
+# (the probe bundle records the label the CLI reported, DRV-14).
+# Typed policy for the native launcher (T006 transport), with ``ENV_DENY``; the double ignores it.
+# HOME-derived configuration stays reachable for authentication, so the launcher must contain it.
 ENV_ALLOW = ("HOME", "PATH")  # existing authentication lives under HOME
-ENV_DENY = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
-            "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
 _HASH = re.compile(r"[0-9a-f]{64}\Z")
 _SESSION = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 RESERVED_EVENTS = 8  # terminal plus every error kind _terminal can add
@@ -62,6 +60,52 @@ _RESOLVED = {alias: re.compile(rf"claude-{alias}-[0-9]+(-[0-9]+)*\Z") for alias 
 # The fixed codes ``_terminal`` can append as error events; the only error texts a report may carry.
 TERMINAL_ERROR_CODES = frozenset({"permission-denied", "route-unverified", "session-mismatch", "version-drift",
                                   "model-drift", "exit-mismatch"})
+RESOURCE_STOPS = ("cpu", "memory", "disk")  # the NC-8 stops a result may name
+# Text that looks like a credential, redacted whether or not the inventory lists it (R4). The shapes are those of
+# the bundle scan of ``harness_qualification_probes`` and the key of a Google API. Every shape is made of ``_TOKEN``
+# characters, so it lies in one run of them; a run of ``LONG_RUN`` or more goes whole or has no long part, so
+# hostile text gives a shape little to read.
+LONG_RUN = 40
+_PEM = re.compile(r"-----BEGIN[\s\S]*?(?:-----END[A-Z0-9 ]*-----|\Z)")
+_TOKEN = re.compile(r"[A-Za-z0-9+/_=.-]+")
+_OPAQUE = re.compile(rf"[A-Za-z0-9+_=-]{{{LONG_RUN}}}")  # with no "/" and no ".", so not a path
+# A lookahead, so that a shape that starts inside another one is found too.
+_SHAPES = re.compile(r"(?=(sk-ant-[A-Za-z0-9_-]{6,}|eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)+"
+                     r"|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}))")
+REDACTED = "[redacted]"
+
+
+def _secret_spans(text: str, secrets: Sequence[str]) -> list[tuple[int, int]]:
+    """Where ``text`` has a listed secret or the shape of a credential; the spans can overlap."""
+    spans = [match.span() for match in _PEM.finditer(text)]
+    for secret in secrets:
+        start = text.find(secret)
+        while start >= 0:
+            spans.append((start, start + len(secret)))
+            start = text.find(secret, start + 1)
+    for match in _TOKEN.finditer(text):
+        run = match.group()
+        mixed = run != run.lower() and run != run.upper()
+        # A long run stays only when it can be a path or a dotted name in one case.
+        if len(run) >= LONG_RUN and (mixed or _OPAQUE.search(run)):
+            spans.append(match.span())
+        else:
+            spans += [(match.start() + shape.start(1), match.start() + shape.end(1)) for shape in _SHAPES.finditer(run)]
+    return spans
+
+
+def _redact(text: str, secrets: Sequence[str]) -> str:
+    """``text`` without the listed secrets and without anything shaped like a credential.
+
+    Both are found in the original text and their union goes, so a listed secret inside a longer credential does not
+    leave the rest of it.
+    """
+    parts, end = [], 0
+    for start, stop in sorted(_secret_spans(text, secrets)):
+        if start > end or not parts:
+            parts += [text[end:start], REDACTED]
+        end = max(end, stop)
+    return "".join(parts) + text[end:]
 
 
 def model_matches(requested: str, reported: str | None) -> bool:
@@ -92,6 +136,19 @@ def _require(condition: bool, reason: str = "invalid-host-request") -> None:
 
 def _int(value: Any, low: int, high: int) -> bool:
     return type(value) is int and low <= value <= high
+
+
+def checked_again(value: Any, kind: type) -> Any:
+    """A new ``kind`` with the fields of ``value``, so that the checks of ``kind`` ran on what is used from here on.
+
+    A frozen dataclass can still be changed with ``object.__setattr__`` or made without its checks, and a subclass can
+    leave them out.
+    """
+    _require(type(value) is kind)
+    try:
+        return replace(value)
+    except AttributeError:  # made without ``__init__``: a field is missing
+        raise ClaudeHostError() from None
 
 
 # --- version handling ---------------------------------------------------------------
@@ -137,9 +194,10 @@ class ClaudeRequest:
     def __post_init__(self) -> None:
         _require(type(self.session_id) is str and _SESSION.fullmatch(self.session_id) is not None,
                  "invalid-session")
-        _require(self.permission_mode in PERMISSION_MODES, "permission-refused")
+        # exact ``str`` before each comparison: a subclass can compare as "Read" and be another text for the launcher
+        _require(type(self.permission_mode) is str and self.permission_mode in PERMISSION_MODES, "permission-refused")
         tools = self.allowed_tools
-        _require(type(tools) is tuple and len(tools) == len(set(tools))
+        _require(type(tools) is tuple and all(type(t) is str for t in tools) and len(tools) == len(set(tools))
                  and all(t in ALLOWED_TOOLS for t in tools), "permission-refused")
         _require(self.model is None or (type(self.model) is str and _MODEL.fullmatch(self.model) is not None),
                  "invalid-model")
@@ -164,6 +222,7 @@ class LaunchPlan:
 
     argv: tuple[str, ...]
     prompt_sha256: str
+    request: ClaudeRequest  # what ``argv`` was made from, so that a launcher can make it again (R3)
     env_allow: tuple[str, ...] = ENV_ALLOW
     env_deny: tuple[str, ...] = ENV_DENY
 
@@ -180,7 +239,7 @@ def build_plan(request: ClaudeRequest, prompt: bytes) -> LaunchPlan:
         argv += ["--allowedTools", ",".join(request.allowed_tools)]
     if request.model is not None:
         argv += ["--model", request.model]
-    return LaunchPlan(tuple(argv), sha256(prompt).hexdigest())
+    return LaunchPlan(tuple(argv), sha256(prompt).hexdigest(), request)
 
 
 # --- transports ---------------------------------------------------------------------
@@ -212,6 +271,13 @@ class ClaudeTransport:
 
     def verify_containment(self, manifest: HarnessManifest, qualification: Any, now: int) -> None:
         """K2: raise ``ClaudeHostError`` unless the transport's backend is verified.
+
+        A native transport must override this; the default refuses.
+        """
+        raise ClaudeHostError("native-host-unqualified")
+
+    def bind_attempt(self, manifest_sha256: str, attempt_id: str) -> None:
+        """R2: keep which attempt the next ``run`` is, so that it can start only once.
 
         A native transport must override this; the default refuses.
         """
@@ -333,10 +399,8 @@ class _Stream:
             self.events.append({"seq": len(self.events), "kind": kind, **fields})
 
     def text(self, value: Any) -> str:
-        data = str(value)
-        for secret in self.secrets:  # redact before slicing so no secret prefix survives
-            data = data.replace(secret, "[redacted]")
-        data = data.encode("utf-8", "replace")
+        # redact before slicing so no secret prefix survives
+        data = _redact(str(value), self.secrets).encode("utf-8", "replace")
         if len(data) > MAX_FIELD_BYTES:
             self.errors.append("field-truncated")
             data = data[:MAX_FIELD_BYTES]
@@ -369,7 +433,7 @@ def _same_version(reported: str | None, discovered: str) -> bool:
 def _clean(stream: _Stream, value: Any, pattern: re.Pattern, code: str | None = None) -> str | None:
     """Keep an untrusted init string only when it is well-formed and secret-free."""
     if type(value) is str and pattern.fullmatch(value) is not None \
-            and not any(secret in value for secret in stream.secrets):
+            and _redact(value, stream.secrets) == value:
         return value
     if code is not None:  # version and key source already surface as drift/route events
         stream.errors.append(code)
@@ -479,6 +543,7 @@ class ClaudeHostResult:
     cancelled: bool
     settled: bool
     output_truncated: bool
+    limit_exceeded: str | None = None  # one of RESOURCE_STOPS, when the backend stopped the run for it (R1)
 
     @property
     def executionAuthorization(self) -> bool:
@@ -490,7 +555,8 @@ class ClaudeHostResult:
                 "hostVersion": self.host_version, "hostModel": self.host_model,
                 "exitCode": self.exit_code, "timedOut": self.timed_out,
                 "cancelled": self.cancelled, "settled": self.settled,
-                "outputTruncated": self.output_truncated, "executionAuthorization": False}
+                "outputTruncated": self.output_truncated, "limitExceeded": self.limit_exceeded,
+                "executionAuthorization": False}
 
 
 def run_claude(manifest: HarnessManifest, context: ContextPackage, *, transport: ClaudeTransport,
@@ -502,11 +568,14 @@ def run_claude(manifest: HarnessManifest, context: ContextPackage, *, transport:
     limits = limits or HostLimits()
     cancel = cancel or threading.Event()
     _require(isinstance(manifest, HarnessManifest) and isinstance(context, ContextPackage)
-             and isinstance(request, ClaudeRequest) and isinstance(limits, HostLimits)
-             and isinstance(compatibility, CompatibilityWindow)
              and isinstance(cancel, threading.Event))
+    request, limits = checked_again(request, ClaudeRequest), checked_again(limits, HostLimits)
+    compatibility = checked_again(compatibility, CompatibilityWindow)
     label = _check_transport(transport, manifest, qualification, now)
     _require(label == "native" or limits.wall_seconds <= MAX_WALL_SECONDS, "invalid-limits")
+    if label == "native":  # T012-07: the evidence names the manifest, so the session runs the model it names
+        _require(request.model is not None and request.model == manifest.data["host"]["requested"]["model"],
+                 "invalid-model")
     prompt = context.render().encode("utf-8")
     _require(0 < len(prompt) <= MAX_PROMPT_BYTES, "invalid-context")
     plan = build_plan(request, prompt)
@@ -519,6 +588,8 @@ def run_claude(manifest: HarnessManifest, context: ContextPackage, *, transport:
         raise ClaudeHostError(exc.reason) from None
     _require(not cancel.is_set(), "cancelled-before-launch")
     try:
+        if label == "native":
+            transport.bind_attempt(manifest.sha256, attempt_id)
         discovered = transport.version()
         _require(compatibility.admits(parse_version(discovered)), "unsupported-version")
         run = transport.run(plan, prompt, limits, cancel)
@@ -540,6 +611,7 @@ def run_claude(manifest: HarnessManifest, context: ContextPackage, *, transport:
                               **observe_args)
     except ObservationError as exc:
         raise ClaudeHostError(exc.reason) from None
+    limit = getattr(run, "limit_exceeded", None)
     return ClaudeHostResult(observation, label, request.session_id, stream.version, stream.model,
                             run.exit_code, run.timed_out, run.cancelled, run.settled,
-                            run.output_truncated)
+                            run.output_truncated, limit if limit in RESOURCE_STOPS else None)
