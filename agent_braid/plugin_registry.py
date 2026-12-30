@@ -615,11 +615,20 @@ def _accepted_place(root: Path, label: str) -> tuple[str, Path]:
         raise RegistryError(f'{label} was not accepted: {exc}{place_remedy(exc)}') from exc
 
 
+def _reached(path: Path, label: str) -> Path:
+    """The typed `path` without links, with a refusal that names it as `label` when a link of somebody else is on the way."""
+    try:
+        return git_place.reached(path)
+    except git_place.Elsewhere as exc:
+        raise RegistryError(f'{label} was not accepted: {exc}{place_remedy(exc)}') from exc
+
+
 def _existing_root(path, index: int) -> str:
     """Setup writes only worktree roots that exist now; stale ones can only be pruned."""
     root = _safe(Path(path), directory=True)
     if not root.is_dir():
         raise RegistryError(f'Worktree root {index} does not exist; select an existing directory')
+    _reached(path, f'Worktree root {index}')
     if os.path.lexists(root / '.git'):
         _accepted_place(root, f'Worktree root {index}')
     return str(root)
@@ -666,10 +675,11 @@ def plan_setup(home: Path | None, sources: list[Path], *, remove=(), runtime: bo
     apart = []
     if sources:
         _require_git()
-    for source in sources:
-        source = _safe(Path(source), directory=True)
+    for typed in sources:
+        source = _safe(Path(typed), directory=True)
         if _repository(source) != source:
             raise RegistryError('Select the canonical top-level Git repository or worktree')
+        _reached(typed, 'The selected repository')  # a relative path can come through a link, which `_safe` does not see
         kind, where = _accepted_place(source, 'The selected repository')
         if kind != 'own':
             apart.append(f'Read the Git data of {source} from {where}, outside that directory: an analysis answers '
@@ -889,7 +899,11 @@ def plan_registration(home: Path | None, directory: Path) -> dict:
     found = _read(selected)[1]
     rows = {row['sourceRoot']: row for row in found['value']['workspaces']}
     _require_git()
-    here = _checkout(Path(directory).expanduser().resolve())
+    try:
+        reached = _reached(directory, str(directory))
+    except (OSError, RuntimeError):  # absent, closed or a loop; RuntimeError as in `git_place.given`
+        reached = None
+    here = _checkout(reached) if reached else None
     if here is None:
         raise RegistryError(f'Not inside a Git repository with a working tree: {directory}')
     current, common = here
@@ -960,6 +974,18 @@ def discover(home: Path | None, search_roots=(), *, current: Path | None = None,
             return
         if root is not None:
             candidates.setdefault(str(root), {'sourceRoot': str(root), 'origin': origin})
+
+    def reached(path):
+        """Whether the look may start at a typed path: not through a link of another user, who would choose the candidate."""
+        try:
+            git_place.reached(path)
+        except git_place.Elsewhere:
+            errors.append({'directory': str(path), 'status': 'unavailable'})
+            return False
+        except OSError:
+            pass  # what follows reports it
+        return True
+
     # Discovery never writes, so a v0.1 registry is read like a migration preview.
     selected = home_path(home)
     raw, found = _read(selected, migrate=True)  # tolerant: discovery must work to repair
@@ -970,9 +996,9 @@ def discover(home: Path | None, search_roots=(), *, current: Path | None = None,
         _require_git()
     for row in registered['workspaces']:
         add(row['sourceRoot'], 'registered')
-    if current is not None:
+    if current is not None and reached(current):
         add(current, 'current')
-    pending = [(Path(p), 0) for p in search_roots]
+    pending = [(Path(p), 0) for p in search_roots if reached(p)]
     while pending:
         if (cancelled is not None and cancelled.is_set()) or visited + inspected >= max_entries:
             truncated = True

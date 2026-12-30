@@ -21,8 +21,8 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from agent_braid import cli, git_integration_prototype, git_place, git_replay, git_runtime, ownership, plugin_registry, private_place, runtime_policy
-from agent_braid.tooling_mcp import ToolingConfig, ToolingService
+from agent_braid import cli, git_integration_prototype, git_place, git_replay, git_runtime, ownership, plugin_cli, plugin_registry, private_place, runtime_policy, tooling_install
+from agent_braid.tooling_mcp import ToolingConfig, ToolingError, ToolingService
 from tests.test_git_runtime import GitRuntimeTests
 
 MACOS = sys.platform == 'darwin'
@@ -605,6 +605,150 @@ class OpenedLaterTests(Directories):
         for named in (None, '', '.', self.repo, shared, self.base / 'absent'):
             with self.subTest(named=named), self.entered(self.repo, named):
                 self.assertEqual(git_place.given('.')[2], self.repo.resolve())
+
+    def takers(self):
+        """Everything that takes the typed path of a repository and keeps it: each gives the root that it found."""
+        home = self.base / 'home'
+
+        def candidates(**options):
+            found = plugin_registry.discover(home, **options)
+            return found['candidates'][0]['sourceRoot'] if found['candidates'] else None
+
+        def setup(path):
+            return plugin_registry.plan_setup(home, [path])['registry']['workspaces'][0]['sourceRoot']
+
+        def worktree(path):
+            return plugin_registry.plan_setup(home, [self.other], worktree_roots=[path])['registry']['workspaces'][0]['worktreeRoots'][0]
+
+        def server(path):
+            return ToolingConfig(path, self.results).source_root
+
+        def server_worktree(path):
+            roots = ToolingConfig(self.other, self.results, worktree_roots=(path,)).worktree_roots
+            return next(root for root in roots if root != self.other)
+        return {
+            'register': lambda path: plugin_registry.plan_registration(home, path)['sourceRoot'],
+            'serve': server, 'serve --worktree-root': server_worktree,
+            'serve --result-root': lambda path: ToolingConfig(self.other, path).result_parent,
+            'setup': setup, 'setup --worktree-root': worktree, 'tooling install': tooling_install._canonical,
+            'discover --current': lambda path: candidates(current=path),
+            'discover --search-root': lambda path: candidates(search_roots=[path]),
+        }
+
+    def found(self, path):
+        """The root that each taker found at a typed path, or the text of its refusal."""
+        answers = {}
+        with mock.patch.object(plugin_registry, 'surprising_root', lambda root, home: None):  # these are below /tmp
+            for name, take in self.takers().items():
+                try:
+                    answers[name] = str(take(path))
+                except (plugin_registry.RegistryError, ToolingError, tooling_install.InstallationRefused) as exc:
+                    answers[name] = f'refused: {exc}'
+        return answers
+
+    def test_a_typed_path_is_looked_at_before_its_links_are_gone(self):
+        self.other = self.above / 'other'
+        subprocess.run(['git', 'init', '-q', str(self.other)], check=True)
+        self.other.chmod(0o755)
+        inner = self.directory(self.repo / 'inner')
+        shared, own = self.directory(self.base / 'shared', 0o777), self.base / 'own'
+        for link in (shared / 'link', own):
+            link.symlink_to(self.repo)
+        everybody = dict.fromkeys(self.takers(), str(self.repo))
+        # Only these take a path with links at all; the others ask for the canonical one.
+        by_link = {'register', 'serve', 'serve --worktree-root', 'serve --result-root'}
+
+        self.assertEqual(self.found(self.repo), everybody)
+        for directory, named in ((self.repo, self.repo), (self.repo, None), (own, own)):
+            with self.subTest(named=named), self.entered(directory, named):
+                self.assertEqual(self.found(Path('.')), everybody)
+        def found_by_link(path):
+            answers = self.found(path)
+            self.assertLessEqual(by_link, {name for name, root in answers.items() if root == str(self.repo)}, answers)
+        for path in (own, Path(f'/tmp/{self.base.name}/own'), inner / '..'):
+            with self.subTest(path):
+                found_by_link(path)
+        with self.entered(inner, own / 'inner'):
+            found_by_link(Path('..'))
+        with mock.patch.dict(os.environ, HOME=str(self.repo.parent)):
+            found_by_link(Path('~', self.repo.name))
+
+        def refused(answers, reason=True):
+            for name, answer in answers.items():
+                with self.subTest(name):
+                    self.assertNotIn(str(self.repo), answer)
+                    if name.startswith('discover'):
+                        self.assertEqual(answer, 'None')
+                    elif reason or name in by_link or name == 'tooling install':
+                        self.assertIn('another user of this computer can change it', answer)
+                    else:
+                        self.assertIn('canonical', answer)
+                    if name in by_link:
+                        self.assertIn(f'chmod go-w {shared}`', answer)
+        refused(self.found(shared / 'link'), reason=False)
+        with self.entered(shared / 'link', shared / 'link'):
+            refused(self.found(Path('.')))
+        # Also through a link of the user that leads to the one of somebody else.
+        (self.base / 'through').symlink_to(shared / 'link')
+        refused(self.found(self.base / 'through'), reason=False)
+
+    def test_register_without_a_path_looks_at_the_way_by_which_the_shell_came(self):
+        shared, own = self.directory(self.base / 'shared', 0o777), self.base / 'own'
+        for link in (shared / 'link', own):
+            link.symlink_to(self.repo)
+
+        def register(link):
+            with self.entered(link, link), contextlib.redirect_stdout(io.StringIO()) as output, \
+                    contextlib.redirect_stderr(io.StringIO()) as errors, \
+                    mock.patch.object(plugin_cli, '_unsupported_platform', return_value=None), \
+                    mock.patch.object(plugin_registry, 'surprising_root', lambda root, home: None):  # these are below /tmp
+                code = cli.main(['plugin', 'register', '--home', str(self.base / 'home'), '--dry-run'])
+            return code, output.getvalue(), errors.getvalue()
+        code, output, errors = register(own)
+        self.assertEqual(code, 0, errors)
+        self.assertEqual(json.loads(output)['sourceRoot'], str(self.repo))
+        code, output, errors = register(shared / 'link')
+        self.assertEqual((code, output), (2, ''))
+        self.assertIn('another user of this computer can change it', errors)
+        self.assertIn(f'chmod go-w {shared}`', errors)
+        self.assertNotIn(str(self.repo), errors)
+
+    def test_the_path_of_a_call_that_leads_through_the_link_of_another_user_is_refused(self):
+        """It leads to the registered root now, and Git follows it again later."""
+        shared = self.directory(self.base / 'shared', 0o777)
+        (shared / 'link').symlink_to(self.repo)
+        (self.base / 'own').symlink_to(self.repo)
+        operations = [{key: value for key, value in operation.items() if key != 'declaredWrites'}
+                      for operation in self.request['operations']]
+
+        def ask(repository, tree=None):
+            first = dict(operations[0], source={'kind': 'worktree', 'path': str(tree)}) if tree else operations[0]
+            return self.call('analyze-work', kind='git', request={
+                'gitAnalysisRequestVersion': '0.1.0-alpha', 'repository': str(repository),
+                'baseRevision': self.request['baseRevision'], 'operations': [first, *operations[1:]]})
+        for repository, tree in ((self.repo, None), (self.base / 'own', None), (self.repo, self.base / 'own')):
+            with self.subTest(repository=repository, tree=tree):
+                answer = ask(repository, tree)
+                self.assertEqual(answer['status'], 'ok', answer['summary'])
+        for repository, tree in ((shared / 'link', None), (self.repo, shared / 'link')):
+            with self.subTest(repository=repository, tree=tree):
+                answer = ask(repository, tree)
+                self.assertNotEqual(answer['status'], 'ok')
+                self.assertIn('another user of this computer can change it', answer['summary'])
+                self.assertIn('give the registered path itself', answer['summary'])
+
+    def test_a_server_starts_where_the_registered_place_is_open_now(self):
+        """Only its calls refuse: a run that was started there must stay visible, and the user must be able to finish it."""
+        plan = self.plan('started')
+        self.interrupted(plan)
+        resume = self.grant(plan, 'resume')
+        self.repo.chmod(0o777)
+        self.service = ToolingService(ToolingConfig(self.repo, self.results, self.grants, True))
+        self.assertEqual(self.call('analyze', request=self.request)['status'], 'refused')
+        for name, arguments in (('status', {}), ('recover', {'grantId': resume, 'action': 'resume'}), ('verify', {})):
+            with self.subTest(name):
+                answer = self.call(name, plan=plan, **arguments)
+                self.assertEqual(answer['status'], 'ok', answer['summary'])
 
     def test_only_these_callers_do_not_ask(self):
         """A command that is added later asks, because the check is the default of the one function that finds a checkout."""

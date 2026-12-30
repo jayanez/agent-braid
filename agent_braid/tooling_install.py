@@ -18,7 +18,7 @@ import tempfile
 import tomllib
 from typing import Callable
 
-from . import host_registry, jsonc
+from . import git_place, host_registry, jsonc
 
 SCHEMA = "agent-braid-installation/v0.1"
 MAX_CONFIG = 2 * 1024 * 1024
@@ -291,7 +291,14 @@ def _check_path(path: Path) -> None:
 
 
 def _canonical(path: Path) -> Path:
-    # Reject symlink spellings rather than granting an alias a wider root.
+    # Reject symlink spellings rather than granting an alias a wider root. The absolute form of a relative path has no
+    # links, so whether the way to the current directory went through one of another user is asked first.
+    try:
+        git_place.reached(path)
+    except git_place.Elsewhere as exc:
+        raise InstallationRefused(f"configured root is not accepted: {exc}") from exc
+    except OSError:
+        pass  # what follows says so
     absolute = path.expanduser().absolute()
     for part in (absolute, *absolute.parents):
         _require(not part.is_symlink(), "root must use its canonical path")
