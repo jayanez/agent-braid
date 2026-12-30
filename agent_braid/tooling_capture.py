@@ -8,6 +8,7 @@ decision verifier; the structural evaluator cannot authenticate them.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -17,7 +18,6 @@ import math
 import os
 from pathlib import Path
 import re
-import subprocess
 from typing import Any, Mapping, Protocol
 import uuid
 import threading
@@ -27,7 +27,9 @@ from . import tooling_subscription as subscription_policy
 from . import tooling_model_identity as model_identity_policy
 from . import tooling_subscription_estimate as estimate_policy
 from . import tooling_registration_v6 as source_registration
-from .git_analysis_env import absolute_search_path
+from . import git_adapter
+from .git_analysis_env import analysis_environment
+from .git_process import GitInfrastructureFailure
 from .tooling_fixtures import FixtureInventoryError, load_inventory
 
 
@@ -672,25 +674,41 @@ def _git_head(root: Path) -> str:
 
 
 def _git_dirty(root: Path) -> bool:
-    return bool(_git(root, "status", "--porcelain=v1", "--untracked-files=all"))
+    """Whether the checkout differs from HEAD, asked as an analysis asks for uncommitted work.
+
+    ``git status`` starts the file system monitor and the filters that the checkout names, and enters its submodules. The
+    adapter refuses a checkout with a filter or a hook in its configuration. It does not see work inside a submodule, so a
+    checkout with one is refused too.
+    """
+    env = analysis_environment()
+    place: dict = {}
+    with _refused_as_admission():
+        git_adapter._require_git(env, None)
+        changes, _, _ = git_adapter._snapshot(root, "HEAD", {"kind": "worktree", "path": str(root)}, env, place=place)
+        with git_adapter._private_index(root, env, None) as private:
+            entries = git_adapter._git(root, "ls-files", "-s", "-z", env=private)
+            # The snapshot compares the files with HEAD; a staged change can have been taken back in the file.
+            staged = git_adapter._git(root, "diff", "--cached", "--name-only", "-z", "HEAD", "--", env=private)
+    if any(entry.startswith(b"160000 ") for entry in entries.split(b"\0")):
+        raise CaptureAdmissionError("candidate checkout has a submodule, whose work is not observed")
+    return bool(changes or staged or place.get("nested"))
 
 
 def _git(root: Path, *args: str) -> str:
-    env = {"PATH": absolute_search_path(os.environ.get("PATH")), "LC_ALL": "C",
-           "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-           "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
+    with _refused_as_admission():
+        output = git_adapter._git(root, *args, env=analysis_environment())
     try:
-        result = subprocess.run(["git", "-C", str(root), *args], stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                env=env, timeout=8, check=True)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise CaptureAdmissionError("candidate Git identity could not be verified") from exc
-    if len(result.stdout) > 1024 * 1024:
-        raise CaptureAdmissionError("candidate Git observation exceeds its output limit")
-    try:
-        return result.stdout.decode("ascii").strip()
+        return output.decode("ascii").strip()
     except UnicodeError as exc:
         raise CaptureAdmissionError("candidate Git observation is malformed") from exc
+
+
+@contextmanager
+def _refused_as_admission():
+    try:
+        yield
+    except (OSError, ValueError, GitInfrastructureFailure) as exc:
+        raise CaptureAdmissionError("candidate Git identity could not be verified") from exc
 
 
 def _hash_file(path: Path, limit: int) -> str:

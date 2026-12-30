@@ -8,25 +8,31 @@ where the adapter could not read a path as text.
 """
 
 import contextlib
+import hashlib
 import io
 import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from agent_braid import (cli, forecast_worker, git_adapter, git_analysis_env, git_replay, git_runtime, ownership, tooling_fixtures,
-                         utility_fixtures)
+from agent_braid import (cli, forecast_worker, git_adapter, git_analysis_env, git_integration_prototype, git_replay, git_runtime,
+                         lightning_arm, lightning_hosts, lightning_runner, ownership, plugin_registry,
+                         system_one_verified_acquisition, tooling_capture, tooling_fixtures, utility_fixtures)
+from agent_braid.forecast_data import ForecastError
 from agent_braid.git_adapter import analyze_git_with_provenance
 from agent_braid.git_analysis_env import UnsafeGitCommand, analysis_command, analysis_environment
 from agent_braid.git_process import GitCommandBudget, GitExecutionTimeout
 from agent_braid.git_textual_merge import TextualMerge
 from agent_braid.plugin_hook_check import Workspace
+from tests.test_forecast_worker import TestControlVerifier, manifest
 
 
 def _git(repo, *args, data=None):
@@ -351,6 +357,21 @@ class EveryProgramTests(SubmoduleFixture):
             self.prepare(moved, self.with_submodule, self.with_submodule, ("sm", "a.txt"))
         self.assertFalse(self.marker.exists())
 
+    def test_the_prototype_starts_nothing(self):
+        real = GitCommandBudget
+        request = {"gitIntegrationPrototypeRequestVersion": "0.1.0-alpha", "repository": str(self.repo),
+                   "baseRevision": self.base, "targetRef": "refs/heads/target", "operations": [
+                       {"instanceId": name, "attemptId": name + "-1",
+                        "source": {"kind": "commit", "revision": _git(self.repo, "rev-parse", name)}, "dependencies": [],
+                        "reads": [], "writes": [path], "sharedResources": [], "footprintComplete": True}
+                       for name, path in (("left", "a.txt"), ("right", "b.txt"))]}
+        _git(self.repo, "-c", "core.fsmonitor=false", "update-ref", "refs/heads/target", self.base)
+        self.marker.unlink(missing_ok=True)  # the hook of the configuration sees that ref
+        with patch.object(git_integration_prototype, "GitCommandBudget",  # macOS cannot limit the memory of a child
+                          lambda **values: real(**{**values, "max_process_address_space_bytes": None})):
+            self.assertEqual(git_integration_prototype.run_prototype(request)["status"], "completed")
+        self.assertFalse(self.marker.exists())
+
     def test_uncommitted_work_is_refused_and_nothing_starts(self):
         with self.assertRaises(git_adapter.InvalidGitAnalysis):
             analyze_git_with_provenance(self.request({"kind": "worktree", "path": str(self.repo)}))
@@ -365,6 +386,59 @@ class EveryProgramTests(SubmoduleFixture):
         self.marker.unlink(missing_ok=True)
         report, _ = analyze_git_with_provenance(self.request({"kind": "worktree", "path": str(self.repo)}, base=self.base))
         self.assertEqual(len(report["interactions"]), 1)
+        self.assertFalse(self.marker.exists())
+
+
+class CandidateCheckoutTests(Fixture):
+    """``tooling_capture`` asks whether the candidate checkout is clean."""
+
+    def test_a_setting_that_starts_a_program_starts_nothing(self):
+        (self.repo / ".git" / "info" / "attributes").write_text("* filter=mine\n")
+        for key, refused in (("core.fsmonitor", False), ("filter.mine.clean", True), ("filter.mine.process", True),
+                             ("hook.mine.command", True)):
+            with self.subTest(key):
+                _git(self.repo, "config", key, str(self.tool))
+                (self.repo / "a.txt").write_text("base A\n")
+                self.marker.unlink(missing_ok=True)
+                if refused:
+                    with self.assertRaises(tooling_capture.CaptureAdmissionError):
+                        tooling_capture._git_dirty(self.repo)
+                else:
+                    self.assertTrue(tooling_capture._git_dirty(self.repo))
+                self.assertFalse(self.marker.exists())
+                _git(self.repo, "config", "--unset", key)
+
+    def test_a_git_that_ignores_the_overrides_is_refused(self):
+        with patch.object(git_analysis_env, "git_version", return_value=(2, 30, 9)), \
+                self.assertRaises(tooling_capture.CaptureAdmissionError) as caught:
+            tooling_capture._git_dirty(self.repo)
+        self.assertEqual(str(caught.exception.__cause__), git_analysis_env.GIT_TOO_OLD)
+
+    def test_every_kind_of_uncommitted_work_is_seen(self):
+        self.assertFalse(tooling_capture._git_dirty(self.repo))
+        os.utime(self.repo / "a.txt", (1, 1))
+        self.assertFalse(tooling_capture._git_dirty(self.repo))
+        (self.repo / "new.txt").write_text("new\n")
+        self.assertTrue(tooling_capture._git_dirty(self.repo))
+        (self.repo / "new.txt").unlink()
+        self.repository(self.repo / "nested", {"n.txt": "n\n"})
+        self.assertTrue(tooling_capture._git_dirty(self.repo))
+        shutil.rmtree(self.repo / "nested")
+        (self.repo / "a.txt").write_text("staged\n")
+        _git(self.repo, "add", "a.txt")
+        (self.repo / "a.txt").write_text("base a\n")  # as in HEAD again, and the index is not
+        self.assertTrue(tooling_capture._git_dirty(self.repo))
+
+
+class CandidateSubmoduleTests(SubmoduleFixture):
+    def test_a_checkout_with_a_submodule_is_refused_and_nothing_starts(self):
+        _git(self.submodule, "config", "core.fsmonitor", str(self.tool))
+        _git(self.repo, "add", "sm")
+        _git(self.repo, "commit", "-q", "-m", "moved")
+        (self.submodule / "s.txt").write_text("edited\n")
+        self.marker.unlink(missing_ok=True)
+        with self.assertRaisesRegex(tooling_capture.CaptureAdmissionError, "submodule"):
+            tooling_capture._git_dirty(self.repo)
         self.assertFalse(self.marker.exists())
 
 
@@ -522,6 +596,17 @@ class ConfiguredCommandTests(Fixture):
             with self.subTest(helper=helper), self.assertRaises(git_adapter.InvalidGitAnalysis):
                 analyze_git_with_provenance(self.request({"kind": "commit", "revision": "left"}))
             self.assertFalse(self.marker.exists())
+
+    def test_an_acquisition_starts_no_transport_without_a_name(self):
+        """An empty list of transports has one entry, the empty name, so Git allowed an alias of ``remote-``."""
+        self.missing()
+        _git(self.repo, "config", "remote.promise.vcs", "")
+        _git(self.repo, "config", "alias.remote-", f"!{self.tool}")
+        reader = system_one_verified_acquisition._Reader(
+            self.repo, GitCommandBudget(temp_root=self.root / "none"), lambda _: 10 ** 10, lambda *_: None)
+        blob = _git(self.repo, "rev-parse", "right:b.txt")
+        self.assertNotEqual(reader.git("cat-file", "-s", blob, allow_failure=True).returncode, 0)
+        self.assertFalse(self.marker.exists())
 
     def test_a_configuration_that_cannot_be_read_refuses_the_working_tree(self):
         source, real = self.edited(), git_adapter._git_result
@@ -924,6 +1009,97 @@ class HelperTests(unittest.TestCase):
                 for env in (utility_fixtures._environment(Path(directory)), forecast_worker.DockerCPUWorker._env(worker)):
                     self.assertTrue(all(os.path.isabs(entry) for entry in env["PATH"].split(os.pathsep)))
             self.assertFalse(marker.exists())
+
+    def test_a_container_engine_in_the_current_directory_is_not_used(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory), \
+                socket.socket(socket.AF_UNIX) as engine:
+            engine.bind("engine.sock")
+            checkpoint = Path(directory, "checkpoint").resolve()
+            checkpoint.mkdir(0o700)
+            changed = manifest()
+            changed["checkpointDirectory"] = str(checkpoint)
+            for name in changed["files"]:
+                (checkpoint / name).write_bytes(b"synthetic")
+                (checkpoint / name).chmod(0o600)
+                changed["files"][name] = hashlib.sha256(b"synthetic").hexdigest()
+            Path("docker").write_text("#!/bin/sh\n")
+            Path("docker").chmod(0o755)
+            worker = forecast_worker.DockerCPUWorker(changed, artifact_verifier=TestControlVerifier())
+            worker.manifest["engineSocket"] = "engine.sock"  # the absolute path can be too long for a socket
+            with patch.dict(os.environ, {"PATH": f".:{directory}/empty"}), \
+                    self.assertRaisesRegex(ForecastError, "^docker-unavailable$"):
+                worker._checkpoint(time.monotonic() + 2, threading.Event())
+
+    def test_a_git_in_the_current_directory_is_not_started(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            repo, here, marker = root / "repo", root / "here", root / "marker"
+            repo.mkdir()
+            here.mkdir()
+            (repo / "skill.md").write_text("seed\n")
+            _git(repo, "init", "-q")
+            _git(repo, "add", "skill.md")
+            _git(repo, "-c", "user.name=Agent Braid Test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "base")
+            head = _git(repo, "rev-parse", "HEAD")
+            (here / "git").write_text(f"#!/bin/sh\necho ran >> '{marker}'\nexit 1\n")
+            (here / "git").chmod(0o755)
+            seed = {"commit": head, "workingTree": False, "seedSkillSha256": hashlib.sha256(b"seed\n").hexdigest()}
+
+            def refused(call, *args):
+                with self.assertRaises(lightning_runner.RunnerError) as caught:
+                    call(*args)
+                return caught.exception.code
+
+            with contextlib.chdir(here), patch.dict(os.environ, {"PATH": f".:{os.environ['PATH']}"}), \
+                    patch.object(lightning_runner, "checkout_root", return_value=repo):
+                for name, call, expected in (
+                        ("plugin_registry._git", lambda: plugin_registry._git("-C", str(repo), "rev-parse", "HEAD").stdout,
+                         head.encode() + b"\n"),
+                        ("source_skill, final", lambda: lightning_arm.source_skill("final", "skill.md", repo)[1]["commit"], head),
+                        ("source_skill, baseline", lambda: refused(lightning_arm.source_skill, "baseline", "skill.md", repo),
+                         "config-shape"),
+                        ("journaled_seed", lambda: lightning_arm.journaled_seed(repo, "skill.md", seed), "seed\n"),
+                        ("build_pinned_plugin", lambda: refused(lightning_runner.build_pinned_plugin, "0" * 40, root / "work", root),
+                         "source-unavailable")):
+                    with self.subTest(name):
+                        marker.unlink(missing_ok=True)
+                        try:
+                            self.assertEqual(call(), expected)
+                        finally:
+                            self.assertFalse(marker.exists(), "the planted program started")
+
+    def test_the_copy_of_the_search_path_gives_the_same_answer(self):
+        for value in ("", ".", ":/bin", ".:/bin::rel/bin:/usr/bin"):
+            with self.subTest(value), patch.dict(os.environ, {"PATH": value}):
+                self.assertEqual(lightning_runner._search_path(), git_analysis_env.absolute_search_path(value))
+
+    def test_a_run_starts_no_ps_and_no_sandbox_exec_from_the_current_directory(self):
+        # Both calls are refused early here, after the line that cleans the search path of the process
+        calls = {"run": lambda: lightning_runner.run(None, {"rollout": {"parallel": 1}}, prompt_set="spec090-gate-a-twin"),
+                 "run_lab_session": lambda: lightning_runner.run_lab_session(
+                     None, "r1", None, arms={}, prompt_file="", blocks=[], prompt_set="", config={"rollout": {"parallel": 1}},
+                     model=None)}
+        for name, call in calls.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                marker = Path(directory).resolve() / "marker"
+                for program in ("ps", "sandbox-exec"):
+                    Path(directory, program).write_text(f"#!/bin/sh\necho ran >> '{marker}'\n")
+                    Path(directory, program).chmod(0o755)
+                with contextlib.chdir(directory), patch.dict(os.environ, {"PATH": f".:{os.environ['PATH']}"}):
+                    with self.assertRaises(lightning_runner.RunnerError) as caught:
+                        call()
+                    self.assertEqual(caught.exception.code, "owner-yes-missing")
+                    self.assertTrue(lightning_hosts.process_list())
+                    tool = lightning_hosts.OsSandbox([]).tool
+                self.assertFalse(marker.exists(), "the planted ps started")
+                self.assertTrue(tool is None or os.path.isabs(tool), tool)
+
+    def test_a_host_in_the_current_directory_is_not_found(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "claude").write_text("#!/bin/sh\n")
+            Path(directory, "claude").chmod(0o755)
+            with contextlib.chdir(directory), patch.dict(os.environ, {"PATH": f".:{directory}/empty"}):
+                self.assertIsNone(lightning_runner._host_binary("claude-code"))
 
 
 class PipeTests(Fixture):

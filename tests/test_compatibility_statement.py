@@ -23,6 +23,7 @@ import jsonschema
 from agent_braid import analysis, analyze_work_schema, cli, plugin_mcp, plugin_registry
 from agent_braid import tooling_mcp as core
 from agent_braid import tooling_telemetry
+from scripts import build_native_plugin
 from tests.test_spec069_schema_delivery import FAKE_TYPES, _Router
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -152,6 +153,12 @@ class StatementTests(unittest.TestCase):
     def test_the_named_test_files_exist(self):
         for name in re.findall(r"`(tests/\w+\.py)`", section("## Tests")):
             self.assertTrue((ROOT / name).is_file(), name)
+
+
+class MigrationTests(unittest.TestCase):
+    def test_the_note_names_every_module_that_the_package_leaves_out(self):
+        row = next(line for line in section("## Migration notes").splitlines() if "no longer have" in line and "Python modules" in line)
+        self.assertEqual(set(re.findall(r"`(\w+)`", row.split("|")[2])), build_native_plugin.laboratory_modules())
 
 
 class ToolTests(unittest.TestCase):

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """SPEC-074 REQ-003 / SC-003 (T004): typed placeholders and a clean post-redaction scan."""
 import json
+from time import perf_counter
 import unittest
 from unittest.mock import patch
 
@@ -33,6 +34,57 @@ class RedactTests(unittest.TestCase):
                 out = red.clean_text(text)
                 self.assertIn(placeholder, out)
                 self.assertEqual(red.scan(out), [])
+
+    def test_every_form_of_a_token_goes(self):
+        # Parts are joined here, so that no scanner takes this file for one that holds a credential.
+        body = 'a1B2c3D4e5F6g7H8i9J0'
+        jwt = 'ey' + 'JhbGciOiJub25lIn0.' + 'ey' + 'JzdWIiOjF9.' + 'c2lnbmF0dXJl'
+        values = ['gh' + f'{k}_' + body for k in 'pousr'] + ['gl' + 'pat-' + body, jwt]
+        values += ['xo' + f'x{k}-' + '1234567890-abc' for k in 'abcdeprs']
+        red, secrets = redactor(), lightning_hosts.Secrets()
+        for value in values:
+            with self.subTest(value[:7]):
+                self.assertEqual(red.scan(f'a {value} b'), ['token'])
+                self.assertEqual(red.clean_text(f'a "{value}" b'), 'a "[REDACTED:token]" b')
+                self.assertEqual(red.redact('x%20' + value.replace('-', '%2D').replace('.', '%2E').replace('_', '%5F')),
+                                 '[REDACTED:encoded]')
+                self.assertEqual(red.redact(f'a-{value}'), 'a-[REDACTED:token]')
+                self.assertEqual(secrets.redact(f'a {value} b'), 'a [REDACTED] b')
+                self.assertTrue(secrets.scan(value))
+                with self.assertRaises(r.RedactionError):
+                    red.clean([value[:6], value[6:]])
+
+    def test_no_part_of_a_slack_cookie_stays(self):
+        # The value is base64: raw it has "+", "/" and "=", and in a cookie or in JSON text these are escaped.
+        plain = 'xo' + 'xd-' + 'AbCdEfGhIjKl+OpQrStUv/wxyz0123456789=='
+        short = 'xo' + 'xd-' + 'AbCd+qrst/zz=='
+        red, secrets = redactor(), lightning_hosts.Secrets()
+        for value in (plain, short):
+            percent = value.replace('+', '%2B').replace('/', '%2F').replace('=', '%3D')
+            for form in (value, percent, percent.lower(), percent.replace('%', '%25'),
+                         value.replace('+', '\\u002B').replace('/', '\\u002f').replace('=', '\\u003D'), value.replace('/', '\\/')):
+                with self.subTest(form[5:]):
+                    self.assertEqual(red.scan(f'a {form} b'), ['token'])
+                    self.assertEqual(red.clean_text(f'Cookie: d={form}; b'), 'Cookie: d=[REDACTED:token]; b')
+                    self.assertEqual(red.clean_text(f'the token {form} b'), 'the token [REDACTED:token] b')
+                    self.assertEqual(secrets.redact(f'a {form} b'), 'a [REDACTED] b')
+                    with self.assertRaises(r.RedactionError):
+                        red.clean([form[:6], form[6:]])
+
+    def test_ordinary_text_near_a_token_stays(self):
+        for text in ('the prefix glpat- and ghr_ and xoxc-', 'eyJhbGciOiJ9 alone', 'eyJhbGciOiJ9.two', 'keyJson.parser.test',
+                     'glpat-short', 'xoxe-hugs', 'xoxd-hugs', 'xoxd-a%20b', 'ghr_short'):
+            with self.subTest(text):
+                self.assertEqual(redactor().clean_text(text), text)
+
+    def test_a_long_text_that_is_almost_a_token_is_read_fast(self):
+        head = 'eyJ' + 'a' * 8
+        for part in ('eyJ-', head, head + '-', head + '_', 'token ', 'token%20', 'bearer\\n', '-----BEGIN PRIVATE KEY-----', head + '.', head + '.a-', 'glpat-', 'ghr_', 'xoxe-', 'xoxd-', 'xoxd-a%2B ', 'xoxd-%', (head + '-') * 340 + '.'):
+            with self.subTest(part[:14]):
+                start = perf_counter()
+                for pattern in (*r.SECRET_PATTERNS, r.BEARER, r.PRIVATE_KEY):
+                    pattern.sub('', part * (100_000 // len(part)) + '!')
+                self.assertLess(perf_counter() - start, 2)
 
     def test_email_tags_are_stable_within_a_run_and_unlinkable_across_runs(self):
         first, again, other = redactor(), redactor(), redactor(bytes(16))

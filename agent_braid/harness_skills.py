@@ -29,7 +29,7 @@ pinned constraints, the quoting and the absence of any authority field.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 import unicodedata
@@ -223,12 +223,21 @@ def _closure(name: str, deps: Mapping[str, tuple], stack: tuple = ()) -> list[st
     return order
 
 
+def _view(raw: bytes, reason: str) -> Mapping[str, Any]:
+    value = _parse(raw, reason)
+    _require(canonical(value) == raw, reason)
+    return freeze(value)
+
+
 @dataclass(frozen=True)
 class SkillCatalog:
-    """Immutable descriptor-only catalog; construction is not independent verification."""
+    """Immutable descriptor-only catalog, made from its bytes only; construction is not independent verification."""
 
-    data: Mapping[str, Any]
     canonical_bytes: bytes
+    data: Mapping[str, Any] = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "data", _view(self.canonical_bytes, "invalid-catalog"))
 
     @property
     def sha256(self) -> str:
@@ -335,7 +344,7 @@ def compile_catalog(profile_raw: bytes, *, expected_profile_sha256: str,
             "limits": {"maxSkills": MAX_SKILLS, "maxContextEntries": _ENTRIES,
                        "maxContextBytes": _BYTES},
             "executionAuthorization": False}
-    return SkillCatalog(freeze(wire), canonical(wire))
+    return SkillCatalog(canonical(wire))
 
 
 def verify_catalog(raw: bytes, *, expected_sha256: str, profile_raw: bytes,
@@ -353,10 +362,13 @@ def verify_catalog(raw: bytes, *, expected_sha256: str, profile_raw: bytes,
 # --- reusable workflow profile ---------------------------------------------
 @dataclass(frozen=True)
 class WorkflowProfile:
-    """Immutable ordered skill steps with a context budget, bound to one catalog."""
+    """Immutable ordered skill steps with a context budget, bound to one catalog and made from its bytes only."""
 
-    data: Mapping[str, Any]
     canonical_bytes: bytes
+    data: Mapping[str, Any] = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "data", _view(self.canonical_bytes, "invalid-workflow"))
 
     @property
     def sha256(self) -> str:
@@ -386,6 +398,7 @@ def _budget(value: Any) -> tuple[int, int]:
 def compile_workflow(raw: bytes, *, catalog: SkillCatalog, expected_sha256: str) -> WorkflowProfile:
     """Compile an exact workflow record against ``catalog``; the worst case must fit its budget."""
     _hash(expected_sha256, "invalid-expected-hash")
+    _require(type(catalog) is SkillCatalog, "invalid-catalog")
     value = _parse(raw, "invalid-workflow")
     _require(sha256(canonical(value)).hexdigest() == expected_sha256, "workflow-drift")
     _require(set(value) == {"format", "name", "catalogSha256", "steps", "budget",
@@ -406,7 +419,7 @@ def compile_workflow(raw: bytes, *, catalog: SkillCatalog, expected_sha256: str)
         needed.extend(n for n in catalog.closure(step) if n not in needed)
     size = sum(catalog._lookup(n)["sizeBytes"] for n in needed)
     _require(len(needed) <= entries and size <= total, "context-budget-exceeded")
-    return WorkflowProfile(freeze(value), canonical(value))
+    return WorkflowProfile(canonical(value))
 
 
 # --- lazy session ----------------------------------------------------------
@@ -427,17 +440,17 @@ class SkillSession:
         _require(workflow is None or type(workflow) is WorkflowProfile, "invalid-workflow")
         self._catalog = catalog
         self._constraints = _constraints(constraints)
-        self._workflow = workflow
         self._loaded: dict[str, bytes] = {}
         self._cursor = 0
         if workflow is None:
             self._entries, self._bytes = _ENTRIES, _BYTES
             self._allowed = None
         else:
-            _require(workflow.catalog_sha256 == catalog.sha256, "stale-catalog")
+            workflow = compile_workflow(workflow.canonical_bytes, catalog=catalog, expected_sha256=workflow.sha256)
             budget = workflow.data["budget"]
             self._entries, self._bytes = budget["maxEntries"], budget["maxTotalBytes"]
             self._allowed = frozenset(n for s in workflow.steps for n in catalog.closure(s))
+        self._workflow = workflow
 
     @property
     def constraints_sha256(self) -> str:

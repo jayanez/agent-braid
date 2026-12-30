@@ -31,8 +31,8 @@ MAX_TIME = 1 << 40
 MAX_COUNT = 65_536
 REDACTED = "[REDACTED]"
 # Text that looks like a credential, redacted whether or not the inventory lists it (R4). The shapes are those of
-# the bundle scan of the laboratory and the token shapes of ``lightning_redact``; a test compares what both find.
-# Every shape is made of ``_TOKEN`` characters, so it lies in one run of them. A run of ``LONG_RUN`` or more goes
+# the bundle scan of the laboratory and the token shapes of ``lightning_redact``; one table of a test holds what both find.
+# Every shape of ``_shapes`` is made of ``_TOKEN`` characters, so it lies in one run of them. A run of ``LONG_RUN`` or more goes
 # whole or has no long part, and in a path one over ``MAX_FIELD_BYTES`` goes whole, so hostile text gives a shape
 # little to read.
 LONG_RUN = 40
@@ -79,14 +79,19 @@ def _shapes(path: bool) -> re.Pattern[str]:
         r"AKIA[0-9A-Z]{16}", rf"AIza{name}[0-9A-Za-z_-]{{20,}}",
         rf"(?:{_EDGE}github_pat_{name}|github_pat_{inside})[A-Za-z0-9_]{{20,}}",
         rf"(?:{_EDGE}(?:glpat-|ya29\.){name}|(?:glpat-|ya29\.){inside})[A-Za-z0-9_-]{{20,}}",
-        rf"(?:{_EDGE}xox[abcdeprs]-|xox[abcdeprs]-{name})(?=[A-Za-z-]{{0,64}}[0-9])[A-Za-z0-9-]{{10,}}",
+        rf"(?:{_EDGE}xox[abceprs]-|xox[abceprs]-{name})(?=[A-Za-z-]{{0,64}}[0-9])[A-Za-z0-9-]{{10,}}",
         rf"{_EDGE}sk-{plain}")
     return re.compile(f"(?=({'|'.join(shapes)}))")  # a lookahead, so that a shape inside another one is found too
 
 
 _SHAPES = {path: _shapes(path) for path in (False, True)}
-_BEARER = {False: re.compile(r"(?i)\b(?:bearer|token)\s+[A-Za-z0-9._~+/-]{16,}=*"),
-           True: re.compile(rf"\b(?i:bearer|token)\s+{_NO_NAMES}[A-Za-z0-9._~+/-]{{16,}}=*")}
+# A value that a cookie, a header or JSON text can escape: "%2B" or "\u002B" for "+", "\/" for "/". So these two are not
+# in one run of ``_TOKEN``. The value of a Slack cookie is base64; an ordinary name has no digit and no escape there.
+_ESCAPE = r"\\+/|\\+u[0-9A-Fa-f]{4}|%[0-9A-Fa-f]{2}"
+_COOKIE = {path: re.compile(rf"xoxd-(?=[A-Za-z_-]{{0,64}}(?:[0-9+={'' if path else '/'}]|{_ESCAPE}))"
+                            rf"(?:[A-Za-z0-9+/_-]|{_ESCAPE}){{10,}}={{0,2}}") for path in (False, True)}
+_BEARER = {path: re.compile(rf"{_EDGE}(?i:bearer|token)(?:\s|\\+[nrt]|%(?:25)*(?:20|0[AD]))+{_NO_NAMES if path else ''}"
+                            rf"(?:[A-Za-z0-9._~+/-]|{_ESCAPE}){{16,}}=*") for path in (False, True)}
 TERMINALS = ("completed", "failed", "interrupted", "refused")
 _ALL_TERMINALS = (*TERMINALS, "unobserved")
 _KINDS = frozenset({"start", "message", "tool", "effect", "terminal", "error"})
@@ -212,7 +217,7 @@ def _secret_spans(text: str, secrets: Sequence[str], *, path: bool = False) -> l
 
     In a ``path`` or an identifier a long run is no sign of a credential, so only the known shapes count.
     """
-    spans = [match.span() for shape in (_PEM, _BEARER[path]) for match in shape.finditer(text)]
+    spans = [match.span() for shape in (_PEM, _BEARER[path], _COOKIE[path]) for match in shape.finditer(text)]
     for secret in secrets:
         start = text.find(secret)
         while start >= 0:

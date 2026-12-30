@@ -529,9 +529,8 @@ class OrchestrationTests(unittest.TestCase):
         data = compile_plan(make_spec_plan()).to_dict()
         data["admission"] = {"state": "implemented", "blocker": None}
         data["executionAuthorization"] = True
-        self.refuses("plan-not-compiled", ho.OrchestrationPlan, freeze(data), canonical(data))
-        self.refuses("plan-not-compiled", ho.OrchestrationPlan, freeze(data), canonical(data),
-                     object())
+        self.refuses("plan-not-compiled", ho.OrchestrationPlan, canonical(data))
+        self.refuses("plan-not-compiled", ho.OrchestrationPlan, canonical(data), object())
         self.refuses("unknown-role", compile_plan(make_spec_plan()).role, "ghost")
 
     def test_budget_refusals(self):

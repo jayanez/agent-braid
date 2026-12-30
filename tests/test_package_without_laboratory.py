@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The wheel, the source distribution and the plugin leave out the laboratory modules of SPEC-065, and nothing packaged needs them."""
+"""The wheel, the source distribution and the plugin leave out the laboratory modules, and nothing packaged needs them."""
 import functools
 from pathlib import Path
 import shutil
@@ -16,7 +16,8 @@ from tests.test_view_packaging import load_build_support, require_build_backend,
 
 ROOT = Path(__file__).resolve().parents[1]
 LEFT_OUT = {'harness_containment_macos', 'harness_host_claude', 'harness_hosts', 'harness_hosts_native', 'harness_qualification_probes',
-            'harness_quota', 'harness_t014_native', 'harness_transport_claude'}
+            'harness_quota', 'harness_t014_native', 'harness_transport_claude', 'm4_real_workload', 'm4_real_workload_trials',
+            'tooling_measurements'}
 PACKAGES = ('agent_braid', 'research', 'research/lab')
 
 # Prints the names of the two files; what the build backend prints goes to standard error.
@@ -50,7 +51,7 @@ class LaboratoryCase(unittest.TestCase):
 
 
 class ListTests(LaboratoryCase):
-    def test_the_filter_and_the_builder_have_the_eight_modules_and_each_is_a_file(self):
+    def test_the_filter_and_the_builder_have_the_same_modules_and_each_is_a_file(self):
         self.assertEqual(set(load_build_support().LABORATORY_MODULES), LEFT_OUT)
         self.assertEqual(build_native_plugin.laboratory_modules(), LEFT_OUT)
         for name in LEFT_OUT:
@@ -140,7 +141,7 @@ class WheelCheckTests(LaboratoryCase):
 class BuiltDistributionTests(LaboratoryCase):
     """Needs setuptools 77 or later, like the build tests of the viewer."""
 
-    def test_the_wheel_and_the_source_distribution_have_every_module_but_the_eight(self):
+    def test_the_wheel_and_the_source_distribution_have_every_module_but_these(self):
         require_build_backend()
         source = self.root / 'source'
         for raw in subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).split(b'\0'):

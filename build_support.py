@@ -8,13 +8,15 @@ from setuptools.command.build_py import build_py
 # The first-party activity-viewer web bundle (SPEC-061 T043) with its vendored files, manifest and licence.
 VIEW_WEB_SOURCE = Path(__file__).resolve().parent / "integrations" / "agent-braid-view" / "web"
 
-# The modules of agent_braid that stay in the repository and out of the wheel, the source distribution and the plugin: the
-# laboratory that starts native host sessions (SPEC-065). No command, tool or skill uses them; they need the scripts of a
-# checkout, an account of their own and a qualification. So their open findings are not in what a user installs (AXM-06).
-# scripts/build_native_plugin.py reads this list from the text of this file.
+# The modules of agent_braid that stay in the repository and out of the wheel, the source distribution and the plugin. The first
+# eight are the laboratory that starts native host sessions (SPEC-065); they need the scripts of a checkout, an account of their
+# own and a qualification. The last three are measurements that only scripts of a checkout run (SPEC-038, SPEC-044); records hold
+# the hash of their bytes, so they are not corrected. No command, tool or skill uses any of them, so their open findings are not
+# in what a user installs (AXM-06). scripts/build_native_plugin.py reads this list from the text of this file.
 LABORATORY_MODULES = (
     "harness_containment_macos", "harness_host_claude", "harness_hosts", "harness_hosts_native", "harness_qualification_probes",
-    "harness_quota", "harness_t014_native", "harness_transport_claude")
+    "harness_quota", "harness_t014_native", "harness_transport_claude",
+    "m4_real_workload", "m4_real_workload_trials", "tooling_measurements")
 
 
 def _view_web_files(source):

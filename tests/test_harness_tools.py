@@ -447,21 +447,22 @@ class ToolContractTests(unittest.TestCase):
         forged = good.to_dict()
         forged["writes"] = ["out/evil.txt", "out/report.txt"]
         forged["limits"]["maxOps"] = 64
-        bad = ht.ToolContract(freeze(forged), good.canonical_bytes)
-        fal = ht.ToolAllowlist(allow.data, allow.canonical_bytes, {"count-words": bad})
+        bad = ht.ToolContract(good.canonical_bytes)
+        object.__setattr__(bad, "data", freeze(forged))
+        fal = ht.ToolAllowlist(allow.canonical_bytes, {"count-words": bad})
         self.refuses("contract-drift", self.run_tool, fal)
         # Forged admission on an E3 contract cannot reach execution either.
         e3 = allowlist_for(make_spec(effectClass="E3")).contracts["count-words"].to_dict()
         e3["admission"] = {"state": "implemented", "blocker": None}
-        liar = ht.ToolContract(freeze(e3), canonical(e3))
+        liar = ht.ToolContract(canonical(e3))
         e3_allow = allowlist_for(make_spec(effectClass="E3"))
-        fal = ht.ToolAllowlist(e3_allow.data, e3_allow.canonical_bytes, {"count-words": liar})
+        fal = ht.ToolAllowlist(e3_allow.canonical_bytes, {"count-words": liar})
         self.refuses_any(fal)
         # Allowlist data that disagrees with its bytes, and a contract missing from its list.
-        tampered = ht.ToolAllowlist(freeze({**thaw(allow.data), "tools": []}),
-                                    allow.canonical_bytes, allow.contracts)
+        tampered = ht.ToolAllowlist(allow.canonical_bytes, allow.contracts)
+        object.__setattr__(tampered, "data", freeze({**thaw(allow.data), "tools": []}))
         self.refuses("contract-drift", self.run_tool, tampered)
-        stray = ht.ToolAllowlist(allow.data, allow.canonical_bytes, {"other": good})
+        stray = ht.ToolAllowlist(allow.canonical_bytes, {"other": good})
         self.refuses("helper-not-allowlisted", self.run_tool, stray)
 
     def refuses_any(self, allowlist):
@@ -507,8 +508,7 @@ class ToolContractTests(unittest.TestCase):
     def test_run_rechecks_contract_identity_inside_the_allowlist(self):
         allow = allowlist_for(make_spec())
         looser = compile_spec(make_spec(limits={**make_spec()["limits"], "timeoutMs": 2000}))
-        forged = ht.ToolAllowlist(allow.data, allow.canonical_bytes,
-                                  {"count-words": looser})
+        forged = ht.ToolAllowlist(allow.canonical_bytes, {"count-words": looser})
         self.refuses("contract-drift", self.run_tool, forged)
         self.refuses("invalid-allowlist", self.run_tool, {"tools": []})
 
@@ -965,8 +965,8 @@ class SubprocessAdapterTests(unittest.TestCase):
 
     def test_forged_exec_view_is_refused(self):
         s = Scenario()
-        forged = ht.HelperExec(freeze({**thaw(s.record.data), "env": []}),
-                               s.record.canonical_bytes)
+        forged = ht.HelperExec(s.record.canonical_bytes)
+        object.__setattr__(forged, "data", freeze({**thaw(s.record.data), "env": []}))
         self.refuses("exec-drift", s.run, exec_record=forged)
         self.refuses("invalid-exec", s.run, exec_record=thaw(s.record.data))
         self.assertEqual(s.executor.requests, [])
@@ -974,8 +974,8 @@ class SubprocessAdapterTests(unittest.TestCase):
     def test_mutation_control_exec_view_drift(self):
         def build(m):
             s = Scenario(m)
-            forged = m.HelperExec(freeze({**thaw(s.record.data), "env": []}),
-                                  s.record.canonical_bytes)
+            forged = m.HelperExec(s.record.canonical_bytes)
+            object.__setattr__(forged, "data", freeze({**thaw(s.record.data), "env": []}))
             return lambda: s.run(exec_record=forged)
         self.mutation_accepts(
             '_require(canonical(exec_record.data) == record.canonical_bytes, "exec-drift")',

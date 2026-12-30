@@ -49,8 +49,8 @@ The CLI through the plugin `launch` is the only shipped path: an agent uses the 
 when told to run `launch` from a shell.
 
 After `0.1.0-alpha.10` the plugin and the Python package leave out the eight modules that start and
-contain native sessions, the list `LABORATORY_MODULES` of `build_support.py`. Native sessions run
-from a checkout only. No command below uses these modules. The published `0.1.0-alpha.10` still
+contain native sessions, the first eight of the list `LABORATORY_MODULES` of `build_support.py`.
+Native sessions run from a checkout only. No command below uses these modules. The published `0.1.0-alpha.10` still
 has them.
 
 - SPEC-080, a read-only skill in every host

@@ -25,18 +25,18 @@ sandboxed, and enforced containment is the SPEC-048/T008 qualification.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from hashlib import sha256
 import re
 from typing import Any, NoReturn
 
 from .analysis import InvalidAnalysis, analyze
 from .harness_components import (
-    EFFECTS, ComponentProfile, ProfileError, _hash, _keys, _parse, _require)
+    EFFECTS, ComponentProfile, ProfileError, _hash, _keys, _parse, _require, parse_profile)
 from .harness_tools import (
     MAX_READS, MAX_TOOLS, MAX_WRITE_FILE, MAX_WRITES, WRITE_ROOT,
     WRITE_SUFFIXES, ToolAllowlist, ToolResult, _schema, _size, _sorted_unique, _tool_path, _typed,
-    run_tool)
+    run_tool, verify_allowlist)
 from .system_one import canonical, digest, freeze, thaw
 
 _MINT = object()
@@ -123,6 +123,13 @@ def _role(role: Any, profile: ComponentProfile) -> None:
     _require(fits[effect], "undeclared-effect")
     _schema(role["output"])
     _require(role["output"], "invalid-schema")
+
+
+def _allowlist(value: Any) -> ToolAllowlist:
+    """The allowlist and its contracts, read again from their bytes: the data of an instance can say something else."""
+    _require(type(value) is ToolAllowlist, "invalid-allowlist")
+    return verify_allowlist(value.canonical_bytes, expected_sha256=value.sha256,
+                            contract_raws=[c.canonical_bytes for c in value.contracts.values()])
 
 
 def _tool_scope(role: dict, allowlist: ToolAllowlist | None) -> None:
@@ -232,13 +239,14 @@ def _build(spec: dict, input_sha: str, profile: ComponentProfile,
 class OrchestrationPlan:
     """Immutable plan; construction is not independent verification or authority."""
 
-    data: Mapping[str, Any]
     canonical_bytes: bytes
-    _mint: object = field(default=None, repr=False, compare=False)
+    data: Mapping[str, Any] = field(init=False)
+    _mint: InitVar[object] = None
 
-    def __post_init__(self) -> None:
-        # Only compile_plan/verify_plan can mint a plan; a hand-built one never runs.
-        _require(self._mint is _MINT, "plan-not-compiled")
+    def __post_init__(self, _mint: object) -> None:
+        # Only compile_plan/verify_plan can mint a plan; a hand-built one never runs, nor a copy by ``dataclasses.replace``.
+        _require(_mint is _MINT, "plan-not-compiled")
+        object.__setattr__(self, "data", freeze(_parse(self.canonical_bytes)))
 
     @property
     def sha256(self) -> str:
@@ -261,14 +269,14 @@ def compile_plan(raw: bytes, *, expected_input_sha256: str, profile: ComponentPr
                  allowlist: ToolAllowlist | None = None) -> OrchestrationPlan:
     """Compile one trusted role spec into an immutable, blocked, non-authorizing plan."""
     _hash(expected_input_sha256, "invalid-expected-hash")
-    _require(isinstance(profile, ComponentProfile), "profile-mismatch")
-    _require(allowlist is None or (isinstance(allowlist, ToolAllowlist) and
-                                   canonical(allowlist.data) == allowlist.canonical_bytes),
-             "invalid-allowlist")
+    _require(type(profile) is ComponentProfile, "profile-mismatch")
+    profile = parse_profile(profile.canonical_bytes)
+    if allowlist is not None:
+        allowlist = _allowlist(allowlist)
     spec = _parse(raw)
     _require(digest(spec) == expected_input_sha256, "input-drift")
     plan = _build(spec, expected_input_sha256, profile, allowlist)
-    return OrchestrationPlan(freeze(plan), canonical(plan), _MINT)
+    return OrchestrationPlan(canonical(plan), _MINT)
 
 
 def verify_plan(raw: bytes, *, expected_sha256: str, profile: ComponentProfile,
@@ -313,7 +321,7 @@ def verify_handoff(plan: OrchestrationPlan, role_id: str, raw: bytes, *,
                    expected_sha256: str) -> Mapping[str, Any]:
     """Reparse one handoff against the plan's schema and a trusted full hash."""
     _hash(expected_sha256, "invalid-expected-hash")
-    _require(isinstance(plan, OrchestrationPlan) and role_id in plan.order, "unknown-role")
+    _require(type(plan) is OrchestrationPlan and role_id in plan.order, "unknown-role")
     value = _parse(raw)
     _require(digest(value) == expected_sha256, "handoff-drift")
     return _handoff_body(plan, role_id, value)
@@ -474,13 +482,15 @@ def run_plan(plan: OrchestrationPlan, handlers: Mapping[str, Callable],
     surfaced as a handler exception) and a failed reference end the run as
     ``failed``; scope violations raise.
     """
-    _require(isinstance(plan, OrchestrationPlan) and
+    _require(type(plan) is OrchestrationPlan and
              canonical(plan.data) == plan.canonical_bytes, "plan-drift")
     _require(isinstance(handlers, Mapping) and set(handlers) == set(plan.order) and
              all(callable(h) for h in handlers.values()), "helper-missing")
     _require(callable(checker) and all(checker is not h for h in handlers.values()) and
              callable(cancel), "checker-not-independent")
     _require(isinstance(files, Mapping), "invalid-input")
+    if allowlist is not None:
+        allowlist = _allowlist(allowlist)
     _require(plan.data["allowlistSha256"] is None or
              (allowlist is not None and allowlist.sha256 == plan.data["allowlistSha256"]),
              "invalid-allowlist")

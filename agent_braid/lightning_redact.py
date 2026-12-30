@@ -24,20 +24,48 @@ from typing import Any
 REFUSAL = 'redaction-incomplete'
 SALT_BYTES = 16
 
-PRIVATE_KEY = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----(?:.*?-----END [A-Z ]*PRIVATE KEY-----)?', re.S)
-BEARER = re.compile(r'(?i)\b(?:bearer|token)\s+[A-Za-z0-9._~+/\-]{16,}=*')
-TOKENS = [re.compile(p) for p in (
-    r'\bsk-ant-[A-Za-z0-9_\-]{8,}', r'\bsk-[A-Za-z0-9_\-]{16,}', r'\b(?:ghp|gho|ghs|ghu|github_pat)_[A-Za-z0-9_]{20,}',
-    r'\bAIza[0-9A-Za-z_\-]{20,}', r'\bxox[abprs]-[A-Za-z0-9\-]{10,}', r'\bAKIA[0-9A-Z]{16}\b',
-    r'\bya29\.[0-9A-Za-z_\-]{20,}')]
+# The start of a word, as in `harness_observation` (a test holds the two equal): also after "_", a colour code of a terminal
+# and an escape that the text still has. In JSON text a line break is "\n", and its letter would join the word.
+_EDGE = (r'(?:(?<![A-Za-z0-9])|(?<=[0-9;\[]m)|(?<=\[K)|(?<=\\[abefnrtv0])|(?<=\\[0-7]{3})|(?<=\\x[0-9A-Fa-f]{2})'
+         r'|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2})|(?<=%25[0-9A-Fa-f]{2}))')
+_ESCAPE = r'\\+/|\\+u[0-9A-Fa-f]{4}|%[0-9A-Fa-f]{2}'  # one character of a value, escaped for JSON or a cookie
+_BREAK = r'(?:\s|\\+[nrt]|%(?:25)*(?:20|0[AD]))'
+_WORDS = r'(?:[A-Z ]|%(?:25)*20)*PRIVATE(?: |%(?:25)*20)KEY(?:(?: |%(?:25)*20)BLOCK)?-----'  # PGP has the last word
+
+
+def _private_key(inside: str) -> re.Pattern[str]:
+    """The block up to its end line, or without one the lines of base64 that follow; ``inside`` is what a block can have."""
+    line = rf'[A-Za-z0-9+/=]|{_ESCAPE}'
+    return re.compile(rf'-----BEGIN{_WORDS}(?:(?:{inside}|-(?!----BEGIN))*?-----END{_WORDS}'
+                      rf'|(?:{line}|(?:\s|\\+[nr])+(?=(?:{line}){{16}}))*)')
+
+
+def _bearer(after_token: str = '') -> re.Pattern[str]:
+    # The backslashes before the word go too: in JSON text a tab and "oken" are "\token", and one left alone is no JSON.
+    return re.compile(rf'(?i)(?:(?<!\\)\\+)?{_EDGE}(?:bearer{_BREAK}+|token{_BREAK}+{after_token})(?:[A-Za-z0-9._~+/\-]|{_ESCAPE}){{16,}}=*')
+
+
+PRIVATE_KEY = _private_key('[^-]')
+BEARER = _bearer()
+# The Slack cookie is base64, and a cookie or JSON text escapes its "+", "/" and "=".
+SLACK_COOKIE = re.compile(rf'xoxd-(?:[A-Za-z0-9+/_\-]|{_ESCAPE}){{10,}}={{0,2}}')
+TOKENS = [SLACK_COOKIE, *(re.compile(p) for p in (
+    # No ordinary word has these inside it, so they need no start of a word. Base64 has "AIza" by chance, so that one does.
+    r'github_pat_[A-Za-z0-9_]{20,}', _EDGE + r'AIza[0-9A-Za-z_\-]{20,}', r'xox[abceprs]-[A-Za-z0-9\-]{10,}', r'AKIA[0-9A-Z]{16}',
+    r'glpat-[A-Za-z0-9_\-]{20,}', rf'(?:{_EDGE}gh[pousr]_|gh[pousr]_(?=[A-Za-z0-9]{{20}}))[A-Za-z0-9_]{{20,}}',
+    _EDGE + r'sk-ant-[A-Za-z0-9_\-]{8,}', _EDGE + r'sk-[A-Za-z0-9_\-]{16,}', _EDGE + r'ya29\.[0-9A-Za-z_\-]{20,}',
+    # A JWT of three or more parts. After a "-" or "_" its head ends before the next one that starts so; else a long text
+    # of heads would be read again for each one.
+    _EDGE + r'(?:(?<![_\-])eyJ[A-Za-z0-9_\-]{8,}|eyJ(?:(?![_\-]eyJ)[A-Za-z0-9_\-]){8,})(?:\.[A-Za-z0-9_\-]+){2,}'))]
 B64_RUN = re.compile(r'[A-Za-z0-9+/_\-]{16,}={0,2}')
 ESCAPED = re.compile(r'\\u([0-9a-fA-F]{4})')
 WORD = re.compile(r'[^\s"\'<>,;]+')
 EMAIL = re.compile(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}')
 
-# The SPEC-069 scan set: token shapes, the bearer header and the private-key header line.
-SECRET_PATTERNS = [*TOKENS[:5], re.compile(r'(?i)\bbearer\s+[A-Za-z0-9._\-]{16,}'),
-                   re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----'), TOKENS[5]]
+# The SPEC-069 scan set. It reads JSON text, where a quote ends the string, so a private key ends there too. A hit of the scan
+# refuses a whole run, and an output has "token self.assertEqual" or "token --keys-from-keychain": there a value after "token"
+# needs a digit or an escape.
+SECRET_PATTERNS = [*TOKENS, _bearer(rf'(?=[A-Za-z._~+/\-]{{0,64}}(?:[0-9]|{_ESCAPE}))'), _private_key('[^"-]')]
 
 
 class RedactionError(ValueError):
@@ -69,6 +97,7 @@ class Redactor:
         text = PRIVATE_KEY.sub('[REDACTED:private-key]', text)
         for value in self._secrets:
             text = text.replace(value, '[REDACTED:secret]')
+        text = SLACK_COOKIE.sub('[REDACTED:token]', text)  # before BEARER, which would stop at its first escape
         text = BEARER.sub('[REDACTED:bearer]', text)
         for pattern in TOKENS:
             text = pattern.sub('[REDACTED:token]', text)
