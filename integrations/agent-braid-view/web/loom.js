@@ -2052,6 +2052,7 @@ const inbox = createInbox({
 openSession(() => {
   setNotice();
   setConnection();
+  inbox.lose(); // now, and not at its next read: the texts belong to a viewer that this page no longer has
 });
 
 function renderAll() {

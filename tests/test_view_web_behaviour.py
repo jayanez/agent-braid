@@ -558,6 +558,14 @@ class ViewKeyTests(PageBehaviourCase):
         self.assertEqual((before["connection"], before["streams"]), ("live", 1))
         self.assertEqual((after["connection"], after["streams"]), ("not open", 0))
 
+    def test_the_end_of_the_page_takes_the_question_text_away_at_once(self):
+        """Another request than `/pending` can be the first with a strange answer, and the next look at `/pending` is seconds away."""
+        asked = inbox_document(inbox_row(1, "question", text="ASKED"), questionText=True)
+        before, after = self.drive([{"view": "timeline"}], [HANG], pending=asked, stranger="/v1/usage")
+        self.assertIn("ASKED", str(before))
+        self.assertIn("the page has ended", after["notice"])
+        self.assertNotIn("ASKED", str(after))
+
     def test_an_answer_of_the_viewer_that_arrives_after_the_end_brings_no_text_back(self):
         """`/pending` has its own time limit, so the end of the page does not stop it: neither before its answer nor before the body."""
         late = inbox_document(inbox_row(1, "question", text="LATE"), questionText=True)

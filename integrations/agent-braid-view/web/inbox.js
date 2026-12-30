@@ -167,5 +167,5 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
   }
 
   $("inbox-notify").addEventListener("click", toggleNotifications);
-  return { follow, render };
+  return { follow, render, lose };
 }
