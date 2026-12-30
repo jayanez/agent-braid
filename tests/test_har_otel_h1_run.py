@@ -32,6 +32,7 @@ from scripts import har_otel_capture as capture
 from scripts import har_otel_h1 as h1
 from scripts import har_otel_h1_run as drv
 from scripts import har_t008_reading_answer as answers
+from tests import spec065_records
 from tests import test_har_t009_attempt as t9tests
 from tests.test_harness_observation import make_inventory
 
@@ -694,13 +695,17 @@ class GuardTests(unittest.TestCase):
         record = json.loads((ROOT / "specs" / "065-native-claude-containment" / "evidence" / "t016.json").read_text())
         self.assertEqual(len(record["inputs"]), 8)
         # The launcher is an input of the attempt but of neither hash the issuance binds. The founder had it fixed on
-        # 2026-12-22 while the issuance was valid; every other input must still equal the record.
+        # 2026-12-22 while the issuance was valid. Since the withdrawal of 2026-12-29 every other input equals the record
+        # or the newest one of evidence/post-withdrawal/.
         fixes = json.loads((ROOT / "specs" / "082-harness-task-qa-infra-controls" / "evidence" /
                             "reference-fixes-20261222.json").read_text())
         launcher = "scripts/har_t009_attempt.py"
         self.assertEqual(fixes["file"]["path"], launcher)
         self.assertEqual(fixes["file"]["sha256Before"], record["inputs"][launcher])
-        for name, expected in (record["inputs"] | {launcher: fixes["file"]["sha256After"]}).items():
+        current = spec065_records.current_hashes()
+        self.assertEqual(current[launcher], fixes["file"]["sha256After"])
+        for name in record["inputs"]:
+            expected = current[name]
             with self.subTest(name=name):
                 self.assertEqual(sha256((ROOT / name).read_bytes()).hexdigest(), expected)
         for name, expected in hn.UNHASHED.items():

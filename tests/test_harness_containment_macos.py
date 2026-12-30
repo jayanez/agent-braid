@@ -2197,6 +2197,18 @@ class CompileCheckTests(unittest.TestCase):
                     self.assertEqual(caught.exception.reason, reason)
             self.assertEqual(evidence["compileExit"], expected)
 
+    def test_a_run_that_cannot_start_or_end_keeps_the_exit_codes_of_the_runs_before_it(self):
+        # pr-1049: the refusal must still say what the denied case gave
+        for error in (subprocess.TimeoutExpired("sandbox-exec", 10), OSError(errno.EMFILE, "x")):
+            for exits, expected in (([71, error], {"denied": 71}), ([error], {})):
+                backend, evidence = make_backend(Machine(self)), {}
+                with self.subTest(error=type(error).__name__, ran=len(expected)), \
+                        mock.patch.object(mac.MacOSContainment, "_sandboxed", side_effect=exits), \
+                        self.assertRaises(lab.LabError) as caught:
+                    backend._compile_check("launch", evidence)
+                self.assertEqual(caught.exception.reason, "profile-compile-failed")
+                self.assertEqual(evidence, {"compileExit": expected})
+
     @unittest.skipUnless(HAS_SANDBOX_EXEC, "macOS sandbox-exec unavailable")
     def test_rendered_profiles_compile_deny_unlisted_exec_and_run_a_listed_one(self):
         # /usr/bin/true stands in for the interpreter so no framework has to be readable

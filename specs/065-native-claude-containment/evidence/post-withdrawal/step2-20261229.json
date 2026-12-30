@@ -1,0 +1,45 @@
+{
+  "recordVersion": "spec065-post-withdrawal-v1",
+  "spec": "SPEC-065",
+  "sequence": 1,
+  "step": "2 of section 3.4 of docs/development/plans/spec-065-judgement-20261229.md",
+  "date": "2026-12-29",
+  "pullRequest": "#2126",
+  "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
+  "qualification": "none",
+  "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
+  "executionAuthorization": false,
+  "files": {
+    "agent_braid/harness_containment_macos.py": {
+      "findings": [
+        "pr-1049"
+      ],
+      "sha256Before": "9c3e8eb5cad6048eaa7113ae986a0e6910090bf92695cf2ce94cde8aebc847b0",
+      "sha256After": "012254a851e9802053ecac0be72f11c522d835579747296cc736ecd851298a53"
+    },
+    "agent_braid/harness_host_claude.py": {
+      "findings": [
+        "pr-1363"
+      ],
+      "sha256Before": "99079f0b1170b651091d8f8b882d0206ce48acbb826c1e5334d4a1621a4f7756",
+      "sha256After": "fdff92cea8733e38d3b9cf628892d340b9bb8b707d6bb364cca560db505041cb"
+    }
+  },
+  "changes": [
+    {
+      "finding": "pr-1049",
+      "fix": "_compile_check records the exit codes of the runs that ended also when a later run cannot start or runs out of time. The refusal and its reason are the same.",
+      "tests": [
+        "tests.test_harness_containment_macos.CompileCheckTests.test_a_run_that_cannot_start_or_end_keeps_the_exit_codes_of_the_runs_before_it"
+      ]
+    },
+    {
+      "finding": "pr-1363",
+      "fix": "model_matches answers false unless both values are text.",
+      "tests": [
+        "tests.test_harness_host_claude.ClaudeHostTests.test_equal_values_that_are_not_text_never_match"
+      ]
+    }
+  ],
+  "limits": "Unit tests with doubles only, and each new test failed before its correction. No native session, no host program and no launcher ran. The other findings of the triage stay open."
+}

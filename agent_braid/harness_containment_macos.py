@@ -1792,8 +1792,8 @@ class MacOSContainment(ContainmentBackend):
         The positive case (RV-23) tells "denied by the profile" from "exec failed anyway": a
         profile that denied everything would otherwise pass. ``launch`` runs the pinned
         Claude executable with ``--version`` under the profile; ``fixture`` runs the
-        interpreter on an empty program. The two exit codes (integers) are left in ``evidence`` as
-        ``compileExit`` so a refusal can be told apart without the system log.
+        interpreter on an empty program. The exit codes (integers) of the runs that ended are left in
+        ``evidence`` as ``compileExit`` so a refusal can be told apart without the system log.
         """
         probe_dir = None
         denied = allowed = None
@@ -1806,11 +1806,11 @@ class MacOSContainment(ContainmentBackend):
                                           self.policy.child_environment(entry, probe_dir))
         except (OSError, subprocess.TimeoutExpired):
             raise LabError("profile-compile-failed") from None
-        finally:
+        finally:  # also when a run could not start or end (pr-1049): what the one before it gave stays
+            evidence["compileExit"] = {name: code for name, code in (("denied", denied), ("allowed", allowed))
+                                       if code is not None}
             if probe_dir is not None:
                 _remove_tree(probe_dir)  # a failure shows as a leftover at the next pre-session
-        evidence["compileExit"] = {name: code for name, code in (("denied", denied), ("allowed", allowed))
-                                   if code is not None}
         _require(denied != EXIT_SANDBOX_COMPILE, "profile-compile-failed")
         _require(denied == EXIT_SANDBOX_EXEC_DENIED, "self-check-allowed")
         _require(allowed == 0, "self-check-failed")

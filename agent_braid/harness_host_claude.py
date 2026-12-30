@@ -65,11 +65,16 @@ TERMINAL_ERROR_CODES = frozenset({"permission-denied", "route-unverified", "sess
 
 
 def model_matches(requested: str, reported: str | None) -> bool:
-    """Exact equality, or a family alias against its resolved id (``claude-haiku-4-5-20251001``)."""
+    """Exact equality, or a family alias against its resolved id (``claude-haiku-4-5-20251001``).
+
+    A value that is not text never matches, also when both are equal (pr-1363).
+    """
+    if type(requested) is not str or type(reported) is not str:
+        return False
     if reported == requested:
         return True
     pattern = _RESOLVED.get(requested)
-    return pattern is not None and type(reported) is str and pattern.fullmatch(reported) is not None
+    return pattern is not None and pattern.fullmatch(reported) is not None
 
 
 class ClaudeHostError(ValueError):
