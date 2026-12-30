@@ -374,6 +374,21 @@ def given(path: Path) -> tuple[Path, Path, Path]:
     raise Elsewhere('no directory from there up has a .git entry')
 
 
+def reached(path: Path) -> Path:
+    """``path`` without links, for a path that was typed; refuse when it is not that already and another user can change the
+    way as it was typed.
+
+    Call it before anything else resolves the path: his link can lead to a place that is in order, and nothing of the link
+    is left in a resolved path. A path that is without links already is not looked at: whoever reads the place asks ``place``
+    for it, and one that must stay usable, such as the registered root of a run that was started, passes."""
+    path = Path(path).expanduser()
+    way = path if path.is_absolute() else _entered() / path
+    real = path.resolve(strict=True)
+    if str(way) != str(real):
+        _exposed(way)
+    return real
+
+
 def confirm(root: Path, shared: Path, answer: bytes, asked: Path | None = None) -> Path:
     """The top directory as Git names it; refuse unless Git, asked ``QUESTION`` in ``root``, named ``root`` and the
     directory that ``place`` returned.

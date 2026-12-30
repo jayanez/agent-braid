@@ -39,6 +39,7 @@ open, D4: six experimental commands that do not ask who can change the place.
 [Section 9](#9-fourth-judgement-the-open-page-the-3d-code-and-the-four-offers-2026-12-30) signs the row of the open page of a stopped viewer.
 [Section 10](#10-fifth-judgement-one-check-for-every-command-that-takes-a-repository-2026-12-30) closes D4 and signs the row of the ownership commands; row 6
 stays open for D5, the same order in registration.
+[Section 11](#11-sixth-judgement-every-place-that-resolves-a-path-2026-12-30) closes D5 and signs row 6.
 
 ## 1. The table
 
@@ -607,3 +608,80 @@ Not checked:
 - `scripts/validate_spec_kit.py check` does not pass in this clone: it says that the repository has unreachable objects. They
   are what the joining of two branches left here in the fourth judgement, and this review may not remove them. It passed on
   `1b6195db`, before that.
+
+## 11. Sixth judgement: every place that resolves a path (2026-12-30)
+
+Reviewer: Claude Fable 5.2 again, **a model review and not a human one**, who wrote none of it. Code read: `f4b03dbe`.
+
+**Result.** [D5](#d5-registration-resolves-the-typed-directory-before-its-check) is closed, and **row 6 is signed as closed.**
+No place of the same order was found that brings anything of another repository into an answer. Four places that the author
+left as they are do resolve first; each was tried and each is judged below, and none is security-relevant. Nobody was refused
+without need in what was tried.
+
+### 11.1 The corrected places
+
+Ran in a container without network, with two real accounts. The second one made links in a directory of mode 777: to a
+private repository of the first, to a private directory, to a result directory and to a linked worktree.
+
+| Place | Through his link, absolute | `.` with `PWD` through his link | The own path | A link of the user |
+|---|---|---|---|---|
+| `plan_registration` | refused | refused | answered | answered |
+| `plugin register` without `--repository` (only its check of the platform replaced) | n/a | refused | answered in a clone | answered |
+| `plugin setup --source-root` | refused | refused | answered | answered for `.` |
+| `plugin discover`, `--current` and `--search-root` | nothing offered | nothing offered | offered | offered for `.` |
+| The fallback installer | refused | refused | answered | answered for `.` |
+| `ToolingConfig`: source, worktree and result root | each refused | refused | answered | answered |
+| A path in a request of `analyze-work`, `analyze`, `prepare` | refused | refused | held and read | held and read |
+
+Before the correction the first, the second and the sixth of these gave the private repository
+([D5](#d5-registration-resolves-the-typed-directory-before-its-check), ran then).
+
+**Why `reached` and not `given`: right.** `given` also refuses a place that is open now. Ran: with the directory above a
+registered checkout opened to everybody afterwards, `ToolingConfig` is still made, `place` refuses the checkout, and a new
+registration of it is refused. So the server of a workspace that was registered starts, its tools refuse on each call, and a
+run that was started can be seen and finished, which is what section 8 signed. `reached` looks only when the typed way differs
+from the path without links, and that is the whole of the order that D5 was about: where the two are equal there is no link,
+and who can change the place is the question of `place`, which every caller that reads asks.
+
+### 11.2 The places that the table of the author leaves as they are
+
+| Place | What was run | Verdict |
+|---|---|---|
+| The grant store | Below his link to a private directory of the first account, `ToolingConfig` took `<that directory>/grants`. His link as the store itself is refused | **Not security-relevant.** The store must belong to this user with mode 700, so a link can only choose another private directory of the same user. A lock file and grant records appear there. A grant holds the digest of one plan and its run directory, so no authority moves, and nothing is read out |
+| The directory above a new result | `_destination` below the same link gave `<that directory>/run1` | **Not security-relevant.** The new directory must not exist and is made for this user alone. A link chooses where; the typed path was in a directory that the other user can change in any case |
+| The older endpoint `python -m agent_braid.mcp_runtime` | `RuntimeTools` with his link as the source root took the private repository | **Not security-relevant.** Its requests hold full object ids, and the repository of a request must be the configured root, so nothing of that repository can be named in an answer. Read: its `analyze` and `prepare` also ask for the place of that root |
+| `view serve --watch` | The watcher took the result directory behind his link | **Not security-relevant, and not of this order:** no question about the place exists there that could come too late. What the other user can put behind a link he can put into the directory that was typed |
+| Records and journals that a user names one by one | Read only | **Not security-relevant.** No Git is asked and no repository is read; the user gets what any program that opens the file shows |
+| The rows "in order" | Ran: discovery does not follow a link below a search root, and `plugin setup` refuses a path with a link. The others read | **Agree** |
+
+**A place that the table does not have:** none was found. Looked for beside its search: discovery below a search root, the
+worktrees that registration adds from Git's own list, the working trees inside a request, the roots of `tooling serve` that are
+only compared, and the files that the ownership commands read by name (`--settings`, `--agents-json`, `--script`), which are
+not repositories.
+
+**Seen on the way, not of this order and not in row 6:** nothing asks who can change the directory above the destination
+that a user gives to the experimental commands of a run. The run directory is made for the user alone, but its name is in a
+directory that the user chose. Read, not run; it needs a look of its own if those commands are to be covered.
+
+### 11.3 Nobody refused without need
+
+- A link of the user, absolute and entered with `PWD`: answered everywhere but in `plugin setup` and the fallback installer
+  with an absolute path, which want a path without links as they did before.
+- `/tmp` on macOS, which is a link of the system, in the path and in `PWD`: `ToolingConfig`, a path in a request, `plugin setup`,
+  `plugin discover` and the installer with `.` answer. Registration says there that the repository is in a temporary directory,
+  as it does for its own path.
+- `.` without `PWD` in an ordinary clone: answered.
+- A place that is opened after its registration: the server still starts (above).
+
+One change that a user can meet, as the author says: `tooling serve` with a link that another user can change refuses to
+start, where it started before. That is the correction.
+
+### 11.4 What was run, and what was not
+
+Run in a disposable Linux container without network (Ubuntu 24.04, Git 2.43.0, Python 3.12, two accounts made for the test) and
+on macOS arm64 (Python 3.13), with a home and a temporary directory of their own; `tests.test_private_place`,
+`tests.test_plugin_register`, `tests.test_tooling_mcp_service_layer` and `tests.test_git_place`.
+
+Not checked: the commands `plugin register` and `tooling serve` as a host starts them; a second user on macOS; the race in
+which a link in a request is exchanged between the check and the reading, which the author also did not run; the rows "in
+order" beyond the two above; the complete suite.

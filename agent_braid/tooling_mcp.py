@@ -101,15 +101,15 @@ class ToolingConfig:
             raise ToolingError("Telemetry mode must be off or local")
         if self.system_one not in {"off", "shadow", "advise"}:
             raise ToolingError("System One mode must be off, shadow or advise")
-        source = Path(self.source_root).expanduser().resolve(strict=True)
-        results = Path(self.result_parent).expanduser().resolve(strict=True)
+        source = self._reached(self.source_root)
+        results = self._reached(self.result_parent)
         if not source.is_dir() or not results.is_dir():
             raise ToolingError("Configured source and result roots must be existing directories", code="registry-root-missing")
         if results == source or results.is_relative_to(source) or source.is_relative_to(results):
             raise ToolingError("Configured source and result roots must be disjoint", code="registry-unsafe-path")
         roots = {source}
         for candidate in self.worktree_roots:
-            resolved = Path(candidate).expanduser().resolve(strict=True)
+            resolved = self._reached(candidate)
             if not resolved.is_dir():
                 raise ToolingError("Configured worktree roots must be directories", code="registry-root-missing")
             roots.add(resolved)
@@ -133,6 +133,19 @@ class ToolingConfig:
         object.__setattr__(self, "worktree_roots", tuple(sorted(roots, key=str)))
         object.__setattr__(self, "stale_worktree_roots", tuple(sorted(
             {Path(candidate).expanduser().resolve(strict=False) for candidate in self.stale_worktree_roots}, key=str)))
+
+    @staticmethod
+    def _reached(path: Path) -> Path:
+        """The directory that a configured path names, refused when a link of another user can be on the way to it.
+
+        A path without links passes also where another user can change the place: each call asks for that, and a run
+        that was started must stay visible."""
+        try:
+            return git_place.reached(path)
+        except git_place.Elsewhere as exc:
+            from .plugin_registry import place_remedy
+            raise ToolingError(f"The configured directory {path} is not accepted: {exc}{place_remedy(exc)}",
+                               code="registry-unsafe-path") from exc
 
 
 def _json_bytes(value: Any) -> bytes:
@@ -234,7 +247,12 @@ def _from_held_checkouts(named: list[tuple[str, str]], budget: GitCommandBudget,
     """
     held: dict[Path, tuple[str, git_place.Held]] = {}
     for value, pointer in named:
-        path = Path(value).expanduser().resolve()
+        try:
+            # `work` follows the path of the request again, so a link in it must not be one that another user can change.
+            path = git_place.reached(value)
+        except git_place.Elsewhere as exc:
+            raise analysis.InvalidAnalysis(f"Git checkout is not accepted: {exc}; give the registered path itself",
+                                           pointer=pointer, expected="a path without links of another user") from None
         if path not in held:
             with _refusing_other_git_data(pointer):
                 held[path] = pointer, git_place.Held(path, partial(git_place.place, path, configured=True))

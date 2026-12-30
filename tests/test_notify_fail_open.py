@@ -15,6 +15,7 @@ import resource
 import shutil
 import signal
 import subprocess
+import sys
 import time
 import unittest
 from unittest import mock
@@ -313,7 +314,8 @@ class ViewerTests(Case):
                 self.viewer(answer)
                 self.expect('internal', handlers=INBOX, once=True)
         self.viewer().stop()  # its owner file is still locked and nothing listens
-        self.expect('internal', handlers=INBOX, once=True)
+        # macOS answers the same when the queue of the viewer is full, so there the runtime asks again until its limit.
+        self.expect('timeout' if sys.platform == 'darwin' else 'internal', handlers=INBOX, once=True)
 
 
 class DiskTests(Case):

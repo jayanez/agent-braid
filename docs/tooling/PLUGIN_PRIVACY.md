@@ -123,7 +123,7 @@ analysis and each hook check then ask Git
 which working tree and which Git directory it uses there, and refuse if they are
 not the same ones, for example because `core.worktree` names another directory.
 `plugin setup` and `plugin register` ask Git for the top level of the directory
-before the check; both apply the rule before the worktrees are listed and before
+before the check (`plugin register` first looks at the way to it when that has a link or `..`); both apply the rule before the worktrees are listed and before
 anything is registered. What each
 command does with each kind is in
 [the plugin guide](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is).
@@ -133,7 +133,9 @@ computer can change the place (`agent_braid/private_place.py`). It runs before a
 analysis of a repository, a registration, `execute`, `recover`, `status`, `verify`,
 `agent-braid analyze-git`, `plan-git`, `prototype-git`, `check-ownership`,
 `report-recovery`, `expand-ownership` and `audit-isolation`, a hook check and in
-`plugin doctor`. It reads:
+`plugin doctor`. For the directories that `agent-braid tooling` and `plugin discover` get,
+only the way is looked at, and only when the path has a link or `..`; for a relative
+path that is the way by which the shell came together with the path. It reads:
 
 - the owner, the group, the mode and the access list of each directory and link on
   the way from the root of the file system to the checkout and to its Git data, of

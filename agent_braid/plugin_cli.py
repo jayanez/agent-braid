@@ -93,7 +93,7 @@ def _register(args, home) -> tuple[dict, int]:
             f'Unsupported platform: {unsupported}. Nothing was registered. The native plugin runs on macOS on Apple silicon '
             '(arm64) and on Linux x86_64 with glibc 2.28 or later. On other platforms use the Python fallback install: '
             + _FALLBACK)
-    plan = registry.plan_registration(home, args.repository or Path.cwd())
+    plan = registry.plan_registration(home, args.repository or Path('.'))  # not `cwd`, which has no links
     lines = [f"Repository: {plan['sourceRoot']}{' (already registered)' if plan['registered'] else ''}"]
     if plan['gitDirectory']:  # shown with --yes too: the commits and file names that are read are the ones there
         lines.append(f"Its Git data is outside that directory: {_shown(plan['gitDirectory'])}")

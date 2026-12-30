@@ -292,6 +292,14 @@ class RegisterTests(Base):
     def test_surprising_places_are_refused_with_a_reason(self):
         self.refused('Not inside a Git repository', repository=self.user / 'projects')
         self.refused('Not inside a Git repository', repository=self.user / 'missing')
+        loop = self.user / 'loop'
+        loop.symlink_to(loop)
+        self.refused('Not inside a Git repository', repository=loop)
+        closed = self.user / 'closed'
+        closed.mkdir()
+        self.addCleanup(closed.chmod, 0o700)
+        closed.chmod(0)
+        self.refused('Not inside a Git repository', repository=closed / 'below')
         inner = self.repository(self.repo / 'vendor' / 'inner')
         self.refused('inside another Git repository', str(self.repo), repository=inner)
         git('-C', self.repo, 'submodule', '--quiet', 'add', inner, 'sub')
