@@ -37,7 +37,7 @@ CODES = (
     "several-viewers",  # more than one viewer runs
     "no-token",         # the ingest token file is missing or not safe
     "invalid",          # not the closed envelope, or over the size limit; nothing was sent
-    "unreachable",      # a viewer runs and nothing listens on its private socket: it is of an earlier version
+    "unreachable",      # a viewer runs and nothing listens on its socket (an earlier version); on macOS a socket file left behind gives timeout
     "refused",          # connected, and the answer was not 204, or the connection broke
     "timeout",          # the deadline passed
     "internal",

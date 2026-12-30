@@ -42,7 +42,8 @@ from typing import Any
 
 from .harness_evaluation import REGISTRATION_FORMAT, Registration
 from .harness_promotion import ProfileRegistry
-from .system_one import InvalidDecision, MAX_BYTES, canonical, digest, freeze, parse_json, thaw
+from .harness_plain import thaw
+from .system_one import InvalidDecision, MAX_BYTES, canonical, digest, freeze, parse_json
 
 POINTER_FORMAT = "braid-harness-pointers/v0.1"
 LABELS = ("experimental", "candidate", "adopted")
@@ -93,6 +94,7 @@ def _path(value: Any) -> bool:
 
 def _check_actor(actor: Any) -> None:
     _require(type(actor) is dict and set(actor) == {"kind", "id"}, "actor-not-owner")
+    _require(type(actor["kind"]) is str, "actor-not-owner")
     _require(actor["kind"] != "automatic-policy", "automatic-promotion-disabled")
     _require(actor["kind"] == "human" and _id(actor["id"]), "actor-not-owner")
 
@@ -242,13 +244,13 @@ class PointerJournal:
 
     def held(self, label: str) -> frozenset[str]:
         """Every hash ``label`` has named, the current one included."""
-        _require(label in LABELS, "unknown-label")
+        _require(type(label) is str and label in LABELS, "unknown-label")
         return self._held[label]
 
     def _append(self, kind: str, label: str, target: Any, *, registration: Any, actor: Any,
                 reason: Any, evidence: Any, at: Any, gate=None) -> "PointerJournal":
         """Check the record rules in contract table order, then the gate, then append."""
-        _require(label in LABELS, "unknown-label")
+        _require(type(label) is str and label in LABELS, "unknown-label")
         _require(_hash(target), "invalid-hash")
         _require(type(registration) is Registration
                  and canonical(registration.data) == registration.canonical_bytes, "unregistered-candidate")

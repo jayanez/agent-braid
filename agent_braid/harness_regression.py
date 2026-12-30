@@ -22,6 +22,7 @@ import json
 import math
 from typing import NoReturn
 
+from .harness_plain import exact
 from .harness_task_corpus import CorpusError
 from .harness_trials import PINNED_RULE_SHA256, validate_trial
 
@@ -69,6 +70,14 @@ def _require(condition: bool, code: str, pointer: str = "") -> None:
         raise RegressionError(code, pointer)
 
 
+def _exact(value):
+    """What the JSON of a value from a caller says, so that what is compared is what is hashed."""
+    try:
+        return exact(value)
+    except (TypeError, ValueError, RecursionError):
+        raise RegressionError("not-json") from None
+
+
 def canonical(value) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
@@ -95,6 +104,7 @@ def task_key(ref: Mapping) -> str:
 
 def validate_registration(reg: Mapping, split_members: Iterable[str]) -> None:
     """Refuse a registration that is incomplete, altered after sealing or off the split."""
+    reg = _exact(reg)
     members = set(split_members)
     for name in sorted(FIELDS):
         _require(name in reg, "missing-field", f"/{name}")
@@ -157,7 +167,7 @@ def check_seal_time(reg: Mapping, trials: Iterable[Mapping]) -> None:
 
 def ledger_uses(entries: Iterable[Mapping], split: str) -> tuple[list[str], bool]:
     """(registration hashes used against ``split``, whether a leak or refresh closed it); refuses a broken chain."""
-    chain = [e for e in entries if e["splitManifestSha256"] == split]
+    chain = [e for e in map(_exact, entries) if e["splitManifestSha256"] == split]
     previous = None
     for i, entry in enumerate(chain):
         _require(entry.get("format") == LEDGER_ENTRY and entry["sequence"] == i + 1
@@ -323,7 +333,7 @@ def _arm_counts(records: list[Mapping]) -> dict[str, dict]:
 
 
 def _validated(records: Iterable[Mapping], pinned: str, arm: str) -> list[Mapping]:
-    records = list(records)
+    records = list(map(_exact, records))
     for i, record in enumerate(records):
         try:
             validate_trial(record, pinned)
@@ -469,13 +479,13 @@ def analyze(registration: Mapping, baseline: Iterable[Mapping], candidate: Itera
             violations: Iterable[Mapping] = (), stop: str | None = None,
             confirmation: Mapping | None = None, pinned: str = PINNED_RULE_SHA256) -> dict:
     """The regression report for one sealed registration and its two jobs (contract §5 order)."""
-    members, ledger = set(split_members), list(ledger)
+    members, ledger, registration = set(split_members), list(map(_exact, ledger)), _exact(registration)
     validate_registration(registration, members)
     arms = {"baseline": _validated(baseline, pinned, "baseline"), "candidate": _validated(candidate, pinned, "candidate")}
     check_seal_time(registration, arms["baseline"] + arms["candidate"])
-    _require(stop is None or stop in registration["stoppingRules"], "unregistered-stop", "/stop")
+    _require(stop is None or type(stop) is str and stop in registration["stoppingRules"], "unregistered-stop", "/stop")
     _require(all_trials_ended or stop is not None, "interim-analysis")
-    violations = list(violations)
+    violations = list(map(_exact, violations))
     for i, v in enumerate(violations):
         _require(v.get("arm") in ("baseline", "candidate") and v.get("kind") in VIOLATION_KINDS, "violation", f"/violations/{i}")
     counts = {arm: _arm_counts(records) for arm, records in arms.items()}
@@ -571,12 +581,14 @@ def verdict_sha256(report: Mapping) -> str:
 
 
 def check_promotion_evidence(report: Mapping) -> None:
+    report = _exact(report)
     _require(report.get("class") == "regression" and report.get("result") in VERDICTS, "no regression verdict")
     _require(report["promotionEligible"] is True and report["result"] == "noninferior", "not-noninferior")
 
 
 def check_acknowledgement(report: Mapping, ack: Mapping) -> None:
     """A SPEC-085 move to candidate: the acknowledgement must cite the current report and summary."""
+    report, ack = _exact(report), _exact(ack)
     check_promotion_evidence(report)
     _require(ack.get("format") == ACKNOWLEDGEMENT and ack.get("executionAuthorization") is False, "acknowledgement")
     _require(ack["registrationSha256"] == report["registrationSha256"] and ack["verdictSha256"] == verdict_sha256(report)

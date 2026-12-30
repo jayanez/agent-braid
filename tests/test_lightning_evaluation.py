@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 
 from agent_braid import harness_promotion
-from agent_braid.harness_evaluation import (REGISTRATION_FORMAT, REPORT_FORMAT, EvaluationRecord,
+from agent_braid.harness_evaluation import (REGISTRATION_FORMAT, REPORT_FORMAT, EvaluationError, EvaluationRecord,
                                             Registration)
 from agent_braid.lightning_evaluation import LightningEvaluationError, h1_outcome, spec049_pair
 from agent_braid.system_one import freeze
@@ -78,9 +78,8 @@ class PairTests(unittest.TestCase):
         self.assertNotEqual(other.sha256, registration.sha256)
         data = report.to_dict()
         data['h1']['outcome'] = 'not-supported'
-        tampered = EvaluationRecord(freeze(data), report.canonical_bytes)
-        with self.assertRaises(harness_promotion.PromotionError):
-            harness_promotion._verified(tampered, EvaluationRecord, REPORT_FORMAT)
+        with self.assertRaises(EvaluationError):
+            EvaluationRecord(freeze(data), report.canonical_bytes)
         with self.assertRaises(harness_promotion.PromotionError) as caught:
             harness_promotion.decide(other, report, profile={}, actor={}, decision='pending',
                                      safety={}, at=1)

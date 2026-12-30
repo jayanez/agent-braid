@@ -131,6 +131,35 @@ class AnalyzerTests(unittest.TestCase):
         self.assertEqual([text.partition(":")[0] for text in result["mismatches"]], wrong)
         self.assertEqual(result["classificationAgreement"], result["scenarioCount"] - len(wrong))
 
+    def test_a_text_that_only_says_that_it_is_equal_is_refused(self):
+        class SaysEqual(str):
+            __hash__ = str.__hash__
+
+            def __eq__(self, other):
+                return True
+
+        for path, word, reason in ((("aimVersion",), "9", "unsupported AIM version"),
+                                   (("instanceId",), "other", "invalid instanceId"),
+                                   (("effects", "coverage", "status"), "other", "invalid coverage status"),
+                                   (("effects", "declared", 0, "kind"), "other", "unsupported effect kind"),
+                                   (("effects", "declared", 0, "resource"), "a", "invalid effect resource")):
+            value = self.input()
+            place = value["operations"][0]
+            for name in path[:-1]:
+                place = place[name]
+            # the hash of the word that is there, so that a set finds it too
+            place[path[-1]] = type("Says", (SaysEqual,), {"__hash__": lambda _, word=place[path[-1]]: hash(word)})(word)
+            with self.subTest(path), self.assertRaisesRegex(InvalidAnalysis, reason):
+                analyze(value)
+
+    def test_a_name_that_only_says_that_it_is_equal_is_refused(self):
+        says = type("Says", (str,), {"__hash__": lambda _: hash("aimVersion"), "__eq__": lambda *_: True, "__ne__": lambda *_: False})
+        value = self.input()
+        record = value["operations"][0]
+        value["operations"][0] = {says("other") if name == "aimVersion" else name: child for name, child in record.items()}
+        with self.assertRaisesRegex(InvalidAnalysis, "fields do not match"):
+            analyze(value)
+
     def test_a_refusal_for_missing_effects_names_the_form_of_one(self):
         from agent_braid import units
         form = "{kind, resource}"

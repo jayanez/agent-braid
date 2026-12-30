@@ -131,11 +131,11 @@ function detectLanguage() {
   });
 }
 
-// The page title: the number of pending inbox rows in front when there are any, and nothing else from a row.
+// The page title: the number of pending inbox rows in front when there are any and the page has not ended, and nothing else from a row.
 let pendingCount = null; // null until a server with an inbox answers
 
 function applyTitle() {
-  document.title = (pendingCount ? "(" + pendingCount + ") " : "") + t("page.documentTitle");
+  document.title = (pendingCount && !sessionOver() ? "(" + pendingCount + ") " : "") + t("page.documentTitle");
 }
 
 // Static text carries its English default in the page and a key; this swaps in the chosen language.
@@ -2052,7 +2052,8 @@ const inbox = createInbox({
 openSession(() => {
   setNotice();
   setConnection();
-  inbox.lose(); // now, and not at its next read: the texts belong to a viewer that this page no longer has
+  applyTitle(); // nothing is counted any more
+  inbox.lose(); // now, and not at its next read: the texts belong to a viewer that this page no longer has, and no notice is given
 });
 
 function renderAll() {

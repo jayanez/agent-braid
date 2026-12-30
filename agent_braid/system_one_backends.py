@@ -25,6 +25,8 @@ class RuleBackend:
     """One-hot hand-authored fixture lookup, without interpreting natural language."""
     def evaluate(self, request: DecisionRequest, *, deadline_ns: int,
                  cancellation: CancellationToken, clock: Callable[[], int]) -> tuple[tuple[float, ...], ...]:
+        if type(request) is not DecisionRequest:
+            raise InvalidDecision()
         distributions = []
         for question in request.questions:
             if cancellation.cancelled or clock() >= deadline_ns:

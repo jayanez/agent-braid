@@ -49,6 +49,7 @@ from .harness_manifest import HarnessManifest, ManifestError, require_view
 # _text is private to harness_surface; coupled deliberately so proposal text uses the
 # exact same encoding/executable checks as candidate import.
 from .harness_surface import SurfaceError, SurfaceSpec, _text
+from .harness_plain import view
 from .system_one import InvalidDecision, canonical, digest, freeze, parse_json, thaw
 
 POLICY_FORMAT = "braid-harness-selection-policy/v0.1"
@@ -270,10 +271,16 @@ def _outcome(output: Any) -> dict:
 
 @dataclass(frozen=True)
 class RefinementDecision:
-    """Immutable advisory decision; ``sha256`` binds its canonical bytes."""
+    """Immutable advisory decision; ``data`` is made from its canonical bytes, which ``sha256`` binds."""
 
     data: Mapping[str, Any]
     canonical_bytes: bytes
+
+    def __post_init__(self) -> None:
+        try:
+            object.__setattr__(self, "data", view(self.data, self.canonical_bytes))
+        except (TypeError, ValueError, RecursionError):
+            raise RefinementError("invalid-decision") from None
 
     @property
     def sha256(self) -> str:

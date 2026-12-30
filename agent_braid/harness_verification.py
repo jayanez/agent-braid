@@ -35,7 +35,8 @@ from typing import Any
 from .harness_host_codex import OutcomeVerifier, VerifierRequest
 from .harness_observation import (
     MAX_ARTIFACT_BYTES, MAX_ARTIFACTS, Observation, ObservationError, _is_relative, require_observation)
-from .system_one import canonical, digest, freeze, thaw
+from .harness_plain import thaw
+from .system_one import canonical, digest, freeze
 
 COMMITMENT_FORMAT = "braid-harness-commitment/v0.1"
 LABEL_FORMAT = "braid-harness-label/v0.1"
@@ -183,7 +184,7 @@ class Unit:
     human_required: bool
 
     def __post_init__(self):
-        _require(_id(self.unit_id) and self.partition in PARTITIONS
+        _require(_id(self.unit_id) and type(self.partition) is str and self.partition in PARTITIONS
                  and _hash(self.source_sha256) and _hash(self.rubric_sha256)
                  and type(self.human_required) is bool and type(self.oracles) is tuple)
         # Exact types: a model judge or subclass cannot pose as a deterministic oracle.
@@ -201,9 +202,18 @@ class Unit:
 
 @dataclass(frozen=True)
 class VerificationRecord:
-    """Immutable commitment, label, adjudication or unit record; ``sha256`` digests its data."""
+    """Immutable commitment, label, adjudication or unit record; ``sha256`` digests its data.
+
+    ``data`` is a copy with exact texts, so a record compares as what its bytes say.
+    """
 
     data: Mapping[str, Any]
+
+    def __post_init__(self) -> None:
+        try:
+            object.__setattr__(self, "data", freeze(thaw(self.data)))
+        except RecursionError:
+            raise VerificationError("invalid-record") from None
 
     @property
     def canonical_bytes(self) -> bytes:
@@ -224,7 +234,7 @@ def _record(value: dict) -> VerificationRecord:
 
 def _shape(record: Any) -> Mapping[str, Any]:
     """Return a record's data if its exact key set matches its declared format."""
-    data = record.data if isinstance(record, VerificationRecord) else None
+    data = record.data if type(record) is VerificationRecord else None
     _require(isinstance(data, Mapping), "invalid-record")
     fmt = data.get("format")
     keys = _KEYS.get((fmt, data.get("provenance")) if fmt == LABEL_FORMAT else fmt)
@@ -234,8 +244,8 @@ def _shape(record: Any) -> Mapping[str, Any]:
 
 def _binding(unit: Unit, commitment: Any) -> dict:
     """Validate that a commitment belongs to the unit; return the shared binding fields."""
-    _require(isinstance(unit, Unit), "invalid-unit")
-    _require(isinstance(commitment, VerificationRecord)
+    _require(type(unit) is Unit, "invalid-unit")
+    _require(type(commitment) is VerificationRecord
              and _shape(commitment)["format"] == COMMITMENT_FORMAT, "invalid-commitment")
     _require(commitment.data["unitSha256"] == unit.sha256, "commitment-binding-mismatch")
     return {"unitId": unit.unit_id, "unitSha256": unit.sha256, "partition": unit.partition,
@@ -252,7 +262,7 @@ def commit(unit: Unit, *, candidate_sha256: str, observation: Observation | None
     modified. Failed, refused, interrupted and unstarted attempts commit no outputs and
     still produce a record, so they remain in the denominator.
     """
-    _require(isinstance(unit, Unit), "invalid-unit")
+    _require(type(unit) is Unit, "invalid-unit")
     _require(_hash(candidate_sha256) and type(now) is int and 0 <= now <= MAX_TICK)
     if observation is not None:
         try:
@@ -284,9 +294,9 @@ def human_label(unit: Unit, commitment: VerificationRecord, *, annotator: str, v
                 blind: bool, rubric_sha256: str) -> VerificationRecord:
     """Record one blinded annotator's rubric verdict; ``abstain`` is a missing label."""
     binding = _binding(unit, commitment)
-    _require(_id(annotator) and verdict in (*VERDICTS, "abstain"), "invalid-label")
+    _require(_id(annotator) and type(verdict) is str and verdict in (*VERDICTS, "abstain"), "invalid-label")
     _require(blind is True, "unblinded-annotator")
-    _require(rubric_sha256 == unit.rubric_sha256, "rubric-drift")
+    _require(_hash(rubric_sha256) and rubric_sha256 == unit.rubric_sha256, "rubric-drift")
     return _record({"format": LABEL_FORMAT, "provenance": "human", **binding,
                     "annotator": annotator, "verdict": verdict, "blind": True,
                     "rubricSha256": rubric_sha256})
@@ -321,7 +331,8 @@ def adjudication(unit: Unit, commitment: VerificationRecord, *, adjudicator: str
     """
     binding = _binding(unit, commitment)
     labels = _bound(labels, binding, LABEL_FORMAT, "human")
-    _require(_id(adjudicator) and verdict in VERDICTS and _hash(rationale_sha256), "invalid-adjudication")
+    _require(_id(adjudicator) and type(verdict) is str and verdict in VERDICTS
+             and _hash(rationale_sha256), "invalid-adjudication")
     _require(adjudicator not in {l.data["annotator"] for l in labels}, "adjudicator-not-independent")
     return _record({"format": ADJUDICATION_FORMAT, **binding, "adjudicator": adjudicator,
                     "verdict": verdict, "rationaleSha256": rationale_sha256,
@@ -435,7 +446,7 @@ def verify_unit(unit: Unit, commitment: VerificationRecord, outputs: Mapping[str
 
 
 def _units(units: Any) -> list[Unit]:
-    _require(type(units) in (list, tuple) and all(isinstance(u, Unit) for u in units), "invalid-unit")
+    _require(type(units) in (list, tuple) and all(type(u) is Unit for u in units), "invalid-unit")
     return list(units)
 
 

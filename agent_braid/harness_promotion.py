@@ -52,7 +52,8 @@ import stat
 from typing import Any
 
 from .harness_evaluation import REGISTRATION_FORMAT, REPORT_FORMAT, EvaluationRecord, Registration
-from .system_one import InvalidDecision, MAX_BYTES, canonical, digest, freeze, parse_json, thaw
+from .harness_plain import thaw
+from .system_one import InvalidDecision, MAX_BYTES, canonical, digest, freeze, parse_json
 
 DECISION_FORMAT = "braid-harness-promotion-decision/v0.1"
 REGISTRY_FORMAT = "braid-harness-profile-registry/v0.1"
@@ -106,7 +107,7 @@ def _tick(value: Any) -> bool:
 
 
 def _exact(value: Any, keys: set[str], reason: str) -> None:
-    _require(type(value) is dict and set(value) == keys, reason)
+    _require(type(value) is dict and all(type(k) is str for k in value) and set(value) == keys, reason)
 
 
 def _sorted_ids(value: Any, check) -> bool:
@@ -229,6 +230,7 @@ def decide(registration: Registration, evaluation: EvaluationRecord, *, profile:
          "rollbackTargetSha256": rollback_target,
          "limits": _plain(limits, "invalid-decision"),
          "decidedAt": at, "executionAuthorization": False}
+    d = _plain(d, "invalid-decision")
     _check_decision(d)
     return PromotionDecision(freeze(d))
 
@@ -432,7 +434,7 @@ class ProfileRegistry:
     def resolve(self, current: Any, *, cohort: str) -> Resolution:
         """The active profile if its cohort and identity match the task; otherwise the reason."""
         _check_identity(current, "invalid-identity")
-        _require(cohort in COHORTS, "invalid-identity")
+        _require(type(cohort) is str and cohort in COHORTS, "invalid-identity")
         active = self._state.active
         if active is None:
             return Resolution(None, None, "no-active-profile")

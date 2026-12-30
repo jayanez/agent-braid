@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """SPEC-074 REQ-003 / SC-003 (T004): typed placeholders and a clean post-redaction scan."""
+from itertools import product
 import json
 from time import perf_counter
 import unittest
@@ -96,6 +97,20 @@ class RedactTests(unittest.TestCase):
         self.assertNotEqual(r.new_salt(), r.new_salt())
         with self.assertRaises(r.RedactionError):
             r.Redactor(b'short')
+
+    def test_emails_finds_what_the_pattern_finds_and_reads_a_long_run_once(self):
+        for size in range(1, 7):
+            for text in map(''.join, product('a.@1 ', repeat=size)):
+                self.assertEqual([m.span() for m in r.emails(text)], [m.span() for m in r.EMAIL.finditer(text)], text)
+        # An address directly behind another one starts inside a run, so an edge alone would lose it.
+        behind = 'owner@example.org1second@example.org'
+        self.assertEqual([m.group() for m in r.emails(behind)], ['owner@example.org', '1second@example.org'])
+        self.assertNotIn('@', redactor().redact(behind))
+        for part in ('xoxd-%2', 'a', 'a1.', '%', 'a@b.co1'):
+            with self.subTest(part):
+                start = perf_counter()
+                redactor().redact(part * (100_000 // len(part)))
+                self.assertLess(perf_counter() - start, 2)
 
     def test_json_values_including_keys_are_redacted(self):
         record = {'messages': [{'role': 'user', 'text': SAMPLES['bearer'][0]}],

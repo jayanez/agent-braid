@@ -76,7 +76,7 @@ def workspace_scope(source_root: Path | str) -> str:
 def _keys(value: dict, required: tuple[str, ...], optional: tuple[str, ...], message: str, pointer: str) -> None:
     allowed = set(required) | set(optional)
     missing = sorted(set(required) - set(value))
-    unknown = sorted(analysis.key_token(key) for key in value if key not in allowed)
+    unknown = sorted(analysis.key_token(key) for key in value if type(key) is not str or key not in allowed)
     if not missing and not unknown:
         return
     detail = (["missing " + ", ".join(missing)] if missing else []) + (["unknown " + ", ".join(unknown)] if unknown else [])
@@ -94,7 +94,7 @@ def _need(condition: bool, message: str, pointer: str, expected: str) -> None:
 
 
 def _nonblank(value: object) -> bool:
-    return isinstance(value, str) and bool(value.strip())
+    return type(value) is str and bool(value.strip())
 
 
 def normalize_resource(value: object, pointer: str) -> str:
@@ -140,11 +140,11 @@ def _validate_unit(unit: object, base: str) -> dict:
         where = f"{base}/effects/{index}"
         _need(isinstance(effect, dict), "invalid effect", where, analysis.EFFECT_FORM)
         analysis.exact_keys(effect, {"kind", "resource"}, "invalid effect", where)
-        _need(effect["kind"] in EFFECT_KINDS, "unsupported effect kind", f"{where}/kind",
+        _need(type(effect["kind"]) is str and effect["kind"] in EFFECT_KINDS, "unsupported effect kind", f"{where}/kind",
               "one of " + ", ".join(EFFECT_KINDS))
         normalized.append({"kind": effect["kind"], "resource": normalize_resource(effect["resource"], f"{where}/resource")})
     if "coverage" in unit:
-        _need(unit["coverage"] in COVERAGE_CLAIMS, "invalid coverage claim", f"{base}/coverage",
+        _need(type(unit["coverage"]) is str and unit["coverage"] in COVERAGE_CLAIMS, "invalid coverage claim", f"{base}/coverage",
               "one of " + ", ".join(COVERAGE_CLAIMS) + " (always recorded as partial)")
     return {"id": identifier, "dependencies": list(dependencies), "effects": normalized}
 
@@ -187,7 +187,8 @@ def validate(request: object) -> list[dict]:
     _need(isinstance(request, dict), "units request shape is invalid", "",
           "an object with exactly the properties units, unitsRequestVersion")
     analysis.exact_keys(request, set(REQUEST_FIELDS), "units request shape is invalid", "")
-    _need(request["unitsRequestVersion"] == UNITS_REQUEST_VERSION, "unsupported units request version",
+    _need(type(request["unitsRequestVersion"]) is str and request["unitsRequestVersion"] == UNITS_REQUEST_VERSION,
+          "unsupported units request version",
           "/unitsRequestVersion", f"the constant {UNITS_REQUEST_VERSION}")
     units = request["units"]
     _need(isinstance(units, list) and bool(units), "units must be a nonempty array", "/units",

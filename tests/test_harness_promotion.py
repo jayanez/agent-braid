@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from agent_braid import harness_promotion as pr
-from agent_braid.harness_evaluation import EvaluationRecord
+from agent_braid.harness_evaluation import EvaluationError, EvaluationRecord
 from agent_braid.system_one import canonical, digest, freeze, parse_json
 
 from tests.test_harness_evaluation import Cohort, all_pass, edited
@@ -102,8 +102,8 @@ class DecisionTests(RefusalCase):
                     safety=SAFE, at=10)
         self.refused("registration-mismatch", pr.decide, other_reg, report,
                      **args | {"profile": profile(other_reg)})
-        forged = EvaluationRecord(report.data, canonical({"x": 1}))
-        self.refused("invalid-evaluation", pr.decide, registration, forged, **args)
+        with self.assertRaises(EvaluationError):  # other data than the bytes makes no record
+            EvaluationRecord(report.data, canonical({"x": 1}))
         self.refused("invalid-evaluation", pr.decide, registration, registration, **args)
         tampered = edited(report, EvaluationRecord, format="other")
         self.refused("invalid-evaluation", pr.decide, registration, tampered, **args)

@@ -159,8 +159,8 @@ def _path(value: Any, *, depth: int) -> str:
 
 def derive_admission(component_class: str, effect_class: str) -> tuple[str, str | None]:
     """Return ``(state, blocker)``; the only source of an admission state."""
-    _require(component_class in CLASSES, "unknown-class")
-    _require(effect_class in EFFECTS, "invalid-effect")
+    _require(type(component_class) is str and component_class in CLASSES, "unknown-class")
+    _require(type(effect_class) is str and effect_class in EFFECTS, "invalid-effect")
     _require(effect_class != "E5", "excluded-effect")
     if component_class in ("C6", "C7", "C8"):
         return "blocked", "no-containment-qualification"

@@ -61,11 +61,22 @@ B64_RUN = re.compile(r'[A-Za-z0-9+/_\-]{16,}={0,2}')
 ESCAPED = re.compile(r'\\u([0-9a-fA-F]{4})')
 WORD = re.compile(r'[^\s"\'<>,;]+')
 EMAIL = re.compile(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}')
+# The same at the left edge of a run of its first part. An address that starts later in a run also starts at that edge, so
+# nothing is lost, and a long run without "@" is read once and not from each place.
+EMAIL_AT_EDGE = re.compile(r'(?<![A-Za-z0-9._%+\-])' + EMAIL.pattern)
 
 # The SPEC-069 scan set. It reads JSON text, where a quote ends the string, so a private key ends there too. A hit of the scan
 # refuses a whole run, and an output has "token self.assertEqual" or "token --keys-from-keychain": there a value after "token"
 # needs a digit or an escape.
 SECRET_PATTERNS = [*TOKENS, _bearer(rf'(?=[A-Za-z._~+/\-]{{0,64}}(?:[0-9]|{_ESCAPE}))'), _private_key('[^"-]')]
+
+
+def emails(text: str):
+    """The matches of ``EMAIL.finditer(text)``, in time that grows with the length of the text."""
+    at = 0
+    while match := EMAIL.match(text, at) or EMAIL_AT_EDGE.search(text, at):  # one can start where the last one ended
+        yield match
+        at = match.end()
 
 
 class RedactionError(ValueError):
@@ -101,7 +112,11 @@ class Redactor:
         text = BEARER.sub('[REDACTED:bearer]', text)
         for pattern in TOKENS:
             text = pattern.sub('[REDACTED:token]', text)
-        text = EMAIL.sub(self._email, text)
+        parts, at = [], 0
+        for match in emails(text):
+            parts += [text[at:match.start()], self._email(match)]
+            at = match.end()
+        text = ''.join(parts) + text[at:]
         if self._home:
             text = re.sub(re.escape(self._home) + r'(?![A-Za-z0-9._\-])', '~', text)
         return self._redact_encoded(text)
@@ -130,7 +145,7 @@ class Redactor:
         found += ['private-key'] if PRIVATE_KEY.search(text) else []
         found += ['bearer'] if BEARER.search(text) else []
         found += ['token'] if any(p.search(text) for p in TOKENS) else []
-        found += ['email'] if EMAIL.search(text) else []
+        found += ['email'] if EMAIL_AT_EDGE.search(text) else []
         found += ['home'] if self._home and self._home in text else []
         return found
 
@@ -164,7 +179,7 @@ class Redactor:
         patterns = [PRIVATE_KEY, BEARER, *TOKENS, EMAIL] + [re.compile(re.escape(v)) for v in self._secrets]
         patterns += [re.compile(re.escape(self._home))] if self._home else []
         for pattern in patterns:
-            for match in pattern.finditer(joined):
+            for match in emails(joined) if pattern is EMAIL else pattern.finditer(joined):
                 cut = next((end for end in ends if match.start() < end < match.end()), None)
                 # A field that already holds a recognizable prefix is redacted on its own; only a hidden split is refused.
                 if cut is not None and not pattern.fullmatch(joined, match.start(), cut):

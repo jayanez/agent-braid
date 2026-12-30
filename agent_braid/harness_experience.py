@@ -25,7 +25,8 @@ from types import MappingProxyType
 from typing import Any
 import unicodedata
 
-from .system_one import InvalidDecision, canonical, digest, freeze, parse_json, thaw
+from .harness_plain import thaw
+from .system_one import InvalidDecision, canonical, digest, freeze, parse_json
 
 ENTRY_FORMAT = "braid-harness-experience-entry/v0.1"
 STORE_FORMAT = "braid-harness-experience-store/v0.1"
@@ -291,7 +292,7 @@ class ExperienceStore:
 
     def get(self, entry_id: str) -> Entry:
         for entry in self._entries:
-            if entry.id == entry_id:
+            if type(entry_id) is str and entry.id == entry_id:
                 return entry
         raise ExperienceError("unknown-entry")
 

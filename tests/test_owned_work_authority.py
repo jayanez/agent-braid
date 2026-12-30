@@ -63,6 +63,19 @@ class AuthorityTests(unittest.TestCase):
                     resolve_authority(raw, registry, source_root_digest=D("a"), scope_digest=D("b"),
                                       expected_pins={}, actions=("record-origin",), now_utc=NOW)
 
+    def test_a_text_that_only_says_that_it_is_equal_opens_nothing(self):
+        def says(word, content="purge"):
+            return type("Says", (str,), {"__eq__": lambda *_: True, "__ne__": lambda *_: False,
+                                         "__hash__": lambda _: hash(word)})(content)
+
+        pins = {"featureAllowlistDigest": D("e"), "oracleContractDigest": D("f"), "splitProtocolDigest": D("1")}
+        for changes, code in (({"actions": (says("record-origin"),)}, "authority-actions"),
+                              ({"source_root_digest": says(D("a"))}, "authority-scope"),
+                              ({"scope_digest": says(D("b"))}, "authority-scope"),
+                              ({"expected_pins": {**pins, "splitProtocolDigest": says(D("1"))}}, "authority-pins")):
+            with self.subTest(code), self.assertRaisesRegex(OwnedWorkError, code):
+                resolve(**changes)
+
     def test_registry_and_receipts_are_not_inferred_from_digest_shape(self):
         _, raw, reg = authority_fixture()
         for change, code in [({"descriptors": ()}, "authority-not-registered"),

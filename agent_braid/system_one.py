@@ -181,6 +181,8 @@ class Budgets:
 
 @dataclass(frozen=True)
 class DecisionRequest:
+    """A validated request; ``envelope``, ``questions`` and ``budgets`` are made from ``canonical_bytes``."""
+
     envelope: Mapping
     questions: tuple[Question, ...]
     budgets: Budgets
@@ -188,6 +190,23 @@ class DecisionRequest:
     input_bytes: int
     render_tokens: int
     render_ms: float
+
+    def __post_init__(self) -> None:
+        raw = self.canonical_bytes
+        try:
+            value = json.loads(raw) if type(raw) is bytes else None
+            if type(value) is not dict or canonical(value) != raw or canonical(self.envelope) != raw:
+                raise InvalidDecision()
+            questions = tuple(Question(item["id"], item["type"], item["instructions"], tuple(
+                Option(option["id"], option["description"], option.get("value")) for option in item["options"]))
+                for item in value["questions"])
+            budgets = Budgets(*(value["budgets"][key] for key in
+                                ("maxInputBytes", "maxQuestions", "maxOptions", "maxTokens", "deadlineMs")))
+        except (TypeError, ValueError, KeyError, AttributeError, RecursionError):
+            raise InvalidDecision() from None
+        object.__setattr__(self, "envelope", freeze(value))
+        object.__setattr__(self, "questions", questions)
+        object.__setattr__(self, "budgets", budgets)
 
     @property
     def state(self) -> Mapping:
@@ -283,7 +302,8 @@ def validate_request(raw: bytes, *, clock: Callable[[], int] = monotonic_ns) -> 
 
 def build_answers(request: DecisionRequest, distributions: Any) -> list[dict]:
     """Validate complete backend masses and derive all readouts independently."""
-    if not isinstance(distributions, (list, tuple)) or len(distributions) != len(request.questions):
+    if (type(request) is not DecisionRequest or not isinstance(distributions, (list, tuple))
+            or len(distributions) != len(request.questions)):
         raise InvalidDecision("invalid-backend-output")
     result = []
     for question, masses in zip(request.questions, distributions):
@@ -309,7 +329,7 @@ MODEL_MANIFEST = freeze({"backendId": BACKEND_ID, "version": VERSION, "capabilit
 
 
 def policy_manifest(policy_id: str) -> Mapping:
-    if policy_id not in (STRICT_POLICY, DIAGNOSTIC_POLICY):
+    if type(policy_id) is not str or policy_id not in (STRICT_POLICY, DIAGNOSTIC_POLICY):
         raise InvalidDecision("unsupported-identity")
     return freeze({"policyId": policy_id, "version": VERSION, "executionAuthorization": False,
                    "calibrationRequired": policy_id == STRICT_POLICY})
@@ -317,6 +337,8 @@ def policy_manifest(policy_id: str) -> Mapping:
 
 def make_response(request: DecisionRequest | None, *, status: str, reasons: list[str],
                   answers: list[dict] | None = None, usage: dict) -> DecisionResponse:
+    if request is not None and type(request) is not DecisionRequest:
+        raise InvalidDecision()
     envelope = request.envelope if request is not None else {}
     value = {"contractVersion": VERSION, "requestId": envelope.get("requestId"),
         "requestDigest": digest(envelope) if request is not None else None,
@@ -337,6 +359,10 @@ def make_response(request: DecisionRequest | None, *, status: str, reasons: list
 def validate_response(value: Any, *, request: DecisionRequest | None) -> DecisionResponse:
     """Check authority, provenance, status and recomputed readouts before consumption."""
     try:
+        if request is not None and type(request) is not DecisionRequest:
+            raise InvalidDecision()
+        if type(value) is dict:  # what its JSON says, so that what is compared is what is hashed
+            value = json.loads(canonical(value))
         _keys(value, {"contractVersion", "requestId", "requestDigest", "stateDigest", "questionsDigest", "backendId",
             "capabilityId", "capabilityVersion", "contextVersion", "policyId", "status", "answers", "calibrationStatus",
             "reasonCodes", "inputCoverage", "usage", "modelManifestDigest", "calibrationManifestDigest", "policyDigest",
@@ -405,7 +431,7 @@ def validate_response(value: Any, *, request: DecisionRequest | None) -> Decisio
         if request is not None and (value["usage"]["inputBytes"] != request.input_bytes or value["usage"]["renderTokens"] != request.render_tokens):
             raise InvalidDecision()
         return DecisionResponse(freeze(value))
-    except (InvalidDecision, ValueError, TypeError, OverflowError, UnicodeError, KeyError):
+    except (InvalidDecision, ValueError, TypeError, OverflowError, UnicodeError, KeyError, RecursionError):
         raise InvalidDecision("invalid-backend-output") from None
 
 

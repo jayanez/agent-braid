@@ -423,6 +423,14 @@ class CompareTests(unittest.TestCase):
         with self.assertRaises(cur.CurationError):
             self.run_compare(outcomes=extra)
 
+    def test_an_outcomes_source_that_only_says_it_is_synthetic_is_refused(self):
+        said = type("Said", (str,), {"__eq__": lambda *_: True, "__ne__": lambda *_: False,
+                                     "__hash__": str.__hash__})("measured")
+        with self.assertRaises(cur.CurationError) as caught:
+            cur.compare_variants(library("e1"), self.tasks(), self.outcomes(), library_families=("fam-a",),
+                                 outcomes_source=said, max_entries=4, max_bytes=4096, **TRUST)
+        self.assertEqual(str(caught.exception), "outcomes-not-synthetic")
+
     def test_outcomes_must_be_declared_synthetic_and_well_typed(self):
         with self.assertRaises(cur.CurationError):
             cur.compare_variants(library("e1"), self.tasks(), self.outcomes(), library_families=("fam-a",),

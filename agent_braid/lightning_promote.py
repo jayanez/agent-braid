@@ -174,6 +174,14 @@ def build_record(run: store.RunStore, candidate_sha256: str, scope: str, *,
                            support, profile, run)
 
 
+def _rebuilt(record: Any) -> CandidateRecord:
+    """``record`` made again from its run and its evaluation pair, so that a copy with another
+    text or another support under the same digest has no effect."""
+    _require(type(record) is CandidateRecord and type(record.profile) is dict, "invalid-record")
+    return build_record(record.run, record.candidateSha256, record.scope, registration=record.registration,
+                        evaluation=record.evaluation, identity=record.profile.get("identity"))
+
+
 # --- preview (REQ-003) ----------------------------------------------------------------
 
 
@@ -255,7 +263,7 @@ def seal(document: dict) -> dict:
 def preview_promote(record: CandidateRecord, *, home: Path | None, root: Path,
                     override_reason: str | None = None) -> dict:
     """The promotion preview of ``record``; reads the registry and the target, writes nothing."""
-    _require(type(record) is CandidateRecord, "invalid-record")
+    record = _rebuilt(record)
     reason = check_reason(override_reason)
     value, raw = read_registry(home, record.scope)
     before = read_target(root, record.scope)
@@ -390,6 +398,7 @@ def apply_promote(record: CandidateRecord, *, home: Path | None, root: Path, pre
     ``commit`` refuse a drifted one. Writes only the scope's registry file and the mapped
     ``SKILL.md``.
     """
+    record = _rebuilt(record)
     current = record.profile["identity"] if current is None else current
     document = preview_promote(record, home=home, root=root, override_reason=override_reason)
     _checked(document, preview_digest)
@@ -533,7 +542,7 @@ def _changed(value: promotion.ProfileRegistry, change) -> promotion.ProfileRegis
 def preview_transition(action: str, scope: str, change, *, home: Path | None, root: Path,
                        run: store.RunStore) -> dict:
     """Preview a rollback or revocation; reads the registry, the target and the run store only."""
-    _require(action in ("rollback", "revoke"), "invalid-action")
+    _require(type(action) is str and action in ("rollback", "revoke"), "invalid-action")
     value, raw = read_registry(home, scope)
     _require(value.pending is None, "transaction-in-progress")
     after = _changed(value, change)
@@ -586,7 +595,7 @@ def propose_reflections(store_value: experience.ExperienceStore, texts: Any, *,
     quarantined; this function never validates or activates an entry.
     """
     _require(type(store_value) is experience.ExperienceStore, "invalid-store")
-    _require(type(record) is CandidateRecord, "invalid-record")
+    record = _rebuilt(record)
     _require(isinstance(texts, (list, tuple)) and 0 < len(texts) <= MAX_REFLECTIONS, "invalid-reflections")
     identity = record.profile["identity"]
     applicability = {"domain": record.scope, "sourceSha256": identity["sourceSha256"],

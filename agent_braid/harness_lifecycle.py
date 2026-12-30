@@ -151,7 +151,7 @@ def _tick(value: Any) -> bool:
 
 def _operator(value: Any) -> str:
     _require(type(value) is dict and set(value) == {"kind", "id"}
-             and value["kind"] in ("human", "automatic-policy") and _id(value["id"]),
+             and type(value["kind"]) is str and value["kind"] in ("human", "automatic-policy") and _id(value["id"]),
              "invalid-operator")
     _require(value["kind"] == "human", "automatic-promotion-disabled")
     return value["id"]

@@ -189,7 +189,7 @@ RULE_BACKEND_KIND = 'rule'
 def owner_go(home: Path | None, decision_point: str, *, backend_kind: str, evidence_digest: str,
              manifest_digest: str, decided_on: str) -> MappingProxyType:
     """The owner-go entry point: refuses any backend kind but the rule backend (T303/T402/T403 pending)."""
-    if backend_kind != RULE_BACKEND_KIND:
+    if type(backend_kind) is not str or backend_kind != RULE_BACKEND_KIND:
         raise PromotionError('A learned backend go needs SPEC-066 T303, T402 and T403', code='promotion-gated')
     return record_go(home, decision_point, evidence_digest=evidence_digest, manifest_digest=manifest_digest,
                      decided_on=decided_on)
@@ -226,8 +226,10 @@ def _point(configured: str, latest, manifest_digest: str) -> dict:
 
 def resolve(configured: str, records, manifest_digest: str | None, *, invalid: bool = False) -> dict:
     """Active mode per decision point; the top-level mode is DP-1's, the only decision point so far."""
-    if configured not in MODES:
+    if type(configured) is not str or configured not in MODES:
         raise PromotionError('System One mode must be off, shadow or advise')
+    if manifest_digest is not None and type(manifest_digest) is not str:
+        raise PromotionError('A manifest digest is a string or absent')
     points = {}
     for point in DECISION_POINTS:
         if invalid:

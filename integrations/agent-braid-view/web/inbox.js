@@ -68,6 +68,8 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
   function render() {
     const notify = $("inbox-notify");
     notify.hidden = typeof Notification !== "function";
+    notify.disabled = sessionOver() !== null; // a page that has ended reads nothing, so it could give no notice
+    if (notify.disabled) notifying = false;
     notify.setAttribute("aria-pressed", notifying ? "true" : "false");
     const note = stale ? "inbox.stale" : refused ? "inbox.notifyRefused" : null;
     $("inbox-note").hidden = note === null;
@@ -123,6 +125,7 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
   }
 
   async function toggleNotifications() {
+    if (sessionOver()) return;
     refused = false;
     if (notifying) notifying = false;
     else {

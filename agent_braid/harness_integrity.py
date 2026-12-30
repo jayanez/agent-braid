@@ -331,7 +331,7 @@ def _bash_reason(command: str) -> str | None:
 def integrity_guard(event: Any) -> dict:
     """G1: deny writes to protected paths and destructive or check-bypassing commands."""
     try:
-        if type(event) is not dict or event.get("tool") not in TOOLS:
+        if type(event) is not dict or type(event.get("tool")) is not str or event["tool"] not in TOOLS:
             raise _Refuse("invalid-event")
         if event["tool"] == "Bash":
             if type(event.get("command")) is not str:
@@ -520,7 +520,7 @@ def stop_check(turn: Any, state: StopState) -> dict:
 
 def to_hook_result(record: Any) -> dict:
     """Adapt a guard record to the ``{decision, note}`` result ``harness_hooks`` accepts."""
-    if (type(record) is dict and record.get("decision") in ("allow", "deny")
+    if (type(record) is dict and type(record.get("decision")) is str and record["decision"] in ("allow", "deny")
             and type(record.get("reason")) is str and 0 < len(record["reason"]) <= 64
             and record.get("executionAuthorization") is False):
         return {"decision": record["decision"], "note": record["reason"]}

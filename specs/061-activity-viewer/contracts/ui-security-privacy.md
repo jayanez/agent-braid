@@ -235,7 +235,7 @@ It opens no network connection. The response is used for the code only.
 | The lock is no longer held once the connection is open | `no-viewer` | a connection without a byte |
 | `view-ingest-token` missing or not a safe owner-only file | `no-token` | nothing |
 | Not the closed envelope, or a body over 16 KiB | `invalid` | nothing |
-| A viewer runs and nothing listens on its private socket: it is of an earlier version | `unreachable` | nothing |
+| A viewer runs and nothing listens on its private socket: it is of an earlier version. On macOS a socket file that nobody listens on gives `timeout` | `unreachable` | nothing |
 | The other side answers anything but `204`, or breaks the connection | `refused` | the envelope and the ingest token |
 | The deadline passes, also while the queue of the viewer is full | `timeout` | nothing, or the envelope and the ingest token |
 | The other side answers `204` | `sent` | the envelope and the ingest token |

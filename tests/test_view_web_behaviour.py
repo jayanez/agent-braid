@@ -185,7 +185,7 @@ const observe = () => ({
            say: find("inbox-say").children.map((node) => node.textContent), help: find("inbox-help").hidden,
            helpSay: find("inbox-help-say").children.map((node) => node.textContent),
            note: find("inbox-note").hidden ? null : text("inbox-note"),
-           notify: { hidden: find("inbox-notify").hidden, pressed: find("inbox-notify").attrs["aria-pressed"] },
+           notify: { hidden: find("inbox-notify").hidden, pressed: find("inbox-notify").attrs["aria-pressed"], disabled: find("inbox-notify").disabled === true },
            notified: [...notified], requests: requests.filter((request) => request.url === "/pending").length },
   scene: { section: find("scene-section").hidden, box: find("scene-box").hidden, note: text("scene-note"),
            legend: find("legend-scene-block").hidden, loaded: globalThis.sceneLoaded === true, asked: requests.filter((request) => request.url === "/web/braid-scene.js").length, calls: [...(globalThis.sceneCalls || [])], selected: [...(globalThis.sceneSelected || [])],
@@ -491,6 +491,15 @@ class InboxPanelTests(PageBehaviourCase):
                          ["false", "false", "true", "true", "true", "true", "false", "false"])
         self.assertEqual(results[-1]["notified"], [{"title": "An agent waits for you", "body": "Approval · 2 pending",
                                                     "tag": "agent-braid-inbox"}])
+
+    def test_a_page_that_has_ended_counts_nothing_in_its_title_and_gives_no_notice(self):
+        results = self.inbox([{"click": "inbox-notify"}, {"view": "timeline"}, {"click": "inbox-notify"}, {"language": "es"}],
+                             [HANG], pending=inbox_document(self.ROWS[0]), notifications="ask-granted", stranger="/v1/usage")
+        before, live = results[1], results[0]
+        self.assertEqual((live["title"], before["notify"]["pressed"], before["notify"]["disabled"]), ("(1) " + self.TITLE, "true", False))
+        for seen in results[2:]:
+            self.assertFalse(seen["title"].startswith("("), seen["title"])
+            self.assertEqual((seen["notify"]["pressed"], seen["notify"]["disabled"]), ("false", True))
 
     def test_a_refused_or_missing_notification_permission_turns_nothing_on(self):
         refused = self.inbox([{"click": "inbox-notify"}], pending=inbox_document(self.ROWS[0]), notifications="ask-denied")[-1]
