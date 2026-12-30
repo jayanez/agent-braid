@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Offline laboratory runner controls; no host, native or containment acceptance."""
-from dataclasses import FrozenInstanceError, replace
+from collections.abc import Mapping
+from dataclasses import FrozenInstanceError
 from hashlib import sha256
 import glob
 import os
@@ -12,8 +13,8 @@ import unittest
 from agent_braid import harness_lab as lab
 from agent_braid import harness_manifest as manifests
 from agent_braid import harness_observation as obs
-from agent_braid.system_one import canonical
-from tests.test_harness_manifest import make_manifest
+from agent_braid.system_one import canonical, freeze
+from tests.test_harness_manifest import forged_views, make_manifest, unparsed_view
 
 NOW = 1_800_000_000
 SECRET = "sk-test-SECRET-0123456789"
@@ -48,16 +49,19 @@ def run(fixture: bytes = COMPLETE, manifest=None, **over) -> lab.LabResult:
     return lab.run_fixture(manifest or manifest_for(fixture), fixture, **args)
 
 
-def native_manifest(host: str = "native-x", sessions: object = 1, fixture: bytes = COMPLETE):
+def native_manifest(host: str = "native-x", sessions: object = 1, fixture: bytes = COMPLETE,
+                    environment: str | None = None):
     """A hand-built manifest declaring a native host; ``parse_manifest`` never yields one."""
     manifest = manifest_for(fixture)
     data = manifest.to_dict()
     data["host"]["kind"] = host
+    if environment is not None:
+        data["environment"]["sha256"] = environment
     if sessions is None:
         del data["limits"]["maxNativeSessions"]
     else:
         data["limits"]["maxNativeSessions"] = sessions
-    return replace(manifest, data=data)
+    return unparsed_view(data)
 
 
 def terminal(result: lab.LabResult) -> str:
@@ -79,11 +83,20 @@ class FakeNative(lab.ContainmentBackend):
 
     def run(self, source, workdir, limits):
         self.calls += 1
+        self.limits, self.files = limits, sorted(os.listdir(workdir))
         if isinstance(self.result, Exception):
             raise self.result
         return self.result or lab.ChildResult(
             b'{"seq":0,"kind":"start"}\n{"seq":1,"kind":"terminal","state":"completed"}\n',
             0, False, False, True)
+
+
+class SaysEqual(int):
+    """A number that compares as equal to every value."""
+
+    def __eq__(self, other):
+        return True
+    __hash__ = int.__hash__
 
 
 class RunnerTests(unittest.TestCase):
@@ -123,13 +136,72 @@ class RunnerTests(unittest.TestCase):
             fixture = f'open({marker!r}, "w").close()'.encode()
             for over in ({"attempt_id": "bad id!"}, {"retention_seconds": 0}, {"now": -1},
                          {"inventory": object()}, {"inputs": {"../x": b""}},
-                         {"inputs": {"A": b"", "a": b""}}, {"inputs": {"a": "text"}},
+                         {"inputs": {"a": "text"}},
                          {"limits": lab.FixtureLimits(max_output_bytes=10**6)}):
                 with self.subTest(over=sorted(over)), self.assertRaises(lab.LabError):
                     run(fixture, **over)
             with self.assertRaises(lab.LabError):
                 lab.FixtureLimits(wall_seconds=lab.MAX_WALL_SECONDS + 1)
             self.assertFalse(os.path.exists(marker))
+
+    def test_inputs_that_differ_only_in_case_are_refused_by_the_check(self):
+        # the reason matters: a file system that ignores case refuses the second file too, as workspace-unavailable
+        with self.assertRaisesRegex(lab.LabError, "^invalid-inputs$"):
+            run(inputs={"A": b"", "a": b""})
+
+    def test_a_forged_manifest_view_runs_nothing(self):
+        # F1: the fixture ran to ``completed`` under the hash of a manifest whose limit refused it
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = os.path.join(tmp, "ran")
+            fixture = f'open({marker!r}, "w").close()'.encode()
+            wire = make_manifest()
+            wire["task"]["fixtureSha256"] = sha256(fixture).hexdigest()
+            wire["limits"]["maxStageOutputBytes"] = 1024
+            honest = manifests.parse_manifest(canonical(wire))
+            wire["limits"]["maxStageOutputBytes"] = 65_536
+            views = {"honest": honest, "none": object()} | forged_views(honest, wire)
+            # this one compares as the bytes too, and the bytes decide
+            wire["limits"]["maxStageOutputBytes"] = SaysEqual(65_536)
+            views["compares as equal"] = manifests.parse_manifest(honest.canonical_bytes)
+            object.__setattr__(views["compares as equal"], "data", freeze(wire))
+            for label, view in views.items():
+                with self.subTest(label), self.assertRaises(lab.LabError) as cm:
+                    run(fixture, view)
+                self.assertEqual(cm.exception.reason, "invalid-limits" if label in ("honest", "compares as equal")
+                                 else "invalid-lab-request")
+            self.assertFalse(os.path.exists(marker))
+
+    def test_limits_that_were_not_checked_never_reach_the_backend(self):
+        class Unchecked(lab.FixtureLimits):
+            def __post_init__(self):
+                pass
+        changed = lab.FixtureLimits()
+        object.__setattr__(changed, "wall_seconds", 99_999)
+        backend = FakeNative(qualification())
+        for reason, limits in (("invalid-lab-request", Unchecked(99_999)), ("invalid-limits", changed)):
+            with self.assertRaises(lab.LabError) as cm:
+                run(manifest=native_manifest(), backend=backend, limits=limits)
+            self.assertEqual(cm.exception.reason, reason)
+        self.assertEqual(backend.calls, 0)
+
+    def test_the_inputs_that_were_checked_are_the_ones_that_are_written(self):
+        class Shifting(Mapping):
+            """Shows ``a.txt`` for the first two readings and ``b.txt`` after them."""
+
+            readings = 0
+
+            def __len__(self):
+                return 1
+
+            def __iter__(self):
+                self.readings += 1
+                return iter(["a.txt" if self.readings <= 2 else "b.txt"])
+
+            def __getitem__(self, key):
+                return b"x"
+        backend = FakeNative(qualification())
+        run(manifest=native_manifest(), backend=backend, inputs=Shifting())
+        self.assertEqual(backend.files, ["a.txt"])
 
     def test_attempt_id_containing_a_secret_is_refused_as_domain_error(self):
         with self.assertRaises(lab.LabError):
@@ -254,6 +326,32 @@ class ContainmentTests(unittest.TestCase):
                     lab.LabError, "^containment-unqualified$"):
                 run(backend=backend)
             self.assertEqual(backend.calls, 0)
+
+    def test_a_qualification_that_does_not_say_what_its_bytes_say_runs_nothing(self):
+        class Lookalike(lab.Qualification):
+            def __eq__(self, other):
+                return True
+        good = qualification()
+        cases = {"made without the constructor": object.__new__(lab.Qualification),
+                 "subclass": Lookalike(good.backend, good.environment_sha256, good.expires_at,
+                                       good.evidence_sha256, good.canonical_bytes),
+                 "bytes that no parser accepted": lab.Qualification(
+                     good.backend, good.environment_sha256, good.expires_at, good.evidence_sha256, b"{}")}
+        for label, parsed, field, value in (
+                ("expired bytes, later expiry", qualification(expiresAt=NOW), "expires_at", 1 << 40),
+                ("expired bytes, expiry that compares as equal", qualification(expiresAt=NOW), "expires_at",
+                 SaysEqual(1 << 40)),
+                ("another environment", qualification(environmentSha256="0" * 64), "environment_sha256",
+                 good.environment_sha256),
+                ("valid bytes, later expiry", good, "expires_at", 1 << 40)):
+            object.__setattr__(parsed, field, value)
+            cases[label] = parsed
+        for label, qual in cases.items():
+            backend = FakeNative(qual)
+            with self.subTest(label):
+                with self.assertRaisesRegex(lab.LabError, "^containment-unqualified$"):
+                    run(backend=backend, manifest=native_manifest())
+                self.assertEqual(backend.calls, 0)
 
     def test_caller_constructed_qualification_object_of_wrong_type_refuses(self):
         backend = FakeNative({"environmentSha256": make_manifest()["environment"]["sha256"]})

@@ -27,7 +27,7 @@ from typing import Any
 
 from .harness_context import ContextPackage
 from .harness_lab import ENFORCED_EFFECTS, MAX_WALL_SECONDS
-from .harness_manifest import HarnessManifest
+from .harness_manifest import HarnessManifest, ManifestError, require_view
 from .harness_observation import (
     MAX_EVENTS, MAX_FIELD_BYTES, ExportInventory, Observation, ObservationError, observe)
 from .subscription_route import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
@@ -359,12 +359,23 @@ def verify_host_qualification(raw: bytes, *, expected_sha256: str) -> HostQualif
     return qualification
 
 
+def _parsed_again(qualification: Any) -> HostQualification:
+    """The qualification that a run may trust: parsed again from its own bytes, which must say the same."""
+    try:
+        _require(type(qualification) is HostQualification)
+        again = verify_host_qualification(qualification.canonical_bytes, expected_sha256=qualification.sha256)
+        _require(again == qualification)
+    except Exception:  # a missing field, or a value whose own comparison fails
+        raise ClaudeHostError("native-host-unqualified") from None
+    return again
+
+
 def _check_transport(transport: Any, manifest: HarnessManifest, qualification: Any, now: int) -> str:
     if type(transport) is ClaudeHostDouble:
         return "double"
     _require(isinstance(transport, ClaudeTransport) and transport.kind == "native", "invalid-transport")
-    _require(isinstance(qualification, HostQualification)
-             and manifest.data["host"]["kind"] == HOST
+    qualification = _parsed_again(qualification)
+    _require(manifest.data["host"]["kind"] == HOST
              and qualification.environment_sha256 == manifest.data["environment"]["sha256"]
              and now < qualification.expires_at, "native-host-unqualified")
     transport.verify_containment(manifest, qualification, now)
@@ -567,8 +578,11 @@ def run_claude(manifest: HarnessManifest, context: ContextPackage, *, transport:
     """Dispatch one Claude run through ``transport`` and observe it; refuse, never repair."""
     limits = limits or HostLimits()
     cancel = cancel or threading.Event()
-    _require(isinstance(manifest, HarnessManifest) and isinstance(context, ContextPackage)
-             and isinstance(cancel, threading.Event))
+    try:
+        manifest = require_view(manifest)
+    except ManifestError:
+        raise ClaudeHostError() from None
+    _require(isinstance(context, ContextPackage) and isinstance(cancel, threading.Event))
     request, limits = checked_again(request, ClaudeRequest), checked_again(limits, HostLimits)
     compatibility = checked_again(compatibility, CompatibilityWindow)
     label = _check_transport(transport, manifest, qualification, now)

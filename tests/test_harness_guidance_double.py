@@ -4,7 +4,6 @@
 Shows that guidance can reach a solver and make arms A and B distinguishable. It is never
 native evidence, never a D4 verdict input and never a claim that any guidance helps.
 """
-from dataclasses import replace
 import json
 from pathlib import Path
 import tempfile
@@ -19,7 +18,7 @@ from agent_braid.system_one import canonical
 from tests import harness_guidance_double as double
 from tests.test_harness_evaluation import Cohort
 from tests.test_harness_lab import make_inventory, manifest_for, run as run_lab
-from tests.test_harness_manifest import make_manifest
+from tests.test_harness_manifest import make_manifest, unparsed_view
 
 ARM_A_SHA256 = "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 ARM_B_SHA256 = "4bc36ca01e403f9312a74c7658fb77cea88465fc993875a540eff8974fa36516"
@@ -54,7 +53,7 @@ class ArmIdentityTests(unittest.TestCase):
         manifest = manifests.parse_manifest(canonical(make_manifest()))
         data = manifest.to_dict()
         data["base"]["files"] = []  # arm A: the empty base inventory
-        empty_base = replace(manifest, data=data)
+        empty_base = unparsed_view(data)
         for arm in "AB":
             files = double.arm_files(arm)
             self.assertEqual(ref._candidate_hash(empty_base, files)[0],

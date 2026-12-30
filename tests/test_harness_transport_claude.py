@@ -27,10 +27,11 @@ from agent_braid import harness_host_claude as hc
 from agent_braid import harness_lab as lab
 from agent_braid import harness_manifest as manifests
 from agent_braid import harness_transport_claude as tc
-from agent_braid.system_one import canonical, parse_json
+from agent_braid.system_one import canonical, freeze, parse_json
 from tests.test_harness_host_claude import (
     SESSION, Posing, assistant, init as host_init, make_inventory, make_manifest_and_context, qualification_wire, result)
-from tests.test_harness_manifest import make_native_manifest
+from tests.test_harness_lab import SaysEqual
+from tests.test_harness_manifest import forged_views, make_native_manifest, unparsed_view
 
 NOW = 1_800_000_000
 CLOCK = datetime(2026, 11, 1, 12, 0, tzinfo=timezone.utc)
@@ -291,6 +292,32 @@ class NativeTransportTests(unittest.TestCase):
         self.assertEqual(cm.exception.reason, "host-mismatch")
         self.assertEqual(self.fx.launcher.calls, [])
 
+    def test_a_host_qualification_that_does_not_say_what_its_bytes_say_never_launches(self):
+        class Lookalike(hc.HostQualification):
+            def __eq__(self, other):
+                return True
+        good = self.fx.host_record()
+        cases = {"made without the constructor": object.__new__(hc.HostQualification),
+                 "subclass": Lookalike(good.environment_sha256, good.expires_at, good.evidence_sha256,
+                                       good.canonical_bytes)}
+        for label, parsed, field, value in (
+                ("expired bytes, later expiry", self.fx.host_record(expiresAt=NOW), "expires_at", 1 << 40),
+                ("expired bytes, expiry that compares as equal", self.fx.host_record(expiresAt=NOW), "expires_at",
+                 SaysEqual(1 << 40)),
+                ("another environment", self.fx.host_record(environmentSha256="8" * 64), "environment_sha256",
+                 self.fx.env_sha),
+                ("another environment that compares as equal", self.fx.host_record(environmentSha256="8" * 64),
+                 "environment_sha256", Posing("8" * 64, self.fx.env_sha)),
+                ("valid bytes, later expiry", good, "expires_at", 1 << 40)):
+            object.__setattr__(parsed, field, value)
+            cases[label] = parsed
+        for label, record in cases.items():
+            with self.subTest(label):
+                if label != "made without the constructor":  # the manifest and the backend name the same record
+                    self.fx.host_qualification = self.fx.launcher.host_qualification = record
+                self.refuses("native-host-unqualified", qualification=record)
+        self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
+
     def test_passed_qualification_must_be_the_backends_verified_record(self):
         other = self.fx.host_record(evidenceSha256="d" * 64)
         self.refuses("qualification-mismatch", qualification=other)
@@ -343,9 +370,9 @@ class NativeTransportTests(unittest.TestCase):
     def test_offline_manifest_cannot_use_the_native_transport(self):
         manifest, context = make_manifest_and_context()
         data = manifest.to_dict()
-        data["host"]["kind"] = "claude"
+        data["host"]["kind"] = "claude"  # no parser accepts this one
         with self.assertRaises(hc.ClaudeHostError) as cm:
-            hc.run_claude(replace(manifest, data=data), context, transport=self.fx.transport(),
+            hc.run_claude(unparsed_view(data), context, transport=self.fx.transport(),
                           request=hc.ClaudeRequest(SESSION), compatibility=WINDOW, attempt_id="a1",
                           inventory=make_inventory(), now=NOW, retention_seconds=60,
                           qualification=self.fx.host_qualification)
@@ -808,6 +835,35 @@ class NativeTransportTests(unittest.TestCase):
                                    ("both without one", None, [lambda v: v["host"]["requested"].update(model=None)])):
             with self.subTest(label):
                 self.refuses("invalid-model", request=hc.ClaudeRequest(SESSION, model=model), manifest_over=over)
+        self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
+
+    def test_a_forged_manifest_view_starts_no_session(self):
+        # F1: ``opus`` was launched under the hash of a manifest that names ``haiku``
+        honest, context = self.fx.manifest()
+
+        def go(view):
+            with self.assertRaises(hc.ClaudeHostError) as cm:
+                hc.run_claude(view, context, transport=self.fx.transport(),
+                              request=hc.ClaudeRequest(SESSION, model="opus"), compatibility=WINDOW,
+                              attempt_id="attempt-1", inventory=make_inventory(), now=NOW, retention_seconds=60,
+                              qualification=self.fx.host_qualification)
+            return cm.exception.reason
+        self.assertEqual(go(honest), "invalid-model")
+        data = honest.to_dict()
+        for label, model in (("another text", "opus"), ("compares as another", Posing(MODEL, "opus"))):
+            data["host"]["requested"]["model"] = model
+            for way, view in forged_views(honest, data).items():
+                with self.subTest(label, way=way):
+                    self.assertEqual(go(view), "invalid-host-request")
+
+        class Any(str):
+            def __eq__(self, other):
+                return True
+            __hash__ = str.__hash__
+        data["host"]["requested"]["model"] = Any(MODEL)
+        view, _ = self.fx.manifest()
+        object.__setattr__(view, "data", freeze(data))
+        self.assertEqual(go(view), "invalid-model")  # it compares as the bytes too, and the bytes decide
         self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
 
     def test_a_resource_stop_is_named_in_the_result(self):

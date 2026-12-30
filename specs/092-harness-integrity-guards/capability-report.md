@@ -76,6 +76,21 @@ above:
 | `agent_braid/harness_host_claude.py` | R1, R2, R3, R4, T012-07 (the model half) | the result names a resource stop; the attempt is bound; the plan carries its request, and only exact types pass its checks; credential shapes are redacted; the model must be the one of the manifest; two constants come from `subscription_route.py` | `5577c34d4efe745c90e091e53d6027f3fece9cf7033e36a85343de1b7b9f461f` |
 | `agent_braid/harness_transport_claude.py` | R2, R3 | one session for each manifest and attempt id, with a claim on disk; only a plan of `build_plan` launches | `7fa45c577a106f1dbb7281ca22b069ba1858ad0a90f4752527f4fd749828c229` |
 
+**Third dated note 2026-12-29.** N1 is corrected: a manifest view is made from its bytes only, and `run_claude` and
+`run_fixture` make it again and refuse one that does not say what its bytes say. `agent_braid/harness_manifest.py` is one of
+the four files of `harness_hosts_native.UNHASHED`, and `agent_braid/harness_lab.py` had its bytes of `5d20247d` until now. These
+hashes replace those above:
+
+| File | Finding | What changed | SHA-256 now |
+|---|---|---|---|
+| `agent_braid/harness_manifest.py` | N1 | a view is made from its bytes only; `require_view` checks one before a run | `c7287e8ca5645be1249529d254f9285e114542b0c096b9eb69f151c28f8b0b00` |
+| `agent_braid/harness_lab.py` | N1 | `run_fixture` checks the view, makes its limits again, reads its inputs once and parses the qualification of the backend again from its bytes | `96952926d8b94a6e08dba283667e8106f692e135d52d1a0e417219bb6f49a6dc` |
+| `agent_braid/harness_host_claude.py` | N1 | `run_claude` checks the view and parses the host qualification again from its bytes | `a7f130050e5176e1c17fd773203ba1fe646061d447c8c914d657b19366b6fba3` |
+
+`UNHASHED` is not edited: it names the bytes of the withdrawn
+qualification, so `guard_unhashed` now refuses the current files, and the native drivers that call it stop there. The
+tests read the four hashes from the newest record.
+
 ## Remaining gaps and limits
 
 1. G1 does not detect `bash -c`, `python -c` or `dd` writes, other write forms outside
@@ -129,6 +144,10 @@ above:
       also when the backend refuses after it and before any process starts, so that try needs another attempt id;
     - R3: a caller in the same process that changes the modules themselves is not stopped by any check here;
     - T012-07: the effort of the manifest is not compared, because the request has none.
+    N1 is corrected on the same date, in `harness_manifest.py`, `harness_lab.py` and `harness_host_claude.py`. A caller in
+    the same process that changes the modules themselves is not stopped by any check there either. `run_fixture` and
+    `run_claude` parse a qualification again from its bytes too. A backend that reads its own qualification records later,
+    as the macOS one does at each launch, reads the parsed views: one that is changed after the check is not detected.
 
     These modules are laboratory code. Eight of them are not in the plugin or the Python package since #2122;
     `harness_lab.py`, `harness_manifest.py`, `harness_context.py`, `harness_observation.py` and `system_one.py` are.
