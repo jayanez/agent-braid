@@ -295,28 +295,41 @@ class PrivacyTests(unittest.TestCase):
         self.assertEqual(obs.redact(f"a {value} b", ())[0], "a [REDACTED] b")
 
     def test_a_long_hostile_path_is_read_in_a_bounded_time(self):  # H2: 80,000 characters took 9 s
-        for part in ("sk-", "sk-1-", "xoxb-1-", "eyJaaaaaaaa-", "glpat-a-", "glpat-AbCd", "sk-A1__"):
+        for part in ("sk-", "sk-1-", "xoxb-1-", "eyJaaaaaaaa-", "glpat-a-", "glpat-AbCd", "sk-A1__",
+                     "xoxd-", "xoxd-1%2B"):
             with self.subTest(part):
                 start = perf_counter()
                 self.assertEqual(obs.redact(part * (80_000 // len(part)), (), path=True), ("[REDACTED]", 1))
                 obs.redact((part * obs.MAX_FIELD_BYTES)[:obs.MAX_FIELD_BYTES], (), path=True)
                 self.assertLess(perf_counter() - start, 2)
+        for part in ("token%20", "bearer\\n", "xoxd-1%2B ", "\\\\"):  # these two shapes are looked for in the whole text
+            for path in (False, True):
+                with self.subTest(part, path=path):
+                    start = perf_counter()
+                    obs.redact(part * (80_000 // len(part)), (), path=path)
+                    self.assertLess(perf_counter() - start, 2)
 
     def test_what_lightning_redact_takes_for_a_credential_goes_here_too(self):
         # R4: two lists in one package. Each value has the shortest length that its pattern of lightning_redact takes
         mixed = "a1B2c3D4e5F6g7H8i9J0"
-        shortest = ("sk-" + "ant-" + mixed[:8], "sk" + "-" + mixed[:16], *("gh" + f"{k}_" + mixed for k in "posu"),
+        shortest = ("sk-" + "ant-" + mixed[:8], "sk" + "-" + mixed[:16], *("gh" + f"{k}_" + mixed for k in "porsu"),
                     "gh" + "p_" + "a1B2_" * 4, "github" + "_pat_" + mixed, "AI" + "za" + mixed,
-                    *("xo" + f"x{k}-" + "1234567890" for k in "abprs"), "AK" + "IA" + "ABCD1234" * 2,
+                    *("xo" + f"x{k}-" + "1234567890" for k in "abcdeprs"), "gl" + "pat-" + mixed,
+                    "ey" + "J" + mixed[:8] + ".a.b", "AK" + "IA" + "ABCD1234" * 2,
                     "ya" + "29." + mixed, "Bea" + "rer " + mixed[:16], "tok" + "en " + mixed[:16])
         theirs = [*lightning_redact.TOKENS, lightning_redact.BEARER]
-        # An edit there, also inside a pattern, fails here: then this module and the values above need a look
-        self.assertEqual([(pattern.pattern, pattern.flags & re.IGNORECASE) for pattern in theirs], [
-            (r"\bsk-ant-[A-Za-z0-9_\-]{8,}", 0), (r"\bsk-[A-Za-z0-9_\-]{16,}", 0),
-            (r"\b(?:ghp|gho|ghs|ghu|github_pat)_[A-Za-z0-9_]{20,}", 0), (r"\bAIza[0-9A-Za-z_\-]{20,}", 0),
-            (r"\bxox[abprs]-[A-Za-z0-9\-]{10,}", 0), (r"\bAKIA[0-9A-Z]{16}\b", 0),
-            (r"\bya29\.[0-9A-Za-z_\-]{20,}", 0),
-            (r"(?i)\b(?:bearer|token)\s+[A-Za-z0-9._~+/\-]{16,}=*", re.IGNORECASE)])
+        # An edit there, also inside a pattern, fails here: then this module, the values above and the table of
+        # tests/test_redactor_parity.py need a look
+        escape, space = obs._ESCAPE, r"(?:\s|\\+[nrt]|%(?:25)*(?:20|0[AD]))"
+        self.assertEqual([(pattern.pattern.replace(obs._EDGE, "EDGE"), pattern.flags & re.IGNORECASE) for pattern in theirs], [
+            (rf"xoxd-(?:[A-Za-z0-9+/_\-]|{escape}){{10,}}={{0,2}}", 0),
+            (r"github_pat_[A-Za-z0-9_]{20,}", 0), (r"EDGEAIza[0-9A-Za-z_\-]{20,}", 0),
+            (r"xox[abceprs]-[A-Za-z0-9\-]{10,}", 0), (r"AKIA[0-9A-Z]{16}", 0), (r"glpat-[A-Za-z0-9_\-]{20,}", 0),
+            (r"(?:EDGEgh[pousr]_|gh[pousr]_(?=[A-Za-z0-9]{20}))[A-Za-z0-9_]{20,}", 0),
+            (r"EDGEsk-ant-[A-Za-z0-9_\-]{8,}", 0), (r"EDGEsk-[A-Za-z0-9_\-]{16,}", 0),
+            (r"EDGEya29\.[0-9A-Za-z_\-]{20,}", 0),
+            (r"EDGE(?:(?<![_\-])eyJ[A-Za-z0-9_\-]{8,}|eyJ(?:(?![_\-]eyJ)[A-Za-z0-9_\-]){8,})(?:\.[A-Za-z0-9_\-]+){2,}", 0),
+            (rf"(?i)(?:(?<!\\)\\+)?EDGE(?:bearer{space}+|token{space}+)(?:[A-Za-z0-9._~+/\-]|{escape}){{16,}}=*", re.IGNORECASE)])
         for pattern in theirs:
             with self.subTest(pattern.pattern):
                 self.assertTrue([v for v in shortest if pattern.fullmatch(v) and not pattern.fullmatch(v[:-1])])
@@ -328,12 +341,19 @@ class PrivacyTests(unittest.TestCase):
                 # A path asks 20 characters after "sk-", because an ordinary run id is refused there
                 longer = value + "k1L2" if value.startswith("sk" + "-") else value
                 self.assertEqual(obs.redact(f"d/{longer}", (), path=True), ("d/[REDACTED]", 1))
-        only_here = ("gh" + "r_" + mixed, "gl" + "pat-" + mixed, "ey" + "JhbGciOiJ9x." + "eyJzdWIiOjF9" + ".sIgNaTuRe",
-                     *("xo" + f"x{k}-" + "1234567890" for k in "cde"))
-        for value in only_here:
-            with self.subTest(value[:7]):
-                self.assertFalse(any(pattern.search(value) for pattern in theirs))
-                self.assertEqual(obs.redact(f"a {value} b", ()), ("a [REDACTED] b", 1))
+        # A JWT of two parts is taken here only
+        only_here = "ey" + "JhbGciOiJ9x." + "eyJzdWIiOjF9"
+        self.assertFalse(any(pattern.search(only_here) for pattern in theirs))
+        self.assertEqual(obs.redact(f"a {only_here} b", ()), ("a [REDACTED] b", 1))
+
+    def test_a_slack_cookie_goes_whole_and_a_name_with_its_prefix_stays(self):
+        for value in ("AbCd1fGh/jKl+OpQ==", "AbCd1fGh%2FjKl%2BOpQ%3D%3D", "AbCdEfGhIj%252BKlOpQ", "AbCd1fGh/jKl%2bOpQ"):
+            for path in (False, True):
+                with self.subTest(value, path=path):
+                    secret = "xo" + "xd-" + value
+                    self.assertEqual(obs.redact(f"d={secret}; b", (), path=path), ("d=[REDACTED]; b", 1))
+        self.assert_name("docs/xoxd-rotation/notes-for-december/2026.md", text=False)
+        self.assert_name("xoxd-rotation-notes-for-december.md")
 
     def test_secret_in_identity_fields_refused(self):
         with self.assertRaises(obs.ObservationError) as ctx:

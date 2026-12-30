@@ -36,13 +36,14 @@ def source_skill(source: str, target: str, root: Path) -> tuple[str, dict]:
     if source == 'final':
         try:
             commit = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True, text=True,
-                                    check=True).stdout.strip()
+                                    env=runner_mod.git_environment(), check=True).stdout.strip()
         except (subprocess.CalledProcessError, OSError) as exc:
             raise runner_mod.RunnerError('The checkout commit cannot be read', 'source-unavailable') from exc
         return (root / target).read_text(encoding='utf-8'), {'arm': 'final', 'commit': commit, 'workingTree': True}
     from scripts.spec069_native_runs import BASELINE_COMMIT
     try:
-        done = subprocess.run(['git', '-C', str(root), 'show', f'{BASELINE_COMMIT}:{target}'], capture_output=True)
+        done = subprocess.run(['git', '-C', str(root), 'show', f'{BASELINE_COMMIT}:{target}'], capture_output=True,
+                              env=runner_mod.git_environment())
     except OSError as exc:
         raise runner_mod.RunnerError('The baseline skill cannot be read', 'source-unavailable') from exc
     if done.returncode:
@@ -54,7 +55,8 @@ def journaled_seed(root: Path, target: str, source: dict) -> str:
     """The seed skill text of a journaled source, rebuilt from the repository and checked against its sha256: the
     file at the journaled commit, or the working tree for a ``final`` working-tree source."""
     texts = []
-    done = subprocess.run(['git', '-C', str(root), 'show', f"{source['commit']}:{target}"], capture_output=True)
+    done = subprocess.run(['git', '-C', str(root), 'show', f"{source['commit']}:{target}"], capture_output=True,
+                          env=runner_mod.git_environment())
     if done.returncode == 0:
         texts.append(done.stdout.decode('utf-8'))
     if source['workingTree'] and (root / target).is_file():

@@ -132,6 +132,11 @@ for encoded forms, e-mail addresses and the home folder; `harness_observation.py
   as text, so any edit of them fails it until someone looks here, and it has a value of the shortest length for each one. In the other direction `lightning_redact.py` does not know `glpat-`, `ghr_`, a JWT
   and `xoxc-`, `xoxd-` and `xoxe-`: that is open.
 
+**Added in step 7 (author, 2026-12-30).** L1 is corrected, and the last sentence above is history. An `xoxd-` value goes whole here too, also with
+percent or JSON escapes, and a value after `bearer` or `token` also after an escape. `tests/test_redactor_parity.py` runs one table of the forms through
+both redactors, and has each exception with its reason. The rows are in the
+[last section](security-rest-20261229.md#last-on-2026-12-30-the-two-redactors-and-the-search-path-of-a-run) of the other list. No reviewer has signed step 7.
+
 ## 2. Judged not security-relevant and still open
 
 J agrees with each "no" of the triage in this table, except where the row says otherwise. All are lab files or records, so the proposal for each is **no, (b)**.
@@ -325,3 +330,17 @@ H1 and H2 are corrected. Outside these five files, L1 counts until it is correct
 - **Medium, open: L1**, on this reviewer's rating, in a packaged file outside SPEC-065.
 - So for the SPEC-065 rows decision 10 is met when step 6 is merged with W1 corrected. For the whole product it is not met while L1 is open,
   and this pass did not look at anything else outside SPEC-065.
+
+## Reviewer's judgement, fifth pass (2026-12-30)
+
+Reviewer: Claude Fable 5.2, as in the two sections above. **A model review, not a human one.** Read: `297eb74f`. The whole judgement is in
+[its own file](packaged-places-judgement-20261230.md); this section has what belongs to SPEC-065.
+
+- **L1: closed.** The four forms and the cookie value are found by the three readers of Lightning; 3,350 cells were tried and nothing was missed
+  outside the written exceptions. Each exception is acceptable, and none is medium.
+- **Step 7, `harness_observation.py`: correct.** An `xoxd-` value goes whole, raw and escaped, and a value after `bearer` or `token` also after
+  an escape. The hashes of `step7-20261230.json` are true. No slow input.
+- **One limit to add to the text of R4:** a value after `token=`, `token:` or `"token":"…"` is no named form of either redactor; a short one stays.
+- **AXM-06 (a), the SPEC-065 files in the package:** as ruled in the fourth pass, with one addition. `DecisionRequest` of `system_one.py`, which
+  SPEC-065 pins, is N1 in another class: `dataclasses.replace` gives other questions under the old bytes. It is low, open, and counts.
+- **Decision 10, the SPEC-065 rows:** no critical, high or medium finding is open. W1 of the fourth pass is corrected in this tree: its case gives `no-init` and stops again (tried).

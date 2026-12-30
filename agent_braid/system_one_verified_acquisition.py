@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 import re
 
-from .git_analysis_env import absolute_search_path
+from .git_analysis_env import analysis_environment
 from .git_process import (
     GitCommandBudget, GitCommandFailure, GitInfrastructureFailure, run_git,
 )
@@ -184,13 +184,8 @@ def _repository(repository: str, owned_root: Path, budget: GitCommandBudget) -> 
 
 
 def _env() -> dict[str, str]:
-    # No inherited GIT_*, shell/DYLD overrides, user/system config or transport.
-    return {"PATH": absolute_search_path(os.environ.get("PATH")), "LC_ALL": "C",
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_CONFIG_SYSTEM": os.devnull, "GIT_CONFIG_COUNT": "0",
-            "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull,
-            "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "",
-            "GIT_OPTIONAL_LOCKS": "0"}
+    # The environment of an analysis: no inherited GIT_*, no user or system configuration, no fetch and no transport.
+    return {**analysis_environment(), "GIT_CONFIG_SYSTEM": os.devnull, "GIT_GRAFT_FILE": os.devnull}
 
 
 class _Reader:

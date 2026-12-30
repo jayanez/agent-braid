@@ -10,7 +10,7 @@ authenticity: a consumer still compares a trusted hash from outside the record.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 from typing import Any
@@ -187,11 +187,24 @@ _KIND_OF = {format_: kind for kind, format_ in FORMATS.items()}
 
 @dataclass(frozen=True)
 class Record:
-    """Immutable validated record; ``sha256`` binds its canonical bytes."""
+    """Immutable view made from its canonical bytes only, which ``sha256`` binds.
 
-    kind: str
-    data: Mapping[str, Any]
+    ``encode`` and ``decode`` also validate the record; the constructor does not.
+    """
+
     canonical_bytes: bytes
+    kind: str = field(init=False)
+    data: Mapping[str, Any] = field(init=False)
+
+    def __post_init__(self) -> None:
+        try:
+            value = parse_json(self.canonical_bytes)
+            _require(canonical(value) == self.canonical_bytes)
+            kind = _KIND_OF[value["format"]]
+        except (KeyError, TypeError, ValueError):
+            raise RecordError() from None
+        object.__setattr__(self, "kind", kind)
+        object.__setattr__(self, "data", freeze(value))
 
     @property
     def sha256(self) -> str:
@@ -218,7 +231,7 @@ def encode(kind: str, value: Any) -> Record:
         _VALIDATORS[kind](parse_json(raw))
     except InvalidDecision:
         raise RecordError("invalid-record") from None
-    return Record(kind, freeze(parse_json(raw)), raw)
+    return Record(raw)
 
 
 def decode(raw: bytes) -> Record:
@@ -278,7 +291,8 @@ def _binding(data: Mapping[str, Any], name: str) -> str:
 
 def compare(left: Record, right: Record) -> Record:
     """Describe field-level differences between two records of the same kind."""
-    _require(isinstance(left, Record) and isinstance(right, Record), "invalid-record")
+    _require(type(left) is Record and type(right) is Record, "invalid-record")
+    left, right = decode(left.canonical_bytes), decode(right.canonical_bytes)
     _require(left.kind == right.kind and left.kind != "comparison", "kind-mismatch")
     before, after = _fields(left), _fields(right)
     rows = [{"field": name, "left": before.get(name), "right": after.get(name)}

@@ -71,8 +71,9 @@ class AnalysisEnvironmentTests(unittest.TestCase):
             script = "import os; print(os.environ['PATH'])"
             done = git_counterexamples._run_supervised([sys.executable, "-c", script], b"", 20)
             self.assertEqual(done["stdout"].decode().strip(), "/usr/bin:/bin")
-            with patch.object(tooling_capture.subprocess, "run") as run:
-                tooling_capture._git(Path(place), "status")
+            with patch.object(git_adapter.subprocess, "run", side_effect=OSError) as run, \
+                    self.assertRaises(tooling_capture.CaptureAdmissionError):
+                tooling_capture._git_head(Path(place))
             self.assertEqual(run.call_args.kwargs["env"]["PATH"], "/usr/bin:/bin")
 
     def test_only_allowlisted_variables_are_inherited(self):

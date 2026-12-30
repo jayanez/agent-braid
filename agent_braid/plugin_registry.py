@@ -16,7 +16,7 @@ import tempfile
 import threading
 
 from . import git_place, private_place
-from .git_analysis_env import GIT_TOO_OLD, GIT_UNREADABLE, MINIMUM_GIT, parse_git_version
+from .git_analysis_env import GIT_TOO_OLD, GIT_UNREADABLE, MINIMUM_GIT, absolute_search_path, parse_git_version
 
 SCHEMA_FAMILY = 'agent-braid-plugin-registry/'
 SCHEMA = SCHEMA_FAMILY + 'v0.2'
@@ -498,6 +498,7 @@ def load(home: Path | None = None) -> dict:
 def _git(*argv: str, timeout: int = 3) -> subprocess.CompletedProcess:
     """Run git without inherited GIT_* variables: GIT_DIR would make it answer for another repository."""
     env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    env['PATH'] = absolute_search_path(env.get('PATH'))
     try:
         return subprocess.run(['git', *argv], capture_output=True, timeout=timeout, check=False, env=env)
     except (FileNotFoundError, PermissionError) as exc:

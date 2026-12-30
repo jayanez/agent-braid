@@ -229,8 +229,8 @@ class FeatureTablesTest(unittest.TestCase):
                 ("agent_braid/tooling_model_identity.py", '{"codex": "openai", "claude-code": "anthropic"}',
                  '{"codex": "openai", "claude-code": "anthropic", "pi": "x"}'),
                 ("agent_braid/lightning_runner.py",
-                 "shutil.which({'claude-code': 'claude', 'opencode': 'opencode'}[host])",
-                 "shutil.which({'claude-code': 'claude', 'codex': 'codex'}[host])")):
+                 "shutil.which({'claude-code': 'claude', 'opencode': 'opencode'}[host]",
+                 "shutil.which({'claude-code': 'claude', 'codex': 'codex'}[host]")):
             with self.subTest(path=path):
                 source = (ROOT / path).read_text(encoding="utf-8")
                 line = source[:source.index(old)].count("\n") + 1

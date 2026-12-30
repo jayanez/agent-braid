@@ -67,7 +67,7 @@ class DockerCPUWorker:
                     self._checkpoint_deadline(deadline,cancellation);sha.update(chunk)
             require(sha.hexdigest()==expected,'checkpoint-hash-drift')
         socket=Path(self.manifest['engineSocket']);require(socket.is_socket(),'local-engine-unavailable')
-        self.engine=shutil.which('docker');require(self.engine is not None,'docker-unavailable')
+        self.engine=shutil.which('docker',path=absolute_search_path(os.environ.get('PATH')));require(self.engine is not None,'docker-unavailable')
 
     def _argv(self,*args):
         # Explicit local socket overrides DOCKER_HOST/context; no daemon is pulled/provisioned.

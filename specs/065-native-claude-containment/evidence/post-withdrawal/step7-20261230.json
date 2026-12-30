@@ -1,0 +1,40 @@
+{
+  "recordVersion": "spec065-post-withdrawal-v1",
+  "spec": "SPEC-065",
+  "sequence": 6,
+  "step": "7: what the redactor of an observation missed beside the one of lightning_redact.py, found with one table for both",
+  "date": "2026-12-30",
+  "pullRequest": "#2133",
+  "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
+  "qualification": "none",
+  "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
+  "executionAuthorization": false,
+  "files": {
+    "agent_braid/harness_observation.py": {
+      "findings": [
+        "R4, rest"
+      ],
+      "sha256Before": "a900c6d44b95bf2241464b121c4e0f5f2b6ca26468720a5680cd63b9789ae45f",
+      "sha256After": "682cad913136e3cb32ec01cdfb4b678b9282b092e2f6792a16e8389019f12578"
+    }
+  },
+  "changes": [
+    {
+      "finding": "R4, rest",
+      "fix": "The value of a Slack cookie (xoxd-) goes whole: raw with \"+\", \"/\" and \"=\", percent-encoded once or twice, and with the escapes of JSON text. Before, one with percent escapes stayed, and of a short raw one a part could stay. In a text a digit, \"+\", \"/\", \"=\" or an escape in its first 65 characters is needed, so xoxd-rotation-notes-for-december stays; in a path or an id a \"/\" is no such sign.",
+      "tests": [
+        "tests.test_harness_observation.PrivacyTests.test_a_slack_cookie_goes_whole_and_a_name_with_its_prefix_stays",
+        "tests.test_redactor_parity.ParityTests.test_every_reader_finds_every_form_in_every_place"
+      ]
+    },
+    {
+      "finding": "R4, rest",
+      "fix": "A value after the words bearer and token is also found when the word follows an escape or an underscore, when an escaped line break or %20 is between them, and when the value has percent or JSON escapes.",
+      "tests": [
+        "tests.test_redactor_parity.ParityTests.test_every_reader_finds_every_form_in_every_place",
+        "tests.test_harness_observation.PrivacyTests.test_a_long_hostile_path_is_read_in_a_bounded_time"
+      ]
+    }
+  ],
+  "limits": "The table of tests/test_redactor_parity.py has the forms, the places and the exceptions with their reasons. This file misses: a value whose hyphens, dots or underscores are percent-encoded, which no standard encoder does; sk-, bearer or token at the end of a longer word; and a value that its grammar takes for an ordinary name, as letters of one case alone after sk-, AIza, glpat-, ya29. or github_pat_, and letters alone after a Slack prefix. In a path or an id a cookie value that has only letters before its first \"/\" passes, and an ordinary name with xoxd- and a digit in it is refused, as with the other Slack prefixes. The rest of R4 stays: a secret of no known form is found only when the inventory lists it. Measured on macOS, one run each: 1 MiB of each of 44 repeated parts took at most 1.0 s. No native session and no host program ran. No reviewer has signed this step."
+}

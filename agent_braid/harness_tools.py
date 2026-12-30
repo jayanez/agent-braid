@@ -190,12 +190,24 @@ def _body(value: dict) -> None:
     _provenance(value["provenance"])
 
 
+def _view(raw: bytes) -> Mapping[str, Any]:
+    value = _parse(raw)
+    _require(canonical(value) == raw)
+    return freeze(value)
+
+
 @dataclass(frozen=True)
 class ToolContract:
-    """Immutable parsed tool contract; construction is not independent verification."""
+    """Immutable view of a tool contract, made from its canonical bytes only; construction is not independent verification.
 
-    data: Mapping[str, Any]
+    ``parse_contract`` also checks the invariants; the constructor does not.
+    """
+
     canonical_bytes: bytes
+    data: Mapping[str, Any] = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "data", _view(self.canonical_bytes))
 
     @property
     def sha256(self) -> str:
@@ -222,7 +234,7 @@ def parse_contract(raw: bytes) -> ToolContract:
     _require(canonical(value["policies"]) == canonical(POLICIES), "unsupported-profile")
     _require(canonical(value["admission"]) == canonical(_admission(value["effectClass"])),
              "admission-mismatch")
-    return ToolContract(freeze(value), canonical(value))
+    return ToolContract(canonical(value))
 
 
 def verify_contract(raw: bytes, *, expected_sha256: str) -> ToolContract:
@@ -250,11 +262,17 @@ def compile_contract(raw: bytes, *, expected_input_sha256: str) -> ToolContract:
 
 @dataclass(frozen=True)
 class ToolAllowlist:
-    """Immutable allowlist bound to the exact verified contracts it names."""
+    """Immutable allowlist, made from its bytes only, with the contracts it names.
 
-    data: Mapping[str, Any]
+    The constructor does not compare the contracts with the bytes; every reader does.
+    """
+
     canonical_bytes: bytes
     contracts: Mapping[str, ToolContract]
+    data: Mapping[str, Any] = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "data", _view(self.canonical_bytes))
 
     @property
     def sha256(self) -> str:
@@ -273,15 +291,16 @@ def _build_allowlist(value: dict, contracts: Sequence[ToolContract]) -> ToolAllo
     _sorted_unique([r["toolId"] for r in tools], "invalid-allowlist")
     _require(set(by_id) == {r["toolId"] for r in tools} and all(
         by_id[r["toolId"]].sha256 == r["contractSha256"] for r in tools), "contract-set-mismatch")
-    return ToolAllowlist(freeze(value), canonical(value), freeze(by_id))
+    return ToolAllowlist(canonical(value), freeze(by_id))
 
 
 def compile_allowlist(contracts: Sequence[ToolContract]) -> ToolAllowlist:
-    """Build the allowlist record naming exactly these verified contracts."""
+    """Build the allowlist record naming exactly these contracts, each parsed again from its bytes."""
+    contracts = [parse_contract(c.canonical_bytes) for c in contracts]
     value = {"format": ALLOWLIST_FORMAT, "executionAuthorization": False, "tools": sorted(
         ({"toolId": c.tool_id, "contractSha256": c.sha256} for c in contracts),
         key=lambda row: row["toolId"])}
-    return _build_allowlist(value, list(contracts))
+    return _build_allowlist(value, contracts)
 
 
 def verify_allowlist(raw: bytes, *, expected_sha256: str,
@@ -452,10 +471,10 @@ def _size(value: Any, ceiling: int, invalid: str, over: str) -> None:
 
 def _allowlisted(allowlist: ToolAllowlist, tool_id: Any) -> ToolContract:
     """Return the re-parsed contract the allowlist names for ``tool_id``."""
-    _require(isinstance(allowlist, ToolAllowlist), "invalid-allowlist")
+    _require(type(allowlist) is ToolAllowlist, "invalid-allowlist")
     _require(canonical(allowlist.data) == allowlist.canonical_bytes, "contract-drift")
     _require(type(tool_id) is str and tool_id in allowlist.contracts, "tool-not-allowlisted")
-    entry = next((r for r in allowlist.data["tools"] if r["toolId"] == tool_id), None)
+    entry = next((r for r in _parse(allowlist.canonical_bytes)["tools"] if r["toolId"] == tool_id), None)
     _require(entry is not None, "contract-drift")
     # Enforce the re-parsed bytes, never a separately supplied data view.
     contract = parse_contract(allowlist.contracts[tool_id].canonical_bytes)
@@ -476,7 +495,7 @@ def run_tool(allowlist: ToolAllowlist, tool_id: str, input_value: Mapping[str, A
     ``helper(context, input)``; the checker as ``checker(input, output, artifacts)``
     and must be a different callable that returns exactly ``True``.
     """
-    _require(isinstance(allowlist, ToolAllowlist), "invalid-allowlist")
+    _require(type(allowlist) is ToolAllowlist, "invalid-allowlist")
     _require(isinstance(helpers, Mapping) and isinstance(checkers, Mapping) and
              isinstance(files, Mapping), "invalid-input")
     _require(all(name in allowlist.contracts for name in helpers) and
@@ -617,10 +636,13 @@ def _exec_body(value: dict, contract: ToolContract) -> None:
 
 @dataclass(frozen=True)
 class HelperExec:
-    """Immutable exec record pinning one helper to one E3 tool contract."""
+    """Immutable exec record pinning one helper to one E3 tool contract, made from its bytes only."""
 
-    data: Mapping[str, Any]
     canonical_bytes: bytes
+    data: Mapping[str, Any] = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "data", _view(self.canonical_bytes))
 
     @property
     def sha256(self) -> str:
@@ -629,13 +651,14 @@ class HelperExec:
 
 def parse_exec(raw: bytes, *, contract: ToolContract) -> HelperExec:
     """Parse an exec record and revalidate it against its trusted tool contract."""
-    _require(isinstance(contract, ToolContract), "invalid-allowlist")
+    _require(type(contract) is ToolContract, "invalid-allowlist")
+    contract = parse_contract(contract.canonical_bytes)
     value = _parse(raw)
     _keys(value, _EXEC_KEYS)
     _require(value["format"] == EXEC_FORMAT, "unsupported-version")
     _hash(value["inputSha256"])
     _exec_body(value, contract)
-    return HelperExec(freeze(value), canonical(value))
+    return HelperExec(canonical(value))
 
 
 def verify_exec(raw: bytes, *, expected_sha256: str, contract: ToolContract) -> HelperExec:
@@ -812,7 +835,7 @@ def _run_helper_double(allowlist: ToolAllowlist, tool_id: str,
     """
     contract = _allowlisted(allowlist, tool_id)
     _require(contract.data["effectClass"] == "E3", "effect-blocked")
-    _require(isinstance(exec_record, HelperExec), "invalid-exec")
+    _require(type(exec_record) is HelperExec, "invalid-exec")
     record = parse_exec(exec_record.canonical_bytes, contract=contract)
     _require(canonical(exec_record.data) == record.canonical_bytes, "exec-drift")
     _require(callable(getattr(executor, "run", None)) and

@@ -60,7 +60,7 @@ the inventory is ``unknown-host``, any listed host other than Claude is
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 import re
 import unicodedata
@@ -253,10 +253,18 @@ def _admission(value: Any, component_class: str, effect_class: str) -> None:
 
 @dataclass(frozen=True)
 class ComponentProfile:
-    """Immutable parsed profile; construction is not independent verification."""
+    """Immutable view of a profile, made from its canonical bytes only; construction is not independent verification.
 
-    data: Mapping[str, Any]
+    ``parse_profile`` also checks the compiler invariants; the constructor does not.
+    """
+
     canonical_bytes: bytes
+    data: Mapping[str, Any] = field(init=False)
+
+    def __post_init__(self) -> None:
+        value = _parse(self.canonical_bytes)
+        _require(canonical(value) == self.canonical_bytes)
+        object.__setattr__(self, "data", freeze(value))
 
     @property
     def sha256(self) -> str:
@@ -312,7 +320,7 @@ def parse_profile(raw: bytes) -> ComponentProfile:
     _require(all(canonical(value[k]) == canonical(c) for k, c in (
         ("policies", POLICIES), ("limits", LIMITS), ("schemas", SCHEMAS))), "unsupported-profile")
     _admission(value["admission"], component_class, effect_class)
-    return ComponentProfile(freeze(value), canonical(value))
+    return ComponentProfile(canonical(value))
 
 
 def verify_profile(raw: bytes, *, expected_sha256: str,

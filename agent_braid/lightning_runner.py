@@ -363,8 +363,15 @@ def _fake_binary(root: Path, host: str) -> Path:
     return root / 'tests/fixtures/lightning-fake-hosts' / {'claude-code': 'claude', 'opencode': 'opencode'}[host]
 
 
+def _search_path() -> str:
+    """``git_analysis_env.absolute_search_path`` for the caller's ``PATH``; SPEC-072 REQ-009 lets this module import only a fixed
+    list, which does not have that module."""
+    return os.pathsep.join(entry for entry in os.environ.get('PATH', '').split(os.pathsep) if os.path.isabs(entry)) or os.defpath
+
+
 def _host_binary(host: str) -> Path | None:
-    found = shutil.which({'claude-code': 'claude', 'opencode': 'opencode'}[host])
+    found = shutil.which({'claude-code': 'claude', 'opencode': 'opencode'}[host],
+                         path=_search_path())
     if host == 'opencode' and not found:
         candidate = Path('~/.opencode/bin/opencode').expanduser()
         found = str(candidate) if candidate.exists() else None
@@ -1283,6 +1290,7 @@ def run_lab_session(home, run_id: str, gate: RunGate | None, *, arms: dict[str, 
     co-installed skills from ``co_skills_dir``, only where the local copy matches its pin; its sandbox also denies
     every checkout's `specs/` and the home stores of `LAB_HOME_DENIED` (REQ-022)."""
     check_parallel(config)  # SPEC-090 REQ-018: before anything else, as in run()
+    os.environ['PATH'] = _search_path()  # `lightning_hosts` starts `ps` and `sandbox-exec` by name, from this process
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
     if gate is None:
@@ -1507,6 +1515,11 @@ _PINNED_CLAUDE_BUILD = _PINNED_IMPORT + (
 )
 
 
+def git_environment() -> dict[str, str]:
+    """The caller's environment without the relative entries of ``PATH``, for the Git of the checkout and for its build."""
+    return {**os.environ, 'PATH': _search_path()}
+
+
 def build_pinned_plugin(commit: str, work: Path, cache: Path, *, claude_only: bool = False) -> Path:
     """The plugin of ``commit`` (SPEC-079 OD-D): a detached worktree at that commit builds its own ``final`` arm with
     its own build script, so no byte of this checkout enters the measured plugin. The worktree is always removed.
@@ -1515,14 +1528,15 @@ def build_pinned_plugin(commit: str, work: Path, cache: Path, *, claude_only: bo
     ``hosts: ['claude']`` from the files the package carries. The default build is unchanged."""
     root = checkout_root()
     source = work / 'pinned-source'
+    env = git_environment()
     try:
         step = 'worktree at the freeze commit'
         subprocess.run(['git', '-C', str(root), 'worktree', 'add', '--detach', str(source), commit],
-                       check=True, capture_output=True, text=True)
+                       env=env, check=True, capture_output=True, text=True)
         step = 'build'
         script = _PINNED_CLAUDE_BUILD if claude_only else _PINNED_BUILD
         built = subprocess.run([sys.executable, '-I', '-c', script, str(source), str(work / 'pinned'), str(cache)],
-                               cwd=source, check=True, capture_output=True, text=True)
+                               cwd=source, env=env, check=True, capture_output=True, text=True)
         value = json.loads(built.stdout.strip().splitlines()[-1])
         if value['record'].get('sourceCommit') != commit:
             raise RunnerError('The pinned plugin was not built from the freeze commit', 'protocol-hash-mismatch')
@@ -1539,10 +1553,10 @@ def build_pinned_plugin(commit: str, work: Path, cache: Path, *, claude_only: bo
         raise RunnerError(f'Pinned plugin {step} failed: {detail}', 'source-unavailable') from exc
     finally:
         removed = subprocess.run(['git', '-C', str(root), 'worktree', 'remove', '--force', str(source)],
-                                 capture_output=True)
+                                 env=env, capture_output=True)
         if removed.returncode != 0:  # never leave a registered worktree behind
             shutil.rmtree(source, ignore_errors=True)
-            subprocess.run(['git', '-C', str(root), 'worktree', 'prune'], capture_output=True)
+            subprocess.run(['git', '-C', str(root), 'worktree', 'prune'], env=env, capture_output=True)
 
 
 @dataclass
@@ -1807,6 +1821,7 @@ def run(home, config: dict, *, run_id: str | None = None, resume: bool = False, 
     authorizes a run under a gated specification (SPEC-090 REQ-017, REQ-045) and is checked before anything but the
     OD-6 ``parallel`` guard (REQ-018)."""
     check_parallel(config)  # SPEC-090 REQ-018: before anything else
+    os.environ['PATH'] = _search_path()  # `lightning_hosts` starts `ps` and `sandbox-exec` by name, from this process
     environ = dict(os.environ if environ is None else environ)
     root = checkout_root()
     if gate is not None and prompt_set in GOVERNED and gate.spec != GOVERNED[prompt_set]:
