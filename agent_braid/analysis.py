@@ -128,17 +128,22 @@ DIGEST_FORM = "a string like sha256:<64 lowercase hex digits>"
 
 
 def _nonempty(value: object, label: str, pointer: str | None = None) -> str:
-    _require(isinstance(value, str) and bool(value.strip()), f"invalid {label}",
+    _require(type(value) is str and bool(value.strip()), f"invalid {label}",
              pointer=pointer, expected=NONBLANK)
     return value
 
 
+def _is(value: object, names: set[str]) -> bool:
+    """Whether ``value`` is one of ``names``. A subclass of ``str`` can say that it is equal, so it is none of them."""
+    return type(value) is str and value in names
+
+
 def exact_keys(value: dict, required: set[str], message: str, pointer: str) -> None:
     """Require exactly the named properties; report missing names and tokenized unknown keys."""
-    if set(value) == required:
+    if set(value) == required and all(type(key) is str for key in value):
         return
     missing = sorted(required - set(value))
-    unknown = sorted(key_token(key) for key in value if key not in required)
+    unknown = sorted(key_token(key) for key in value if type(key) is not str or key not in required)
     detail = []
     if missing:
         detail.append("missing " + ", ".join(missing))
@@ -177,7 +182,7 @@ def _records(value: object) -> tuple[list[dict], str]:
         with errors:
             exact_keys(value, ENVELOPE_FIELDS, "invalid analysis input envelope", "")
         with errors:
-            _require(value.get("analysisInputVersion", REPORT_VERSION) == REPORT_VERSION,
+            _require(_is(value.get("analysisInputVersion", REPORT_VERSION), {REPORT_VERSION}),
                      "unsupported analysis input version", pointer="/analysisInputVersion",
                      expected="the constant " + REPORT_VERSION)
         source = value.get("source", {"kind": "aim", "description": "absent"})
@@ -230,7 +235,7 @@ def _validate_record(record: dict, base: str = "", errors: _Structural | None = 
         exact_keys(record, RECORD_FIELDS, "AIM record fields do not match 0.2.0-draft", base)
     if len(own.found) == before:  # the fields are all there, so each can be read
         with own:
-            _require(record["aimVersion"] == "0.2.0-draft", "unsupported AIM version",
+            _require(_is(record["aimVersion"], {"0.2.0-draft"}), "unsupported AIM version",
                      pointer=f"{base}/aimVersion", expected="the constant 0.2.0-draft")
         with own:
             _nonempty(record["instanceId"], "instanceId", f"{base}/instanceId")
@@ -254,12 +259,12 @@ def _check_definition(record: dict, base: str) -> None:
              expected="an object with exactly the properties digest, id")
     exact_keys(definition, {"id", "digest"}, "invalid definition", f"{base}/definition")
     _nonempty(definition["id"], "definition id", f"{base}/definition/id")
-    _require(isinstance(definition["digest"], str) and DIGEST.fullmatch(definition["digest"]),
+    _require(type(definition["digest"]) is str and DIGEST.fullmatch(definition["digest"]),
              "invalid definition digest", pointer=f"{base}/definition/digest", expected=DIGEST_FORM)
 
 
 def _check_input_digest(record: dict, base: str) -> None:
-    _require(isinstance(record["inputDigest"], str) and DIGEST.fullmatch(record["inputDigest"]),
+    _require(type(record["inputDigest"]) is str and DIGEST.fullmatch(record["inputDigest"]),
              "invalid input digest", pointer=f"{base}/inputDigest", expected=DIGEST_FORM)
 
 
@@ -268,7 +273,7 @@ def _check_dependencies(record: dict, base: str) -> None:
     _require(isinstance(dependencies, list), "dependencies must be an array",
              pointer=f"{base}/dependencies", expected="an array of nonempty strings")
     for index, item in enumerate(dependencies):
-        _require(isinstance(item, str) and item, "invalid dependency",
+        _require(type(item) is str and item, "invalid dependency",
                  pointer=f"{base}/dependencies/{index}", expected="a nonempty string")
     _require(len(dependencies) == len(set(dependencies)), "duplicate dependency",
              pointer=f"{base}/dependencies", expected="an array of unique strings")
@@ -279,7 +284,7 @@ def _check_read_versions(record: dict, base: str) -> None:
     _require(isinstance(versions, dict), "readVersions must be an object",
              pointer=f"{base}/readVersions", expected="an object mapping resource names to integers >= 0")
     for resource, version in versions.items():
-        _require(isinstance(resource, str) and bool(resource.strip()), "invalid version resource",
+        _require(type(resource) is str and bool(resource.strip()), "invalid version resource",
                  pointer=f"{base}/readVersions", expected="non-blank resource names as property names")
         _require(type(version) is int and version >= 0, "invalid read version",
                  pointer=f"{base}/readVersions/{key_token(resource)}", expected="an integer >= 0")
@@ -298,14 +303,14 @@ def _check_effects(record: dict, base: str) -> None:
             where = f"{base}/effects/{channel}/{index}"
             _require(isinstance(effect, dict), "invalid effect", pointer=where, expected=EFFECT_FORM)
             exact_keys(effect, {"kind", "resource"}, "invalid effect", where)
-            _require(effect["kind"] in EFFECT_KINDS, "unsupported effect kind", pointer=f"{where}/kind",
+            _require(_is(effect["kind"], EFFECT_KINDS), "unsupported effect kind", pointer=f"{where}/kind",
                      expected="one of " + ", ".join(sorted(EFFECT_KINDS)))
             _nonempty(effect["resource"], "effect resource", f"{where}/resource")
     coverage = effects["coverage"]
     _require(isinstance(coverage, dict), "invalid coverage", pointer=f"{base}/effects/coverage",
              expected="an object with exactly the properties domain, method, status")
     exact_keys(coverage, {"status", "domain", "method"}, "invalid coverage", f"{base}/effects/coverage")
-    _require(coverage["status"] in {"complete", "partial", "unknown"}, "invalid coverage status",
+    _require(_is(coverage["status"], {"complete", "partial", "unknown"}), "invalid coverage status",
              pointer=f"{base}/effects/coverage/status", expected="one of complete, partial, unknown")
     _nonempty(coverage["domain"], "coverage domain", f"{base}/effects/coverage/domain")
     _nonempty(coverage["method"], "coverage method", f"{base}/effects/coverage/method")
@@ -637,7 +642,7 @@ DECLARED_NOT_OBSERVED = "declared-not-observed"
 def _only_declared(record: dict) -> bool:
     """True when every evidence item of the record has method ``declared``."""
     evidence = record.get("evidence")
-    return bool(evidence) and all(isinstance(item, dict) and item.get("method") == "declared" for item in evidence)
+    return bool(evidence) and all(isinstance(item, dict) and _is(item.get("method"), {"declared"}) for item in evidence)
 
 
 def _interaction(left: dict, right: dict, ancestors: dict[str, set[str]],

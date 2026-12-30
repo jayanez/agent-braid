@@ -264,6 +264,7 @@ def parse_discovery(raw: Any, *, now: int) -> HostDiscovery:
     for key in ("model", "provider"):
         _require(raw[key] is None or (type(raw[key]) is str and _ID.fullmatch(raw[key])),
                  "invalid-discovery")
+    _require(all(raw[key] is None or type(raw[key]) is str for key in ("route", "auth")), "invalid-discovery")
     _require(raw["route"] in (None, "subscription", "api"), "invalid-discovery")
     _require(raw["auth"] in (None, "existing-login", "api-key"), "invalid-discovery")
     return HostDiscovery(build, raw["model"], raw["route"], raw["auth"], raw["provider"], observed)

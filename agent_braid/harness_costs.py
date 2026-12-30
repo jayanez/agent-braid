@@ -116,7 +116,7 @@ def _measure(dim: str, raw: Any) -> int | None:
     """Canonical integer value, or None when the measurement is unknown or absent."""
     if raw is None:
         return None
-    _require(isinstance(raw, Mapping), "invalid-measure")
+    _require(isinstance(raw, Mapping) and type(raw.get("status")) is str, "invalid-measure")
     if raw.get("status") == "unknown":
         _require(set(raw) == {"status", "reason"} and type(raw["reason"]) is str and
                  _REASON.fullmatch(raw["reason"]) is not None, "invalid-measure")
@@ -146,13 +146,14 @@ def _entry(raw: Any, attempts: Mapping[str, Mapping]) -> _Entry:
     _require(set(raw) == ({"id", "phase", "measures", "shared", "rule"} if shared else
                           {"id", "phase", "measures", "attempt"}), "invalid-entry")
     _require(type(raw["id"]) is str and _ID.fullmatch(raw["id"]) is not None and
-             raw["phase"] in PHASES and isinstance(raw["measures"], Mapping) and
+             type(raw["phase"]) is str and raw["phase"] in PHASES and isinstance(raw["measures"], Mapping) and
              set(raw["measures"]) <= set(DIMENSIONS), "invalid-entry")
     if shared:
         targets = raw["shared"]
         _require(type(targets) in (list, tuple) and len(targets) >= 2 and
                  all(type(t) is str for t in targets) and
-                 len(set(targets)) == len(targets) and raw["rule"] in RULES, "invalid-entry")
+                 len(set(targets)) == len(targets) and
+                 type(raw["rule"]) is str and raw["rule"] in RULES, "invalid-entry")
         rule = raw["rule"]
     else:
         targets, rule = (raw["attempt"],), "direct"
@@ -245,8 +246,9 @@ def _attempts(raw: Any, units: set[str], arms: set[str], reserved: Mapping[str, 
     for a in raw:
         _require(isinstance(a, Mapping) and set(a) == _ATTEMPT_KEYS and
                  type(a["id"]) is str and _ID.fullmatch(a["id"]) is not None and
-                 a["id"] not in attempts and a["terminal"] in ATTEMPT_TERMINALS and
-                 a["outcome"] in OUTCOMES and
+                 a["id"] not in attempts and
+                 type(a["terminal"]) is str and a["terminal"] in ATTEMPT_TERMINALS and
+                 type(a["outcome"]) is str and a["outcome"] in OUTCOMES and
                  type(a["unitId"]) is str and type(a["arm"]) is str and
                  (a["observationSha256"] is None or _is_hash(a["observationSha256"])) and
                  (a["reservationSha256"] is None or _is_hash(a["reservationSha256"])),

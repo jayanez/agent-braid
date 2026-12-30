@@ -1,0 +1,54 @@
+{
+  "recordVersion": "spec065-post-withdrawal-v1",
+  "spec": "SPEC-065",
+  "sequence": 7,
+  "step": "8: the two findings left open in docs/development/plans/security-rest-20261229.md because these two files were pinned",
+  "date": "2026-12-30",
+  "pullRequest": "#2135",
+  "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
+  "qualification": "none",
+  "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
+  "executionAuthorization": false,
+  "files": {
+    "agent_braid/harness_context.py": {
+      "findings": [
+        "pattern A: a text that says that it is equal, in disclose and build_feedback"
+      ],
+      "sha256Before": "a9a9d22221a5455b4a47e45107dae99dc079b09bcbf320b93276163e25a9b021",
+      "sha256After": "c390e8345b91427484f06a9144c6ecd023a241f5bf57c0abb49a954f986d0611"
+    },
+    "agent_braid/system_one.py": {
+      "findings": [
+        "DecisionRequest keeps data beside its bytes",
+        "pattern A in make_response, validate_response and policy_manifest"
+      ],
+      "sha256Before": "8a52a047bc72ba4f1099df60c1051178fbcb7735ee4d6e615d9b8052bbb31f44",
+      "sha256After": "a8b2e6155f0cf66e9055cf8321e164a12259f04fe24659035c62be375013fd03"
+    }
+  },
+  "changes": [
+    {
+      "finding": "DecisionRequest keeps data beside its bytes",
+      "fix": "The envelope, the state, the questions and the budgets of a request are made from canonical_bytes; an envelope that does not say what the bytes say is refused. build_answers, make_response and validate_response ask the exact class, and so do outcome of system_one_policy.py and RuleBackend.evaluate of system_one_backends.py, which are not pinned.",
+      "tests": [
+        "tests.test_system_one_core.SystemOneCoreTests.test_a_request_says_what_its_bytes_say",
+        "tests.test_system_one_core.SystemOneCoreTests.test_the_readers_ask_the_exact_class_of_a_request"
+      ]
+    },
+    {
+      "finding": "pattern A in make_response, validate_response and policy_manifest",
+      "fix": "validate_response reads a response as its JSON says, so a text or a number that says that it is equal is compared by its content; policy_manifest asks an exact text.",
+      "tests": [
+        "tests.test_system_one_core.SystemOneCoreTests.test_a_text_that_only_says_that_it_is_equal_changes_no_reading"
+      ]
+    },
+    {
+      "finding": "pattern A: a text that says that it is equal, in disclose and build_feedback",
+      "fix": "disclose asks an exact text for the id or path of an entry, and build_feedback for the kind of a record.",
+      "tests": [
+        "tests.test_harness_context.ContextAssemblyTests.test_a_text_that_only_says_that_it_is_equal_names_no_entry_or_kind"
+      ]
+    }
+  ],
+  "limits": "A request is made from its bytes, but the bytes are not validated again: a program of the same process can build one from other canonical bytes, and its stateDigest and budgets are then what those bytes say. input_bytes, render_tokens and render_ms stay as the caller of the class gives them. Code of the same process that uses object.__setattr__ or replaces a function is not stopped. No native session and no host program ran. No reviewer has signed this step."
+}

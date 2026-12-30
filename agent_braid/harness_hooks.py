@@ -90,7 +90,7 @@ _RESULT_KEYS = {"decision", "note"}
 
 def matrix_record(host: str) -> dict:
     """Return the built-in event matrix of one host (modeled, never observed)."""
-    _require(host in GATED_HOSTS, "unknown-host")
+    _require(type(host) is str and host in GATED_HOSTS, "unknown-host")
     modeled = _MODELED[host]
     return {"format": MATRIX_FORMAT, "host": host,
             "observedBuild": GATED_HOST_SUPPORT[host]["observedBuild"],
@@ -106,8 +106,8 @@ def matrix_sha256(host: str) -> str:
 
 def event_status(host: str, event: str) -> str:
     """Return ``modeled``, ``unavailable`` or ``unknown`` for this host only."""
-    _require(host in GATED_HOSTS, "unknown-host")
-    if event not in EVENT_VOCAB:
+    _require(type(host) is str and host in GATED_HOSTS, "unknown-host")
+    if type(event) is not str or event not in EVENT_VOCAB:
         return "unknown"
     return "modeled" if event in _MODELED[host] else "unavailable"
 

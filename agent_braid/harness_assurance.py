@@ -47,7 +47,8 @@ import stat
 from types import MappingProxyType
 from typing import Any, NamedTuple
 
-from .system_one import MAX_BYTES, InvalidDecision, canonical, digest, parse_json, thaw
+from .harness_plain import exact, texts, thaw
+from .system_one import MAX_BYTES, InvalidDecision, canonical, digest, parse_json
 
 PROFILE_FORMAT = "braid-harness-assurance-profile/v0.1"
 VIEW_FORMAT = "braid-harness-assurance-view/v0.1"
@@ -155,8 +156,25 @@ def _check_rule(rule: Any) -> str:
     return rule["id"]
 
 
+def exact_texts(value: Any, reason: str) -> Any:
+    """``value`` with an exact ``str`` for each text, so that what is compared is what is hashed."""
+    try:
+        return texts(value)
+    except RecursionError:
+        raise AssuranceError(reason) from None
+
+
+def exact_copy(value: Any, reason: str) -> Any:
+    """What the JSON of ``value`` says, for a value whose containers are not checked level by level."""
+    try:
+        return exact(value)
+    except (TypeError, ValueError, RecursionError):
+        raise AssuranceError(reason) from None
+
+
 def validate_profile(profile: Any) -> dict[str, Any]:
     """Return an independent copy of a complete, exact profile, or raise ``AssuranceError`` with a fixed reason."""
+    profile = exact_texts(profile, "invalid-profile")
     _require(type(profile) is dict, "invalid-profile")
     _exact(profile, _PROFILE_KEYS, "missing-key")
     _require(profile["schema"] == PROFILE_FORMAT, "unsupported-schema")
@@ -269,6 +287,7 @@ def validate_settings(document: Any) -> dict[str, Any]:
     A human-only checkpoint (floors, ``harness-self-change``) set to anything but ``human-only`` and ``noAttribution: false`` are well-formed
     requests; ``resolve`` refuses and records them. Everything else malformed is refused here.
     """
+    document = exact_texts(document, "invalid-settings")
     _require(type(document) is dict, "invalid-settings")
     _require(set(document) <= _SETTINGS_KEYS, "unknown-key")
     _require({"schema", "scope"} <= set(document), "missing-key")
@@ -421,7 +440,9 @@ def verify_artifact(artifact: Any, profile: Any, documents: Mapping[str, Any] | 
     recomputing the digest), then ``input-hash-mismatch`` (any content or input that differs from a fresh
     compilation, including a recomputed digest over edited content).
     """
-    _require(type(artifact) is dict and set(artifact) == COMPILED_KEYS, "invalid-artifact")
+    _require(type(artifact) is dict, "invalid-artifact")
+    artifact = exact_copy(artifact, "invalid-artifact")
+    _require(set(artifact) == COMPILED_KEYS, "invalid-artifact")
     _require(artifact["schema"] == COMPILED_FORMAT, "unsupported-schema")
     _require(artifact["executionAuthorization"] is False, "execution-authorization")
     try:

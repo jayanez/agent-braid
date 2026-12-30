@@ -29,7 +29,7 @@ from typing import Any
 
 from .harness_assurance import (
     ALLOWED_MODES, DEPTH_CHECKPOINT, DEPTHS, EXECUTION_AUTHORIZATION, MAX_LINES, MODES, RESOLVED_FORMAT,
-    AssuranceError, _id, _int, _require, validate_profile,
+    AssuranceError, _id, _int, _require, exact_copy, exact_texts, validate_profile,
 )
 
 RISK_FORMAT = "braid-harness-assurance-risk/v0.1"
@@ -123,7 +123,8 @@ def classify_risk(profile: Any, paths: Any, changed_lines: Any, impact: Any) -> 
     if not _int(changed_lines, 0, MAX_LINES):
         raise _refuse()
     if (getattr(impact, "paths", None) != tuple(normalized) or type(getattr(impact, "sensitive", None)) is not bool
-            or not isinstance(getattr(impact, "domains", None), tuple)):
+            or not isinstance(getattr(impact, "domains", None), tuple)
+            or not all(type(domain) is str for domain in impact.domains)):
         raise _refuse()
     # a list: an operator rule id equal to a default name cannot replace it
     reasons = ([dict(SENSITIVE_REASON)] if impact.sensitive else []) + _derived_reasons(profile, normalized, changed_lines)
@@ -154,6 +155,7 @@ def check_profile_binding(profile: Any, classification: Any) -> None:
     """
     profile = validate_profile(profile)
     _check_raise_only(profile)  # the classifier refuses such a profile, so no classification binds to it
+    classification = exact_texts(classification, "invalid-diff-summary")
     _check_classification(classification)
     actual = sorted(classification["reasons"], key=_reason_key)
     expected = _derived_reasons(profile, classification["paths"], classification["changedLines"])
@@ -209,10 +211,11 @@ def apply_risk(resolved: Mapping[str, Any], classification: Any) -> dict[str, An
     allows that is at least the raised mode, and never below the configured mode. A raised value is recorded
     with source ``risk``; a value that stands keeps its source.
     """
+    classification = exact_texts(classification, "invalid-diff-summary")
     _check_classification(classification)
-    _require(isinstance(resolved, Mapping) and resolved.get("schema") == RESOLVED_FORMAT
-             and isinstance(resolved.get("checkpoints"), list), "invalid-diff-summary")
-    view = copy.deepcopy(dict(resolved))
+    _require(isinstance(resolved, Mapping), "invalid-diff-summary")
+    view = exact_copy(resolved, "invalid-diff-summary")
+    _require(view.get("schema") == RESOLVED_FORMAT and isinstance(view.get("checkpoints"), list), "invalid-diff-summary")
     row = next((r for r in view["checkpoints"] if isinstance(r, dict) and r.get("checkpoint") == DEPTH_CHECKPOINT), None)
     _require(row is not None and row.get("depth") in DEPTHS and row.get("mode") in MODES, "invalid-diff-summary")
     if classification["raiseDepthTo"] is not None and DEPTHS.index(classification["raiseDepthTo"]) > DEPTHS.index(row["depth"]):

@@ -238,6 +238,9 @@ def resolve_authority(raw: bytes, registry: OperatorRegistry | None, *,
     body = parse_authority(raw)
     _require(body["authorityId"] not in registry.revoked_ids, "authority-revoked")
     _require(body["decision"] == "admitted", "authority-not-admitted")
+    # a subclass of str can say that it is equal, so each text of the caller has the exact type
+    _require(type(source_root_digest) is type(scope_digest) is str, "authority-scope")
+    _require(all(type(text) is str for pair in expected_pins.items() for text in pair), "authority-pins")
     encoded = canonical_bytes(body)
     _require(encoded in registry.descriptors, "authority-not-registered")
     _require(body["sourceRootDigest"] == source_root_digest and
@@ -250,7 +253,7 @@ def resolve_authority(raw: bytes, registry: OperatorRegistry | None, *,
              body["reviewRecordDigest"] in registry.review_receipts, "authority-receipts")
     now = utc(now_utc)
     _require(utc(body["validFromUTC"]) <= now < utc(body["validUntilUTC"]), "authority-expired")
-    _require(type(actions) is tuple and bool(actions) and len(set(actions)) == len(actions)
+    _require(type(actions) is tuple and bool(actions) and all(type(a) is str for a in actions) and len(set(actions)) == len(actions)
              and set(actions) <= set(body["allowedActions"]), "authority-actions")
     return AuthorityContext(encoded, registry.revision, now_utc, actions, _CONTEXT_SEAL)
 

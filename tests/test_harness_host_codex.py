@@ -223,6 +223,14 @@ class DiscoveryTests(unittest.TestCase):
         d = codex.parse_discovery(dict(GOOD), now=NOW)
         codex.verify_discovery(launch(), d, now=NOW + 300)
 
+    def test_route_and_auth_that_only_say_they_are_equal_are_refused(self):
+        said = type("Said", (str,), {"__eq__": lambda *_: True, "__ne__": lambda *_: False,
+                                     "__hash__": str.__hash__})
+        for key, text in (("route", "api"), ("auth", "api-key")):
+            with self.assertRaises(codex.CodexHostError) as caught:
+                codex.parse_discovery({**GOOD, key: said(text)}, now=NOW)
+            self.assertEqual(str(caught.exception), "invalid-discovery")
+
     def test_stale_or_future_discovery_refuses(self):
         d = codex.parse_discovery(dict(GOOD), now=NOW)
         refusal(self, lambda: codex.verify_discovery(launch(), d, now=NOW + 301), "discovery-stale")

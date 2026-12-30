@@ -307,6 +307,29 @@ class ContextAssemblyTests(unittest.TestCase):
         self.assertEqual(capped.entries[0]["keptBytes"], 1000)
         self.assertEqual(capped.receipts[0]["reason"], "truncated")
 
+    def test_a_text_that_only_says_that_it_is_equal_names_no_entry_or_kind(self):
+        class SaysEqual(str):
+            __hash__ = str.__hash__
+
+            def __eq__(self, other):
+                return True
+
+        class Observed(str):
+            def __hash__(self):
+                return hash("observed")
+
+            def __eq__(self, other):
+                return other == "observed"
+
+        m = build([row("hist", "a/hist.txt", HISTORY)])
+        package = ctx.assemble_context(m, {"a/hist.txt": HISTORY}, budget=budget())
+        with self.assertRaises(ctx.ContextError) as caught:
+            ctx.disclose(package, SaysEqual("missing"))
+        self.assertEqual(caught.exception.reason, "not-in-inventory")
+        with self.assertRaises(ctx.ContextError) as caught:
+            ctx.build_feedback([{"id": "r", "kind": Observed("untrusted-text"), "text": "x"}], budget=budget())
+        self.assertEqual(caught.exception.reason, "invalid-feedback")
+
     def test_result_is_immutable_and_independent(self):
         data = b"data\n"
         m = build([row("c", "a/c.txt", data)])

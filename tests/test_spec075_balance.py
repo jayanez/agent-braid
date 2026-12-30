@@ -218,6 +218,51 @@ class ExportTests(Base):
         self.assertEqual(caught.exception.code, 'terms-gate-missing')
         self.assertFalse((self.base / 'host').exists())
 
+    def test_the_terms_gate_asks_an_exact_source(self):
+        class SaysFixture(str):
+            __hash__ = str.__hash__
+
+            def __ne__(self, other):
+                return False
+
+        item = {**dict.fromkeys(export._ITEM_KEYS), 'source': SaysFixture('host-run')}
+        with patch.object(export, 'exclusion_reason', return_value=None):
+            export._check_items([item | {'source': 'fixture'}])
+            with self.assertRaises(export.ExportError) as caught:
+                export._check_items([item])
+        self.assertEqual(caught.exception.code, 'terms-gate-missing')
+
+    def test_the_terms_gate_asks_an_exact_host_and_model(self):
+        class SaysEqual(str):
+            __hash__ = str.__hash__
+
+            def __eq__(self, other):
+                return True
+
+            def __ne__(self, other):
+                return False
+
+        terms = {'outcome': 'permits-training', 'host': 'claude-code', 'models': ['m1']}
+        item = {**dict.fromkeys(export._ITEM_KEYS), 'source': 'host-model', 'host': 'claude-code', 'model': 'm1'}
+        with patch.object(export, 'exclusion_reason', return_value=None):
+            export._check_items([item], terms)
+            for change in ({'host': SaysEqual('codex')}, {'model': SaysEqual('m2')}):
+                with self.subTest(list(change)), self.assertRaises(export.ExportError) as caught:
+                    export._check_items([item | change], terms)
+                self.assertEqual(caught.exception.code, 'terms-gate-missing')
+
+    def test_the_consent_filter_asks_exact_texts(self):
+        says = {'__hash__': str.__hash__, '__eq__': lambda *_: True, '__ne__': lambda *_: False}
+        unlike = {'__hash__': str.__hash__, '__eq__': lambda *_: False, '__ne__': lambda *_: True}
+        triplet = {'schema': export.adapter.TRIPLET_SCHEMA, 'redaction': {'scanClean': True, 'classes': {}}, 'losses': [],
+                   'prompt': {}, 'response': {}}
+        self.assertIsNone(export.exclusion_reason(triplet))
+        loss = next(iter(export._GATE_REASONS))
+        self.assertIsNotNone(export.exclusion_reason(triplet | {'losses': [loss]}))
+        for change in ({'schema': type('Says', (str,), says)('other')}, {'losses': [type('Unlike', (str,), unlike)(loss)]}):
+            with self.subTest(list(change)):
+                self.assertEqual(export.exclusion_reason(triplet | change), 'unredacted')
+
     def test_host_output_that_balance_would_drop_is_still_refused(self):
         run = new_run(self.home, 'run-host-single')
         rollout(run, 'ro-hs', 'raw-hs', [('h', 'ok')], task='task-h', d4=True, label='host-run')  # single outcome

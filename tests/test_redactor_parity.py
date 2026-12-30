@@ -56,7 +56,7 @@ COLUMNS = {
     "after a percent escape": lambda v: "d%3D" + percent(v) + "%3B", "with JSON escapes": lambda v: f'{{"a":"{escaped(v)}"}}',
     "with its hyphens, dots and underscores percent-encoded": lambda v: "d=" + percent(v).replace("-", "%2D").replace(
         ".", "%2E").replace("_", "%5F") + "; b",
-    "inside a word": lambda v: f"KEY{v} b"}
+    "after a letter": lambda v: f"KEY{v} b", "after a digit": lambda v: f"KEY7{v} b"}
 # Each prefix with 24 letters after it, "AKIA" with its 16 capitals, and the two forms that have another shortest length.
 LETTERS = {**{form: value[:value.index(MIXED)] for form, value in FORMS.items() if MIXED in value and "JWT" not in form},
            "sk-": "sk" + "-", "sk-ant-": "sk-" + "ant-", "github_pat_": "github" + "_pat_",
@@ -71,15 +71,19 @@ OBSERVE, REDACTOR, REDACT_JSON, SCAN = "harness_observation.redact", "Redactor",
 ALL = (OBSERVE, REDACTOR, REDACT_JSON, SCAN)
 LIGHTNING = (REDACTOR, REDACT_JSON, SCAN)
 SLACK = tuple(f"xox{k}-" for k in "abcdeprs")
+INSIDE = ("after a letter", "after a digit")  # directly, inside a longer word
+# A value of no known form behind a name. No reader of Lightning finds it, with any value: a hit of the scan refuses a whole
+# run, so this is a limit that SECURITY.md states and not a pattern. harness_observation takes it only when it is long.
+NAMED = {"token=": "token={}", "token:": "token: {}", '"token":"..."': '{{"token":"{}"}}', "access_token=": "access_token={}"}
 OVER = "with its hyphens, dots and underscores percent-encoded"
 # (readers, column, forms, the reason). A cell of these that is found fails, so the list says what is true.
 EXCEPTIONS = (
     ((OBSERVE, REDACT_JSON, SCAN), OVER, tuple(form for form in FORMS if form not in ("AIza", "AKIA", "Bearer", "token")),
      "No standard encoder escapes these three characters. Redactor decodes each word; the others look for the prefix as it is."),
-    (LIGHTNING, "inside a word", ("JWT", "JWT, a head of 3,000", "sk-ant-", "ya29.", "AIza"),
+    *((LIGHTNING, column, ("JWT", "JWT, a head of 3,000", "sk-ant-", "ya29.", "AIza"),
      "Ordinary names have the first three inside a word: KeyJsonStore.test.ts, task-ant-colony-notes, playa29.summer_album, and "
-     "base64 has AIza by chance. Only harness_observation has a grammar of ordinary names."),
-    (ALL, "inside a word", ("sk-", "Bearer", "token"), "Ordinary words end so: task-, forbearer, cryptotoken."),
+     "base64 has AIza by chance. Only harness_observation has a grammar of ordinary names.") for column in INSIDE),
+    *((ALL, column, ("sk-", "Bearer", "token"), "Ordinary words end so: task-, forbearer, cryptotoken.") for column in INSIDE),
     *(((REDACT_JSON, SCAN), column, ("token",),
        "A hit of the scan refuses a run, and an output has 'token self.assertEqual'. So they need a digit after 'token'.")
       for column in (LOWER, UPPER)),
@@ -120,6 +124,16 @@ class ParityTests(unittest.TestCase):
         expected = {(reader, column, form) for readers, column, forms, _ in EXCEPTIONS for reader in readers for form in forms}
         self.assertEqual(sorted(missed - expected), [], "missed, and not in EXCEPTIONS")
         self.assertEqual(sorted(expected - missed), [], "found, so it is no exception")
+
+    def test_a_value_of_no_known_form_behind_a_name_is_a_limit(self):
+        for name, place in NAMED.items():
+            for value, readers in ((MIXED, set()), (MIXED * 3, {OBSERVE})):
+                with self.subTest(name, length=len(value)):
+                    cell = place.format(value)
+                    self.assertEqual({reader for reader, ok in found(cell, value).items() if ok}, readers)
+            for form in ("ghp_", "sk-ant-", "JWT"):  # a value of a known form is found there too
+                with self.subTest(name, form=form):
+                    self.assertEqual(set(found(place.format(FORMS[form]), FORMS[form]).values()), {True})
 
     def test_the_table_has_a_value_for_each_pattern(self):
         # An edit of a pattern of lightning_redact also fails the copy in tests/test_harness_observation.py.

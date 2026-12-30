@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Exact synthetic contract controls, without workload or scientific claims."""
 from copy import deepcopy
+from dataclasses import replace
 import json
 import unittest
 
 from agent_braid.system_one import (BACKEND_ID, CAPABILITY_ID, CONTEXT_VERSION, DIAGNOSTIC_POLICY,
-    MAX_BYTES, STRICT_POLICY, VERSION, InvalidDecision, build_answers, canonical,
-    digest, evaluate, parse_json, validate_request, validate_response)
+    MAX_BYTES, STRICT_POLICY, VERSION, DecisionRequest, InvalidDecision, build_answers, canonical,
+    digest, evaluate, make_response, parse_json, policy_manifest, validate_request, validate_response)
+from agent_braid.system_one_backends import RuleBackend
+from agent_braid.system_one_policy import outcome
 
 
 def fixture(*, request_id="r1", policy=DIAGNOSTIC_POLICY, choice="true") -> dict:
@@ -152,6 +155,54 @@ class SystemOneCoreTests(unittest.TestCase):
         self.assertEqual(canonical({"b": 2, "a": 1}), canonical({"a": 1, "b": 2}))
         self.assertNotEqual(digest(["a", "b"]), digest(["b", "a"]))
         self.assertNotEqual(digest(-0.0), digest(0.0))
+
+    def test_a_request_says_what_its_bytes_say(self):
+        request = validate_request(encoded(fixture()))
+        other = validate_request(encoded(fixture(choice="false", policy=STRICT_POLICY)))
+        changed = replace(request, questions=(), budgets=other.budgets)
+        self.assertEqual((changed.questions, changed.budgets), (request.questions, request.budgets))
+        for change in ({"envelope": other.envelope}, {"canonical_bytes": other.canonical_bytes},
+                       {"canonical_bytes": b"[]"}, {"canonical_bytes": bytearray(request.canonical_bytes)}):
+            with self.subTest(list(change)), self.assertRaises(InvalidDecision):
+                replace(request, **change)
+
+    def test_the_readers_ask_the_exact_class_of_a_request(self):
+        class Other(DecisionRequest):
+            pass
+
+        request = validate_request(encoded(fixture()))
+        other = Other(**{name: getattr(request, name) for name in request.__dataclass_fields__})
+        response = evaluate(encoded(fixture()))
+        usage = response["usage"]
+        calls = (lambda: build_answers(other, [[0.0, 1.0]]), lambda: validate_response(response, request=other),
+                 lambda: make_response(other, status="abstain", reasons=["calibration-absent"], usage=usage),
+                 lambda: outcome(other),
+                 lambda: RuleBackend().evaluate(other, deadline_ns=1, cancellation=None, clock=lambda: 0))
+        for index, call in enumerate(calls):
+            with self.subTest(index), self.assertRaises(InvalidDecision):
+                call()
+
+    def test_a_text_that_only_says_that_it_is_equal_changes_no_reading(self):
+        class SaysEqual(str):
+            __hash__ = str.__hash__
+
+            def __eq__(self, other):
+                return True
+
+            def __ne__(self, other):
+                return False
+
+        request = validate_request(encoded(fixture()))
+        response = evaluate(encoded(fixture()))
+        for key in ("requestId", "policyId", "status", "requestDigest", "policyDigest"):
+            changed = {**response, key: SaysEqual("forged")}
+            changed["responseDigest"] = digest({k: v for k, v in changed.items() if k != "responseDigest"})
+            with self.subTest(key), self.assertRaises(InvalidDecision):
+                validate_response(changed, request=request)
+        with self.assertRaises(InvalidDecision):
+            policy_manifest(SaysEqual("forged"))
+        kept = validate_response({**response, "requestId": SaysEqual(response["requestId"])}, request=request)
+        self.assertIs(type(kept.envelope["requestId"]), str)
 
     def test_response_output_and_authority_forgery_fail_closed(self):
         value = fixture()

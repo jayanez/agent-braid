@@ -257,7 +257,7 @@ class OrchestrationPlan:
         return tuple(self.data["order"])
 
     def role(self, role_id: str) -> Mapping[str, Any]:
-        found = next((r for r in self.data["spec"]["roles"] if r["roleId"] == role_id), None)
+        found = next((r for r in self.data["spec"]["roles"] if type(role_id) is str and r["roleId"] == role_id), None)
         _require(found is not None, "unknown-role")
         return found
 
@@ -370,14 +370,14 @@ class RoleContext:
     def read(self, path: str) -> bytes:
         if not self._open:
             self._refuse("context-closed")
-        if path not in self._readable:
+        if type(path) is not str or path not in self._readable:
             self._refuse("read-outside-scope")
         return self._bytes(path)
 
     def write(self, path: str, data: bytes) -> None:
         if not self._open:
             self._refuse("context-closed")
-        if path not in self._owned:
+        if type(path) is not str or path not in self._owned:
             self._refuse("write-outside-ownership")
         if type(data) is not bytes or len(data) > MAX_WRITE_FILE:
             self._refuse("write-budget-exceeded")
@@ -392,7 +392,7 @@ class RoleContext:
         """Run one in-scope allowlisted helper; its verified artifacts bind later writes."""
         if not self._open:
             self._refuse("context-closed")
-        if tool_id not in self._role["tools"]:
+        if type(tool_id) is not str or tool_id not in self._role["tools"]:
             self._refuse("tool-outside-role-scope")
         allowlist, helpers, checkers = self._tools
         paths = [r["path"] for r in allowlist.contracts[tool_id].data["reads"]]

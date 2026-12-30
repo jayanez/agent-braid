@@ -37,7 +37,7 @@ from typing import Any
 from .harness_assurance import (
     ALLOWED_MODES, CHECKPOINTS, CODE_LADDER, COMPILED_FORMAT, COMPILED_KEYS, DEPTH_CHECKPOINT, DEPTHS, DOCS_LADDER,
     HUMAN_ONLY, INDEPENDENT_REVIEW, MIN_INDEPENDENT_REVIEWERS, MODES, AssuranceError, _hash, _id, _int, digest,
-    required_reviews, verify_artifact,
+    exact_copy, exact_texts, required_reviews, verify_artifact,
 )
 
 RECEIPT_FORMAT = "braid-harness-gate-receipt/v0.1"
@@ -134,7 +134,7 @@ def _check_authorization(record: Any) -> None:
           and all(_text(record[key]) for key in ("repository", "branchPattern", "issuer"))
           and type(record["ownerStatement"]) is str and len(record["ownerStatement"]) <= 8 * MAX_TEXT
           and _utf8(record["ownerStatement"])
-          and record["conditions"] == list(CONDITIONS)
+          and type(record["conditions"]) is list and record["conditions"] == list(CONDITIONS)
           and (record["revokedAt"] is None or type(record["revokedAt"]) is str))
     _require(ok, "invalid-authorization")
     for key in ("issuedAt", "expiresAt", "revokedAt"):
@@ -157,14 +157,15 @@ def evaluate_standing(authorization: Any, *, checkpoint: str, repository: str, b
     ``listed`` is the effective profile's ``standingAuthorizations``: a record whose id is not in it never went
     through the journaled profile change and falls back as ``out-of-scope``, as does anything that is not a list.
     """
-    _require(checkpoint in CHECKPOINTS, "unknown-checkpoint")
+    _require(type(checkpoint) is str and checkpoint in CHECKPOINTS, "unknown-checkpoint")
     _require(type(repository) is str and type(branch) is str, "invalid-authorization")
     moment = _seconds(now)
     if authorization is None:
         return _fallback("missing")
     try:
+        authorization = exact_texts(authorization, "invalid-authorization")
         _check_authorization(authorization)
-    except ReceiptError:
+    except AssuranceError:
         return _fallback("invalid-record")
     record = authorization
     issued, expires = _seconds(record["issuedAt"]), _seconds(record["expiresAt"])
@@ -172,7 +173,8 @@ def evaluate_standing(authorization: Any, *, checkpoint: str, repository: str, b
         ("checkpoint-not-admitting", "standing-authorization" not in ALLOWED_MODES[checkpoint]),
         ("out-of-scope", record["checkpoint"] != checkpoint or record["repository"] != repository
          or not fnmatch.fnmatchcase(branch, record["branchPattern"])
-         or not isinstance(listed, (list, tuple, set, frozenset)) or record["id"] not in listed),
+         or not isinstance(listed, (list, tuple, set, frozenset))
+         or not any(type(entry) is str and entry == record["id"] for entry in listed)),
         ("issuer-not-permitted", record["issuer"] not in PERMITTED_ISSUERS),
         ("statement-missing", record["ownerStatement"].strip() == ""),
         ("horizon-exceeded", expires <= issued or expires - issued > MAX_HORIZON_SECONDS),
@@ -192,7 +194,7 @@ def evaluate_standing(authorization: Any, *, checkpoint: str, repository: str, b
 
 
 def _row(artifact: Mapping[str, Any], checkpoint: str) -> Mapping[str, Any]:
-    _require(checkpoint in CHECKPOINTS, "unknown-checkpoint")
+    _require(type(checkpoint) is str and checkpoint in CHECKPOINTS, "unknown-checkpoint")
     _require(isinstance(artifact, Mapping) and COMPILED_KEYS == set(artifact)
              and isinstance(artifact["checkpoints"], list), "invalid-artifact")
     _require(artifact["schema"] == COMPILED_FORMAT and artifact["executionAuthorization"] is False, "invalid-artifact")
@@ -210,6 +212,11 @@ def build_receipt(artifact: Mapping[str, Any], *, checkpoint: str, base_commit: 
     When the effective mode is ``standing-authorization`` the applied mode comes from ``standing`` (an
     ``evaluate_standing`` decision); without a decision the gate falls back to ``approve-each`` as ``missing``.
     """
+    try:
+        artifact = exact_copy(artifact, "invalid-artifact")
+        standing = exact_copy(standing, "invalid-authorization")
+    except AssuranceError as exc:
+        raise ReceiptError(exc.reason) from None
     row = _row(artifact, checkpoint)
     mode, source, reason = row["mode"], row["modeSource"], None
     if mode == "standing-authorization":
@@ -313,9 +320,15 @@ def verify_receipt(receipt: Any, artifact: Mapping[str, Any], *, checkpoint: str
     exit codes are recorded process evidence, not a pass criterion, and ``pre-pr-review`` reviews are required at
     the depth the receipt claims (derived from the artifact's risk, not from its re-sealable review section).
     """
+    try:
+        receipt = exact_texts(receipt, "invalid-receipt")
+    except AssuranceError as exc:
+        raise ReceiptError(exc.reason) from None
     _check_shape(receipt)
     _require(receipt["digest"] == digest(_unsealed(receipt)), "digest-mismatch")
     try:
+        _require(type(artifact) is dict, "invalid-artifact")
+        artifact = exact_copy(artifact, "invalid-artifact")
         verify_artifact(artifact, profile, documents, classification)
         _verify_against(receipt, artifact, checkpoint, base_commit, head_commit)
     except ReceiptError:
@@ -330,8 +343,9 @@ def verify_receipt(receipt: Any, artifact: Mapping[str, Any], *, checkpoint: str
 def _verify_against(receipt: Mapping[str, Any], artifact: Mapping[str, Any], checkpoint: str, base_commit: str,
                     head_commit: str) -> None:
     row = _row(artifact, receipt["checkpoint"])
-    _require(receipt["checkpoint"] == checkpoint, "checkpoint-mismatch")
-    _require(receipt["headCommit"] == head_commit and receipt["baseCommit"] == base_commit, "commit-mismatch")
+    _require(type(checkpoint) is str and receipt["checkpoint"] == checkpoint, "checkpoint-mismatch")
+    _require(type(head_commit) is str and type(base_commit) is str
+             and receipt["headCommit"] == head_commit and receipt["baseCommit"] == base_commit, "commit-mismatch")
     _require(receipt["profileDigest"] == artifact["inputs"]["profile"]
              and receipt["riskClass"] == artifact["risk"]["riskClass"], "profile-mismatch")
     if receipt["checkpoint"] in HUMAN_ONLY:  # REQ-003: held whatever the artifact row says

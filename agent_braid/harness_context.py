@@ -233,6 +233,8 @@ def render_verified(manifest: HarnessManifest, package: ContextPackage) -> str:
 
 def disclose(package: ContextPackage, ref: str) -> ContextPackage:
     """Expand one packaged entry (by id or path) as far as the frozen budget allows."""
+    if type(ref) is not str:
+        raise ContextError("not-in-inventory")
     target = next((e["id"] for e in package.entries if ref in (e["id"], e["path"])), None)
     if target is None:
         raise ContextError("not-in-inventory")
@@ -267,7 +269,7 @@ def build_feedback(records: Any, *, budget: ContextBudget,
     for record in records:
         if type(record) is not dict or set(record) != {"id", "kind", "text"} or \
                 type(record["id"]) is not str or _ID.fullmatch(record["id"]) is None or \
-                record["id"] in seen or record["kind"] not in _FEEDBACK_TRUST or \
+                record["id"] in seen or type(record["kind"]) is not str or record["kind"] not in _FEEDBACK_TRUST or \
                 type(record["text"]) is not str:
             raise ContextError("invalid-feedback")
         if len(record["text"]) > MAX_RECORD_BYTES:  # chars <= bytes: refuse before encoding

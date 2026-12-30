@@ -124,6 +124,14 @@ first table. This hash replaces the one above:
 |---|---|---|---|
 | `agent_braid/harness_observation.py` | R4, rest | the value of a Slack cookie goes whole, also with escapes; a value after `bearer` or `token` is found after an escape too. One table of a test holds what this redactor and the one of `lightning_redact.py` find; the [record](../065-native-claude-containment/evidence/post-withdrawal/step7-20261230.json) has the limits | `682cad913136e3cb32ec01cdfb4b678b9282b092e2f6792a16e8389019f12578` |
 
+**Fourth dated note 2026-12-30.** Step 8: `agent_braid/harness_context.py` changes once more, and `agent_braid/system_one.py`, one of the four
+files of `UNHASHED`, for the first time. `UNHASHED` is not edited. These hashes replace those above:
+
+| File | Finding | What changed | SHA-256 now |
+|---|---|---|---|
+| `agent_braid/harness_context.py` | a text that says that it is equal | `disclose` asks an exact text for the entry, and `build_feedback` for the kind of a record | `c390e8345b91427484f06a9144c6ecd023a241f5bf57c0abb49a954f986d0611` |
+| `agent_braid/system_one.py` | `DecisionRequest` beside its bytes; the same texts in its readers | a request is made from its bytes and its readers ask the exact class; a response is read as its JSON says; the [record](../065-native-claude-containment/evidence/post-withdrawal/step8-20261230.json) has the limits | `a8b2e6155f0cf66e9055cf8321e164a12259f04fe24659035c62be375013fd03` |
+
 What stays open of SPEC-065 is in one [list](../../docs/development/plans/spec-065-remaining-20261230.md).
 
 ## Remaining gaps and limits

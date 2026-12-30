@@ -8,7 +8,7 @@ import unittest
 
 from agent_braid import harness_evaluation as ev
 from agent_braid import harness_verification as ver
-from agent_braid.harness_refinement import RefinementDecision
+from agent_braid.harness_refinement import RefinementDecision, RefinementError
 from agent_braid.system_one import canonical, freeze
 
 from tests.test_harness_costs import entry, reservation
@@ -212,9 +212,10 @@ class RegistrationTests(RefusalCase):
                                  "C": inconclusive.to_dict()["baseSha256"]})
         authorized = edited(cohort.refinement, RefinementDecision, executionAuthorization=True)
         self.refused("invalid-refinement", cohort.register, refinement=authorized)
-        tampered = RefinementDecision(freeze({**cohort.refinement.to_dict(), "decision": "keep-base"}),
-                                      cohort.refinement.canonical_bytes)
-        self.refused("invalid-refinement", cohort.register, refinement=tampered)
+        with self.assertRaises(RefinementError) as caught:
+            RefinementDecision(freeze({**cohort.refinement.to_dict(), "decision": "keep-base"}),
+                               cohort.refinement.canonical_bytes)
+        self.assertEqual(caught.exception.reason, "invalid-decision")
         bare = RefinementDecision(freeze({"format": "braid-harness-refinement-decision/v0.1",
                                           "executionAuthorization": False}),
                                   canonical({"format": "braid-harness-refinement-decision/v0.1",
@@ -515,13 +516,9 @@ class RowBindingTests(RefusalCase):
         registration = c.register()
         self.refused("invalid-registration", c.evaluate, [], registration=registration.to_dict())
         protocol = {**registration.to_dict()["protocol"], "correctnessMargin": "1/2"}
-        tampered = ev.Registration(freeze({**registration.to_dict(), "protocol": protocol}),
-                                   registration.canonical_bytes, units=registration.units)
-        self.refused("invalid-registration", c.evaluate, [], registration=tampered)
-        cohort = {**registration.to_dict(), "cohort": "native"}
-        relabelled = ev.Registration(freeze(cohort), registration.canonical_bytes,
-                                     units=registration.units)
-        self.refused("invalid-registration", c.evaluate, [], registration=relabelled)
+        for change in ({"protocol": protocol}, {"cohort": "native"}):  # other data than the bytes makes no record
+            self.refused("invalid-evaluation", ev.Registration, freeze({**registration.to_dict(), **change}),
+                         registration.canonical_bytes, units=registration.units)
         self.refused("invalid-registration", c.evaluate, [],
                      registration=edited(registration, ev.Registration, protocol=protocol))
         swapped = ev.Registration(registration.data, registration.canonical_bytes,

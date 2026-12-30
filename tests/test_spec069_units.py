@@ -270,6 +270,30 @@ class NegativeControlTests(UnitsServiceCase):
         self.assertIn("Unsupported analysis kind", envelope["summary"])
 
 
+class ExactTextTests(unittest.TestCase):
+    def test_a_text_that_only_says_that_it_is_equal_is_refused(self):
+        class SaysEqual(str):
+            __hash__ = str.__hash__
+
+            def __eq__(self, other):
+                return True
+
+            def __ne__(self, other):
+                return False
+
+        def request(**change):
+            unit = {"id": "a", "coverage": "partial", "effects": [{"kind": "read", "resource": "x"}]}
+            return {"unitsRequestVersion": units.UNITS_REQUEST_VERSION, "units": [{**unit, **change}]}
+
+        units.validate(request())
+        for value in (request(coverage=SaysEqual("other")), request(id=SaysEqual("b")), request(dependencies=[SaysEqual("b")]),
+                      request(effects=[{"kind": SaysEqual("other"), "resource": "x"}]),
+                      request(effects=[{"kind": "read", "resource": SaysEqual("x")}]),
+                      {**request(), "unitsRequestVersion": SaysEqual("9")}):
+            with self.subTest(value), self.assertRaises(units.InvalidAnalysis):
+                units.validate(value)
+
+
 class CorpusRefusalTests(UnitsServiceCase):
     """REQ-007 for the units corpus: pointer and expected form, or a fixed code."""
 

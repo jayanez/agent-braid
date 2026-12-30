@@ -2,6 +2,7 @@
 """SPEC-073: Lightning promotion through the HAR profile registry (procedures 001-008)."""
 import ast
 from contextlib import redirect_stdout
+from dataclasses import replace
 from io import StringIO
 import json
 import os
@@ -485,6 +486,22 @@ class ApplyTests(ApplyBase):
         lp.apply_abort(SCOPE, home=self.home, root=self.root, run=self.run,
                        preview_digest=doc['previewDigest'], at=12)
         self.assertEqual(self.target.read_text(), BASE_TEXT)
+
+    def test_a_copy_of_a_record_with_another_text_or_support_has_no_effect(self):
+        record = self.build()
+        copy = replace(record, text='another text\n')
+        self.assertEqual(lp.preview_promote(copy, home=self.home, root=self.root),
+                         lp.preview_promote(record, home=self.home, root=self.root))
+        self.apply(record=copy)
+        self.assertEqual(self.target.read_text(), TEXT)
+
+    def test_a_copy_of_a_record_cannot_say_that_it_has_support(self):
+        registration, evaluation = pair(self.sha, primary_verdict='misses')
+        copy = replace(self.build(registration=registration, evaluation=evaluation), heldOutSupport='supported')
+        self.assertIn('no-held-out-support',
+                      lp.preview_promote(copy, home=self.home, root=self.root)['blockers'])
+        self.refused('candidate-not-stored',
+                     lambda: lp.preview_promote(replace(copy, candidateSha256='0' * 64), home=self.home, root=self.root))
 
     def test_reapply_of_the_active_candidate_refused(self):
         self.apply()

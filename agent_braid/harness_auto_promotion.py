@@ -54,7 +54,8 @@ from .harness_manifest import DEFAULT_LIMITS
 from .harness_promotion import (COHORTS, MAX_LIST, MAX_TICK, PromotionDecision, PromotionError,
                                 ProfileRegistry, decide)
 from .harness_surface import _PROTECTED as PROTECTED_COMPONENTS, SurfaceError, normalize_rel
-from .system_one import digest, freeze, thaw
+from .harness_plain import thaw
+from .system_one import digest, freeze
 
 POLICY_FORMAT = "braid-harness-auto-policy/v0.1"
 ASSESSMENT_SHA256 = "f097a2cfb26af8ef1e0c9e60ff0912e16c1de1121dff1dd9a1b7e6d214fc8e51"
@@ -273,15 +274,15 @@ def _acceptance(accept: Any, record: PromotionDecision, d: Mapping, proposer: Ma
         return "acceptance-missing"
     checker = accept.get("checker") if type(accept) is dict else None
     if (type(checker) is not dict or set(checker) != {"kind", "id"}
-            or checker["kind"] != "independent-check" or not _id(checker["id"])
+            or type(checker["kind"]) is not str or checker["kind"] != "independent-check" or not _id(checker["id"])
             or checker["id"].casefold() == proposer["id"].casefold()):
         return "acceptance-not-independent"
     bound = (("decisionSha256", record.sha256), ("evaluationSha256", d["evaluationSha256"]),
              ("candidateSha256", d["profile"]["candidateSha256"]))
     if set(accept) != {"checker", "verdict"} | {k for k, _ in bound} \
-            or any(accept[k] != want for k, want in bound):
+            or any(type(accept[k]) is not str or accept[k] != want for k, want in bound):
         return "acceptance-forged"
-    return None if accept["verdict"] == "accepted" else "acceptance-rejected"
+    return None if type(accept["verdict"]) is str and accept["verdict"] == "accepted" else "acceptance-rejected"
 
 
 def _inputs_ok(policy, record, registration, evaluation, proposer, registry, identity,
@@ -290,8 +291,8 @@ def _inputs_ok(policy, record, registration, evaluation, proposer, registry, ide
             and type(registration) is Registration and type(evaluation) is EvaluationRecord
             and type(registry) is ProfileRegistry
             and type(proposer) is dict and set(proposer) == {"kind", "id"}
-            and proposer["kind"] == "proposer" and _id(proposer["id"])
-            and type(identity) is dict and set(identity) == set(_IDENTITY_KEYS)
+            and type(proposer["kind"]) is str and proposer["kind"] == "proposer" and _id(proposer["id"])
+            and type(identity) is dict and all(type(k) is str for k in identity) and set(identity) == set(_IDENTITY_KEYS)
             and all(_hash(v) if k.endswith("Sha256") else _id(v) for k, v in identity.items())
             and _int(evaluated_at) and type(incident) is bool and _int(spent, 0, 1 << 62)
             and _ids(revoked, _hash) and _ids(conflicts, _hash))
@@ -430,7 +431,7 @@ class PolicyRun:
         """``disabled`` -> ``shadow`` (assessments only); a human operator, never a policy."""
         at = self._at(at)
         _require(type(operator) is dict and set(operator) == {"kind", "id"}
-                 and operator["kind"] in ("human", "automatic-policy") and _id(operator["id"]))
+                 and type(operator["kind"]) is str and operator["kind"] in ("human", "automatic-policy") and _id(operator["id"]))
         _require(operator["kind"] == "human", "automatic-promotion-disabled")
         _require(self.state == "disabled", "policy-stopped" if self.state == "stopped"
                  else "not-disabled")
@@ -460,7 +461,7 @@ class PolicyRun:
         """Record one canary observation; drift, violation, overrun or unknown halts."""
         _require(self.state == "canary", "not-canary")
         if not (_int(at) and at >= self.journal[-1]["at"]) or type(current) is not dict \
-                or not all(type(v) is str for v in current.values()) \
+                or not all(type(k) is str and type(v) is str for k, v in current.items()) \
                 or current != dict(self.identity):
             return self.stop("drift", at=at, registry=registry)
         run = self._next("observed", at, None, observations=(

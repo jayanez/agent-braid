@@ -101,6 +101,8 @@ def exclusion_reason(triplet, gate_refusal: str | None = None) -> str | None:
     if not isinstance(triplet, dict):
         return 'unredacted'
     losses = triplet.get('losses') if isinstance(triplet.get('losses'), list) else []
+    if type(triplet.get('schema')) is not str or not all(type(loss) is str for loss in losses):
+        return 'unredacted'
     for loss, reason in _GATE_REASONS.items():
         if loss in losses:
             return reason
@@ -286,14 +288,15 @@ def _check_items(items, terms: dict | None = None) -> None:
         raise ExportError('Export items come from read_runs', 'invalid-argument')
     if any(exclusion_reason(i['triplet'], i.get('gateRefusal')) is not None for i in items):
         raise ExportError('Export items must pass the consent and redaction filter first', 'invalid-argument')
-    if any(i['source'] != 'fixture' and not _covered(terms, i) for i in items):
+    if any((type(i['source']) is not str or i['source'] != 'fixture') and not _covered(terms, i) for i in items):
         raise ExportError('Host-model output needs an owner terms decision', 'terms-gate-missing')
 
 
 def _covered(terms: dict | None, item: dict) -> bool:
     """A non-fixture unit passes only when the validated record permits training for its host and exact model."""
-    return terms is not None and terms['outcome'] == 'permits-training' and item['host'] == terms['host'] \
-        and item['model'] is not None and item['model'] in terms['models']
+    return terms is not None and terms['outcome'] == 'permits-training' \
+        and type(item['host']) is str and item['host'] == terms['host'] \
+        and type(item['model']) is str and item['model'] in terms['models']
 
 
 def supervised(items: list[dict], *, level: str, outcome_field: bool = False,

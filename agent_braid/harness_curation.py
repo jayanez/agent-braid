@@ -314,7 +314,7 @@ def compare_variants(store: ExperienceStore, tasks: Any, outcomes: Any, *, libra
                      trusted_producers: frozenset, trusted_actors: frozenset) -> dict:
     """Synthetic offline comparison of no-library, uncurated and curated library arms."""
     _store(store)
-    _require(outcomes_source == "synthetic", "outcomes-not-synthetic")
+    _require(type(outcomes_source) is str and outcomes_source == "synthetic", "outcomes-not-synthetic")
     tasks = _check_tasks(store, tasks, library_families)
     _check_outcomes(tasks, outcomes)
     trust = dict(trusted_producers=trusted_producers, trusted_actors=trusted_actors)

@@ -184,6 +184,7 @@ def checkpoint_proposal(record: Mapping, entry_id: str, at: int) -> dict:
     """Build an ``ExperienceStore`` proposal (kind ``inconclusive``) from a checkpoint record."""
     _require(isinstance(record, Mapping) and set(record) == {
         "format", "threshold", "used", "window", "executionAuthorization"}, "invalid-record")
+    _require(type(record["format"]) is str and type(record["threshold"]) is str, "invalid-record")
     _require(record["format"] == CHECKPOINT_FORMAT and record["threshold"] in dict(THRESHOLDS)
              and _count(record["used"]) and _count(record["window"]) and record["window"] > 0
              and record["executionAuthorization"] is False, "invalid-record")

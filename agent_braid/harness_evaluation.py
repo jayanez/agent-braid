@@ -47,10 +47,11 @@ from typing import Any
 
 # _q/_rate and _shape are private; reused so rationals and record shapes match T011/T012.
 from .harness_costs import ATTEMPT_TERMINALS, CostError, _q, _rate, reconcile
+from .harness_plain import thaw, view
 from .harness_refinement import DECISION_FORMAT, RefinementDecision
 from .harness_verification import (COMMITMENT_FORMAT, UNIT_FORMAT, VERDICTS, Unit,
                                    VerificationError, _shape)
-from .system_one import canonical, freeze, thaw
+from .system_one import canonical, freeze
 
 REGISTRATION_FORMAT = "braid-harness-evaluation-registration/v0.1"
 REPORT_FORMAT = "braid-harness-evaluation-report/v0.1"
@@ -109,10 +110,16 @@ def _id(value: Any) -> bool:
 
 @dataclass(frozen=True)
 class EvaluationRecord:
-    """Immutable report; ``sha256`` binds its canonical bytes."""
+    """Immutable report; ``data`` is made from its canonical bytes, which ``sha256`` binds."""
 
     data: Mapping[str, Any]
     canonical_bytes: bytes
+
+    def __post_init__(self) -> None:
+        try:
+            object.__setattr__(self, "data", view(self.data, self.canonical_bytes))
+        except (TypeError, ValueError, RecursionError):
+            raise EvaluationError("invalid-evaluation") from None
 
     @property
     def sha256(self) -> str:
@@ -185,9 +192,9 @@ def _noninferiority(pairs: int, lineages: int, worse: int) -> dict:
 
 
 def _labels(value: Any, ids: list[str]) -> dict[str, str]:
-    _require(isinstance(value, Mapping) and set(value) == set(ids)
-             and all(_id(v) for v in value.values()))
-    return dict(value)
+    value = thaw(value)
+    _require(type(value) is dict and set(value) == set(ids) and all(map(_id, value.values())))
+    return value
 
 
 def _arm_c(refinement: Any) -> tuple[dict, str, str]:
@@ -226,16 +233,17 @@ def register(units: Sequence[Unit], *, lineages: Mapping[str, str],
              profile_sha256: str, cohort: str) -> Registration:
     """Freeze the units, arms, matched profile and arm order before any outcome."""
     _require(type(units) in (list, tuple) and 0 < len(units) <= MAX_UNITS
-             and all(isinstance(u, Unit) for u in units))
+             and all(type(u) is Unit for u in units))
     units = sorted(units, key=lambda u: u.unit_id)
     ids = [u.unit_id for u in units]
     _require(len(set(ids)) == len(ids))
     _require(all(u.partition == "holdout" for u in units), "not-holdout")
     lineages, families = _labels(lineages, ids), _labels(families, ids)
     strata = _labels(strata, ids)
-    _require(isinstance(candidates, Mapping) and set(candidates) == set(ARMS)
-             and all(_hash(c) for c in candidates.values()))
-    _require(_hash(profile_sha256) and cohort in COHORTS)
+    candidates = thaw(candidates)
+    _require(type(candidates) is dict and set(candidates) == set(ARMS)
+             and all(map(_hash, candidates.values())))
+    _require(_hash(profile_sha256) and type(cohort) is str and cohort in COHORTS)
     _require(candidates["B"] != candidates["A"], "comparator-not-distinct")
     summary, base, chosen = _arm_c(refinement)
     _require(candidates["A"] == base and candidates["C"] == chosen, "refinement-mismatch")
@@ -287,7 +295,8 @@ def _oracle_consistent(unit: Unit, verdict: Mapping[str, Any]) -> bool:
 
 def _row(raw: Any, registration: Registration, by_sha: Mapping[str, Unit]) -> tuple[dict, dict]:
     """Validated report cell and the T012 cost attempt for one submitted row."""
-    _require(isinstance(raw, Mapping) and set(raw) == _ROW_KEYS, "invalid-row")
+    raw = dict(raw) if isinstance(raw, Mapping) else {}
+    _require(set(raw) == _ROW_KEYS, "invalid-row")
     _require(type(raw["arm"]) is str and raw["arm"] in ARMS, "unknown-arm")
     try:
         commitment, verdict = _shape(raw["commitment"]), _shape(raw["verdict"])
@@ -363,6 +372,7 @@ def evaluate(registration: Registration, rows: Sequence[Mapping[str, Any]], *,
              and canonical(thaw(registration.data)) == registration.canonical_bytes
              and registration.data.get("format") == REGISTRATION_FORMAT
              and thaw(registration.data.get("protocol")) == _PROTOCOL
+             and type(registration.units) is tuple and all(type(u) is Unit for u in registration.units)
              and [u.sha256 for u in registration.units]
              == [u["unitSha256"] for u in registration.data["units"]])
     units = registration.units
