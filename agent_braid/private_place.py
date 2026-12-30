@@ -44,7 +44,7 @@ _STAFF = 20
 _SETUP = '_mbsetupuser'  # Apple's Setup Assistant: every Mac has it in the group `admin`, and nobody can log in with it
 _CHANGES = frozenset(('write', 'append', 'delete', 'delete_child', 'writesecurity', 'chown'))
 _ENTERS = frozenset(('execute',))
-_MAX_LINKS = 40
+MAX_LINKS = 40
 _IGNORES_OWNERSHIP = 0x00200000  # MNT_IGNORE_OWNERSHIP in <sys/mount.h>
 
 
@@ -186,10 +186,12 @@ def look(path: Path, info: os.stat_result | None = None, *, passed: bool = False
         raise Open(path, 'list')
 
 
-def way(path: Path) -> bool:
+def way(path: Path, *, passed: bool = False) -> bool:
     """Raise ``Open`` for the first entry on the way to ``path``, itself included, that another user can change.
 
-    Else whether another user can get into ``path``: when not, nothing below it needs a look."""
+    Else whether another user can get into ``path``: when not, nothing below it needs a look.
+
+    ``passed``: this user makes a new entry in ``path``, where the sticky bit keeps others from exchanging it."""
     if not hasattr(os, 'getuid'):
         return False
     here, reached = Path('/'), {}  # for each directory, whether another user can get into it
@@ -204,7 +206,7 @@ def way(path: Path) -> bool:
             reached[here] = exposed and (_bits(here, info, stat.S_IXOTH) or _allows(here, _ENTERS) or _without_owners(here))
         if not left:
             if reached.get(here.parent, True):
-                look(here)  # nothing excuses the last one, which a `..` can have passed before
+                look(here, passed=passed)  # else nothing excuses the last one, which a `..` can have passed before
             return reached[here]
         if (part := left.pop()) == '..':
             here = here.parent
@@ -215,13 +217,23 @@ def way(path: Path) -> bool:
             here = following
             continue
         links += 1
-        if links > _MAX_LINKS:
+        if links > MAX_LINKS:
             raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(path))
         if reached[here] and info.st_uid not in _trusted():
             raise Open(following, 'owner')  # his own link in a directory with the sticky bit
         target = os.readlink(following)
         here = Path('/') if os.path.isabs(target) else here
         left.extend(part for part in reversed(target.split('/')) if part not in ('', '.'))
+
+
+def follow(path: Path) -> Path:
+    """Where the symbolic link at ``path`` leads, one step. Raise ``Open`` when another user can have put it there: in a
+    directory that he can change, also one with the sticky bit, or when it is his."""
+    if hasattr(os, 'getuid'):
+        way(path.parent)
+        if os.lstat(path).st_uid not in _trusted():
+            raise Open(path, 'owner')
+    return path.parent / os.readlink(path)
 
 
 def private(path: Path, info: os.stat_result) -> str | None:

@@ -588,6 +588,8 @@ def _open_remedy(exc: git_place.Elsewhere) -> str:
 
 def place_remedy(exc: git_place.Elsewhere) -> str:
     """What the person who made the directory can do, for the end of a message; empty where nothing helps."""
+    if exc.remedy == 'own-directory':
+        return f'. {exc.open.path}: give a path in a directory of your own, for example below your home'
     if exc.open:
         return _open_remedy(exc)
     remedy = _REMEDIES.get(exc.remedy)

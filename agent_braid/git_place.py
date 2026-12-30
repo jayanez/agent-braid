@@ -65,7 +65,8 @@ checkout. A process of this user is not kept out; ``SECURITY.md`` says so.
 Everything else raises ``Elsewhere`` with its reason, which names no path, and with ``remedy``: ``repair``
 for the entry of a worktree that does not name the root back, ``configure`` for a plain Git directory that
 does not, ``dissociate`` for borrowed objects, ``own-way`` for a place that another user can change, with that place in
-``open`` and the Git directory in ``data`` when it is inside one, else None. The remedy is safe only for the person who made
+``open`` and the Git directory in ``data`` when it is inside one, ``own-directory`` for the same on the way to something new
+(``new_entry``), else None, as for a link at the name of an output (``output``). The remedy is safe only for the person who made
 the directory. Nothing here proves more than that: the rest of the configuration and the environment of the
 process are not read (``git_analysis_env`` owns those).
 
@@ -76,6 +77,7 @@ backend as its value. Anything else refuses.
 """
 from __future__ import annotations
 
+import errno
 import os
 from pathlib import Path
 import re
@@ -95,6 +97,10 @@ _REF_STORAGE = re.compile(r'(?:^|\])\s*refstorage\s*(?:=\s*(.*))?$', re.IGNORECA
 _BACKEND = re.compile(r'(?:files|reftable|"files"|"reftable")\s*(?:[#;].*)?', re.IGNORECASE)
 EXCHANGED = ('the source changed during observation: its Git directory may have been exchanged; ask again when nothing '
              'writes to it')
+OPEN_DIRECTORY = ('another user of this computer can change the directory in which it would be made, or one on the way there, so he '
+                  'can put something else in its place')
+OPEN_LINK = ('a symbolic link is at the name of the output, where another user of this computer can have put it; give the path of the '
+             'file itself')
 _NO_FOLLOW = getattr(os, 'O_NOFOLLOW', None)  # absent on Windows: then no `.git` file is proved
 
 
@@ -387,6 +393,42 @@ def reached(path: Path) -> Path:
     if str(way) != str(real):
         _exposed(way)
     return real
+
+
+def new_entry(path: Path) -> None:
+    """Refuse when another user can exchange what this user makes at ``path``, or lead him elsewhere with a link on the way.
+
+    Call it with the path as it was typed. What is at ``path`` already is for the caller: in a directory with the sticky
+    bit, such as ``/tmp``, which is accepted, another user can be the first to use the name."""
+    try:
+        private_place.way((path if path.is_absolute() else _entered() / path).parent, passed=True)
+    except private_place.Open as found:
+        refusal = Elsewhere(OPEN_DIRECTORY, 'own-directory')
+        refusal.open = found
+        raise refusal from None
+
+
+def output(path: Path) -> Path | int:
+    """Where to open the file that this user wants at ``path``: a path to open without following a link, or the number of a
+    descriptor that this process has open, such as 1 for ``/dev/stdout``.
+
+    A link at the name is followed only where nobody but this user and root can have put it, and what it leads to is asked
+    the same. So between this look and the opening only they can exchange an entry; at a name in a directory with the
+    sticky bit another user can still make one, and the caller looks at what it opened."""
+    descriptors = {os.path.realpath(place) for place in ('/dev/fd', '/proc/self/fd')}
+    for _ in range(private_place.MAX_LINKS):
+        new_entry(path)
+        if path.name.isdecimal() and os.path.realpath(path.parent) in descriptors:
+            if len(path.name) > 9:  # no descriptor has such a number; os.dup can fail on one with an OverflowError
+                raise OSError(errno.EBADF, os.strerror(errno.EBADF), str(path))
+            return int(path.name)
+        if not path.is_symlink():
+            return path
+        try:
+            path = private_place.follow(path)
+        except private_place.Open:
+            raise Elsewhere(OPEN_LINK) from None
+    raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), str(path))
 
 
 def confirm(root: Path, shared: Path, answer: bytes, asked: Path | None = None) -> Path:

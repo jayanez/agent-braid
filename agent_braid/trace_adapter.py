@@ -15,6 +15,7 @@ from pathlib import Path
 import re
 import stat
 
+from agent_braid import git_place
 from agent_braid.analysis import EFFECT_KINDS, InvalidAnalysis, analyze
 
 VERSION = "0.1.0-experimental"
@@ -313,8 +314,12 @@ def read_trace(path: str | Path) -> bytes:
 
 def validate_destination(source: str | Path, destination: str | Path) -> Path:
     """Check a new owned local output path; the CLI must create it exclusively."""
-    source, destination = _local_path(source), _local_path(destination)
+    typed, source, destination = Path(destination), _local_path(source), _local_path(destination)
     _require(source != destination, "output-source-collision")
     _require(not destination.exists(), "output-already-exists")
     _require(destination.parent.is_dir(), "output-parent-missing")
+    try:
+        git_place.new_entry(typed)
+    except git_place.Elsewhere:
+        raise InvalidTrace("output-parent-open") from None
     return destination

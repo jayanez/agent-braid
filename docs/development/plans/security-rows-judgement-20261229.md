@@ -14,7 +14,19 @@ to R4, and "a sentence in a document does not close a defect".
 It changes no code and no test, and it decides nothing for the owner. [Design V](security-rest-judgement-20261229.md#43-v-one-private-socket-to-the-viewer)
 is being built on another branch and is not judged here; [section 5](#5-what-design-v-will-change) says which verdicts it touches.
 
-## Result
+## The state on 2026-12-30
+
+This file grew by one dated section for each judgement, and the result below is the one of the first. **The state now,** after
+[section 13](#13-eighth-judgement-a-link-at-an-output-w6-the-join-and-the-rows-that-were-left-2026-12-30):
+
+- Every defect that this judgement opened is closed: D1, D2, D3, D4, D5 and W6. Rows 6, 36 and 38, the ownership commands, the
+  rows of the viewer and the open page of a stopped viewer are signed as closed. W1 to W5 are corrected.
+- In `0.1.0-alpha.10` nothing of this is high or critical: W1 and W2 are medium ([12.1](#121-the-severity-in-010-alpha10-nothing-is-high-or-critical)).
+- Open, confirmed and security-relevant in a file that ships: only the three lows that another track corrects
+  (`harness_evaluation.py`, `harness_refinement.py`, `system_one.py`). [13.5](#135-the-state) has the list of what was judged not
+  security-relevant and left as it is.
+
+## Result of the first judgement (2026-12-29)
 
 - **Signed as closed:** the start of a program by the ownership commands (the medium of that row); 36; Q1 for the text and for
   the three routes of the correction; Q2, Q3, Q4, Q5, Q6, Q8, and the viewer half of Q9.
@@ -40,6 +52,10 @@ open, D4: six experimental commands that do not ask who can change the place.
 [Section 10](#10-fifth-judgement-one-check-for-every-command-that-takes-a-repository-2026-12-30) closes D4 and signs the row of the ownership commands; row 6
 stays open for D5, the same order in registration.
 [Section 11](#11-sixth-judgement-every-place-that-resolves-a-path-2026-12-30) closes D5 and signs row 6.
+[Section 12](#12-seventh-judgement-the-places-that-write-2026-12-30) judges the places that write: nothing is high in `0.1.0-alpha.10`, the
+correction holds, W6 is open, and `/dev/stdout` should work again.
+[Section 13](#13-eighth-judgement-a-link-at-an-output-w6-the-join-and-the-rows-that-were-left-2026-12-30) closes W6, signs the nine rows that
+another judge left, and gives the state.
 
 ## 1. The table
 
@@ -685,3 +701,217 @@ on macOS arm64 (Python 3.13), with a home and a temporary directory of their own
 Not checked: the commands `plugin register` and `tooling serve` as a host starts them; a second user on macOS; the race in
 which a link in a request is exchanged between the check and the reading, which the author also did not run; the rows "in
 order" beyond the two above; the complete suite.
+
+## 12. Seventh judgement: the places that write (2026-12-30)
+
+Reviewer: Claude Fable 5.2 again, **a model review and not a human one**, who wrote none of it. Code read: `f7843fe1`, and for
+the severity the source of the published `0.1.0-alpha.10`, `10c36e9f`. The point comes from [11.2](#112-the-places-that-the-table-of-the-author-leaves-as-they-are),
+which left it open; a trial with two accounts then showed it to be a defect.
+
+### 12.1 The severity in `0.1.0-alpha.10`: nothing is high or critical
+
+**W1 is medium. W2 is medium. W3 to W8 are low or not security-relevant. None is high.** The severity was not lowered because
+a command is experimental or because a withdrawal costs something.
+
+Reproduced on the code of `10c36e9f`, in a container without network with two real accounts. The second one could not read
+the repository of the first.
+
+| | What was run on `10c36e9f` | Result |
+|---|---|---|
+| W2 | His link, at the name of the output in a directory of mode 777, to a file of the first account elsewhere; then `analyze-git --provenance-output` and `plan-git --evidence-output` | Both end with 0, and the file elsewhere is replaced by 1,120 and 3,081 bytes of JSON. No race. In a directory of root with the sticky bit Linux refuses to follow his link. `propose-exchange` has the same line and was read, not run |
+| W1 | `prepare-git-run` and `execute-git-run` with the run directory in a directory of mode 777; he moves it away once and puts a directory of his own there | 20 attempts with the mask 022: he exchanged it 20 times and **read the private source in 1**; 7 runs completed. With the mask 077: 0 of 6. In a directory of root with the sticky bit he could not move it (0 of 6). In a directory with the sticky bit that is his: exchanged 10 of 10, nothing read here (the author saw 3 of 20) |
+
+**W1, medium.**
+
+- *Who.* Another account of the same computer, not root, that runs a program at the moment of the run.
+- *What the user must have done.* Given a run directory below a directory that this account can change: mode 777 or a shared
+  group without the sticky bit, or a directory that is his. Not `/tmp`: there he cannot move the entry (ran). The published
+  tutorial makes its directory with `mktemp -d`, which is private.
+- *The mask.* It needs the default 022. With 077 he got nothing.
+- *The plugin.* No tool or skill leads there. The tools `prepare` and `execute` take a run directory only directly in the
+  result root, which setup puts below the data directory of the plugin and which must be private to the user (read, in
+  `10c36e9f` too). The packaged workflow makes its scratch with `mktemp -d` below `/tmp`. So it needs a command written by
+  hand, with the digest of the prepared run copied into it.
+- *What he gains.* The content of the commits of that run, in 1 to 3 of 20 attempts; or a file named `state.json` of the user
+  elsewhere is replaced.
+
+**W2, medium.**
+
+- *Who.* The same account, and no race: he needs no program at the moment.
+- *What the user must have done.* Given the output of `analyze-git`, which is a covered command and needs
+  `--provenance-output`, or of `plan-git` or `propose-exchange`, at a name that he foresaw, in a directory that he can change.
+  **On macOS that includes `/tmp` and every directory with the sticky bit,** because macOS, unlike Linux, follows the link of
+  another user there. That is from how the system is documented; no second account on macOS was used.
+- *The plugin.* No tool, skill or hook gives such an output path (searched in the packaged files of `10c36e9f`). The
+  documents use a private directory.
+- *What he gains.* One file that the user can write is cut off and filled with JSON that he does not choose. Nothing is
+  disclosed, and no program of his runs: he cannot put a line of his own into it.
+
+**Why not high.** Both need another local account, an act of the user that the documents do not suggest, and give no
+execution. W1 also needs a race and the default mask. W2 destroys the content of one file per run and discloses nothing.
+
+**What would change that.** A tool, skill or hook of the published plugin that writes an output or a run at a name that can
+be foreseen in a shared directory, without the user choosing it: then W2 is high. Content in the replaced file that the other
+account can choose, so that a shell file or a key file becomes valid: high. W1 without a race, or with the default result
+root of setup: high. None of the three was found.
+
+### 12.2 The correction: it holds
+
+Ran on `f7843fe1` with the same two accounts.
+
+| Case | Result |
+|---|---|
+| The four of the author: mode 777; sticky of root; sticky that is his; behind his link | Refused before anything is made, but for the sticky directory of root, where 4 of 4 runs completed and he could exchange nothing |
+| An output: mode 777; behind his link to a private directory; with `..` through it; relative with `PWD` there; entered through his link | Each refused, and nothing was made behind the link |
+| A directory that a group with him may write; one with a POSIX access list for him; a sticky directory that is his | Each refused |
+| In the sticky directory of root: a file of his at the name | Refused; his file is as it was |
+| The same: a second name that he made for a file of the user that he may write | Refused, "has a second name"; the file is as it was |
+| The grant store: mode 777; behind his link | `grant-policy-run` refused. Directly in `/tmp` and below the home: answered |
+| The installer | Its tests pass (`InstallationTests`); not run by hand |
+| An exchange after the check | Where the check accepts, nobody but the user and root can exchange an entry. What stays is said: a directory that the user opens while a run is under way |
+
+**Nobody refused without need,** on Linux and on macOS: below the home; the same output again, over the earlier one; `/tmp`
+itself, also by the link of the system on macOS, and the new file has mode 600; a new private directory below `/tmp`; the
+user's own link to a directory; a relative path without `PWD`; `/dev/null`; a run and a grant store directly in `/tmp`.
+`verify-git-run` answered `verified-completed` after the directory above its run got mode 777, and a new `prepare-git-run`
+there was refused. `recover`, `status` and the policy commands for a started run: the author's tests, which pass; not run by
+hand.
+
+### 12.3 The two choices
+
+**`/tmp` itself as the parent: right.** In a directory with the sticky bit of root or of the user only the owner of an entry
+can exchange it (ran: 0 of 6 before the correction, 0 of 4 after). What another account can still do there is be first at the
+name, and each kind was tried: his link, his file and a second name of a file of the user are all refused.
+
+**A link at the name of the output: refused too widely.** `/dev/stdout` is a link on Linux and on macOS, so it is refused on
+both (ran), and it was answered before. **It should go on working:** `analyze-git` is a covered command, `--provenance-output` is
+required, and `/dev/stdout` is how a user sends that file down a pipe. The user's own link at the name is refused for the
+same reason and without need. Proposal, in `_write_output` of `cli.py`: when the name is a link, follow it if `private_place.way`
+accepts its directory **without** the excuse of the sticky bit, because there no other account can have put the link; keep
+the refusal in a directory with the sticky bit. The look at the owner and at a second name stays, on the file that is opened.
+Tests: `/dev/stdout` and a link of the user are written; a link in `/tmp` is refused.
+
+### 12.4 W3 to W8
+
+| | Confirmed | Security-relevant | Reason and the smallest correction |
+|---|---|---|---|
+| W3, the grant store | corrected (ran) | low | Agree |
+| W4, the installer | corrected (tests) | low | Agree; not run by hand |
+| W5, `analyze-trace` | corrected (read) | low | Agree |
+| **W6**, `check-ownership --output` | **yes, ran** | **yes, low. Open, and it counts under AXM-06 (a)** | In a directory of mode 777 the receipt is made with mode 600, and he then put a file of his own at its name; behind his link the receipt was made in a private directory of the user. His link at the name is refused already. A receipt is evidence that the user or a session reads back by its path, so a forged one matters. **Correction:** `git_place.new_entry(path)` as the first line of `_write_new`, with the refusal as `ERR-MALFORMED-INPUT` and a rule such as `output-parent-open`; then the four SPEC-057 records again |
+| **W7**, `TMPDIR` in a directory that others can write | the exchange yes: 18 temporary directories in 6 rounds; nothing read | **no** | It needs the user to set `TMPDIR` to such a directory, which no system gives; R1 holds as for a value of the user's own option. `SECURITY.md` says it. If the tech lead wants no sentence: one call of `git_place.new_entry` for a name in `tempfile.gettempdir()` where a command or a server starts, and a refusal |
+| **W8**, exports below a directory that he can change | **no** | **no** | Ran for `view export`: a private directory of the user below the open one is accepted, and after he exchanged it, for a link to another private directory or for a directory of his own, the export is refused. The files are new, for the user alone and never over another. Nothing is read, lost or replaced. The other exports of the row were read |
+
+### 12.5 The table of every place that writes
+
+No module of `agent_braid` was found that writes and is missing. A second search, with more calls than the author's (`fdopen`,
+`replace`, `copy`), named twelve modules more; each was read, and all twelve only read. Two places are outside that table
+because they are not Python modules, and both are in order: `install.sh`, which works in a directory made with `mktemp -d`
+below the user's cache directory, and the packaged workflow, whose scratch is made with `mktemp -d` below `/tmp`.
+
+### 12.6 What was run, and what was not
+
+Run in disposable Linux containers without network (Ubuntu 24.04, Git 2.43.0, Python 3.12, two accounts made for the test) and
+on macOS arm64 as one user; `tests.test_private_place` and three more modules.
+
+Not checked: a second account on macOS, so that macOS follows another account's link in `/tmp` is not shown here; the
+installer and `propose-exchange` by hand; `recover` and the policy commands for a started run by hand; W1 with more than 20
+attempts; the complete suite.
+
+## 13. Eighth judgement: a link at an output, W6, the join and the rows that were left (2026-12-30)
+
+Reviewer: Claude Fable 5.2 again, **a model review and not a human one**, who wrote none of it. Code read: `38384bb2`.
+
+**Result.** `git_place.output` holds, `/dev/stdout` works again and nothing that `0.1.0-alpha.10` answered for one user alone is
+refused. **W6 is closed.** The four records are true for this tree. The nine rows that the other judge left are signed. **Beside
+the three lows that another track corrects, no row of the triage is open, confirmed and security-relevant in a file that ships.**
+One sentence of the inventory is out of date after the join.
+
+### 13.1 A link at the name of an output
+
+Ran in a container without network with two real accounts (`analyze-git --provenance-output`), and on macOS as one user.
+
+| Case | Result |
+|---|---|
+| A link of the user to a name in a directory that the other can change | refused; nothing made there |
+| A link of the user to his link to a private file, in a directory of mode 777 and in `/tmp` | refused; the private file is as it was |
+| A chain of three links of the user | written at the end |
+| A loop of links | refused, with the error of the system |
+| `..` behind a link of the user | written; behind his link: refused |
+| His link at the name in the sticky directory of root | refused |
+| A link that appears after the look (the same user stood in, because no other account can write where the look accepts) | refused at the opening, which follows no link |
+| A named pipe of the user with a reader | written, as in `0.1.0-alpha.10`. One of his in `/tmp`, with or without a reader: refused in 0.4 s, and he received nothing |
+| `/dev/stdout`, `/dev/stderr`, `/dev/fd/1`, `/proc/self/fd/1`, and `/dev/stdout` sent to a file | written, on Linux and on macOS; a number that is not open is an error |
+| `/dev/stdout` when the standard output is a file that the other account owns and the caller gave | written there. **No defect:** who gives a descriptor to the command is the program that started it for the user, as with `>` in a shell, and the report goes to the same place |
+| `~/x` that reaches the program as it is, typed in a directory where he made a link named `~` | refused: it is looked at where it is written. In a home it fails as in `0.1.0-alpha.10`, because no directory has that name |
+
+**Nobody refused without need,** against what `0.1.0-alpha.10` answered: below the home and again over the same file; `/tmp`;
+the user's own link at the name and a chain of two; the user's link to his own file in `/tmp`; `/dev/null`; a named pipe; a
+relative path. Each was answered on macOS and on Linux.
+
+### 13.2 W6
+
+Ran with the two accounts. `check-ownership --output` is refused with `output-parent-open` in a directory of mode 777, behind
+his link (nothing is made in the private directory) and for a relative path with `PWD` there. It is answered in the sticky
+directory of root with mode 600, below the home, in `/tmp`, through the user's own link to a directory and for a relative path;
+a second receipt at the same name and one inside the repository are refused as before. **Closed.**
+
+**The four SPEC-057 records and `assurance.json`: true for this tree.** Every input hash matches, each record's hash is in
+`assurance.json`, and the seven commands give the numbers of the last notes: 101 and 52, 102, 81, and 20, 43 and 45 with one
+skipped.
+
+### 13.3 The join
+
+`git_place.py`, `plugin_registry.py`, `COMPATIBILITY.md`, `SECURITY.md` and the triage have no mark of a conflict, and the
+sentences about a link at an output agree with the code. `tests.test_private_place`, `tests.test_git_place` and
+`tests.test_plugin_register` pass (141 tests, 1 skipped).
+
+**The inventory of the places that write:** the author's search, run on this tree, gives 45 modules that are reached and 20
+that are not, as the text says, and no module that writes is missing from the table. **One sentence is out of date:** the
+text says twice that `build_support.py` leaves out eight modules. After the join it leaves out eleven
+(`m4_real_workload`, `m4_real_workload_trials` and `tooling_measurements` came). None of the three writes by that search, so
+no row changes.
+
+### 13.4 The nine rows that the other judge left
+
+| Row | Verdict | What was run or read |
+|---|---|---|
+| `plugin_registry.py`; `rev-parse` in `forecast_experiment.py` | **agree: nothing starts** | Ran: a repository whose configuration names a program for the monitor, the hooks directory with four hooks, a hook of the configuration, three filters, an external diff, a pager, an editor, aliases for `rev-parse` and `worktree`, and seven more. Plain `git status` started it. The nine functions of registration that ask Git (top level, checkout, worktrees, Git directory, the confirmed place, `plan_registration`, `plan_setup`, `discover`, the version) started nothing. `forecast_experiment.py` was read: one `rev-parse HEAD` |
+| `git_adapter.py`, `git_textual_merge.py`, `git_replay.py`, `git_runtime.py`, `runtime_policy.py`, `runtime_scheduler.py`, `plugin_hook_check.py`, `git_analysis_env.py`, `git_counterexamples.py` | **agree: nothing new** | Ran in the same repository: `analyze-git` with a textual merge, `plan-git`, `verify-git`, `verify-plan`, `prepare-git-run`, `execute-git-run`, `verify-git-run`, and `prepare-policy-run`, `verify-policy-plan` and `execute-policy-run` in both modes. All ended with 0 and nothing started. The hook check and `git_counterexamples.py`: not run here |
+| `system_one_verified_consumers.py`, `tooling_fixtures.py`, `utility_fixtures.py`, `forecast_lab.py` | **agree** | Read: each works in a repository that it makes, with the hooks directory set to the null device; the first fetches after `git_refusal` |
+| Programs other than Git, thirteen modules | **agree** | Read every start of a program in them, 22 places: a host, `ps`, `sandbox-exec`, `launchctl`, `mdfind`, Python, a fixed shell text, or a command that the caller gives. The one that goes through a shell (`_run_hook` in `lightning_levers.py`) takes its text from a constant of the module. None reads the name of a program from the configuration of a repository |
+| `harness_hooks.py`, `HookSet` | **agree** | Read: `run_events` compares the data with the bytes and then parses the bytes again |
+| `harness_refinement.py`, `SelectionPolicy` | **agree** | Read: `run_round`, `parse_plan`, `run_search` and `compare_arms` each call `parse_policy` on the bytes first |
+| `harness_search.py`, four records | **agree** | Read: `run_search` parses the plan again; no public function takes a result or a comparison from a caller; a shared base is compared with the manifest |
+| `harness_admission.py`, `Reservation` and `OperatorScope` | **agree** | Read: a reservation is bytes only and is parsed at each use; the hash of a scope is made from its fields |
+| `system_one_advisors.py`, `StageRequest` | **agree** | Read: `advise_stage`, `validate_stage_request` and `validate_stage_packet` take bytes, and the three callers in other modules give bytes |
+
+The row "`git_adapter.py` under the user's configuration" for the two ownership commands, which the other judge signed as not
+security-relevant for the search path, is also corrected since design O: the commands take the environment of an analysis, and
+a `git` planted first on a relative `PATH` did not start ([section 1](#1-the-table)).
+
+### 13.5 The state
+
+Open, confirmed and security-relevant in a file that ships, by the rows of the triage and of this judgement:
+
+- **the three lows that another track corrects:** the records of `harness_evaluation.py`, `RefinementDecision` in
+  `harness_refinement.py`, and `DecisionRequest` in `system_one.py`;
+- **no other one.**
+
+What this judgement opened is closed: D1, D2, D3, D4, D5 and W6, each by a later section. W1 to W5 are corrected. Judged not
+security-relevant, with a reason each, and left as they are: W7 and W8; the limit of a relative path whose way `PWD` does not
+keep; the four limits of the viewer of section 7.2; a reload after the viewer has stopped; the gap of the 3D code in older
+browsers; the three limits of `SECURITY.md` of section 3.2. The hooks that `0.1.0-alpha.10` printed are no defect of a packaged
+file of this version. The search-path rows and `Secrets` in `lightning_hosts.py` were judged by the other reviewer, not here.
+
+Not in this state, because they are not rows of the triage: the unsigned release, the pinned files, and rows 7 to 13 of the
+review of the pilot build.
+
+### 13.6 What was run, and what was not
+
+Run in a disposable Linux container without network (Ubuntu 24.04, Git 2.43.0, Python 3.12, two accounts made for the test) and
+on macOS arm64 as one user (Git 2.54.0, Python 3.13).
+
+Not checked: a second account on macOS; a kernel without the protection of links, files and pipes in a directory with the
+sticky bit, where the refusals of 13.1 would rest on the code alone; the hook check and the lab modules of 13.4 by a run;
+`prototype-git`, `analyze-trace` and `propose-exchange` by hand; the complete suite.

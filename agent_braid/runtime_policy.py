@@ -79,14 +79,25 @@ def _common_directory(repository: str, cancel_event=None) -> str:
     return str((Path(repository) / raw.decode().strip()).resolve(strict=True))
 
 
+def _ask_new(*paths) -> None:
+    """Refuse to prepare or start a run where another user can exchange its directory or the grant store."""
+    try:
+        for path in paths:
+            git_runtime.ask_destination(path)
+    except git_runtime.InvalidGitRuntime as exc:
+        raise InvalidRuntimePolicy(str(exc)) from exc
+
+
 def prepare_policy_run(request: object, run_directory: str | Path, *,
                        replay_evidence: object, advisory_plan: object, mode: str = "serial",
-                       cancel_event=None) -> dict:
+                       cancel_event=None, ask_place: bool = True) -> dict:
     """Independently verify portable evidence, then rehearse an existing serial run.
 
     Parallel preparation has a separate policy revision; publication remains serial.
     """
     definition = policy_definition(mode)
+    if ask_place:
+        _ask_new(run_directory)
     _check_cancel(cancel_event)
     _bounded({"request": request, "evidence": replay_evidence, "plan": advisory_plan})
     try:
@@ -106,7 +117,7 @@ def prepare_policy_run(request: object, run_directory: str | Path, *,
             manifest, schedule = runtime_scheduler._prepare_policy_schedule(
                 req, run_directory, cancel_event=cancel_event)
         else:
-            manifest = git_runtime.prepare_run(req, run_directory, cancel_event=cancel_event)
+            manifest = git_runtime.prepare_run(req, run_directory, cancel_event=cancel_event, ask_place=False)
         _check_cancel(cancel_event)
         result = {"runtimePolicyPlanVersion": VERSION, "policy": definition,
                   "runtimeManifest": manifest, "replayEvidence": deepcopy(replay_evidence),
@@ -133,16 +144,18 @@ def verify_policy_plan(value: object, *, cancel_event=None) -> dict:
     _bounded(value)
     try:
         manifest = value['runtimeManifest']
+        # A started run is seen and finished with the same plan, so whoever starts one asks for its directory.
         expected = prepare_policy_run(manifest['request'], manifest['runDirectory'],
                                       replay_evidence=value['replayEvidence'],
-                                      advisory_plan=value['advisoryPlan'], mode=mode, cancel_event=cancel_event)
+                                      advisory_plan=value['advisoryPlan'], mode=mode, cancel_event=cancel_event,
+                                      ask_place=False)
         _require(_canonical(value) == _canonical(expected), "policy plan differs from reconstructed inputs, policy or limits")
         return expected
     except (KeyError, TypeError) as exc:
         raise InvalidRuntimePolicy("invalid policy manifest") from exc
 
 
-def _store(plan: dict, directory: str | Path, *, create: bool) -> Path:
+def _store(plan: dict, directory: str | Path, *, create: bool, starts: bool = False) -> Path:
     supplied = Path(directory).expanduser().absolute()
     _require(not supplied.is_symlink(), "grant store cannot be a symlink")
     root = supplied.parent.resolve() / supplied.name
@@ -153,6 +166,8 @@ def _store(plan: dict, directory: str | Path, *, create: bool) -> Path:
              "grant store is inside source storage")
     _require(not root.is_relative_to(run) and not run.is_relative_to(root),
              "grant store overlaps private result")
+    if starts:
+        _ask_new(run, directory)
     if create:
         try:
             root.mkdir(mode=0o700)
@@ -223,7 +238,7 @@ def issue_operator_grant(plan: object, grant_store: str | Path, *, acknowledge: 
     _check_cancel(cancel_event)
     verified = verify_policy_plan(plan, cancel_event=cancel_event)
     _check_cancel(cancel_event)
-    root = _store(verified, grant_store, create=True)
+    root = _store(verified, grant_store, create=True, starts=action == 'execute')
     with _store_lock(root):
         _check_cancel(cancel_event)
         _require(len(list(root.glob('*.json'))) < MAX_GRANTS, "operator grant capacity reached")
@@ -271,6 +286,8 @@ def _dispatch(plan: object, grant_store: str | Path, grant_id: str, action: str,
             result = git_runtime.verify_run(request, destination)
             return _report(verified, root, identifier, 'not-repeated', result, cancel_event)
         _require(grant['state'] == 'issued', "invalid operator grant state")
+        if action == 'execute':
+            _ask_new(destination, grant_store)
         if cancel_event is not None:
             _require(not cancel_event.is_set(), "policy dispatch cancelled before grant consumption")
         grant['state'] = 'consumed'
