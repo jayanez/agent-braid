@@ -206,3 +206,14 @@ The three tests that had not been tried with a change on purpose (F08, F13, F04)
 The section of 2026-12-24 says that the event has not happened. It happens with the merge of the [record of 2026-12-29](spec-065-withdrawal-20261229.md). From
 then on AXM-06 and AXM-P no longer wait for `2027-01-14T14:51:03Z`, as decision 2 says, and O3 and O4 of that section are answered: the qualification and the
 verdict T008-15 end with that merge. No other text of a row changes.
+
+## 2026-12-30
+
+Written by a model agent. It evaluates no row and changes no item.
+
+### The event of decision 2 has happened
+
+The [record that withdraws the SPEC-065 qualification](spec-065-withdrawal-20261229.md), which quotes decision 2, was merged in #2125 at
+2026-12-29T23:07:07Z (2026-12-30 at UTC+1). It is in effect from that merge. So, as the section of 2026-12-24 and the last part of the section
+of 2026-12-29 say: AXM-06 and AXM-P no longer wait for `2027-01-14T14:51:03Z`, and the qualification and the verdict T008-15, obligations O3
+and O4, ended with the merge. The corrections of pr-1049 and pr-1363 were merged after it (#2126). No other text of a row changes.

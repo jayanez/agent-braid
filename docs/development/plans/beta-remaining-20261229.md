@@ -298,3 +298,21 @@ manifest digest is the current one, however old it is.
 One consequence: a version from before the change refuses a registry that has the new field, and falls back to `shadow`. That is the safe side.
 
 No host, build or session was run for this file.
+
+## State on 2026-12-30
+
+Entry of 2026-12-30, by a model agent. The rows above are not changed; where this table says something else, this table is the later one. No
+host, build or session was run for it.
+
+| Line | State | Where it shows |
+|---|---|---|
+| Decision 2: its record, pr-1049 and pr-1363 | done | [record](spec-065-withdrawal-20261229.md) (#2125), #2126 |
+| R1 to R4 and the other rows of SPEC-065 that a first reviewer called medium | corrected (#2127, #2128, #2130, #2131); what stays, with its proposals, is in one table | [what stays open](spec-065-remaining-20261230.md) |
+| Laboratory modules | eleven are not in the plugin or the Python package | `build_support.py`, `LABORATORY_MODULES` |
+| Security corrections of the whole product | merged, #2129 to #2135, in no release | [ledger](beta-progress.md) |
+| Alpha.10 | stays published; its release notes say two medium defects with shared directories | [release page](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.10) |
+| Notes of the next build | **open**, a draft | [draft](next-release-notes-draft-20261230.md) |
+| Unsigned release | **open**, medium | [ledger](beta-progress.md), row of 2026-12-29 |
+| Measurement and the sessions of the hosts | **open.** Nothing is measured; no sign-in is done | [ledger](beta-progress.md) |
+| Review of the whole product at the candidate | **open.** The reviews so far are model reviews; `independent_validation` stays `pending` | AXM-06 (d), (e) above |
+| Home directory in tracked files | **open.** 296 tracked files name the home directory of the account on one machine, as a path or in its encoded form: 185 under `specs/`, 110 under `docs/` and 1 under `tests/`. Counted with `git grep -l` at `0d5ba6d4`. Some are evidence and reviewer texts, whose bytes are pinned, so a change needs its own decision | the repository |
