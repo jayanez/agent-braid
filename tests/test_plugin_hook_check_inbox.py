@@ -7,6 +7,7 @@ travel. The viewer is this checkout's `agent-braid view serve`; the other listen
 import json
 import os
 from pathlib import Path
+import resource
 import shutil
 import signal
 import subprocess
@@ -17,11 +18,11 @@ from unittest import mock
 
 from agent_braid import plugin_hook_check, plugin_notices as notices
 from agent_braid.view_cli import RUNTIME_DIR_NAME
-from agent_braid.view_serve import INGEST_TOKEN_NAME
+from agent_braid.view_serve import INGEST_TOKEN_NAME, SOCKET_PREFIX
 from tests import test_plugin_hook_check as hook_tests
 from tests.test_plugin_register import git, tree
 from tests.test_view_forward import SLACK, TOKEN, ForwardCase, Listener
-from tests.view_http_helpers import http_request, read_cookie
+from tests.view_http_helpers import http_request, read_headers
 
 ACCEPT = b'HTTP/1.0 204 No Content\r\n\r\n'
 HANDLERS = ('H3', 'H4', 'H5', 'H6')
@@ -180,7 +181,7 @@ class ViewerTests(InboxCase):
 
     def test_a_running_viewer_shows_the_four_rows(self):
         _, port, url = self.viewer()
-        cookie = {'Cookie': read_cookie(port, url)}
+        cookie = read_headers(port, url)
         for number, handler in enumerate(HANDLERS):
             self.assertEqual(self.hook(handler, value=self.input(handler, session_id=f'zq-session-{number}')), '{}')
         rows = self.rows(port, cookie)
@@ -196,7 +197,7 @@ class ViewerTests(InboxCase):
                                {'question': 'and two'}], 'answers': {'zq-question one': 'zq-answer'}}
         for options in ((), ('--inbox-text',)):
             process, port, url = self.viewer(*options, '--telemetry', 'local')  # its store is in AGENT_BRAID_HOME, below the base of the test
-            cookie = {'Cookie': read_cookie(port, url)}
+            cookie = read_headers(port, url)
             for source in ('off', 'on'):
                 with self.subTest(viewer=options, source=source):
                     notices.store(self.home, notices.INBOX_TEXT, source)
@@ -223,7 +224,7 @@ class ViewerTests(InboxCase):
         _, port, url = self.viewer('--inbox-text')
         self.assertEqual(self.hook('H4', value=self.input('H4', tool_input={'questions': [{'question': 'q' * 20_000}]})), '{}')
         self.assertEqual(self.lines(), [])
-        self.assertEqual([row['text'] for row in self.rows(port, {'Cookie': read_cookie(port, url)})], ['q' * 2000])
+        self.assertEqual([row['text'] for row in self.rows(port, read_headers(port, url))], ['q' * 2000])
 
     def test_a_source_switch_that_cannot_be_read_and_a_call_without_a_question_send_no_text(self):
         listener = self.listener()
@@ -240,13 +241,29 @@ class ViewerTests(InboxCase):
         self.assertEqual(self.taken(listener), [self.envelope('H4')])
         self.assertEqual(self.lines(), [])
 
-    def test_the_text_does_not_reach_a_listener_without_the_proof(self):
+    def test_the_text_leaves_only_for_a_viewer_that_shows_it(self):
         notices.store(self.home, notices.INBOX_TEXT, 'on')
         listener = self.listener()
-        with mock.patch.object(Listener, '_whole', staticmethod(lambda data: b'\r\n\r\n' in data)):
-            self.assertEqual(self.hook('H4'), '{}')
-        self.failed('H4', 'internal')
-        self.assertNotIn(b'zq-', b''.join(listener.requests))
+        self.assertEqual(self.hook('H4'), '{}')
+        self.assertEqual((self.lines(), self.taken(listener)), ([], [self.envelope('H4')]))
+
+    def test_no_run_writes_a_core_file_with_the_input_of_the_host(self):
+        """Finding Q9: the question, also with the switch for the text off, and what the other handlers read: a command, a last message."""
+        script = ('import json, resource, sys\nfrom agent_braid import plugin_hook_check as hook\n'
+                  'def look(read):\n'
+                  '    def looking(*given):\n'
+                  '        print(resource.getrlimit(resource.RLIMIT_CORE), file=sys.stderr)\n'
+                  '        return read(*given)\n'
+                  '    return looking\n'
+                  'hook._envelope, hook._fields = look(hook._envelope), look(hook._fields)\nhook.main(sys.argv[1])\n')
+        limit = resource.getrlimit(resource.RLIMIT_CORE)[1]
+        self.assertNotEqual(limit, 0, 'the test cannot see a change')
+        for handler in ('H1', 'H2', *HANDLERS):
+            value = self.input(handler) if handler in HANDLERS else hook_tests.Base.input(self, handler)
+            done = subprocess.run([sys.executable, '-c', script, handler], cwd=hook_tests.ROOT, input=json.dumps(value),
+                                  capture_output=True, text=True, timeout=30,
+                                  preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_CORE, (limit, limit)))
+            self.assertEqual((handler, done.stderr), (handler, '(0, 0)\n'))
 
     def test_no_viewer_or_more_than_one_is_not_a_failure(self):
         self.assertEqual(self.hook(), '{}')
@@ -276,7 +293,8 @@ class ViewerTests(InboxCase):
             self.assertEqual(self.taken(listener), [self.envelope('H5')])
             shutil.rmtree(self.runtime)
         listener = self.listener()
-        listener.stop()  # nothing listens on the port that a locked file names
+        listener.stop()
+        (self.runtime / f'{SOCKET_PREFIX}{listener.port}').unlink()  # a locked file names a viewer without a socket
         self.assertEqual(self.hook('H6'), '{}')
         self.failed('H6', 'internal')
         (self.runtime / INGEST_TOKEN_NAME).unlink()

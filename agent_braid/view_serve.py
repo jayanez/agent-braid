@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The loopback activity-viewer server: credentials, request checks, limits and the route table.
+"""The activity-viewer server: credentials, request checks, limits and the route table.
 
 This module is the HTTP boundary of the read-only activity viewer. It follows
 specs/061-activity-viewer/contracts/ui-security-privacy.md; the refusal status table there is
 normative. It binds only 127.0.0.1 or ::1, writes no access log, and has no route that executes,
 grants, schedules or writes anything.
 
-What lives here (SPEC-061 T016): the one-time open code exchanged for a read cookie, the ingest token
+Any user of the computer can connect to a port. What Agent Braid itself sends (`PRIVATE_ROUTES`) therefore goes to a socket
+file in the private runtime directory, where no other user can connect or put a socket of their own.
+
+What lives here (SPEC-061 T016): the one-time open code exchanged for a read cookie, a view key and an answer key, the ingest token
 file and bearer check, `Host`, `Origin` and `Sec-Fetch-Site` checks, the response headers, body,
 connection and timeout limits, strict JSON body parsing, and the route table with its refusals.
 T017 adds Server-Sent Events on `/events` with `Last-Event-ID` resume, `/snapshot` (the viewer model
@@ -32,6 +35,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import errno
 import fcntl
 import hashlib
 import hmac
@@ -40,9 +44,11 @@ import math
 import os
 import re
 import secrets
+import signal
 import socket
 import socketserver
 import stat
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -51,6 +57,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping
 from urllib.parse import parse_qs
 
+from agent_braid import private_place
 from agent_braid.view_loom import MAX_EVENTS, MAX_LINE_BYTES, MAX_SEQ, canonical_bytes, parse_stream
 from agent_braid.view_ingest import INGEST_STATUSES, MAX_INVENTORY_NAME_LENGTH, MAX_INVENTORY_NAMES, IngestRefusal
 from agent_braid.view_model import build_model
@@ -59,7 +66,8 @@ from agent_braid.view_roots import replay_with_roots
 from agent_braid.view_store import LoomStore, StoreError, SubscriberDropped
 
 LOOPBACK_HOSTS = ("127.0.0.1", "::1")
-MAX_CONNECTIONS = 32
+MAX_CONNECTIONS = 32  # on the port, and as many again on the private socket
+PRIVATE_QUEUE = 128  # connections that wait on the private socket: a full queue turns one away at once, where a port lets it wait
 SOCKET_TIMEOUT = 10.0
 HEARTBEAT_SECONDS = 15.0
 OTLP_BODY_LIMIT = 1024 * 1024
@@ -69,16 +77,25 @@ MAX_JSON_DEPTH = 64
 INGEST_TOKEN_NAME = "view-ingest-token"
 OWNER_TOKEN_PREFIX = "view-owner-"  # "<prefix><port>": the owner credential of one running viewer (T067)
 OWNER_FILE_MARK = "\nlocked\n"  # after the token: the viewer that wrote this file keeps it locked while it runs
+SHOWS_TEXT_MARK = "inbox-text\n"  # after that: it runs with `--inbox-text`, so a sender may give it question text
+SOCKET_PREFIX = "view-ingest-"  # "<prefix><port>": the private socket of the viewer on that port
 START_WAIT_SECONDS = 5.0  # how long a starting viewer waits for another one that is starting
 OPEN_CODE_PATH = "/v1/open-code"
 OPEN_CODE_TTL_SECONDS = 120.0  # an open code issued on demand is single-use and short-lived
 MAX_PENDING_OPEN_CODES = 4
-MAX_READ_SESSIONS = 8  # browsers holding a read cookie at once; the oldest is dropped beyond this
+MAX_READ_SESSIONS = 8  # opened links whose read cookie and keys are valid at once; the oldest is dropped beyond this
 COOKIE_PREFIX = "braid_view"  # each server names its own cookie "<prefix>_<port>"
+# A browser sends the cookie to every port of 127.0.0.1, so any local web server can receive it. What the viewer observed
+# therefore needs the view key too. Only the page of `/open` ever holds it, in this element, and sends it in this header.
+KEY_HEADER = "Agent-Braid-View-Key"
+KEY_ELEMENT = b'<meta name="view-key" content="%s">'
+# The other direction: when the viewer has stopped, a program of another user can take the port and answer a page that is still
+# open. So that page has a second secret, which it never sends, and accepts only an answer that has it in this header.
+ANSWER_HEADER = "Agent-Braid-Answer-Key"
+ANSWER_ELEMENT = b'<meta name="answer-key" content="%s">'
 HOOK_PATH = "/hook/claude"
 INBOX_HOOK_PATH = "/hook/pending"  # reduced envelopes for the pending-attention inbox (view_inbox)
 INBOX_PATH = "/pending"
-CHALLENGE_HEADER = "Agent-Braid-Challenge"  # on the inbox route: prove that you are the viewer before the body comes
 USAGE_PATH = "/v1/usage"  # closed UI interaction names for opt-in local telemetry
 USAGE_BODY_LIMIT = 256
 EVENT_POLL_SECONDS = 0.25
@@ -97,21 +114,24 @@ ROUTES: tuple[tuple[str, str, str], ...] = (
     ("GET", "/open", "open code"),
     ("GET", "/", "read cookie"),
     ("GET", "/web/<file>", "read cookie"),
-    ("GET", "/events", "read cookie"),
-    ("GET", "/snapshot", "read cookie"),
-    ("GET", INBOX_PATH, "read cookie"),
-    ("GET", "/frame.svg", "read cookie"),
-    ("GET", "/frame.txt", "read cookie"),
+    ("GET", "/events", "read cookie and view key"),
+    ("GET", "/snapshot", "read cookie and view key"),
+    ("GET", INBOX_PATH, "read cookie and view key"),
+    ("GET", "/frame.svg", "read cookie and view key"),
+    ("GET", "/frame.txt", "read cookie and view key"),
     ("POST", "/v1/logs", "ingest token"),
     ("POST", "/v1/metrics", "ingest token"),
     ("POST", HOOK_PATH, "ingest token"),
     ("POST", INBOX_HOOK_PATH, "ingest token"),
     ("POST", OPEN_CODE_PATH, "owner token"),
-    ("POST", USAGE_PATH, "read cookie"),
+    ("POST", USAGE_PATH, "read cookie and view key"),
 )
+# Served on the private socket only. On the port the right credential gets 410: a sender of an earlier version.
+PRIVATE_ROUTES = (HOOK_PATH, INBOX_HOOK_PATH, OPEN_CODE_PATH)
 _BODY_LIMITS = {"/v1/logs": OTLP_BODY_LIMIT, "/v1/metrics": OTLP_BODY_LIMIT, HOOK_PATH: HOOK_BODY_LIMIT,
                 INBOX_HOOK_PATH: INBOX_BODY_LIMIT}
-_KIND = {"open code": "open", "read cookie": "read", "ingest token": "ingest", "owner token": "owner"}
+_KIND = {"open code": "open", "read cookie": "read", "ingest token": "ingest", "owner token": "owner",
+         "read cookie and view key": "read"}
 _ROUTE_KIND = {route: _KIND[credential] for _, route, credential in ROUTES if "<" not in route}
 _ROUTE_KIND[USAGE_PATH] = "usage"
 _INGEST_USAGE = {HOOK_PATH: "ingest-hook", "/v1/logs": "ingest-otlp", "/v1/metrics": "ingest-otlp"}
@@ -241,8 +261,15 @@ def _reusable_token(directory: int) -> str | None:
     return text if _TOKEN_SHAPE.fullmatch(text) else None
 
 
+_OPEN_TO_OTHERS = {
+    "list": "an access list lets other users into the runtime directory; take it away with `chmod -N`, look at the directories "
+            "above it too, because a new one gets their list, and start the viewer with --rotate-token",
+    "volume": "the runtime directory is on a volume that ignores ownership, so other users can use it",
+}
+
+
 def _open_runtime_dir(runtime_dir: Path, *, create: bool = False) -> int:
-    """A descriptor of the runtime directory: absolute, not a link, of this user and private (0700)."""
+    """A descriptor of the runtime directory: absolute, not a link, of this user, and nobody else has any access to it."""
     if not runtime_dir.is_absolute():
         raise ServeError("runtime-dir", "the runtime directory is an absolute path")
     try:
@@ -252,12 +279,15 @@ def _open_runtime_dir(runtime_dir: Path, *, create: bool = False) -> int:
             except FileExistsError:
                 pass
         directory = os.open(runtime_dir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            how = private_place.private(runtime_dir, os.fstat(directory))
+            if how is not None:
+                raise ServeError("runtime-dir", _OPEN_TO_OTHERS.get(how, "the runtime directory is owned by the user and private (0700)"))
+        except BaseException:
+            os.close(directory)
+            raise
     except OSError as exc:
         raise ServeError("runtime-dir", f"cannot open the runtime directory: {exc.strerror}") from exc
-    info = os.fstat(directory)
-    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
-        os.close(directory)
-        raise ServeError("runtime-dir", "the runtime directory is owned by the user and private (0700)")
     return directory
 
 
@@ -284,6 +314,32 @@ def _one_start_at_a_time(runtime_dir: Path) -> Iterator[int]:
             raise ServeError("owner-token", f"cannot check the owner files: {exc.strerror}") from exc
     finally:
         os.close(directory)  # this also releases the lock
+
+
+_working_directory = threading.Lock()
+
+
+@contextmanager
+def _working_in(directory: int) -> Iterator[None]:
+    """Make `directory` the working directory for a moment: a socket has no call that takes a descriptor of its directory.
+
+    So it is the directory that was checked, whatever its path leads to by now, and the limit of about 100 bytes for the path
+    of a socket is about the name alone. It is for the whole process, so for one with one thread: a hook, `view open` or a
+    viewer that is starting. The lock keeps two threads in here from leaving the process in the wrong directory; it does
+    nothing for a thread that uses a relative path meanwhile.
+    """
+    with _working_directory:
+        try:
+            before = os.open(".", os.O_RDONLY | os.O_DIRECTORY)
+        except OSError:  # it was removed, or cannot be read: there is no way back
+            before = None
+        try:
+            os.fchdir(directory)
+            yield
+        finally:
+            if before is not None:
+                os.fchdir(before)
+                os.close(before)
 
 
 def _ingest_token_file(runtime_dir: Path, *, rotate: bool = False) -> tuple[Path, str, bool]:
@@ -319,7 +375,7 @@ def _ingest_token_file(runtime_dir: Path, *, rotate: bool = False) -> tuple[Path
     return runtime_dir / INGEST_TOKEN_NAME, token, False
 
 
-# -- the owner file (T067, T090) -------------------------------------------------------------------
+# -- the owner file (T067, T090) and the private socket ----------------------------------------------
 #
 # A running viewer holds an exclusive `flock` on its owner file, from before the token is in it until just before it
 # gives up its port. The kernel releases the lock however the process ends, so a file with a free lock is stale. The
@@ -330,18 +386,22 @@ def _ingest_token_file(runtime_dir: Path, *, rotate: bool = False) -> tuple[Path
 #
 # A viewer of an older version locks nothing and writes no OWNER_FILE_MARK. Its file proves neither that it runs nor that
 # it has ended: nobody uses it, and nobody removes it except the viewer that has bound its port.
+#
+# The private socket has the port in its name too. The viewer listens on it before the owner file sends anybody there, and
+# removes it before that file, so the file of a killed viewer is also the proof that its socket is left over.
 
 _OWNER_NAME = re.compile(re.escape(OWNER_TOKEN_PREFIX) + r"([1-9][0-9]{0,4})")
-_OWNER_FILE = re.compile(f"({_TOKEN_SHAPE.pattern}){OWNER_FILE_MARK}")
+_OWNER_FILE = re.compile(f"({_TOKEN_SHAPE.pattern}){OWNER_FILE_MARK}({SHOWS_TEXT_MARK})?")
 
 
 class OwnerFile:
     """A safe owner file with the mark, kept open so that every question is about the same file."""
 
-    def __init__(self, descriptor: int, port: int, token: str) -> None:
+    def __init__(self, descriptor: int, port: int, token: str, shows_text: bool) -> None:
         self._descriptor = descriptor
         self.port = port
         self.token = token
+        self.shows_text = shows_text
 
     def locked(self) -> bool | None:
         """True while its viewer runs, False once it has ended, None when the system cannot say."""
@@ -375,21 +435,20 @@ def _open_owner_file(directory: int, name: str) -> OwnerFile | None:
         info = os.fstat(descriptor)
         if (stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
                 and stat.S_IMODE(info.st_mode) == 0o600 and info.st_nlink == 1):
-            content = _OWNER_FILE.fullmatch(os.read(descriptor, 64).decode("ascii", "replace"))
+            content = _OWNER_FILE.fullmatch(os.read(descriptor, 128).decode("ascii", "replace"))
     except OSError:
         pass
     if content is None:
         os.close(descriptor)
         return None
-    return OwnerFile(descriptor, int(match[1]), content[1])
+    return OwnerFile(descriptor, int(match[1]), content[1], content[2] is not None)
 
 
 @contextmanager
 def running_viewers(directory: int) -> Iterator[list[OwnerFile]]:
     """The owner files in the runtime directory whose viewer runs now, open until the block ends.
 
-    To send something to a viewer: connect to its port, ask `locked()` again, and send only if it is still True. The
-    viewer has the port for as long as it has the lock, so the connection then reached that viewer and no other process.
+    To send something to a viewer, use `connect_private`.
     """
     running: list[OwnerFile] = []
     try:
@@ -405,6 +464,42 @@ def running_viewers(directory: int) -> Iterator[list[OwnerFile]]:
     finally:
         for owner in running:
             owner.close()
+
+
+# How the system says that the queue of a socket file is full. macOS says the same when nothing listens there.
+_QUEUE_FULL = BlockingIOError if sys.platform == "linux" else ConnectionRefusedError
+
+
+def connect_private(directory: int, viewer: OwnerFile, connection: socket.socket) -> bool:
+    """Connect to the private socket of a running viewer; False when that viewer has ended meanwhile.
+
+    The timeout of `connection` is the limit for all of it. While the queue of the viewer is full it asks again until then,
+    which a connection to a port does by itself. No byte is sent, so there is still one connection and one request.
+
+    The runtime directory keeps other users out. The second look at the lock is for the user's own viewers: the one that
+    answers now is the one that wrote this owner file, with this token and this `shows_text`.
+    """
+    deadline = time.monotonic() + connection.gettimeout()
+    while True:
+        try:
+            with _working_in(directory):
+                connection.connect(f"{SOCKET_PREFIX}{viewer.port}")
+        except _QUEUE_FULL:
+            if viewer.locked() is not True:
+                return False
+            if time.monotonic() >= deadline:
+                raise TimeoutError("its queue is full") from None
+            time.sleep(0.005)
+        else:
+            return viewer.locked() is True
+
+
+def _remove_socket(directory: int, port: int) -> None:
+    """Remove the socket that an ended viewer left; anything else with that name stays."""
+    name = f"{SOCKET_PREFIX}{port}"
+    with contextlib.suppress(OSError):
+        if stat.S_ISSOCK(os.stat(name, dir_fd=directory, follow_symlinks=False).st_mode):
+            os.unlink(name, dir_fd=directory)
 
 
 def _ended_viewers(directory: int, port: int) -> list[tuple[str, tuple[int, int]]]:
@@ -433,8 +528,8 @@ def _ended_viewers(directory: int, port: int) -> list[tuple[str, tuple[int, int]
     return ended
 
 
-def _owner_token_file(runtime_dir: Path, port: int,
-                      held: Callable[[Path, tuple[int, int], int], None] | None = None) -> tuple[Path, str, tuple[int, int], int]:
+def _owner_token_file(runtime_dir: Path, port: int, held: Callable[[Path, tuple[int, int], int], None] | None = None,
+                      shows_text: bool = False) -> tuple[Path, str, tuple[int, int], int]:
     """Write a fresh owner token to `<runtime_dir>/view-owner-<port>`: `(path, token, identity, lock)`.
 
     The owner token lets `agent-braid view open` ask this running viewer for a new open code (T067). It is new at
@@ -458,7 +553,7 @@ def _owner_token_file(runtime_dir: Path, port: int,
             if held is not None:
                 held(runtime_dir / name, identity, descriptor)
                 descriptor_is_ours = False
-            os.write(descriptor, (token + OWNER_FILE_MARK).encode("ascii"))
+            os.write(descriptor, (token + OWNER_FILE_MARK + SHOWS_TEXT_MARK * shows_text).encode("ascii"))
         except BaseException:
             if descriptor_is_ours:
                 os.unlink(name, dir_fd=directory)
@@ -484,17 +579,17 @@ def _need_exclusion(directory: int, name: str) -> None:
 
 
 def _remove_same_file(directory: int, name: str, identity: tuple[int, int]) -> None:
-    """Remove the owner file `name` only while it is still the file with this device and inode."""
+    """Remove `name`, an owner file or a private socket, only while it is still the one with this device and inode."""
     try:
         info = os.stat(name, dir_fd=directory, follow_symlinks=False)
-        if (info.st_dev, info.st_ino) == identity and stat.S_ISREG(info.st_mode):
+        if (info.st_dev, info.st_ino) == identity:
             os.unlink(name, dir_fd=directory)
     except OSError:
         pass
 
 
-def _remove_owner_token_file(path: Path, identity: tuple[int, int]) -> None:
-    """Remove the owner token file this viewer wrote, and only that file, via the directory."""
+def _remove_own_file(path: Path, identity: tuple[int, int]) -> None:
+    """Remove the owner file or the socket that this viewer made, and only that one, via the directory."""
     try:
         directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError:
@@ -505,30 +600,24 @@ def _remove_owner_token_file(path: Path, identity: tuple[int, int]) -> None:
         os.close(directory)
 
 
-def proof_answer(owner_token: str, challenge: str) -> bytes:
-    """What only the viewer that wrote `owner_token` can answer to `challenge`: an interim response, before the body is read.
-
-    The token itself never travels. It is new at every start, so the port of a viewer that has ended cannot give this answer,
-    whoever has the port and even if the ingest token is known there.
-    """
-    proof = hmac.new(owner_token.encode("ascii"), b"agent-braid-inbox-challenge:" + challenge.encode("ascii"), hashlib.sha256)
-    return f"HTTP/1.1 100 Continue\r\nAgent-Braid-Proof: {proof.hexdigest()}\r\n\r\n".encode("ascii")
-
-
-def request_open_code(viewer: OwnerFile, timeout: float = 5.0) -> tuple[str, int]:
+def request_open_code(directory: int, viewer: OwnerFile, timeout: float = 5.0) -> tuple[str, int]:
     """`agent-braid view open`: ask a running viewer for a new open code; `(url, ttl seconds)`."""
     import http.client
 
     port = viewer.port
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    connection = http.client.HTTPConnection("127.0.0.1", port)  # only a name: it gets the private socket and opens none
+    connection.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
-        connection.connect()
-        if viewer.locked() is not True:  # see running_viewers: the token is for the viewer that holds the lock
+        connection.sock.settimeout(timeout)
+        if not connect_private(directory, viewer, connection.sock):
             raise ServeError("open-code", "ended meanwhile")
         connection.request("POST", OPEN_CODE_PATH, body=b"",
                            headers={"Authorization": f"Bearer {viewer.token}", "Host": f"127.0.0.1:{port}", "Content-Length": "0"})
         response = connection.getresponse()
         body = response.read(4096)
+    except (FileNotFoundError, ConnectionRefusedError) as exc:
+        raise ServeError("open-code", "has no private socket: it has just ended, or it is of an earlier version and must be "
+                                      "started again") from exc
     except OSError as exc:
         raise ServeError("open-code", f"did not answer ({exc.strerror or exc})") from exc
     finally:
@@ -645,10 +734,115 @@ def load_vendor_manifest(vendor_dir: str | os.PathLike[str] | None) -> dict[str,
             if _VENDOR_PATH.fullmatch(path) and isinstance(digest, str) and _SHA256_HEX.fullmatch(digest)}
 
 
-class ViewServer(ThreadingHTTPServer):
-    """Loopback-only HTTP server for the activity viewer. Call `serve_forever` to run it."""
+@contextmanager
+def signals_held() -> Iterator[None]:
+    """Start a thread in this block: a stop signal waits for its end, because one inside `Thread.start` breaks a lock there.
+
+    The thread keeps the signals blocked, so they go on to the main thread.
+    """
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGTERM, signal.SIGHUP))
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
+class _LimitedServer(socketserver.ThreadingMixIn):
+    """At most `max_connections` at once; one more gets 503. The port and the private socket count their own."""
 
     daemon_threads = True
+    request_queue_size = MAX_CONNECTIONS  # a page asks for its modules at once; the default of 5 makes the system reset some
+    max_connections: int
+    response_headers: Callable[[], list[tuple[str, str]]]
+
+    def _limit(self, max_connections: int) -> None:
+        self.max_connections = max_connections
+        self._lock = threading.Lock()
+        self._connections = 0
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        with self._lock:
+            full = self._connections >= self.max_connections
+            if not full:
+                self._connections += 1
+        if full:
+            self._refuse_connection(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            with self._lock:
+                self._connections -= 1  # the worker thread never started
+            raise
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self._lock:
+                self._connections -= 1
+
+    def _refuse_connection(self, request: socket.socket) -> None:
+        lines = ["HTTP/1.0 503 Service Unavailable", "Content-Length: 0"]
+        lines += [f"{name}: {value}" for name, value in self.response_headers()]
+        try:
+            request.settimeout(0.05)
+            request.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("ascii"))
+            request.shutdown(socket.SHUT_WR)
+            request.recv(4096)  # drain so closing does not reset the connection under the answer
+        except OSError:
+            pass
+        self.shutdown_request(request)
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        pass  # no traceback or log output: the viewer writes nothing to the console per request
+
+
+class _PrivateServer(_LimitedServer, socketserver.UnixStreamServer):
+    """The private socket of a viewer, `view-ingest-<port>` in its runtime directory, for `PRIVATE_ROUTES`.
+
+    Made by a viewer that has the port and its turn to start, so a socket with this name is of a viewer that has ended.
+    """
+
+    request_queue_size = PRIVATE_QUEUE
+    path: Path | None = None
+
+    def __init__(self, viewer: ViewServer, runtime_dir: Path, directory: int) -> None:
+        self.viewer = viewer
+        self.response_headers = viewer.response_headers
+        self._limit(viewer.max_connections)
+        name = f"{SOCKET_PREFIX}{viewer.port}"
+        _remove_socket(directory, viewer.port)
+        super().__init__(name, _PrivateHandler, bind_and_activate=False)
+        try:
+            with _working_in(directory):
+                if os.path.lexists(name):  # `bind` refuses a file, but macOS follows a link that leads nowhere
+                    raise FileExistsError(errno.EEXIST, "something else has its name")
+                self.server_bind()
+                info = os.stat(name, follow_symlinks=False)
+                self._identity = (info.st_dev, info.st_ino)
+                self.path = runtime_dir / name  # from here on `server_close` removes it
+                os.chmod(name, 0o600)
+            self.server_activate()
+        except BaseException as exc:
+            self.server_close()
+            if isinstance(exc, OSError):
+                raise ServeError("runtime-dir", f"cannot make the private socket {name}: {exc.strerror}") from exc
+            raise
+
+    def finish_request(self, request: Any, client_address: Any) -> None:
+        _PrivateHandler(request, client_address, self.viewer)
+
+    def server_close(self) -> None:
+        if self.path is not None:
+            _remove_own_file(self.path, self._identity)
+            self.path = None
+        super().server_close()
+
+
+class ViewServer(_LimitedServer, ThreadingHTTPServer):
+    """HTTP server for the activity viewer, on loopback and on its private socket. Call `serve_forever` to run it."""
+
     allow_reuse_port = False  # while this viewer has its port, no other process can share it
 
     def __init__(self, store: LoomStore, runtime_dir: str | os.PathLike[str], *,
@@ -661,7 +855,9 @@ class ViewServer(ThreadingHTTPServer):
                  import_map_sha256: str | None = None,
                  language_hint: str | None = None,
                  rotate_token: bool = False,
+                 inbox_text: bool = False,
                  live_clock: Callable[[], int] | None = None,
+                 earlier_hook: Callable[[], None] | None = None,
                  usage: Callable[[str, str], None] | None = None,
                  usage_events: Iterable[str] = (),
                  max_connections: int = MAX_CONNECTIONS, socket_timeout: float = SOCKET_TIMEOUT,
@@ -683,19 +879,19 @@ class ViewServer(ThreadingHTTPServer):
         self.names_inventory = names_inventory
         # T060: the live server clock in ms on the events' monotonic basis; None serves a replay (`axis.live` false).
         self.live_clock = live_clock
+        self.earlier_hook = earlier_hook or (lambda: None)  # told of each hook that still posts to the port
         self.language_hint = language_hint if language_hint in UI_LANGUAGES else None
-        self.max_connections = max_connections
+        self._limit(max_connections)
         self.socket_timeout = socket_timeout
         self.heartbeat = heartbeat
         self._csp = self._policy(import_map_sha256)
-        self._lock = threading.Lock()
-        self._connections = 0
         self._closing = threading.Event()
         self._open_code: str | None = secrets.token_urlsafe(32)
         # T067: codes issued on demand by the owner, each with its expiry on the monotonic clock
         self._issued_codes: dict[str, float] = {}
-        self._read_tokens: list[str] = []
+        self._read_sessions: list[tuple[str, str, str]] = []  # (read cookie, view key, answer key) of each opened link
         self.owner_path: Path | None = None
+        self.private: _PrivateServer | None = None
         self.address_family = socket.AF_INET6 if host == "::1" else socket.AF_INET
         super().__init__((host, port), _Handler)
         self.port = self.server_address[1]
@@ -712,10 +908,12 @@ class ViewServer(ThreadingHTTPServer):
                 self.token_path, self._ingest_token, self.token_reused = _ingest_token_file(
                     Path(runtime_dir), rotate=rotate_token or self.after_unclean_end)
                 for name, identity in ended:
+                    _remove_socket(directory, int(name.removeprefix(OWNER_TOKEN_PREFIX)))
                     _remove_same_file(directory, name, identity)
-                # The owner file says "127.0.0.1 on this port is a viewer", which is false for one on ::1.
+                # The two names say "127.0.0.1 on this port is a viewer", which is false for one on ::1.
                 if self.address_family == socket.AF_INET:
-                    self._owner_token = _owner_token_file(Path(runtime_dir), self.port, self._hold_owner_file)[1]
+                    self.private = _PrivateServer(self, Path(runtime_dir), directory)
+                    self._owner_token = _owner_token_file(Path(runtime_dir), self.port, self._hold_owner_file, inbox_text)[1]
         except BaseException:  # a stop signal included
             self.server_close()
             raise
@@ -796,11 +994,11 @@ class ViewServer(ThreadingHTTPServer):
         with self._lock:
             return self._same(code, self._open_code) or self._issued_code(code) is not None
 
-    def exchange_open_code(self, code: str) -> str | None:
-        """Spend an open code (the start one or one issued on demand); return a new read cookie value, else None.
+    def exchange_open_code(self, code: str) -> tuple[str, str, str] | None:
+        """Spend an open code (the start one or one issued on demand); return new `(read cookie, view key, answer key)`, else None.
 
-        Each browser that opens the viewer gets its own read cookie, so a second browser never signs out the
-        first. At most MAX_READ_SESSIONS cookies are valid at once; the oldest is dropped beyond that.
+        Each browser that opens the viewer gets its own three, so a second browser never signs out the
+        first. At most MAX_READ_SESSIONS of them are valid at once; the oldest is dropped beyond that.
         """
         with self._lock:
             if self._same(code, self._open_code):
@@ -810,10 +1008,10 @@ class ViewServer(ThreadingHTTPServer):
                 if issued is None:
                     return None
                 del self._issued_codes[issued]
-            token = secrets.token_urlsafe(32)
-            self._read_tokens.append(token)
-            del self._read_tokens[:-MAX_READ_SESSIONS]
-            return token
+            session = (secrets.token_urlsafe(32), secrets.token_urlsafe(32), secrets.token_urlsafe(32))
+            self._read_sessions.append(session)
+            del self._read_sessions[:-MAX_READ_SESSIONS]
+            return session
 
     def count(self, operation: str, outcome: str = "ok") -> None:
         """Hand one usage count to the opt-in telemetry callback; never fails the request."""
@@ -839,7 +1037,24 @@ class ViewServer(ThreadingHTTPServer):
 
     def read_cookie_valid(self, value: str) -> bool:
         with self._lock:
-            return any(self._same(value, token) for token in self._read_tokens)
+            return any(self._same(value, cookie) for cookie, _, _ in self._read_sessions)
+
+    def answer_key(self, view_key: str | None) -> str | None:
+        """The answer key that came with this view key, or None when the view key is not valid.
+
+        Any live key, not only the one that came with the cookie: a second link opened in the same browser replaces
+        the cookie of every tab, and a tab that was open keeps its own keys."""
+        with self._lock:
+            return next((answer for _, key, answer in self._read_sessions if self._same(view_key, key)), None)
+
+    def page(self, key: str = "", answer: str = "") -> bytes | None:
+        """`index.html`; only the answer of `/open` has the two keys in it."""
+        content = self.bundle.get("index.html")
+        if content is None:
+            return None
+        for element, value in ((KEY_ELEMENT, key), (ANSWER_ELEMENT, answer)):
+            content = content.replace(element % b"", element % value.encode("ascii"), 1)
+        return content
 
     def ingest_token_valid(self, value: str) -> bool:
         return self._same(value, self._ingest_token)
@@ -850,42 +1065,17 @@ class ViewServer(ThreadingHTTPServer):
         socketserver.TCPServer.server_bind(self)  # skips HTTPServer's reverse-DNS lookup
         self.server_name, self.server_port = self.server_address[:2]
 
-    def process_request(self, request: Any, client_address: Any) -> None:
-        with self._lock:
-            full = self._connections >= self.max_connections
-            if not full:
-                self._connections += 1
-        if full:
-            self._refuse_connection(request)
-            return
+    def serve_forever(self, poll_interval: float = 0.5) -> None:
+        if self.private is None:
+            return super().serve_forever(poll_interval)
+        thread = threading.Thread(target=self.private.serve_forever, args=(poll_interval,), daemon=True)
         try:
-            super().process_request(request, client_address)
-        except BaseException:
-            with self._lock:
-                self._connections -= 1  # the worker thread never started
-            raise
-
-    def process_request_thread(self, request: Any, client_address: Any) -> None:
-        try:
-            super().process_request_thread(request, client_address)
+            with signals_held():
+                thread.start()
+            super().serve_forever(poll_interval)
         finally:
-            with self._lock:
-                self._connections -= 1
-
-    def _refuse_connection(self, request: socket.socket) -> None:
-        lines = ["HTTP/1.0 503 Service Unavailable", "Content-Length: 0"]
-        lines += [f"{name}: {value}" for name, value in self.response_headers()]
-        try:
-            request.settimeout(0.05)
-            request.sendall(("\r\n".join(lines) + "\r\n\r\n").encode("ascii"))
-            request.shutdown(socket.SHUT_WR)
-            request.recv(4096)  # drain so closing does not reset the connection under the answer
-        except OSError:
-            pass
-        self.shutdown_request(request)
-
-    def handle_error(self, request: Any, client_address: Any) -> None:
-        pass  # no traceback or log output: the viewer writes nothing to the console per request
+            if thread.is_alive():
+                self.private.shutdown()
 
     def shutdown(self) -> None:
         self._closing.set()
@@ -893,8 +1083,10 @@ class ViewServer(ThreadingHTTPServer):
 
     def server_close(self) -> None:
         self._closing.set()
+        if self.private is not None:
+            self.private.server_close()  # before the owner file, which is what proves that a socket is left over
         if self.owner_path is not None:
-            _remove_owner_token_file(self.owner_path, self._owner_identity)  # only our own file, never a swapped one
+            _remove_own_file(self.owner_path, self._owner_identity)  # only our own file, never a swapped one
             self.owner_path = None
             with contextlib.suppress(OSError):  # a stop signal at the end of `_hold_owner_file` finds it closed
                 os.close(self._owner_lock)
@@ -958,6 +1150,8 @@ class _DeadlineReader:
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"  # one request per connection; no keep-alive holding a slot
     server: ViewServer
+    private = False  # whether the request came by the private socket
+    answer_key: str | None = None  # of the page that asks, once its view key was seen to be valid
 
     def setup(self) -> None:
         self.timeout = self.server.socket_timeout
@@ -981,9 +1175,7 @@ class _Handler(BaseHTTPRequestHandler):
             body = b""  # every response on a hook route has an empty body
         if self.request_version == "HTTP/0.9":
             self.request_version = "HTTP/1.0"  # always answer with a status line and the contract headers
-        self.send_response_only(status)
-        for name, value in self.server.response_headers():
-            self.send_header(name, value)
+        self._start(status)
         for name, value in extra:
             self.send_header(name, value)
         if body and content_type:
@@ -993,6 +1185,14 @@ class _Handler(BaseHTTPRequestHandler):
         if body and self.command != "HEAD":
             self.wfile.write(body)
         self.close_connection = True
+
+    def _start(self, status: int) -> None:
+        """The status line and the headers that every answer has."""
+        self.send_response_only(status)
+        for name, value in self.server.response_headers():
+            self.send_header(name, value)
+        if self.answer_key is not None:
+            self.send_header(ANSWER_HEADER, self.answer_key)
 
     # -- request checks --------------------------------------------------------------------
 
@@ -1010,6 +1210,10 @@ class _Handler(BaseHTTPRequestHandler):
                 if name == self.server.cookie_name and self.server.read_cookie_valid(value):
                     return True
         return False
+
+    def _key_authorized(self) -> bool:
+        self.answer_key = self.server.answer_key(self.headers.get(KEY_HEADER))
+        return self.answer_key is not None
 
     def _ingest_authorized(self) -> bool:
         scheme, _, token = (self.headers.get("Authorization") or "").partition(" ")
@@ -1030,7 +1234,7 @@ class _Handler(BaseHTTPRequestHandler):
                 path.startswith("/web/") and path[5:] in self.server.bundle
                 or path.startswith(VENDOR_PREFIX) and path[len(VENDOR_PREFIX):] in self.server.vendor_files):
             kind = "read"
-        if kind is None:
+        if kind is None or self.private and path not in PRIVATE_ROUTES:
             return self._send(404)
         if kind == "open":
             return self._open(method, query)
@@ -1041,7 +1245,7 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(405)
             return self._read(path)
         if kind == "usage":
-            if not self._read_authorized():
+            if not (self._read_authorized() and self._key_authorized()):
                 return self._send(404)
             if method != "POST":
                 return self._send(405)
@@ -1051,6 +1255,8 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(404)
             if method != "POST":
                 return self._send(405)
+            if not self.private:
+                return self._send(410)
             if (self.headers.get("Content-Length") or "0") != "0":
                 return self._send(413)  # the request carries no body
             body = json.dumps({"url": self.server.issue_open_code(), "ttlSeconds": int(OPEN_CODE_TTL_SECONDS)})
@@ -1059,6 +1265,9 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(404)
         if method != "POST":
             return self._send(405)
+        if path in PRIVATE_ROUTES and not self.private:
+            self.server.earlier_hook()
+            return self._send(410)  # and nothing of the body is read
         self._ingest(path)
 
     def _open(self, method: str, query: str) -> None:
@@ -1067,16 +1276,18 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(404)
         if method != "GET":
             return self._send(405)
-        token = self.server.exchange_open_code(codes[0])
-        if token is None:
+        session = self.server.exchange_open_code(codes[0])
+        if session is None:
             return self._send(404)
-        cookie = f"{self.server.cookie_name}={token}; HttpOnly; SameSite=Strict; Path=/"
-        self._send(303, extra=(("Location", "/"), ("Set-Cookie", cookie)))
+        cookie = f"{self.server.cookie_name}={session[0]}; HttpOnly; SameSite=Strict; Path=/"
+        # The page itself and no redirect: this one answer is the only place where the keys can go to the page and to nobody else.
+        self.server.count("page-load")
+        self._send(200, self.server.page(*session[1:]) or KEY_ELEMENT % session[1].encode("ascii"), _CONTENT_TYPES[".html"],
+                   extra=(("Set-Cookie", cookie),))
 
     def _read(self, path: str) -> None:
         server = self.server
-        if path == "/events":
-            return self._events()
+        keyed = self._key_authorized()  # also for a page file: the page asks for one with its key before it imports the 3D map
         if path.startswith(VENDOR_PREFIX):
             content = server.read_vendor(path[len(VENDOR_PREFIX):])
             if content is None:
@@ -1084,13 +1295,17 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(200, content, _CONTENT_TYPES.get(os.path.splitext(path)[1], "application/octet-stream"))
         if path == "/" or path.startswith("/web/"):
             name = "index.html" if path == "/" else path[5:]
-            content = server.bundle.get(name)
+            content = server.page() if path == "/" else server.bundle.get(name)
             if content is None:
                 return self._send(404)
             if path == "/":
                 server.count("page-load")
             suffix = os.path.splitext(name)[1]
             return self._send(200, content, _CONTENT_TYPES.get(suffix, "application/octet-stream"))
+        if not keyed:
+            return self._send(404)
+        if path == "/events":
+            return self._events()
         reader = server.read_handlers.get(path)
         if reader is None and path == "/snapshot":
             reader = server.snapshot
@@ -1121,9 +1336,7 @@ class _Handler(BaseHTTPRequestHandler):
         except StoreError:
             return self._send(503)
         try:
-            self.send_response_only(200)
-            for name, value in self.server.response_headers():
-                self.send_header(name, value)
+            self._start(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
             self.wfile.write(b": connected\n\n")
@@ -1162,15 +1375,6 @@ class _Handler(BaseHTTPRequestHandler):
         length = int(declared) if len(declared) < 12 else _BODY_LIMITS[path] + 1
         if length > _BODY_LIMITS[path]:
             return self._send(413)
-        challenge = self.headers.get(CHALLENGE_HEADER) if path == INBOX_HOOK_PATH else None
-        if challenge is not None:
-            owner_token = getattr(self.server, "_owner_token", None)  # a viewer on ::1 has none
-            if owner_token is None or not _TOKEN_SHAPE.fullmatch(challenge):
-                return self._send(400)
-            try:
-                self.wfile.write(proof_answer(owner_token, challenge))
-            except OSError:
-                return self._send(400)
         try:
             data = self.rfile.read(length)
         except OSError:
@@ -1220,6 +1424,10 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(204)
 
 
-__all__ = ["BodyError", "IngestRefusal", "OPEN_CODE_PATH", "OWNER_TOKEN_PREFIX", "OwnerFile", "ROUTES", "ServeError",
-           "USAGE_PATH", "ViewServer", "load_replay", "parse_json_body", "proof_answer", "read_replay_file", "replay_events", "request_open_code",
-           "running_viewers"]
+class _PrivateHandler(_Handler):
+    private = True
+
+
+__all__ = ["BodyError", "IngestRefusal", "OPEN_CODE_PATH", "OWNER_TOKEN_PREFIX", "OwnerFile", "PRIVATE_ROUTES", "ROUTES",
+           "SOCKET_PREFIX", "ServeError", "USAGE_PATH", "ViewServer", "connect_private", "load_replay", "parse_json_body",
+           "read_replay_file", "replay_events", "request_open_code", "running_viewers"]

@@ -54,6 +54,9 @@ ALLOWED_FIELDS = ("hook_event_name", "session_id", "agent_id", "agent_type", "to
                   "duration_ms")
 # `duration_ms` is read only on this event (T062); on any other event its name is inventoried as dropped.
 DURATION_EVENT = "PostToolUse"
+# The host keeps the answers of this tool in an object whose keys are the questions, so a name in here can be question text.
+QUESTION_TOOL = "AskUserQuestion"
+QUESTION_FIELDS = frozenset({"tool_input", "tool_response"})
 MAX_IDENTIFIER_LENGTH = 256
 MAX_TRACKED_STRANDS = 1024  # the store's own strand cap is 256; this bounds the ids remembered beyond it
 _TEXT = re.compile(TEXT_PATTERN)
@@ -83,8 +86,9 @@ def _identifier(value: Any) -> str | None:
     return None
 
 
-def _field_names(payload: dict[str, Any]) -> Iterator[str]:
-    """Dotted names of every member, lists as `name[]`; iterative, bounded. Data-like keys are skipped."""
+def _field_names(payload: dict[str, Any], closed: frozenset[str] = frozenset()) -> Iterator[str]:
+    """Dotted names of every member, lists as `name[]`; iterative, bounded. Data-like keys are skipped, and nothing below a
+    name in `closed` is read."""
     stack: list[tuple[str, Any]] = [("", payload)]
     walked = 0
     while stack and walked < _MAX_NAME_WALK:
@@ -98,7 +102,7 @@ def _field_names(payload: dict[str, Any]) -> Iterator[str]:
                     continue
                 path = f"{prefix}.{key}" if prefix else key
                 yield path
-                if isinstance(child, (dict, list)):
+                if isinstance(child, (dict, list)) and path not in closed:
                     stack.append((path, child))
 
 
@@ -176,7 +180,8 @@ class HookIngest:
     def _remember_names(self, payload: dict[str, Any], event: str) -> None:
         def kept(key: str) -> bool:
             return key in ALLOWED_FIELDS and (key != "duration_ms" or event == DURATION_EVENT)
-        for name in _field_names({key: value for key, value in payload.items() if not kept(key)}):
+        closed = QUESTION_FIELDS if payload.get("tool_name") == QUESTION_TOOL else frozenset()
+        for name in _field_names({key: value for key, value in payload.items() if not kept(key)}, closed):
             if len(self._names) >= MAX_INVENTORY_NAMES:
                 return
             if len(name) <= MAX_INVENTORY_NAME_LENGTH and name.isprintable():

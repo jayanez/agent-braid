@@ -13,7 +13,7 @@ from agent_braid import view_hooks, view_serve
 from agent_braid.view_hooks import HookIngest
 from agent_braid.view_serve import IngestRefusal, ViewServer
 from agent_braid.view_store import LoomStore
-from tests.view_http_helpers import JSON, http_request, read_cookie
+from tests.view_http_helpers import JSON, http_request, read_headers
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/view/hooks"
@@ -331,6 +331,18 @@ class PrivacyTests(IngestCase):
         self.assertEqual([name for name in names if "secret" in name or "ENV" in name or "bad" in name], [])
         self.assertTrue(all(len(name) <= view_serve.MAX_INVENTORY_NAME_LENGTH for name in names))
 
+    def test_no_question_becomes_a_name_of_the_inventory(self):
+        """The host keeps the answers of this tool in an object whose keys are the questions, and one word looks like a name."""
+        payload = {**fixture("post-tool-use-main"), "tool_name": "AskUserQuestion"}
+        keyed = {"SENTINEL_deploy": "yes"}
+        payload["tool_input"] = {"questions": [{"question": "SENTINEL_deploy"}], "answers": keyed, "annotations": keyed}
+        for response in ({"answers": keyed}, keyed, [keyed]):
+            payload["tool_response"] = response
+            self.hooks.handle(payload)
+        names = self.hooks.dropped_names()
+        self.assertEqual([name for name in names if "SENTINEL" in name], [])
+        self.assertLessEqual({"tool_input", "tool_response"}, set(names))
+
     def test_deeply_nested_and_wide_values_do_not_recurse_or_blow_up(self):
         payload = fixture("post-tool-use-main")
         nested = value = {}
@@ -408,7 +420,7 @@ class ServerCase(unittest.TestCase):
         thread.join(5)
 
     def request(self, method, path, headers=None, body=None):
-        status, _, data = http_request(self.server.port, method, path, headers, body)
+        status, _, data = http_request(self.server.port, method, path, headers, body, runtime=self.server.token_path.parent)
         return status, data
 
     def post(self, payload):
@@ -417,8 +429,8 @@ class ServerCase(unittest.TestCase):
 
 
 class HttpTests(ServerCase):
-    def cookie(self):
-        return read_cookie(self.server.port, self.server.open_url)
+    def session(self):
+        return read_headers(self.server.port, self.server.open_url)
 
     def stream(self, cookie):
         """The first retained events of `/events` as text (one `data:` line per stored event)."""
@@ -450,7 +462,7 @@ class HttpTests(ServerCase):
         for name in ("subagent-start", "post-tool-use-subagent", "unknown-attribute", "subagent-stop",
                      "session-end", "decision-user-prompt-submit"):
             bodies.append(self.post(fixture(name))[1])
-        cookie = {"Cookie": self.cookie()}
+        cookie = self.session()
         bodies.append(self.request("GET", "/snapshot", cookie)[1])
         bodies.append(self.stream(cookie))
         blob = b"".join(bodies).decode("utf-8", "replace")

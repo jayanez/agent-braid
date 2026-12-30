@@ -53,7 +53,8 @@ def previous_snapshot(root: Path, base: str, source: dict,
               pointer: str | None = None,
               history: dict | None = None,
               excludes: str | None = None,
-              unobserved: dict | None = None) -> tuple[list[tuple[str, str]], str, str]:
+              unobserved: dict | None = None,
+              ask_place: bool = True) -> tuple[list[tuple[str, str]], str, str]:
     kind = source.get("kind")
     here = pointer or ""
     _require(kind in {"commit", "worktree"}, "unsupported Git source kind",
@@ -93,7 +94,7 @@ def previous_snapshot(root: Path, base: str, source: dict,
         changes = classified
         return changes, resolved, hashlib.sha256(payload).hexdigest()
     _require(kind == "worktree", "unsupported Git source kind")
-    worktree = _repo_root(Path(source["path"]).expanduser().resolve(), env, budget)
+    worktree = _repo_root(Path(source["path"]), env, budget, ask_place=ask_place)
     head = _resolve(worktree, "HEAD", env, budget)
     at_path = f"{here}/path" if pointer is not None else None
     common_root = _text(_git(root, "rev-parse", "--git-common-dir", env=env, budget=budget),

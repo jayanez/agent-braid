@@ -8,11 +8,12 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from agent_braid import plugin_cli
 from agent_braid.plugin_package import inventory
-from agent_braid.plugin_registry import apply, inspect_registry, load, plan_setup
+from agent_braid.plugin_registry import RegistryError, apply, inspect_registry, load, plan_setup
 from tests import test_plugin_registry as registry_tests
 from tests.test_plugin_register import git
 
@@ -503,6 +504,36 @@ class PluginDoctorTests(unittest.TestCase):
         self.assertIn('Never do that in a directory that you received', problem['summary'])
         self.assertNotIn(str(other), json.dumps(report))
         self.assertEqual(json.loads(self.shell(problem['next']))['registry']['workspaces'], [])
+
+    def test_a_directory_that_another_user_can_change_is_named_with_the_command_that_ends_it(self):
+        with tempfile.TemporaryDirectory(prefix='agent-braid-place-', dir='/tmp') as name:  # others can enter `/tmp`
+            shared = Path(name).resolve() / 'shared directory'
+            shared.mkdir()
+            shared.parent.chmod(0o755)
+            root = shared / 'repo'
+            git('init', '-q', root)
+            shared.chmod(0o777)
+            with self.assertRaisesRegex(RegistryError, 'another user of this computer can change') as caught:
+                plan_setup(self.home, [root])
+            self.assertIn(f"`chmod go-w '{shared}'`", str(caught.exception))
+            shared.chmod(0o755)
+            self.install([root])
+            self.assertEqual(self.doctor()['problems'], [])
+            shared.chmod(0o777)
+            problem, = self.doctor()['problems']
+            self.assertEqual(problem['code'], 'git-data-elsewhere')
+            self.assertIn(f"The mode of {shared} lets another user write there: run `chmod go-w '{shared}'`", problem['summary'])
+            self.shell(f"chmod go-w '{shared}'")
+            self.assertEqual(self.doctor()['problems'], [])
+
+    @unittest.skipUnless(sys.platform == 'darwin', 'the access lists of macOS')
+    def test_an_access_list_on_the_state_is_named_with_the_command_that_removes_it(self):
+        self.install()
+        self.shell(f"chmod +a 'everyone allow list,search' {shlex.quote(str(self.home / 'results'))}")
+        problem, = self.doctor()['problems']
+        self.assertEqual(problem['code'], 'state-not-private')
+        self.shell(problem['next'])
+        self.assertEqual(self.doctor()['problems'], [])
 
     def test_git_that_refuses_or_does_not_answer_is_not_called_another_place(self):
         worktree = self.base / 'worktree'

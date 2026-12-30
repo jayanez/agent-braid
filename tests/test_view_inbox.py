@@ -19,7 +19,7 @@ from agent_braid.view_inbox import Inbox
 from agent_braid.view_ingest import IngestRefusal
 from agent_braid.view_serve import ViewServer
 from agent_braid.view_store import LoomStore
-from tests.view_http_helpers import JSON, http_request, read_cookie
+from tests.view_http_helpers import JSON, http_request, read_headers
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/view/hooks"
@@ -361,6 +361,26 @@ class QuestionTextTests(InboxCase):
         rows = self.rows()
         self.assertEqual([(row["type"], "text" in row, row.get("textNotKept")) for row in rows], [("question", False, True)] * 7)
 
+    def test_a_text_with_characters_nobody_sees_is_not_kept(self):
+        unseen = "\u00ad\u061c\u200b\u200e\u200f\u2028\u2029\u2060\u2064\u206a\ufeff\U000e0001\U000e007f"
+        for index, character in enumerate(unseen):
+            self.post(question(f"s{index}", call=f"c{index}", text=f"Allow{character}it?"))
+        self.assertEqual([(row["type"], "text" in row, row.get("textNotKept")) for row in self.rows()], [("question", False, True)] * len(unseen))
+
+    def test_the_joiners_that_scripts_and_emoji_need_are_kept(self):
+        text = "\U0001f469\u200d\U0001f4bb \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645?"
+        self.post(question(text=text))
+        self.assertEqual(self.rows()[0]["text"], text)
+
+    def test_a_text_leaves_when_its_row_becomes_unconfirmed_and_the_row_stays(self):
+        """REQ-039 keeps the row without proof. Its text would otherwise stay until the viewer stops."""
+        self.post(question(text=SENTINEL), question(call="c2", text="next"))
+        self.assertEqual([(row["state"], row.get("text")) for row in self.rows()], [("unconfirmed", None), ("pending", "next")])
+        self.post(turn_end())
+        self.assertEqual([(row["type"], row["state"], row.get("text")) for row in self.rows()],
+                         [("question", "unconfirmed", None), ("question", "unconfirmed", None), ("turn-ended", "pending", None)])
+        self.assertNotIn(SENTINEL, repr(self.inbox._rows))
+
     def test_a_row_without_a_question_text_does_not_say_that_one_was_lost(self):
         self.post(question("s1"), question("s2", call="c2", text=""), question("s3", call="c3", text=" \n "), approval("s4"))
         self.assertEqual([("text" in row, "textNotKept" in row) for row in self.rows()], [(False, False)] * 4)
@@ -381,6 +401,7 @@ class ServerCase(unittest.TestCase):
             self.store, Path(self.tmp.name) / "run", names_inventory=self.hooks.dropped_names,
             ingest_handlers={view_serve.HOOK_PATH: self.hooks.handle, view_serve.INBOX_HOOK_PATH: self.inbox.handle},
             read_handlers={view_serve.INBOX_PATH: self.inbox.document},
+            earlier_hook=self.inbox.earlier_hook,
             usage=lambda *item: self.counted.append(item))
         thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
@@ -393,7 +414,7 @@ class ServerCase(unittest.TestCase):
         thread.join(5)
 
     def request(self, method, path, headers=None, body=None):
-        return http_request(self.server.port, method, path, headers, body)
+        return http_request(self.server.port, method, path, headers, body, runtime=self.server.token_path.parent)
 
     def post(self, payload, path=view_serve.INBOX_HOOK_PATH, headers=None):
         body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
@@ -409,12 +430,12 @@ class RouteTests(ServerCase):
             question(), {**question("s2"), "cwd": "/x"}, oversized, turn_end(event="SubagentStop"), raw, b"not json")]
         self.assertEqual(results, [(204, b""), (400, b""), (413, b""), (400, b""), (400, b""), (400, b"")])
         self.assertEqual(self.post(raw, view_serve.HOOK_PATH), (403, b""))
-        document = json.loads(self.request("GET", "/pending", {"Cookie": read_cookie(self.server.port, self.server.open_url)})[2])
+        document = json.loads(self.request("GET", "/pending", read_headers(self.server.port, self.server.open_url))[2])
         self.assertEqual((len(document["rows"]), document["refused"]), (1, 3))
         self.assertEqual(self.store.stats()["headSeq"], 0)
 
     def test_the_existing_checks_hold_on_both_routes(self):
-        cookie = {"Cookie": read_cookie(self.server.port, self.server.open_url)}
+        cookie = read_headers(self.server.port, self.server.open_url)
         body = json.dumps(question()).encode()
         host = f"127.0.0.1:{self.server.port}"
         cases = [
@@ -440,7 +461,7 @@ class RouteTests(ServerCase):
         self.assertEqual(json.loads(self.inbox.document()[0])["rows"], [])
 
     def test_a_pending_answer_is_not_stored_by_the_browser_and_authorizes_nothing(self):
-        cookie = {"Cookie": read_cookie(self.server.port, self.server.open_url)}
+        cookie = read_headers(self.server.port, self.server.open_url)
         status, response, data = self.request("GET", "/pending", cookie)
         self.assertEqual((status, response.getheader("Cache-Control"), response.getheader("Content-Type")),
                          (200, "no-store", "application/json"))
@@ -460,19 +481,21 @@ class RouteTests(ServerCase):
         routes = [route for _, route, _ in view_serve.ROUTES]
         self.assertEqual([route for route in routes if re.search("answer|approve|deny|grant|reply|decide", route)], [])
         self.assertIn(("POST", "/hook/pending", "ingest token"), view_serve.ROUTES)
-        self.assertIn(("GET", "/pending", "read cookie"), view_serve.ROUTES)
+        self.assertIn(("GET", "/pending", "read cookie and view key"), view_serve.ROUTES)
 
 
 class SentinelMixin:
     def test_the_sentinel_is_only_in_the_pending_answer_and_only_with_the_switch(self):
-        cookie = {"Cookie": read_cookie(self.server.port, self.server.open_url)}
+        cookie = read_headers(self.server.port, self.server.open_url)
         output = io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
             self.assertEqual(self.post(question(text=SENTINEL)), (204, b""))
             self.assertEqual(self.post({**question("s2"), "options": [SENTINEL]}), (400, b""))
             pending = self.request("GET", "/pending", cookie)[2].decode()
             snapshot = self.request("GET", "/snapshot", cookie)[2].decode()
+            alone = self.request("GET", "/pending", {"Cookie": cookie["Cookie"]})
         self.assertEqual(SENTINEL in pending, self.show_text)
+        self.assertEqual((alone[0], alone[2]), (404, b""))  # another local web server can hold the cookie, and not the key
         self.assertNotIn(SENTINEL, snapshot + output.getvalue() + json.dumps(self.store.replay()) + repr(self.counted))
         for path in Path(self.tmp.name).rglob("*"):
             if path.is_file():

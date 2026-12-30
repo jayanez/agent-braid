@@ -716,7 +716,8 @@ class IgnoredDirectoryTests(ValidityTestCase):
 
         def exact_lstat(path, *args, **options):
             name = os.fsdecode(path)
-            if os.path.basename(name) not in os.listdir(os.path.dirname(name) or "."):
+            # The root has no name to compare; the look at who can change the place asks for it.
+            if os.path.basename(name) and os.path.basename(name) not in os.listdir(os.path.dirname(name) or "."):
                 raise FileNotFoundError(name)
             return lstat(path, *args, **options)
         return patch.object(git_adapter.os, "lstat", exact_lstat)

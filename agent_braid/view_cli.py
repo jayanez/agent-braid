@@ -40,6 +40,7 @@ import hashlib
 import json
 import os
 import re
+import resource
 import shlex
 import signal
 import stat
@@ -47,26 +48,33 @@ import sys
 from pathlib import Path
 from typing import Any, Callable
 
-from . import host_registry
+from . import host_registry, private_place
 from .view_paths import WEB_PACKAGE_DIR, WEB_SOURCE_DIR, vendor_dir_of
 
 SURFACES = ("web", "mod", "tui", "mcp-app")
 HOSTS = host_registry.stored("viewer-hosts")
 RUNTIME_DIR_NAME = "agent-braid-view"
-# The hook command: a stdlib Python one-liner run by the interpreter that runs `view env`. It reads the
-# token file named in argv (the token itself never enters argv, the environment or the settings), POSTs
-# the hook payload from stdin to the loopback URL with proxies disabled (so the bearer never reaches a
-# proxy), prints nothing and, through `|| true`, always exits 0, so the hook stays observational.
-HOOK_SCRIPT = ("import sys,urllib.request as u;t=open(sys.argv[1]).read().strip();"
-               "u.build_opener(u.ProxyHandler({})).open(u.Request(sys.argv[2],sys.stdin.buffer.read(),"
-               '{"Authorization":"Bearer "+t,"Content-Type":"application/json"}),timeout=4).read()')
+# The hook command: a stdlib Python one-liner run by the interpreter that runs `view env`. Its arguments are the runtime
+# directory and the port. It stops unless that directory is private to this user, reads the token file there (the token
+# itself never enters argv, the environment or the settings) and POSTs the hook payload from stdin to the private socket of
+# that viewer. It opens no network connection: with the viewer stopped nothing listens there, and no other user can. It
+# prints nothing and, through `|| true`, always exits 0, so the hook stays observational. It cannot read an access list of
+# macOS: neither `view env` nor the viewer accepts one that lets others in, and for one that somebody adds later the hook
+# looks at the owner of the socket before it connects.
+HOOK_SCRIPT = ("import http.client,os,socket,sys;p=sys.argv[2];"
+               "d=os.open(sys.argv[1],os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW);i=os.fstat(d);"
+               "i.st_uid==os.getuid()and not i.st_mode&0o77 or sys.exit();os.fchdir(d);"
+               't=open("view-ingest-token").read().strip();c=http.client.HTTPConnection("127.0.0.1");'
+               "c.sock=socket.socket(socket.AF_UNIX);c.sock.settimeout(4);"
+               's="view-ingest-"+p;os.lstat(s).st_uid==os.getuid()or sys.exit();c.sock.connect(s);c.request("POST","/hook/claude",sys.stdin.buffer.read(),'
+               '{"Host":"127.0.0.1:"+p,"Authorization":"Bearer "+t,"Content-Type":"application/json"});c.getresponse().read()')
 OLD_TOKEN_ENV = "AGENT_BRAID_VIEW_TOKEN"  # the variable earlier versions asked the shell to export
 HOOK_TIMEOUT_SECONDS = 5
 BUNDLE_DIR = WEB_SOURCE_DIR
 # The only first-party files `/web/<file>` may serve (vendored files follow vendor/manifest.json). A new
 # file of the bundle is added here; a test pins the list to the files of the source bundle.
 BUNDLE_FILES = ("index.html", "style.css", "loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js",
-                "inbox.js")
+                "inbox.js", "session.js")
 MAX_BUNDLE_FILE_BYTES = 8 * 1024 * 1024
 _IMPORT_MAP = re.compile(rb"<script\b[^>]*\btype\s*=\s*[\"']?importmap[\"']?[^>]*>(.*?)</script\s*>",
                          re.DOTALL | re.IGNORECASE)
@@ -161,12 +169,12 @@ def _remove_created(created: list[Path]) -> None:
 
 
 def _private_directory(path: Path) -> bool:
-    """True for an existing directory (not a link) owned by this user with no group or other access."""
+    """True for an existing directory (not a link) of this user to which nobody else has any access."""
     try:
         info = os.lstat(path)
+        return stat.S_ISDIR(info.st_mode) and private_place.private(path, info) is None
     except OSError:
         return False
-    return stat.S_ISDIR(info.st_mode) and info.st_uid == os.getuid() and not info.st_mode & 0o077
 
 
 def discover_watch_roots(home: Path | None = None) -> tuple[list[Path], list[str]]:
@@ -265,7 +273,7 @@ def run(args: argparse.Namespace, *, on_ready: Callable[[Any], None] | None = No
 def _open_link(args: argparse.Namespace) -> int:
     """Ask a running viewer for a new single-use open code and print the link; write nothing.
 
-    The request goes to the viewer's loopback port with its owner token, read from the owner-only file that the
+    The request goes to the viewer's private socket with its owner token, read from the owner-only file that the
     viewer wrote at start and holds locked while it runs. Browsers that already opened the viewer stay connected;
     the history is kept.
     """
@@ -289,7 +297,7 @@ def _open_link(args: argparse.Namespace) -> int:
                 ports = ", ".join(str(viewer.port) for viewer in running)
                 raise CliError(f"view open: viewers are running on ports {ports}; pass --port for one of them")
             try:
-                url, ttl = request_open_code(running[0])
+                url, ttl = request_open_code(directory, running[0])
             except ServeError as exc:
                 raise CliError(f"view open: the viewer on port {running[0].port}: {exc.detail}") from exc
     finally:
@@ -304,10 +312,12 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) -> 
     if args.surface != "web":
         raise CliError(f"view serve: surface {args.surface} is planned and not implemented; nothing was started")
     runtime_dir = _runtime_dir(args)
+    if args.inbox_text:
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))  # a core file of this process would hold the text
     from .view_hooks import HookIngest
     from .view_inbox import Inbox
     from .view_serve import (
-        HOOK_PATH, INBOX_HOOK_PATH, INBOX_PATH, ServeError, ViewServer, language_hint_from_environ,
+        HOOK_PATH, INBOX_HOOK_PATH, INBOX_PATH, ServeError, ViewServer, language_hint_from_environ, signals_held,
     )
 
     bundle_dir = resolve_bundle_dir()
@@ -326,10 +336,11 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) -> 
     try:
         server = ViewServer(store, runtime_dir, port=args.port, bundle=bundle,
                             ingest_handlers={HOOK_PATH: hooks.handle, INBOX_HOOK_PATH: inbox.handle},
-                            read_handlers={INBOX_PATH: inbox.document}, names_inventory=hooks.dropped_names,
+                            read_handlers={INBOX_PATH: inbox.document}, earlier_hook=inbox.earlier_hook,
+                            names_inventory=hooks.dropped_names,
                             import_map_sha256=import_map_sha256, vendor_dir=vendor_dir_of(bundle_dir),
                             language_hint=language_hint_from_environ(os.environ),
-                            rotate_token=args.rotate_token,
+                            rotate_token=args.rotate_token, inbox_text=args.inbox_text,
                             # T060: live unless a recorded stream was loaded (a replay is never live)
                             live_clock=hooks.now_ms if args.replay is None else None,
                             usage=usage, usage_events=VIEW_UI_EVENTS)
@@ -337,10 +348,11 @@ def _serve(args: argparse.Namespace, on_ready: Callable[[Any], None] | None) -> 
         if usage is not None:
             print("Usage telemetry: local counts only; see `agent-braid telemetry report`.", flush=True)
         if args.inbox_text:
-            print("Inbox question text: on, in memory only; every browser that opened this viewer can read it.", flush=True)
+            print("Inbox question text: on, in memory only; every tab that opened this viewer with its link can read it.", flush=True)
         server.count("view-start")
         if tail is not None:
-            tail.start()
+            with signals_held():
+                tail.start()
         if on_ready is not None:
             on_ready(server)
         server.serve_forever()
@@ -493,12 +505,16 @@ def _env(args: argparse.Namespace) -> int:
     if args.host != "claude":
         raise CliError(f"view env: host {args.host} is not available yet; live sessions for it are planned in VIS.1e")
     from .view_hooks import OBSERVATIONAL_EVENTS
-    from .view_serve import HOOK_PATH, INGEST_TOKEN_NAME
+    from .view_serve import ServeError, _open_runtime_dir
     port = "<port>" if args.port is None else str(args.port)
-    token_file = _runtime_dir(args) / INGEST_TOKEN_NAME
-    url = f"http://127.0.0.1:{port}{HOOK_PATH}"
+    runtime_dir = _runtime_dir(args)
+    if os.path.lexists(runtime_dir):
+        try:
+            os.close(_open_runtime_dir(runtime_dir))
+        except ServeError as exc:
+            raise CliError(f"view env: {exc.detail}") from exc
     command = " ".join((shlex.quote(sys.executable), "-I", "-c", shlex.quote(HOOK_SCRIPT),
-                        shlex.quote(str(token_file)), shlex.quote(url), ">/dev/null 2>&1 || true"))
+                        shlex.quote(str(runtime_dir)), shlex.quote(port), ">/dev/null 2>&1 || true"))
     hook = {"type": "command", "command": command, "timeout": HOOK_TIMEOUT_SECONDS}
     settings = {"hooks": {event: [{"hooks": [hook]}] for event in OBSERVATIONAL_EVENTS}}
     print("\n".join((
@@ -506,10 +522,12 @@ def _env(args: argparse.Namespace) -> int:
         "# This command writes nothing. Merge the \"hooks\" object below into your user-level Claude Code",
         "# settings (~/.claude/settings.json) yourself; never into repository settings.",
         "# The viewer only observes: it answers every hook with an empty body and never takes part in a decision.",
-        "# Use it only while the viewer is running: with it stopped, another process on that port would receive",
-        "# the payloads. Start `agent-braid view serve` first and pass its port with --port.",
-        "# Hooks send full payloads to the loopback port; the viewer then drops every field it does not need.",
-        f"# Each hook reads the token from its owner-only file at every call: {token_file}",
+        "# Start `agent-braid view serve` first and pass its port with --port. The hooks reach the viewer by a private",
+        "# socket and not by the port: with the viewer stopped they send nothing, and no other user can receive it.",
+        "# Hooks printed by 0.1.0-alpha.10 or earlier send to the port, also when the viewer is stopped and another",
+        "# program has it. This viewer refuses them. Put these in their place.",
+        "# Hooks send full payloads to the viewer, which then drops every field it does not need.",
+        f"# Each hook reads the token from its owner-only file, and finds the socket, in {runtime_dir}",
         "# The token is never printed, never stored in settings and needs no environment variable, so hooks",
         f"# also work in the desktop app and IDE launches. A previous `export {OLD_TOKEN_ENV}=...` line in",
         "# your shell profile is no longer used and can be removed.",

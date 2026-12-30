@@ -625,7 +625,7 @@ class GitToolTests(ServiceTestCase):
         self.assertEqual(envelope["status"], "refused")
         self.assertIn("than its own at /operations/0/source/path", envelope["summary"])
         with self.assertRaisesRegex(git_adapter.InvalidGitAnalysis, "working tree of another repository"):
-            git_adapter._repo_root(linked)
+            git_adapter._repo_root(linked, ask_place=False)
 
     def test_a_linked_worktree_and_a_submodule_are_still_analyzed(self):
         linked = self.base / "linked"

@@ -389,11 +389,6 @@ def _require(condition: bool, message: str, *, pointer: str | None = None,
         raise error
 
 
-# No answer needs the file system monitor or a hook file, and both start a program that the repository names; see "The
-# commands" in ``git_analysis_env``.
-_OWNERSHIP_OPTIONS = ("-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}")
-
-
 def _command_name(args) -> str:
     """The Git command for a message, without the ``-c`` options before it."""
     start = 0
@@ -406,13 +401,11 @@ def _git_result(cwd: Path, *args: str, env: dict[str, str] | None = None,
                 budget: GitCommandBudget | None = None,
                 allow_failure: bool = False, input_bytes: bytes | None = None):
     args = analysis_command(args)  # the one place that decides what a Git command of an analysis may be
-    if "GIT_CONFIG_COUNT" not in (env or {}):  # the ownership commands, which run under the user's own configuration
-        args = (*_OWNERSHIP_OPTIONS, *args)
-        # An answer can need a missing object of a partial clone: then the command fails, and nothing is fetched.
-        env = {**(env or os.environ), "GIT_NO_LAZY_FETCH": "1"}
+    if "GIT_CONFIG_COUNT" not in (env or {}):  # no caller can run a command without the values of an analysis
+        env = closed_environment(env) if env else analysis_environment()
     if budget is not None:
         try:
-            return run_git(cwd, args, env=env or os.environ.copy(), budget=budget,
+            return run_git(cwd, args, env=env, budget=budget,
                            allow_failure=allow_failure, input_bytes=input_bytes)
         except GitCommandFailure as exc:
             raise InvalidGitAnalysis(f"Git observation failed: {_command_name(args)}") from exc
@@ -658,10 +651,26 @@ def confirm_place(root: Path, shared: Path, budget: GitCommandBudget) -> None:
     git_place.confirm(root, shared, _git(root, *git_place.QUESTION, env=env, budget=budget))
 
 
-def _repo_root(path: Path, env: dict[str, str] | None = None,
-               budget: GitCommandBudget | None = None) -> Path:
-    root = Path(_text(_git(path, "rev-parse", "--show-toplevel", env=env, budget=budget),
-                      "repository root"))
+def _repo_root(path: Path, env: dict[str, str] | None = None, budget: GitCommandBudget | None = None, *,
+               ask_place: bool = True, pointer: str | None = None) -> Path:
+    """The top directory of the checkout that holds ``path``, refused where another user can change the place.
+
+    Every command that reads a repository of the user comes through here, so one that is added later asks too. Give
+    ``path`` as it was typed: a link that another user put there can lead to a place that is in order, and nothing of
+    it is left in a resolved path. ``ask_place=False`` is for a caller that looked itself and holds the place
+    (``git_place.Held``), and for one whose answer cannot depend on an exchange; it says why.
+    """
+    if ask_place:
+        try:
+            top, shared, path = git_place.given(path)
+            root = git_place.confirm(top, shared, _git(path, *git_place.QUESTION, env=env, budget=budget), path)
+        except git_place.Elsewhere as exc:
+            error = InvalidGitAnalysis(f"Git checkout{f' at {pointer}' if pointer else ''} is not accepted: {exc}")
+            error.fixed = True  # the reasons of ``git_place`` are constants too
+            raise error from exc
+    else:
+        path = path.expanduser().resolve()
+        root = Path(_text(_git(path, "rev-parse", "--show-toplevel", env=env, budget=budget), "repository root"))
     _require(root.is_absolute() and root.is_dir(), "repository must be a non-bare worktree")
     root = root.resolve()
     # `core.worktree` can name the checkout of another repository, and every later command runs in `root`. It can also name
@@ -1083,6 +1092,17 @@ class _Marks:
                 self._keep(self.submodules, name)
 
 
+def _marks(worktree: Path, directory: Path, disk: _Disk, env: dict[str, str], budget: GitCommandBudget | None) -> _Marks:
+    """The marks of a working tree; ``directory`` is its Git directory and ``env`` has its private index."""
+    sparse = _git_result(worktree, "config", "--type=bool", "--get", "core.sparseCheckout", env=env,
+                         budget=budget, allow_failure=True)
+    _require(sparse.returncode in {0, 1}, "Git configuration observation failed")
+    marks = _Marks(worktree, disk if sparse.stdout.strip() == b"true" and (directory / "info" / "sparse-checkout").is_file()
+                   else None)
+    _git_stream(worktree, "ls-files", "-v", "--stage", "-z", env=env, budget=budget, sink=marks)
+    return marks
+
+
 def _hidden(place: dict, changed: dict[str, str], env: dict[str, str] | None,
             budget: GitCommandBudget | None) -> dict:
     """What a working tree holds that Git does not compare, by cause; seven commands whatever the size.
@@ -1136,15 +1156,10 @@ def _hidden(place: dict, changed: dict[str, str], env: dict[str, str] | None,
     The names are compared and never reported, so one that is not UTF-8 is kept as it is.
     """
     worktree = place["worktree"]
-    sparse = _git_result(worktree, "config", "--type=bool", "--get", "core.sparseCheckout", env=env,
-                         budget=budget, allow_failure=True)
-    _require(sparse.returncode in {0, 1}, "Git configuration observation failed")
     directory = _git_directory(worktree, env, budget)
     disk = _Disk(worktree)
-    marks = _Marks(worktree, disk if sparse.stdout.strip() == b"true" and (directory / "info" / "sparse-checkout").is_file()
-                   else None)
     with _private_index(worktree, env, budget) as private:
-        _git_stream(worktree, "ls-files", "-v", "--stage", "-z", env=private, budget=budget, sink=marks)
+        marks = _marks(worktree, directory, disk, private, budget)
         staged = _listing(worktree, "diff", "--cached", "--name-status", "-z", "--no-renames", place["start"], "--",
                           env=private, budget=budget)
         ignored = [_name(item) for item in _listing(
@@ -1208,18 +1223,84 @@ def _parse_raw(output: bytes):
                                          if kind not in {"000000", "160000"} and version.strip("0")]
 
 
+def _require_no_program(worktree: Path, env: dict[str, str] | None, budget: GitCommandBudget | None,
+                        pointer: str | None = None) -> None:
+    """Refuse a working tree whose files Git cannot read without a program that the repository configures.
+
+    Git runs clean and process filters when it reads working-tree files, and a hook that the
+    configuration defines when it writes the index; commit sources do neither.
+    """
+    for setting, label, thing in ((r"^filter\..*\.(clean|process)$", "clean or process filter", "filter"),
+                                  (r"^hook\.(.*\.)?command$", "hook command", "hook in its configuration")):
+        programs = _git_result(worktree, "config", "-z", "--get-regexp", setting,
+                               env=env, budget=budget, allow_failure=True)
+        _require(programs.returncode in {0, 1}, "Git configuration observation failed")
+        _require(not any(entry.partition(b"\n")[2].strip() for entry in programs.stdout.split(b"\0")),
+                 f"worktree source has a repository {label}", pointer=pointer,
+                 expected=f"a commit source, or a repository without such a {thing}")
+
+
+def _ignore_options(worktree: Path, excludes: str | None, env: dict[str, str] | None,
+                    budget: GitCommandBudget | None) -> tuple[str, ...]:
+    """The options of a listing of ignored or untracked files; ``excludes`` is the user's ignore file."""
+    # The user's ignore file counts as in Git: only when the repository configuration names none.
+    # `core.ignoreCase` stays when a repository moves to a file system that tells letter cases apart, and there
+    # it hides a new file whose name differs from a tracked one only in them.
+    ignore: tuple[str, ...] = () if os.path.lexists(worktree / ".GIT") else ("-c", "core.ignoreCase=false")
+    if excludes is not None:
+        own = _git_result(worktree, "config", "--get", "core.excludesFile", env=env, budget=budget,
+                          allow_failure=True)
+        _require(own.returncode in {0, 1}, "Git configuration observation failed")
+        if own.returncode == 1:
+            ignore = (*ignore, "-c", f"core.excludesFile={excludes}")
+    return ignore
+
+
+def _untracked(worktree: Path, ignore: tuple[str, ...], env: dict[str, str], budget: GitCommandBudget | None,
+               messages: list[bytes] | None = None) -> list[bytes]:
+    """The untracked names of a working tree that no rule ignores; ``env`` has its private index.
+
+    A name that ends in a slash is another repository or worktree below this one.
+    """
+    # No option against the cache of untracked files: `git ls-files` reads the directories whatever
+    # `core.untrackedCache` says (only `git status` uses that cache), and a test holds it.
+    listed = _git(worktree, *ignore, "ls-files", "-z", "--others", "--exclude-standard",
+                  env=env, budget=budget, messages=messages)
+    # A temporary directory below this working tree holds the copy of the index, which is no change of anybody.
+    scratch = os.path.relpath(os.path.realpath(os.path.dirname(env["GIT_INDEX_FILE"])), os.path.realpath(worktree))
+    return [item for item in listed.split(b"\0") if item and not item.startswith(os.fsencode(scratch) + b"/")]
+
+
+def _uncommitted(worktree: Path, head: str, ignore: tuple[str, ...], env: dict[str, str],
+                 budget: GitCommandBudget | None) -> bool | None:
+    """Whether a working tree holds work that its ``HEAD`` does not, or ``None`` when that cannot be told.
+
+    It takes the place of ``git status``, which starts a second Git inside each submodule under the configuration of that
+    submodule. So nothing is told of a working tree with a submodule whose directory is not empty, nor of one with a
+    marked index entry (``_Marks``), whose file Git does not look at.
+    """
+    with _private_index(worktree, env, budget) as private:
+        marks = _marks(worktree, _git_directory(worktree, env, budget), _Disk(worktree), private, budget)
+        if marks.submodules or marks.names:
+            return None
+        # The second one for a change that is staged and undone in the files.
+        return any(_git(worktree, *_STRICT_STAT, "diff", *cached, "--raw", "-z", "--no-renames", head, "--", env=private,
+                        budget=budget) for cached in ((), ("--cached",))) or bool(_untracked(worktree, ignore, private, budget))
+
+
 def _snapshot(root: Path, base: str, source: dict,
               env: dict[str, str] | None = None,
               budget: GitCommandBudget | None = None,
               pointer: str | None = None,
               history: dict | None = None,
               excludes: str | None = None,
-              place: dict | None = None) -> tuple[list[tuple[str, str]], str, str]:
+              place: dict | None = None,
+              ask_place: bool = True) -> tuple[list[tuple[str, str]], str, str]:
     """Changes, resolved source and fingerprint of one source.
 
     ``place``, when given, is filled for a worktree source whose history settles a start commit:
     the working tree, that commit, the ignore options and the nested repositories among the
-    untracked paths. It is what ``_hidden`` needs.
+    untracked paths. It is what ``_hidden`` needs. ``ask_place`` is the one of ``_repo_root``.
     """
     kind = source.get("kind")
     here = pointer or ""
@@ -1261,9 +1342,9 @@ def _snapshot(root: Path, base: str, source: dict,
                 changes[position] = ("B", changes[position][1])
         return changes, resolved, hashlib.sha256(payload).hexdigest()
     _require(kind == "worktree", "unsupported Git source kind")
-    worktree = _repo_root(Path(source["path"]).expanduser().resolve(), env, budget)
-    head = _resolve(worktree, "HEAD", env, budget)
     at_path = f"{here}/path" if pointer is not None else None
+    worktree = _repo_root(Path(source["path"]), env, budget, ask_place=ask_place, pointer=at_path)
+    head = _resolve(worktree, "HEAD", env, budget)
     common_root = _text(_git(root, "rev-parse", "--git-common-dir", env=env, budget=budget),
                         "common directory")
     common_worktree = _text(
@@ -1276,16 +1357,7 @@ def _snapshot(root: Path, base: str, source: dict,
     _require(common_root_path == common_worktree_path,
              "worktree does not belong to the declared repository", pointer=at_path,
              expected="a worktree of the declared repository")
-    # Git runs clean and process filters when it reads working-tree files, and a hook that the
-    # configuration defines when it writes the index; commit sources do neither.
-    for setting, label, thing in ((r"^filter\..*\.(clean|process)$", "clean or process filter", "filter"),
-                                  (r"^hook\.(.*\.)?command$", "hook command", "hook in its configuration")):
-        programs = _git_result(worktree, "config", "-z", "--get-regexp", setting,
-                               env=env, budget=budget, allow_failure=True)
-        _require(programs.returncode in {0, 1}, "Git configuration observation failed")
-        _require(not any(entry.partition(b"\n")[2].strip() for entry in programs.stdout.split(b"\0")),
-                 f"worktree source has a repository {label}", pointer=at_path,
-                 expected=f"a commit source, or a repository without such a {thing}")
+    _require_no_program(worktree, env, budget, at_path)
     start = _start(worktree, base, head, "worktree HEAD", env=env, budget=budget, pointer=at_path,
                    history=history, commit=False)
     if start is None:
@@ -1303,29 +1375,14 @@ def _read_worktree(worktree: Path, start: str, head: str, env: dict[str, str], b
     # submodule's own configuration (its filters included). "dirty" still compares its commit.
     raw = _git(worktree, *_STRICT_STAT, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=dirty",
                "--raw", "--no-abbrev", "-z", "--no-renames", start, "--", env=env, budget=budget, messages=messages)
-    # The user's ignore file counts as in Git: only when the repository configuration names none.
-    # `core.ignoreCase` stays when a repository moves to a file system that tells letter cases apart, and there
-    # it hides a new file whose name differs from a tracked one only in them.
-    ignore: tuple[str, ...] = () if os.path.lexists(worktree / ".GIT") else ("-c", "core.ignoreCase=false")
-    if excludes is not None:
-        own = _git_result(worktree, "config", "--get", "core.excludesFile", env=env, budget=budget,
-                          allow_failure=True)
-        _require(own.returncode in {0, 1}, "Git configuration observation failed")
-        if own.returncode == 1:
-            ignore = (*ignore, "-c", f"core.excludesFile={excludes}")
-    # No option against the cache of untracked files: `git ls-files` reads the directories whatever
-    # `core.untrackedCache` says (only `git status` uses that cache), and a test holds it.
-    untracked = _git(worktree, *ignore, "ls-files", "-z", "--others", "--exclude-standard",
-                     env=env, budget=budget, messages=messages)
+    ignore = _ignore_options(worktree, excludes, env, budget)
+    untracked = _untracked(worktree, ignore, env, budget, messages)
     changes, files = [], {}
     for _, _, status, path, versions in _parse_raw(raw):
         changes.append((status, path))
         files.update(dict.fromkeys(versions))
     _require_small(_objects(worktree, list(files), env, budget))  # the files on disk are looked at below
-    # A temporary directory below this working tree holds the copy of the index, which is no change of anybody.
-    scratch = os.path.relpath(os.path.realpath(os.path.dirname(env["GIT_INDEX_FILE"])), os.path.realpath(worktree))
-    untracked_paths = [_decode(item, "untracked path") for item in untracked.split(b"\0")
-                       if item and not item.startswith(os.fsencode(scratch) + b"/")]
+    untracked_paths = [_decode(item, "untracked path") for item in untracked]
     # A name that ends in a slash is another repository or worktree below this one. Git does not read
     # its files, and they are not a change of this source: the path is unobserved, like an ignored one.
     nested = [path.rstrip("/") for path in untracked_paths if path.endswith("/")]
@@ -1373,7 +1430,7 @@ def _read_worktree(worktree: Path, start: str, head: str, env: dict[str, str], b
 def _record(operation: dict, repo_id: str, base: str, root: Path,
             env: dict[str, str] | None = None,
             budget: GitCommandBudget | None = None, pointer: str | None = None,
-            moved: bool = False, excludes: str | None = None) -> tuple[dict, dict]:
+            moved: bool = False, excludes: str | None = None, ask_place: bool = True) -> tuple[dict, dict]:
     """Return the AIM record and its observation; with ``moved`` the observation has a ``history``.
 
     The observation also has ``hidden`` (``_hidden``; empty for a commit source) and ``resources``,
@@ -1408,10 +1465,11 @@ def _record(operation: dict, repo_id: str, base: str, root: Path,
              expected="an object describing a commit or worktree source" if pointer is not None else None)
     place: dict = {}
     history, again = ({}, {}) if moved else (None, None)
-    before = _snapshot(root, base, operation["source"], env, budget, at("source"), history, excludes, place)
+    before = _snapshot(root, base, operation["source"], env, budget, at("source"), history, excludes, place,
+                       ask_place=ask_place)
     changes, resolved, snapshot = before
     hidden = _hidden(place, {path: status for status, path in changes}, env, budget) if place else {}
-    after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes)
+    after = _snapshot(root, base, operation["source"], env, budget, at("source"), again, excludes, ask_place=ask_place)
     _require(history == again and before == after, "Git source changed during observation; ask again when nothing writes to it")
     undetermined = False
     if history is not None:
@@ -1800,11 +1858,12 @@ def _amend(report: dict, histories: dict[str, dict], base: str, root: Path,
 def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = None,
                                 budget: GitCommandBudget | None = None,
                                 allow_moved_base: bool = False,
-                                textual_merge: bool = False) -> tuple[dict, dict]:
+                                textual_merge: bool = False,
+                                ask_place: bool = True) -> tuple[dict, dict]:
     """Return a report plus its separate, structured Git observation artifact.
 
     ``allow_moved_base`` and ``textual_merge`` are analysis options (see the module text); replay
-    and the runtime leave them off.
+    and the runtime leave them off. ``ask_place`` is the one of ``_repo_root``.
     """
     own_environment = env is None
     excludes = user_excludes_file(budget) if own_environment else None
@@ -1828,14 +1887,14 @@ def analyze_git_with_provenance(value: object, *, env: dict[str, str] | None = N
         _require(isinstance(operation, dict), "Git operations must be objects",
                  pointer=f"/operations/{index}", expected="an operation object")
     _require_git(env, budget)
-    root = _repo_root(Path(value["repository"]).expanduser().resolve(), env, budget)
+    root = _repo_root(Path(value["repository"]), env, budget, ask_place=ask_place, pointer="/repository")
     base = _resolve(root, value["baseRevision"], env, budget, "/baseRevision")
     repo_id = _common_identity(root, base, env, budget)
     records, observations = [], []
     for index, operation in enumerate(operations):
         record, observation = _record(operation, repo_id, base, root, env, budget,
                                       f"/operations/{index}", moved=allow_moved_base,
-                                      excludes=excludes)
+                                      excludes=excludes, ask_place=ask_place)
         records.append(record)
         observations.append((operation["instanceId"], observation))
     histories = {identifier: observation.pop("history") for identifier, observation in observations

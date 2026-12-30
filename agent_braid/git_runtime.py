@@ -225,7 +225,10 @@ def _prepare(request: object, run_directory: str | Path, temp: Path,
     common_path = (source / common).resolve()
     _require(not dest.is_relative_to(common_path), "run destination is inside source Git storage")
     analysis = _analysis_request(req)
-    _, provenance = analyze_git_with_provenance(analysis, env=source_env, budget=budget)
+    # A run that was started must stay possible to see and to finish, so who can change the place is asked by the callers
+    # that start one (`tooling_mcp`), not here. The request has only full object ids: an exchange can stop this, and
+    # cannot bring anything of another repository into the answer.
+    _, provenance = analyze_git_with_provenance(analysis, env=source_env, budget=budget, ask_place=False)
     supported, reasons, count = _supported_operations(provenance)
     patches = _patches(analysis, provenance, source_env, budget)
     _mark_unsupported_binary_patches(provenance, patches, supported, reasons)

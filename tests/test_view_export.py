@@ -6,6 +6,7 @@ import json
 import os
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -192,6 +193,12 @@ class RefusalTests(ExportCase):
             shared.chmod(mode)
             self.assert_refused(shared / "x.jsonl")
             self.assertEqual(list(shared.iterdir()), [])
+
+    @unittest.skipUnless(sys.platform == "darwin", "access lists of macOS")
+    def test_a_parent_that_an_access_list_opens_to_others_is_refused(self):
+        subprocess.run(["chmod", "+a", "everyone allow list,search,file_inherit", self.out], check=True)
+        self.assert_refused(self.out / "x.jsonl")
+        self.assertEqual(list(self.out.iterdir()), [])
 
     def test_a_missing_parent_or_a_directory_name_is_refused(self):
         self.assert_refused(self.out / "missing" / "x.jsonl")

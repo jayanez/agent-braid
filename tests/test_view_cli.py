@@ -23,7 +23,7 @@ from unittest import mock
 
 from agent_braid import cli, plugin_registry, tooling_telemetry, view_cli
 from agent_braid.view_hooks import OBSERVATIONAL_EVENTS
-from tests.view_http_helpers import http_request, not_ignored, read_cookie
+from tests.view_http_helpers import http_request, not_ignored, read_headers
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/view"
@@ -60,6 +60,12 @@ def tree(path):
     return found
 
 
+# The hook command that 0.1.0-alpha.10 printed (tag of the published version, `agent_braid/view_cli.py`).
+ALPHA_10_HOOK = ("import sys,urllib.request as u;t=open(sys.argv[1]).read().strip();"
+                 "u.build_opener(u.ProxyHandler({})).open(u.Request(sys.argv[2],sys.stdin.buffer.read(),"
+                 '{"Authorization":"Bearer "+t,"Content-Type":"application/json"}),timeout=4).read()')
+
+
 class TempCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -68,7 +74,7 @@ class TempCase(unittest.TestCase):
         self.runtime = self.base / "run"
         self.bundle = self.base / "web"
         self.bundle.mkdir()
-        (self.bundle / "index.html").write_text("<!doctype html><title>t</title>")
+        (self.bundle / "index.html").write_text("<!doctype html><title>t</title><meta name=\"view-key\" content=\"\">")
         (self.bundle / "loom.js").write_text("//js")
         (self.bundle / ".hidden").write_text("secret")
         (self.bundle / "notes.txt").write_text("not a listed bundle file")
@@ -162,11 +168,11 @@ class ServeCase(TempCase):
 
     @staticmethod
     def request(server, method, path, headers=None, body=None):
-        status, response, data = http_request(server.port, method, path, headers, body)
+        status, response, data = http_request(server.port, method, path, headers, body, runtime=server.token_path.parent)
         return status, dict(response.getheaders()), data
 
     def cookie(self, server):
-        return {"Cookie": read_cookie(server.port, server.open_url)}
+        return read_headers(server.port, server.open_url)
 
     def snapshot(self, server, cookie=None):
         status, _, body = self.request(server, "GET", "/snapshot", cookie or self.cookie(server))
@@ -186,7 +192,7 @@ class ServeTests(ServeCase):
         self.assertEqual(stat.S_IMODE(os.stat(server.token_path).st_mode), 0o600)
         cookie = self.cookie(server)
         status, _, body = self.request(server, "GET", "/", cookie)
-        self.assertEqual((status, body), (200, b"<!doctype html><title>t</title>"))
+        self.assertEqual((status, body), (200, b"<!doctype html><title>t</title><meta name=\"view-key\" content=\"\">"))
         self.assertEqual(self.request(server, "GET", "/web/loom.js", cookie)[0], 200)
         self.assertEqual(self.request(server, "GET", "/web/vendor/x.js", cookie)[0], 404)
         self.assertEqual(self.request(server, "GET", "/web/.hidden", cookie)[0], 404)
@@ -227,13 +233,15 @@ class ServeTests(ServeCase):
         answered = {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "AskUserQuestion",
                     "tool_use_id": "call-1"}
         for options, kept in (((), False), (("--inbox-text",), True)):
-            with self.subTest(options=options):
+            with self.subTest(options=options), mock.patch.object(view_cli.resource, "setrlimit") as limited:
                 server, result, thread = self.serve("--no-discover", *options)
+                self.assertEqual(limited.mock_calls, [mock.call(view_cli.resource.RLIMIT_CORE, (0, 0))] * kept)  # no core file with a text
                 cookie = self.cookie(server)
                 headers = {**JSON_HEADERS, "Authorization": f"Bearer {self.token(server)}"}
                 self.assertEqual(self.request(server, "POST", "/hook/pending", headers, json.dumps(question))[0], 204)
                 document = json.loads(self.request(server, "GET", "/pending", cookie)[2])
                 self.assertEqual([row.get("text") for row in document["rows"]], ["SENTINEL-question" if kept else None])
+                self.assertEqual(self.request(server, "GET", "/pending", {"Cookie": cookie["Cookie"]})[0], 404)  # without the view key
                 self.assertEqual(self.request(server, "POST", "/hook/claude", headers, json.dumps(answered))[0], 200)
                 self.assertEqual(json.loads(self.request(server, "GET", "/pending", cookie)[2])["rows"], [])
                 server.shutdown()
@@ -276,7 +284,8 @@ class ServeTests(ServeCase):
 
     def test_import_map_in_index_html_is_allowed_by_the_policy_hash(self):
         (self.bundle / "index.html").write_text(
-            '<!doctype html><script type="importmap">{"imports":{"three":"/web/three.js"}}</script>')
+            '<!doctype html><meta name="view-key" content="">'
+            '<script type="importmap">{"imports":{"three":"/web/three.js"}}</script>')
         server, _, _ = self.serve()
         status, headers, _ = self.request(server, "GET", "/", self.cookie(server))
         self.assertEqual(status, 200)
@@ -285,7 +294,7 @@ class ServeTests(ServeCase):
     def test_import_map_variants_are_hashed(self):
         for block in ("<SCRIPT TYPE='importmap'>{}</SCRIPT>", '<script defer type=importmap\n>{}</script >'):
             with self.subTest(block=block):
-                (self.bundle / "index.html").write_text(f"<!doctype html>{block}")
+                (self.bundle / "index.html").write_text(f'<!doctype html><meta name="view-key" content="">{block}')
                 server, _, _ = self.serve()
                 _, headers, _ = self.request(server, "GET", "/", self.cookie(server))
                 self.assertIn("'sha256-", headers["Content-Security-Policy"])
@@ -382,7 +391,7 @@ class OpenLinkTests(ServeCase):
         self.assertEqual((code, err), (0, ""))
         url = re.search(r"http://127\.0\.0\.1:\d+/open\?code=\S+", out).group(0)
         self.assertIn("single use", out)
-        second = {"Cookie": read_cookie(server.port, url)}
+        second = read_headers(server.port, url)
         self.assertEqual(self.request(server, "GET", "/snapshot", first)[0], 200)
         self.assertEqual(self.request(server, "GET", "/snapshot", second)[0], 200)
         self.assertNotIn(server._owner_token, out)  # the owner token is never printed
@@ -456,6 +465,14 @@ class DiscoverWatchRootsTests(RegistryFixture, TempCase):
         self.assertIn("2 registered result roots skipped", notes[1])
         for hidden in roots[:3]:
             self.assertNotIn(str(hidden), " ".join(notes))
+
+    @unittest.skipUnless(sys.platform == "darwin", "access lists of macOS")
+    def test_a_directory_that_an_access_list_opens_to_others_is_not_private(self):
+        _, roots = self.make_registry(2)
+        subprocess.run(["chmod", "+a", "everyone allow list,search", roots[0]], check=True)
+        found, notes = view_cli.discover_watch_roots()
+        self.assertEqual(found, [roots[1]])
+        self.assertIn("1 registered result root skipped", notes[0])
 
     def test_a_directory_not_owned_by_the_user_is_not_private(self):
         _, roots = self.make_registry(1)
@@ -883,8 +900,7 @@ class EnvTests(TempCase):
             self.assertEqual(set(hook), {"type", "command", "timeout"})
             self.assertEqual(hook["type"], "command")
             self.assertTrue(0 < hook["timeout"] <= 5)
-            self.assertIn("http://127.0.0.1:4310/hook/claude", hook["command"])
-            self.assertTrue(hook["command"].endswith(" >/dev/null 2>&1 || true"))
+            self.assertTrue(hook["command"].endswith(" 4310 >/dev/null 2>&1 || true"))
         self.assertNotIn("allowedEnvVars", out)
         self.assertNotIn("headers", out)
 
@@ -897,19 +913,16 @@ class EnvTests(TempCase):
     def test_port_placeholder_when_not_given(self):
         code, out, _ = self.env()
         self.assertEqual(code, 0)
-        self.assertIn("http://127.0.0.1:<port>/hook/claude", out)
+        self.assertIn(" '<port>' >/dev/null 2>&1 || true", out)
 
-    def test_targets_only_loopback_and_names_no_decision_event(self):
+    def test_names_no_address_and_no_decision_event(self):
         _, out, _ = self.env("--port", "4310")
         for decision in DECISION_EVENTS:
             self.assertIsNone(re.search(rf"\b{decision}\b", out), decision)
-        self.assertEqual(out.count("http://"), len(OBSERVATIONAL_EVENTS))
-        for line in out.splitlines():
-            if "http://" in line:
-                self.assertIn("http://127.0.0.1:", line)
+        self.assertNotIn("http://", out)
         self.assertNotIn("0.0.0.0", out)
 
-    def test_names_the_token_file_and_prints_no_credential(self):
+    def test_names_the_runtime_directory_and_prints_no_credential(self):
         _, server = self.serve()
         token = server.token_path.read_text()
         code, out, err = self.env("--port", str(server.port))
@@ -917,15 +930,15 @@ class EnvTests(TempCase):
         self.assertNotIn(token, out + err)
         self.assertNotIn(server._open_code, out + err)
         for command in self.commands(out):
-            self.assertIn(shlex.quote(str(server.token_path)), command)
+            self.assertIn(shlex.quote(str(server.token_path.parent)), command)
 
-    def test_quotes_a_token_file_path_with_spaces_and_quotes(self):
+    def test_quotes_a_runtime_directory_with_spaces_and_quotes(self):
         runtime = self.base / "my run's dir"
         _, out, _ = invoke("view", "env", "--host", "claude", "--runtime-dir", str(runtime), "--port", "4310")
         for command in self.commands(out):
             words = shlex.split(command.removesuffix(" >/dev/null 2>&1 || true"))
             self.assertEqual(words[1:3], ["-I", "-c"])
-            self.assertEqual(words[4:], [str(runtime / "view-ingest-token"), "http://127.0.0.1:4310/hook/claude"])
+            self.assertEqual(words[4:], [str(runtime), "4310"])
 
     def test_the_command_posts_the_payload_and_it_is_ingested(self):
         runtime = self.base / "run with space"
@@ -950,6 +963,80 @@ class EnvTests(TempCase):
         result = self.run_hook(self.commands(out)[0])
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""))
 
+    def test_a_directory_that_another_user_could_use_gets_nothing(self):
+        """The hook stays in the settings after its directory has gone, and somebody else can make one with that name."""
+        store, server = self.serve()
+        _, out, _ = self.env("--port", str(server.port))
+        command = self.commands(out)[0]
+        moved = self.base / "moved"
+        for change, undo in ((lambda: self.runtime.chmod(0o755), lambda: self.runtime.chmod(0o700)),
+                             (lambda: (self.runtime.rename(moved), self.runtime.symlink_to(moved)),
+                              lambda: (self.runtime.unlink(), moved.rename(self.runtime)))):
+            change()
+            result = self.run_hook(command)
+            undo()
+            self.assertEqual((result.returncode, result.stdout, result.stderr, store.replay()), (0, b"", b"", []))
+        with mock.patch.object(view_cli, "HOOK_SCRIPT", view_cli.HOOK_SCRIPT.replace("os.getuid()", "(os.getuid()+1)")):
+            self.run_hook(self.commands(self.env("--port", str(server.port))[1])[0])
+        self.assertEqual(store.replay(), [])
+        self.run_hook(command)
+        self.assertTrue(store.replay())
+
+    def test_a_socket_of_another_user_with_the_name_of_the_viewer_gets_nothing(self):
+        """An access list of macOS, which the hook cannot read, can let him put one there."""
+        store, server = self.serve()
+        name = f"view-ingest-{server.port}"
+        for other, events in ((name, False), ("another-name", True)):
+            stand_in = ("import os;look=os.lstat\n"
+                        f"os.lstat=lambda path:os.stat_result([os.getuid()+1 if path=={other!r} and at==4 else field"
+                        " for at,field in enumerate(look(path))])\n")
+            with mock.patch.object(view_cli, "HOOK_SCRIPT", stand_in + view_cli.HOOK_SCRIPT):
+                result = self.run_hook(self.commands(self.env("--port", str(server.port))[1])[0])
+            self.assertEqual((result.returncode, result.stdout, result.stderr, bool(store.replay())), (0, b"", b"", events))
+
+    def test_with_the_viewer_stopped_a_listener_on_its_port_gets_nothing(self):
+        """The other half of finding I4: the hook of 0.1.0-alpha.10 posted there."""
+        _, server = self.serve()
+        port = server.port
+        command = self.commands(self.env("--port", str(port))[1])[0]
+        server.shutdown()
+        server.server_close()
+        with socket.create_server(("127.0.0.1", port)) as listener:
+            result = self.run_hook(command)
+            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""))
+            listener.setblocking(False)
+            self.assertRaises(BlockingIOError, listener.accept)
+
+    def test_a_hook_that_was_printed_by_an_earlier_version_is_refused_and_the_page_says_what_to_do(self):
+        server, _, _ = ServeCase.serve(self, "--no-discover")
+        cookie = read_headers(server.port, server.open_url)
+
+        def stated():
+            return json.loads(http_request(server.port, "GET", "/pending", cookie)[2])["statements"]
+
+        self.assertNotIn("earlierHooks", stated())
+        stranger = http_request(server.port, "POST", "/hook/claude", {**JSON_HEADERS, "Authorization": "Bearer guess"}, "{}")
+        self.assertEqual((stranger[0], "earlierHooks" in stated()), (404, False))  # another user cannot make the page say it
+        address = f"http://127.0.0.1:{server.port}/hook/claude"
+        payload = b'{"hook_event_name": "SessionStart", "session_id": "s"}'
+        shown = subprocess.run([sys.executable, "-I", "-c", ALPHA_10_HOOK, str(server.token_path), address], input=payload,
+                               capture_output=True, text=False, timeout=20)
+        self.assertIn(b"HTTP Error 410", shown.stderr)
+        result = self.run_hook(" ".join(map(shlex.quote, (sys.executable, "-I", "-c", ALPHA_10_HOOK, str(server.token_path), address)))
+                               + " >/dev/null 2>&1 || true", payload)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""))
+        self.assertEqual((server.store.replay(), stated()[0]), ([], "earlierHooks"))
+
+    def test_the_contract_says_that_the_telemetry_routes_are_planned_and_a_real_viewer_answers_404(self):
+        contract = (Path(__file__).resolve().parents[1] / "specs/061-activity-viewer/contracts/ui-security-privacy.md").read_text(encoding="utf-8")
+        (row,) = [line for line in contract.splitlines() if line.startswith("| POST | `/v1/logs`, `/v1/metrics` |")]
+        self.assertIn("planned (VIS.1b)", row)
+        self.assertIn("`404`", row)
+        server, _, _ = ServeCase.serve(self, "--no-discover")
+        headers = {**JSON_HEADERS, "Authorization": f"Bearer {server.token_path.read_text()}"}
+        for path in ("/v1/logs", "/v1/metrics"):
+            self.assertEqual(http_request(server.port, "POST", path, headers, "{}")[0], 404)
+
     def test_a_wrong_token_is_refused_and_the_hook_still_exits_zero(self):
         store, server = self.serve()
         _, out, _ = self.env("--port", str(server.port))
@@ -964,7 +1051,8 @@ class EnvTests(TempCase):
         _, out, _ = self.env()
         self.assertIn("writes nothing", out)
         self.assertIn("user-level", out)
-        self.assertIn("while the viewer is running", out)
+        self.assertIn("with the viewer stopped they send nothing", out)
+        self.assertIn("0.1.0-alpha.10 or earlier", out)
 
     def test_writes_nothing(self):
         home = self.base / "home"
@@ -1014,7 +1102,8 @@ class BoundaryTests(unittest.TestCase):
             self.assertNotIn(forbidden, rest)
         self.assertNotIn("urllib", sys.modules.get("agent_braid.view_cli").__dict__)
         self.assertEqual(view_cli.HOOK_SCRIPT.count("import "), 1)
-        self.assertIn("ProxyHandler({})", view_cli.HOOK_SCRIPT)
+        self.assertIn("AF_UNIX", view_cli.HOOK_SCRIPT)
+        self.assertNotIn("c.connect", view_cli.HOOK_SCRIPT)  # `HTTPConnection` would open its own one, to the port
 
     def test_the_registry_is_loaded_lazily_and_only_read(self):
         imports = re.findall(r"from \.plugin_registry import ([^\n]+)", self.SOURCE)

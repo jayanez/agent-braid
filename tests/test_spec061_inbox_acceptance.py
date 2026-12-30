@@ -130,18 +130,20 @@ while True:
 '''
 
 BROWSER = r'''
-import http.client, json, os, sys
+import http.client, json, os, re, sys
 port, path = sys.argv[-1].split("/")[2].split(":")[1], "/" + sys.argv[-1].split("/", 3)[3]
-def get(path, cookie=""):
+def get(path, session={}):
     connection = http.client.HTTPConnection("127.0.0.1", int(port))
-    connection.request("GET", path, headers={"Cookie": cookie})
+    connection.request("GET", path, headers=session)
     response = connection.getresponse()
     return response, response.read()
-cookie = get(path)[0].getheader("Set-Cookie").split(";")[0]
+opened, page = get(path)
+cookie = opened.getheader("Set-Cookie").split(";")[0]
+session = {"Cookie": cookie, "Agent-Braid-View-Key": re.search(rb'name="view-key" content="([^"]+)"', page)[1].decode()}
 profile = next(a for a in sys.argv if a.startswith("--user-data-dir=")).split("=", 1)[1]
 os.makedirs(profile)
 open(os.path.join(profile, "Cookies"), "w").write(cookie)
-rows = json.loads(get("/pending", cookie)[1])["rows"]
+rows = json.loads(get("/pending", session)[1])["rows"]
 print("<html><title>(3) Loom</title><body>" + " ".join(row.get("text", "") for row in rows) + "</body></html>")
 '''
 
@@ -264,8 +266,8 @@ class WholeRunTests(AcceptanceCase):
     def test_rows_that_leave_with_the_row_of_another_session_do_not_count_as_changed_by_their_own_matter(self):
         real, seen = acceptance.Viewer.get, []
 
-        def get(viewer, path, cookie=""):
-            raw, response = real(viewer, path, cookie)
+        def get(viewer, path, session=None):
+            raw, response = real(viewer, path, session)
             if path == "/pending":
                 document = json.loads(raw)
                 ended = any(row["type"] == "turn-ended" for row in document["rows"])

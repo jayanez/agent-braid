@@ -32,6 +32,11 @@ workspace's private result root, for the read-only activity viewer
 ([SPEC-061](../../specs/061-activity-viewer/spec.md)). Copies are never uploaded and are removed
 after 30 days, or oldest first beyond 64 MiB or 1,500 copies.
 
+After `0.1.0-alpha.10`, what the hooks, the inbox sender and `view open` give to that viewer goes through a socket file in a directory that only
+this user can use, and not through a network port. With the viewer stopped they send nothing. Hooks that `0.1.0-alpha.10` or earlier printed still
+use the port, where a program of another user of the computer can listen when the viewer is stopped: it then gets the whole event of the host and the ingest token.
+[Print them again](COMPATIBILITY.md#migration-notes). The page of the viewer uses the port, and accepts only answers of the viewer that opened it.
+
 The packaged skill `telemetry-audit` (`agent-braid telemetry audit-logs`) reads logs that
 the host wrote, not the plugin: the MCP logs of Claude Code about this plugin, for every
 project of the user (`mcp-logs-plugin-agent-braid-agent-braid/*.jsonl` under
@@ -66,15 +71,27 @@ checker that the repository's own configuration names, and a diff could run the
 external diff of a checked-out submodule; a plain clone does not carry such a
 configuration, a repository received as an archive or on a shared directory can.
 A tree entry that names a commit, a tag or a tree as a file counts as a binary
-change, so its pairs are `unknown`. The command `agent-braid check-ownership`
-is not such an analysis: you run it on your own repository under your own Git
-configuration. After `0.1.0-alpha.10` it starts no file system monitor and no
-hook file, and with Git 2.45.1 or later it fetches no missing object. In a partial
-clone that does not have the objects of the comparison, `check-ownership` is
-therefore refused (`ERR-UNOBSERVABLE-SOURCE`) and `report-recovery` answers
-`unknown` (`unobservable`). Fetch them first, for example with
-`git diff --numstat <base> <revision>`, and run the command again. What else Git
-starts for you, such as a clean filter, it can start there too. A working
+change, so its pairs are `unknown`. The commands
+`agent-braid check-ownership`, `report-recovery`, `expand-ownership` and
+`audit-isolation`, which no tool or skill calls, read Git in the same way after
+`0.1.0-alpha.10`: the same environment, the same refusal of an old Git and of a
+working tree whose repository configuration defines a filter or a hook, and a
+private copy of the index. Up to that version they ran under your own Git
+configuration, and could start a filter, a file system monitor or a hook of the
+repository. `report-recovery` answers `unknown` (`unobservable`) for a working
+tree that has files in a submodule, because it does not look for uncommitted work
+there, and for one whose index marks a file assume-unchanged or skip-worktree,
+because Git does not look at that file. You can set that mark, and Git sets it
+itself in a repository with `core.ignoreStat`. `check-ownership` refuses a working
+tree with such a file, and its receipt lists a submodule with files as `unknown`.
+What a sparse checkout left out does not count as marked. As in an analysis, they
+do not list a change of the executable bit alone under `core.fileMode=false`, an
+ignored file, or a change that Git takes away on commit, such as line endings. They
+accept a repository or a working tree only where its Git data is its own and no other
+user of the computer can change the place, as described below. In a
+partial clone that does not have the objects of the comparison, `check-ownership` is refused (`ERR-UNOBSERVABLE-SOURCE`) and `report-recovery`
+answers `unknown` (`unobservable`). Fetch them first, for example with
+`git diff --numstat <base> <revision>`, and run the command again. A working
 tree whose repository configuration defines a clean or process filter is refused
 with that reason; commits of the same repository can still be analyzed. A working
 tree is read without entering its submodules, so nothing a submodule configures
@@ -110,6 +127,39 @@ before the check; both apply the rule before the worktrees are listed and before
 anything is registered. What each
 command does with each kind is in
 [the plugin guide](NATIVE_PLUGINS.md#where-the-git-data-of-a-root-is).
+
+After `0.1.0-alpha.10` the same check also asks whether another user of the
+computer can change the place (`agent_braid/private_place.py`). It runs before an
+analysis of a repository, a registration, `execute`, `recover`, `status`, `verify`,
+`agent-braid analyze-git`, `plan-git`, `prototype-git`, `check-ownership`,
+`report-recovery`, `expand-ownership` and `audit-isolation`, a hook check and in
+`plugin doctor`. It reads:
+
+- the owner, the group, the mode and the access list of each directory and link on
+  the way from the root of the file system to the checkout and to its Git data, of
+  the `.git` entry, of what is at the top of the Git directory and of each of its
+  worktree entries, of what is below `refs`, `reftable` and `logs`, and of the
+  directories below `objects`; on macOS also whether the volume ignores ownership;
+- where a group or an access list lets somebody write or enter: the accounts of the
+  computer with their numbers and groups, and the members of that group, from the
+  system. On a computer that belongs to a directory service the system may ask that
+  service; Agent Braid opens no connection for it;
+- for a command that gets a relative path: the variable `PWD`, where the shell keeps
+  the way to the current directory.
+
+Below a directory that no other user can enter, owner and mode do not count, and no
+access list, account or group is read. No file is opened for this question. The own
+data directories of Agent Braid are looked at in the same way when it uses them.
+
+The accounts and groups stay in the memory of the process until it ends; none of
+them, no owner and no mode is written, counted in telemetry or put in an answer. An answer says that another user can change the
+checkout, without a name or a path. `plugin doctor`, `plugin setup`,
+`plugin register`, `analyze-git`, `plan-git` and `prototype-git` name the directory and the command that closes
+it, and where a skill runs one of them the host's model reads that text. What it does
+not look at: the files below `objects`, what is in another directory of the Git
+directory (`info`, `hooks`, `modules`), what is in the checkout below its top
+directory, and what [`SECURITY.md`](../../SECURITY.md#what-the-git-analysis-still-trusts)
+lists beside these. On Windows it checks nothing.
 
 One value is taken from user configuration: the location of the user's ignore
 file (`core.excludesFile`, or Git's default location), read once with

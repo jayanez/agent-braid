@@ -110,7 +110,7 @@ class Rendering(Base):
         for needle in ("plugin setup --system-one advise", "system-one promote --decision-point DP-1 --go",
                        "--go --confirm <previewDigest>", "Reconnect", "--rollback",
                        "plugin setup --system-one shadow", "plugin setup --system-one off",
-                       "2026-11-30", "2026-12-31", "records nothing", "merge conflict"):
+                       "2026-11-30", "2026-12-02", "2026-12-31", "records nothing", "merge conflict"):
             self.assertIn(needle, text)
 
     def test_main_prints_text_or_json_and_never_writes_the_registry(self):

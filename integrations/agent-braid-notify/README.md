@@ -101,10 +101,11 @@ In the directory `notify` of the Agent Braid data directory, readable only by yo
   most if the main plugin keeps writing, and the file stays near 256 KiB.
 - `mode`, `inbox` and `inbox-text`: your settings.
 
-The text of a question is never stored. With `--inbox-text on` it goes to the viewer on this computer, after the viewer has proved that
-it is the one that you started, and the viewer shows it only if it was started with `--inbox-text`. It stays in memory there.
-Leave `--inbox-text` off where a container shares the runtime directory of the viewer: a process there could receive the
-text, also when the viewer was started without `--inbox-text`.
+The text of a question is never stored. With `--inbox-text on` it goes to the viewer on this computer, through a socket file in a directory that
+only your user can open, and only if that viewer was started with `--inbox-text`. Otherwise the viewer gets the question without its text. The text
+stays in memory there. To remove a text that the viewer already holds, stop the viewer; `--inbox-text off` stops new ones only.
+Leave `--inbox-text` off where a container that you do not trust shares the runtime directory of the viewer and runs as your
+user: it could take the place of the viewer.
 
 Uninstalling leaves these files. `launch plugin delete-data` removes the record and keeps the settings, so that a plugin
 that you turned off does not come back on; `--reset` removes the settings.

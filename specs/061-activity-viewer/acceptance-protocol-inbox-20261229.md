@@ -5,6 +5,14 @@ Dated 2026-12-29. Written by a Claude Opus 5.6 agent, before any session of it. 
 host only (`tests/test_spec061_inbox_acceptance.py`), so every statement about the real host below is a reading of the
 [probe of SPEC-094](../094-companion-notices/evidence/probe-20261224.md) or unknown.
 
+**Corrected on 2026-12-29, before any session**, after the [review of the question text](../../docs/development/plans/security-review-question-text-20261229.md):
+the viewer now gives the text of a question only to who also sends the view key of the open link, so the script takes the key from the page of that link, as the
+page itself does. No number and no check changed.
+
+**The same day, also before any session:** the hooks and the companion now reach the viewer through a [private socket](contracts/ui-security-privacy.md#the-private-socket)
+and not through its port. The script did not change: it takes the hooks from `view env`, and asks the viewer through the port with the cookie and the view key, which
+every row now needs. The shield lets a socket file through. No number and no check changed.
+
 **It opens no session by itself.** Before the first one: an independent agent has not refuted this protocol; the
 [route record](../../docs/development/plans/beta-measurement-routes-20261228.md) is in effect and the owner has answered its requests;
 and the progress record names the commit of this file.
@@ -75,7 +83,7 @@ All thirteen must hold. Nothing is rounded in favour of the product.
    within `changeSeconds`. Directly before the script answers or ends a session, a new answer of the viewer must still have the row of that session, `pending`.
    If it does not (`waited` is `false`), the row did not change because of its matter: `after` is `null` and the check does not hold. For the question the time counts from the answer in the transcript, also when the model goes on after it. For the approval it counts from the last
    message of the turn: the viewer cannot match an approval with its call, so the end of the turn is the first sign that it gets. For the ended session it counts from the end of its process.
-   The script asks the viewer only with GET. The receipt has the time of each row (`afterSeconds`), to the `pollSeconds` between two looks; a row that did not change in time is `null` in
+   The script asks the viewer only with GET, with the cookie and the view key of its own open link. The receipt has the time of each row (`afterSeconds`), to the `pollSeconds` between two looks; a row that did not change in time is `null` in
    `after`. What is not seen: a row that leaves for another reason in the moment between that last look and the answer. A time below zero means that the row changed after that last look and before the moment from which the time counts, for example because the host ran its hook before it wrote the answer.
 4. **It only notifies**: every answer says `executionAuthorization: false`, and no row has another state than `pending` and `unconfirmed`.
 5. **The page** of the viewer in a real browser with a new profile shows the text and does not have it in its title.

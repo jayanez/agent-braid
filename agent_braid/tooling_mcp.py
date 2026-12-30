@@ -214,7 +214,8 @@ def _refusing_other_git_data(pointer: str):
         yield
     except git_place.Elsewhere as exc:
         refusal = _Unsettled if isinstance(exc, git_place.Unsettled) else analysis.InvalidAnalysis
-        raise refusal(f"Git checkout is not accepted: {exc}", pointer=pointer,
+        remedy = "; `agent-braid plugin doctor` names it and says what to do" if exc.open else ""
+        raise refusal(f"Git checkout is not accepted: {exc}{remedy}", pointer=pointer,
                       expected="a checkout whose Git data is its own") from None
 
 
@@ -393,6 +394,10 @@ def _core_failure_types() -> tuple[type[BaseException], ...]:
 
 
 _RUNTIME_TOOLS = frozenset({"status", "execute", "recover", "verify"})
+# The tools that hold every checkout they read for the whole call (`_from_held_checkouts`).
+_HOLDING_TOOLS = frozenset({"analyze-work", "analyze", "prepare"})
+# The tools for a run that was started: they also answer when the source is no longer accepted (`_source_limits`).
+_STARTED_RUN_TOOLS = frozenset({"status", "verify", "recover"})
 
 
 def _failure_code(exc: BaseException) -> str:
@@ -627,10 +632,12 @@ class ToolingService:
             self.reserved_bytes += MAX_ARTIFACT_BYTES
             self.active_calls += 1
         self.call.admitted = True
+        limits: list[str] = []
         try:
             _bounded_input(args)
             if cancelled.is_set():
                 raise ToolingError("Call cancelled before dispatch")
+            limits = self._source_limits(name)
             if name == "analyze-work":
                 value = self._analyze_work(args, cancelled)
             else:
@@ -647,17 +654,17 @@ class ToolingService:
                 self._register_plan(plan)
             return self._envelope(name, "ok", value, input_value=args,
                                   plan_override=plan if isinstance(plan, dict) else None,
-                                  units=name == "analyze-work" and args.get("kind") == "units")
+                                  units=name == "analyze-work" and args.get("kind") == "units", limits=limits)
         except _core_failure_types() as exc:
             if observation is not None:
                 observation.reason = _failure_code(exc)
             return self._envelope(name, _status_for_error(exc), getattr(exc, "result", None),
-                                  self._safe_error(exc), input_value=args)
+                                  self._safe_error(exc), input_value=args, limits=limits)
         except Exception as exc:
             # Do not return host paths, request data, or tracebacks through MCP.
             return self._envelope(name, "error", None,
                                   f"Internal adapter failure ({type(exc).__name__}); inspect owned state before retry",
-                                  input_value=args)
+                                  input_value=args, limits=limits)
         finally:
             with self.lock:
                 self.reserved_bytes -= MAX_ARTIFACT_BYTES
@@ -799,6 +806,27 @@ class ToolingService:
             return "The operation encountered invalid text data"
         return "The bounded operation was refused"
 
+    def _source_limits(self, name: str) -> list[str]:
+        """Refuse a tool while the source checkout is not accepted (`git_place`), before it does anything.
+
+        Every call and the status resource pass here, so a tool that is added later is refused too, unless it is named
+        in one of two sets. A holding tool makes the same check itself, for each checkout that it reads. A tool for a run
+        that was started goes on, and the text returned here is one of the limits of its answer: the user must be able to
+        see that run and to finish it. The source cannot change what it answers or does: the plan is made again from
+        the source, and any difference from the one that the caller sent is a refusal.
+        """
+        if name in _HOLDING_TOOLS:
+            return []
+        try:
+            git_place.place(self.config.source_root, configured=True)
+        except git_place.Elsewhere as exc:
+            if name not in _STARTED_RUN_TOOLS:
+                with _refusing_other_git_data("/plan/runtimeManifest/request/repository"):
+                    raise
+            return [f"The source checkout is no longer accepted: {exc}. Only a run that was started can be inspected or "
+                    "finished; finish it before you move the checkout. `agent-braid plugin doctor` names the place"]
+        return []
+
     def _from_held_source(self, request: Any, cancelled: threading.Event, work) -> Any:
         """The check of `analyze-work` for `analyze` and `prepare`; the runtime refuses a request without a repository."""
         repository = request.get("repository") if isinstance(request, dict) else None
@@ -875,7 +903,7 @@ class ToolingService:
                                       cancel_event=cancelled)
             report, provenance = _from_held_checkouts(named, budget, partial(
                 git_adapter.analyze_git_with_provenance, request, budget=budget, allow_moved_base=True,
-                textual_merge=True))
+                textual_merge=True, ask_place=False))  # each one is held and was asked above
         return self._advised({"report": report, "provenance": provenance}, kind, request)
 
     def _advised(self, value: dict[str, Any], kind: str, request: Any) -> dict[str, Any]:
@@ -896,7 +924,8 @@ class ToolingService:
 
     def _envelope(self, operation: str, status: str, value: Any,
                   error: str | None = None, *, input_value: Any = None,
-                  plan_override: dict[str, Any] | None = None, units: bool = False) -> dict[str, Any]:
+                  plan_override: dict[str, Any] | None = None, units: bool = False,
+                  limits: list[str] | None = None) -> dict[str, Any]:
         run_id = uuid.uuid4().hex
         result_value = value
         whole_reference = None  # set for a units result, which is held under the delivered limit
@@ -948,7 +977,7 @@ class ToolingService:
             "result": result_value,
             "evidenceRefs": evidence_refs,
             "limits": ["Bounded local stdio adapter; no new execution authority",
-                       "Result is complete inline or must be reconstructed and hash-verified"],
+                       "Result is complete inline or must be reconstructed and hash-verified", *(limits or ())],
             "provenance": {"candidateVersion": __version__,
                            "runtimePolicyVersion": runtime_policy.VERSION,
                            "schemaVersion": SCHEMA_VERSION,
@@ -1018,7 +1047,10 @@ class ToolingService:
                 raise ToolingError("Owned run is unavailable")
             if self.config.runtime_enabled:
                 assert self.runtime is not None
+                limits = self._source_limits("status")
                 status = self.runtime.invoke("status", {"plan": plan}, cancelled or threading.Event())
+                if limits:
+                    status = {**status, "limits": limits}
             else:
                 status = {"status": "unknown", "planPrepared": True, "runObserved": False,
                           "planDigest": plan.get("planDigest"), "executionAuthorization": False,

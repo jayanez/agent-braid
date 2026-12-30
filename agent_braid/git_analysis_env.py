@@ -132,15 +132,10 @@ hook check:
 A repository that needs such a program for an honest answer gets ``unknown``
 for the path, or a refusal with its reason, from the caller.
 
-One caller is not an analysis in this sense: the ownership audit
-(``ownership_cli``) borrows the adapter's command runner. The user runs it on the user's own repository, under the
-user's own Git configuration and not under ``analysis_environment()``. For it the runner turns off
-the file system monitor and the hook files, which no answer needs, and the fetch of a missing object. An answer can need that
-object in a partial clone; the command then refuses, or says ``unknown``, until the user fetches it. What stays: a clean or
-process filter, which a comparison of the user's files can need, a hook that the
-configuration itself defines, and what ``git status`` starts in a submodule. Its three other
-commands are accepted in exactly the forms of ``AUDIT_FORMS``. No analysis,
-merge or hook check uses them (``tests/test_git_repository_programs.py``).
+The ownership commands (``ownership_cli``) borrow the adapter's command runner and its environment, and ask for three
+things as an analysis does: a Git that knows the environment, a working tree without a filter or a hook in its
+configuration, and a private index. Two commands that no analysis uses, and that start no program, are accepted for them in
+exactly the forms of ``AUDIT_FORMS`` (``tests/test_git_repository_programs.py``).
 """
 
 from __future__ import annotations
@@ -196,11 +191,10 @@ READ_COMMANDS = frozenset({
 # .gitmodules, which a clone brings), and starts nothing inside it. "none" would, for a diff of a working tree.
 DIFF_OPTIONS = ("--no-ext-diff", "--no-textconv", "--submodule=short", "--ignore-submodules=dirty")
 _REFUSED_OPTIONS = ("--ext-diff", "--textconv", "--filters", "--submodule", "--ignore-submodules")
-# The ownership audit only; `git status` enters submodules and is no command of an analysis.
+# The ownership commands only.
 AUDIT_FORMS = (
     ("ls-tree", "-r", "-z", "--full-tree"),
     ("worktree", "list", "--porcelain", "-z"),
-    ("status", "--porcelain=v1", "-z", "--untracked-files=all"),
 )
 
 

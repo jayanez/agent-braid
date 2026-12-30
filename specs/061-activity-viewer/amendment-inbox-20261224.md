@@ -10,7 +10,7 @@
 
 This file is the amendment. The edits it requires in `spec.md`, `tasks.md`, `validation-plan.md`, `assurance.json` and the contracts are made by the implementing pull request (T093), not here. The one exception is a dated pointer to this file in `spec.md`, added on 2026-12-24; it changes no requirement.
 
-**Note of 2026-12-29.** The [security review of the inbox](../../docs/development/plans/security-review-inbox-20261229.md) decided the case of the stale owner file: question text travels only after the viewer has proved itself ([The proof before a text](#the-proof-before-a-text)). The source switch and the sender of T092 are built. No release has them, and no host session ran.
+**Note of 2026-12-29.** The [security review of the inbox](../../docs/development/plans/security-review-inbox-20261229.md) decided the case of the stale owner file: question text travels only after the viewer has proved itself ([The proof before a text](#the-proof-before-a-text)). Later the same day a private socket took the place of the port and of that proof ([The private socket](#the-private-socket-2026-12-29)). The source switch and the sender of T092 are built. No release has them, and no host session ran.
 
 ## Authority
 
@@ -44,10 +44,10 @@ The sender is `agent-braid plugin hook-check --handler <H3|H4|H5|H6>`, the hook 
 2. It runs the registered-workspace test of `hook-check` (SPEC-094, step 4). When the hook `cwd` is not inside a registered workspace or a registered worktree, it does nothing more. **Sessions outside a registered workspace are not reported.**
 3. It builds the envelope from the closed field list below and drops everything else in memory.
 4. It looks in the viewer runtime directory for files named `view-owner-<port>` that a running viewer holds locked. With none, or more than one, it stops. A file without that lock does not count ([The owner file and its lock](#the-owner-file-and-its-lock)).
-5. It reads the ingest token from its owner-only file, connects, looks at the lock again and only then posts the envelope to `http://127.0.0.1:<port>/hook/pending`, with proxies disabled and a total time limit of 1.5 s.
+5. It reads the ingest token from its owner-only file, connects to the private socket of that viewer (2026-12-29; before, to its port), looks at the lock again and only then posts the envelope to `/hook/pending`, with a total time limit of 1.5 s.
 6. It prints `{}` and exits 0 in every case. It never retries and never queues. The companion's wrapper prints nothing for these handlers.
 
-The sender is the only new code that opens a connection, and only to `127.0.0.1`.
+The sender is the only new code that opens a connection. It opens none to the network: [The private socket](#the-private-socket-2026-12-29).
 
 The sender holds its own time limit, because nothing else is known to: the host documentation says the host enforces no timeout on an `async` hook once it runs in the background. The probe saw only that a sleeping background handler was still alive after 15 s (O4.8). The companion's wrapper adds a watchdog as a second bound (SPEC-094, The wrapper). The documentation also says that in a `-p` run `async` hooks still running at the end are killed, so a non-interactive run can lose events, the `Stop` event above all. A failure of the sender is recorded by the companion as a content-free failure line (SPEC-094 REQ-014) that holds no identifier.
 
@@ -66,7 +66,7 @@ To undo: if the owner names a second command that a hook may launch, a dated ame
 | `toolUseId` | host identifier | H4 only. Salted in the same way |
 | `agentId` | host identifier | H4 only, and only when the input has it. Salted in the same way |
 | `branch` | at most 256 characters, free-text rule | Always present, because only a `cwd` inside a registered workspace is forwarded; read with `git` under the same rule as the rest of `hook-check` in SPEC-094 |
-| `text` | at most 2,000 characters, free-text rule | H4 only, only with both switches on, and only after the proof of the viewer. Only the question strings of the `AskUserQuestion` call: no option labels, no header, never an answer |
+| `text` | at most 2,000 characters, free-text rule | H4 only, and only with both switches on. Only the question strings of the `AskUserQuestion` call: no option labels, no header, never an answer |
 
 The envelope never carries `cwd`, a path, `tool_input`, `tool_response`, a prompt, a message, `transcript_path`, the notification message or title, or a timestamp. Waiting time is measured by the viewer from the moment it receives the envelope.
 
@@ -128,15 +128,15 @@ Without the viewer's own hooks no `PostToolUse` and no `SessionEnd` reaches the 
 
 ### Question text
 
-Off by default. It is shown only when both are on: the source switch of the companion (`agent-braid plugin notices --inbox-text on`) and the viewer flag `serve --inbox-text`. With either off, the text is dropped: at the source it never leaves the hook process, and at the viewer it is discarded before the row is stored.
+Off by default. It is shown only when both are on: the source switch of the companion (`agent-braid plugin notices --inbox-text on`) and the viewer flag `serve --inbox-text`. With either off, it never leaves the hook process (since 2026-12-29 the sender reads the switch of the viewer in its owner file), and a viewer without its switch discards any text that arrives.
 
 Text means only the question strings of an `AskUserQuestion` call seen by H4, at most 2,000 characters. It holds no option labels, no header, nothing from H5 or H6, and never an answer.
 
-T095 decided on 2026-12-29 what happens before a text travels: the viewer proves itself first ([The proof before a text](#the-proof-before-a-text)). Without that, a foreign process that has the port of a viewer that has just ended could receive question content. A relay from a container that shares the runtime directory stays possible.
+T095 decided on 2026-12-29 what happens before a text travels: the viewer proves itself first ([The proof before a text](#the-proof-before-a-text)). Without that, a foreign process that has the port of a viewer that has just ended could receive question content. Since the change to [the private socket](#the-private-socket-2026-12-29) no text goes to a port, so there is nothing to prove, and a relay from a container has nothing to pass on.
 
-When on, the text lives only in the inbox object in process memory, is returned only by `GET /pending` to a client with the read credential, and is destroyed with its row. It is never part of a Loom event, `/events`, `/snapshot`, a recording, a replay, an export, telemetry, a log line or standard output. Answers are never read.
+When on, the text lives only in the inbox object in process memory, is returned only by `GET /pending` to a client with the read cookie and the view key, and is destroyed with its row or earlier ([corrections of 2026-12-29](#corrections-after-the-review-of-the-question-text-2026-12-29)). It is never part of a Loom event, `/events`, `/snapshot`, a recording, a replay, an export, telemetry, a log line or standard output. Answers are never read.
 
-Said plainly: with both switches on, every client that holds the Loom read cookie can read the question text. SPEC-093 REQ-005 rejects a Loom read credential at every interactive endpoint, so this is weaker than REQ-005. It is the exception the owner authorized in decision 18. The specification file of SPEC-093 is not edited, because decision 18 authorizes the amendment of SPEC-061 and no other; the exception is recorded in a separate [dated note](../093-switchboard-pilot/req005-inbox-exception-note-20261224.md) in the SPEC-093 folder, limited to this inbox.
+Said plainly: with both switches on, every tab that opened the viewer with its link can read the question text (until 2026-12-29 the Loom read cookie alone was enough). SPEC-093 REQ-005 rejects a Loom read credential at every interactive endpoint, so this is weaker than REQ-005. It is the exception the owner authorized in decision 18. The specification file of SPEC-093 is not edited, because decision 18 authorizes the amendment of SPEC-061 and no other; the exception is recorded in a separate [dated note](../093-switchboard-pilot/req005-inbox-exception-note-20261224.md) in the SPEC-093 folder, limited to this inbox.
 
 "Memory only" also binds the browser:
 
@@ -149,9 +149,9 @@ Said plainly: with both switches on, every client that holds the Loom read cooki
 | Route | Credential | Behaviour |
 |---|---|---|
 | `POST /hook/pending` | ingest bearer | Accepts one envelope of at most 16 KiB; the response body is always empty and the status is 204 or a refusal status; an invalid envelope, a raw hook payload among them, is refused with an empty body and counted |
-| `GET /pending` | read cookie | Returns the rows, the overflow count and the absence statements as JSON, with `Cache-Control: no-store`. With both text switches on, the rows include question text |
+| `GET /pending` | read cookie and view key (2026-12-29) | Returns the rows, the overflow count and the absence statements as JSON, with `Cache-Control: no-store`. With both text switches on the rows include question text |
 
-Both keep the existing checks of REQ-004: loopback bind, `Host`, `Origin` and cross-site refusal, method and size limits.
+Since 2026-12-29 `/hook/pending` is served on the private socket and answers `410` on the port. Both keep the existing checks of REQ-004: loopback bind, `Host`, `Origin` and cross-site refusal, method and size limits.
 
 ## Requirements
 
@@ -164,7 +164,7 @@ Both keep the existing checks of REQ-004: loopback bind, `Host`, `Origin` and cr
 - REQ-043: The inbox, its routes and the sender MUST NOT grant, deny or answer anything: no route has an effect on a host, no row is a control, and every inbox response carries `executionAuthorization: false`. No later version may grant a permission.
 - REQ-044: The inbox MUST hold at most 256 rows and at most 2,000 characters of text per row, and MUST show the count of rows it could not hold.
 - REQ-045: The envelope MUST NOT carry a path, `cwd`, tool input, tool output, a prompt, a message or a timestamp; identifiers MUST be salted on arrival, with the same per-instance key and input form as on `/hook/claude`; and an envelope MUST be sent only for a `cwd` inside a registered workspace.
-- REQ-046: The sender MUST read the ingest token only from its owner-only file, MUST send it only to `127.0.0.1`, and MUST NOT place it in an argument, an environment value, a log or any output.
+- REQ-046: The sender MUST read the ingest token only from its owner-only file, MUST send it only to the private socket of the viewer (2026-12-29; before, only to `127.0.0.1`), and MUST NOT place it in an argument, an environment value, a log or any output.
 
 ## Acceptance scenarios
 
@@ -186,7 +186,7 @@ Both keep the existing checks of REQ-004: loopback bind, `Host`, `Origin` and cr
 
 **SC-045:** Given hook inputs with sentinels in `cwd`, `tool_input`, `tool_response`, the prompt and the notification message, in a registered and in an unregistered workspace, when the sender runs, then no sentinel is in the posted body, the body for the registered workspace holds the branch and only the fields of its handler, nothing is posted for the unregistered workspace, two viewer runs give different stored identifiers for the same session, and within one run the same session identifier received on `/hook/claude` and on `/hook/pending` gives the same stored value. Covers REQ-045.
 
-**SC-046:** Given a running viewer and a process listing taken while the sender runs, when arguments, environment and output are searched for the token, then there are zero matches, and a sender pointed at a non-loopback address sends nothing. Covers REQ-046.
+**SC-046:** Given a running viewer and a process listing taken while the sender runs, when arguments, environment and output are searched for the token, then there are zero matches, and the sender opens no network connection (2026-12-29; before: a sender pointed at a non-loopback address sends nothing). Covers REQ-046.
 
 **SC-047 (acceptance on a host):** Given three Claude Code sessions in an isolated profile with the companion enabled, each inside a registered workspace, one waiting for an approval, one waiting for an answer to a question whose text holds a sentinel, and one that has finished its turn, when the viewer is open, then three rows appear with the correct type and session; when each matter is answered in the host, then each row is removed or becomes `unconfirmed` without any action in the viewer; when the viewer is closed and the same three situations are repeated, then no session is delayed compared with a run without the companion; and the sentinel is found nowhere on disk under the isolated profile, the Agent Braid data and runtime directories and the browser profile directory used for the viewer. The host's own session transcript holds the question by the host's design, is host-owned storage, and is outside this search. Covers REQ-038, REQ-039, REQ-040, REQ-042.
 
@@ -269,7 +269,7 @@ This is input, not the decision. T095 decides whether the lock is a strict enoug
 
 What was tested, on macOS arm64 (Python 3.12 and 3.13) and in a Linux arm64 container (Python 3.13), with this checkout. After `SIGKILL` the owner file stays with a free lock. A foreign listener on that port then received no connection from the sender, for H3 to H6, nor from `view open`. When the viewer was killed and its port taken between the first look at the lock and the connection, the listener received a connection and no byte. The next viewer, on another port, removed the file, wrote a new ingest token and received the next envelope; it refused the old token. A crash and a power loss were not tested; the kernel releases the lock in both.
 
-What is left:
+What is left (as written on 2026-12-24 and 2026-12-25; what [The private socket](#the-private-socket-2026-12-29) changed is there):
 
 - **The order in which the kernel closes a dying viewer.** The second look proves that the connection reached the viewer, because the viewer has its port for as long as it has the lock. When the process is killed, the kernel closes the port and the lock one after the other. If the port goes first, another process could bind it, receive the connection and pass the second look before the lock goes. That needs a process that keeps trying to bind the port and wins within that instant. It was not observed and not measured. It would then receive one envelope and the ingest token, as listed below.
 - **Another network namespace.** A container that shares the runtime directory and the kernel with the host, but not its network, sees the lock held while `127.0.0.1` is its own. A process that listens on that port inside the container would receive the envelope and the token.
@@ -286,27 +286,80 @@ What the token is worth. It opens the ingest routes only (`/hook/pending`, `/hoo
 
 ### The proof before a text
 
+**Removed on 2026-12-29, after [The private socket](#the-private-socket-2026-12-29) was built.** No release had it. The section stays as the reason for what replaced it.
+
 Built on 2026-12-29, for an envelope with a `text` only. Undo: refuse a `text` in `view_forward._body` again; then question text needs another answer.
 
 1. The sender opens its one connection, looks at the lock again and sends the head of the request with `Agent-Braid-Challenge`, 256 random bits, and without the body.
-2. The viewer checks the ingest token and the size as always. Then it answers `100 Continue` with `Agent-Braid-Proof`, the HMAC-SHA256 of the challenge with its owner token as the key, and reads the body.
-3. The sender computes the same answer from the owner file that it holds open. It sends the body only if the answer is equal, byte for byte. With any other answer it stops with `refused`, and without one with `timeout`.
+2. The viewer checks the ingest token and the size as always. Then it answers `100 Continue` with `Agent-Braid-Proof`, the HMAC-SHA256 of the challenge with its owner token as the key, and reads the body. The proof has another form when the viewer runs without `--inbox-text`.
+3. The sender computes both answers from the owner file that it holds open. It sends the body only if the answer is equal to one of them, byte for byte, and without the text if it is the one of a viewer that shows none. With any other answer it stops with `refused`, and without one with `timeout`.
 
 The owner token is new at every start and does not travel here. So whoever has the port of a viewer that has ended cannot give the answer, also with the ingest token in hand, and an answer to another challenge is worth nothing. This closes the first point of the list above, the dying viewer, for the text and for the rest of that envelope. **It does not close it for the ingest token, which is in the head, nor for an envelope without a text.**
 
-**The second point, the other network namespace, is closed only against a listener that cannot reach the live viewer.** The proof is not bound to the connection: the viewer answers any challenge that comes with the ingest token, and the sender puts both in the head that it gives to the listener. So a listener in the container that can also reach the port of the viewer on the host, through a helper process or a forwarded port, can pass the head on, return the proof and receive the text. The switch at the source is enough for that: the viewer gives the proof before it reads the body, also without its own `--inbox-text`. This was found in the review of 2026-12-29. The mechanism was reproduced on one computer, with the connection of the sender led to a listener; a real container was not tried. Do not turn on the switch at the source where a container shares the runtime directory.
+**The second point, the other network namespace, is closed only against a listener that cannot reach the live viewer.** The proof is not bound to the connection: the viewer answers any challenge that comes with the ingest token, and the sender puts both in the head that it gives to the listener. So a listener in the container that can also reach the port of the viewer on the host, through a helper process or a forwarded port, can pass the head on, return the proof and receive the text. Since the correction of the same day it gets the text only from a sender whose live viewer runs with `--inbox-text`; without that switch it gets the envelope without the text. This was found in the review of 2026-12-29. The mechanism was reproduced on one computer, with the connection of the sender led to a listener; a real container was not tried. Do not turn on the switch at the source where a container shares the runtime directory.
 
 A process of the same user can read the owner file, so against it nothing changes.
 
 A viewer of `0.1.0-alpha.10` that still runs does not know the challenge. With the source switch on it gets no question, and the record gets `timeout`; restart the viewer after an update.
 
+### The private socket (2026-12-29)
+
+[Design V](../../docs/development/plans/security-rest-judgement-20261229.md#43-v-one-private-socket-to-the-viewer), for the findings I1, I2, I7 and the second half of I4. The
+[contract](contracts/ui-security-privacy.md#the-private-socket) has the rules and what each mix of old and new does. What differs from the design, and why:
+
+1. **The proof is removed.** It answered two questions. Whether the listener is the viewer: nobody but the user can listen in a directory to which nobody else has access (point 7), so the port that the proof guarded is not
+   used any more. Whether the viewer shows text: a third line of the owner file says it, and the sender reads that line from the file whose lock it looks at before and after it connects.
+   Without `--inbox-text` the file is byte for byte the one of `0.1.0-alpha.10`. Each attack that the proof stopped has a test that still stops it, and the relay, which it did not stop, gets nothing.
+2. **The socket exists before the owner file** and goes before it, so no sender is sent to a socket that is not there yet. The design had the other order.
+3. **A path that is too long works.** Viewer and senders make the checked directory their working directory for that call and use the name alone, in place of a refusal. That also ties the connection to
+   the directory that was checked, and not to whatever has its path a moment later.
+4. **Only a socket is taken for a leftover.** A link, a file, a pipe or a directory with that name stops the start and stays where it is. The design removed any file.
+5. **A hook on the port gets `410` only with the right token**, and `404` without it, as any request there. Otherwise another user could make the page tell the user to replace the hooks.
+6. **The inbox rows need the view key too.** The page and the acceptance script send it already, so nothing needed the rows without it, and another local web server with the cookie could read the type, the tool, the branch and the
+   waiting time of each row. A tab without the key says how to get a link, as for the rest.
+7. **Private means more than the mode** (after an independent review, the same day). The first version looked at the owner and the mode. On macOS a new directory gets the access list of the one
+   above it, and with such a list another user may connect, read both tokens and replace the socket, by the entries that `ls -le` shows; no second account was there to try it. Then a
+   text was sent, where the proof had still held it back from a user who could add and remove files and not read them. Now viewer, inbox sender, `view open` and `view env` ask
+   `private_place.private`, which finding 38 of the table asked for. The printed hook cannot: the [contract](contracts/ui-security-privacy.md#the-private-socket) has that limit.
+8. **A full queue is waited for** (the same review). A socket file turns a connection away at once where a port let it wait, so a burst lost notices with `unreachable`. With 60 senders at the same moment, two runs each: before, 57 and 50 were `sent`
+   in the Linux container and 60 and 51 on macOS; now all, and also all of 120.
+
+Both tokens and the second look at the lock stay. A program of the user that may connect and may not read files has no token, and the second look ties the answer to the owner file that was read.
+
+What was run: macOS arm64 with Python 3.13, and Linux arm64 (Python 3.13.18, container without network) with the viewer and the senders as one user and the attacker as another. There the other user could not connect, make a socket,
+list, remove, move or see anything in the directory; with its 32 connections on the port a question was `sent` and `view open` worked; on the port of a killed viewer it received no connection, while the hook of `0.1.0-alpha.10`
+gave it payload and token; and a directory of its own in the place of the runtime directory received nothing. With the viewer in one container and the sender in another that shares only the runtime directory, the question reached the
+viewer, and a listener of the other user on the same port number received nothing. Not run: a host session, an earlier macOS, a crash of the system, a container that shares a directory with a macOS computer.
+
+What is left:
+
+- **The port.** Any user can hold its 32 connections, and then the page does not load. No event is lost by that.
+- **Hooks that `0.1.0-alpha.10` printed.** They post to the port until the user replaces them, also when the viewer is stopped and somebody else has the port.
+- **A process of the same user**, also in a container that shares the runtime directory: it can read the tokens and put a socket of its own there.
+
+Undo: revert the commit that adds this section, and with it the proof returns.
+
+### Corrections after the review of the question text (2026-12-29)
+
+The [review](../../docs/development/plans/security-review-question-text-20261229.md) found nine points about the text path. What changed here:
+
+- **The page drops the text when the viewer does not answer (Q2).** After a failed request, a refusal or 10 seconds without an answer the rows stay, marked as out of date, and their texts go. The next good answer brings them back.
+- **Both switches are needed for the text to leave the hook (Q3).** Since [The private socket](#the-private-socket-2026-12-29) a line of the owner file says it, and the rest of this point is history. See [The proof before a text](#the-proof-before-a-text). No release has a sender or a viewer with the proof, so no released version changes. Between builds: a sender with this correction and a viewer with the first form of the proof work as before, and the text leaves also when that viewer discards it; a sender of the first form gets `refused` from a viewer with this correction that runs without `--inbox-text`, and that question has no row. Sender and viewer are one package: restart the viewer after an update.
+- **No question is taken for the name of a field (Q4).** The viewer's own hooks give the names of dropped fields to `/snapshot`. For an `AskUserQuestion` call it no longer looks below `tool_input` and `tool_response`.
+- **A row that becomes `unconfirmed` loses its text (Q5).** The row and its state stay, so REQ-039 holds. The price: a question of a subagent that is still open when the main turn ends keeps its row without the text. Turning off the switch at the source does not remove a text that the viewer has; stopping the viewer does.
+- **The browser is asked not to translate the text (Q6)**, with `translate="no"`.
+- **The text cannot pass for a sentence of the panel (Q8).** A fixed line says that the agent asks, and the text has a border. A text with characters nobody sees is not kept.
+- **No core file of the viewer (Q9).** With `--inbox-text` its limit is 0. So is the limit of the hook process, before it reads its input and whatever the switches say: first for H4, and later on 2026-12-29 for every handler.
+- **The read cookie alone does not give the text (Q1).** A browser sends it to every port of `127.0.0.1`, so another local web server can hold it. The page of the open link has a second secret, the [view key](contracts/ui-security-privacy.md#the-view-key), and `GET /pending` returns a text only with it. Since [The private socket](#the-private-socket-2026-12-29) it returns nothing without it. The same key is needed for `/snapshot`, `/events`, the frames and `/v1/usage`. The page keeps the key in `sessionStorage`. That is not inbox data, so REQ-040 and the scan of SC-040 stay as they are.
+- **A page that is still open does not believe another program (seen in the judgement of the private socket).** After the viewer has stopped, a program of another user can take the port and answer `/pending`. Every answer of the viewer now has a second secret, the [answer key](contracts/ui-security-privacy.md#the-answer-key), which the page never sends. An answer without it is not used and ends the page.
+
 ## Security and privacy
 
 - The viewer still takes no part in a host decision (REQ-037, REQ-043).
-- Question text is double opt-in and memory only, in the viewer process and in the browser (REQ-040). With both switches on, the Loom read cookie is enough to read it. Answers are never read.
+- Question text is double opt-in and memory only, in the viewer process and in the browser (REQ-040). With both switches on, it takes the read cookie and the view key of an opened link to read it (2026-12-29). Answers are never read.
 - The envelope is reduced at the source, before anything leaves the hook process, and it is sent only for a `cwd` inside a registered workspace (REQ-045).
 - The ingest token stays out of arguments, environment and logs (REQ-046).
-- Residual risk, already recorded in ADR 0032 for the existing hooks: another local process that holds the port of a viewer that has stopped receives what a hook sends there. For the sender, a stale owner file no longer leads there, because only a file that a running viewer holds locked counts; [what is left](#the-stale-owner-file-input-for-t095) is listed. With text on, such a process would also receive question content. So a text travels only after the proof of the viewer (T095, 2026-12-29; item 14 of the record of T089), which leaves a [relay from a container](#the-proof-before-a-text).
+- Residual risk, already recorded in ADR 0032 for the existing hooks: another local process that holds the port of a viewer that has stopped receives what a hook sends there. For the sender, a stale owner file no longer leads there, because only a file that a running viewer holds locked counts; [what is left](#the-stale-owner-file-input-for-t095) is listed. With text on, such a process would also receive question content. So a text first travelled only after the proof of the viewer (T095, 2026-12-29; item 14 of the record of T089). Since [The private socket](#the-private-socket-2026-12-29) nothing that Agent Braid prints or runs now sends to a port.
 
 ## Risks and assumptions
 

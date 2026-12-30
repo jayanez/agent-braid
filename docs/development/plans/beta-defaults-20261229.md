@@ -81,7 +81,7 @@ function by name.
 | `plugin delete-data` | new | No. A command that asks one question; `--yes` skips it. No answer deletes nothing. Laboratory stores stay unless `--include` names them |
 | `plugin hook-check` | new | No. Nothing in the main plugin calls it (F18) |
 | `plugin notices` | new | No. It shows the settings, and writes one only with an option. **With the companion installed, notices (`warn`) and the events for the inbox (`on`) are both on** |
-| Inbox text | new | No, in both places: `view serve --inbox-text` and `plugin notices --inbox-text`, both off by default. With the second one on, the hook sends the text of a question to the viewer after the viewer has proved itself |
+| Inbox text | new | No, in both places: `view serve --inbox-text` and `plugin notices --inbox-text`, both off by default. With the second one on, the hook sends the text of a question only to a viewer that has proved itself and runs with the first one |
 | Inbox route `/hook/pending` | new | Yes, while `view serve` runs. No released hook sends to it |
 | Moved base and textual merge of the MCP tool `analyze-work` for Git (`tooling_mcp.py:848`) | new | **Yes, for every request, without a switch.** They only read the repository. In the command `analyze-git` both are off |
 | `check-ownership` | older (2026-10-27) | No. A command; it writes one receipt to the file that `--output` names |

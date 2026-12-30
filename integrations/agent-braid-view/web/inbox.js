@@ -3,17 +3,19 @@
 //
 // It reads /pending every few seconds and shows its rows, oldest first. It only notifies: a row is never a control,
 // and an answer or an approval is given in the host session the row names. The data stays in the variables below;
-// nothing here writes to browser storage or puts them in a URL. Question text appears in its row and nowhere else:
+// nothing here writes to browser storage or puts them in a URL. The text of a question goes as soon as an answer of the viewer is missing. Question text appears in its row and nowhere else:
 // not in the page title, not in the announcement and not in a system notification.
 //
 // With no row the panel stays, in a compact form: it says that nothing reported is waiting, or that no session has
 // reported yet, and what the inbox cannot see, so an empty inbox is never presented as proof that no agent waits.
 // Until a server answers /pending the panel is hidden and nothing on the page changes.
 
+import { ask, sessionOver } from "./session.js";
 import { formatDuration } from "./state.js";
 
 const POLL_MS = 5000;
 const MAX_POLL_MS = 60000;
+const ANSWER_MS = 10000; // the viewer itself ends a request after this time
 const MAX_SESSIONS_LISTED = 8;
 const NOTIFICATION_TAG = "agent-braid-inbox"; // one notice at a time: a new one replaces the last
 
@@ -56,7 +58,9 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
         row.toolName ? [h("span", { class: "inbox-tool" }, row.toolName), " "] : null,
         h("span", null, sessionLabel(row.sessionId)), " ", time, " ",
         row.state === "unconfirmed" ? h("span", { class: "mark uncertain inbox-mark" }, t("inbox.notConfirmed")) : null),
-      row.text ? h("p", { class: "inbox-text" }, row.text) : null,
+      // An agent wrote it: a fixed line says so, and no translation service of the browser gets it.
+      row.text ? h("p", { class: "inbox-where" }, t("inbox.agentAsks")) : null,
+      row.text ? h("p", { class: "inbox-text", translate: "no" }, row.text) : null,
       row.textNotKept ? h("p", { class: "inbox-where" }, t("inbox.textNotKept")) : null,
       h("p", { class: "inbox-where" }, row.branch ? t("inbox.where", { branch: row.branch }) : t("inbox.whereUnknown")));
   }
@@ -132,22 +136,30 @@ export function createInbox({ h, $, t, tn, sessionLabel, onCount }) {
     render();
   }
 
+  // The page has the text only while the viewer has it. A viewer that does not answer may have stopped.
+  function lose() {
+    stale = inbox !== null;
+    if (inbox !== null) inbox = { ...inbox, rows: inbox.rows.map(({ text, ...row }) => row) };
+    render();
+  }
+
   async function follow() {
     let delay = POLL_MS;
     for (;;) {
       try {
-        const response = await fetch("/pending", { cache: "no-store", credentials: "same-origin" });
-        if (response.status === 404) { // no inbox on this server, or this page is no longer signed in: asking again cannot help
-          stale = inbox !== null;
-          render();
+        const response = await ask("/pending", { signal: AbortSignal.timeout(ANSWER_MS) });
+        if (response.status === 404) { // no inbox on this server: asking again cannot help
+          lose();
           return;
         }
         if (!response.ok) throw new Error("status " + response.status);
-        update(await response.json());
+        const next = await response.json();
+        if (sessionOver()) throw new Error("this page has ended"); // meanwhile: its end does not stop a request with a limit of its own
+        update(next);
         delay = POLL_MS;
       } catch (error) {
-        stale = true;
-        render();
+        lose();
+        if (sessionOver()) return;
         delay = Math.min(delay * 2, MAX_POLL_MS);
       }
       await new Promise((resolve) => setTimeout(resolve, delay));

@@ -9,6 +9,7 @@ tests that before it starts `git` or opens anything there.
 What a handler computes is in `CHECKS`: the end-of-turn report (H1), which is recorded and not sent, and the notice at
 integration (H2), both in `plugin_notice_checks`. H3 to H6 (T010) have no check: `_InboxRun` reduces the input to the
 closed envelope of the SPEC-061 inbox amendment and hands it to `view_forward`, the only code here that opens a socket.
+The input of H4 has a question, so that run writes no core file.
 
 One process runs one check: it changes its working directory and its temporary directory and does not restore them.
 """
@@ -21,6 +22,7 @@ import json
 import os
 from pathlib import Path
 import re
+import resource
 import shutil
 import signal
 import stat
@@ -134,6 +136,12 @@ CHECKS: dict = {'H1': _stop_report, 'H2': _integration_notice}
 def _need(condition) -> None:
     if not condition:
         raise Failure('malformed-input')
+
+
+def _input() -> bytes:
+    """What the host sends, which can hold a command, a question or a message: from here on a crash writes no file with it."""
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    return sys.stdin.buffer.read(MAX_INPUT + 1)
 
 
 def _fields(handler: str, raw: bytes) -> dict:
@@ -262,7 +270,7 @@ class _Run:
         return True
 
     def _check(self):
-        fields = _fields(self.handler, sys.stdin.buffer.read(MAX_INPUT + 1))
+        fields = _fields(self.handler, _input())
         if self.handler == 'H1' and (fields['continuation'] or fields['subagent']):
             return None
         if self.handler == 'H2' and any(name in os.environ for name in _ELSEWHERE):
@@ -381,8 +389,7 @@ class _InboxRun(_Run):
     def _check(self) -> None:
         if notices.setting(self.home, notices.INBOX)[0] != 'on':
             return
-        cwd, envelope = _envelope(self.handler, sys.stdin.buffer.read(MAX_INPUT + 1),
-                                  notices.setting(self.home, notices.INBOX_TEXT)[0] == 'on')
+        cwd, envelope = _envelope(self.handler, _input(), notices.setting(self.home, notices.INBOX_TEXT)[0] == 'on')
         usable, registered = _roots(self.home)
         with suppress(OSError):
             notices.sweep(registered)
