@@ -597,16 +597,17 @@ class OwnershipCommandTests(Fixture):
     def test_a_working_tree_that_needs_a_program_is_refused_and_a_commit_is_answered(self):
         config = self.repo / ".git" / "config"
         before = config.read_text()
-        for reason, section in (("clean or process filter", f'[filter "mine"]\n\tclean = {self.tool}\n'),
-                                ("clean or process filter", f'[filter "mine"]\n\tprocess = {self.tool}\n'),
-                                ("hook command", f'[hook "mine"]\n\tevent = post-index-change\n\tcommand = {self.tool}\n')):
+        for number, (reason, section) in enumerate((
+                ("clean or process filter", f'[filter "mine"]\n\tclean = {self.tool}\n'),
+                ("clean or process filter", f'[filter "mine"]\n\tprocess = {self.tool}\n'),
+                ("hook command", f'[hook "mine"]\n\tevent = post-index-change\n\tcommand = {self.tool}\n')), start=1):
             with self.subTest(section):
                 config.write_text(before)
                 self.configured(self.repo / ".git", section)
                 (self.repo / "a.txt").write_text(f"changed {section}\n")
-                os.utime(self.repo / "b.txt", (1, 1))  # so that Git writes the index again
+                os.utime(self.repo / "b.txt", (number, number))  # a time that the index does not have, so that Git writes it again
                 self.starts("status")
-                os.utime(self.repo / "b.txt", (2, 2))
+                os.utime(self.repo / "b.txt", (number + 10, number + 10))
                 receipt = self.root / "receipt"
                 check = ("check-ownership", self.declaration, "--repository", self.repo, "--output", receipt)
                 for tree in (("--source", f"u=worktree:{self.repo}"), ("--shared-tree", self.repo)):
