@@ -1,0 +1,152 @@
+{
+  "recordVersion": "spec065-post-withdrawal-v1",
+  "spec": "SPEC-065",
+  "sequence": 4,
+  "step": "5 of section 3.4 of docs/development/plans/spec-065-judgement-20261229.md",
+  "date": "2026-12-30",
+  "pullRequest": "[PENDING: number, known when it is opened]",
+  "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
+  "qualification": "none",
+  "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
+  "executionAuthorization": false,
+  "files": {
+    "agent_braid/harness_context.py": {
+      "findings": [
+        "N1, the other readers of a manifest view",
+        "G1"
+      ],
+      "sha256Before": "026a29c21b3d52afad4c8fb1f11730fd410d8f17d5d437cecfaf409732dd657e",
+      "sha256After": "a9a9d22221a5455b4a47e45107dae99dc079b09bcbf320b93276163e25a9b021"
+    },
+    "agent_braid/harness_host_claude.py": {
+      "findings": [
+        "G1",
+        "R4, the packaged part",
+        "R14"
+      ],
+      "sha256Before": "a7f130050e5176e1c17fd773203ba1fe646061d447c8c914d657b19366b6fba3",
+      "sha256After": "dac2eb2338c896ee5c06f5f9c732fc16fbc49354e946b36f4ad889adea040a08"
+    },
+    "agent_braid/harness_observation.py": {
+      "findings": [
+        "R4, the packaged part",
+        "an inventory or an observation that does not say what its bytes say"
+      ],
+      "sha256Before": "053075bad3ac4f18da28569f4c60f4d32923a5a4f1ac8c183cd5941f41cd2a2a",
+      "sha256After": "a900c6d44b95bf2241464b121c4e0f5f2b6ca26468720a5680cd63b9789ae45f"
+    },
+    "agent_braid/harness_transport_claude.py": {
+      "findings": [
+        "N1, the other readers of a manifest view",
+        "R7",
+        "R8 (the first line)",
+        "R13"
+      ],
+      "sha256Before": "7fa45c577a106f1dbb7281ca22b069ba1858ad0a90f4752527f4fd749828c229",
+      "sha256After": "f57118d47a27c95e1101bb19aaffe6152cffb38778e2ffb61fd08d6d89c452da"
+    },
+    "agent_braid/subscription_route.py": {
+      "findings": [
+        "R10"
+      ],
+      "sha256Before": "4378cc392e2a0d045695d44ce1fafe6e69f8caf325a0d1f6a6e0766f900f6216",
+      "sha256After": "ed03b9608bf3d1d46a8d47b03736e4c3b6ea692d1e92a3b560eb4d30455d55f0"
+    }
+  },
+  "changes": [
+    {
+      "finding": "N1, the other readers of a manifest view",
+      "fix": "assemble_context and NativeClaudeTransport.verify_containment call require_view first and use the view that it returns. So do the public entries of four files that are not pinned: harness_journal.py, harness_refinement.py, harness_search.py and run_codex of harness_host_codex.py. harness_admission.py, harness_surface.py, harness_cli.py and harness_records.py take no view: they parse the bytes themselves.",
+      "tests": [
+        "tests.test_harness_context.VerifiedTests.test_a_forged_manifest_view_packages_nothing",
+        "tests.test_harness_transport_claude.NativeTransportTests.test_the_containment_check_reads_the_bytes_of_the_manifest",
+        "tests.test_harness_journal.BoundaryTests.test_a_forged_manifest_view_is_refused_by_every_operation",
+        "tests.test_harness_refinement.PolicyTests.test_a_forged_manifest_view_binds_no_policy_and_probes_nothing",
+        "tests.test_harness_search.PlanTests.test_a_forged_manifest_view_is_refused_by_every_entry_and_probes_nothing",
+        "tests.test_harness_host_codex.ManifestViewTests.test_a_forged_manifest_view_opens_no_session"
+      ]
+    },
+    {
+      "finding": "G1",
+      "fix": "run_claude asks for exactly the class ContextPackage, and render_verified makes the prompt again from bytes whose hash the manifest names, with the size that it says, for entries that it selects and lets a run read and that are not its own graders, in its order. A subclass, a package whose entries do not follow from those bytes, one of feedback and one of another manifest send no prompt.",
+      "tests": [
+        "tests.test_harness_context.VerifiedTests.test_a_package_that_the_manifest_does_not_say_gives_no_prompt",
+        "tests.test_harness_context.VerifiedTests.test_an_entry_that_only_compares_as_the_verified_one_is_not_what_is_rendered",
+        "tests.test_harness_context.VerifiedTests.test_the_prompt_of_an_honest_package_is_its_own_text",
+        "tests.test_harness_host_claude.ClaudeHostTests.test_a_package_that_does_not_say_what_the_manifest_says_sends_no_prompt",
+        "tests.test_harness_context.VerifiedTests.test_a_package_outside_the_limits_of_the_manifest_gives_no_prompt",
+        "tests.test_harness_context.VerifiedTests.test_bytes_of_another_size_than_the_manifest_says_give_no_prompt"
+      ]
+    },
+    {
+      "finding": "R4, the packaged part",
+      "fix": "observe redacts what is shaped like a credential, listed or not, in every text field of an event, with the rules that step 3 gave to the host module; the rules moved to harness_observation.py and both use them. The shapes are: sk-ant-, sk- with a digit or a capital after it, a JWT, ghp_ gho_ ghu_ ghs_ ghr_, github_pat_, glpat-, xox with one of the letters a b c d e p r s and a digit after it, AKIA, AIza with 20 characters or more, ya29., a PEM block, and a value of 16 characters or more after the word bearer or token. In the path of an effect only the known shapes and the listed secrets go, because a long path is no sign of a credential. An attempt id or the path of an artifact with a known shape is refused with secret-in-identity, as one with a listed secret is.",
+      "tests": [
+        "tests.test_harness_observation.PrivacyTests.test_a_credential_that_nobody_listed_is_redacted_by_its_shape",
+        "tests.test_harness_observation.PrivacyTests.test_a_listed_secret_inside_a_longer_credential_leaves_no_rest",
+        "tests.test_harness_observation.PrivacyTests.test_plain_text_and_a_long_path_stay",
+        "tests.test_harness_observation.PrivacyTests.test_what_lightning_redact_takes_for_a_credential_goes_here_too"
+      ]
+    },
+    {
+      "finding": "H1 and H2 of the third pass of the review",
+      "fix": "H1: an ordinary name is words, numbers and times with one to three separators between them; in a path or an id, and after the start of a JWT, joined words such as XGBClassifier count too. github_pat_, glpat-, ya29. and AIza need something else than such a name after them. sk-ant-, a JWT and the Slack shapes need that only inside a longer word; the start of a word is also after an escape such as \\n, \\x3d or %3D and after a colour code of a terminal. In a path or an id, github_pat_, glpat- and ya29. inside a longer word need a capital too, sk- needs 20 characters with a digit and a capital that are no such name, and a value after bearer or token must be no such name. H2: each look-ahead has a bound, and in a path a run of more than 4,096 characters goes whole.",
+      "tests": [
+        "tests.test_harness_observation.PrivacyTests.test_a_run_id_that_starts_with_sk_is_a_name",
+        "tests.test_harness_observation.PrivacyTests.test_a_run_id_with_xoxo_is_a_name",
+        "tests.test_harness_observation.PrivacyTests.test_a_file_that_starts_with_xoxo_is_a_name",
+        "tests.test_harness_observation.PrivacyTests.test_a_file_with_ya29_inside_a_word_is_a_name",
+        "tests.test_harness_observation.PrivacyTests.test_other_ordinary_names_are_no_credentials",
+        "tests.test_harness_observation.PrivacyTests.test_a_credential_after_an_escape_has_the_start_of_a_word",
+        "tests.test_harness_observation.PrivacyTests.test_a_credential_inside_a_longer_word_goes_too",
+        "tests.test_harness_observation.PrivacyTests.test_a_random_value_that_reads_as_joined_words_goes_in_a_text",
+        "tests.test_harness_observation.PrivacyTests.test_a_long_hostile_path_is_read_in_a_bounded_time"
+      ]
+    },
+    {
+      "finding": "an inventory or an observation that does not say what its bytes say",
+      "fix": "New in this step, the same form as N1. observe and verify_observation make the export inventory again from its bytes: one that was changed to list no secret exported the secret under the hash of the honest inventory. require_observation does the same for a stored observation; purge_expired, finish_attempt of harness_journal.py and commit of harness_verification.py use it. The last two recorded a failed run as completed under the hash of the failed observation.",
+      "tests": [
+        "tests.test_harness_observation.BytesDecideTests.test_an_inventory_that_hides_a_secret_exports_nothing",
+        "tests.test_harness_observation.BytesDecideTests.test_an_observation_that_says_another_end_is_refused",
+        "tests.test_harness_journal.AttemptTests.test_an_observation_that_does_not_say_what_its_bytes_say_ends_no_attempt",
+        "tests.test_harness_verification.CommitTests.test_an_observation_that_does_not_say_what_its_bytes_say_commits_nothing"
+      ]
+    },
+    {
+      "finding": "R7",
+      "fix": "After a stop for a wrong route the transport gives back the run of the backend with four fields changed (output, exit code, time and cancelled), so the escaped and surviving processes, a failed clean-up and the counts of the proxy stay.",
+      "tests": [
+        "tests.test_harness_transport_claude.NativeTransportTests.test_a_stop_for_the_route_keeps_what_the_backend_measured"
+      ]
+    },
+    {
+      "finding": "R8 (the first line)",
+      "fix": "A first line over the size limit is refused also when it comes whole.",
+      "tests": [
+        "tests.test_harness_transport_claude.NativeTransportTests.test_assistant_or_result_before_init_and_oversized_lines_kill_and_refuse"
+      ]
+    },
+    {
+      "finding": "R10",
+      "fix": "ENV_DENY has the switch of Foundry and the bearer token of Bedrock. lightning_runner.py, which is in the package, reads the same list, so it refuses both too.",
+      "tests": [
+        "tests.test_subscription_route.SubscriptionRouteTests.test_a_second_paid_route_is_refused_by_name_only",
+        "tests.test_subscription_route.SubscriptionRouteTests.test_the_parent_gate_refuses_a_second_paid_route"
+      ]
+    },
+    {
+      "finding": "R13",
+      "fix": "Text: the plan's env_allow is a declaration and no launcher reads it. A test has the whole set of names that a child gets.",
+      "tests": [
+        "tests.test_harness_containment_macos.PolicyTests.test_child_environment_is_built_from_scratch"
+      ]
+    },
+    {
+      "finding": "R14",
+      "fix": "Text at the top of the module: which transports run, and that no native one does since the withdrawal.",
+      "tests": []
+    }
+  ],
+  "limits": "R4 is partial still: a secret of a shape that is not in the list of the change above and shorter than 40 characters (for example a password, or a sk- key with small letters only), one that is split between two messages, one in one case that \"/\" or \".\" divides into parts under 40 characters, and a long opaque one in the path of an effect or of an artifact pass when the inventory does not list them. Since the correction of H1 these pass too: in a path or an id, a sk- key without a capital or without a digit, or with fewer than 20 characters after sk- (a key of small hexadecimal letters and digits is one); in a path or an id, github_pat_, glpat- or ya29. right after a letter or a digit when no capital follows; everywhere, a value that reads as an ordinary name after github_pat_, glpat-, ya29. or AIza, or inside a word after sk-ant-, a Slack prefix or the start of a JWT; and a Slack value without a digit. In a path or an id joined words are a name, and about one in 2,700 random values of 20 letters and digits reads as joined words, so such a key passes there. A plain sk- key passes after a letter or a digit, also at the end of an escape that the rules do not know. A long opaque text that is no secret, such as a hash in a message, is redacted too, and so is a word of 16 characters or more after token or bearer. An id or a path that starts with sk-ant-, or that starts with xoxb- or another Slack prefix and has a digit, is still refused; so is one with sk- (and a digit and a capital), glpat-, github_pat_, ya29., token or bearer before a name of the length of the shape with a word such as Base64Encoder or iPhone15ProMax, with a number of more than 8 digits that is no date and time, or with a hash. G1: the receipts, the budget and the extra grader hashes that the caller gave to assemble_context are not in the manifest, so render_verified takes them as given; the limits of the manifest hold. A changed package can put back an entry that the caller's own grader hashes or budget left out, if the manifest names it, selects it and lets a run read it; a test shows it. N1 and G1 stay open for a caller in the same process that changes the modules themselves: no check here can stop it. A SharedBase, a CodexLaunch and the fields of a LabResult beside its observation are asked only for their class: they have no bytes of their own to compare with. R8: the last line of an output that ends without a line end is still not judged while the session runs; the check after the run reads it. harness_hosts_native.UNHASHED still names the bytes of the withdrawn qualification, so guard_unhashed refuses these bytes and each native driver stops there until a new qualification. Unit tests with doubles only. No native session, no host program and no launcher ran."
+}

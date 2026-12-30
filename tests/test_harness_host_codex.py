@@ -12,7 +12,7 @@ from agent_braid import harness_lab as lab
 from agent_braid import harness_manifest as manifests
 from agent_braid import harness_observation as obs
 from agent_braid.system_one import canonical
-from tests.test_harness_manifest import make_manifest
+from tests.test_harness_manifest import forged_views, make_manifest
 
 NOW = 1_800_000_000
 SECRET = "sk-test-SECRET-0123456789"
@@ -88,6 +88,20 @@ class Verifier(codex.OutcomeVerifier):
         if self.boom:
             raise RuntimeError("verifier crashed")
         return self.verdict
+
+
+class ManifestViewTests(unittest.TestCase):
+    def test_a_forged_manifest_view_opens_no_session(self):
+        # The limit of the output came from the view, and the observation named the hash of the bytes
+        wire = make_manifest()
+        wire["limits"]["maxStageOutputBytes"] = 1024
+        honest = manifests.parse_manifest(canonical(wire))
+        limits = codex.HostLimits(wall_seconds=5, max_output_bytes=65_536)
+        refusal(self, lambda: run(manifest=honest, limits=limits), "invalid-limits")
+        wire["limits"]["maxStageOutputBytes"] = 65_536
+        for way, view in forged_views(honest, wire).items():
+            with self.subTest(way):
+                refusal(self, lambda: run(manifest=view, spec=launch(honest), limits=limits), "invalid-codex-request")
 
 
 class LaunchTests(unittest.TestCase):

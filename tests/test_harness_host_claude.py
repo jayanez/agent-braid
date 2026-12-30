@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Claude host adapter controls with deterministic doubles; no native dispatch or qualification."""
 import contextlib
-from dataclasses import FrozenInstanceError, dataclass
+from dataclasses import FrozenInstanceError, dataclass, replace
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -252,6 +252,26 @@ class ClaudeHostTests(unittest.TestCase):
         with self.assertRaises(hc.ClaudeHostError):
             hc.HostLimits(wall_seconds=0)
         self.assertEqual(double.launches, [])
+
+    def test_a_package_that_does_not_say_what_the_manifest_says_sends_no_prompt(self):
+        # G1: a subclass with its own ``render`` sent another prompt, and so did a package that was changed
+        manifest, context = make_manifest_and_context()
+        other = ctx.build_feedback([{"id": "note", "kind": "observed", "text": "another prompt"}],
+                                   budget=context.budget)
+        changed = replace(context)
+        object.__setattr__(changed, "entries", other.entries)
+        subclass = type("Sub", (ctx.ContextPackage,), {"render": lambda self: "another prompt"})(
+            context.kind, context.entries, context.receipts, context.budget, context._verified)
+        for label, package, reason in (("subclass", subclass, "invalid-host-request"),
+                                       ("changed", changed, "invalid-context"),
+                                       ("of no manifest", other, "invalid-context")):
+            double = hc.ClaudeHostDouble(GOOD)
+            with self.subTest(label):
+                with self.assertRaises(hc.ClaudeHostError) as cm:
+                    hc.run_claude(manifest, package, transport=double, request=hc.ClaudeRequest(SESSION),
+                                  compatibility=WINDOW, attempt_id="attempt-1", inventory=make_inventory(),
+                                  now=NOW, retention_seconds=60)
+                self.assertEqual((cm.exception.reason, double.launches), (reason, []))
 
     def test_empty_context_is_refused_without_launch(self):
         manifest, _ = make_manifest_and_context()

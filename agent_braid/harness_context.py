@@ -20,7 +20,7 @@ import re
 from types import MappingProxyType
 from typing import Any
 
-from .harness_manifest import HarnessManifest
+from .harness_manifest import HarnessManifest, ManifestError, require_view
 from .system_one import digest, freeze, thaw
 
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}\Z")
@@ -149,16 +149,26 @@ def _unsafe(path: str) -> bool:
             or path.startswith(_NAMESPACES) or "\\" in path)
 
 
+def _data(manifest: Any) -> Mapping[str, Any]:
+    """What the bytes of ``manifest`` say; a view that says something else is refused."""
+    try:
+        return require_view(manifest).data
+    except ManifestError:
+        raise ContextError() from None
+
+
+def _manifest_graders(data: Mapping[str, Any]) -> set[str]:
+    return {data["task"]["fixtureSha256"], data["verifier"]["sha256"], data["normalizer"]["sha256"]}
+
+
 def assemble_context(manifest: HarnessManifest, contents: Mapping[str, bytes], *,
                      budget: ContextBudget,
                      grader_hashes: frozenset = frozenset()) -> ContextPackage:
     """Package selected, read-authorized, hash-verified manifest context entries."""
-    data = manifest.data
+    data = _data(manifest)
     limits = data["limits"]
     _check_budget(budget, limits["maxContextEntries"], limits["maxContextBytes"])
-    graders = frozenset(grader_hashes) | {
-        data["task"]["fixtureSha256"], data["verifier"]["sha256"],
-        data["normalizer"]["sha256"]}
+    graders = frozenset(grader_hashes) | _manifest_graders(data)
     if not isinstance(contents, Mapping) or not all(type(k) is str for k in contents):
         raise ContextError("invalid-context")
     readable = set(data["effects"]["read"])
@@ -190,6 +200,35 @@ def assemble_context(manifest: HarnessManifest, contents: Mapping[str, bytes], *
                 continue
             candidates.append((row["id"], row["path"], row["trust"], raw))
     return _pack("context", candidates, omitted, budget, graders)
+
+
+def render_verified(manifest: HarnessManifest, package: ContextPackage) -> str:
+    """The text of ``package``, made again from bytes that ``manifest`` names and lets a run read.
+
+    Refuses a subclass, a package of another manifest or of feedback, and one whose entries do not follow from
+    verified bytes, in the order of the manifest (G1). The receipts, the budget of the caller and its own grader
+    hashes are not in the manifest, so they are trusted as given: a changed package can put back an entry that they left
+    out, if the manifest names it, selects it and lets a run read it. The limits of the manifest hold.
+    """
+    data = _data(manifest)
+    try:
+        ok = type(package) is ContextPackage
+        rows, entries = iter(data["context"]), []
+        for given in package.entries:
+            row = next(r for r in rows if r["id"] == given["id"])
+            raw = package._verified[row["id"]]
+            # The sizes that a manifest names are within its maxContextBytes, so the right size keeps that limit too.
+            ok = ok and type(raw) is bytes and len(raw) == row["sizeBytes"] \
+                and sha256(raw).hexdigest() == row["sha256"] and row["selected"] \
+                and "context/" + row["path"] in data["effects"]["read"] and row["sha256"] not in _manifest_graders(data)
+            entries.append(_entry(row["id"], row["path"], row["trust"], raw, _cut(raw, given["keptBytes"])))
+        again = ContextPackage("context", freeze(entries), (), package.budget, package._verified)
+        ok = ok and package.kind == "context" and again.entries == package.entries
+    except Exception:  # a missing field, an unknown or repeated id, or a value whose own comparison fails
+        ok = False
+    if not ok:
+        raise ContextError()
+    return again.render()
 
 
 def disclose(package: ContextPackage, ref: str) -> ContextPackage:

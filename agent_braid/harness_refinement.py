@@ -45,7 +45,7 @@ from types import MappingProxyType
 from typing import Any
 import re
 
-from .harness_manifest import HarnessManifest
+from .harness_manifest import HarnessManifest, ManifestError, require_view
 # _text is private to harness_surface; coupled deliberately so proposal text uses the
 # exact same encoding/executable checks as candidate import.
 from .harness_surface import SurfaceError, SurfaceSpec, _text
@@ -117,9 +117,17 @@ class SelectionPolicy:
         return self.data["maxProbes"]
 
 
+def _view(manifest: Any) -> HarnessManifest:
+    """The view that a round uses, made again from the bytes of ``manifest``."""
+    try:
+        return require_view(manifest)
+    except ManifestError:
+        raise RefinementError() from None
+
+
 def parse_policy(raw: bytes, *, manifest: HarnessManifest) -> SelectionPolicy:
     """Strictly parse a policy and bind it to the manifest's policy identity."""
-    _require(isinstance(manifest, HarnessManifest))
+    manifest = _view(manifest)
     _require(type(raw) is bytes and len(raw) <= MAX_POLICY_BYTES, "invalid-policy")
     try:
         value = parse_json(raw)
@@ -375,8 +383,8 @@ def run_round(manifest: HarnessManifest, policy: SelectionPolicy, *,
               ) -> RefinementDecision:
     """Run one propose-probe-compose round and select candidate, keep-base, inconclusive
     or refused under the frozen policy. Invalid arguments raise ``RefinementError``."""
-    _require(isinstance(manifest, HarnessManifest) and isinstance(policy, SelectionPolicy)
-             and callable(propose) and callable(probe))
+    manifest = _view(manifest)
+    _require(isinstance(policy, SelectionPolicy) and callable(propose) and callable(probe))
     policy = parse_policy(policy.canonical_bytes, manifest=manifest)  # re-verify, never trust
     state = _Round(manifest, policy, probe)
     base_hash = manifest.data["base"]["sha256"]

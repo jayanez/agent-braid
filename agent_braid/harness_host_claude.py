@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Claude host adapter behind the laboratory contract; doubles only, native refused.
+"""Claude host adapter behind the laboratory contract; a native transport needs a qualification.
 
 Turns a trusted context package and a typed Claude request into a launch plan, hands
 it to a transport, and normalizes Claude ``stream-json`` output into a T012
@@ -7,12 +7,12 @@ observation. Everything here is Claude-specific (session id, permission mode,
 tool allow-list, ``init``/``result`` events, version window) and nothing is inherited
 from or shared with another host adapter.
 
-Only the scripted ``ClaudeHostDouble`` runs. Any other transport is ``native`` and
-refuses unless it carries a hash-verified Claude-only qualification that matches the
-manifest; one host's qualification can never admit the other. The profile
-manifest is still offline-only, so native dispatch stays refused until a separate
-T008 decision. Results are evidence, never authorization; no process, network or
-paid route is started here, and an observed non-subscription key source is refused.
+The scripted ``ClaudeHostDouble`` runs without one. Any other transport is ``native`` and
+refuses unless it carries a hash-verified Claude-only qualification that matches a
+manifest of the native profile; one host's qualification can never admit the other. The
+qualification of 2026-12-15 is withdrawn, so no native transport runs until the owner
+issues a new one. Results are evidence, never authorization; this module starts no process
+or network itself, and an observed non-subscription key source is refused.
 Small bounds and the qualification shape deliberately mirror ``harness_lab`` but raise
 ``ClaudeHostError``; nothing is shared with another host adapter.
 """
@@ -25,11 +25,11 @@ import re
 import threading
 from typing import Any
 
-from .harness_context import ContextPackage
+from .harness_context import ContextError, ContextPackage, render_verified
 from .harness_lab import ENFORCED_EFFECTS, MAX_WALL_SECONDS
 from .harness_manifest import HarnessManifest, ManifestError, require_view
 from .harness_observation import (
-    MAX_EVENTS, MAX_FIELD_BYTES, ExportInventory, Observation, ObservationError, observe)
+    MAX_EVENTS, MAX_FIELD_BYTES, ExportInventory, Observation, ObservationError, observe, redact)
 from .subscription_route import ENV_DENY, SUBSCRIPTION_KEY_SOURCES
 from .system_one import InvalidDecision, canonical, parse_json
 
@@ -61,51 +61,12 @@ _RESOLVED = {alias: re.compile(rf"claude-{alias}-[0-9]+(-[0-9]+)*\Z") for alias 
 TERMINAL_ERROR_CODES = frozenset({"permission-denied", "route-unverified", "session-mismatch", "version-drift",
                                   "model-drift", "exit-mismatch"})
 RESOURCE_STOPS = ("cpu", "memory", "disk")  # the NC-8 stops a result may name
-# Text that looks like a credential, redacted whether or not the inventory lists it (R4). The shapes are those of
-# the bundle scan of ``harness_qualification_probes`` and the key of a Google API. Every shape is made of ``_TOKEN``
-# characters, so it lies in one run of them; a run of ``LONG_RUN`` or more goes whole or has no long part, so
-# hostile text gives a shape little to read.
-LONG_RUN = 40
-_PEM = re.compile(r"-----BEGIN[\s\S]*?(?:-----END[A-Z0-9 ]*-----|\Z)")
-_TOKEN = re.compile(r"[A-Za-z0-9+/_=.-]+")
-_OPAQUE = re.compile(rf"[A-Za-z0-9+_=-]{{{LONG_RUN}}}")  # with no "/" and no ".", so not a path
-# A lookahead, so that a shape that starts inside another one is found too.
-_SHAPES = re.compile(r"(?=(sk-ant-[A-Za-z0-9_-]{6,}|eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)+"
-                     r"|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}))")
 REDACTED = "[redacted]"
 
 
-def _secret_spans(text: str, secrets: Sequence[str]) -> list[tuple[int, int]]:
-    """Where ``text`` has a listed secret or the shape of a credential; the spans can overlap."""
-    spans = [match.span() for match in _PEM.finditer(text)]
-    for secret in secrets:
-        start = text.find(secret)
-        while start >= 0:
-            spans.append((start, start + len(secret)))
-            start = text.find(secret, start + 1)
-    for match in _TOKEN.finditer(text):
-        run = match.group()
-        mixed = run != run.lower() and run != run.upper()
-        # A long run stays only when it can be a path or a dotted name in one case.
-        if len(run) >= LONG_RUN and (mixed or _OPAQUE.search(run)):
-            spans.append(match.span())
-        else:
-            spans += [(match.start() + shape.start(1), match.start() + shape.end(1)) for shape in _SHAPES.finditer(run)]
-    return spans
-
-
 def _redact(text: str, secrets: Sequence[str]) -> str:
-    """``text`` without the listed secrets and without anything shaped like a credential.
-
-    Both are found in the original text and their union goes, so a listed secret inside a longer credential does not
-    leave the rest of it.
-    """
-    parts, end = [], 0
-    for start, stop in sorted(_secret_spans(text, secrets)):
-        if start > end or not parts:
-            parts += [text[end:start], REDACTED]
-        end = max(end, stop)
-    return "".join(parts) + text[end:]
+    """``text`` without the listed secrets and without anything shaped like a credential (R4)."""
+    return redact(text, secrets, REDACTED)[0]
 
 
 def model_matches(requested: str, reported: str | None) -> bool:
@@ -582,7 +543,7 @@ def run_claude(manifest: HarnessManifest, context: ContextPackage, *, transport:
         manifest = require_view(manifest)
     except ManifestError:
         raise ClaudeHostError() from None
-    _require(isinstance(context, ContextPackage) and isinstance(cancel, threading.Event))
+    _require(type(context) is ContextPackage and isinstance(cancel, threading.Event))
     request, limits = checked_again(request, ClaudeRequest), checked_again(limits, HostLimits)
     compatibility = checked_again(compatibility, CompatibilityWindow)
     label = _check_transport(transport, manifest, qualification, now)
@@ -590,7 +551,10 @@ def run_claude(manifest: HarnessManifest, context: ContextPackage, *, transport:
     if label == "native":  # T012-07: the evidence names the manifest, so the session runs the model it names
         _require(request.model is not None and request.model == manifest.data["host"]["requested"]["model"],
                  "invalid-model")
-    prompt = context.render().encode("utf-8")
+    try:
+        prompt = render_verified(manifest, context).encode("utf-8")
+    except ContextError as exc:
+        raise ClaudeHostError(exc.reason) from None
     _require(0 < len(prompt) <= MAX_PROMPT_BYTES, "invalid-context")
     plan = build_plan(request, prompt)
     observe_args = dict(manifest_sha256=manifest.sha256, attempt_id=attempt_id,

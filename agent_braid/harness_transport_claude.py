@@ -11,8 +11,8 @@ profile and the NC-8 limits. This module adds what only the transport can know:
   ``containment.qualificationSha256``, ``hostQualificationSha256``, ``host.executableSha256``
   and ``host.build`` equal the backend's verified records and pinned policy.
 * K4: ``argv[0]`` is the backend's absolute pinned executable, hash-checked at every launch;
-  a bare ``claude`` is never resolved through ``PATH``. ``NATIVE_ENV_ALLOW`` is the typed
-  environment policy the backend renders (NC-5, NC-7).
+  a bare ``claude`` is never resolved through ``PATH``. ``NATIVE_ENV_ALLOW`` only says in the
+  plan which variables the child gets of its account (NC-5, NC-7); the backend does not read it.
 * K1: the launcher streams stdout to ``on_output`` while the child runs; the first ``init``
   event with an ``apiKeySource`` outside the subscription set kills the group at once and
   the output is cut at that line, so no ``assistant``/``result`` event is ever accepted.
@@ -49,11 +49,12 @@ from .harness_host_claude import (
     ENV_DENY, SUBSCRIPTION_KEY_SOURCES, ClaudeHostError, ClaudeRequest, ClaudeTransport, HostLimits,
     HostQualification, HostRun, LaunchPlan, build_plan, checked_again, parse_version)
 from .harness_lab import ContainmentBackend, LabError, Qualification, _check_backend
-from .harness_manifest import NATIVE_BUILD, NATIVE_PROFILE, HarnessManifest
+from .harness_manifest import NATIVE_BUILD, NATIVE_PROFILE, HarnessManifest, ManifestError, require_view
 from .system_one import InvalidDecision, canonical, parse_json
 
 # NC-5 (dedicated user, authenticated by the token file in its config dir, amended 2026-11-04) and NC-7
-# (config and temp locations): the variables the contained launcher takes from the plan. The token
+# (config and temp locations): what the plan declares. No launcher reads it: the backend makes the whole
+# environment of the child from nothing (``ContainmentPolicy.child_environment``, R13). The token
 # variable is not among them: the backend's supervisor reads the file and sets it in the child only, so
 # the transport and the parent environment never hold the value.
 NATIVE_ENV_ALLOW = ("CLAUDE_CONFIG_DIR", "HOME", "PATH", "TMPDIR")
@@ -114,9 +115,10 @@ class _InitWatch:
         self._buffer += data
         while not self.done:
             end = self._buffer.find(b"\n")
+            if (len(self._buffer) if end < 0 else end) > MAX_INIT_BYTES:
+                self._reject("no-init", self._seen)
+                return
             if end < 0:
-                if len(self._buffer) > MAX_INIT_BYTES:
-                    self._reject("no-init", 0)
                 return
             line, start = self._buffer[:end], self._seen
             self._seen += end + 1
@@ -178,6 +180,10 @@ class NativeClaudeTransport(ClaudeTransport):
 
     def verify_containment(self, manifest: HarnessManifest, qualification: Any, now: int) -> None:
         backend, policy = self.backend, self.backend.policy
+        try:
+            manifest = require_view(manifest)
+        except ManifestError:
+            raise ClaudeHostError() from None
         try:
             _check_backend(backend, manifest, now)
         except LabError as exc:
@@ -337,6 +343,6 @@ class NativeClaudeTransport(ClaudeTransport):
             raise ClaudeHostError("init-missing")
         if watch.violation == "route":
             self.run_evidence.append({"initKill": "route-unverified"})
-            return HostRun(run.stdout[:watch.keep], None, cancelled=True,
-                           output_truncated=run.output_truncated, settled=run.settled)
+            # R7: the rest of what the backend measured (survivors, clean-up, connections) stays
+            return replace(run, stdout=run.stdout[:watch.keep], exit_code=None, timed_out=False, cancelled=True)
         return run

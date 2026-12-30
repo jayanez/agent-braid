@@ -7,6 +7,7 @@ import unittest
 
 from agent_braid import harness_search as hs
 from agent_braid.system_one import canonical
+from tests.test_harness_manifest import forged_views
 from tests.test_harness_refinement import done, make_policy, proposal
 
 MODULE = Path(hs.__file__)
@@ -98,6 +99,24 @@ class PlanTests(SearchBase):
     def test_native_concurrency_is_gated_and_other_values_refuse(self):
         self.refuses("native-concurrency-gated", concurrency="native")
         self.refuses("invalid-plan", concurrency="threads")
+
+    def test_a_forged_manifest_view_is_refused_by_every_entry_and_probes_nothing(self):
+        plan, data = self.plan(), self.manifest.to_dict()
+        data["base"]["sha256"] = "0" * 64
+        for way, view in forged_views(self.manifest, data).items():
+            lab = Lab(view, {}, {"base": done(0)})
+            calls = {
+                "parse_plan": lambda: make_plan(view, self.policy),
+                "probe_base": lambda: hs.probe_base(view, prober_id="prober-1", probe=lab.probe),
+                "run_search": lambda: lab.run(plan, self.policy),
+                "compare_arms": lambda: hs.compare_arms(view, self.policy, probe_budget=1, prober_id="prober-1",
+                                                        propose=lab.propose, probe=lab.probe)}
+            for name, call in calls.items():
+                with self.subTest(name, way=way):
+                    with self.assertRaises(hs.SearchError) as caught:
+                        call()
+                    self.assertEqual(caught.exception.reason, "invalid-request")
+            self.assertEqual(lab.requests, [])
 
     def test_bounds_types_and_shape_refuse(self):
         for over in ({"depth": 0}, {"depth": hs.MAX_DEPTH + 1}, {"width": 0},

@@ -404,6 +404,24 @@ class NativeTransportTests(unittest.TestCase):
                     self.assertTrue(outcome.cancelled)
                     self.assertIsNone(outcome.exit_code)
 
+    def test_a_stop_for_the_route_keeps_what_the_backend_measured(self):
+        # R7: the result was made new, so a survivor, a failed clean-up and the connections were lost
+        measured = dict(escaped_processes=2, surviving_processes=1, cleanup_failed=True, egress={"denied": 3},
+                        output_truncated=True, settled=False)
+        original = self.fx.launcher.launch
+        self.fx.launcher.chunks = good_chunks(apiKeySource="ANTHROPIC_API_KEY")
+
+        def launch(argv, stdin, *, on_output=None, **over):
+            run = original(argv, stdin, on_output=on_output, **over)
+            return run if argv[1:] == ("--version",) else mac.ContainedHostRun(run.stdout, 0, timed_out=True, **measured)
+        self.fx.launcher.launch = launch
+        transport, kept = self.fx.transport(), []
+        original_run = transport.run
+        transport.run = lambda *args: kept.append(original_run(*args)) or kept[0]
+        self.assertEqual(self.state(self.go(transport=transport)), "unobserved")  # cut and not settled
+        self.assertEqual({name: getattr(kept[0], name) for name in measured}, measured)
+        self.assertEqual((kept[0].exit_code, kept[0].cancelled, kept[0].timed_out), (None, True, False))
+
     def test_kill_is_requested_before_later_events_are_streamed(self):
         seen = []
         fx = Fixture(self, chunks=good_chunks(apiKeySource="ANTHROPIC_API_KEY"),
@@ -421,7 +439,10 @@ class NativeTransportTests(unittest.TestCase):
         for label, chunks in (("assistant first", [line(assistant({"type": "text", "text": "x"}))]
                                + good_chunks()),
                               ("result first", [line(result())] + good_chunks()),
-                              ("junk without newline", [b"x" * (tc.MAX_INIT_BYTES + 1)] + good_chunks())):
+                              ("junk without newline", [b"x" * (tc.MAX_INIT_BYTES + 1)] + good_chunks()),
+                              # R8: a line that came whole was judged whatever its size
+                              ("whole init over the size", [line(init(claude_code_version=INIT_VERSION, model=MODEL,
+                                                                      pad="x" * tc.MAX_INIT_BYTES))] + good_chunks())):
             with self.subTest(label):
                 fx = Fixture(self, chunks=chunks)
                 with self.assertRaises(hc.ClaudeHostError) as cm:
@@ -865,6 +886,18 @@ class NativeTransportTests(unittest.TestCase):
         object.__setattr__(view, "data", freeze(data))
         self.assertEqual(go(view), "invalid-model")  # it compares as the bytes too, and the bytes decide
         self.assertEqual((self.fx.launcher.calls, self.fx.claims()), ([], []))
+
+    def test_the_containment_check_reads_the_bytes_of_the_manifest(self):
+        # Called by itself it accepted a view that says the right hashes under the bytes of another manifest
+        good, _ = self.fx.manifest()
+        transport = self.fx.transport()
+        transport.verify_containment(good, self.fx.host_qualification, NOW)
+        other, _ = self.fx.manifest([lambda value: value["host"].update(executableSha256="0" * 64)])
+        for way, view in ({"honest": other} | forged_views(other, good.to_dict())).items():
+            with self.subTest(way):
+                with self.assertRaises(hc.ClaudeHostError) as cm:
+                    transport.verify_containment(view, self.fx.host_qualification, NOW)
+                self.assertEqual(cm.exception.reason, "executable-mismatch" if way == "honest" else "invalid-host-request")
 
     def test_a_resource_stop_is_named_in_the_result(self):
         for limit in ("cpu", "memory"):

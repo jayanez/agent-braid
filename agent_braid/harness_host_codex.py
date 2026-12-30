@@ -29,7 +29,7 @@ import stat
 from typing import Any
 
 from .harness_lab import MAX_WALL_SECONDS
-from .harness_manifest import HarnessManifest
+from .harness_manifest import HarnessManifest, ManifestError, require_view
 from .harness_observation import (
     MAX_ARTIFACT_BYTES, MAX_ARTIFACTS, MAX_EVENTS, ExportInventory, ObservationError,
     Observation, _is_relative, observe)
@@ -695,7 +695,11 @@ def run_codex(spec: CodexLaunch, host: CodexHost, *, manifest: HarnessManifest,
               cancel: CancelToken | None = None,
               verifier: OutcomeVerifier | None = None) -> CodexRunResult:
     """Drive the scripted Codex double and observe it; refuse, never repair."""
-    _require(isinstance(spec, CodexLaunch) and isinstance(manifest, HarnessManifest))
+    try:
+        manifest = require_view(manifest)
+    except ManifestError:
+        raise CodexHostError() from None
+    _require(isinstance(spec, CodexLaunch))
     # Exact type: no subclass, native host or caller-set ``kind`` can ride the double path.
     if type(host) is not ScriptedCodexHost:
         raise CodexHostError("native-dispatch-unqualified")

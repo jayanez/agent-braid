@@ -91,6 +91,22 @@ hashes replace those above:
 qualification, so `guard_unhashed` now refuses the current files, and the native drivers that call it stop there. The
 tests read the four hashes from the newest record.
 
+**Dated note 2026-12-30.** Step 5 of the same plan. Every module that takes a manifest view now makes it again from its bytes at
+its public entry, and `run_claude` makes the prompt again from bytes that the manifest names (G1 of the second pass of the
+[review](../../docs/development/plans/spec-065-steps-review-20261229.md)). `agent_braid/harness_context.py` and
+`agent_braid/harness_observation.py` are two more of the four files of `UNHASHED`. `agent_braid/subscription_route.py` has two more
+names of paid routes (R10); the environment hash covers it since step 3. These hashes replace those above:
+
+| File | Finding | What changed | SHA-256 now |
+|---|---|---|---|
+| `agent_braid/harness_context.py` | N1, G1 of the review | `assemble_context` checks the view; `render_verified` makes the text of a package again from verified bytes | `a9a9d22221a5455b4a47e45107dae99dc079b09bcbf320b93276163e25a9b021` |
+| `agent_braid/harness_host_claude.py` | G1 of the review, R4 | `run_claude` sends only that text; the rules of redaction moved to `harness_observation.py`. R14: the text at the top | `dac2eb2338c896ee5c06f5f9c732fc16fbc49354e946b36f4ad889adea040a08` |
+| `agent_braid/harness_transport_claude.py` | N1, R7, R8 (the first line), R13 | `verify_containment` checks the view; a stop for a wrong route keeps what the backend measured; a first line over the size limit is refused also when it comes whole; a comment | `f57118d47a27c95e1101bb19aaffe6152cffb38778e2ffb61fd08d6d89c452da` |
+| `agent_braid/harness_observation.py` | R4, H1 and H2 of the review | `observe` redacts credential shapes that nobody listed, and ordinary names are not taken for one; an inventory and an observation are made again from their bytes | `a900c6d44b95bf2241464b121c4e0f5f2b6ca26468720a5680cd63b9789ae45f` |
+| `agent_braid/subscription_route.py` | R10 | `ENV_DENY` has the Foundry switch and the Bedrock bearer token | `ed03b9608bf3d1d46a8d47b03736e4c3b6ea692d1e92a3b560eb4d30455d55f0` |
+
+What stays open of SPEC-065 is in one [list](../../docs/development/plans/spec-065-remaining-20261230.md).
+
 ## Remaining gaps and limits
 
 1. G1 does not detect `bash -c`, `python -c` or `dd` writes, other write forms outside
@@ -148,6 +164,15 @@ tests read the four hashes from the newest record.
     the same process that changes the modules themselves is not stopped by any check there either. `run_fixture` and
     `run_claude` parse a qualification again from its bytes too. A backend that reads its own qualification records later,
     as the macOS one does at each launch, reads the parsed views: one that is changed after the check is not detected.
+
+    On 2026-12-30: R7, R10, R13, R14, the first half of R8 and the G1 of the review are corrected, and N1 also in the other
+    modules that take a manifest view. The rules of R4 hold now in `harness_observation.py` too, which is in the package; the
+    limits of R4 above stay (more shapes are known since then: the
+    [record](../065-native-claude-containment/evidence/post-withdrawal/step5-20261230.json) names each one), and
+    a long opaque secret in the path of an effect or of an artifact passes too when nobody lists it. In a path or an id a
+    `sk-` key without a capital or without a digit passes too, because an ordinary run id refused the run there (H1); the
+    record names the other values that pass, and the names that are still refused. Each finding
+    that is open is a row of the [list](../../docs/development/plans/spec-065-remaining-20261230.md).
 
     These modules are laboratory code. Eight of them are not in the plugin or the Python package since #2122;
     `harness_lab.py`, `harness_manifest.py`, `harness_context.py`, `harness_observation.py` and `system_one.py` are.

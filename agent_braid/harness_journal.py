@@ -42,9 +42,9 @@ from .harness_admission import (
     MAX_RECORD_BYTES, AdmissionError, Reservation, _directory, _file_info, _read_record,
     _validate_receipt)
 from .harness_lab import ContainmentBackend, FixtureLimits, LabResult, run_fixture
-from .harness_manifest import HarnessManifest
+from .harness_manifest import HarnessManifest, ManifestError, require_view
 from .harness_observation import (
-    _ALL_TERMINALS, MAX_ARTIFACTS, MAX_TIME, ExportInventory, _is_relative)
+    _ALL_TERMINALS, MAX_ARTIFACTS, MAX_TIME, ExportInventory, ObservationError, _is_relative, require_observation)
 from .system_one import InvalidDecision, canonical
 
 FORMAT = "braid-harness-journal/v0.1"
@@ -363,10 +363,15 @@ def _record(kind: str, attempt: _Attempt | None, attempt_id: str, manifest_sha25
 # --- argument checks ----------------------------------------------------------------
 
 
-def _args(manifest: Any, attempt_id: Any, now: Any) -> None:
-    _require(isinstance(manifest, HarnessManifest), "invalid-manifest")
+def _args(manifest: Any, attempt_id: Any, now: Any) -> HarnessManifest:
+    """The view to use, made again from the bytes of ``manifest``; refuses arguments of a wrong shape."""
+    try:
+        manifest = require_view(manifest)
+    except ManifestError as exc:
+        raise JournalError(exc.reason) from None
     _require(type(attempt_id) is str and _ID.fullmatch(attempt_id) is not None, "invalid-attempt")
     _require(_int(now, 0, MAX_TIME), "invalid-time")
+    return manifest
 
 
 def _bound(attempts: Mapping[str, _Attempt], manifest: HarnessManifest, attempt_id: str,
@@ -402,7 +407,7 @@ def begin_attempt(root: Path, manifest: HarnessManifest, *, attempt_id: str,
     Refuses a reservation already used by any attempt, one for another manifest or outside its
     window, and any new attempt while an earlier one has no end record (reconcile it first).
     """
-    _args(manifest, attempt_id, now)
+    manifest = _args(manifest, attempt_id, now)
     receipt = _reservation(reservation)
     _require(receipt["manifestSha256"] == manifest.sha256, "admission-mismatch")
     _require(receipt["reservedAt"] <= now < receipt["expiresAt"], "admission-expired")
@@ -427,7 +432,7 @@ def begin_attempt(root: Path, manifest: HarnessManifest, *, attempt_id: str,
 def checkpoint(root: Path, manifest: HarnessManifest, *, attempt_id: str, completed: Sequence[str],
                pending: Sequence[str], artifacts: Mapping[str, str], now: int) -> AttemptStatus:
     """Append a handoff checkpoint of exact completed/pending work; renews nothing."""
-    _args(manifest, attempt_id, now)
+    manifest = _args(manifest, attempt_id, now)
     done, todo = list(completed) if type(completed) in (list, tuple) else None, \
         list(pending) if type(pending) in (list, tuple) else None
     files = dict(artifacts) if isinstance(artifacts, Mapping) else None
@@ -450,9 +455,13 @@ def checkpoint(root: Path, manifest: HarnessManifest, *, attempt_id: str, comple
 def finish_attempt(root: Path, manifest: HarnessManifest, *, attempt_id: str, result: LabResult,
                    now: int) -> AttemptStatus:
     """Record the terminal state of an observed run; the state is copied, never upgraded."""
-    _args(manifest, attempt_id, now)
+    manifest = _args(manifest, attempt_id, now)
     _require(isinstance(result, LabResult), "invalid-result")
-    data = result.observation.data
+    try:
+        observation = require_observation(result.observation)
+    except ObservationError:
+        raise JournalError("invalid-result") from None
+    data = observation.data
     _require(data["attemptId"] == attempt_id and data["manifestSha256"] == manifest.sha256,
              "result-mismatch")
     with _Locked(root) as directory:
@@ -460,7 +469,7 @@ def finish_attempt(root: Path, manifest: HarnessManifest, *, attempt_id: str, re
         attempt = _bound(attempts, manifest, attempt_id, now)
         _require(attempt.end is None, "attempt-ended")
         record = _record("terminal", attempt, attempt_id, manifest.sha256, now,
-                         state=data["terminal"], observationSha256=result.observation.sha256,
+                         state=data["terminal"], observationSha256=observation.sha256,
                          containment=result.containment, settled=result.settled,
                          cleaned=result.cleaned)
         _validate_record("end", record, attempt_id)
@@ -473,7 +482,7 @@ def finish_attempt(root: Path, manifest: HarnessManifest, *, attempt_id: str, re
 def inspect_attempt(root: Path, manifest: HarnessManifest, *, attempt_id: str,
                     now: int) -> AttemptStatus:
     """Read-only recovery view; an attempt with no end record reports ``pending``."""
-    _args(manifest, attempt_id, now)
+    manifest = _args(manifest, attempt_id, now)
     directory = _open_root(root)
     try:
         return _bound(_load(directory), manifest, attempt_id, now).status()
@@ -489,7 +498,7 @@ def reconcile_attempt(root: Path, manifest: HarnessManifest, *, attempt_id: str,
     Idempotent: an already ended attempt is reported unchanged. Completed work survives only
     as the checkpoints and terminal record that were durably written.
     """
-    _args(manifest, attempt_id, now)
+    manifest = _args(manifest, attempt_id, now)
     with _Locked(root) as directory:
         attempts = _load(directory)
         attempt = _bound(attempts, manifest, attempt_id, now)
@@ -511,6 +520,7 @@ def run_journaled(root: Path, manifest: HarnessManifest, fixture: bytes, *, atte
     If the runner refuses after the durable start the attempt stays open (it may have run),
     so the next attempt must reconcile it first.
     """
+    manifest = _args(manifest, attempt_id, now)
     begin_attempt(root, manifest, attempt_id=attempt_id, reservation=reservation, now=now)
     checkpoint(root, manifest, attempt_id=attempt_id, completed=[], pending=["dispatch"],
                artifacts={}, now=now)

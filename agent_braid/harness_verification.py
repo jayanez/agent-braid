@@ -33,7 +33,8 @@ from types import MappingProxyType
 from typing import Any
 
 from .harness_host_codex import OutcomeVerifier, VerifierRequest
-from .harness_observation import MAX_ARTIFACT_BYTES, MAX_ARTIFACTS, Observation, _is_relative
+from .harness_observation import (
+    MAX_ARTIFACT_BYTES, MAX_ARTIFACTS, Observation, ObservationError, _is_relative, require_observation)
 from .system_one import canonical, digest, freeze, thaw
 
 COMMITMENT_FORMAT = "braid-harness-commitment/v0.1"
@@ -253,7 +254,11 @@ def commit(unit: Unit, *, candidate_sha256: str, observation: Observation | None
     """
     _require(isinstance(unit, Unit), "invalid-unit")
     _require(_hash(candidate_sha256) and type(now) is int and 0 <= now <= MAX_TICK)
-    _require(observation is None or isinstance(observation, Observation), "invalid-observation")
+    if observation is not None:
+        try:
+            observation = require_observation(observation)
+        except ObservationError as exc:
+            raise VerificationError(exc.reason) from None
     obs = observation.to_dict() if observation is not None else {}
     terminal = obs.get("terminal", "unobserved")
     hashes = None

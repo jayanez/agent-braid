@@ -30,6 +30,63 @@ MAX_SECRETS = 64
 MAX_TIME = 1 << 40
 MAX_COUNT = 65_536
 REDACTED = "[REDACTED]"
+# Text that looks like a credential, redacted whether or not the inventory lists it (R4). The shapes are those of
+# the bundle scan of the laboratory and the token shapes of ``lightning_redact``; a test compares what both find.
+# Every shape is made of ``_TOKEN`` characters, so it lies in one run of them. A run of ``LONG_RUN`` or more goes
+# whole or has no long part, and in a path one over ``MAX_FIELD_BYTES`` goes whole, so hostile text gives a shape
+# little to read.
+LONG_RUN = 40
+_PEM = re.compile(r"-----BEGIN[\s\S]*?(?:-----END[A-Z0-9 ]*-----|\Z)")
+_TOKEN = re.compile(r"[A-Za-z0-9+/_=.-]+")
+_OPAQUE = re.compile(rf"[A-Za-z0-9+_=-]{{{LONG_RUN}}}")  # with no "/" and no ".", so not a path
+# An ordinary name: words, numbers and times with one to three separators between them, "Rotation-notes-2026" or
+# "run-20261230T101500Z". A random value is not one: it mixes cases and digits inside a word, or has a longer number.
+# Each word can be read in one way only, so a text that is no name is refused without a search.
+_NUMBER = r"20[0-9]{12}Z?|[0-9]{1,8}(?:T[0-9]{2,6})?Z?"
+_WORD = rf"(?:(?:[A-Z]?[a-z]{{1,28}}|[A-Z]{{1,15}})[0-9]{{0,8}}|{_NUMBER})"
+_PART = r"(?:[A-Z]{1,4}[a-z]{3,15}|[A-Z][0-9]{1,2}(?![0-9]))"
+# The same with joined words, "XGBClassifier" or "StandardScalerV2". About one in 2,000 random values of 20 letters and
+# digits is one too, so in a text only a JWT asks for it: the first part of a real one is never such a name.
+_JOINED = (rf"(?:(?:(?:[A-Z]?[a-z]{{1,28}}|[A-Z]{{2,5}}[a-z]{{3,15}}){_PART}{{0,8}}|[A-Z]{{1,15}})[0-9]{{0,8}}"
+           rf"|{_NUMBER})")
+_NO_NAME, _NO_JOINED = (rf"(?!{word}(?:(?:_{{1,3}}|-{{1,3}}){word}){{0,64}}[_-]{{0,3}}(?![A-Za-z0-9_-]))"
+                        for word in (_WORD, _JOINED))
+# The same for a dotted name or a path.
+_NO_NAMES = rf"(?!{_JOINED}(?:[._/-]{{1,3}}{_JOINED}){{0,64}}[._/-]{{0,3}}(?![A-Za-z0-9._~+/-]))"
+_CAPITAL = r"(?=[a-z0-9_-]{0,64}[A-Z])"
+# The start of a word, also after a colour code of a terminal and after an escape in the text: "\\n", "\\x3d", "\\075",
+# "\\u003d", "%3D" or "%253D".
+_EDGE = (r"(?:(?<![A-Za-z0-9])|(?<=[0-9;\[]m)|(?<=\[K)|(?<=\\[abefnrtv0])|(?<=\\[0-7]{3})|(?<=\\x[0-9A-Fa-f]{2})"
+         r"|(?<=\\u[0-9A-Fa-f]{4})|(?<=%[0-9A-Fa-f]{2})|(?<=%25[0-9A-Fa-f]{2}))")
+
+
+def _shapes(path: bool) -> re.Pattern[str]:
+    """The known shapes, for a text or for a path or an id, where a name that is taken for a credential refuses the run.
+
+    At the start of a word a known prefix is enough, or needs no ordinary name after it. Inside a word, as in
+    "task-ant-colony", "KeyJsonStore.test.ts" or "playa29.summer_album", it always needs that; and in a path
+    "github_pat_", "glpat-" and "ya29." need a capital too there: "playa29.3f2a9c1d7b5e4f6a7b8c.jpg" ends in a hash.
+    """
+    name = _NO_JOINED if path else _NO_NAME
+    inside = name + (_CAPITAL if path else "")
+    # A plain "sk-" needs a digit or a capital in a text; in a path both, and 20 characters: "sk-test-run-2026-12-30-a".
+    plain = (rf"{name}{_CAPITAL}(?=[A-Za-z_-]{{0,64}}[0-9])[A-Za-z0-9_-]{{20,}}" if path else
+             r"(?=[a-z_-]{0,64}[0-9A-Z])[A-Za-z0-9_-]{16,}")
+    shapes = (
+        rf"(?:{_EDGE}sk-ant-|sk-ant-{name})[A-Za-z0-9_-]{{6,}}",
+        rf"(?:{_EDGE}eyJ|eyJ{_NO_JOINED}|eyJ(?=[A-Za-z0-9_-]{{8,}}\.eyJ))[A-Za-z0-9_-]{{8,}}(?:\.[A-Za-z0-9_-]+)+",
+        rf"gh[pousr]_(?:[A-Za-z0-9]{{20}}|{name}[A-Za-z0-9_]{{20}})[A-Za-z0-9_]*",
+        r"AKIA[0-9A-Z]{16}", rf"AIza{name}[0-9A-Za-z_-]{{20,}}",
+        rf"(?:{_EDGE}github_pat_{name}|github_pat_{inside})[A-Za-z0-9_]{{20,}}",
+        rf"(?:{_EDGE}(?:glpat-|ya29\.){name}|(?:glpat-|ya29\.){inside})[A-Za-z0-9_-]{{20,}}",
+        rf"(?:{_EDGE}xox[abcdeprs]-|xox[abcdeprs]-{name})(?=[A-Za-z-]{{0,64}}[0-9])[A-Za-z0-9-]{{10,}}",
+        rf"{_EDGE}sk-{plain}")
+    return re.compile(f"(?=({'|'.join(shapes)}))")  # a lookahead, so that a shape inside another one is found too
+
+
+_SHAPES = {path: _shapes(path) for path in (False, True)}
+_BEARER = {False: re.compile(r"(?i)\b(?:bearer|token)\s+[A-Za-z0-9._~+/-]{16,}=*"),
+           True: re.compile(rf"\b(?i:bearer|token)\s+{_NO_NAMES}[A-Za-z0-9._~+/-]{{16,}}=*")}
 TERMINALS = ("completed", "failed", "interrupted", "refused")
 _ALL_TERMINALS = (*TERMINALS, "unobserved")
 _KINDS = frozenset({"start", "message", "tool", "effect", "terminal", "error"})
@@ -139,16 +196,56 @@ def verify_inventory(raw: bytes, *, expected_sha256: str) -> ExportInventory:
     return inventory
 
 
-def _redact(value: str, secrets: Sequence[str]) -> tuple[str, int]:
-    count = 0
-    for secret in sorted(secrets, key=len, reverse=True):
-        count += value.count(secret)
-        value = value.replace(secret, REDACTED)
-    return value, count
+def _require_inventory(inventory: Any) -> ExportInventory:
+    """The inventory made again from its bytes, which must say the same: a changed one can hide a secret."""
+    try:
+        _require(type(inventory) is ExportInventory)
+        again = verify_inventory(inventory.canonical_bytes, expected_sha256=inventory.sha256)
+        _require(again == inventory)
+    except Exception:  # a missing field, or a value whose own comparison fails
+        raise ObservationError("invalid-inventory") from None
+    return again
+
+
+def _secret_spans(text: str, secrets: Sequence[str], *, path: bool = False) -> list[tuple[int, int]]:
+    """Where ``text`` has a listed secret or the shape of a credential; the spans can overlap.
+
+    In a ``path`` or an identifier a long run is no sign of a credential, so only the known shapes count.
+    """
+    spans = [match.span() for shape in (_PEM, _BEARER[path]) for match in shape.finditer(text)]
+    for secret in secrets:
+        start = text.find(secret)
+        while start >= 0:
+            spans.append((start, start + len(secret)))
+            start = text.find(secret, start + 1)
+    for match in _TOKEN.finditer(text):
+        run = match.group()
+        mixed = run != run.lower() and run != run.upper()
+        # A long run stays only when it can be a path or a dotted name in one case.
+        opaque = len(run) >= LONG_RUN and (mixed or _OPAQUE.search(run))
+        if len(run) > MAX_FIELD_BYTES if path else opaque:
+            spans.append(match.span())
+        else:
+            spans += [shape.span(1) for shape in _SHAPES[path].finditer(text, *match.span())]
+    return spans
+
+
+def redact(text: str, secrets: Sequence[str], mark: str = REDACTED, *, path: bool = False) -> tuple[str, int]:
+    """``text`` without the listed secrets and without anything shaped like a credential, and how many parts went.
+
+    Both are found in the original text and their union goes, so a listed secret inside a longer credential does not
+    leave the rest of it.
+    """
+    parts, end = [], 0
+    for start, stop in sorted(_secret_spans(text, secrets, path=path)):
+        if start > end or not parts:
+            parts += [text[end:start], mark]
+        end = max(end, stop)
+    return "".join(parts) + text[end:], len(parts) // 2
 
 
 def _identity(value: str, secrets: Sequence[str]) -> str:
-    _require(not any(s in value for s in secrets), "secret-in-identity")
+    _require(not _secret_spans(value, secrets, path=True), "secret-in-identity")
     return value
 
 
@@ -211,7 +308,7 @@ def _normalize_events(events: Any, expected: int | None, inventory: ExportInvent
             if key not in allowed:
                 dropped += 1
             elif type(item) is str:
-                out[key], n = _redact(item, secrets)
+                out[key], n = redact(item, secrets, path=out["kind"] == "effect" and key == "path")
                 replaced += n
             else:
                 out[key] = item
@@ -252,7 +349,7 @@ def observe(events: Sequence[Mapping[str, Any]], *, manifest_sha256: str, attemp
             expected_events: int | None = None,
             transport_errors: Sequence[str] = ()) -> Observation:
     """Create a private observation; refuse malformed arguments, never repair them."""
-    _require(isinstance(inventory, ExportInventory), "invalid-inventory")
+    inventory = _require_inventory(inventory)
     _hash(manifest_sha256, "invalid-manifest-hash")
     secrets = inventory.secrets
     _require(type(attempt_id) is str and _ID.fullmatch(attempt_id) is not None, "invalid-attempt")
@@ -287,7 +384,7 @@ def observe(events: Sequence[Mapping[str, Any]], *, manifest_sha256: str, attemp
         if (event["effect"], path) in effects:
             continue
         if path is not None:
-            path, n = _redact(path, secrets)
+            path, n = redact(path, secrets, path=True)
             replaced += n
         effects.setdefault((event["effect"], path), "inferred")
 
@@ -388,10 +485,27 @@ def verify_observation(raw: bytes, *, expected_sha256: str, now: int,
     _require(value["state"] == "retained", "observation-purged")
     _require(now < value["retainUntil"], "observation-expired")
     if inventory is not None:
+        inventory = _require_inventory(inventory)
         _require(inventory.sha256 == value["redaction"]["inventorySha256"], "inventory-drift")
         _require(not any(s in text for text in _strings(value) for s in inventory.secrets),
                  "secret-in-export")
     return record
+
+
+def require_observation(observation: Any) -> Observation:
+    """The record that a consumer must use: made again from its bytes, which must say the same.
+
+    Refuses a subclass, an instance made without the constructor and one that was changed after it.
+    """
+    try:
+        _require(type(observation) is Observation)
+        value = parse_json(observation.canonical_bytes)
+        _validate_record(value)
+        again = _build(value)
+        _require(again == observation)
+    except Exception:  # a missing field, or a value whose own comparison fails
+        raise ObservationError() from None
+    return again
 
 
 def purge_expired(observations: Sequence[Observation], *, now: int):
@@ -399,8 +513,11 @@ def purge_expired(observations: Sequence[Observation], *, now: int):
 
     Returns the full replacement sequence and a receipt of identifiers and hashes only.
     """
-    _require(_int(now, 0, MAX_TIME) and isinstance(observations, (list, tuple))
-             and all(isinstance(o, Observation) for o in observations), "invalid-purge")
+    _require(_int(now, 0, MAX_TIME) and isinstance(observations, (list, tuple)), "invalid-purge")
+    try:
+        observations = [require_observation(o) for o in observations]
+    except ObservationError:
+        raise ObservationError("invalid-purge") from None
     kept, purged = [], []
     for item in observations:
         value = item.to_dict()

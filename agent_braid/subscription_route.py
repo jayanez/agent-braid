@@ -7,4 +7,5 @@ laboratory covers this file (``harness_containment_macos._COMPONENT_FILES``).
 """
 SUBSCRIPTION_KEY_SOURCES = frozenset({"none", "oauth"})
 ENV_DENY = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
-            "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX")
+            "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+            "AWS_BEARER_TOKEN_BEDROCK")
