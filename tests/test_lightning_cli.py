@@ -132,7 +132,7 @@ class SetupTests(unittest.TestCase):
 class BoundaryTests(unittest.TestCase):
     def test_modules_import_only_stdlib_and_open_no_sockets_or_processes(self):
         allowed_local = {'lightning_config', 'lightning_schema', 'lightning_store', 'plugin_registry',
-                         'lightning_runner', 'lightning_resources', 'lightning_arm', 'lightning_adapter', 'lightning_redact', 'view_loom', 'system_one_shadow', 'trace_adapter', 'lightning_export', 'lightning_promote', 'lightning_levers', 'host_registry'}  # SPEC-087 T005: the host lists (stdlib only); SPEC-091 T006: the T004 host caps; SPEC-073: promotion preview; SPEC-075: dataset export; SPEC-074: consent gate; SPEC-071/072: the CLI delegates runs lazily; BL.0 modules launch nothing
+                         'lightning_runner', 'lightning_resources', 'lightning_arm', 'lightning_adapter', 'lightning_redact', 'view_loom', 'system_one_shadow', 'trace_adapter', 'lightning_export', 'lightning_promote', 'lightning_levers', 'host_registry', 'private_place'}  # who else can read a directory (stdlib only, starts nothing); SPEC-087 T005: the host lists (stdlib only); SPEC-091 T006: the T004 host caps; SPEC-073: promotion preview; SPEC-075: dataset export; SPEC-074: consent gate; SPEC-071/072: the CLI delegates runs lazily; BL.0 modules launch nothing
         for name in MODULES:
             tree = ast.parse((ROOT / 'agent_braid' / f'{name}.py').read_text())
             for node in ast.walk(tree):
@@ -180,6 +180,7 @@ BL2_ALLOWED = {'plugin_registry', 'subscription_route',  # SPEC-070/071 runner a
                # #2054: the lab scripts take only ``require`` from it, which ends them when nothing counts their sessions. It uses
                # ``import_module``, but only for the launchers of its fixed lists and only from its own command.
                'beta_host_launch',
+               'private_place',  # whether another user can read the store; stdlib only, starts and changes nothing
                'host_registry'}  # SPEC-087 T005: the host lists; stdlib only, reads and launches nothing
 BL2_FORBIDDEN_NAMES = {'decide', 'begin', 'execute', 'recover', 'harness_promotion',
                        'import_module', '__import__'}  # no dynamic import around the static checks
