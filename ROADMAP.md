@@ -750,7 +750,8 @@ when the base branch has moved. It is published only when the
 It does not end the research alpha.
 
 **Status:** published on 2026-12-27, without automatic notices and not observed in a session
-([record](specs/046-native-ai-plugins/release-acceptance-alpha10.md)). No pilot has started: inviting people is the
+([record](specs/046-native-ai-plugins/release-acceptance-alpha10.md)). It has two medium defects with directories that another account can change, corrected in `develop` and in no release
+([release page](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.10)). No pilot has started: inviting people is the
 owner's step ([plan](docs/development/plans/beta-plan-20261224.md),
 [progress](docs/development/plans/beta-progress.md)).
 
@@ -762,4 +763,5 @@ A beta on Claude Code, Codex and OpenCode. Its exit rule is the
 founder on 2026-12-24 with changes. Twelve rows must be met on one candidate commit. AXM-11
 (human evidence) is waived and stays unmet. If a condition fails, there is no beta.
 
-**Status:** planned on 2026-12-24. No candidate exists.
+**Status:** planned on 2026-12-24. No candidate exists. On 2026-12-30 nothing is measured yet, and the security corrections
+merged in `develop` are in no release ([what is missing](docs/development/plans/beta-remaining-20261229.md)).

@@ -111,7 +111,12 @@ three: for them only the correction was run, on a package of alpha.10:
 
 - `independent-candidate` compares paths, not meaning, and does not see symbolic links. It is not permission to merge.
 - pr-1049 and pr-1363 are open in laboratory code that is in the package and that the MCP server does not use
-  ([packet](../development/plans/har-065-requal-packet-20261222.md)).
+  ([packet](../development/plans/har-065-requal-packet-20261222.md)). Both are corrected in `develop`, in no release.
+- Added on 2026-12-30: two medium defects when a private run or an output file is in a directory that another account can
+  change ([what they are and what to do](https://github.com/jayanez/agent-braid/releases/tag/agent-braid--v0.1.0-alpha.10)). Corrected in `develop`, in no release.
+- Added on 2026-12-30: the activity viewer takes hooks and open links on its port, where another account of the computer can
+  connect, or listen once the viewer has stopped. Corrected in `develop`, in no release
+  ([what the viewer keeps from another user](../../SECURITY.md#what-the-activity-viewer-keeps-from-another-user)).
 
 **If you still have alpha.9:** start the host without `GIT_*` variables, register only repositories that you trust, and do not
 rely on `independent-candidate`. To delete its data, use the command of alpha.10 or the manual steps of
