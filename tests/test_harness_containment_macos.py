@@ -360,6 +360,12 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(launch["CLAUDE_CODE_TMPDIR"], "/r/tmp")  # not /tmp/claude-<uid>, which the profile denies
         self.assertNotIn("CLAUDE_CONFIG_DIR", fixture)
         self.assertNotIn("CLAUDE_CODE_TMPDIR", fixture)
+        # R13: the plan's env_allow decides nothing; these are all the names that a child gets
+        shared = {"HOME", "TMPDIR", "PATH", "LANG", "HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy",
+                  "NO_PROXY", "no_proxy"}
+        self.assertEqual(set(launch), shared | {"CLAUDE_CONFIG_DIR", "DISABLE_AUTOUPDATER", "CLAUDE_CODE_TMPDIR",
+                                                "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"})
+        self.assertEqual(set(fixture), shared | {"PYTHONHASHSEED", "PYTHONDONTWRITEBYTECODE"})
 
     def test_environment_hash_binds_every_input(self):
         machine = Machine(self)

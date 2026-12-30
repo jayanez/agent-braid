@@ -13,6 +13,7 @@ this specification grants no execution authority.
 **Status line 2026-12-29:** after `0.1.0-alpha.10` the package leaves out `harness_host_claude`. The runner reads
 `SUBSCRIPTION_KEY_SOURCES` and `ENV_DENY` from `agent_braid/subscription_route.py`, a second copy; a test in
 `tests/test_package_without_laboratory.py` holds both copies equal. The rule of REQ-004 does not change.
+**Added 2026-12-30:** since that day the runner refuses two more names; see the dated note in REQ-004.
 
 ## Purpose and scope
 
@@ -134,6 +135,10 @@ Open decisions:
   reports; any other value outside
   `harness_host_claude.SUBSCRIPTION_KEY_SOURCES` ends the rollout as
   `route-unverified`. Every attempt-result record carries `keySource`.
+  **Dated note 2026-12-30:** the runner refuses two more names, the switch
+  `CLAUDE_CODE_USE_FOUNDRY` and the bearer token `AWS_BEARER_TOKEN_BEDROCK`
+  (R10 of SPEC-065, `agent_braid/subscription_route.py`). The approval of
+  2026-11-11 covers the four names above, not these two.
 - **REQ-005 — Credential handling.** Depending on OD-1, the runner passes the
   subscription credential from its own environment to the child environment
   only; the value is registered with `Secrets` and never appears in any file,

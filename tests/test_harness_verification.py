@@ -9,7 +9,7 @@ from agent_braid import harness_verification as ver
 from agent_braid.harness_host_codex import OutcomeVerifier, VerifierRequest
 from agent_braid.system_one import canonical, freeze
 
-from tests.test_harness_observation import MANIFEST, NOW, events, observe
+from tests.test_harness_observation import MANIFEST, NOW, events, observe, posing
 
 SOURCE = "5" * 64
 RUBRIC = "7" * 64
@@ -157,6 +157,14 @@ class CommitTests(RefusalCase):
         self.assertFalse(data["executionAuthorization"])
         self.assertEqual(record.sha256, sha256(canonical(data)).hexdigest())
         self.assertNotIn("forty-two", repr(record))
+
+    def test_an_observation_that_does_not_say_what_its_bytes_say_commits_nothing(self):
+        # The outputs of a failed attempt were committed as completed, under the hash of the failed observation
+        honest = observe(events(terminal="failed"), before={}, after=EXPECTED)
+        for way, record in posing(honest, honest.to_dict() | {"terminal": "completed"}).items():
+            if record is not None:  # none is an attempt that did not start
+                with self.subTest(way):
+                    self.refused("invalid-observation", commit, fixture_unit(), EXPECTED, observation=record)
 
     def test_record_hash_follows_its_data(self):
         record = commit(fixture_unit(), EXPECTED)

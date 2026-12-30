@@ -7,7 +7,7 @@ import unittest
 from agent_braid import harness_manifest as manifests
 from agent_braid import harness_refinement as ref
 from agent_braid.system_one import canonical, digest
-from tests.test_harness_manifest import make_manifest
+from tests.test_harness_manifest import forged_views, make_manifest
 
 OBS = "a" * 64
 BASE_TEXT = b"Retain the static base.\n"
@@ -101,6 +101,20 @@ class PolicyTests(unittest.TestCase):
             ref.parse_policy("{}", manifest=manifest)
         with self.assertRaises(ref.RefinementError):
             ref.parse_policy(b"{}", manifest="not-a-manifest")
+
+    def test_a_forged_manifest_view_binds_no_policy_and_probes_nothing(self):
+        # A round read its base and its limits from the view, and named the hash of the bytes in its decision
+        manifest, policy = make_policy()
+        data = manifest.to_dict()
+        data["limits"]["maxFiles"] = 1
+        for way, view in forged_views(manifest, data).items():
+            lab = Lab(view, {}, {"base": done(500_000)})
+            with self.subTest(way):
+                for call in (lambda: ref.parse_policy(policy.canonical_bytes, manifest=view), lambda: lab.run(policy)):
+                    with self.assertRaises(ref.RefinementError) as caught:
+                        call()
+                    self.assertEqual(caught.exception.reason, "invalid-request")
+                self.assertEqual(lab.probed, [])
 
 
 class SelectionTests(unittest.TestCase):

@@ -58,7 +58,7 @@ from types import MappingProxyType
 from typing import Any
 import re
 
-from .harness_manifest import HarnessManifest
+from .harness_manifest import HarnessManifest, ManifestError, require_view
 from .harness_refinement import (
     SCOPES, ProbeRequest, SelectionPolicy, _candidate_hash,
     _compose, _copy, _decide, _outcome, _surface, _validate_proposal, parse_policy, run_round)
@@ -166,9 +166,18 @@ class SearchPlan:
         }
 
 
+def _view(manifest: Any) -> HarnessManifest:
+    """The view that a search uses, made again from the bytes of ``manifest``."""
+    try:
+        return require_view(manifest)
+    except ManifestError:
+        raise SearchError() from None
+
+
 def parse_plan(raw: bytes, *, manifest: HarnessManifest, policy: SelectionPolicy) -> SearchPlan:
     """Strictly parse a plan and bind it to the manifest and its verified policy."""
-    _require(isinstance(manifest, HarnessManifest) and isinstance(policy, SelectionPolicy))
+    manifest = _view(manifest)
+    _require(isinstance(policy, SelectionPolicy))
     policy = parse_policy(policy.canonical_bytes, manifest=manifest)  # re-verify, never trust
     _require(type(raw) is bytes and len(raw) <= MAX_PLAN_BYTES, "invalid-plan")
     try:
@@ -238,7 +247,8 @@ class SharedBase:
 def probe_base(manifest: HarnessManifest, *, prober_id: str, probe: Callable[[ProbeRequest], Any],
                retries: int = 0) -> SharedBase:
     """Probe the unchanged base once (with transport retries) for reuse across arms."""
-    _require(isinstance(manifest, HarnessManifest) and callable(probe)
+    manifest = _view(manifest)
+    _require(callable(probe)
              and type(prober_id) is str and _ID.fullmatch(prober_id) is not None
              and _int(retries, 0, MAX_RETRIES))
     request = ProbeRequest("base", manifest.data["base"]["sha256"], MappingProxyType({}))
@@ -572,7 +582,8 @@ def run_search(manifest: HarnessManifest, policy: SelectionPolicy, plan: SearchP
                cancelled: Callable[[], bool] | None = None) -> SearchResult:
     """Run a bounded depth-by-width search and select candidate, keep-base, inconclusive,
     refused or cancelled under the frozen policy. Invalid arguments raise ``SearchError``."""
-    _require(isinstance(manifest, HarnessManifest) and isinstance(policy, SelectionPolicy)
+    manifest = _view(manifest)
+    _require(isinstance(policy, SelectionPolicy)
              and isinstance(plan, SearchPlan) and callable(propose) and callable(probe)
              and (cache is None or isinstance(cache, SearchCache))
              and (cancelled is None or callable(cancelled)))
@@ -792,7 +803,8 @@ def compare_arms(manifest: HarnessManifest, policy: SelectionPolicy, *, probe_bu
     on both cost axes; search volume is never scored. Arms that cannot fit the budget are
     listed under ``omitted`` with a reason instead of being silently dropped.
     """
-    _require(isinstance(manifest, HarnessManifest) and isinstance(policy, SelectionPolicy)
+    manifest = _view(manifest)
+    _require(isinstance(policy, SelectionPolicy)
              and callable(propose) and callable(probe) and _int(probe_budget, 1, MAX_BUDGET))
     policy = parse_policy(policy.canonical_bytes, manifest=manifest)
     shared = probe_base(manifest, prober_id=prober_id, probe=probe)

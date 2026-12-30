@@ -173,7 +173,8 @@ class UnhashedGuardTests(unittest.TestCase):
         self.assertEqual(cm.exception.reason, "unhashed-file-changed")
         for name, recorded in self.recorded.items():
             self.assertEqual(sha256((ROOT / "agent_braid" / name).read_bytes()).hexdigest(), recorded, name)
-        self.assertEqual({n for n in hn.UNHASHED if hn.UNHASHED[n] != self.recorded[n]}, {"harness_manifest.py"})
+        self.assertEqual({n for n in hn.UNHASHED if hn.UNHASHED[n] != self.recorded[n]},
+                         {"harness_manifest.py", "harness_context.py", "harness_observation.py"})
         hn.guard_unhashed(ROOT / "agent_braid", approved=self.recorded)
 
     def test_a_symlinked_module_blocks(self):

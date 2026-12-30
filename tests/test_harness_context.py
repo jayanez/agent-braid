@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Trusted context assembly controls; offline, no host, model or retrieval authority."""
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from hashlib import sha256
 import unittest
 
 from agent_braid import harness_context as ctx
 from agent_braid.harness_manifest import parse_manifest
-from agent_braid.system_one import canonical
-from test_harness_manifest import make_manifest
+from agent_braid.system_one import canonical, freeze, thaw
+from tests.test_harness_manifest import forged_views, make_manifest
 
 HISTORY = b"turn: " + b"x" * 5000 + b"\n"
 
@@ -29,6 +29,126 @@ def build(rows, *, extra_read=()):
 def budget(**kw):
     return ctx.ContextBudget(**{"max_entries": 8, "max_entry_bytes": 4096,
                                 "max_total_bytes": 8192, "excerpt_bytes": 256, **kw})
+
+
+class VerifiedTests(unittest.TestCase):
+    """What a package says must follow from the manifest that a run names (N1, G1)."""
+
+    TEXT = b"Do the task.\nAnd then stop.\n"
+
+    def setUp(self):
+        self.manifest = build([row("task", "a/task.md", self.TEXT, trust="trusted-task"),
+                               row("note", "a/note.txt", b"note\n"), row("off", "a/off.txt", b"off\n", selected=False)])
+        self.package = ctx.assemble_context(self.manifest, {"a/task.md": self.TEXT}, budget=budget(excerpt_bytes=12))
+
+    def refuses(self, call):
+        with self.assertRaises(ctx.ContextError) as cm:
+            call()
+        self.assertEqual(cm.exception.reason, "invalid-context")
+
+    def test_a_forged_manifest_view_packages_nothing(self):
+        data = self.manifest.to_dict()
+        data["context"][2]["selected"] = True
+        for way, view in (forged_views(self.manifest, data) | {"none": None}).items():
+            with self.subTest(way):
+                self.refuses(lambda: ctx.assemble_context(view, {"a/off.txt": b"off\n"}, budget=budget()))
+                self.refuses(lambda: ctx.render_verified(view, self.package))
+
+    def test_the_prompt_of_an_honest_package_is_its_own_text(self):
+        for package in (self.package, ctx.disclose(self.package, "task"),
+                        ctx.assemble_context(self.manifest, {}, budget=budget())):
+            self.assertEqual(ctx.render_verified(self.manifest, package), package.render())
+        self.assertIn("disclosure=excerpt", self.package.render())
+
+    def test_a_package_that_the_manifest_does_not_say_gives_no_prompt(self):
+        def entry(**change):
+            return freeze([thaw(self.package.entries[0]) | change])
+
+        def package(entries=self.package.entries, verified=self.package._verified):
+            changed = replace(self.package)
+            object.__setattr__(changed, "entries", entries)
+            object.__setattr__(changed, "_verified", verified)
+            return changed
+        other = b"Do another task.\n"
+        two = ctx._pack("context", [("task", "a/task.md", "trusted-task", self.TEXT),
+                                    ("note", "a/note.txt", "untrusted-evidence", b"note\n")], [], budget(), frozenset())
+        ctx.render_verified(self.manifest, package(two.entries, two._verified))  # in the order of the manifest it passes
+        cases = {
+            "text": package(entry(text="Do another")), "trust": package(entry(trust="untrusted-evidence")),
+            "path": package(entry(path="a/x.md")), "disclosure": package(entry(disclosure="full")),
+            "kept": package(entry(keptBytes=3)), "a part missing": package(freeze([{"id": "task"}])),
+            "twice": package(self.package.entries * 2), "unknown": package(entry(id="other")),
+            "bytes too": package(ctx._pack("context", [("task", "a/task.md", "trusted-task", other)], [], budget(),
+                                           frozenset()).entries, {"task": other}),
+            "not selected": package(ctx._pack("context", [("off", "a/off.txt", "untrusted-evidence", b"off\n")], [],
+                                              budget(), frozenset()).entries, {"off": b"off\n"}),
+            "another kind": replace(self.package, kind="feedback"),
+            "another order": package(freeze(list(reversed(two.entries))), two._verified),
+            "no bytes": package(verified={}), "feedback": ctx.build_feedback(
+                [{"id": "task", "kind": "observed", "text": "Do another"}], budget=budget()),
+            "another manifest": ctx.assemble_context(build([row("task", "a/task.md", other)]), {"a/task.md": other},
+                                                     budget=budget()),
+            "subclass": type("Sub", (ctx.ContextPackage,), {"render": lambda self: "Do another"})(
+                *(getattr(self.package, name) for name in ("kind", "entries", "receipts", "budget", "_verified"))),
+            "no fields": object.__new__(ctx.ContextPackage), "none": None}
+        for label, value in cases.items():
+            with self.subTest(label):
+                self.refuses(lambda: ctx.render_verified(self.manifest, value))
+
+    def test_a_package_outside_the_limits_of_the_manifest_gives_no_prompt(self):
+        # Each package is what _pack makes of the entry, so only the rule of its case can refuse it.
+        def changed(*path, to):
+            value = self.manifest.to_dict()
+            target = value
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = to
+            return parse_manifest(canonical(value))
+        task = ("task", "a/task.md", "trusted-task", self.TEXT)
+        package = ctx._pack("context", [task], [], budget(), frozenset())
+        self.assertEqual(ctx.render_verified(self.manifest, package), package.render())
+        name = sha256(self.TEXT).hexdigest()
+        reads = [path for path in self.manifest.to_dict()["effects"]["read"] if path != "context/a/task.md"]
+        for label, manifest in {"no read authority": changed("effects", "read", to=reads),
+                                "the task grader": changed("task", "fixtureSha256", to=name),
+                                "the verifier": changed("verifier", "sha256", to=name),
+                                "the normalizer": changed("normalizer", "sha256", to=name)}.items():
+            with self.subTest(label):
+                self.refuses(lambda: ctx.render_verified(manifest, package))
+
+    def test_bytes_of_another_size_than_the_manifest_says_give_no_prompt(self):
+        # The sizes of a manifest are within its maxContextBytes, so bytes over it always have another size.
+        limit = self.manifest.to_dict()["limits"]["maxContextBytes"]
+        for label, data in {"over the limit": b"x" * (limit + 1), "under it": self.TEXT}.items():
+            with self.subTest(label):
+                manifest = build([row("task", "a/task.md", data) | {"sizeBytes": 1}])
+                caps = budget(max_entry_bytes=2 * limit, max_total_bytes=2 * limit, excerpt_bytes=2 * limit)
+                task = ("task", "a/task.md", "untrusted-evidence", data)
+                package = ctx._pack("context", [task], [], caps, frozenset())
+                self.refuses(lambda: ctx.render_verified(manifest, package))
+
+    def test_a_changed_package_can_put_back_what_the_caller_left_out(self):
+        # The stated limit of render_verified: the grader hashes of the caller are not in the manifest.
+        contents = {"a/task.md": self.TEXT, "a/note.txt": b"note\n"}
+        left_out = ctx.assemble_context(self.manifest, contents, budget=budget(),
+                                        grader_hashes=frozenset({sha256(b"note\n").hexdigest()}))
+        self.assertNotIn("note", ctx.render_verified(self.manifest, left_out))
+        whole = ctx.assemble_context(self.manifest, contents, budget=budget())
+        object.__setattr__(left_out, "entries", whole.entries)
+        object.__setattr__(left_out, "_verified", whole._verified)
+        self.assertEqual(ctx.render_verified(self.manifest, left_out), whole.render())
+        self.assertEqual([r["reason"] for r in left_out.receipts], ["unselected", "excluded-grader"])
+
+    def test_an_entry_that_only_compares_as_the_verified_one_is_not_what_is_rendered(self):
+        class Posing(str):
+            __hash__ = str.__hash__
+
+            def __eq__(self, other):
+                return True
+        posing = replace(self.package)
+        object.__setattr__(posing, "entries", freeze([thaw(self.package.entries[0]) | {"text": Posing("Do another")}]))
+        self.assertIn("Do another", posing.render())
+        self.assertEqual(ctx.render_verified(self.manifest, posing), self.package.render())
 
 
 class ContextAssemblyTests(unittest.TestCase):

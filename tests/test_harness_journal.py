@@ -5,7 +5,7 @@ Fixture children and the driver process are real; nothing here launches a host, 
 paid route, and the simulated backend confines nothing (see harness_lab).
 """
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from hashlib import sha256
 import json
 import os
@@ -22,6 +22,8 @@ from agent_braid import harness_lab as lab
 from agent_braid.harness_admission import RECEIPT_FORMAT, Reservation
 from agent_braid.system_one import canonical
 from tests.test_harness_lab import make_inventory, manifest_for
+from tests.test_harness_manifest import forged_views
+from tests.test_harness_observation import posing
 
 NOW = 1_800_000_000
 REPO = Path(__file__).resolve().parent.parent
@@ -302,6 +304,15 @@ class AttemptTests(Base):
         self.finish_with(result)
         self.refuses("attempt-ended", self.finish_with, result)
 
+    def test_an_observation_that_does_not_say_what_its_bytes_say_ends_no_attempt(self):
+        # The end record took its state from the view and its hash from the bytes: "completed" for a failed run
+        self.begin()
+        result = self.run_for_result()
+        for way, observation in posing(result.observation, result.observation.to_dict() | {"terminal": "failed"}).items():
+            with self.subTest(way):
+                self.refuses("invalid-result", self.finish_with, replace(result, observation=observation))
+        self.assertEqual(self.inspect().phase, "started")
+
 
 class DriftAndAuthorityTests(Base):
     def test_other_manifest_or_unknown_attempt_is_drift(self):
@@ -486,6 +497,30 @@ class BoundaryTests(Base):
                 with self.assertRaises(journal.JournalError):
                     call()
         self.assertEqual(self.names(), [])
+
+    def test_a_forged_manifest_view_is_refused_by_every_operation(self):
+        # The start record took the fixture hash from the view: a changed one named a fixture of no manifest
+        data = self.manifest.to_dict()
+        data["task"]["fixtureSha256"] = "0" * 64
+        views = forged_views(self.manifest, data)
+        for view in views.values():
+            object.__setattr__(view, "bindings", dict(self.manifest.bindings, fixture="0" * 64))
+        calls = {
+            "begin": lambda view: journal.begin_attempt(self.root, view, attempt_id="attempt-1",
+                                                        reservation=self.reserve(), now=NOW),
+            "checkpoint": lambda view: journal.checkpoint(self.root, view, attempt_id="attempt-1", completed=[],
+                                                          pending=[], artifacts={}, now=NOW),
+            "finish": lambda view: journal.finish_attempt(self.root, view, attempt_id="attempt-1", result=None, now=NOW),
+            "inspect": lambda view: journal.inspect_attempt(self.root, view, attempt_id="attempt-1", now=NOW),
+            "reconcile": lambda view: journal.reconcile_attempt(self.root, view, attempt_id="attempt-1", now=NOW),
+            "run": lambda view: journal.run_journaled(
+                self.root, view, self.fixture, attempt_id="attempt-1", reservation=self.reserve(),
+                backend=lab.SimulatedContainment(), inventory=make_inventory(), now=NOW, retention_seconds=60)}
+        for way, view in views.items():
+            for name, call in calls.items():
+                with self.subTest(name, way=way):
+                    self.refuses("invalid-manifest", call, view)
+        self.assertEqual((self.names(), self.effect_count()), ([], 0))
 
     def test_os_failure_while_writing_is_a_domain_error(self):
         from unittest import mock
