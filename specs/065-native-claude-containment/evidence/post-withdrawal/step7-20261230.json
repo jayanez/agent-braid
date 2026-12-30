@@ -4,7 +4,7 @@
   "sequence": 6,
   "step": "7: what the redactor of an observation missed beside the one of lightning_redact.py, found with one table for both",
   "date": "2026-12-30",
-  "pullRequest": "[PENDING: number, known when it is opened]",
+  "pullRequest": "#2133",
   "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
   "qualification": "none",
   "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
