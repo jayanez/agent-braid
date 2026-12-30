@@ -13,18 +13,20 @@ import functools
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
 from agent_braid.view_loom import parse_stream
 from agent_braid.view_model import build_model
-from agent_braid.view_serve import ViewServer
+from agent_braid.view_serve import ANSWER_ELEMENT, KEY_ELEMENT, ViewServer
 from agent_braid.view_store import LoomStore
 from agent_braid.view_tail import MAX_ROOTS, root_label
 from tests.view_http_helpers import http_request
@@ -32,10 +34,12 @@ from tests.view_http_helpers import http_request
 WEB = Path(__file__).resolve().parents[1] / "integrations/agent-braid-view/web"
 VENDOR = WEB / "vendor"
 FIRST_PARTY = ("index.html", "loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js",
-               "inbox.js", "style.css")
-SCRIPTS = ("loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js", "inbox.js")
+               "inbox.js", "session.js", "style.css")
+SCRIPTS = ("loom.js", "braid-scene.js", "state.js", "strings.js", "timeline.js", "planmap.js", "inbox.js",
+           "session.js")
 MODULES = tuple(name for name in SCRIPTS if name != "braid-scene.js")  # what loom.js imports (the scene is a dynamic import)
 SERVED_PATHS = ("/", *(f"/web/{name}" for name in FIRST_PARTY))
+IMPORT_STATEMENT = re.compile(r"""(?:^|[\s;}])(?:import|export)\s[^'";]*?\bfrom\s*["']([^"']+)["']|(?:^|\s)import\s*["']([^"']+)["']""", re.M)
 EXAMPLE = Path(__file__).resolve().parents[1] / "specs/061-activity-viewer/contracts/loom-event.example.jsonl"
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 LEGEND_LITERAL = "not a guarantee"
@@ -402,16 +406,42 @@ class FirstPartyBundleTests(unittest.TestCase):
         self.assertLess(html.index('type="importmap"'), html.index('type="module"'))
         imports = json.loads(scan.inline_scripts[0][1])["imports"]
         self.assertEqual(set(imports), {"three", "three/addons/controls/OrbitControls.js"})
-        self.assertEqual(json.loads(scan.inline_scripts[0][1]).keys(), {"imports"})  # no scopes, no integrity table
+        self.assertEqual(json.loads(scan.inline_scripts[0][1]).keys(), {"imports", "integrity"})  # no scopes
+
+    def test_every_module_of_the_scene_has_the_hash_of_its_file_in_the_import_map(self):
+        """The browser refuses a module of the map that is not this file, whoever answers. A file that changes needs its new hash here."""
+        document = json.loads(PageScan(read("index.html")).inline_scripts[0][1])
+        reached, queue = {}, ["/web/braid-scene.js"]
+        while queue:
+            url = queue.pop()
+            if url in reached:
+                continue
+            content = (WEB / url.removeprefix("/web/")).read_bytes()
+            reached[url] = "sha256-" + base64.b64encode(hashlib.sha256(content).digest()).decode("ascii")
+            text = content.decode("utf-8")
+            self.assertNotRegex(text, r"\bimport\s*\(|\bnew\s+(?:Shared)?Worker\b", url)
+            for pair in IMPORT_STATEMENT.findall(text):
+                specifier = pair[0] or pair[1]
+                queue.append(document["imports"].get(specifier) or posixpath.normpath(posixpath.join(posixpath.dirname(url), specifier)))
+        self.assertEqual(set(reached), {"/web/braid-scene.js", *(f"/web/vendor/{path}" for path in manifest()["files"] if path.endswith(".js"))})
+        self.assertEqual(document["integrity"], reached)
+
+    def test_an_open_page_loads_nothing_but_the_scene_and_what_it_asks_the_viewer(self):
+        """Whatever else a page loaded later could come from another program that has the port of a stopped viewer by then."""
+        loads = re.compile(r"\bfetch\(|\bimport\(|\bnew\s+(?:Worker|SharedWorker|Image|Audio|EventSource|WebSocket|XMLHttpRequest|FontFace)\b"
+                           r"|serviceWorker|sendBeacon|Loader\b|\blocation\.(?:assign|replace|reload)|\blocation(?:\.href)?\s*=[^=]|window\.open"
+                           r"|\.(?:src|srcset)\s*=[^=]|\b(?:h|el|createElement)\(\s*[\"'](?:script|link|img|image|iframe|frame|object|embed|video|audio|source|feImage)\b")
+        found = {name: loads.findall(re.sub(r"(?m)(?:^|\s)//.*$", "", read(name))) for name in SCRIPTS}
+        self.assertEqual({name: what for name, what in found.items() if what}, {"session.js": ["fetch("], "loom.js": ["import("]})
+        self.assertNotRegex(read("style.css"), r"url\(|@import")
 
     def test_every_bare_or_relative_import_of_the_scene_and_the_vendored_modules_resolves(self):
         mapped = set(json.loads(PageScan(read("index.html")).inline_scripts[0][1])["imports"])
         listed = set(manifest()["files"])
-        statement = re.compile(r"""(?:^|[\s;}])(?:import|export)\s[^'";]*?\bfrom\s*["']([^"']+)["']|(?:^|\s)import\s*["']([^"']+)["']""", re.M)
         checked = 0
         for owner, text in [("braid-scene.js", read("braid-scene.js"))] + [
                 (path, (VENDOR / path).read_text(encoding="utf-8")) for path in sorted(listed) if path.endswith(".js")]:
-            for match in statement.finditer(text):
+            for match in IMPORT_STATEMENT.finditer(text):
                 specifier = match.group(1) or match.group(2)
                 checked += 1
                 with self.subTest(owner=owner, specifier=specifier):
@@ -427,7 +457,7 @@ class FirstPartyBundleTests(unittest.TestCase):
         text = read("loom.js")
         for statement in re.findall(r"(?m)^\s*import\b[^(].*?from\s*[\"']([^\"']+)[\"']", text, re.S):
             self.assertNotIn("braid-scene", statement, "loom.js must not import the scene statically")
-        self.assertRegex(text, r"await import\(\"/web/braid-scene.js\"\)")
+        self.assertEqual(text.count('import("/web/braid-scene.js")'), 1)
         html = read("index.html")
         for identifier in ("scene-section", "scene-box", "scene-hover", "scene-note", "scene-reset", "legend-scene"):
             self.assertIn(f'id="{identifier}', html)
@@ -448,6 +478,13 @@ class FirstPartyBundleTests(unittest.TestCase):
         self.assertRegex(state, r'PREFERENCE_KEYS = new Set\(\["lang", "view", "panel\.detail", "panel\.side", "delegation"\]\)')
         self.assertNotRegex(state, r"sessionStorage|document\.cookie|indexedDB")
         self.assertEqual(re.findall(r"localStorage\.(\w+)", state), ["getItem", "removeItem", "setItem"])
+        # The view key of the tab, and nothing else, is in sessionStorage: localStorage is open to every page of the same port, also an earlier one.
+        session = read("session.js")
+        self.assertEqual(re.findall(r"sessionStorage\.(\w+\([^)]*\))", session), ["setItem(stored, given)", "getItem(stored)"])
+        self.assertNotRegex(session, r"localStorage|document\.cookie|indexedDB|BroadcastChannel")
+        for name in SCRIPTS:  # every answer that the page reads goes through `ask`, which looks at the answer key
+            self.assertEqual(len(re.findall(r"\bfetch\s*\(|\bEventSource\b", re.sub(r"(?m)//.*$", "", read(name)))), name == "session.js", name)
+        self.assertEqual([html.encode().count(element % b"") for element in (KEY_ELEMENT, ANSWER_ELEMENT)], [1, 1])
 
     def test_the_scene_legend_and_page_say_a_class_is_not_a_guarantee_and_no_effort_is_drawn(self):
         legend = " ".join(value for key, value in strings_table()["en"].items() if key.startswith("sceneLegend."))
@@ -807,6 +844,7 @@ globalThis.document = {
   title: "",
   addEventListener() {},
   querySelectorAll: () => [],
+  querySelector: (selector) => { const meta = /^meta\\[name="([\\w-]+)"\\]$/.exec(selector); return meta && find(meta[1]); },
 };
 Object.defineProperty(globalThis, "navigator", { value: { languages: JSON.parse(process.env.NAV_LANGUAGES || '["en"]') }, configurable: true });
 globalThis.Node = Node;
@@ -842,9 +880,12 @@ import { find } from "./dom-stub.mjs";
 const { model, steps, initialView } = JSON.parse(readFileSync(process.argv[2], "utf8"));
 register("./scene-hooks.mjs", import.meta.url);
 globalThis.location = { hash: "#v=" + (initialView || "map3d"), pathname: "/", search: "" }; // these tests drive the 3D scene stub
-globalThis.fetch = async (url) => {
+globalThis.sessionStorage = { getItem: () => "key" }; // a tab that was reloaded
+globalThis.fetch = async (url) => ({ ...await answer(url), headers: { get: () => "key" } });
+const answer = async (url) => {
   if (url === "/snapshot") return { ok: true, status: 200, json: async () => ({ model, droppedAttributeNames: [] }) };
   if (url === "/pending") return { ok: false, status: 404 }; // a server without the inbox: the page asks once
+  if (url === "/web/braid-scene.js") return { ok: true, status: 200 };
   return new Promise(() => {}); // /events never answers: the model does not change
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -1301,6 +1342,75 @@ class ServedBundleTests(unittest.TestCase):
         for text in inline:
             digest = base64.b64encode(hashlib.sha256(text.encode("utf-8")).digest()).decode("ascii")
             self.assertIn(digest, hashes)
+
+
+@unittest.skipUnless(os.environ.get("AGENT_BRAID_TEST_BROWSER"), "an explicit path of a Chromium browser is required")
+class SceneIntegrityInABrowserTests(unittest.TestCase):
+    """The page in a real browser, without a window and with a new profile: it runs the packaged 3D code and no other."""
+
+    def shown(self, changed=None):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(WEB, root / "web")
+            if changed:  # in the manifest too, so that the viewer serves it, as another program would
+                path = root / "web" / changed
+                path.write_bytes(b'document.documentElement.dataset.ran = "yes";\n' + path.read_bytes())
+                listed = manifest()
+                listed["files"] = {name: hashlib.sha256((root / "web/vendor" / name).read_bytes()).hexdigest() for name in listed["files"]}
+                (root / "web/vendor/manifest.json").write_text(json.dumps(listed))
+            bundle = {name: (root / "web" / name).read_bytes() for name in FIRST_PARTY}
+            server = ViewServer(LoomStore(), root / "run", bundle=bundle, vendor_dir=root / "web/vendor",
+                                import_map_sha256=import_map_hash(read("index.html")))
+            thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+            thread.start()
+            try:
+                return self.browse(server.open_url + "#v=map3d", root / "profile")
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(5)
+
+    def browse(self, url, profile):
+        """The page once the map is there or the page says why it is not, or after 15 seconds."""
+        (from_test, to_browser), (from_browser, to_test) = os.pipe(), os.pipe()
+        # the browser reads its commands from descriptor 3 and answers on 4
+        command = ["/bin/sh", "-c", f'exec "$0" "$@" 3<&{from_test} 4>&{to_test}', os.environ["AGENT_BRAID_TEST_BROWSER"], "--headless",
+                   "--remote-debugging-pipe", f"--user-data-dir={profile}", "--no-first-run", "--use-mock-keychain",
+                   "--disable-background-networking", "--enable-unsafe-swiftshader", "about:blank"]
+        browser = subprocess.Popen(command, pass_fds=(from_test, to_test), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        os.close(from_test)
+        os.close(to_test)
+        with os.fdopen(to_browser, "wb", buffering=0) as commands, os.fdopen(from_browser, "rb") as answers:
+            def call(method, session=None, **params):
+                commands.write(json.dumps({"id": 1, "method": method, "params": params, **({"sessionId": session} if session else {})}).encode() + b"\0")
+                while True:
+                    message = b""
+                    while not message.endswith(b"\0"):
+                        message += answers.read(1) or self.fail("the browser has ended")
+                    answer = json.loads(message[:-1])
+                    if answer.get("id") == 1:
+                        return answer["result"]
+            try:
+                target = call("Target.createTarget", url=url)["targetId"]
+                session = call("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
+                deadline = time.monotonic() + 15
+                while True:
+                    page = call("Runtime.evaluate", session, expression="document.documentElement?.outerHTML || ''")["result"]["value"]
+                    if "<canvas" in page or "could not be loaded or was refused" in page or time.monotonic() > deadline:
+                        return page
+                    time.sleep(0.05)
+            finally:
+                browser.terminate()
+                browser.wait(10)
+
+    def test_a_changed_module_of_the_scene_is_not_run(self):
+        self.assertIn("<canvas", self.shown())
+        for changed in ("braid-scene.js", *(f"vendor/{path}" for path in manifest()["files"] if path.endswith(".js"))):
+            with self.subTest(changed=changed):
+                page = self.shown(changed)
+                self.assertIn("its code could not be loaded or was refused", page)
+                self.assertNotIn("data-ran", page)
+                self.assertNotIn("<canvas", page)
 
 
 class VendoredFilesTests(unittest.TestCase):

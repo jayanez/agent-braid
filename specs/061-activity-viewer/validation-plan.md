@@ -58,7 +58,9 @@ a foreign `Origin`, a cross-site `Sec-Fetch-Site`, a wrong content type, a gzip
 content encoding, a missing `Content-Length`, an oversized body, duplicate members,
 `Infinity`, `1e400` or 10 000 nested arrays are refused with the contract status
 and the store is unchanged; the open code exchange sets an `HttpOnly`,
-`SameSite=Strict` cookie and redirects to a URL without the code; no access log
+`SameSite=Strict` cookie and answers with a page that takes the code out of the
+address (a redirect until 2026-12-29); the cookie without the view key opens no
+observed data, and no inbox row either (since 2026-12-29); no access log
 line is written; `/web/` serves only manifest-listed files; a ninth SSE
 subscriber gets 503; the route table equals the contract table; every response
 carries the contract headers. Negative control: binding `0.0.0.0` is refused by the

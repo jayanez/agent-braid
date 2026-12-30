@@ -87,6 +87,8 @@ re-measure request validity.
 
 - T406: owner decision packet on 2026-11-28; `advise` live on 2026-11-30 only on a recorded
   go; mandatory review on 2026-12-31 (the go expires then).
+  Note of 2026-12-29: the owner moved the first two dates to 2026-11-30 and 2026-12-02 on
+  2026-11-27, made the review early on 2026-12-24 and did not renew the go.
 - Model-driven smoke on the three hosts once the owner's sessions run alpha.9.
 - A defect found in the published tag is fixed by `0.1.0-alpha.10`; a published tag is not
   retracted.

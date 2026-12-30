@@ -5,7 +5,11 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-29: the work goes to the beta. `0.1.0-alpha.10` stays the published pilot. What is missing for the beta is listed, the first
+**Last update:** 2026-12-30: the qualification of SPEC-065 is withdrawn (#2125) and its corrections go in order: steps 2 to 4 are merged (#2126 to #2128), step 5 and the rows of the
+laboratory that a reviewer once called medium wait for their review. The security corrections of the viewer, the shared folders and the ownership commands come with the change that carries this line; one low
+row about registration through the link of another user stays open ([D5](security-rows-judgement-20261229.md)) and is being corrected.
+
+**Before that,** 2026-12-29: the work goes to the beta. `0.1.0-alpha.10` stays the published pilot. What is missing for the beta is listed, the first
 corrections are merged (#2098 to #2100), and the route of the measurement is decided on paper (#2101). SPEC-079 T009 and T010 are closed as work of a model. The draft of the compatibility
 statement is merged (#2103), and the rules of the measurement (SPEC-089 T001) are in effect. Merged on the same day: the inbox with its security review (#2104), the support report and local data (#2106), the lighter package (#2107), the low findings (#2108) and the
 list of defaults (#2118), the measurement kit of SPEC-089 (#2120), and the installer, qualification, attestation and release-commit check for the three hosts (#2121). What is still missing before the candidate
@@ -137,7 +141,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 188 at the entry of 2026-12-26; the later ones were not counted one by one. The repository cannot confirm it | none |
-| Pull requests of the plan merged | 48 (#2046 to #2053, #2073 to #2076, #2079 to #2108, #2117, #2118, #2120 to #2123) | none |
+| Pull requests of the plan merged | 53 (#2046 to #2053, #2073 to #2076, #2079 to #2108, #2117, #2118, #2120 to #2128) | none |
 | Pilot conditions met | 12 of 14 on the build of `10c36e9f`: all but 7 and 11, the notices, where the fallback of the gate applies | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (alpha.10 is published; no row was judged on it) | 12; AXM-11 is waived, not met |
@@ -274,6 +278,11 @@ One line for each reversible decision: what, why, how to undo it.
 | 2026-12-29 | Items 8, 26 and 53 are corrected in the texts themselves, together with the next change of an ADR or of `SECURITY.md`. The hash lines of the 25 draft records that name those files are replaced by hand, without a snapshot | AXM-02 asks for no open contradiction, and decision 9 admits the edits of items 8 and 26. No record that is approved or historical is touched, and `human_review` stays pending. Earlier pull requests of this plan did the same | Restore the three texts and the hash lines |
 | 2026-12-29 | The record of decision 2 may be written when every line of T4, T5 and T10 that needs no session and no release is merged. The others stay open until the candidate has its evidence | The owner's text asks that those tasks end before the candidate, and that the record comes just before the corrections. Read as "all lines first", the order of the plan is circular: some lines need the published candidate. Confirmed by an independent judgement ([section 5](spec-065-judgement-20261229.md)) | Wait with the record |
 | 2026-12-29 | The author of the measurement prompts works in the isolated signed-in profile of Claude Code, without tools; its sessions count | The subagents that were tried see the name of the project and its instructions, so they cannot be a blind author | Another isolated author, before the first freeze |
+| 2026-12-30 | The code of the 3D map still loads only when somebody chooses the map. A change that loaded it with every page was rejected | Decision 6 of the amendment of 2026-11-04 in ADR 0033 is the owner's. Hashes in the import map keep the code of another program out, in browsers that know them | Load it with the page, after an owner decision |
+| 2026-12-30 | A checkout that another user of the computer can change, or whose Git data is not its own, is refused by every command that reads a repository. `status`, `verify` and `recover` go on and say so | A second user could put a link in its place and get names of a private repository into the answer. A run that was started must stay possible to finish | Take the check out of `_repo_root` in `git_adapter.py` |
+| 2026-12-30 | The viewer takes hooks and open links on a private socket and not on its port, and its page uses only answers that carry a key of its own viewer | A port on the own computer does not say who listens. Hooks that alpha.10 printed must be printed again; the notes of the next release have to say it | None that keeps the findings closed |
+| 2026-12-30 | For decision 10, the severity of the first reviewer counts, not the lower one of a later triage. The rows of SPEC-065 that were medium are corrected, also in laboratory files that do not ship | An agent may read the rule only harder. Whether a lower one applies is the owner's to say | An owner line that accepts the adjusted severity |
+| 2026-12-30 | A native laboratory run takes one claim for each manifest | Its profile fixes one native session. The drivers of T008 and of the OTel H1 run need a manifest for each session, and the T005 plan of SPEC-084 a new plan with an owner go. It comes with step 6 | Take the claim by manifest and attempt again |
 
 Decisions that are irreversible, spend money or change a measurement rule. Each one needs its own record and an independent
 refutation before it is applied.

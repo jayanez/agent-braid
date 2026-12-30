@@ -15,7 +15,7 @@ import sys
 import tempfile
 import threading
 
-from . import git_place
+from . import git_place, private_place
 from .git_analysis_env import GIT_TOO_OLD, GIT_UNREADABLE, MINIMUM_GIT, parse_git_version
 
 SCHEMA_FAMILY = 'agent-braid-plugin-registry/'
@@ -120,8 +120,7 @@ def _safe(path: Path, *, directory: bool | None = None) -> Path:
 
 def _private(path: Path, *, directory: bool) -> None:
     _safe(path, directory=directory)
-    info = path.stat()
-    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+    if private_place.private(path, path.stat()):
         raise RegistryError('Owned plugin state must be private to its user', code='registry-unsafe-path')
 
 
@@ -134,14 +133,26 @@ def _mode_repair(path: Path, *, directory: bool) -> dict:
     return _repair(path, f'it must have mode {mode}', 'chmod', mode, path)
 
 
+_VOLUME_NOTE = 'it is on a volume that ignores who owns a file, so every user of this computer can change it'
+
+
+def _owners_on(path: Path) -> tuple:
+    """The command that makes the volume of `path` keep to its owners; for one of APFS or Mac OS Extended only."""
+    volume = next(place for place in (path, *path.parents) if os.path.ismount(place))
+    return 'sudo', 'diskutil', 'enableOwnership', volume
+
+
 def _owned(path: Path, *, directory: bool) -> None:
-    """`_private` for the registry's own files: a wrong owner or mode also carries its repair."""
+    """`_private` for the registry's own files: a wrong owner, mode or access list also carries its repair."""
     try:
         _private(path, directory=directory)
     except RegistryError as exc:
         if not path.is_symlink() and path.is_dir() == directory:
-            exc.repair = (_mode_repair(path, directory=directory) if path.stat().st_uid == os.getuid() else
-                          _repair(path, 'it must belong to the current user', 'ls', '-ld', path))
+            how = private_place.private(path, path.stat())
+            exc.repair = (_repair(path, 'it must belong to the current user', 'ls', '-ld', path) if how == 'owner' else
+                          _repair(path, 'its access list lets another user in', 'chmod', '-N', path) if how == 'list' else
+                          _repair(path, _VOLUME_NOTE, *_owners_on(path)) if how == 'volume' else
+                          _mode_repair(path, directory=directory))
         raise
 
 
@@ -559,8 +570,25 @@ _REMEDIES = {
 }
 
 
+def _open_remedy(exc: git_place.Elsewhere) -> str:
+    """The place that another user can change, and the command that ends it."""
+    path, how = exc.open.path, exc.open.how
+    if how == 'volume':
+        return (f'. {path}: {_VOLUME_NOTE}. Run `{shlex.join(map(str, _owners_on(path)))}`, which works on an APFS or Mac OS '
+                'Extended volume, or move the checkout to a directory below your home')
+    command = ('chmod', '-N', path) if how == 'list' else ('chmod', '-R', 'go-w', exc.data) if exc.data else ('chmod', 'go-w', path)
+    command = shlex.join(map(str, command))
+    if how == 'owner' or os.lstat(path).st_uid != os.getuid():
+        change = '' if how == 'owner' else f'. If you administer this computer, run `sudo {command}`'
+        return f'. {path} is not yours: move the checkout to a directory below your home, or work in a clone there{change}'
+    return (f". The {'access list' if how == 'list' else 'mode'} of {path} lets another user write there: run "
+            f'`{command}`. If others have to write there, work in a clone of your own')
+
+
 def place_remedy(exc: git_place.Elsewhere) -> str:
     """What the person who made the directory can do, for the end of a message; empty where nothing helps."""
+    if exc.open:
+        return _open_remedy(exc)
     remedy = _REMEDIES.get(exc.remedy)
     return f'. Only if {remedy}. Never do that in a directory that you received' if remedy else ''
 

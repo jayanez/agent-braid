@@ -8,14 +8,29 @@ compares the declaration with the changes of committed or quiesced sources
 (worktrees or commits, plus an optional shared working tree) and writes the
 receipt to an explicit new private file. Both use the bounded Git helpers of the
 Git adapter in-process, never the plugin MCP. A refusal prints the command-error
-object, writes diagnostic codes (never repository text) to standard error, exits 2
-and writes no result.
+object, writes diagnostic codes or the constant reason of the adapter (never
+repository text) to standard error, exits 2 and writes no result.
 
 ``audit-isolation`` and ``report-recovery`` print their result to standard output
 and never launch the host binary: the operator supplies the host's session
 listing from a file or standard input. They read Git with the same bounded
 helpers, keep settings, session names, waiting text and working directories in
 memory only, and output booleans, counts and closed enumerations.
+
+All four read Git as an analysis does (``git_analysis_env``): the environment of
+an analysis, a Git that knows it, and a private copy of the index of a working
+tree. So no program that the repository configures starts. A working tree is
+refused when Git needs one to read its files; a commit is still answered.
+``report-recovery`` says ``unknown`` for a working tree with files in a submodule:
+only a Git inside the submodule could tell what is uncommitted there. It says the
+same where the index marks a file assume-unchanged or skip-worktree, which Git then
+does not look at. ``check-ownership`` refuses such a working tree, and lists a
+submodule with files as ``unknown``. What a sparse checkout left out is no mark.
+
+A repository or a working tree is refused where another user of the computer can
+change its place, or where its Git data is not its own (``git_adapter._repo_root``,
+which gets each path as it was typed). ``audit-isolation`` then says that the
+repository is not observed, and ``report-recovery`` calls the unit ``unknown``.
 """
 
 from __future__ import annotations
@@ -29,7 +44,11 @@ import sys
 import tempfile
 
 from .analysis import analyze
-from .git_adapter import InvalidGitAnalysis, _git, _git_result, _is_ancestor, _repo_root, _resolve, _text
+from .git_adapter import (
+    _STRICT_STAT, InvalidGitAnalysis, _Disk, _git, _git_directory, _git_result, _ignore_options, _is_ancestor, _marks,
+    _private_index, _repo_root, _require, _require_git, _require_no_program, _resolve, _text, _uncommitted, _untracked,
+    analysis_environment, user_excludes_file,
+)
 from .git_process import (
     GitCommandBudget, GitCommandLimitExceeded, GitInfrastructureFailure, GitOutputLimitExceeded,
     GitScratchLimitExceeded,
@@ -82,20 +101,15 @@ def add_parser(subparsers):
 
 
 class _Refusal(Exception):
-    def __init__(self, code: str, rule: str = "", unit_id: str | None = None):
-        self.code, self.rule, self.unit_id = code, rule, unit_id
-
-
-def _environment() -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    env.update({"LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"})
-    return env
+    def __init__(self, code: str, rule: str = "", unit_id: str | None = None, reason: str = ""):
+        self.code, self.rule, self.unit_id, self.reason = code, rule, unit_id, reason
 
 
 def _git_refusal(exc: Exception, rule: str, unit_id: str | None = None) -> _Refusal:
     over = isinstance(exc, OVER_BOUND_GIT) or (isinstance(exc, InvalidGitAnalysis) and "exceeds" in str(exc))
     code = "ERR-OVER-BOUND" if over else "ERR-UNOBSERVABLE-SOURCE"
-    return _Refusal(code, rule, unit_id)
+    # ``fixed``: the text is made of constants, with nothing of the repository in it.
+    return _Refusal(code, rule, unit_id, str(exc) if getattr(exc, "fixed", False) else "")
 
 
 def _resolve_base(repository: Path, base: dict, env: dict, budget: GitCommandBudget) -> tuple[Path, str]:
@@ -107,9 +121,10 @@ def _resolve_base(repository: Path, base: dict, env: dict, budget: GitCommandBud
 
 
 def _read_tree(repository: Path, base: dict, temp: Path) -> tuple[ownership.BaseTree, str, str]:
-    env = _environment()
+    env = analysis_environment()
     budget = GitCommandBudget(temp_root=temp, wall_seconds=30, max_commands=MAX_SYMLINK_TARGETS + 8)
     try:
+        _require_git(env, budget)
         root, commit = _resolve_base(repository, base, env, budget)
         listing = _git(root, "ls-tree", "-r", "-z", "--full-tree", commit, env=env, budget=budget)
         files: set[str] = set()
@@ -133,6 +148,8 @@ def _read_tree(repository: Path, base: dict, temp: Path) -> tuple[ownership.Base
 
 
 def _refusal(exc: _Refusal) -> int:
+    if exc.reason:
+        print(exc.reason, file=sys.stderr)
     print(json.dumps(ownership.command_error(exc.code, unit_id=exc.unit_id, rule=exc.rule), sort_keys=True))
     return 2
 
@@ -209,8 +226,8 @@ def _kind(status: str, modes: tuple[str, str], binary: bool) -> str:
 def _tracked_changes(where: Path, base: str, tip: str | None, env: dict, budget: GitCommandBudget):
     """Tracked changes from the raw and numstat diffs (no renames); returns changes and the raw bytes."""
     tail = ("--no-ext-diff", "--no-textconv", "--no-renames", base, *([tip] if tip else []), "--")
-    raw = _git(where, "diff", "--raw", "-z", *tail, env=env, budget=budget)
-    numstat = _git(where, "diff", "--numstat", "-z", *tail, env=env, budget=budget)
+    raw = _git(where, *_STRICT_STAT, "diff", "--raw", "-z", *tail, env=env, budget=budget)
+    numstat = _git(where, *_STRICT_STAT, "diff", "--numstat", "-z", *tail, env=env, budget=budget)
     binary = set()
     for record in numstat.split(b"\0"):
         added, _, rest = record.partition(b"\t")
@@ -225,11 +242,10 @@ def _tracked_changes(where: Path, base: str, tip: str | None, env: dict, budget:
     return changes, raw + numstat
 
 
-def _untracked_changes(where: Path, env: dict, budget: GitCommandBudget):
+def _untracked_changes(where: Path, ignore: tuple[str, ...], env: dict, budget: GitCommandBudget):
     """Untracked, non-ignored paths of a worktree with a content digest for the snapshot."""
-    listing = _git(where, "ls-files", "-z", "--others", "--exclude-standard", env=env, budget=budget)
     changes, digests = [], []
-    for item in sorted(name for name in listing.split(b"\0") if name):
+    for item in sorted(_untracked(where, ignore, env, budget)):
         path = item.decode("utf-8", "surrogateescape")
         candidate = where / os.fsdecode(item)
         if path.endswith("/"):
@@ -249,40 +265,51 @@ def _untracked_changes(where: Path, env: dict, budget: GitCommandBudget):
     return changes, "\n".join(digests).encode("utf-8", "surrogateescape")
 
 
-def _observe_once(where: Path, base: str, tip: str, worktree: bool, env: dict,
+def _observe_once(where: Path, base: str, tip: str, ignore: tuple[str, ...] | None, env: dict,
                   budget: GitCommandBudget) -> ownership.Observation:
-    changes, seen = _tracked_changes(where, base, None if worktree else tip, env, budget)
-    digest = hashlib.sha256(tip.encode("ascii") + seen)
-    if worktree:
-        extra, content = _untracked_changes(where, env, budget)
-        changes += extra
-        digest.update(_git(where, "diff", "--no-ext-diff", "--no-textconv", "--binary", "--no-renames", base, "--",
-                           env=env, budget=budget) + content)
-    return ownership.Observation(tuple(changes), "sha256:" + digest.hexdigest())
+    """One observation of a commit, or of a working tree when ``ignore`` has the options of its untracked files."""
+    if ignore is None:
+        changes, seen = _tracked_changes(where, base, tip, env, budget)
+    else:
+        directory = _git_directory(where, env, budget)
+        with _private_index(where, env, budget) as private:
+            # Git compares neither of the two, and the receipt would say nothing of it: no answer for a file that the
+            # index marks, and "unknown" for a submodule that is checked out.
+            marks = _marks(where, directory, _Disk(where), private, budget)
+            _require(not marks.names, "worktree source has an index entry marked assume-unchanged or skip-worktree")
+            changes, seen = _tracked_changes(where, base, None, private, budget)
+            extra, content = _untracked_changes(where, ignore, private, budget)
+            compared = {change.path for change in changes}  # its commit moved, or a file is in its place: Git says which
+            changes += extra + [ownership.Change("submodule", name) for name in marks.submodules if name not in compared]
+            seen += _git(where, *_STRICT_STAT, "diff", "--no-ext-diff", "--no-textconv", "--binary", "--no-renames", base,
+                         "--", env=private, budget=budget) + content + "\0".join(marks.submodules).encode("utf-8", "surrogateescape")
+    return ownership.Observation(tuple(changes), "sha256:" + hashlib.sha256(tip.encode("ascii") + seen).hexdigest())
 
 
 def _observe_source(root: Path, base: str, kind: str, target: str, unit_id: str | None, env: dict,
                     budget: GitCommandBudget, roots: list[Path],
                     found: dict | None = None) -> ownership.Observation | str:
     """Two Git observations of one source; any difference, or a writer's lock, is a refusal."""
-    worktree = kind == "worktree"
+    worktree, ignore = kind == "worktree", None
     try:
         if worktree:
-            where = _repo_root(Path(target).expanduser().resolve(), env, budget)
+            where = _repo_root(Path(target), env, budget)
             if _common_dir(where, env, budget) != _common_dir(root, env, budget):
                 raise _Refusal("ERR-UNOBSERVABLE-SOURCE", "foreign-worktree", unit_id)
             roots.append(where)
             tip = _resolve(where, "HEAD", env, budget)
+            _require_no_program(where, env, budget)
+            ignore = _ignore_options(where, user_excludes_file(budget), env, budget)
         else:
             where, tip = root, _resolve(root, target, env, budget)
         if found is not None:
-            found.update(where=where, tip=tip)
+            found.update(where=where, tip=tip, ignore=ignore)
         if not _is_ancestor(where, base, tip, env, budget):
             return "not-a-descendant-of-base"
         if worktree and _busy(where, env, budget):
             raise _Refusal("ERR-BUSY", "index-lock", unit_id)
-        first = _observe_once(where, base, tip, worktree, env, budget)
-        second = _observe_once(where, base, tip, worktree, env, budget)
+        first = _observe_once(where, base, tip, ignore, env, budget)
+        second = _observe_once(where, base, tip, ignore, env, budget)
         if worktree and _busy(where, env, budget):
             raise _Refusal("ERR-BUSY", "index-lock", unit_id)
     except (InvalidGitAnalysis, GitInfrastructureFailure, OSError, ValueError) as exc:
@@ -321,7 +348,7 @@ def _check(args) -> int:
     with tempfile.TemporaryDirectory(prefix="ownership-") as temp:
         tree, commit, root = _read_tree(args.repository, declaration["base"], Path(temp))
         expansion = ownership.expand_declaration(declaration, tree, repo_root=root, pinned_commit=commit)
-        env = _environment()
+        env = analysis_environment()
         budget = GitCommandBudget(temp_root=Path(temp), wall_seconds=120, max_commands=1024)
         roots = [Path(root)]
         observations = {
@@ -366,12 +393,13 @@ def _listing(path: Path | None) -> ownership.AgentsListing | None:
 
 
 def _context(temp: str, commands: int = 64) -> tuple[dict, GitCommandBudget]:
-    return _environment(), GitCommandBudget(temp_root=Path(temp), wall_seconds=60, max_commands=commands)
+    return analysis_environment(), GitCommandBudget(temp_root=Path(temp), wall_seconds=60, max_commands=commands)
 
 
 def _git_facts(repository: Path, env: dict, budget: GitCommandBudget):
     """Git facts for the audit, or ``None`` when the repository cannot be observed."""
     try:
+        _require_git(env, budget)
         root = _repo_root(repository, env=env, budget=budget)
         entries = [Path(os.fsdecode(item)[len("worktree "):])
                    for item in _git(root, "worktree", "list", "--porcelain", "-z", env=env, budget=budget).split(b"\0")
@@ -379,7 +407,8 @@ def _git_facts(repository: Path, env: dict, budget: GitCommandBudget):
         paths = [os.path.realpath(entry) for entry in entries]
         main = paths[0] if paths else os.path.realpath(root)
         try:
-            here = os.path.realpath(_repo_root(Path.cwd(), env=env, budget=budget))
+            # Only compared with the list above, so the place is not asked: a refusal would read as "outside".
+            here = os.path.realpath(_repo_root(Path.cwd(), env=env, budget=budget, ask_place=False))
         except InvalidGitAnalysis:
             here = None
         location = ("outside-repository" if here not in paths else
@@ -443,8 +472,9 @@ def _evidence(root: Path, base: str, kind: str, target: str, unit_id: str, env: 
         return ownership.UnitEvidence(None, observed), None
     try:
         where, tip = seen["where"], seen["tip"]
-        uncommitted = worktree and bool(_git(where, "status", "--porcelain=v1", "-z", "--untracked-files=all",
-                                              env=env, budget=budget))
+        uncommitted = worktree and _uncommitted(where, tip, seen["ignore"], env, budget)
+        if uncommitted is None:
+            return ownership.UnitEvidence(None, "unobservable"), None
         ahead = tip != base
         published = ahead and bool(_git(where, "for-each-ref", "--count=1", "--contains", tip,
                                          "--format=%(refname)", "refs/remotes", env=env, budget=budget).strip())

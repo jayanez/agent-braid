@@ -191,7 +191,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .inbox-row[data-state="unconfirmed"] strong { color: var(--muted); }
 .inbox-tool, .inbox-time { color: var(--muted); font-size: var(--t-label); }
 .inbox-mark { white-space: normal; }
-.inbox-text { margin: 4px 0 0; max-width: 72ch; }
+.inbox-text { margin: 4px 0 0; max-width: 72ch; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; }
 .inbox-where { margin: 2px 0 0; color: var(--muted); font-size: var(--t-label); }
 .inbox-limits { color: var(--muted); font-size: var(--t-meta); }
 .inbox-limits h3 { margin-top: 2px; }

@@ -49,7 +49,8 @@ _SHARED = (
 )
 # The names of `tempfile.TemporaryDirectory` in git_textual_merge, tooling_mcp, git_adapter and git_analysis_env.
 _ANALYSIS = re.compile(r'agent-braid-(merge|analysis|index|config)-[a-z0-9_]{8}')
-_VIEWER = (_names('viewer', r'view-ingest-token|view-owner-\d+|\.view-ingest-token\.\d+\.[0-9a-f]+'),)
+_VIEWER = (_names('viewer', r'view-ingest-token|view-(owner|ingest)-\d+|\.view-ingest-token\.\d+\.[0-9a-f]+'),)
+_VIEWER_SOCKET = re.compile(r'view-ingest-\d+')  # a viewer that was killed leaves it
 _HOLDS = {'registry': 'repositories, consents and execution settings, with their backup copy, and the owner decisions on '
                       'System One (system-one-promotion.json)',
           'results': 'analysis reports and execution runs of every repository',
@@ -58,7 +59,7 @@ _HOLDS = {'registry': 'repositories, consents and execution settings, with their
           'analysis-temporary': 'repository content that a killed analysis left',
           'telemetry': 'local usage counters',
           'system-one': 'System One shadow episodes', 'otel-spans': 'laboratory spans',
-          'lightning': 'the Braid Lightning laboratory', 'viewer': 'access tokens of the activity viewer',
+          'lightning': 'the Braid Lightning laboratory', 'viewer': 'access tokens and sockets of the activity viewer',
           'finder': 'files that macOS Finder left in directories that go'}
 
 
@@ -233,7 +234,7 @@ class _Scan:
             self._block(path, 'is a symbolic link')
         elif info.st_uid != os.getuid():
             self._block(path, 'belongs to another user')
-        elif stat.S_ISREG(info.st_mode):
+        elif (stat.S_ISSOCK if _VIEWER_SOCKET.fullmatch(path.name) and path.parent in _viewers() else stat.S_ISREG)(info.st_mode):
             self.seen[path] = info.st_dev, info.st_ino
             return 'file'
         elif stat.S_ISDIR(info.st_mode) and _others_can_write(path, info):

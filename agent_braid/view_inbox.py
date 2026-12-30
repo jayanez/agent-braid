@@ -12,7 +12,8 @@ over arrives there. The contract is specs/061-activity-viewer/amendment-inbox-20
   `unconfirmed`. A turn end is not proof for a question, an approval, an attention or a form row.
 * Everything lives in this object: at most `MAX_ROWS` rows (the oldest are kept, the rest are counted) and at most
   `MAX_TEXT_LENGTH` characters of question text per row, discarded on arrival unless `show_text` is on. Line breaks and
-  tabs in it become spaces; a text that still breaks the free-text rule is not kept, and its row says so.
+  tabs in it become spaces; a text that still breaks the free-text rule, or has characters nobody sees, is not kept, and
+  its row says so. A row that becomes `unconfirmed` loses its text.
 """
 from __future__ import annotations
 
@@ -24,14 +25,13 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from agent_braid import host_registry
-from agent_braid.view_hooks import _identifier, _text
+from agent_braid.view_hooks import QUESTION_TOOL, _identifier, _text
 from agent_braid.view_ingest import IngestRefusal
 
 SCHEMA_VERSION = "agent-braid-view-pending/v0.1"
 MAX_ROWS = 256
 MAX_TEXT_LENGTH = 2000
 MAX_SESSIONS = 256  # sessions remembered to say which ones never reported here
-QUESTION_TOOL = "AskUserQuestion"
 # Rows about a matter a person has to settle; the other row types are quiet and leave on any later event.
 MATTER_TYPES = ("question", "approval", "attention", "form")
 ROW_TYPES = (*MATTER_TYPES, "idle", "turn-ended", "finished")
@@ -51,9 +51,12 @@ _HANDLERS: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {
 _REQUIRED = frozenset({"v", "handler", "event", "sessionId"})
 _TOOL_NAME = re.compile(r"[A-Za-z0-9_.-]{1,128}")
 _LINE_BREAK_OR_TAB = re.compile(r"\r\n|[\r\n\t]")
+# Characters nobody sees, which can change or hide what a question says. Not U+200C and U+200D: some scripts and emoji need them.
+_UNSEEN = re.compile("[\u00ad\u061c\u200b\u200e\u200f\u2028\u2029\u2060-\u2064\u206a-\u206f\ufeff\U000e0000-\U000e007f]")
 
 # What the inbox cannot see, as codes; the page holds the fixed wording (`inbox.say.<code>` in strings.js).
 ALWAYS_STATED = ("sinceStart", "unregistered", "withoutHooks", "denial", "timing", "documented", "printMode", "noName")
+EARLIER_HOOKS = "earlierHooks"  # stated once such a hook has come
 OBSERVED_HOST_VERSION = "2.1.358"  # the host probe of SPEC-094
 NOT_OBSERVED_ROW_TYPES = ("form", "finished")
 HOSTS_NOT_REPORTED = tuple(item.id for item in host_registry.HOSTS if item.id != "claude-code")
@@ -73,6 +76,10 @@ class _Row:
     text_not_kept: bool = False
     state: str = "pending"
 
+    def unconfirm(self) -> None:
+        """Later activity, and no proof. The row stays (REQ-039); its text does not, because nothing may ever prove that it is over."""
+        self.state, self.text = "unconfirmed", None
+
 
 class Inbox:
     """The rows in process memory. `digest(kind, value)` is `HookIngest.digest`, so both routes salt alike."""
@@ -90,6 +97,12 @@ class Inbox:
         self._next_id = 1
         self._not_held = 0
         self._refused = 0
+        self._earlier_hooks = False
+
+    def earlier_hook(self) -> None:
+        """A hook of an earlier version posted to the port, where it is refused: the page says what to do."""
+        with self._lock:
+            self._earlier_hooks = True
 
     def handle(self, envelope: Any) -> None:
         """Take one envelope. Raises IngestRefusal(400) for anything outside the closed shape."""
@@ -126,7 +139,8 @@ class Inbox:
                 "rows": [self._public(row, now) for row in self._rows],
                 "maxRows": MAX_ROWS, "notHeld": self._not_held, "refused": self._refused, "questionText": self._show_text,
                 "reported": self._reported,
-                "statements": [*(() if self._reported else ("noneReported",)), *ALWAYS_STATED],
+                "statements": [*((EARLIER_HOOKS,) if self._earlier_hooks else ()),
+                               *(() if self._reported else ("noneReported",)), *ALWAYS_STATED],
                 "sessionsWithoutInbox": [session for session, reported in self._sessions.items() if not reported],
                 "sessionsNotTracked": self._sessions_not_tracked,
                 "notObservedRowTypes": NOT_OBSERVED_ROW_TYPES, "observedHostVersion": OBSERVED_HOST_VERSION,
@@ -157,7 +171,7 @@ class Inbox:
             raise IngestRefusal(400)
         # With the switch off the text is discarded here, before anything looks at it.
         text = _LINE_BREAK_OR_TAB.sub(" ", text).strip(" ")[:MAX_TEXT_LENGTH] if self._show_text else ""
-        kept = _text(text, MAX_TEXT_LENGTH)
+        kept = None if _UNSEEN.search(text) else _text(text, MAX_TEXT_LENGTH)
         return {
             "session": self._salted("session", envelope["sessionId"]), "branch": _text(branch), "tool_name": tool,
             "tool_use": self._salted("tool-use", envelope["toolUseId"]) if "toolUseId" in envelope else None,
@@ -175,14 +189,14 @@ class Inbox:
         own = [row for row in self._rows if row.session == fields["session"]]
         if handler == "H3":
             for row in own:  # `_drop_quiet` left only matters: activity that proves nothing about them
-                row.state = "unconfirmed"
+                row.unconfirm()
             self._open("turn-ended", fields)
         elif handler == "H4":
             if any(row.tool_use == fields["tool_use"] for row in own):
                 return  # the same call reported twice
             for row in own:
                 if row.type == "question" and row.agent == fields["agent"]:
-                    row.state = "unconfirmed"
+                    row.unconfirm()
             self._open("question", fields)
         elif handler == "H5":
             self._open("approval", fields)
@@ -219,4 +233,4 @@ class Inbox:
         return value if row.text is None else {**value, "text": row.text}
 
 
-__all__ = ["ALWAYS_STATED", "Inbox", "MAX_ROWS", "MAX_SESSIONS", "MAX_TEXT_LENGTH", "NOTIFICATION_ROWS", "ROW_TYPES"]
+__all__ = ["ALWAYS_STATED", "EARLIER_HOOKS", "Inbox", "MAX_ROWS", "MAX_SESSIONS", "MAX_TEXT_LENGTH", "NOTIFICATION_ROWS", "ROW_TYPES"]

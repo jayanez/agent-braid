@@ -31,6 +31,7 @@ import stat
 from pathlib import Path
 from typing import Any
 
+from . import private_place
 from .view_loom import LoomError, canonical_bytes, parse_stream
 
 PATH_MARKER = "<path>"
@@ -98,11 +99,12 @@ def check_destination(destination: str | os.PathLike[str]) -> Path:
     try:
         canonical = parent.resolve(strict=True)
         info = canonical.stat()
+        private = stat.S_ISDIR(info.st_mode) and private_place.private(canonical, info) is None
     except OSError as exc:
         raise ExportError(f"the destination directory is unavailable: {exc.strerror}") from exc
     if canonical != parent:
         raise ExportError("the destination directory must be reached without a symbolic link or `..` (give its real path)")
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+    if not private:
         raise ExportError("the destination directory must be a private directory owned by you (no group or other access)")
     if any(_is_repository(candidate) for candidate in (parent, *parent.parents)):
         raise ExportError("the destination must be outside every Git repository")

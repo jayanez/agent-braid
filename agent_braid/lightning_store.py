@@ -16,12 +16,11 @@ import os
 from pathlib import Path
 import re
 import shutil
-import stat
 import time
 
 from . import lightning_config
 from . import lightning_redact as redact
-from . import plugin_registry as registry
+from . import plugin_registry as registry, private_place
 from .lightning_resources import Candidate, check_text
 from .lightning_schema import AttemptResult, Event, _digest, LightningSchemaError, Rollout, canonical_bytes, loads, parse_record
 
@@ -57,8 +56,7 @@ def runs_root(home: Path | None = None) -> Path:
 def _private_dir(path: Path) -> None:
     registry._safe(path, directory=True)
     path.mkdir(mode=0o700, exist_ok=True)
-    info = path.stat()
-    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
+    if private_place.private(path, path.stat()):
         raise StoreError('Braid Lightning state must be private to its user', 'store-unsafe-path')
 
 

@@ -28,8 +28,31 @@ A Git analysis starts the user's own Git in a repository that the user registere
 - the repository's own configuration, for what neither starts a program nor hides a submodule, such as line endings and `core.fileMode`: with `core.fileMode` false, a change of the executable bit alone is not seen;
 - ignored files: they are looked at only on the paths that the other source changes;
 - the Git program that the absolute entries of the `PATH` of the session name.
+- the directories on the way to a registered checkout and to its Git data, against a process of the same user while a call runs. Such a process can put another repository of that user there for the time of the call, and the answer then has commit ids and file names of that one. An exchange that the analysis sees is refused; it does not see every one.
+
+Registration, the tools `analyze-work` (kind `git`), `analyze`, `prepare` and `execute`, the commands `agent-braid analyze-git`, `plan-git`, `prototype-git`, `check-ownership`, `report-recovery`, `expand-ownership` and `audit-isolation`, and the hook checks also look at what another user of the computer, other than root, can change. They refuse a checkout when such a user can change one of these and no directory above keeps him out, and `plugin doctor` names the place of a registered one and what to do (`audit-isolation` calls the repository `unknown` instead, and `report-recovery` a unit whose working tree it is):
+
+- a directory on the way to the checkout or to its Git data; one with the sticky bit, such as `/tmp`, is accepted there;
+- the top directory of the checkout and its `.git` entry;
+- the Git directory, each file and directory at its top, and the same for each linked worktree in it;
+- what is below `refs`, `reftable` and `logs`, and the directories below `objects`.
+
+They do not look at the files below `objects`, at what is in another directory of the Git directory (such as `info/exclude`), or at what is in the checkout below its top directory. Another user who may write there can change an answer: make sure that nobody else can. The check does not see an account that only a directory service knows and does not list, an access list of another kind on a network file system, or, on macOS, a service account on a volume that ignores ownership. Such a volume is refused when another account of the Mac is in the group `staff`, which macOS gives to the account of every person that it makes. In a sandbox with its own numbers for users the check can take the owner of a file for root, and it does not see what another process already has open.
+
+A command that gets a relative path, such as `--repository .`, looks at the way by which the shell came to the current directory, as the shell keeps it in `PWD`. Where `PWD` is missing, has no links (after `cd -P`) or no longer leads to the current directory, a command cannot know that way: when it went through a link of another user, the repository that the link led to is read and not refused. Give an absolute path when another user can write in a directory on the way.
+
+`status`, `verify` and `recover` make the same check and go on, with the reason in the `limits` of the answer: a run that was started before the place was refused must stay visible, and the user must be able to finish it. They make the plan again from the source and refuse when it is not exactly the plan of the call, so a changed source can stop them and cannot change what they answer or write. The other [experimental commands](docs/tooling/COMPATIBILITY.md#commands) for Git evidence and for a private run (`verify-git`, `verify-plan` and those with `git-run`, `policy-run` or `policy-plan` in the name) do not refuse such a place. They take only full commit ids, so another repository in its place can make them fail and cannot bring its names into an answer. The older endpoint `python -m agent_braid.mcp_runtime` takes only full commit ids too, and does not look at the path as it was given.
 
 The details, and what leaves the machine, are in [the privacy document of the plugin](docs/tooling/PLUGIN_PRIVACY.md).
+
+## What the activity viewer keeps from another user
+
+`agent-braid view serve` listens on a port of this computer, where any user of it can connect, and where any program can listen once the viewer has stopped. After `0.1.0-alpha.10`, against another user, other than root:
+
+- what the hooks, the inbox sender and `view open` send goes through a socket file in a directory that only the user of the viewer can use, and never to the port. Hooks that `0.1.0-alpha.10` or earlier printed still use the port: [print them again](docs/tooling/COMPATIBILITY.md#migration-notes);
+- the port gives what the viewer observed only to a page that was opened with a link of the viewer, and that page uses only answers of the viewer that opened it. The code of the 3D map is loaded when the map is chosen, and the browser runs it only if it is the packaged code. A browser older than Chrome 127, Edge 127, Firefox 138 or Safari 18 does not check that, so there the viewer must not stop during that load.
+
+It does not stop another user from holding the connections of the port, so that the page does not load. After the viewer has stopped, a reload or an old link shows whatever has the port. A process of the same user is outside the boundary. The [contract of the viewer](specs/061-activity-viewer/contracts/ui-security-privacy.md) has the details.
 
 ## Anticipated threat model
 

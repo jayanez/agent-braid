@@ -131,7 +131,8 @@ with dashed link; only an independent candidate may be drawn as a swap or bridge
   batched in one `requestAnimationFrame`; live updates append and retarget rather than
   rebuild.
 - Without WebGL and without any 3D file loaded, the timeline works (3D is loaded by
-  dynamic `import()` only when selected, as `braid-scene.js` is today); no second import
+  dynamic `import()` only when selected, as `braid-scene.js` is today; how the page
+  knows that code is in [the answer key](../contracts/ui-security-privacy.md#the-answer-key)); no second import
   map. New files `state.js`, `timeline.js`, `strings.js` join `BUNDLE_FILES`
   (`agent_braid/view_cli.py`) and the packaging list (T043 mechanism).
 

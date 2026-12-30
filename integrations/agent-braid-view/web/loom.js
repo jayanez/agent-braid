@@ -3,15 +3,15 @@
 //
 // This file fetches the model, follows the server, keeps the one shared state (state.js) and renders the page
 // around it: header, toolbar, the main view, the detail panel, playback and the tabs (events table, summary,
-// legend, help). The optional 3D scene (braid-scene.js) is loaded afterwards with a dynamic import and only when
-// WebGL2 exists; if it is missing, refused or fails, the page says so and keeps the table. Views are bound to
+// legend, help). The optional 3D scene (braid-scene.js) is loaded with a dynamic import, only when somebody
+// chooses it and WebGL2 exists; if it is missing, refused or fails, the page says so and keeps the table. Views are bound to
 // this state: they only call `select` and read the model, the playback position and the filters.
 //
 // Read-only. It fetches /snapshot (the model built by the server) and /pending (inbox.js), and follows /events (Server-Sent Events,
 // resumed with Last-Event-ID) only to learn that the model changed. Every value from an event reaches the page as a
 // text node: elements are built with createElement and textContent, never from markup strings, which the Trusted
 // Types directive of the content security policy would refuse anyway. All user-facing wording lives in strings.js.
-// Nothing here sends data anywhere except same-origin GET requests, and nothing is an authorization.
+// Nothing here sends data anywhere except to the page's own origin, always with `ask` of session.js, and nothing is an authorization.
 
 import {
   createState, derive, summarize, formatClock, formatDuration, marksOf, sourceOf, sourceKeys, ROOT_PREFIX, orderedRows,
@@ -19,6 +19,7 @@ import {
   MARKER_KINDS, markerKind, positioned, liveSubset, derivePlans, shortIds, nowFacts, SHORT_ID_LENGTH,
 } from "./state.js";
 import { createInbox } from "./inbox.js";
+import { ask, openSession, sessionOver } from "./session.js";
 import { createTimeline, iconNode } from "./timeline.js";
 import { createPlanMap } from "./planmap.js";
 import { translate, chooseLanguage, normalizeTag, LANGUAGES } from "./strings.js";
@@ -69,7 +70,7 @@ const SCENE_REASON_KEYS = {
   "effort and tokens are not drawn in this release: shown in the table": "scene.reason.effort",
 };
 
-const ATTRS = /^(type|title|value|data-[a-z-]+|aria-[a-z-]+)$/;
+const ATTRS = /^(type|title|value|translate|data-[a-z-]+|aria-[a-z-]+)$/;
 const STEP_MS = 700;
 const REAL_TIME_MIN_MS = 120;
 const REAL_TIME_MAX_MS = 1500;
@@ -410,6 +411,7 @@ function shownInViews(element) {
 let noticeKey = null;
 
 function setNotice(key, params) {
+  if (sessionOver()) [key, params] = ["notice." + sessionOver()]; // the last word: nothing that was still under way replaces it
   noticeKey = key ? { key, params } : null;
   const box = $("notice");
   box.textContent = key ? t(key, params) : "";
@@ -422,13 +424,9 @@ async function loadSnapshot() {
   const request = ++snapshotRequest;
   let response;
   try {
-    response = await fetch("/snapshot", { cache: "no-store", credentials: "same-origin" });
+    response = await ask("/snapshot");
   } catch (error) {
     setNotice("notice.unreachable");
-    return;
-  }
-  if (response.status === 404) {
-    setNotice("notice.notOpen");
     return;
   }
   if (!response.ok) {
@@ -485,6 +483,7 @@ function scheduleRefresh() {
 let connectionKey = "connecting";
 
 function setConnection(key) {
+  if (sessionOver()) key = "notOpen";
   connectionKey = key;
   $("connection").textContent = t("connection." + key);
   $("connection").className = "badge conn" + (key === "live" || key === "open" || key === "connected" ? "" : " trouble");
@@ -508,11 +507,7 @@ async function followEvents() {
     try {
       const headers = { Accept: "text/event-stream" };
       if (state.lastId) headers["Last-Event-ID"] = state.lastId;
-      const response = await fetch("/events", { headers, cache: "no-store", credentials: "same-origin" });
-      if (response.status === 404) {
-        setConnection("notOpen");
-        return;
-      }
+      const response = await ask("/events", { headers });
       if (!response.ok || !response.body) throw new Error("status " + response.status);
       setConnection("live");
       scheduleRefresh();
@@ -538,6 +533,7 @@ async function followEvents() {
     } catch (error) {
       // fall through to the reconnect below
     }
+    if (sessionOver()) return;
     setConnection("reconnecting");
     await new Promise((resolve) => setTimeout(resolve, delay));
     delay = Math.min(delay * 2, 15000);
@@ -1017,16 +1013,11 @@ function renderTable() {
 // selected or filtered. The server ignores it unless telemetry is on; one count per name per second at most.
 const trackedAt = new Map();
 function track(name) {
-  if (typeof fetch !== "function") return;
   const now = Date.now();
   if (now - (trackedAt.get(name) || 0) < 1000) return;
   trackedAt.set(name, now);
-  try {
-    fetch("/v1/usage", {
-      method: "POST", credentials: "same-origin", keepalive: true, cache: "no-store",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: name }),
-    }).catch(() => {});
-  } catch (_) { /* usage counts never affect the page */ }
+  ask("/v1/usage", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event: name }) })
+    .catch(() => {}); // a count that is lost does not matter
 }
 
 function select(seq) {
@@ -2015,6 +2006,9 @@ async function startScene() {
   }
   let module_;
   try {
+    // An answer to an import cannot be looked at, and by now another program can have the port of a viewer that has stopped. So
+    // first a request that only the viewer can answer, then the import, whose files have to match the hashes in index.html.
+    await ask("/web/braid-scene.js");
     module_ = await import("/web/braid-scene.js");
   } catch (error) {
     console.error(error);
@@ -2054,6 +2048,11 @@ const inbox = createInbox({
 });
 
 // ---------------------------------------------------------------- start
+
+openSession(() => {
+  setNotice();
+  setConnection();
+});
 
 function renderAll() {
   renderChrome();

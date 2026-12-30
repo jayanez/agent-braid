@@ -388,15 +388,22 @@ class Viewer:
         self.port = int(self.url.split("/")[2].rpartition(":")[2])
         self.drain = threading.Thread(target=lambda: self.output.extend(self.process.stdout), daemon=True)
         self.drain.start()
-        self.cookie = self.get(self.url.split(str(self.port), 1)[1])[1].getheader("Set-Cookie", "").partition(";")[0]
+        page, response = self.get(self.url.split(str(self.port), 1)[1])
+        key = re.search(rb'<meta name="view-key" content="([\w-]+)">', page)
+        if key is None:
+            self.process.terminate()
+            self.process.wait(20)
+            raise Stop("viewer-not-started")
+        # What the page itself sends: without the key the viewer answers 404.
+        self.session = {"Cookie": response.getheader("Set-Cookie", "").partition(";")[0], "Agent-Braid-View-Key": key[1].decode()}
         self.done = threading.Event()
         self.reader = threading.Thread(target=self._follow, daemon=True)
         self.reader.start()
 
-    def get(self, path: str, cookie: str = "") -> tuple[bytes, http.client.HTTPResponse]:
+    def get(self, path: str, session: Mapping[str, str] | None = None) -> tuple[bytes, http.client.HTTPResponse]:
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         try:
-            connection.request("GET", path, headers={"Cookie": cookie} if cookie else {})
+            connection.request("GET", path, headers=dict(session or {}))
             response = connection.getresponse()
             return response.read(), response
         finally:
@@ -406,7 +413,7 @@ class Viewer:
         while not self.done.wait(self.every):
             with contextlib.suppress(OSError, ValueError, http.client.HTTPException):
                 now = time.time()
-                document = json.loads(self.get("/pending", self.cookie)[0])
+                document = json.loads(self.get("/pending", self.session)[0])
                 self.history.append((now, document))
 
     def rows(self, since: float) -> list[dict] | None:

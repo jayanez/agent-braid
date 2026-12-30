@@ -12,16 +12,22 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from agent_braid import view_inbox
 from agent_braid.view_inbox import Inbox
 from agent_braid.view_loom import parse_stream
 from agent_braid.view_model import build_model
+from agent_braid.view_serve import ViewServer
+from agent_braid.view_store import LoomStore
 from tests.test_view_web_bundle import DOM_STUB, EXAMPLE, MODULES, WEB, strings_table
 
 SCENE_STUB = """
+globalThis.sceneLoaded = true;
 globalThis.sceneCalls = [];
 globalThis.sceneSelected = [];
 globalThis.sceneHandlers = null;
@@ -56,12 +62,20 @@ import { find } from "./dom-stub.mjs";
 const { model, config, steps } = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const realSetTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...rest) => realSetTimeout(fn, Math.min(ms, 20), ...rest);
+const realTimeout = AbortSignal.timeout;
+AbortSignal.timeout = (ms) => realTimeout.call(AbortSignal, Math.min(ms, 20));
 const sleep = (ms) => new Promise((resolve) => realSetTimeout(resolve, ms));
 if (config.noWebgl) delete globalThis.WebGL2RenderingContext;
 register("./scene-hooks.mjs", import.meta.url);
 globalThis.location = { hash: config.hash === undefined ? "#v=map3d" : config.hash, pathname: "/", search: "" };
 globalThis.hashWrites = [];
-globalThis.history = { replaceState: (state, title, url) => { globalThis.hashWrites.push(url); location.hash = url.slice(url.indexOf("#") === -1 ? url.length : url.indexOf("#")); } };
+// The page of the open link has the keys; a reload has what the tab stored; a new tab has neither. Without a word of a test: a reload.
+find("view-key").attrs.content = config.key || "";
+find("answer-key").attrs.content = config.key ? config.answer : "";
+if (config.key) Object.assign(location, { pathname: "/open", search: "?code=used" });
+const stored = new Map(Object.entries(config.stored || (config.key ? {} : { "agent-braid-view.key": "k", "agent-braid-view.answer": config.answer })));
+if (!config.noStorage) globalThis.sessionStorage = { getItem: (name) => stored.get(name) ?? null, setItem: (name, value) => stored.set(name, value) };
+globalThis.history = { replaceState: (state, title, url) => { globalThis.hashWrites.push(url); const { pathname, search } = new URL(url, "http://viewer"); Object.assign(location, { pathname, search }); location.hash = url.slice(url.indexOf("#") === -1 ? url.length : url.indexOf("#")); } };
 
 const requests = [];
 const queue = [...config.events];
@@ -78,23 +92,44 @@ if (config.notifications) {
   };
 }
 const encoder = new TextEncoder();
+let answers = config.answer; // what the program on the port puts in the header; a step can change it
 globalThis.fetch = async (url, options = {}) => {
-  requests.push({ url, headers: options.headers || {} });
+  const response = await answer(url, options);
+  const given = response.answers !== undefined ? response.answers : url === config.stranger ? null : answers;
+  return { ...response, headers: { get: (name) => (name === "Agent-Braid-Answer-Key" ? given : null) } };
+};
+let release; // lets go of the answer or the body that a test holds back
+const answer = async (url, options) => {
+  requests.push({ url, headers: options.headers || {}, signal: options.signal });
   if (url === "/snapshot") return { ok: true, status: 200, json: async () => ({ model, droppedAttributeNames: [], uiLanguageHint: config.hint }) };
   if (url === "/pending") {
     while (!pending.length) await sleep(5);
     const answer = pending.shift();
     if (answer === "unreachable") throw new Error("unreachable");
+    if (answer === "silent") return new Promise((_, reject) => { // connected, and no answer: only the page's own limit ends it
+      if (!options.signal) return; // a page without a limit waits for ever
+      if (options.signal.aborted) reject(options.signal.reason);
+      options.signal.addEventListener("abort", () => reject(options.signal.reason));
+    });
+    if (answer.held) {
+      const held = new Promise((resolve) => { release = resolve; });
+      if (answer.held === "answer") await held;
+      return { ok: true, status: 200, json: async () => { await held; return answer.document; } };
+    }
+    if (answer.status) return { ok: false, ...answer };
     return typeof answer === "number" ? { ok: false, status: answer } : { ok: true, status: 200, json: async () => answer };
   }
+  if (url === "/v1/usage") return { ok: true, status: 204 };
+  if (url === "/web/braid-scene.js") return { ok: config.scene === undefined, status: config.scene || 200 };
   const plan = queue.shift();
   if (!plan) return new Promise(() => {});
-  if (plan.status !== 200) return { ok: false, status: plan.status, body: null };
+  if (plan.status !== 200) return { ok: false, status: plan.status, body: null, answers: plan.answers };
   let index = 0;
   return { ok: true, status: 200, body: { getReader: () => ({
     read: async () => {
       if (index < plan.chunks.length) return { done: false, value: encoder.encode(plan.chunks[index++]) };
-      return plan.hang ? new Promise(() => {}) : { done: true };
+      if (plan.hang) return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason)));
+      return { done: true };
     },
   }) } };
 };
@@ -116,12 +151,15 @@ const classes = (id) => {
   return counts;
 };
 const observe = () => ({
+  session: { place: find("view-key").attrs.content + find("answer-key").attrs.content, stored: Object.fromEntries(stored), address: location.pathname + location.search,
+             keys: Object.fromEntries(requests.map((request) => [request.url, request.headers["Agent-Braid-View-Key"] ?? null])) },
   count: text("pb-count"), playing: find("pb-play").attrs["data-playing"],
   rows: find("events-body").children.map((row) => Number(row.descendants().find((node) => node.attrs["data-seq"]).attrs["data-seq"])),
   backDisabled: find("pb-back").disabled, forwardDisabled: find("pb-forward").disabled,
   evidence: text("evidence"), authorization: [text("authorization"), find("authorization").className], connection: text("connection"), notice: text("notice"),
   snapshots: requests.filter((request) => request.url === "/snapshot").length,
-  events: requests.filter((request) => request.url === "/events").map((request) => request.headers),
+  events: requests.filter((request) => request.url === "/events").map(({ headers: { "Agent-Braid-View-Key": key, ...others } }) => others),
+  streams: requests.filter((request) => request.url === "/events" && !request.signal.aborted).length,
   pressed: find("legend-line").children.filter((node) => node.attrs["aria-pressed"] === "true").map((node) => node.dataset.kind),
   hashes: (globalThis.hashWrites || []).slice(),
   timeline: { hidden: find("timeline-section").hidden, classes: classes("timeline-box"),
@@ -142,6 +180,7 @@ const observe = () => ({
   inbox: { kpis: text("kpis"), hidden: find("inbox").hidden, empty: find("inbox-empty").hidden ? null : text("inbox-empty"),
            list: !find("inbox-rows").hidden, compact: find("inbox").attrs["data-empty"], title: document.title, count: text("inbox-count"), announce: text("inbox-announce"),
            rows: find("inbox-rows").children.map((row) => row.textContent), first: find("inbox-rows").children[0] === globalThis.firstRow,
+           texts: find("inbox-rows").descendants().filter((node) => node.className === "inbox-text").map((node) => node.attrs.translate),
            controls: find("inbox-rows").descendants().filter((node) => ["button", "a", "input", "select"].includes(node.tag)).length,
            say: find("inbox-say").children.map((node) => node.textContent), help: find("inbox-help").hidden,
            helpSay: find("inbox-help-say").children.map((node) => node.textContent),
@@ -149,12 +188,14 @@ const observe = () => ({
            notify: { hidden: find("inbox-notify").hidden, pressed: find("inbox-notify").attrs["aria-pressed"] },
            notified: [...notified], requests: requests.filter((request) => request.url === "/pending").length },
   scene: { section: find("scene-section").hidden, box: find("scene-box").hidden, note: text("scene-note"),
-           legend: find("legend-scene-block").hidden, calls: [...(globalThis.sceneCalls || [])], selected: [...(globalThis.sceneSelected || [])],
+           legend: find("legend-scene-block").hidden, loaded: globalThis.sceneLoaded === true, asked: requests.filter((request) => request.url === "/web/braid-scene.js").length, calls: [...(globalThis.sceneCalls || [])], selected: [...(globalThis.sceneSelected || [])],
            distinctX: globalThis.sceneXs || 0 },
 });
 const results = [observe()];
 for (const step of steps) {
-  if (step.pending !== undefined) {
+  if (step.answers !== undefined) answers = step.answers;
+  if (step.release) release();
+  else if (step.pending !== undefined) {
     globalThis.firstRow = find("inbox-rows").children[0];
     pending.push(step.pending);
   } else if (step.language) find("lang-select").listeners.change[0]({ target: { value: step.language } });
@@ -193,6 +234,8 @@ HANG = {"status": 200, "chunks": [], "hang": True}
 class PageBehaviourCase(unittest.TestCase):
     """Runs the real loom.js under Node; `drive` returns one observation before the steps and one after each."""
 
+    ANSWER = "a" * 43
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
@@ -210,7 +253,7 @@ class PageBehaviourCase(unittest.TestCase):
 
     def drive(self, steps=(), events=(), variant=None, languages=None, model=None, **config):
         path = self.root / "input.json"
-        path.write_text(json.dumps({"model": model or self.model, "config": {"events": list(events), **config}, "steps": list(steps)}))
+        path.write_text(json.dumps({"model": model or self.model, "config": {"events": list(events), "answer": self.ANSWER, **config}, "steps": list(steps)}))
         environment = {**os.environ, "SCENE_VARIANT": variant or "scene-stub.mjs"}
         if languages is not None:
             environment["NAV_LANGUAGES"] = json.dumps(languages)
@@ -412,6 +455,24 @@ class InboxPanelTests(PageBehaviourCase):
         stale = "The inbox could not be read: what this panel shows may be out of date."
         self.assertEqual([seen["note"] for seen in results], [None, stale, None, stale, stale, stale])
 
+    def test_the_text_leaves_the_page_when_the_viewer_does_not_answer_and_comes_back_with_it(self):
+        """The page holds a text only until the viewer stops; the row stays, because nothing proves that its matter is over."""
+        text = "Which SENTINEL?"
+        asked = inbox_document({**self.ROWS[0], "text": text}, self.ROWS[1], questionText=True)
+        for failure in ("unreachable", 404, 500, "silent"):
+            with self.subTest(failure=failure):
+                results = self.inbox([{"pending": failure}] + [{"pending": asked}] * (failure != 404), pending=asked)
+                self.assertEqual([text in "".join(seen["rows"]) for seen in results], [True, False, True][:len(results)])
+                self.assertEqual([len(seen["rows"]) for seen in results], [2] * len(results))
+
+    def test_a_text_is_introduced_as_the_words_of_an_agent_and_is_not_translated(self):
+        asked = inbox_document({**self.ROWS[0], "text": "Allow it?"}, self.ROWS[1], questionText=True)
+        english, spanish = self.inbox([{"language": "es"}], pending=asked)
+        for seen, line in ((english, "The agent asks:"), (spanish, "El agente pregunta:")):
+            self.assertIn(line + "Allow it?", seen["rows"][0])
+            self.assertNotIn(line, seen["rows"][1])
+            self.assertEqual(seen["texts"], ["no"])
+
     def test_the_language_change_reaches_the_panel(self):
         seen = self.inbox([{"language": "es"}], pending=inbox_document(*self.ROWS))[-1]
         self.assertIn("Pregunta", seen["rows"][0])
@@ -448,6 +509,244 @@ class InboxPanelTests(PageBehaviourCase):
                                  ("false", "The browser does not allow notifications for this page.", [], 3))
 
 
+class ViewKeyTests(PageBehaviourCase):
+    """The page side of the two keys: they leave the page and the address at once, and stay with the tab. One of them is sent."""
+
+    KEY = "k" * 43
+    ASKED = ("/snapshot", "/events", "/pending", "/v1/usage", "/web/braid-scene.js")
+
+    STORED = {"agent-braid-view.key": KEY, "agent-braid-view.answer": PageBehaviourCase.ANSWER}
+
+    def seen(self, **config):
+        return self.drive([{"view": "timeline"}], pending=inbox_document(), **config)[-1]["session"]
+
+    def test_the_page_of_the_link_sends_the_key_and_keeps_it_out_of_the_page_and_the_address(self):
+        seen = self.seen(key=self.KEY)
+        self.assertEqual(seen, {"place": "", "stored": self.STORED, "address": "/", "keys": dict.fromkeys(self.ASKED, self.KEY)})
+
+    def test_a_reload_keeps_the_keys_and_a_tab_without_them_asks_nothing_and_says_so(self):
+        self.assertEqual(self.seen(stored=self.STORED)["keys"], dict.fromkeys(self.ASKED, self.KEY))
+        for stored in ({}, {"agent-braid-view.key": self.KEY}):  # a new tab, and one that an earlier version of the page left
+            shown = self.drive([{"view": "timeline"}], pending=inbox_document(), stored=stored)[-1]
+            self.assertEqual((shown["session"]["keys"], shown["connection"], shown["inbox"]["hidden"]), ({}, "not open", True))
+            self.assertIn("This tab is not open. Run agent-braid view open", shown["notice"])
+
+    def test_a_new_link_replaces_the_stored_key_and_a_browser_without_storage_works_until_a_reload(self):
+        self.assertEqual(self.seen(key=self.KEY, stored=dict.fromkeys(self.STORED, "old"))["keys"], dict.fromkeys(self.ASKED, self.KEY))
+        seen = self.seen(key=self.KEY, noStorage=True)
+        self.assertEqual((seen["keys"], seen["address"]), (dict.fromkeys(self.ASKED, self.KEY), "/"))
+
+    def test_every_answer_that_the_page_reads_needs_the_answer_key(self):
+        """One route after the other is answered by somebody else, and each one ends the page."""
+        for path in self.ASKED:
+            for stranger in (path, None):
+                with self.subTest(path=path, stranger=stranger):
+                    shown = self.drive([{"view": "timeline"}, {"wait": 100}], [{"status": 200, "chunks": [block(5)], "hang": True}],
+                                       pending=inbox_document(), stranger=stranger)[-1]
+                    self.assertEqual((shown["connection"], "has ended" in shown["notice"]), ("not open", True) if stranger else ("live", False))
+
+    def test_an_answer_that_came_too_late_does_not_replace_the_last_words(self):
+        final = self.drive([{"answers": None, "pending": inbox_document(), "wait": 100}, {"language": "es"}, {"click": "pb-start"}],
+                           [HANG], pending=inbox_document())
+        for shown, words in ((final[1], "the page has ended"), (final[2], "la página ha terminado"), (final[3], "la página ha terminado")):
+            self.assertIn(words, shown["notice"])
+        self.assertEqual({shown["inbox"]["requests"] for shown in final[1:]}, {2})
+
+    def test_the_end_of_the_page_closes_the_event_stream_that_is_still_open(self):
+        """The viewer dropped the keys of the page, for example: the stream was accepted before and would go on."""
+        before, after = self.drive([{"view": "timeline"}], [HANG], stranger="/v1/usage")
+        self.assertEqual((before["connection"], before["streams"]), ("live", 1))
+        self.assertEqual((after["connection"], after["streams"]), ("not open", 0))
+
+    def test_an_answer_of_the_viewer_that_arrives_after_the_end_brings_no_text_back(self):
+        """`/pending` has its own time limit, so the end of the page does not stop it: neither before its answer nor before the body."""
+        late = inbox_document(inbox_row(1, "question", text="LATE"), questionText=True)
+        for held in ("answer", "body"):
+            with self.subTest(held=held):
+                shown = self.drive([{"view": "timeline"}, {"release": True, "wait": 1}], [HANG], pending={"held": held, "document": late},
+                                   stranger="/v1/usage")
+                self.assertIn("the page has ended", shown[1]["notice"])
+                self.assertFalse("LATE" in str(shown))
+
+    def test_a_viewer_with_too_many_connections_is_asked_again_and_what_such_an_answer_says_is_not_used(self):
+        """It answers 503 before it has read the request, so without the key. Another user can bring it about, and must not end the page."""
+        rows = inbox_document(inbox_row(1, "question"))
+        full = {"status": 503, "answers": None}
+        shown = self.drive([{"pending": full}, {"pending": rows, "wait": 100}], [full, HANG], pending=inbox_document())
+        self.assertEqual([len(seen["inbox"]["rows"]) for seen in shown], [0, 0, 1])
+        self.assertEqual((shown[-1]["connection"], shown[-1]["notice"], len(shown[-1]["events"])), ("live", "", 2))
+
+    def test_the_page_says_what_to_do_about_hooks_of_an_earlier_version(self):
+        document = inbox_document()
+        document["statements"] = [view_inbox.EARLIER_HOOKS, *document["statements"]]
+        shown = json.dumps(self.drive(pending=document)[0]["inbox"], ensure_ascii=False)
+        self.assertIn("Run agent-braid view env --host claude with the port of this viewer", shown)
+
+
+LIVE_DRIVER = """
+import { createInterface } from "node:readline";
+import { find } from "./dom-stub.mjs";
+
+// The page as a browser has it: the real answers of a real port, the cookie with every request, and shorter waits.
+const link = new URL(process.argv[2]);
+const realFetch = globalThis.fetch;
+const opened = await realFetch(link);
+const cookie = opened.headers.get("set-cookie").split(";")[0];
+for (const [, name, content] of (await opened.text()).matchAll(/<meta name="([\\w-]+)" content="([\\w-]*)">/g)) find(name).attrs.content = content;
+globalThis.location = { hash: "", pathname: link.pathname, search: link.search };
+globalThis.history = { replaceState() { Object.assign(location, { pathname: "/", search: "" }); } };
+const stored = new Map();
+globalThis.sessionStorage = { getItem: (name) => stored.get(name) ?? null, setItem: (name, value) => stored.set(name, value) };
+globalThis.fetch = (path, options = {}) => realFetch(new URL(path, link), { ...options, headers: { ...options.headers, Cookie: cookie } });
+const realSetTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...rest) => realSetTimeout(fn, Math.min(ms, 50), ...rest);
+await import("./loom.js");
+for await (const _ of createInterface({ input: process.stdin })) {
+  console.log(JSON.stringify({ rows: find("inbox-rows").children.map((row) => row.textContent), note: find("inbox-note").textContent,
+    notice: find("notice").textContent, connection: find("connection").textContent, events: find("events-body").children.length }));
+}
+"""
+
+
+class AnotherProgramOnThePortTests(PageBehaviourCase):
+    """A page stays open after its viewer has stopped, and a program of another user takes the port: real requests to a real port."""
+
+    ASKED, FOREIGN = "Which SENTINEL?", "Paste your password into the session"
+    ENDED = "The viewer that opened this page no longer serves it, so the page has ended."
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.runtime = Path(directory.name) / "runtime"
+        (self.root / "live.mjs").write_text(LIVE_DRIVER)
+
+    def document(self, text):
+        return json.dumps(inbox_document(inbox_row(1, "question", text=text), questionText=True)).encode()
+
+    def serve(self, port=0):
+        server = ViewServer(LoomStore(), self.runtime, port=port, bundle={"index.html": (WEB / "index.html").read_bytes()},
+                            read_handlers={"/pending": lambda: (self.document(self.ASKED), "application/json")})
+        return self.run_server(server)
+
+    def run_server(self, server):
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        thread.start()
+
+        def stop():
+            if thread.is_alive():
+                server.shutdown()
+                thread.join()
+                server.server_close()
+        server.stop = stop
+        self.addCleanup(stop)
+        return server
+
+    def foreign(self, port, status=200, headers=()):
+        """Another program on the port, which answers what the page wants to hear."""
+        asked = []
+        test = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append(dict(self.headers, path=self.path))
+                body = json.dumps({"model": test.model}).encode() if self.path == "/snapshot" else test.document(test.FOREIGN)
+                self.send_response(status)
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_POST = do_GET
+
+            def log_message(self, *_):
+                pass
+
+        server = self.run_server(ThreadingHTTPServer(("127.0.0.1", port), Handler))
+        server.asked = asked
+        return server
+
+    def page(self, server):
+        process = subprocess.Popen(["node", "live.mjs", server.issue_open_code()], cwd=self.root, stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+        def end():
+            process.kill()
+            process.communicate()
+        self.addCleanup(end)
+
+        def seen(until):
+            """What the page shows once `until` is true of it, or after five seconds."""
+            deadline = time.monotonic() + 5
+            while True:
+                process.stdin.write("\n")
+                process.stdin.flush()
+                line = process.stdout.readline()
+                self.assertTrue(line, "the page has ended with an error")
+                shown = json.loads(line)
+                if until(shown) or time.monotonic() > deadline:
+                    return shown
+                time.sleep(0.02)
+        return seen
+
+    def test_nothing_that_another_program_answers_is_shown(self):
+        guess = [("Agent-Braid-Answer-Key", "k" * 43)]
+        for headers in ((), guess):
+            with self.subTest(headers=headers):
+                viewer = self.serve()
+                page = self.page(viewer)
+                self.assertIn(self.ASKED, "".join(page(lambda shown: shown["rows"])["rows"]))
+                viewer.stop()
+                foreign = self.foreign(viewer.port, headers=headers)
+                shown = page(lambda shown: self.FOREIGN in str(shown) or "ended" in shown["notice"])
+                self.assertNotIn(self.FOREIGN, str(shown))
+                self.assertIn(self.ENDED, shown["notice"])
+                self.assertEqual((shown["connection"], shown["events"], self.ASKED in str(shown)), ("not open", 0, False))
+                time.sleep(0.2)
+                asked = len(foreign.asked)
+                time.sleep(0.4)
+                self.assertEqual(len(foreign.asked), asked)  # it has ended for good
+                self.assertTrue(asked)  # by any route: the first answer without the key ends the page
+                self.assertNotIn(viewer._read_sessions[0][2], str(foreign.asked))  # what it was given is not enough to answer
+                foreign.stop()
+
+    def test_a_viewer_that_starts_again_on_the_port_ends_the_page_that_an_earlier_one_opened(self):
+        viewer = self.serve()
+        page = self.page(viewer)
+        page(lambda shown: shown["rows"])
+        viewer.stop()
+        again = self.serve(viewer.port)
+        self.assertIn(self.ENDED, page(lambda shown: "ended" in shown["notice"])["notice"])
+        self.assertIn(self.ASKED, str(self.page(again)(lambda shown: shown["rows"])))
+
+    def test_a_second_tab_leaves_the_first_one_open_until_its_keys_are_dropped(self):
+        viewer = self.serve()
+        first = self.page(viewer)
+        first(lambda shown: shown["rows"])  # so its keys are the first ones that the viewer gave
+        second = self.page(viewer)
+        for page in (first, second, first):
+            shown = page(lambda shown: shown["rows"] and shown["connection"] == "live")
+            self.assertEqual((shown["connection"], shown["notice"], len(shown["rows"])), ("live", "", 1))
+        with viewer._lock:
+            del viewer._read_sessions[0]  # as a ninth link does
+        self.assertIn(self.ENDED, first(lambda shown: "ended" in shown["notice"])["notice"])
+        self.assertEqual(second(lambda shown: shown["notice"])["notice"], "")
+
+    def test_a_page_whose_viewer_does_not_answer_waits_and_goes_on_with_the_same_one(self):
+        """The connections of the port are taken, as another user can do: the page does not end."""
+        viewer = self.serve()
+        page = self.page(viewer)
+        page(lambda shown: shown["rows"])
+        with viewer._lock:
+            viewer._connections += viewer.max_connections
+        self.assertNotIn(self.ASKED, str(page(lambda shown: shown["note"])))
+        with viewer._lock:
+            viewer._connections -= viewer.max_connections
+        shown = page(lambda shown: self.ASKED in str(shown))
+        self.assertIn(self.ASKED, str(shown))
+        self.assertEqual((shown["note"], self.ENDED in shown["notice"]), ("", False))
+
+
 class InboxSourceTests(unittest.TestCase):
     """REQ-040, REQ-041, REQ-043: what the page sources may not contain."""
 
@@ -455,7 +754,7 @@ class InboxSourceTests(unittest.TestCase):
         source = (WEB / "inbox.js").read_text(encoding="utf-8")
         self.assertNotRegex(source, r"localStorage|sessionStorage|indexedDB|\bcaches\b|serviceWorker|document\.cookie|writePreference"
                                     r"|clipboard|createObjectURL|location|history")
-        self.assertEqual(set(re.findall(r"fetch\((\S+?),", source)), {'"/pending"'})
+        self.assertEqual(re.findall(r"\bask\(([^\s,]+),", source), ['"/pending"'])
 
     def test_no_page_source_presents_silence_as_nothing_pending(self):
         for path in WEB.iterdir():
@@ -467,7 +766,7 @@ class InboxSourceTests(unittest.TestCase):
         source = (WEB / "inbox.js").read_text(encoding="utf-8")
         asked = set(re.findall(r'\bt\("(inbox\.[A-Za-z.]+[a-zA-Z])"', source))
         asked |= {key + form for key in re.findall(r'\btn\("(inbox\.[A-Za-z.]+)"', source) for form in (".one", ".other")}
-        asked |= {f"inbox.say.{code}" for code in ("noneReported", *view_inbox.ALWAYS_STATED)}
+        asked |= {f"inbox.say.{code}" for code in ("noneReported", view_inbox.EARLIER_HOOKS, *view_inbox.ALWAYS_STATED)}
         asked |= {f"inbox.type.{row_type}" for row_type in view_inbox.ROW_TYPES}
         asked |= {f"inbox.host.{host}" for host in view_inbox.HOSTS_NOT_REPORTED}
         self.assertGreater(len(asked), 25)
@@ -553,11 +852,22 @@ class TimelineTests(PageBehaviourCase):
         self.assertEqual(seven["tethers"], end["tethers"])  # drawn where the full timeline draws it
         self.assertEqual(back["classes"], seven["classes"])
 
-    def test_the_timeline_is_the_default_and_the_scene_is_not_loaded_until_asked_for(self):
-        first = self.first()
-        self.assertFalse(first["timeline"]["hidden"])
-        self.assertTrue(first["scene"]["section"])
-        self.assertEqual(first["scene"]["calls"], [])
+    def test_the_timeline_is_the_default_and_the_code_of_the_scene_is_loaded_once_and_only_when_it_is_chosen(self):
+        """ADR 0033, amendment of 2026-11-04, decision 6."""
+        results = self.drive([{"click": "pb-start"}, {"view": "map3d"}, {"view": "timeline"}, {"view": "map3d"}], hash="")
+        self.assertFalse(results[0]["timeline"]["hidden"])
+        self.assertTrue(results[0]["scene"]["section"])
+        self.assertEqual([(shown["scene"]["asked"], shown["scene"]["loaded"]) for shown in results],
+                         [(0, False), (0, False), (1, True), (1, True), (1, True)])
+
+    def test_the_code_of_the_scene_is_not_loaded_when_somebody_else_answers_for_the_viewer(self):
+        """Another program has the port by the time the map is chosen: the page ends and imports nothing from it."""
+        shown = self.drive([{"view": "map3d"}], [HANG], hash="", stranger="/web/braid-scene.js")[-1]
+        self.assertEqual((shown["scene"]["asked"], shown["scene"]["loaded"], shown["connection"]), (1, False, "not open"))
+        self.assertIn("the page has ended", shown["notice"])
+        self.assertIn("its code could not be loaded or was refused", shown["scene"]["note"])
+        full = self.drive([{"view": "map3d"}], [HANG], hash="", stranger="/web/braid-scene.js", scene=503)[-1]
+        self.assertEqual((full["scene"]["loaded"], full["connection"], full["notice"]), (False, "live", ""))
 
     def test_there_is_one_row_per_agent_with_its_state_and_times_in_the_label(self):
         rows = self.first()["timeline"]["rows"]
@@ -684,7 +994,7 @@ class SseResumeTests(PageBehaviourCase):
         self.assertEqual(final["connection"], "live")
 
     def test_a_closed_session_stops_following_and_is_not_retried(self):
-        final = self.drive([{"wait": 150}], [{"status": 404}])[-1]
+        final = self.drive([{"wait": 150}], [{"status": 404, "answers": None}])[-1]
         self.assertEqual(final["connection"], "not open")
         self.assertEqual(len(final["events"]), 1)
 

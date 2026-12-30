@@ -111,7 +111,9 @@ SPEC-084 plans:
 - a shadow/container agreement check on a registered subset;
 - negative controls: blocked network, a missing credential, a stale image.
 
-None has run.
+None had run when this was written. Note of 2026-12-29: the runtime and pinning gate ran and passed on 2026-12-01
+([record](../../specs/084-harbor-evaluation-substrate/evidence/t003-runtime-pinning.json)). The other three gates, the job, the agreement check and the
+negative controls have not run, and SPEC-084 is in Deferred.
 
 ## References
 

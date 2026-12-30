@@ -12,8 +12,10 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -394,13 +396,12 @@ class OnePlaceTests(Fixture):
         self.assertEqual(analysis_command(("rev-parse", "HEAD")), ("rev-parse", "HEAD"))
         self.assertIn("--text", analysis_command(("diff", "--text", "a", "b")))  # not the start of a refused option there
 
-    def test_the_ownership_audit_keeps_its_three_commands_in_their_exact_forms(self):
-        """`ownership_cli` is bound by recorded evidence and runs under the user's own configuration."""
+    def test_the_ownership_commands_keep_their_two_commands_in_their_exact_forms(self):
         for form in git_analysis_env.AUDIT_FORMS:
             self.assertEqual(analysis_command((*form, "x")), (*form, "x"))
             self.assertNotIn(form[0], git_analysis_env.READ_COMMANDS)
-        for args in (("status",), ("status", "--porcelain=v1"), ("worktree", "add", "x"), ("worktree", "list"),
-                     ("ls-tree", "HEAD"), ("-c", "a=b", "status", "--porcelain=v1", "-z", "--untracked-files=all")):
+        for args in (("status",), ("status", "--porcelain=v1", "-z", "--untracked-files=all"), ("worktree", "add", "x"), ("worktree", "list"),
+                     ("ls-tree", "HEAD"), ("-c", "a=b", "ls-tree", "-r", "-z", "--full-tree")):
             with self.subTest(args), self.assertRaises(UnsafeGitCommand):
                 analysis_command(args)
         source = (Path(git_analysis_env.__file__).parent / "ownership_cli.py").read_text()
@@ -549,7 +550,7 @@ class RuntimeQuestionTests(Fixture):
 
 
 class OwnershipCommandTests(Fixture):
-    """`check-ownership`, `report-recovery` and `audit-isolation` keep the user's configuration, but start less of it."""
+    """The four ownership commands read Git as an analysis does: no program of the repository starts."""
 
     def setUp(self):
         super().setUp()
@@ -568,9 +569,255 @@ class OwnershipCommandTests(Fixture):
                       for name, path in (("u", "a.txt"), ("other", "b.txt"))]}))
 
     def command(self, *argv):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        out, self.error = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(self.error):
             return cli.main([str(argument) for argument in argv]), out.getvalue()
+
+    def recovery(self, repository, source):
+        code, output = self.command("report-recovery", self.declaration, "--repository", repository, "--source", f"u={source}")
+        self.assertEqual(code, 0, output)
+        unit = next(unit for unit in json.loads(output)["units"] if unit["id"] == "u")
+        return unit.get("unknownReason", unit["classification"])
+
+    def configured(self, directory, section):
+        """``section`` in the configuration in ``directory``, and an attribute that gives every file its filter."""
+        with open(directory / "config", "a", encoding="utf-8") as config:
+            config.write(section)
+        (directory / "info").mkdir(exist_ok=True)
+        (directory / "info" / "attributes").write_text("* filter=mine\n")
+
+    def starts(self, *command):
+        """The control: Git itself starts the program for ``command``."""
+        self.marker.unlink(missing_ok=True)
+        subprocess.run(["git", "-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.devnull}", "-C", str(self.repo),
+                        *command], capture_output=True, check=False, timeout=30)
+        self.assertTrue(self.marker.exists(), "Git starts nothing here, so this test would prove nothing")
+        self.marker.unlink()
+
+    def test_a_working_tree_that_needs_a_program_is_refused_and_a_commit_is_answered(self):
+        config = self.repo / ".git" / "config"
+        before = config.read_text()
+        for reason, section in (("clean or process filter", f'[filter "mine"]\n\tclean = {self.tool}\n'),
+                                ("clean or process filter", f'[filter "mine"]\n\tprocess = {self.tool}\n'),
+                                ("hook command", f'[hook "mine"]\n\tevent = post-index-change\n\tcommand = {self.tool}\n')):
+            with self.subTest(section):
+                config.write_text(before)
+                self.configured(self.repo / ".git", section)
+                (self.repo / "a.txt").write_text(f"changed {section}\n")
+                os.utime(self.repo / "b.txt", (1, 1))  # so that Git writes the index again
+                self.starts("status")
+                os.utime(self.repo / "b.txt", (2, 2))
+                receipt = self.root / "receipt"
+                check = ("check-ownership", self.declaration, "--repository", self.repo, "--output", receipt)
+                for tree in (("--source", f"u=worktree:{self.repo}"), ("--shared-tree", self.repo)):
+                    code, output = self.command(*check, *tree)
+                    self.assertEqual((code, json.loads(output)["errorCode"]), (2, "ERR-UNOBSERVABLE-SOURCE"))
+                    self.assertEqual(self.error.getvalue(), f"worktree source has a repository {reason}\n")
+                    self.assertFalse(receipt.exists())
+                self.assertEqual(self.recovery(self.repo, f"worktree:{self.repo}"), "unobservable")
+                code, output = self.command(*check, "--source", "u=commit:right")
+                self.assertEqual(code, 0, output)
+                self.assertIn('"observation": "observed"', receipt.read_text())
+                receipt.unlink()
+                self.assertEqual(self.recovery(self.repo, "commit:right"), "dirty")
+                self.assertEqual(self.command("audit-isolation", "--repository", self.repo)[0], 0)
+                self.assertEqual(self.command("expand-ownership", self.declaration, "--repository", self.repo)[0], 0)
+                self.assertFalse(self.marker.exists())
+
+    def test_a_submodule_starts_nothing_and_leaves_open_what_is_uncommitted(self):
+        library = self.root / "library"
+        self.repository(library, {"s.txt": "library\n"})
+        plain = ("-c", "core.fsmonitor=false", "-c", "protocol.file.allow=always")
+        _git(self.repo, *plain, "submodule", "add", "-q", library.as_uri(), "sm")
+        _git(self.repo, *plain, "commit", "-q", "-m", "add the submodule")
+        linked = self.root / "linked"
+        _git(self.repo, *plain, "worktree", "add", "-q", "--detach", linked)
+        for number, section in enumerate((f"[core]\n\tfsmonitor = {self.tool}\n", f'[filter "mine"]\n\tclean = {self.tool}\n',
+                                          f'[filter "mine"]\n\tprocess = {self.tool}\n')):
+            with self.subTest(section):
+                inner = self.repo / ".git" / "modules" / "sm"
+                (inner / "config").write_text((library / ".git" / "config").read_text() + "[core]\n\tworktree = ../../../sm\n")
+                self.configured(inner, section)
+                (self.repo / "sm" / "s.txt").write_text(f"edited{number}\n")  # the size of before, so that Git reads it
+                # The settings of a command line reach the Git inside, so the control has none for the monitor.
+                _git(self.repo, "config", "core.fsmonitor", "false")
+                self.marker.unlink(missing_ok=True)
+                subprocess.run(["git", "-C", str(self.repo), "status"], capture_output=True, check=False, timeout=30)
+                self.assertTrue(self.marker.exists(), "Git starts nothing in the submodule, so this test would prove nothing")
+                _git(self.repo, "config", "core.fsmonitor", str(self.tool))
+                self.marker.unlink(missing_ok=True)
+                self.assertEqual(self.recovery(self.repo, f"worktree:{self.repo}"), "unobservable")
+                receipt = self.root / f"receipt-{number}"
+                code, output = self.command("check-ownership", self.declaration, "--repository", self.repo, "--source",
+                                            f"u=worktree:{self.repo}", "--output", receipt)
+                self.assertEqual(code, 0, output)
+                self.assertFalse(self.marker.exists())
+        # In a linked working tree the directory of the submodule is empty, so nothing can be uncommitted in it.
+        self.assertEqual(self.recovery(self.repo, f"worktree:{linked}"), "dirty")
+        self.assertFalse(self.marker.exists())
+
+    def test_an_old_git_is_refused_before_it_reads_the_repository(self):
+        log, place = self.root / "git.log", self.root / "bin"
+        place.mkdir()
+        real = subprocess.run(["/bin/sh", "-c", "command -v git"], capture_output=True, check=True).stdout.decode().strip()
+        # A Git before 2.31 does not read GIT_CONFIG_COUNT, so it would start the monitor.
+        (place / "git").write_text(f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{log}'\ncase \"$*\" in *version) echo 'git version 2.30.9'; "
+                                   f"exit;; esac\nunset GIT_CONFIG_COUNT\nexec '{real}' \"$@\"\n")
+        (place / "git").chmod(0o755)
+        source = ("--source", f"u=worktree:{self.repo}")
+        with patch.dict(os.environ, {"PATH": f"{place}{os.pathsep}{os.environ['PATH']}"}):
+            (self.repo / "a.txt").write_text("changed\n")
+            subprocess.run(["git", "-C", str(self.repo), "diff"], env=analysis_environment(), capture_output=True, check=False)
+            self.assertTrue(self.marker.exists(), "the stand-in starts nothing, so this test would prove nothing")
+            self.marker.unlink()
+            log.unlink()
+            for argv in (("check-ownership", self.declaration, "--repository", self.repo, *source, "--output", self.root / "no"),
+                         ("report-recovery", self.declaration, "--repository", self.repo, *source),
+                         ("expand-ownership", self.declaration, "--repository", self.repo)):
+                with self.subTest(argv[0]):
+                    code, output = self.command(*argv)
+                    self.assertEqual((code, json.loads(output)["errorCode"]), (2, "ERR-UNOBSERVABLE-SOURCE"))
+                    self.assertEqual(self.error.getvalue(), git_analysis_env.GIT_TOO_OLD + "\n")
+            code, output = self.command("audit-isolation", "--repository", self.repo)
+            self.assertEqual((code, {row["outcome"] for row in json.loads(output)["observations"]}), (0, {"unknown"}))
+        self.assertEqual({line.rpartition(" ")[2] for line in log.read_text().splitlines()}, {"version"})
+        self.assertFalse(self.marker.exists())
+
+    def test_a_command_without_the_values_of_an_analysis_gets_them(self):
+        (self.repo / "a.txt").write_text("changed\n")
+        subprocess.run(["git", "-C", str(self.repo), "diff"], capture_output=True, check=False, timeout=30)
+        self.assertTrue(self.marker.exists(), "the monitor does not start here, so this test would prove nothing")
+        self.marker.unlink()
+        for env in (None, {"PATH": os.environ["PATH"]}):
+            with self.subTest(env=env is not None):
+                answer = git_adapter._git_result(self.repo, "diff", "--raw", "HEAD", "--", env=env)
+                self.assertEqual((answer.returncode, answer.stdout.endswith(b"\ta.txt\n")), (0, True), answer.stderr)
+                self.assertFalse(self.marker.exists())
+
+    def test_no_setting_about_dates_hides_an_edit(self):
+        edited = self.repo / "a.txt"
+        os.utime(edited, (1, 1))  # older than the index, or Git reads the file whatever its date says
+        quiet = ("-c", "core.fsmonitor=false")
+        _git(self.repo, *quiet, "config", "core.trustctime", "false")
+        _git(self.repo, *quiet, "config", "core.checkStat", "minimal")
+        _git(self.repo, *quiet, "update-index", "--refresh")
+        time.sleep(1.1)  # Git compares whole seconds of the change time on some builds
+        snapshots = set()
+        for number, (text, unknown) in enumerate((("edit a\n", []), ("edit b\n", []), ("edit\0c\n", ["binary"]))):
+            with self.subTest(text):
+                edited.write_text(text)
+                os.utime(edited, (1, 1))
+                self.assertEqual(_git(self.repo, *quiet, "diff", "--name-only"), "", "Git sees the edit, so this test would prove nothing")
+                receipt = self.root / f"receipt-{number}"
+                code, output = self.command("check-ownership", self.declaration, "--repository", self.repo, "--source",
+                                            f"u=worktree:{self.repo}", "--output", receipt)
+                self.assertEqual(code, 0, output)
+                snapshots.add(json.loads(output)["snapshot"])
+                unit = next(unit for unit in json.loads(receipt.read_text())["units"] if unit["id"] == "u")
+                self.assertEqual([entry["reason"] for entry in unit.get("unknown", [])], unknown)
+                self.assertEqual(unit.get("declaredNotObserved", []), [])
+                self.assertEqual(self.recovery(self.repo, f"worktree:{self.repo}"), "dirty")
+        self.assertEqual(len(snapshots), 3)
+
+    def test_a_marked_index_entry_leaves_open_what_is_uncommitted(self):
+        quiet = ("-c", "core.fsmonitor=false")
+        for mark in ("assume-unchanged", "skip-worktree"):
+            with self.subTest(mark):
+                _git(self.repo, *quiet, "update-index", f"--{mark}", "a.txt")
+                (self.repo / "a.txt").write_text("edited\n")
+                self.assertEqual(self.recovery(self.repo, f"worktree:{self.repo}"), "unobservable")
+                _git(self.repo, *quiet, "update-index", f"--no-{mark}", "a.txt")
+                self.assertEqual(self.recovery(self.repo, f"worktree:{self.repo}"), "dirty")
+                (self.repo / "a.txt").write_text("base a\n")
+        # What a sparse checkout left out is not there, so it holds no work.
+        _git(self.repo, *quiet, "sparse-checkout", "set", "--no-cone", "/a.txt")
+        self.assertFalse((self.repo / "b.txt").exists())
+        self.assertEqual(self.recovery(self.repo, f"worktree:{self.repo}"), "untouched")
+        (self.repo / "b.txt").write_text("edited\n")
+        self.assertNotEqual(self.recovery(self.repo, f"worktree:{self.repo}"), "untouched")
+
+    def check(self, name, *source):
+        """The unit `u` and the changes of nobody in the receipt, or None after a refusal."""
+        receipt = self.root / f"receipt-{name}"
+        code, output = self.command("check-ownership", self.declaration, "--repository", self.repo, "--output", receipt, *source)
+        self.assertEqual(code == 0, receipt.exists(), output)
+        if code:
+            self.assertEqual((code, json.loads(output)["errorCode"]), (2, "ERR-UNOBSERVABLE-SOURCE"))
+            return None
+        found = json.loads(receipt.read_text())
+        return next(unit for unit in found["units"] if unit["id"] == "u"), found["unattributedWriters"]
+
+    def test_no_receipt_for_a_working_tree_with_a_file_that_git_does_not_compare(self):
+        quiet = ("-c", "core.fsmonitor=false")
+
+        def ignored_by_a_setting():
+            _git(self.repo, *quiet, "config", "core.ignoreStat", "true")
+            _git(self.repo, *quiet, "checkout", "-q", "right")
+            _git(self.repo, *quiet, "checkout", "-q", "main")
+        marks = (("set", lambda: _git(self.repo, *quiet, "update-index", "--assume-unchanged", "b.txt")),
+                 ("skip", lambda: _git(self.repo, *quiet, "update-index", "--skip-worktree", "b.txt")),
+                 ("setting", ignored_by_a_setting))
+        for name, mark in marks:
+            with self.subTest(name):
+                mark()
+                (self.repo / "b.txt").write_text("outside the declaration\n")
+                self.assertEqual(_git(self.repo, *quiet, "diff", "--name-only"), "", "Git sees the edit, so this proves nothing")
+                for source in (("--source", f"u=worktree:{self.repo}"), ("--shared-tree", self.repo)):
+                    self.assertIsNone(self.check(name, *source))
+                    self.assertEqual(self.error.getvalue(),
+                                     "worktree source has an index entry marked assume-unchanged or skip-worktree\n")
+                self.assertIsNotNone(self.check(f"{name}-commit", "--source", "u=commit:right"))
+                _git(self.repo, *quiet, "update-index", "--no-assume-unchanged", "b.txt")
+                _git(self.repo, *quiet, "update-index", "--no-skip-worktree", "b.txt")
+                unit, _ = self.check(f"{name}-taken-away", "--source", f"u=worktree:{self.repo}")
+                self.assertEqual(unit["siblingAreaWrites"], [{"path": "b.txt", "ownerUnit": "other"}])
+                (self.repo / "b.txt").write_text("base b\n")
+
+    def test_a_sparse_checkout_gets_a_receipt_also_in_a_linked_working_tree(self):
+        linked = self.root / "linked"
+        _git(self.repo, "-c", "core.fsmonitor=false", "worktree", "add", "-q", "--detach", linked)
+        for tree in (linked, self.repo):
+            _git(tree, "-c", "core.fsmonitor=false", "sparse-checkout", "set", "--no-cone", "/a.txt")
+            self.assertFalse((tree / "b.txt").exists())
+            (tree / "a.txt").write_text("edited\n")
+            unit, _ = self.check(f"sparse-{tree.name}", "--source", f"u=worktree:{tree}")
+            self.assertEqual(unit, {"id": "u", "observation": "observed", "coverage": "complete"})
+
+    def test_a_submodule_with_files_is_unknown_and_an_empty_one_is_not(self):
+        library = self.root / "library"
+        self.repository(library, {"s.txt": "library\n"})
+        plain = ("-c", "core.fsmonitor=false", "-c", "protocol.file.allow=always")
+        _git(self.repo, *plain, "submodule", "add", "-q", library.as_uri(), "sm")
+        _git(self.repo, *plain, "commit", "-q", "-m", "add the submodule")
+        linked = self.root / "linked"
+        _git(self.repo, *plain, "worktree", "add", "-q", "--detach", linked)
+        self.declare({"commit": _git(self.repo, "rev-parse", "HEAD")})
+        (self.repo / "sm" / "s.txt").write_text("edited\n")
+        for tree, unknown in ((self.repo, [{"path": "sm", "reason": "submodule"}]), (linked, [])):
+            with self.subTest(tree.name):
+                (tree / "a.txt").write_text("edited\n")
+                unit, _ = self.check(f"unit-{tree.name}", "--source", f"u=worktree:{tree}")
+                self.assertEqual((unit.get("unknown", []), unit["coverage"]), (unknown, "partial" if unknown else "complete"))
+                _, unattributed = self.check(f"shared-{tree.name}", "--shared-tree", tree)
+                self.assertEqual([entry["path"] for entry in unattributed], ["a.txt", *(entry["path"] for entry in unknown)])
+
+    def test_a_submodule_that_a_file_replaced_is_in_the_receipt_once(self):
+        library = self.root / "library"
+        self.repository(library, {"s.txt": "library\n"})
+        plain = ("-c", "core.fsmonitor=false", "-c", "protocol.file.allow=always")
+        for name, commit in (("sm", True), ("staged", False)):  # one that the base has, and one that only the index has
+            _git(self.repo, *plain, "submodule", "add", "-q", library.as_uri(), name)
+            if commit:
+                _git(self.repo, *plain, "commit", "-q", "-m", "add the submodule")
+                self.declare({"commit": _git(self.repo, "rev-parse", "HEAD")})
+        for name in ("sm", "staged"):
+            shutil.rmtree(self.repo / name)
+            (self.repo / name).write_text("a file\n")
+        unit, _ = self.check("replaced", "--source", f"u=worktree:{self.repo}")
+        self.assertEqual((unit["unknown"], unit["coverage"]), ([{"path": "sm", "reason": "unsupported"}], "partial"))
+        self.assertEqual(unit["undeclaredWrites"], [".gitmodules", "staged"])
+        _, unattributed = self.check("replaced-shared", "--shared-tree", self.repo)
+        self.assertEqual([entry["path"] for entry in unattributed], [".gitmodules", "sm", "staged"])
 
     def test_neither_the_monitor_nor_a_hook_file_starts(self):
         (self.repo / "a.txt").write_text("changed\n")
@@ -638,10 +885,13 @@ class OwnershipCommandTests(Fixture):
         (self.repo / ".git" / "objects" / name[:2] / name[2:]).unlink()
         _git(self.repo, "-c", "core.fsmonitor=false", "checkout", "-q", "-b", "other")
         self.marker.unlink(missing_ok=True)
-        code, output = self.command("check-ownership", self.declaration, "--repository", self.repo, "--source",
-                                    "u=commit:right", "--output", self.root / "receipt")
-        self.assertEqual(code, 2, output)
-        self.assertFalse(self.marker.exists())
+        older = {name: value for name, value in git_analysis_env.FIXED.items() if name != "GIT_NO_LAZY_FETCH"}
+        for fixed in (git_analysis_env.FIXED, older):  # a Git before 2.45 does not know that setting
+            with self.subTest(older=fixed is older), patch.object(git_analysis_env, "FIXED", fixed):
+                code, output = self.command("check-ownership", self.declaration, "--repository", self.repo, "--source",
+                                            "u=commit:right", "--output", self.root / "receipt")
+                self.assertEqual(code, 2, output)
+                self.assertFalse(self.marker.exists())
 
     def test_a_base_that_is_a_tag_and_a_branch_is_refused(self):
         _git(self.repo, "tag", "right", "main")

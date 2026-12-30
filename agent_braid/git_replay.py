@@ -327,7 +327,8 @@ def _bundle_digest(bundle: dict) -> str:
 
 @asked_once()
 def _build_evidence(request: dict, *, order_selector=None,
-                    budget: GitCommandBudget | None = None) -> dict:
+                    budget: GitCommandBudget | None = None, ask_place: bool = True) -> dict:
+    """``ask_place``: whether another user can change the place (``git_adapter._repo_root``)."""
     _validate_request(request)
     source_root = Path(request["repository"]).expanduser().resolve()
     normalized = deepcopy(request)
@@ -360,8 +361,9 @@ def _build_evidence(request: dict, *, order_selector=None,
             # M1 remains the authority for request normalization and Git provenance.
             # Its subprocesses receive this request's sanitized environment and
             # shared end-to-end budget directly; process-global state is untouched.
+            # The path as it was typed, which `normalized` does not have any more: a link in it can be of another user.
             report, provenance = analyze_git_with_provenance(
-                normalized, env=source_env, budget=budget
+                {**normalized, "repository": request["repository"]}, env=source_env, budget=budget, ask_place=ask_place
             )
 
             normalized["baseRevision"] = provenance["baseCommit"]
@@ -620,7 +622,9 @@ def verify(bundle: object, repository: str, *,
         if bundle["evidenceDigest"] != _bundle_digest(bundle):
             return {"status": "rejected", "reason": "evidence digest mismatch"}
         request = _normalized_request({**bundle, "repositoryPath": repository})
-        computed = _build_evidence(request, budget=budget)
+        # Not asked: the bundle has only full object ids, so an exchange cannot bring anything of another repository into the
+        # answer, and `status`, `verify` and `recover` come through here for a run that was started.
+        computed = _build_evidence(request, budget=budget, ask_place=False)
         if computed != bundle:
             return {"status": "rejected", "reason": "replayed evidence mismatch"}
         return {

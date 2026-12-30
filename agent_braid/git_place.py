@@ -53,9 +53,19 @@ directory (of its ``refs``, or a ``commondir`` that comes and goes), one of a di
 and followed by a new entry in that directory (new entries are common there, so they are no sign), a mount, and a file
 system that keeps no change time for a rename.
 
+None of that holds against another user who can write there: he can exchange a directory at any time, or leave one before
+the call. So every entry on the way to ``.git`` and to the Git directory that is used must be one that only this user can
+change (``private_place``), and in the Git directory so must each file and directory at its top, each entry of
+``worktrees`` with the files and directories at its top, and everything below ``objects``, ``refs``, ``reftable`` and
+``logs`` but the files below ``objects``. On the way a directory with the sticky bit is enough; for the checkout and in the
+Git directory it is not, because a new entry (a ``commondir``, a ref) changes an answer there. Not looked at: the files
+below ``objects``, what is in another directory of the Git directory (``info``, ``hooks``, ``modules``), and what is in the
+checkout. A process of this user is not kept out; ``SECURITY.md`` says so.
+
 Everything else raises ``Elsewhere`` with its reason, which names no path, and with ``remedy``: ``repair``
 for the entry of a worktree that does not name the root back, ``configure`` for a plain Git directory that
-does not, ``dissociate`` for borrowed objects, else None. The remedy is safe only for the person who made
+does not, ``dissociate`` for borrowed objects, ``own-way`` for a place that another user can change, with that place in
+``open`` and the Git directory in ``data`` when it is inside one, else None. The remedy is safe only for the person who made
 the directory. Nothing here proves more than that: the rest of the configuration and the environment of the
 process are not read (``git_analysis_env`` owns those).
 
@@ -70,6 +80,8 @@ import os
 from pathlib import Path
 import re
 import stat
+
+from . import private_place
 
 MAX_LINK = 4096 + 16  # a path and the `gitdir: ` in front of it
 MAX_CONFIG = 16 * 1024 * 1024  # thousands of branches have a section each
@@ -92,6 +104,8 @@ class Elsewhere(ValueError):
     def __init__(self, reason: str, remedy: str | None = None):
         super().__init__(reason)
         self.remedy = remedy
+        self.open: private_place.Open | None = None
+        self.data: Path | None = None
 
 
 class Unsettled(Elsewhere):
@@ -151,8 +165,42 @@ def _names(data: Path, root: Path) -> bool:
     return any(value and _same(_named(data, value), root) for value in values)
 
 
-def _links(directory: Path) -> bool:
-    """Whether anything below ``directory`` is a symbolic link; no link is followed."""
+def _open(found: private_place.Open, data: Path | None = None) -> Elsewhere:
+    refusal = Elsewhere('another user of this computer can change it, its Git data or a directory on the way to them', 'own-way')
+    refusal.open, refusal.data = found, data
+    return refusal
+
+
+def _exposed(path: Path) -> bool:
+    """Whether another user can get into ``path``; refuse when he can change an entry on the way to it."""
+    try:
+        return private_place.way(path)
+    except private_place.Open as found:
+        raise _open(found) from None
+
+
+def _checkout(entry: Path) -> bool:
+    """The same for the ``.git`` entry of a checkout, and refuse when another user can add an entry beside it."""
+    _exposed(entry.parent)
+    return _exposed(entry)
+
+
+def _look(path: Path, data: Path) -> None:
+    """Refuse when another user, who can get into the Git directory ``data``, can change this entry of it."""
+    try:
+        private_place.look(path)
+    except private_place.Open as found:
+        raise _open(found, data) from None
+    except FileNotFoundError:
+        pass  # Git makes and removes files there all the time
+
+
+def _links(directory: Path, data: Path | None) -> bool:
+    """Whether anything below ``directory`` is a symbolic link; no link is followed.
+
+    ``data`` is the Git directory when another user can get into it; then an entry that he can change refuses, but for
+    a file below ``objects``: there can be very many, and Git names them by their content."""
+    files = directory.name != 'objects'
     pending = [directory]
     while pending:
         try:
@@ -160,7 +208,10 @@ def _links(directory: Path) -> bool:
                 for entry in entries:
                     if entry.is_symlink():
                         return True
-                    if entry.is_dir(follow_symlinks=False):
+                    inner = entry.is_dir(follow_symlinks=False)
+                    if data and (inner or files):
+                        _look(Path(entry.path), data)
+                    if inner:
                         pending.append(Path(entry.path))
         except (FileNotFoundError, NotADirectoryError):
             pass  # `reftable` or `packed-refs` need not exist, and `refs` is a file in no layout that Git writes
@@ -169,8 +220,8 @@ def _links(directory: Path) -> bool:
     return False
 
 
-def _borrows_nothing(data: Path, *, shared: bool = True) -> None:
-    """Refuse a Git directory that reads refs, objects or an index from another place.
+def _borrows_nothing(data: Path, *, exposed: bool, shared: bool = True) -> None:
+    """Refuse a Git directory that reads refs, objects or an index from another place, or in which another user can write.
 
     ``shared`` is false for the entry of a linked worktree, which has no object store of its own.
     """
@@ -180,14 +231,20 @@ def _borrows_nothing(data: Path, *, shared: bool = True) -> None:
         # A file here can name a commit (HEAD, ORIG_HEAD, or any other name as a revision); the configuration does not.
         if path.is_symlink() and path.name != 'config' and (path.name in (*_WALKED, 'worktrees') or not path.is_dir()):
             raise Elsewhere(_LINKED)
-    if any(_links(data / name) for name in _WALKED):
+        if path.name == 'config' and path.is_symlink():
+            _exposed(path)  # it leads out of this directory
+        elif exposed and not path.is_symlink():
+            _look(path, data)
+    if any(_links(data / name, data if exposed else None) for name in _WALKED):
         raise Elsewhere(_LINKED)
     if shared and (data / 'worktrees').is_dir():
         for entry in (data / 'worktrees').iterdir():
             if entry.is_symlink():
                 raise Elsewhere(_LINKED)
             if entry.is_dir():
-                _borrows_nothing(entry, shared=False)
+                if exposed:
+                    _look(entry, data)
+                _borrows_nothing(entry, exposed=exposed, shared=False)
 
 
 def own_refs(data: Path) -> None:
@@ -213,12 +270,17 @@ def own_refs(data: Path) -> None:
         raise Elsewhere('its configuration reads the refs of another place (extensions.refStorage)')
 
 
-def _target(entry: Path) -> Path:
-    """The Git directory that a ``.git`` file names."""
+def _pointer(entry: Path) -> Path:
+    """The path in a ``.git`` file, as it is."""
     text = _text(entry)
     if not text.startswith('gitdir: '):
         raise Elsewhere('its .git file names no Git directory')
-    return Path(os.path.realpath(_named(entry.parent, text[len('gitdir: '):])))
+    return _named(entry.parent, text[len('gitdir: '):])
+
+
+def _target(entry: Path) -> Path:
+    """The Git directory that a ``.git`` file names."""
+    return Path(os.path.realpath(_pointer(entry)))
 
 
 def shared_by_name(root: Path) -> Path:
@@ -241,7 +303,7 @@ def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
         if stat.S_ISDIR(mode):
             if os.path.lexists(entry / 'commondir'):
                 raise Elsewhere('its .git directory names the Git data of another place (commondir)')
-            _borrows_nothing(entry)
+            _borrows_nothing(entry, exposed=_checkout(entry))
             own_refs(entry)
             return 'own', entry
         if not stat.S_ISREG(mode):
@@ -254,15 +316,18 @@ def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
             remedy = 'repair'
             shared = Path(os.path.realpath(_named(target, _text(common))))
             if _same(_named(target, _text(back)), entry) and target.parent == shared / 'worktrees':
-                _borrows_nothing(target, shared=False)
-                _borrows_nothing(shared)
+                # The three names that Git follows: the file, the path in it, and the one in `commondir`.
+                _checkout(entry)
+                _borrows_nothing(target, exposed=_exposed(_pointer(entry)), shared=False)
+                _borrows_nothing(shared, exposed=_exposed(_named(target, _text(common))))
                 if configured:
                     own_refs(shared)
                 return 'worktree', shared
         elif configured and not os.path.lexists(common) and stat.S_ISDIR(target.lstat().st_mode):
             remedy = 'configure'
             if _names(target, root):
-                _borrows_nothing(target)
+                _checkout(entry)
+                _borrows_nothing(target, exposed=_exposed(_pointer(entry)))
                 own_refs(target)
                 return 'configured', target
     except FileNotFoundError:
@@ -273,14 +338,53 @@ def place(root: Path, *, configured: bool = False) -> tuple[str, Path]:
                     'repository', remedy)
 
 
-def confirm(root: Path, shared: Path, answer: bytes) -> None:
-    """Refuse unless Git, asked ``QUESTION`` in ``root``, named ``root`` and the directory that ``place`` returned."""
+def _entered() -> Path:
+    """The current directory by the way that the shell came, which it keeps in ``PWD``, when that way still leads there.
+
+    The system knows the directory only without the links on that way."""
+    named = os.environ.get('PWD', '')
+    try:
+        if os.path.isabs(named) and os.path.samefile(named, '.'):
+            return Path(named)
+    except (OSError, ValueError):
+        pass
+    return Path.cwd()
+
+
+def given(path: Path) -> tuple[Path, Path, Path]:
+    """The top of the checkout that holds ``path``, its Git directory, and ``path`` without links, for a path that nobody
+    registered.
+
+    The way is looked at as it was given: a link in a directory that another user can change leads where he wants, and
+    what is there can be in order. A relative path starts on the way by which the shell came to the current directory
+    (``_entered``). Where ``PWD`` does not say that way, a link on it is not seen. Only ``.git`` entries are searched, but Git also takes a directory for a repository
+    that holds the files of a Git directory itself. So a path without such an entry from there up is refused, and the
+    caller asks Git in ``path``, not only in the top (``confirm``): between the two there can be such a directory."""
+    try:
+        path = Path(path).expanduser()
+        _exposed(path if path.is_absolute() else _entered() / path)
+        real = path.resolve(strict=True)
+    except (FileNotFoundError, NotADirectoryError):
+        raise Elsewhere('it does not exist') from None
+    except (OSError, RuntimeError):  # RuntimeError: no home for a `~name`; before Python 3.13 also a loop of links
+        raise Elsewhere('the way to it cannot be read') from None
+    for root in (real, *real.parents):
+        if os.path.lexists(root / '.git'):
+            return root, place(root, configured=True)[1], real
+    raise Elsewhere('no directory from there up has a .git entry')
+
+
+def confirm(root: Path, shared: Path, answer: bytes, asked: Path | None = None) -> Path:
+    """The top directory as Git names it; refuse unless Git, asked ``QUESTION`` in ``root``, named ``root`` and the
+    directory that ``place`` returned.
+
+    ``asked`` is the directory below ``root`` where Git was asked, when it was not ``root``."""
     lines = os.fsdecode(answer).removesuffix('\n').split('\n')
     try:
         for end in range(1, len(lines)):  # a path can hold a line end itself, and Git prints it as it is
             tree, data = '\n'.join(lines[:end]), '\n'.join(lines[end:])
-            if tree and data and _same(Path(tree), root) and _same(Path(root, data), shared):
-                return
+            if tree and data and _same(Path(tree), root) and _same(Path(asked or root, data), shared):
+                return Path(tree)
     except OSError:
         pass
     raise Elsewhere('Git reads another working tree or other Git data there than its own')

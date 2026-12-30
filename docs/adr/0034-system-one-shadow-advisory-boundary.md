@@ -123,6 +123,9 @@ defined on, and a learned model cannot be fitted or evaluated before 2027.
 5. **Review dates (D8).** Decision packet 2026-11-28; `advise` may go live on
    2026-11-30; a mandatory owner review on 2026-12-31 confirms, narrows or retires
    the rule. A go expires at that review unless renewed.
+   Note of 2026-12-29: on 2026-11-27 the owner moved the first two dates to 2026-11-30
+   and 2026-12-02. The review was made early, on 2026-12-24, and the go was not renewed:
+   DP-1 is in `shadow` ([decision](../development/FOUNDER_DECISIONS_20261224.md)).
 
 ## Alternatives considered
 

@@ -20,7 +20,8 @@ from .runtime_policy import (InvalidRuntimePolicy, prepare_policy_run, verify_po
                              issue_operator_grant, execute_policy_run, recover_policy_run, inspect_policy_run)
 from .trace_adapter import InvalidTrace, import_trace, read_trace, validate_destination
 from .analysis import InvalidAnalysis, analyze, render_text
-from .git_adapter import InvalidGitAnalysis, analyze_git_with_provenance
+from . import git_place
+from .git_adapter import InvalidGitAnalysis, _repo_root, analyze_git_with_provenance
 from .git_analysis_env import analysis_environment, asked_once, git_refusal
 from .git_process import GitCommandBudget, GitExecutionCancelled, GitInfrastructureFailure
 from .git_integration_prototype import (
@@ -44,14 +45,29 @@ def _read(path: Path) -> object:
 
 
 def _refuse_unsafe_git(data: object, cancellation: threading.Event) -> None:
-    """The questions that the other tools ask in their own modules; the bytes of the prototype are bound by the M2 evidence."""
+    """The questions that the other tools ask in their own modules; the bytes of the prototype are bound by the M2 evidence.
+
+    It resolves the path of the repository first and answers with the commit of a branch before its analysis asks for the
+    place, so that is asked here, for the path as it was typed."""
     repository = data.get("repository") if isinstance(data, dict) else None
     if not isinstance(repository, str) or not repository.strip():
         return  # the prototype refuses the request before it starts Git
-    refusal = git_refusal(analysis_environment(), GitCommandBudget(temp_root=Path(os.devnull), cancel_event=cancellation),
-                          fetch_from=Path(repository).expanduser().resolve())
+    env, budget = analysis_environment(), GitCommandBudget(temp_root=Path(os.devnull), cancel_event=cancellation)
+    refusal = git_refusal(env, budget, fetch_from=Path(repository).expanduser().resolve())
     if refusal is not None:
         raise InvalidGitIntegrationPrototype(refusal)
+    _repo_root(Path(repository), env, budget, pointer="/repository")
+
+
+def _reason(exc: BaseException) -> str:
+    """The text of a refusal and, for a checkout that is not accepted, the place and what its owner can do."""
+    cause = exc
+    while cause is not None and not isinstance(cause, git_place.Elsewhere):
+        cause = cause.__cause__
+    if cause is None:
+        return str(exc)
+    from .plugin_registry import place_remedy
+    return str(exc) + place_remedy(cause)
 
 
 @asked_once()
@@ -413,7 +429,7 @@ def _run_command(args, observation=None) -> int:
         return 3
     except (Invalid, InvalidAnalysis, InvalidGitAnalysis, InvalidGitReplay, InvalidExchange,
             InvalidGitIntegrationPrototype, InvalidGitRuntime, InvalidRuntimePolicy, InvalidRuntimeSchedule, OSError, UnicodeError) as exc:
-        print(json.dumps({"status": "rejected", "reason": str(exc)}, sort_keys=True))
+        print(json.dumps({"status": "rejected", "reason": _reason(exc)}, sort_keys=True))
         return 2
 
 

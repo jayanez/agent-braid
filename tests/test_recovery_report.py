@@ -156,6 +156,31 @@ class RecoveryCommandTests(unittest.TestCase):
         report, _ = self.ok("--source", f"a=worktree:{wa}")
         self.assertEqual(self.of(report, "a")["warnings"], ["worktree-has-uncommitted-work"])
 
+    def test_a_change_that_only_the_index_holds_is_uncommitted_work(self):
+        wa = self.fx.worktree("ua")
+        self.fx.write(wa, "src/a.py", "staged\n")
+        git(wa, "add", "src/a.py")
+        self.fx.write(wa, "src/a.py", "base\n")
+        report, _ = self.ok("--source", f"a=worktree:{wa}")
+        self.assertEqual(self.of(report, "a")["classification"], "dirty")
+
+    def test_the_ignore_file_of_the_user_counts_and_the_index_is_not_written(self):
+        fx = self.fx
+        wa = fx.worktree("ua")
+        index = Path(git(wa, "rev-parse", "--absolute-git-dir")) / "index"
+        os.utime(wa / "src/b.py", (1, 1))  # Git writes the index again when only a date changed
+        fx.write(wa, "notes.local")
+        before = index.read_bytes()
+        rules, settings = fx.dir / "ignore", fx.dir / "gitconfig"
+        rules.write_text("*.local\n")
+        settings.write_text(f"[core]\n\texcludesFile = {rules}\n")
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(settings)}):
+            report, _ = self.ok("--source", f"a=worktree:{wa}")
+        self.assertEqual(self.of(report, "a")["classification"], "untouched")
+        self.assertEqual(index.read_bytes(), before)
+        report, _ = self.ok("--source", f"a=worktree:{wa}")
+        self.assertEqual(self.of(report, "a")["classification"], "dirty")
+
     def test_missing_or_drifted_fields_yield_unknown_naming_the_field(self):
         fx = self.fx
         wa, wb = fx.worktree("ua"), fx.worktree("ub")

@@ -52,6 +52,8 @@ agent-braid view serve
 
 The viewer needs Python 3.12 or newer and uses only the standard library. The page opens on the dashboard and its
 live loom, which need no WebGL; a browser with WebGL2 is needed only for the optional Explore 3D view.
+The code of that view is loaded when you choose it. Chrome and Edge from 127, Firefox from 138 and Safari from 18 check that it is the packaged code;
+older ones do not ([what that leaves open](../../specs/061-activity-viewer/contracts/ui-security-privacy.md#the-answer-key)).
 The page language follows the browser or desktop-app locale, then the locale of the terminal that started
 `view serve` (sent to the page as a bare `es` or `en`), then English; a manual choice overrides it. Three.js r186 is vendored under
 `integrations/agent-braid-view/web/vendor/` with its licence and a hash manifest; the
@@ -75,7 +77,11 @@ Starts the viewer and prints, once, the loopback address to open
 (`http://127.0.0.1:<port>/open?code=...`), the owner-only ingest token file and any
 watched roots. Open the printed address in a browser; the single-use code is
 exchanged for a read-only session cookie named `braid_view_<port>`, so two viewers on
-loopback keep separate sessions. Stop it with Ctrl-C or SIGTERM, or close its terminal
+loopback keep separate sessions, and for a key that only this tab has. A browser sends the cookie to every program that
+serves a page at `127.0.0.1`; without the key it opens the page files and nothing else. A reload keeps the key.
+The page uses only answers of the viewer that opened it. When something else answers on that port, such as another program or a
+viewer that was started again, the page ends and says so. Then close the tab and use a new link: do not reload it, because a reload shows whatever has the port.
+A new tab needs a new link from [`view open`](#view-open). Stop it with Ctrl-C or SIGTERM, or close its terminal
 (SIGHUP; under `nohup` it goes on running). The token
 file is kept and reused at the next start while it is still a safe owner-only file, so
 hosts that read it once keep working after a restart; the start text says
@@ -97,7 +103,7 @@ directory on a local disk (`/run/user/<uid>` on most Linux systems), for the vie
 | `--watch DIR` | Poll a directory for known artifacts (repeatable, at most 8 roots). Replaces automatic discovery. |
 | `--no-discover` | Without `--watch`, do not look for roots in the plugin registry. |
 | `--port N` | Loopback port, 0 to 65535. The default `0` lets the operating system choose one. (`view env --port` takes 1 to 65535: the port `serve` printed.) |
-| `--runtime-dir DIR` | Absolute path of the private directory (mode 0700) for the ingest token. The default is `$XDG_RUNTIME_DIR/agent-braid-view`, else `~/.local/share/agent-braid-view`. |
+| `--runtime-dir DIR` | Absolute path of the private directory (mode 0700) for the ingest token and the socket. On macOS no access list may let other users in either: `serve` then does not start, and says how to take the list away. The default is `$XDG_RUNTIME_DIR/agent-braid-view`, else `~/.local/share/agent-braid-view`. |
 | `--telemetry local` | Count viewer usage in the local telemetry store (default `off`); see [Usage telemetry](#usage-telemetry). |
 | `--inbox-text` | Keep the text of pending questions in memory and show it in the [Pending attention](#pending-attention) panel (default off). |
 | `--rotate-token` | Replace the ingest token instead of reusing it. Restart Claude Code (or export the variable again) afterwards. |
@@ -137,7 +143,12 @@ Watching result roots discovered from the plugin registry (read-only); the page 
   root 2: /absolute/path/of/the/second/result/root
 ```
 
-**Hooks.** `serve` accepts Claude Code HTTP hooks at `/hook/claude` for
+**What Agent Braid sends does not use the port.** Any user of a computer can connect to a port, and can listen on it when the
+viewer has stopped. So the hooks, the inbox and `view open` reach the viewer through a socket file, `view-ingest-<port>`, in its private
+runtime directory. The viewer removes it when it stops; after a kill the next start does. If something else has that name, `serve` says so
+and does not start.
+
+**Hooks.** `serve` accepts Claude Code hooks at `/hook/claude`, on that socket, for
 `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop` and `PostToolUse` only.
 Decision events are refused on that route. The viewer keeps an allowlist of payload field names and
 drops every other field. A session or subagent that was shown as closed stays closed: if
@@ -145,7 +156,7 @@ Claude Code keeps sending events for it, the page shows
 one gap naming that strand instead of new activity, so the missing activity is not mistaken
 for none.
 
-**Pending-attention inbox.** `serve` also accepts reduced envelopes at `/hook/pending` that say an
+**Pending-attention inbox.** `serve` also accepts reduced envelopes at `/hook/pending`, on the same socket, that say an
 agent waits for a person. **Nothing sends them yet:** the hooks that will are part of the companion
 notices plugin of [SPEC-094](../../specs/094-companion-notices/spec.md) and are not released, so in this
 version the inbox stays empty. See [Pending attention](#pending-attention).
@@ -165,7 +176,7 @@ and nothing is counted.
 ### `view open`
 
 Prints a new single-use link to the viewer that is already running, so you can open it
-in another browser without a restart. Browsers that opened it earlier stay connected,
+in another tab or browser without a restart. Browsers that opened it earlier stay connected,
 and the history in memory is kept. The link is valid for 120 seconds and works once.
 The command reads the viewer's owner token from `<runtime dir>/view-owner-<port>`, a
 file the viewer creates with mode 0600 at start, holds locked while it runs and removes when it stops. The token
@@ -176,6 +187,7 @@ A file without that lock belongs to a viewer that has ended: the command ignores
 A viewer of an older version (0.1.0-alpha.9 and earlier) locks nothing, so this command does not find it even while it
 runs; restart that viewer with this version. Its file is left in place, because nothing proves that the viewer has ended,
 and it does no harm. To remove it, stop every viewer and delete the `view-owner-<port>` files.
+A viewer of 0.1.0-alpha.10 that still runs has no private socket: this command says that it must be started again.
 
 ### `view validate FILE`
 
@@ -205,16 +217,23 @@ Prints observational command hook settings for you to merge into your user-level
 Claude Code settings (`~/.claude/settings.json`). **It writes nothing**, contains no
 credential and names only the observational hook events above. Each hook runs a short
 stdlib Python command (the interpreter that ran `view env`) that reads the ingest token
-from its owner-only file at every call and posts the hook payload to the loopback port
-with proxies disabled; the token never appears in the settings, in process listings, in
+from its owner-only file at every call and posts the hook payload to the private socket of the viewer,
+never to the network; the token never appears in the settings, in process listings, in
 the environment or in output. The command prints nothing and always exits 0, so it never
 affects Claude Code. No environment variable is needed, so the hooks also work in the
 Claude desktop app and IDE launches; an `export AGENT_BRAID_VIEW_TOKEN=...` line left in
 your shell profile by an earlier version is unused and can be removed. Start `view serve`
-first and pass its port with `--port`; with the viewer stopped, another process on that
-port would receive the payloads. Because the file is read at every call, a new token
+first and pass its port with `--port`: the name of the socket has it. With the viewer stopped the hooks send nothing. Because the file is read at every call, a new token
 (`Ingest token: new`) needs no Claude Code restart. If you reinstall Agent Braid under
 another Python, print and merge the hooks again. `--host codex` is accepted and reports that it is not available yet; OpenCode has no `--host` value yet (both are planned in VIS.1e).
+
+**Hooks that 0.1.0-alpha.10 or an earlier version printed** post to the port. This viewer refuses them with status 410, shows none of
+their activity, and says so in the pending-attention panel. They also go on posting when the viewer is stopped, and then whatever program has the port, also one
+of another user, receives the payload and the ingest token. After an update:
+
+1. Stop the viewer and start it again with `view serve --rotate-token`, because the earlier token may have gone to somebody else.
+2. Run `view env --host claude --port N` with its port.
+3. In `~/.claude/settings.json`, put the hooks that it prints in the place of the earlier ones. Remove the earlier ones: each has `/hook/claude` in its command and an address that starts with `http://127.0.0.1`.
 
 ### Exit codes
 
@@ -311,9 +330,11 @@ route of the viewer can answer, approve or deny.
   open. It says only that an agent waits, the row type and the count, and the choice is not remembered.
 - The rows live in memory, at most 256; beyond that the oldest are kept and the rest are counted. Question text
   is shown only if you turn it on twice: `agent-braid plugin notices --inbox-text on`, where the hooks run, and `--inbox-text`
-  when you start the viewer. Otherwise it does not leave the hook, or the viewer discards it. With both on, every browser that opened the
-  viewer can read the text. Leave the first switch off where a container shares the runtime directory of the viewer: a process there could receive the text, whatever the second one says. It is never written to disk, a recording, an export or a log. Line breaks and tabs
-  become spaces; a text with other control characters is not kept, and its row says so.
+  when you start the viewer. Otherwise it does not leave the hook. With both on, every tab that opened the
+  viewer with its link can read the text; a tab without the key shows no row and says how to open a new link. Leave the first switch off where a container that you do not trust shares the runtime directory of the viewer and runs as your user: it could take the place of the viewer. It is never written to disk, a recording, an export or a log.
+  Line breaks and tabs become spaces; a text with other control characters or with characters nobody sees is not kept, and its row says so.
+- The text goes when its row leaves or becomes "not confirmed", and the page drops it when the viewer stops answering. Turning off the
+  first switch stops new texts only. **To remove a text that the viewer already holds, stop the viewer.**
 
 ## Hosts
 

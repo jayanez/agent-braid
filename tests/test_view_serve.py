@@ -23,7 +23,7 @@ from agent_braid import view_ingest, view_loom, view_roots, view_serve, view_tai
 from agent_braid.view_serve import IngestRefusal, ServeError, ViewServer
 from agent_braid.view_model import build_model
 from agent_braid.view_store import LoomStore
-from tests.view_http_helpers import read_cookie, JSON, http_request
+from tests.view_http_helpers import JSON, http_request, private_connection, read_headers
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT = Path(__file__).resolve().parents[1] / "specs/061-activity-viewer/contracts/ui-security-privacy.md"
@@ -48,7 +48,7 @@ class ServerCase(unittest.TestCase):
         self.start(ingest_handlers=handlers, **self.server_kwargs)
 
     def start(self, **kwargs):
-        kwargs.setdefault("bundle", {"index.html": b"<!doctype html>", "app.js": b"//js"})
+        kwargs.setdefault("bundle", {"index.html": b"<!doctype html>" + view_serve.KEY_ELEMENT % b"" + view_serve.ANSWER_ELEMENT % b"", "app.js": b"//js"})
         self.server = ViewServer(self.store, self.runtime, **kwargs)
         self.thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         self.thread.start()
@@ -63,10 +63,12 @@ class ServerCase(unittest.TestCase):
         self.thread.join(5)
 
     def request(self, method, path, headers=None, body=None, host=None):
-        return http_request(self.port, method, path, headers, body, host)
+        return http_request(self.port, method, path, headers, body, host, self.runtime)
 
     def raw(self, data: bytes, port=None):
-        with socket.create_connection(("127.0.0.1", port or self.port), timeout=5) as sock:
+        private = data.split(b" ", 2)[1].decode("latin-1") in view_serve.PRIVATE_ROUTES if data.count(b" ") > 1 else False
+        with (private_connection(self.runtime, self.port) if private
+              else socket.create_connection(("127.0.0.1", port or self.port), timeout=5)) as sock:
             sock.sendall(data)
             sock.shutdown(socket.SHUT_WR)  # the client has sent everything it will send
             chunks = []
@@ -77,10 +79,12 @@ class ServerCase(unittest.TestCase):
         headers = {k.lower(): v for k, _, v in (line.partition(": ") for line in lines[1:])}
         return int(lines[0].split()[1]), headers, body
 
+    def session(self):
+        """What the page of the start link sends: the read cookie and the view key."""
+        return read_headers(self.port, self.server.open_url)
+
     def cookie(self):
-        status, response, _ = self.request("GET", f"/open?code={self.open_code}")
-        self.assertEqual(status, 303)
-        return response.getheader("Set-Cookie").split(";")[0]
+        return self.session()["Cookie"]
 
     def post(self, path, body, headers=None, token=True):
         merged = dict(JSON)
@@ -207,7 +211,8 @@ class TokenFileTests(unittest.TestCase):
         self.assertNotEqual(second.open_url, first.open_url)  # the read credential stays per start
         # no temporary file is left; each running viewer has its own owner token file (T067)
         self.assertEqual(sorted(p.name for p in self.runtime.iterdir()),
-                         sorted([view_serve.INGEST_TOKEN_NAME, first.owner_path.name, second.owner_path.name]))
+                         sorted([view_serve.INGEST_TOKEN_NAME, *(f"{prefix}{server.port}" for server in (first, second)
+                                                                for prefix in (view_serve.OWNER_TOKEN_PREFIX, view_serve.SOCKET_PREFIX))]))
 
     def test_rotate_token_replaces_a_safe_token_file(self):
         old = self.make().token_path.read_text()
@@ -459,9 +464,8 @@ class CredentialTests(ServerCase):
 
     def test_open_code_is_exchanged_once_for_a_strict_http_only_cookie(self):
         status, response, body = self.request("GET", f"/open?code={self.open_code}")
-        self.assertEqual((status, body), (303, b""))
-        self.assertEqual(response.getheader("Location"), "/")
-        self.assertNotIn("code", response.getheader("Location"))
+        self.assertEqual((status, response.getheader("Location")), (200, None))
+        self.assertNotIn(self.open_code.encode(), body)
         attributes = [part.strip() for part in response.getheader("Set-Cookie").split(";")]
         self.assertIn("HttpOnly", attributes)
         self.assertIn("SameSite=Strict", attributes)
@@ -471,6 +475,76 @@ class CredentialTests(ServerCase):
         self.assertNotIn(self.token, response.getheader("Set-Cookie"))
         status, _, _ = self.request("GET", f"/open?code={self.open_code}")
         self.assertEqual(status, 404)  # reused
+
+    def test_the_cookie_alone_opens_no_observed_data_and_cannot_obtain_a_key(self):
+        """Q1 of the review of 2026-12-29: a browser sends the cookie of 127.0.0.1 to every port, so any local web server can hold it."""
+        self.stop()
+        self.start(bundle={"index.html": b"<head>" + view_serve.KEY_ELEMENT % b"" + b"</head>", "app.js": b"1"},
+                   read_handlers={"/frame.svg": lambda: (b"drawn", "image/svg+xml")})
+        session = self.session()
+        cookie, key = session["Cookie"], session[view_serve.KEY_HEADER]
+        for path in ("/snapshot", "/events", "/frame.svg"):
+            for headers in ({"Cookie": cookie}, {"Cookie": cookie, view_serve.KEY_HEADER: ""}, {"Cookie": cookie, view_serve.KEY_HEADER: "k" * 43},
+                            {"Cookie": f"{cookie}; view-key={key}"}, {view_serve.KEY_HEADER: key}):
+                with self.subTest(path=path, headers=sorted(headers)):
+                    self.assertEqual(self.request("GET", path, headers)[::2], (404, b""))
+            if path != "/events":
+                self.assertEqual(self.request("GET", path, session)[0], 200)
+        for headers in ({"Cookie": cookie}, session):
+            status, response, page = self.request("GET", "/", headers)
+            self.assertEqual((status, page), (200, self.server.bundle["index.html"]))
+            self.assertNotIn(key, str(response.getheaders()))
+        self.assertEqual(self.request("GET", f"/open?code={self.open_code}", {"Cookie": cookie})[0], 404)
+
+    def test_the_key_is_in_the_page_of_the_link_and_not_in_the_cookie_the_address_or_a_cache(self):
+        status, response, page = self.request("GET", f"/open?code={self.open_code}")
+        self.assertEqual(status, 200)
+        for key in self.server._read_sessions[0][1:]:
+            self.assertEqual(page.count(key.encode()), 1)
+            self.assertNotIn(key, str(response.getheaders()) + self.server.open_url + self.server.issue_open_code())
+        self.assertEqual((response.getheader("Cache-Control"), response.getheader("Content-Type")), ("no-store", "text/html; charset=utf-8"))
+        self.assertIn("frame-ancestors 'self'", response.getheader("Content-Security-Policy"))
+
+    def test_every_answer_to_a_page_has_its_answer_key_and_no_other_answer_has_one(self):
+        """So a page that is still open knows its viewer from another program that has the port by now."""
+        self.stop()
+        self.start(read_handlers={"/frame.svg": lambda: (b"drawn", "image/svg+xml"), "/pending": lambda: 1 / 0})
+        first, second = self.session(), read_headers(self.port, self.server.issue_open_code())
+        answers = [session[2] for session in self.server._read_sessions]
+        self.assertEqual(len({*answers, *(value for session in self.server._read_sessions for value in session[:2])}), 6)
+        routes = (("GET", "/", 200), ("GET", "/web/app.js", 200), ("GET", "/snapshot", 200), ("GET", "/frame.svg", 200),
+                  ("GET", "/frame.txt", 404), ("GET", "/pending", 500), ("POST", "/v1/usage", 415))
+        for method, path, status in routes:
+            for headers, answer in ((first, answers[0]), (second, answers[1]), ({**first, "Cookie": second["Cookie"]}, answers[0])):
+                with self.subTest(path=path):
+                    got, response, body = self.request(method, path, headers)
+                    self.assertEqual((got, response.getheader(view_serve.ANSWER_HEADER)), (status, answer))
+                    self.assertNotIn(answer, str(body))
+            for headers in ({"Cookie": first["Cookie"]}, {view_serve.KEY_HEADER: first[view_serve.KEY_HEADER]}, {**first, "Host": "elsewhere"}):
+                got, response, body = self.request(method, path, headers)
+                self.assertNotIn(answers[0], str(response.getheaders()) + str(body))
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as stream:
+            stream.sendall("".join([f"GET /events HTTP/1.0\r\nHost: 127.0.0.1:{self.port}\r\n",
+                                    *(f"{name}: {value}\r\n" for name, value in first.items()), "\r\n"]).encode())
+            self.assertIn(f"{view_serve.ANSWER_HEADER}: {answers[0]}\r\n".encode(), stream.recv(4096))
+
+    def test_a_page_of_another_port_cannot_send_the_key(self):
+        """A script can send the header only with an `Origin` and after a question to the server, and both are refused."""
+        session = self.session()
+        other = {"Origin": f"http://127.0.0.1:{self.port + 1 if self.port < 65535 else 1}", "Sec-Fetch-Site": "same-site"}
+        self.assertEqual(self.request("GET", "/snapshot", {**session, **other})[0], 403)
+        self.assertEqual(self.request("OPTIONS", "/snapshot", {**other, "Access-Control-Request-Headers": view_serve.KEY_HEADER})[0], 403)
+
+    def test_a_second_link_in_the_same_browser_keeps_the_first_tab_and_a_restart_keeps_none(self):
+        first = self.session()
+        second = read_headers(self.port, self.server.issue_open_code())
+        first_tab = {**first, "Cookie": second["Cookie"]}  # the browser has one cookie for both tabs
+        self.assertEqual(self.request("GET", "/snapshot", first_tab)[0], 200)
+        port = self.port
+        self.stop()
+        self.start(port=port)
+        for session in (first, second, {**second, "Cookie": self.cookie()}):
+            self.assertEqual(self.request("GET", "/snapshot", session)[0], 404)
 
     def test_two_viewers_on_loopback_keep_separate_sessions(self):
         """Closure finding 2: cookies are not isolated by port, so the cookie name carries the port."""
@@ -491,7 +565,7 @@ class CredentialTests(ServerCase):
     def test_the_cookie_reads_but_does_not_ingest_and_the_token_ingests_but_does_not_read(self):
         cookie = self.cookie()
         status, _, body = self.request("GET", "/", {"Cookie": cookie})
-        self.assertEqual((status, body), (200, b"<!doctype html>"))
+        self.assertEqual((status, body), (200, self.server.bundle["index.html"]))
         status, _, _ = self.request("GET", "/", {"Authorization": f"Bearer {self.token}"})
         self.assertEqual(status, 404)
         status, _, _ = self.request("POST", "/v1/logs", {**JSON, "Cookie": cookie}, b"{}")
@@ -649,7 +723,7 @@ class HeaderTests(ServerCase):
     def test_registered_read_handlers_serve_and_unregistered_ones_404(self):
         self.stop()
         self.start(read_handlers={"/snapshot": lambda: (b'{"ok":true}', "application/json")})
-        cookie = {"Cookie": self.cookie()}
+        cookie = self.session()
         status, response, body = self.request("GET", "/snapshot", cookie)
         self.assertEqual((status, body), (200, b'{"ok":true}'))
         self.check(response)
@@ -777,9 +851,10 @@ class IngestLimitTests(ServerCase):
 class SubscriberAndConnectionTests(ServerCase):
     server_kwargs = {"heartbeat": 0.05}
 
-    def open_stream(self, cookie):
+    def open_stream(self, session):
         sock = socket.create_connection(("127.0.0.1", self.port), timeout=5)
-        sock.sendall(f"GET /events HTTP/1.0\r\nHost: 127.0.0.1:{self.port}\r\nCookie: {cookie}\r\n\r\n".encode())
+        sent = "".join(f"{name}: {value}\r\n" for name, value in session.items())
+        sock.sendall(f"GET /events HTTP/1.0\r\nHost: 127.0.0.1:{self.port}\r\n{sent}\r\n".encode())
         return sock
 
     def read_until(self, sock, marker, limit=5.0):
@@ -792,17 +867,17 @@ class SubscriberAndConnectionTests(ServerCase):
         return data
 
     def test_ninth_subscriber_gets_503_and_a_slot_frees_when_one_leaves(self):
-        cookie = self.cookie()
+        session = self.session()
         streams = []
         self.addCleanup(lambda: [s.close() for s in streams])
         for _ in range(8):
-            sock = self.open_stream(cookie)
+            sock = self.open_stream(session)
             streams.append(sock)
             data = self.read_until(sock, b": connected")
             self.assertTrue(data.startswith(b"HTTP/1.0 200"))
             self.assertIn(b"text/event-stream", data)
         self.assertEqual(self.store.stats()["subscribers"], 8)
-        status, response, body = self.request("GET", "/events", {"Cookie": cookie})
+        status, response, body = self.request("GET", "/events", session)
         self.assertEqual((status, body), (503, b""))
         self.assertEqual(response.getheader("Cache-Control"), "no-store")
         self.assertIn("Content-Security-Policy", dict(response.getheaders()))
@@ -811,7 +886,7 @@ class SubscriberAndConnectionTests(ServerCase):
         deadline = time.monotonic() + 5
         while self.store.stats()["subscribers"] > 7 and time.monotonic() < deadline:
             time.sleep(0.02)  # the dropped client is noticed at its next heartbeat write
-        sock = self.open_stream(cookie)
+        sock = self.open_stream(session)
         streams.append(sock)
         self.assertTrue(self.read_until(sock, b": connected").startswith(b"HTTP/1.0 200"))
 
@@ -819,6 +894,26 @@ class SubscriberAndConnectionTests(ServerCase):
         self.assertEqual(self.request("GET", "/events")[0], 404)
         self.assertEqual(self.request("GET", "/events", {"Authorization": f"Bearer {self.token}"})[0], 404)
         self.assertEqual(self.store.stats()["subscribers"], 0)
+
+
+class ConnectionQueueTests(unittest.TestCase):
+    def test_connections_made_at_once_wait_and_are_all_answered(self):
+        """A page asks for all its modules at once: a connection the system resets leaves the page without a script."""
+        with tempfile.TemporaryDirectory() as directory:
+            server = ViewServer(LoomStore(), Path(directory) / "run")
+            self.addCleanup(server.server_close)
+            with contextlib.ExitStack() as stack:
+                clients = []
+                for _ in range(view_serve.MAX_CONNECTIONS):  # all before the server accepts one
+                    client = stack.enter_context(socket.create_connection(("127.0.0.1", server.port), timeout=5))
+                    client.sendall(f"GET / HTTP/1.0\r\nHost: 127.0.0.1:{server.port}\r\n\r\n".encode())
+                    clients.append(client)
+                thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+                thread.start()
+                stack.callback(thread.join, 5)
+                stack.callback(server.shutdown)
+                answers = [client.recv(12) for client in clients]
+            self.assertEqual(answers, [b"HTTP/1.0 404"] * view_serve.MAX_CONNECTIONS)  # answered: 404 without a cookie
 
 
 class ConnectionLimitTests(ServerCase):
@@ -996,14 +1091,14 @@ class StreamCase(ServerCase):
 
     def load(self):
         self.assertEqual(view_serve.load_replay(self.store, CORPUS.read_bytes()), len(corpus_events()))
-        self.cookie_header = self.cookie()
+        self.opened = self.session()
 
     def open_stream(self, last_event_id=None):
         extra = "" if last_event_id is None else f"Last-Event-ID: {last_event_id}\r\n"
         sock = socket.create_connection(("127.0.0.1", self.port), timeout=5)
         self.addCleanup(sock.close)
-        sock.sendall((f"GET /events HTTP/1.0\r\nHost: 127.0.0.1:{self.port}\r\nCookie: {self.cookie_header}\r\n"
-                      f"{extra}\r\n").encode())
+        sent = "".join(f"{name}: {value}\r\n" for name, value in self.opened.items())
+        sock.sendall(f"GET /events HTTP/1.0\r\nHost: 127.0.0.1:{self.port}\r\n{sent}{extra}\r\n".encode())
         return Stream(sock)
 
     def frames(self, stream, count, limit=5.0):
@@ -1144,7 +1239,7 @@ class EventStreamTests(StreamCase):
 
 class SnapshotTests(StreamCase):
     def get(self, cookie=True):
-        return self.request("GET", "/snapshot", {"Cookie": self.cookie_header} if cookie else None)
+        return self.request("GET", "/snapshot", self.opened if cookie else None)
 
     def test_snapshot_is_the_model_of_the_retained_events(self):
         status, response, body = self.get()
@@ -1218,7 +1313,7 @@ class SnapshotTests(StreamCase):
         names += [f"n{i:03d}" for i in range(300)]
         self.stop()
         self.start(names_inventory=lambda: names)
-        self.cookie_header = self.cookie()
+        self.opened = self.session()
         listed = json.loads(self.get()[2])["droppedAttributeNames"]
         self.assertEqual(len(listed), 256)
         self.assertEqual(listed, sorted(listed))
@@ -1229,7 +1324,7 @@ class SnapshotTests(StreamCase):
     def test_a_failing_snapshot_answers_500_with_no_body(self):
         self.stop()
         self.start(names_inventory=lambda: 1 / 0)
-        self.cookie_header = self.cookie()
+        self.opened = self.session()
         status, _, body = self.get()
         self.assertEqual((status, body), (500, b""))
 
@@ -1504,16 +1599,16 @@ class OpenOnDemandTests(ServerCase):
         self.assertFalse(path.exists())
 
     def test_a_second_browser_opens_with_a_new_code_and_the_first_stays_connected(self):
-        first = self.cookie()
+        first = self.session()
         status, _, body = self.issue()
         self.assertEqual(status, 200)
         document = json.loads(body)
         self.assertEqual(document["ttlSeconds"], 120)
         self.assertTrue(document["url"].startswith(f"http://127.0.0.1:{self.port}/open?code="))
-        second = read_cookie(self.port, document["url"])
-        self.assertNotEqual(first, second)
-        for cookie in (first, second):
-            self.assertEqual(self.request("GET", "/snapshot", {"Cookie": cookie})[0], 200)
+        second = read_headers(self.port, document["url"])
+        self.assertEqual(len({*first.values(), *second.values()}), 4)
+        for session in (first, second):
+            self.assertEqual(self.request("GET", "/snapshot", session)[0], 200)
         code = document["url"].split("code=")[1]
         self.assertEqual(self.request("GET", f"/open?code={code}")[0], 404)  # single use
 
@@ -1538,10 +1633,11 @@ class OpenOnDemandTests(ServerCase):
     def test_pending_codes_and_read_sessions_are_bounded(self):
         urls = [json.loads(self.issue()[2])["url"] for _ in range(view_serve.MAX_PENDING_OPEN_CODES + 1)]
         self.assertEqual(self.request("GET", "/open?code=" + urls[0].split("code=")[1])[0], 404)  # the oldest was dropped
-        cookies = [self.cookie()] + [read_cookie(self.port, json.loads(self.issue()[2])["url"])
-                                     for _ in range(view_serve.MAX_READ_SESSIONS)]
-        self.assertEqual(self.request("GET", "/", {"Cookie": cookies[0]})[0], 404)  # the oldest session was dropped
-        self.assertEqual(self.request("GET", "/", {"Cookie": cookies[-1]})[0], 200)
+        sessions = [self.session()] + [read_headers(self.port, json.loads(self.issue()[2])["url"])
+                                       for _ in range(view_serve.MAX_READ_SESSIONS)]
+        self.assertEqual(self.request("GET", "/", sessions[0])[0], 404)  # the oldest session was dropped, its key too
+        self.assertEqual(self.request("GET", "/snapshot", {**sessions[0], "Cookie": sessions[-1]["Cookie"]})[0], 404)
+        self.assertEqual(self.request("GET", "/snapshot", sessions[-1])[0], 200)
 
 
 class UsageTests(ServerCase):
@@ -1553,28 +1649,26 @@ class UsageTests(ServerCase):
                               "usage_events": ("ui-select", "ui-view-3d")}
         super().setUp()
 
-    def usage(self, body, cookie=None, content_type="application/json"):
-        headers = {"Content-Type": content_type}
-        if cookie:
-            headers["Cookie"] = cookie
+    def usage(self, body, session=None, content_type="application/json"):
+        headers = {"Content-Type": content_type, **(session or {})}
         return self.request("POST", "/v1/usage", headers, body)[0]
 
     def test_a_closed_name_is_counted_and_answers_204(self):
-        cookie = self.cookie()
-        self.assertEqual(self.usage(b'{"event":"ui-select"}', cookie), 204)
-        self.assertEqual(self.counted, [("ui-select", "ok")])
+        self.assertEqual(self.usage(b'{"event":"ui-select"}', self.session()), 204)
+        self.assertEqual(self.counted, [("page-load", "ok"), ("ui-select", "ok")])
 
     def test_refusals_count_nothing(self):
-        cookie = self.cookie()
+        cookie = self.session()
         self.assertEqual(self.usage(b'{"event":"ui-select"}'), 404)  # no read cookie
+        self.assertEqual(self.usage(b'{"event":"ui-select"}', {"Cookie": cookie["Cookie"]}), 404)  # no view key
         self.assertEqual(self.request("POST", "/v1/usage", {"Authorization": f"Bearer {self.token}", **JSON},
                                       b'{"event":"ui-select"}')[0], 404)  # the ingest token is not a read credential
         for body in (b'{"event":"free text"}', b'{"event":"ui-select","target":"a"}', b'[]', b'{'):
             self.assertEqual(self.usage(body, cookie), 400)
         self.assertEqual(self.usage(b'{"event":"ui-select"}', cookie, "text/plain"), 415)
         self.assertEqual(self.usage(b'{"event":"' + b"x" * 300 + b'"}', cookie), 413)
-        self.assertEqual(self.request("GET", "/v1/usage", {"Cookie": cookie})[0], 405)
-        self.assertEqual(self.counted, [])
+        self.assertEqual(self.request("GET", "/v1/usage", cookie)[0], 405)
+        self.assertEqual(self.counted, [("page-load", "ok")])  # the page of the link
 
     def test_page_loads_and_ingest_outcomes_are_counted(self):
         cookie = self.cookie()
@@ -1587,7 +1681,7 @@ class UsageTests(ServerCase):
         self.server_kwargs = {"usage_events": ("ui-select",)}
         self.stop()
         self.start(**self.server_kwargs)
-        self.assertEqual(self.usage(b'{"event":"ui-select"}', self.cookie()), 204)
+        self.assertEqual(self.usage(b'{"event":"ui-select"}', self.session()), 204)
 
 
 class ContractTableTests(unittest.TestCase):

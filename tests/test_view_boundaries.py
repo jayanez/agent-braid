@@ -3,7 +3,7 @@
 
 The viewer is a read-only companion. These tests check, over the real modules, that no viewer module
 reaches the ownership commands, that no viewer path sets `executionAuthorization` true, that the server
-binds loopback only and the inbox sender connects to loopback only, that no viewer code lives in the plugin tree, that the plugin's report copies stay
+binds loopback only and the inbox sender opens no network connection, that no viewer code lives in the plugin tree, that the plugin's report copies stay
 private and local, and that the packaged bundle matches its manifest. The regression run of the
 governance, plugin package and validation profile suites is the command of procedure_013 and is not
 repeated here.
@@ -20,7 +20,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from agent_braid import plugin_mcp, view_cli, view_forward, view_loom
+from agent_braid import plugin_mcp, view_cli, view_loom
 from agent_braid.view_serve import LOOPBACK_HOSTS, ServeError, ViewServer
 from agent_braid.view_store import LoomStore
 from agent_braid.view_tail import ArtifactTail
@@ -148,17 +148,18 @@ class LoopbackTests(unittest.TestCase):
                 names = imported_modules(path.read_text(encoding="utf-8")) & NETWORK_MODULES
                 if path.name == SERVER_MODULE:
                     self.assertTrue(names)
-                else:  # the sender has no HTTP client: nothing in it could follow a redirect or a proxy
+                else:  # the sender has no HTTP client, only the private socket of the viewer
                     self.assertEqual(names, {"socket"} if path.name == SENDER_MODULE else set())
 
-    def test_the_inbox_sender_connects_once_and_to_loopback_only(self):
-        self.assertEqual(view_forward.ADDRESS, "127.0.0.1")
+    def test_what_agent_braid_sends_goes_only_to_the_private_socket(self):
+        """The audit hook in `tests.test_view_forward` sees it in a run."""
         source = (PACKAGE / SENDER_MODULE).read_text(encoding="utf-8")
         calls = [node for node in ast.walk(ast.parse(source))
                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
-        self.assertEqual([ast.unparse(node.args[0]) for node in calls if node.func.attr == "connect"], ["(ADDRESS, port)"])
+        self.assertEqual([ast.unparse(node) for node in calls if node.func.attr == "socket"], ["socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)"])
+        self.assertEqual(source.count("connect_private(directory"), 1)
         self.assertFalse({node.func.attr for node in calls} & {
-            "bind", "listen", "accept", "sendto", "connect_ex", "create_connection", "print", "write", "getenv"})
+            "connect", "bind", "listen", "accept", "sendto", "connect_ex", "create_connection", "print", "write", "getenv"})
         for forbidden in ("environ", "sys.", "logging", "print("):
             self.assertNotIn(forbidden, source)
 

@@ -27,7 +27,7 @@ from research import s15b_outcome_observer as observer  # noqa: E402
 
 SCHEMA = "agent-braid-spec066-go-packet/v0.1"
 POINT = observer.DECISION_POINT
-PACKET_DATE, LIVE_DATE, REVIEW_DATE = "2026-11-28", "2026-11-30", "2026-12-31"
+PACKET_DATE, LIVE_DATE, REVIEW_DATE = "2026-11-30", "2026-12-02", "2026-12-31"
 RISK = ("DP-1 advise lets the rule tell agents that two tasks are likely independent when System 2 cannot "
         "decide. A wrong answer can send two agents to edit the same files and cause a merge conflict. It "
         "advises only: it never blocks or runs anything. The first joined merge conflict on an advised "

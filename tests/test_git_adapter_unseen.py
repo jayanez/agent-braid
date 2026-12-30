@@ -614,8 +614,10 @@ class AmbiguousNameTests(HiddenTestCase):
             self.assertEqual(git_adapter._repo_root(other), self.repo.resolve())
             self.assertTrue(os.path.samefile(git_adapter._repo_root(Path(str(self.repo.resolve()).upper())), self.repo))
         self.git("config", "core.worktree", str(below))
-        with self.assertRaisesRegex(InvalidGitAnalysis, "does not hold it"):
+        with self.assertRaisesRegex(InvalidGitAnalysis, "another working tree or other Git data there than its own"):
             self.pair(left, right)
+        with self.assertRaisesRegex(InvalidGitAnalysis, "does not hold it"):  # a caller that does not ask for the place
+            git_adapter._repo_root(self.repo, ask_place=False)
 
 
 class RenamedDirectoryTests(HiddenTestCase):

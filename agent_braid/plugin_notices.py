@@ -17,7 +17,7 @@ import stat
 import tempfile
 import time
 
-from . import plugin_registry as registry
+from . import plugin_registry as registry, private_place
 
 DIRECTORY = 'notify'
 MODE, INBOX, INBOX_TEXT = 'mode', 'inbox', 'inbox-text'
@@ -59,8 +59,8 @@ def _directory(home: Path) -> Path | None:
         return None
     except registry.RegistryError as exc:
         raise PermissionError(f'{home}: {exc}') from None
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) & 0o077:
-        raise PermissionError(f'{path} must be a directory of this user with mode 700')
+    if not stat.S_ISDIR(info.st_mode) or private_place.private(path, info):
+        raise PermissionError(f'{path} must be a directory of this user with mode 700, and no access list may let others in')
     return path
 
 

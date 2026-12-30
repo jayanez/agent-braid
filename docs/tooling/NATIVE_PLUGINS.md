@@ -495,6 +495,11 @@ named. The rule is applied before the worktrees are listed and before anything i
 - **Links, `commondir`, `extensions.refStorage`, `reftable/tables.list` and an answer of Git that does not fit** have no remedy that the refusal could print; it prints none.
 - **The rule covers the Git directory of every kind**: the `.git` directory of a root, the entry and the shared
   directory of a linked worktree, and the Git directory of a submodule.
+- **A place that another user can change** (after `0.1.0-alpha.10`) is refused too, in every row of the table: the way to
+  the checkout, its top directory and its Git data ([the list](../../SECURITY.md#what-the-git-analysis-still-trusts)).
+  `plugin doctor` names the directory and the command that closes it. With the runtime enabled, `execute` is refused before
+  it uses its grant, and `status`, `verify` and `recover` go on, so a run that was started can be seen and finished. Finish
+  it before you move the checkout: a plan is bound to its path.
 - **A registry from `0.1.0-alpha.9` or earlier is not changed.** No row is removed, quarantined or rewritten, and the
   other rows work as before. A row of a kind that is now refused stays in the file and is refused when it is used, with
   the reason; it works again after the remedy. The check runs before each use, so a root that becomes

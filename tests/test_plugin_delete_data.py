@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import tempfile
 import unittest
 from unittest import mock
@@ -13,6 +14,7 @@ from agent_braid import harness_otel_store, plugin_data, plugin_registry as regi
 from agent_braid import view_cli, view_serve
 from agent_braid.plugin_mcp import write_report_copy
 from tests.test_plugin_register import Base, tree
+from tests.view_http_helpers import working_in
 
 
 class DeleteDataTests(Base):
@@ -36,11 +38,17 @@ class DeleteDataTests(Base):
         self.viewer.chmod(0o700)
         view_serve._ingest_token_file(self.viewer)
         view_serve._owner_token_file(self.viewer, 4321)
+        self.socket(4321)
         notices = self.home / 'notify'
         notices.mkdir()
         for name in ('notices.log', 'notices.log.1', 'notices.log.started', 'notices.log.size-rotated'):
             (notices / name).write_text('x')
         (self.home / 'system-one-promotion.json').write_text('{}')
+
+    def socket(self, port):
+        """What a killed viewer leaves."""
+        with socket.socket(socket.AF_UNIX) as left, working_in(self.viewer):
+            left.bind(f'{view_serve.SOCKET_PREFIX}{port}')
 
     def laboratory(self):
         for directory, names in ((self.shared / 'system-one', ('store.lock', 'salt.key', 'episodes-2026-12-24.jsonl')),
@@ -169,6 +177,21 @@ class DeleteDataTests(Base):
                 self.assertEqual(tree(self.user), before)
                 path.unlink()
         self.assertEqual((target / 'keep').read_text(), 'x')
+
+    def test_only_a_socket_of_the_viewer_goes_as_one(self):
+        self.fill()
+        port = self.viewer / 'view-ingest-1'
+        port.write_text('x')  # its name, and not a socket
+        with socket.socket(socket.AF_UNIX) as other, working_in(self.home / 'notify'):
+            other.bind('view-ingest-2')
+        code, output, _ = self.delete('--yes')
+        self.assertEqual((code, {entry['path'] for entry in output['blockers']}),
+                         (2, {str(port), str(self.home / 'notify' / 'view-ingest-2')}))
+        self.assertTrue((self.viewer / 'view-ingest-4321').is_socket())
+        port.unlink()
+        (self.home / 'notify' / 'view-ingest-2').unlink()
+        self.assertEqual(self.delete('--yes')[1]['status'], 'deleted')
+        self.assertFalse(self.viewer.exists())
 
     def test_what_blocks_the_deletion_is_shown_with_the_whole_list(self):
         self.fill()

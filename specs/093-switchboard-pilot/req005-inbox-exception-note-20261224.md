@@ -21,11 +21,13 @@ Read literally, REQ-005 forbids question text in Loom, and the [SPEC-061 inbox a
 1. **Decision 18 covers the display.** It is the owner's own decision, it is later than SPEC-093 REQ-005 and more specific, and it names exactly this: question text in the Loom inbox, in memory only, when the user turns it on.
 2. **Decision 18 does not cover editing SPEC-093.** It authorizes the amendment of SPEC-061. The exception is therefore recorded in this note, and the inbox amendment and ADR 0051 point here.
 3. **Decision 18 does not cover narrowing REQ-005.** The first draft began: "This requirement governs content that Agent Braid obtains through the Switchboard adapter." That sentence would have limited REQ-005 for every future path by which question content reaches Agent Braid. The owner decided nothing of the kind. The sentence is dropped, and no text may limit REQ-005 in that way (item 15d of the record).
-4. **The exception is weaker than REQ-005 in one point, and this note says so.** REQ-005 rejects a Loom read credential at every interactive endpoint. In the inbox, with both switches on, the Loom read cookie returns question text from `GET /pending`.
+4. **The exception is weaker than REQ-005 in one point, and this note says so.** REQ-005 rejects a Loom read credential at every interactive endpoint. In the inbox, with both switches on, the Loom read cookie returns question text from `GET /pending`. (2026-12-29: no longer the cookie alone. It also takes the [view key](../061-activity-viewer/contracts/ui-security-privacy.md#the-view-key) of the opened link. It is still a Loom read credential, so the exception stays, and it is narrower.)
 
 ## The exception
 
 > Exception authorized by the owner on 2026-12-24 (decision 18), limited to the pending-attention inbox of SPEC-061 (amendment of 2026-12-24). That inbox may show the text of a question that a Claude Code hook of the same user sends to it, under that amendment's REQ-040: off by default, on only by two explicit switches, held only in process memory, and absent from Loom events, replay, recordings, telemetry, logs and exports. When both switches are on, a client that holds the Loom read cookie can read that text from the inbox read route. Answers stay excluded everywhere. This exception applies to nothing else: REQ-005 keeps governing every other way in which question content reaches Agent Braid, and a Loom read credential still gives no access to a Switchboard endpoint.
+
+(2026-12-29, a remark that does not change the words above: the client now also needs the view key of an opened link, see point 4. The cookie alone gives no text.)
 
 Two limits were added by the record of T089:
 
