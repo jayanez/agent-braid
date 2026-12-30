@@ -4,7 +4,7 @@
   "sequence": 4,
   "step": "5 of section 3.4 of docs/development/plans/spec-065-judgement-20261229.md",
   "date": "2026-12-30",
-  "pullRequest": "[PENDING: number, known when it is opened]",
+  "pullRequest": "#2130",
   "withdrawal": "docs/development/plans/spec-065-withdrawal-20261229.md",
   "qualification": "none",
   "statement": "No qualification covers the bytes of sha256After. Only the owner issues a new one.",
