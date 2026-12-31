@@ -32,7 +32,7 @@ SCHEMA_VERSION = "agent-braid-view-pending/v0.1"
 MAX_ROWS = 256
 MAX_TEXT_LENGTH = 2000
 MAX_SESSIONS = 256  # sessions remembered to say which ones never reported here
-# Rows about a matter a person has to settle; the other row types are quiet and leave on any later event.
+# Rows about a matter a person has to settle; the other row types are quiet and leave on any later event of the main agent.
 MATTER_TYPES = ("question", "approval", "attention", "form")
 ROW_TYPES = (*MATTER_TYPES, "idle", "turn-ended", "finished")
 # The row each registered notification type opens; None opens nothing (the end of a form was never observed).
@@ -115,18 +115,21 @@ class Inbox:
         with self._lock:
             self._reported = True
             self._remember(fields["session"], True)
-            self._drop_quiet(fields["session"])
+            if fields["agent"] is None:
+                self._drop_quiet(fields["session"])
             self._apply(envelope["handler"], envelope.get("notificationType"), fields)
 
-    def observe(self, event: str, session: str, tool_use: str | None) -> None:
-        """An event `/hook/claude` accepted, with identifiers already salted: the only proof that ends a matter."""
+    def observe(self, event: str, session: str, tool_use: str | None, subagent: bool = False) -> None:
+        """An event `/hook/claude` accepted, with identifiers already salted: the only proof that ends a matter. A subagent's
+        event proves nothing about the main agent, so its quiet rows stay: the host's internal agents stop after the turn has ended."""
         with self._lock:
             if event == "SessionEnd":
                 self._rows = [row for row in self._rows if row.session != session]
                 self._sessions.pop(session, None)
                 return
             self._remember(session, False)
-            self._drop_quiet(session)
+            if not subagent:
+                self._drop_quiet(session)
             if event == "PostToolUse" and tool_use is not None:
                 self._rows = [row for row in self._rows if (row.session, row.tool_use) != (session, tool_use)]
 

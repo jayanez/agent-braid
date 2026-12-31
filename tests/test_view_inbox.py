@@ -242,6 +242,23 @@ class LifecycleTests(InboxCase):
                 kept = [row["type"] for row in self.rows() if row["type"] != "approval"]
                 self.assertEqual(kept, ["turn-ended"], opener)  # only the other session's row
 
+    def test_an_event_of_a_subagent_does_not_remove_the_rows_of_the_main_agent(self):
+        later = (lambda: self.hooks.handle(hook("SubagentStart", agent_id="a1")),
+                 lambda: self.hooks.handle(hook("SubagentStop", agent_id="a1")),
+                 lambda: self.hooks.handle(hook("PostToolUse", agent_id="a1")),
+                 lambda: self.post(question(agentId="a1")))
+        for index, event in enumerate(later):
+            with self.subTest(index):
+                self.setUp()
+                self.post(turn_end())
+                event()
+                self.assertIn(("turn-ended", "pending"), self.states())
+
+    def test_the_answer_of_a_subagents_question_still_removes_its_row(self):
+        self.post(turn_end(), question(agentId="a1", toolUseId="call-9"))
+        self.hooks.handle(hook("PostToolUse", call="call-9", agent_id="a1"))
+        self.assertEqual(self.states(), [("turn-ended", "pending")])
+
     def test_a_session_holds_one_turn_ended_row(self):
         self.post(turn_end(), turn_end())
         self.assertEqual(self.states(), [("turn-ended", "pending")])
