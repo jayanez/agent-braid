@@ -138,7 +138,8 @@ These concern the inbox:
   by: "Without the viewer's own hooks, a question, approval, attention or form row can only become not
   confirmed, and it leaves only when the viewer restarts. With those hooks it also leaves when the
   session ends." The new wording names the four row types because the proof table lets `idle`,
-  `turn-ended` and `finished` rows leave at any later event of the session. How to undo: none that keeps
+  `turn-ended` and `finished` rows leave at any later event of the session. (2026-12-31: an event of a
+  subagent no longer counts as such; see the [amendment](../amendment-inbox-20261224.md#row-lifecycle).) How to undo: none that keeps
   the sentence true.
 - **A denial or an interrupt (item 16).** The sentence "A denial or an interrupt sends no event and no
   turn end" is universal, and the receipt is not: O9.3 saw one denial and one interrupt in one session on

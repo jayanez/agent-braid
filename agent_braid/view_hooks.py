@@ -114,9 +114,10 @@ class HookIngest:
         if max_strands < 1:
             raise ValueError("max_strands is at least 1")
         self.store = store
-        # Told of every accepted event that names a session: (event, salted session, salted tool-use id or None).
+        # Told of every accepted event that names a session: (event, salted session, salted tool-use id or None, whether it is a
+        # subagent's).
         # The inbox listens here (`view_inbox.Inbox.observe`); what it does never changes a Loom event.
-        self.observer: Callable[[str, str, str | None], None] | None = None
+        self.observer: Callable[[str, str, str | None, bool], None] | None = None
         self._max_strands = max_strands
         self._clock = clock
         self._origin = clock()
@@ -152,7 +153,8 @@ class HookIngest:
             agent_strand = self.digest("agent", agent) if agent is not None else None
             if self.observer is not None:
                 tool_use = _identifier(payload.get("tool_use_id"))
-                self.observer(event, session_strand, None if tool_use is None else self.digest("tool-use", tool_use))
+                self.observer(event, session_strand, None if tool_use is None else self.digest("tool-use", tool_use),
+                              payload.get("agent_id") is not None)
             if event == "SessionEnd":
                 self._end_session(session_strand)
                 return

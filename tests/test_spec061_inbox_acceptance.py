@@ -9,11 +9,14 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 from scripts import spec061_inbox_acceptance as acceptance
@@ -48,10 +51,13 @@ folder = os.path.join(config, "projects", re.sub(r"[^A-Za-z0-9]", "-", os.getcwd
 os.makedirs(folder, exist_ok=True)
 transcript = os.path.join(folder, session + ".jsonl")
 running = []
-def record(kind, content, **more):
+def write(kind, **line):
     now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    time.sleep(0.12)  # the host writes a line this long after its time
     with open(transcript, "a") as stream:
-        stream.write(json.dumps({"type": kind, "timestamp": now, "message": {"content": content, **more}}) + "\n")
+        stream.write(json.dumps({"type": kind, "timestamp": now, **line}) + "\n")
+def record(kind, content, **more):
+    write(kind, message={"content": content, **more})
 def fire(event, subject=None, **fields):
     value = json.dumps({"hook_event_name": event, "session_id": session, "cwd": os.getcwd(), "transcript_path": transcript, **fields}).encode()
     for name, group, plugin in registered:
@@ -69,6 +75,19 @@ def show(text):
     sys.stdout.write(text); sys.stdout.flush()
 def key(seconds=None):
     return os.read(0, 1).decode("utf-8", "ignore") if select.select([0], [], [], seconds)[0] else None
+typed, queued = "", []
+def think(seconds):
+    """A turn that runs: what is typed with its return key is queued, and taken only after the turn."""
+    global typed
+    limit = time.monotonic() + seconds
+    while (left := limit - time.monotonic()) > 0:
+        pressed = key(left)
+        if pressed == "\r":
+            write("queue-operation", operation="enqueue", content=typed)
+            queued.append(typed)
+            typed = ""
+        elif pressed:
+            typed += pressed
 def enter(notice=None):
     pressed = key(0.4 if notice else None)
     if pressed is None:
@@ -89,6 +108,7 @@ def turn(prompt):
         name, given = "Bash", {"command": re.search(r"touch \S+", prompt)[0]}
     else:
         name = None
+        think(knobs.get("thinking", 1.5))
     if name:
         call = "toolu_" + word
         record("assistant", [{"type": "tool_use", "id": call, "name": name, "input": given}], stop_reason="tool_use")
@@ -106,19 +126,28 @@ def turn(prompt):
         record("user", [{"type": "tool_result", "tool_use_id": call, "content": "ok"}])
         time.sleep(knobs.get("late", 0) if name == "AskUserQuestion" else 0)
         fire("PostToolUse", name, tool_name=name, tool_input=given, tool_use_id=call)
+    record("assistant", [{"type": "thinking", "thinking": "."}], stop_reason="end_turn")
     record("assistant", [{"type": "text", "text": word}], stop_reason="end_turn")
     fire("Stop", stop_hook_active=False)
 tty.setraw(0)
+if knobs.get("login"):
+    show("Select login method:\r\n\u276f 1. Claude account\r\n  2. Console")
+    while key() != "\r":
+        pass
+    sys.exit()
 show("\x1b[?1049h\x1b[HQuick safety check\r\n\u276f 1. Yes, I trust this\r\n folder")
 enter()
 show("\x1b[2J\x1b[H\u276f ")
-typed = ""
 while True:
-    pressed = key()
-    if pressed != "\r":
-        typed += pressed
-        continue
-    prompt, typed = typed, ""
+    if queued:
+        prompt = queued.pop(0)
+        write("queue-operation", operation="dequeue")
+    else:
+        pressed = key()
+        if pressed != "\r":
+            typed += pressed
+            continue
+        prompt, typed = typed, ""
     with open(os.path.join(config, "history.jsonl"), "a") as stream:
         stream.write(json.dumps({"display": prompt}) + "\n")
     if prompt == "/exit":
@@ -184,11 +213,13 @@ class AcceptanceCase(unittest.TestCase):
                             {"id": "cc-plugin-verbs@builtin", "enabled": True}])
         self.route = {"host": self.python("host", HOST), "model": "stand-in", "home": str(self.base / "home"), "config": str(self.base / "config"),
                       "data": str(self.base / "data"), "main": str(self.main), "companion": str(self.companion), "viewer": [launch],
-                      "browser": self.python("browser", BROWSER), "shield": None}
+                      "browser": self.python("browser", BROWSER), "shield": None, "shim": None}
         self.ledger, self.work = self.base / "ledger", self.base / "work"
         Ledger(self.ledger).init()
         self.numbers = acceptance.numbers() | FAST
-        for patch in (mock.patch.object(acceptance, "numbers", lambda: self.numbers), mock.patch("builtins.print")):
+        (self.base / "config/.claude.json").write_text('{"hasCompletedOnboarding": true}')
+        for patch in (mock.patch.object(acceptance, "numbers", lambda: self.numbers), mock.patch("builtins.print"),
+                      mock.patch.object(acceptance.os, "getloadavg", lambda: (0.0, 0.0, 0.0))):  # a loaded computer must not fail a test
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -298,6 +329,98 @@ class WholeRunTests(AcceptanceCase):
         self.assertEqual((receipt["sessions"], self.outcomes()), ({"started": 6, "void": 6}, ["void"] * 6))
 
 
+    def test_a_profile_that_shows_no_prompt_stops_without_a_second_attempt(self):
+        code, receipt = self.run_all(login=True)
+        self.assertEqual((receipt["stopped"], receipt["outcome"], receipt["sessions"]["started"]), ("no-prompt-shown", "not-carried-out", 3))
+        self.assertEqual(receipt["voidGroups"], [{"group": "viewer-open", "problems": dict.fromkeys(acceptance.SITUATIONS, "no-prompt-shown")}])
+
+
+class StepTests(unittest.TestCase):
+    """Single steps of the script, with no program."""
+
+    def session(self, events, **more):
+        session = object.__new__(acceptance.Session)
+        session.events, session.problem = lambda: events, None
+        vars(session).update(more)
+        return session
+
+    def line(self, stamp, stop, *parts):
+        return {"type": "assistant", "timestamp": stamp, "message": {"content": list(parts), "stop_reason": stop}}
+
+    def test_a_line_with_only_thinking_does_not_end_a_turn(self):
+        thinking = self.line("2026-12-31T10:00:00Z", "end_turn", {"type": "thinking", "thinking": "."})
+        said = self.line("2026-12-31T10:00:01Z", "end_turn", {"type": "text", "text": "done1"})
+        self.assertIsNone(self.session([thinking]).turn_end(0, "done1"))
+        self.assertIs(self.session([thinking, said]).turn_end(0, "done1"), said)
+
+    def test_the_dialog_of_a_question_is_its_option_and_one_before_the_call_is_a_miss(self):
+        call = self.line("2026-12-31T10:00:00Z", "tool_use", {"type": "tool_use", "id": "call", "name": "AskUserQuestion"})
+        at = acceptance.moment(call)
+        for shown, expected in ((at + 0.5, (True, None, [0.5])), (at - 0.5, (False, "dialog-before-call", []))):
+            with self.subTest(expected):
+                watched, typed, events = [], [], []
+
+                def keys(text, typed=typed, events=events):
+                    typed.append(text)
+                    if text == "\r":
+                        events.append(call)  # the model calls once the prompt is sent
+
+                terminal = types.SimpleNamespace(expect=watched.append, seen=lambda marker, shown=shown: shown, keys=keys,
+                                                 process=types.SimpleNamespace(poll=lambda: None))
+                session = self.session(events, situation="question", sentinels=[], delays=[], terminal=terminal,
+                                       rules={"modelSeconds": 1, "screenSeconds": 1})
+                self.assertEqual((session.ask(1), session.problem, session.delays), expected)
+                self.assertEqual(watched, ["2.No"])
+                self.assertNotIn(session.sentinels[0], typed[0])
+                self.assertNotIn("2.No", "".join(typed[0].split()))
+
+    def test_a_turn_counts_only_when_the_next_prompt_was_sent_before_its_end(self):
+        now = time.time()
+        stamp = lambda offset: datetime.fromtimestamp(now + offset, timezone.utc).isoformat()
+        for ends, taken, expected in ((60, 60.5, (None, [0.5])), (-60, 60.5, ("sent-after-turn-end", [])),
+                                      (60, 59.0, ("prompt-before-turn-end", []))):
+            with self.subTest(expected):
+                user = lambda number, offset: {"type": "user", "timestamp": stamp(offset),
+                                               "message": {"content": acceptance.Session.LONG.format(number)}}
+                said = lambda number, offset: self.line(stamp(offset), "end_turn", {"type": "text", "text": f"1\n40\ndone{number}"})
+                events = [user(0, ends - 1), said(0, ends), user(1, taken), said(1, taken + 1)]
+                session = self.session(events, delays=[], terminal=types.SimpleNamespace(
+                    keys=lambda text: None, process=types.SimpleNamespace(poll=lambda: None)),
+                    rules={"rounds": 1, "modelSeconds": 1, "screenSeconds": 1})
+                session.say = lambda prompt: 0
+                session.turns()
+                self.assertEqual((session.problem, [round(delay, 1) for delay in session.delays]), expected)
+
+    def test_times_of_ended_turns_that_spread_more_than_the_limit_do_not_hold(self):
+        steady, one_late, two_late = [0.1] * 5, [0.1, 0.1, 0.1, 0.1, 6.0], [0.1, 0.1, 0.1, 1.6, 6.0]
+        early = [0.0, 0.0, 0.5, 0.5, 0.5]  # the same guard below the median
+        for with_it, without, noisy in ((steady, steady, False), (one_late, one_late, False), (two_late, steady, True),
+                                        (steady, two_late, True), (early, steady, True)):
+            with self.subTest((with_it, without)):
+                groups = {name: {"delays": {situation: list(times if situation == "finished" else steady)
+                                            for situation in acceptance.SITUATIONS}}
+                          for name, times in (("viewer-closed", with_it), ("without-companion", without))}
+                run = types.SimpleNamespace(rules={"rounds": 5, "delayShare": 0.5}, receipt={"groups": groups},
+                                            handler_seconds=lambda situation: 0.2)
+                found = acceptance.Acceptance.delay(run)["finished"]
+                self.assertEqual(found.get("problem"), "too-noisy" if noisy else None)
+                self.assertIs(found["notDelayed"], not noisy)
+
+    def test_a_mark_that_points_at_a_numbered_option_is_not_the_prompt(self):
+        for drawn, prompt in (("\u276f ", True), ("\u276f Try this", True), ("\u276f 1. Yes\r\n  2. No", False)):
+            with self.subTest(drawn):
+                terminal = object.__new__(acceptance.Terminal)
+                terminal.screen, terminal.lock = acceptance.Screen(), threading.Lock()
+                terminal.screen.feed(drawn)
+                self.assertIs(terminal.prompt(), prompt)
+
+    def test_a_browser_that_does_not_end_is_recorded_and_does_not_end_the_run(self):
+        route = types.SimpleNamespace(work=Path("work"), fields={"browser": "browser"}, environment=dict)
+        with mock.patch.object(acceptance.subprocess, "run", side_effect=subprocess.TimeoutExpired("browser", 1)):
+            page = acceptance.Acceptance.page(types.SimpleNamespace(route=route), types.SimpleNamespace(another_page=lambda: "url"), None)
+        self.assertEqual(page, {"text": False, "titleWithout": False, "problem": "browser-timeout"})
+
+
 class RefusedTests(AcceptanceCase):
     def refused(self, code, call, used=0):
         with mock.patch.object(acceptance, "Terminal", side_effect=AssertionError("a session was started")), \
@@ -323,6 +446,39 @@ class RefusedTests(AcceptanceCase):
             with self.subTest(name):
                 self.refused("something-changed", start)
             path.unlink() if before is None else path.write_text(before)
+
+    def test_the_shim_is_first_in_the_path_and_a_change_in_it_is_seen(self):
+        shim = self.base / "shim"
+        shim.mkdir()
+        stand_in = Path(self.program("security", "exit 0", shim))
+        path = lambda: acceptance.Route(self.route, self.work).environment()["PATH"]
+        self.assertEqual(path(), acceptance.PATH)
+        self.route["shim"] = str(shim)
+        self.assertEqual(path(), f"{shim}:{acceptance.PATH}")
+        self.assertEqual(acceptance.Route(self.route, self.work).environment()["CLAUDE_CODE_DISABLE_AUTO_MEMORY"], "1")
+        self.assertEqual(shutil.which("security", path=path()), str(stand_in))
+        self.assertEqual(self.plan(), 0)
+        stand_in.write_text("#!/bin/sh\nexit 1\n")
+        self.refused("something-changed", lambda: self.command("start"))
+
+    def test_a_shim_that_is_not_an_absolute_directory_is_refused(self):
+        (self.base / "a:b").mkdir()
+        for value in ("shim", str(self.base / "absent"), str(self.base / "a:b")):
+            with self.subTest(value):
+                self.route["shim"] = value
+                self.refused("route-path", self.plan)
+
+    def test_a_loaded_computer_or_a_first_start_left_to_do_is_refused_before_a_host(self):
+        self.assertEqual(self.plan(), 0)
+        start = lambda: self.command("start")
+        with mock.patch.object(acceptance.os, "getloadavg", lambda: (os.cpu_count() + 0.5, 0.0, 0.0)):
+            self.refused("load-too-high", start)
+        state = self.base / "config/.claude.json"
+        for content in ('{"hasCompletedOnboarding": false}', "{}", "[]", None):
+            with self.subTest(content):
+                state.unlink() if content is None else state.write_text(content)
+                self.refused("onboarding-not-completed", start)
+        self.assertFalse((self.work / "started.json").exists())
 
     def test_a_companion_with_the_checks_for_conflicts_is_refused(self):
         shutil.copytree(ROOT / "integrations/agent-braid-notify", self.companion, dirs_exist_ok=True)

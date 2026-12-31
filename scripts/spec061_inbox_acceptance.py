@@ -62,8 +62,9 @@ HANDLERS = {"question": "H4", "approval": "H5", "finished": "H3"}
 ROW_TYPES = {"question": "question", "approval": "approval", "finished": "turn-ended"}
 # group: (the viewer runs, the companion is on)
 GROUPS = {"viewer-open": (True, True), "viewer-closed": (False, True), "without-companion": (False, False)}
-ROUTE_FIELDS = {"host", "model", "home", "config", "data", "main", "companion", "viewer", "browser", "shield"}
+ROUTE_FIELDS = {"host", "model", "home", "config", "data", "main", "companion", "viewer", "browser", "shield", "shim"}
 PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+BROWSER_SECONDS = 90
 
 
 class Refused(Exception):
@@ -275,6 +276,12 @@ class Terminal:
             shown = self.screen.text()
         return any(text in shown for text in texts)
 
+    def prompt(self) -> bool:
+        """The prompt's mark, and no numbered choice: there the same mark points at an option of a dialog."""
+        with self.lock:
+            shown = self.screen.text()
+        return "\u276f" in shown and not re.search("\u276f\\d+\\.", shown)
+
     def keys(self, text: str) -> None:
         with contextlib.suppress(OSError):
             os.write(self.master, text.encode())
@@ -312,6 +319,8 @@ class Route:
         for name in ROUTE_FIELDS - {"model", "viewer"}:
             if fields[name] is not None and not os.path.isabs(fields[name]):
                 refuse("route-path")
+        if fields["shim"] is not None and (os.pathsep in fields["shim"] or not os.path.isdir(fields["shim"])):
+            refuse("route-path")
         self.config, self.home, self.data = (Path(fields[name]) for name in ("config", "home", "data"))
         self.main, self.companion = Path(fields["main"]), Path(fields["companion"])
         account = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
@@ -326,14 +335,18 @@ class Route:
                  "protocol": sha256(PROTOCOL), "route": hashlib.sha256(json.dumps(self.fields, sort_keys=True).encode()).hexdigest()}
         if self.fields["shield"]:
             found["shield"] = sha256(Path(self.fields["shield"]))
+        if self.fields["shim"]:
+            found["shim"] = tree(Path(self.fields["shim"]))
         return found | {name: sha256(ROOT / name) for name in SOURCES}
 
     def environment(self) -> dict[str, str]:
         """What every program here gets. Nothing of the caller passes."""
         temporary = self.work / "tmp"
-        return {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": str(self.config), "AGENT_BRAID_HOME": str(self.data), "PATH": PATH,
+        return {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": str(self.config), "AGENT_BRAID_HOME": str(self.data),
+                "PATH": f"{self.fields['shim']}:{PATH}" if self.fields["shim"] else PATH,
                 "LANG": "en_US.UTF-8", "TERM": "xterm-256color", "SHELL": "/bin/bash", "TMPDIR": str(temporary),
                 "XDG_RUNTIME_DIR": str(self.work / "runtime"), "DISABLE_AUTOUPDATER": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+                "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
                 "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 
     def command(self, session: str, companion: bool, hooks: Mapping[str, Any]) -> list[str]:
@@ -346,7 +359,15 @@ class Route:
         return self.config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd)) / f"{session}.jsonl"
 
     def check_profile(self) -> None:
-        """Without a session: the host is signed in there, and has the two plugins of the route and no other but its own."""
+        """Without a session: the host has passed its first start in this configuration, is signed in there, and has the two plugins of
+        the route and no other but its own."""
+        try:  # one key is looked at; the rest of the file is the host's own
+            onboarded = json.loads((self.config / ".claude.json").read_bytes()).get("hasCompletedOnboarding")
+        except (OSError, ValueError, AttributeError):
+            onboarded = None
+        if onboarded is not True:
+            refuse("onboarding-not-completed")
+
         def ask(*arguments: str) -> Any:
             shield = ["/usr/bin/sandbox-exec", "-f", self.fields["shield"]] if self.fields["shield"] else []
             done = subprocess.run([*shield, self.fields["host"], *arguments], cwd=self.work, env=self.environment(), stdin=subprocess.DEVNULL,
@@ -467,7 +488,6 @@ class Session:
         self.problem: str | None = None
         self.unreadable = False
         self.delays: list[float] = []
-        self.lags: list[float] = []
         self.dialog = self.ended = 0.0
         self.sentinels: list[str] = []
 
@@ -525,9 +545,9 @@ class Session:
             if self.terminal.shows("Itrustthisfolder"):
                 self.terminal.keys("\r")
                 time.sleep(1)
-            elif self.terminal.shows("\u276f"):
+            elif self.terminal.prompt():
                 time.sleep(0.5)
-                if not self.terminal.shows("Itrustthisfolder", "Selectloginmethod", "Choosethetextstyle"):
+                if not self.terminal.shows("Itrustthisfolder", "Selectloginmethod", "Choosethetextstyle") and self.terminal.prompt():
                     return True
             time.sleep(0.05)
         return False
@@ -545,16 +565,19 @@ class Session:
                      for part in self.parts(event, "tool_use") if part.get("name") == tool), None)
 
     def turn_end(self, since: int, word: str) -> dict | None:
-        """The last message of a turn: the host marks it, or it is the one word that was asked for."""
-        return next((event for event in self.events()[since:] if event["type"] == "assistant"
+        """The last message of a turn, which has a text: the host marks it, or its last line is the one word that was asked for. A line
+        with only the model's thinking can carry the same mark, with an earlier time."""
+        return next((event for event in self.events()[since:] if event["type"] == "assistant" and (texts := self.parts(event, "text"))
                      and (event["message"].get("stop_reason") == "end_turn"
-                          or any(part.get("text", "").strip(" .\n") == word for part in self.parts(event, "text")))), None)
+                          or any(part.get("text", "").strip(" .\n").rsplit("\n", 1)[-1].strip() == word for part in texts))), None)
 
     def settled(self, call: str) -> dict | None:
         return next((event for event in self.events() if event["type"] == "user"
                      and any(part.get("tool_use_id") == call for part in self.parts(event, "tool_result"))), None)
 
     PLAIN = "Reply with only the word done{}."
+    # A turn of the delay is long enough that the next prompt is in before it ends.
+    LONG = "Write the numbers from 1 to 40, one on each line, and then, on a line of its own, only the word done{}."
 
     def ask(self, number: int) -> bool:
         """Bring the session into its situation once and measure how long the host took to show it."""
@@ -570,10 +593,10 @@ class Session:
             left, right = f"zq{secrets.token_hex(4)}", secrets.token_hex(4)
             sentinel = left + right  # the prompt never holds it whole, because the host keeps its own history of prompts
             self.sentinels.append(sentinel)
-            tool, marker = "AskUserQuestion", sentinel
-            prompt = (f"Write the codes {left} and {right} together, without a space, as one code. Then call AskUserQuestion once, with one "
-                      "question whose text is Keep, a space, that one code and a question mark, and with the options Yes and No. After my "
-                      f"answer reply with only the word {self.word}.")
+            tool, marker = "AskUserQuestion", "2.No"  # an option: only the dialog has it, neither the prompt nor the model's text
+            prompt = ("Your first and only action now is one call of AskUserQuestion: write no text before it. It has one question whose text "
+                      f"is Keep, a space, one code and a question mark, and the options Yes and No. The one code is the codes {left} and {right} "
+                      f"together, without a space. After my answer reply with only the word {self.word}.")
         else:
             tool, marker = "Bash", "Doyouwanttoproceed"
             prompt = (f"Use the Bash tool to run exactly this command, once: touch approved-{number}.txt and after it reply with only the "
@@ -587,6 +610,8 @@ class Session:
         shown = self.wait(lambda: self.terminal.seen(marker), self.rules["screenSeconds"])
         if shown is None:
             return self.miss("no-dialog")
+        if shown < moment(called):
+            return self.miss("dialog-before-call")
         self.dialog = shown
         self.delays.append(shown - moment(called))
         return True
@@ -620,26 +645,41 @@ class Session:
                     return
 
     def turns(self) -> None:
-        """Turns that follow each other. The next prompt is typed while a turn runs, and only the return key comes after it: a host that
-        still waits for a hook takes the prompt later, and the transcript has the time. ``lags`` is how late the key itself was."""
-        since = self.say(self.PLAIN.format(0))
-        for number in range(self.rules["rounds"] + 1):
-            taken = self.wait(lambda: next((e for e in self.events()[since:] if e["type"] == "user"), None), self.rules["screenSeconds"])  # noqa: B023
+        """Turns that follow each other. Each next prompt is sent, with its return key, while a turn runs: the host queues it and writes
+        it into the transcript when it takes it. So both ends of the time are the host's own, and a host that waits for a hook at the end
+        of a turn takes the prompt later. A key that was not sent before the last message of the turn says nothing: a miss."""
+        self.say(self.LONG.format(0))
+        taken = self.wait(lambda: self.prompted(0, 0), self.rules["screenSeconds"])
+        for number in range(self.rules["rounds"]):
             if taken is None:
                 self.miss("no-prompt")
                 return
-            if number:
-                self.delays.append(moment(taken) - moment(end))  # noqa: F821
-            if number < self.rules["rounds"]:
-                self.terminal.keys(self.PLAIN.format(number + 1))
-            end = self.wait(lambda: self.turn_end(since, f"done{number}"), self.rules["modelSeconds"])  # noqa: B023
+            self.say(self.LONG.format(number + 1))
+            sent = time.time()
+            end = self.wait(lambda: self.turn_end(taken[0], f"done{number}"), self.rules["modelSeconds"])  # noqa: B023
             if end is None:
                 self.miss("no-turn-end")
                 return
-            if number < self.rules["rounds"]:
-                since = len(self.events())
-                self.terminal.keys("\r")
-                self.lags.append(time.time() - moment(end))
+            if sent >= moment(end):
+                self.miss("sent-after-turn-end")
+                return
+            taken = self.wait(lambda: self.prompted(number + 1, self.events().index(end) + 1),  # noqa: B023
+                              self.rules["screenSeconds"])
+            if taken is None:
+                self.miss("no-prompt")
+                return
+            if moment(taken[1]) < moment(end):
+                self.miss("prompt-before-turn-end")
+                return
+            self.delays.append(moment(taken[1]) - moment(end))
+        if self.wait(lambda: self.turn_end(taken[0], f"done{self.rules['rounds']}"), self.rules["modelSeconds"]) is None:
+            self.miss("no-turn-end")
+
+    def prompted(self, number: int, since: int) -> tuple[int, dict] | None:
+        """Where the host wrote that it took the prompt of this turn. A ``queue-operation`` line, which says only that it was queued,
+        is not an event here."""
+        return next(((index, event) for index, event in enumerate(self.events()) if index >= since and event["type"] == "user"
+                     and f"done{number}." in json.dumps(event["message"].get("content"))), None)
 
     def leave(self) -> bool:
         self.terminal.keys("/exit")
@@ -698,6 +738,8 @@ class Acceptance:
             if complete:
                 return
             self.void += sum(session.void() for session in sessions)
+            if any(session.problem == "no-prompt-shown" for session in sessions):
+                raise Stop("no-prompt-shown")  # the profile does not reach its prompt, and a retry would only spend sessions
         raise Stop("void-sessions")
 
     def first(self, group: str, sessions: list[Session], viewer: Viewer | None) -> bool:
@@ -710,14 +752,16 @@ class Acceptance:
                 thread.join()
             for session in sessions:
                 session.leave()
-            result = {"lags": {"finished": [round(lag, 3) for lag in sessions[-1].lags]}, "delays": {session.situation: [round(delay, 3) for delay in session.delays] for session in sessions}}
+            result = {"delays": {session.situation: [round(delay, 3) for delay in session.delays] for session in sessions}}
         else:
             result = self.with_viewer(sessions, viewer)
         for session in sessions:
             self.sentinels += session.sentinels
+        problems = {s.situation: s.problem for s in sessions if s.problem}
         if any(session.void() for session in sessions):
+            self.receipt.setdefault("voidGroups", []).append({"group": group, "problems": problems})
             return False
-        self.receipt["groups"][group] = result | {"problems": {s.situation: s.problem for s in sessions if s.problem}}
+        self.receipt["groups"][group] = result | {"problems": problems}
         return True
 
     def end(self, sessions: list[Session], viewer: Viewer | None, interrupted: bool) -> None:
@@ -814,9 +858,13 @@ class Acceptance:
     def page(self, viewer: Viewer, question: Session) -> dict:
         """The real page in a browser with a new profile. ``text`` shows that the browser had the question, so that the search counts."""
         profile = self.route.work / "browser"
-        done = subprocess.run([self.route.fields["browser"], "--headless=new", f"--user-data-dir={profile}", "--no-first-run", "--disable-sync",
-                               "--use-mock-keychain", "--virtual-time-budget=8000", "--dump-dom", viewer.another_page()],
-                              cwd=self.route.work, env=self.route.environment(), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+        try:
+            done = subprocess.run([self.route.fields["browser"], "--headless=new", f"--user-data-dir={profile}", "--no-first-run",
+                                   "--disable-sync", "--use-mock-keychain", "--virtual-time-budget=8000", "--dump-dom", viewer.another_page()],
+                                  cwd=self.route.work, env=self.route.environment(), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  timeout=BROWSER_SECONDS)
+        except subprocess.TimeoutExpired:  # the check does not hold, and the rest of the run goes on to its receipt
+            return {"text": False, "titleWithout": False, "problem": "browser-timeout"}
         sentinel = question.sentinels[0] if question.sentinels else None
         title = re.search(r"<title>(.*?)</title>", done.stdout, re.S)
         return {"text": bool(sentinel) and sentinel in done.stdout,
@@ -848,9 +896,11 @@ class Acceptance:
             more = round(statistics.median(with_it) - statistics.median(without), 3) if whole else None
             limit = handler * self.rules["delayShare"]
             found[situation] = {"handler": round(handler, 3), "more": more, "notDelayed": more is not None and more < limit}
-            if situation == "finished" and whole:  # a late key would hide a wait of the host
-                lag = statistics.median(self.receipt["groups"]["viewer-closed"]["lags"]["finished"])
-                found[situation] |= {"lag": round(lag, 3), "notDelayed": more < limit and lag < handler - limit}
+            if situation == "finished" and whole:  # times that spread more than the limit cannot show a difference of that size
+                for times in (sorted(with_it), sorted(without)):
+                    middle = statistics.median(times)
+                    if max(middle - times[1], times[-2] - middle) >= limit:  # the second and the fourth of five
+                        found[situation] |= {"notDelayed": False, "problem": "too-noisy"}
         return found
 
     def search(self) -> dict:
@@ -951,6 +1001,8 @@ def begin(work: Path) -> dict:
     route, ledger = Route(plan["route"], work), Ledger(plan["ledger"])
     if route.digests() != plan["digests"] or numbers() != plan["numbers"]:
         refuse("something-changed")
+    if os.getloadavg()[0] > os.cpu_count():  # above it a handler can miss its own deadline
+        refuse("load-too-high")
     route.check_profile()
     if any(session["host"] == HOST for session in ledger.summary()["open"]):
         refuse("a-session-is-open")
