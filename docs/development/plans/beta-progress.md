@@ -5,7 +5,17 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-30: the qualification of SPEC-065 is withdrawn (#2125) and its corrections go in order: steps 2 to 4 are merged (#2126 to #2128), step 5 and the rows of the
+**Last update:** 2026-12-31: you answered requests 2 and 3 of the [measurement route](beta-measurement-routes-20261228.md#7-requests-to-the-owner) with yes, in the words "OK adelante" to that two-part question: the terms for sessions that a program starts on the three hosts
+(up to 100 more on Claude Code, 89 on each of the others), and paid extra use off. The four isolated profiles are signed in (request 1). Without any model session the account checks passed: no connector and no account plugin is active on the three hosts
+(Claude Code shows only built-in plugins). For the two Claude Code profiles the sign-in needed a stand-in for the macOS `security` program, first in `PATH`, because with the keychain shield Claude Code otherwise writes no credential file
+(SHA-256 `3a419b59267084023e40efd8a5304e0a2cae7d0dd42a76d6a7b5f3834d150b82`). The measurement driver of SPEC-089 must use it too, and this is fixed before the first freeze.
+
+The corrections of the inbox acceptance are merged (#2138, `770af121`). An independent review (Opus 5.6) refuted the protocol before its first session; after the corrections it is not refuted, and no session had run. #2138 also fixes a defect of the product:
+a subagent event removed the quiet rows of the main agent. One limit stays open: the envelopes of H5 and H6 carry no agent identifier, so an approval or a notification of a subagent still removes them. The candidate for the inbox acceptance is built from
+`770af121` with the notices variant `inbox` (`treeSha256` `11abd574dc39cff8d8e23b5582efbd95ae09dcc19cb32e32ea255f7875965f31`; the version number is still `0.1.0-alpha.10`, and it is not published) and is installed in the isolated inbox profile.
+`plan` ran: the SHA-256 of `plan.json` is `794664413ae02a980965a8be024147ac0fcbb8770cf17acdbcb0b18b0be72960`, and the protocol of that plan is the one at commit `770af121`. Sessions used: Claude Code 11, Codex 0, OpenCode 0; none open; EUR 0.
+
+**Before that,** 2026-12-30: the qualification of SPEC-065 is withdrawn (#2125) and its corrections go in order: steps 2 to 4 are merged (#2126 to #2128), step 5 and the rows of the
 laboratory that a reviewer once called medium wait for their review. The security corrections of the viewer, the shared folders and the ownership commands come with the change that carries this line; one low
 row about registration through the link of another user stays open ([D5](security-rows-judgement-20261229.md)) and is being corrected.
 
@@ -19,6 +29,8 @@ is in [one list](beta-remaining-20261229.md), and the open findings in the files
 pushed. It agreed, with corrections that are applied.
 
 ## For the owner
+
+**Next step, 2026-12-31: one first start of the inbox profile, without a prompt.** It is yours. After it the inbox acceptance runs `start`: 9 sessions, at most 12.
 
 **Told on 2026-12-29: your local telemetry was deleted, and most of it is restored.** While an agent of this work checked exit statuses on
 2026-12-29, it ran `agent-braid telemetry purge` with only `AGENT_BRAID_HOME` pointed at a temporary directory. The telemetry store
@@ -141,7 +153,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 | Money | EUR 0 | EUR 40 |
 | Quota | available | the state only; account figures are not published |
 | Subagents | 188 at the entry of 2026-12-26; the later ones were not counted one by one. The repository cannot confirm it | none |
-| Pull requests of the plan merged | 60 (#2046 to #2053, #2073 to #2076, #2079 to #2108, #2117, #2118, #2120 to #2135) | none |
+| Pull requests of the plan merged | 63 (#2046 to #2053, #2073 to #2076, #2079 to #2108, #2117, #2118, #2120 to #2138) | none |
 | Pilot conditions met | 12 of 14 on the build of `10c36e9f`: all but 7 and 11, the notices, where the fallback of the gate applies | 14 that hold the pilot |
 | T11 accepted (progress, does not hold the pilot) | no | 1 |
 | AXM rows met on a candidate | 0 (alpha.10 is published; no row was judged on it) | 12; AXM-11 is waived, not met |
@@ -162,7 +174,7 @@ condition closer, the scope is reduced.
 | SPEC-094, notices companion | designed, probed on a host (10 of 12 sessions used), reviewed (#2053) and built (#2084); not measured, and not in `0.1.0-alpha.10` | see T8 |
 | T0, SPEC-079 freeze check | done (#2047) | none |
 | SPEC-079 T009 and T010 | done on 2026-12-29 by a model, not a human review: 77 prompts `model` and 2 `instrument` (V4T-036, V4T-043), so the v4 run is invalidated; H1 to H4 inconclusive; REQ-012 not obtained; v4 is not used again | the lessons for the wording go into the new set of SPEC-089 |
-| SPEC-089, confirmatory measurement | T001 is in effect since 2026-12-29: ten new prompts, three repetitions, the same threshold as decision 7. The facts of the three hosts were read without a session ([facts](../../../specs/089-analyze-work-validity-codex-opencode/evidence/host-facts-20261229.md)). No prompt, no session | T002, the driver, and the protocol are merged (#2120). T004, the set of prompts: it needs the sign-ins of the owner, because its author works in an isolated profile |
+| SPEC-089, confirmatory measurement | T001 is in effect since 2026-12-29: ten new prompts, three repetitions, the same threshold as decision 7. The facts of the three hosts were read without a session ([facts](../../../specs/089-analyze-work-validity-codex-opencode/evidence/host-facts-20261229.md)). No prompt, no session | T002, the driver, and the protocol are merged (#2120). T004, the set of prompts: its author works in an isolated profile, and the sign-ins are in place since 2026-12-31. Before the first freeze the driver uses the stand-in for `security` |
 | Shared contracts and ADR 0050, 0051 | code and schemas done (#2051); the two ADRs and SPEC-094 done (#2053) | none |
 | T1, analyzer: false "safe" answers | done (#2074, #2092, #2094). Every written line is judged ([table](pilot-acceptance-lines-20261227.md)); the corpus has 157 cases | none |
 | T2, Git: environment, moved base, textual merge | done (#2052, #2092, #2093, #2094, #2096), after it was **entered as done by mistake** twice. Every written line is judged ([table](pilot-acceptance-lines-20261227.md)) | none |
@@ -175,7 +187,7 @@ condition closer, the scope is reduced.
 | T8, notices, pieces 1 to 3 | built and tested on synthetic repositories (#2084): the companion plugin, its two checks and a suite of injected faults over the whole path, reviewed twice. **Not measured, and not complete:** no host session has run a hook of it, and no release has it | none in this cycle. History of the seeded measurement: its protocol and launcher were merged with #2085 as commit `caca793b`; the SHA-256 of the protocol is `59bd63d426d58338ffde17082de6dd21fd5425db7fca4af0959462a9c4f4eafe`, and nothing in it changes from here on. **Correction, 2026-12-26:** no session used that hash. The launcher could not read a documented event of the host, and the protocol was fixed a second and last time before any session, with the SHA-256 `5cbdb08f1b6bd08181328565b11096af5d40cd5e8af35ea68db9bddb84d05421` ([entry B10](../../../specs/094-companion-notices/evidence/delegated-decisions-20261224.md#entries-of-the-tech-lead-agent)). `latency` ran again. The change was merged with #2087 as commit `ca43d6411dbda6b3e03461fa052a9dd7487ffc14`, so entry B11, the authorization of the preflight, is in force. **Result, 2026-12-26: the one preflight was not confirmed** (1 session of 1; [receipt](../../../specs/094-companion-notices/evidence/preflight-20261226.json)), so T012 ended without a measured session, nothing is tried again, and the pilot ships without the companion ([entry B13](../../../specs/094-companion-notices/evidence/delegated-decisions-20261224.md#entries-of-the-tech-lead-agent)). A new cycle needs a merged product change, a new set of cases and a new protocol |
 | T9, System One question | not started | after the beta, or earlier if it delays nothing |
 | T10, setup in one step, guides, deletion | done (#2075); the tag and the commit are in the texts (#2097) | none for the pilot |
-| T11, inbox | panel done (#2076); the sender done (#2084). The sender is not in `0.1.0-alpha.10`, so the panel stays empty there | an inbox event from a real session, in a later cycle; its security review |
+| T11, inbox | panel done (#2076); the sender done (#2084). The sender is not in `0.1.0-alpha.10`, so the panel stays empty there | its acceptance, with the candidate of `770af121` (2026-12-31): one first start of the inbox profile by the owner, without a prompt, then `start` (9 sessions, at most 12); its security review |
 | Pilot kit 1: one-page guide | done (#2081), reviewed three times; without notices since #2089, which also corrects the command lines that failed in an interactive zsh; it has the tag and the commit (#2097) | none |
 | Pilot kit 2: administrator guide | done (#2081), corrected against the code in #2086; its managed settings were tried in a disposable runner, the last time with the published alpha.10 (run 52153145540, no difference) | none |
 | Pilot kit 3: data and licence note | written for the pilot build in #2086, with the deletion command and the licences of the bundled libraries; run again on the published build and corrected (#2097) | none |
