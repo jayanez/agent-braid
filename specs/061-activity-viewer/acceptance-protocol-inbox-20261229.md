@@ -40,6 +40,11 @@ session, whether it is signed in and which plugins it has, and refuses to start 
 types only the return key at the question whether the folder that it made is trusted, the prompts, the answers and `/exit`. At a sign-in or a first
 choice of the host it types nothing. It does not open the sign-in file.
 
+**Added on 2026-12-31, before any session:** the route has a field `shim`: null, or an absolute directory that is put first in the `PATH` of every program that the
+script starts, and whose tree is hashed like the shield. For `claude-inbox` it holds a stand-in script named `security`, as at the sign-in. The shield denies the
+exec of `/usr/bin/security`, so without the stand-in the host takes every Keychain call as a transient failure and does not write its credential file, for example
+when it renews its token. No session had run when this was added. No number and no check changed.
+
 **Ledger.** Every session is reserved in `scripts/beta_session_ledger.py` with the purpose `inbox-test`, on the subscription route, before it starts.
 
 ## Numbers

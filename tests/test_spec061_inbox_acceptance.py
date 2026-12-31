@@ -184,7 +184,7 @@ class AcceptanceCase(unittest.TestCase):
                             {"id": "cc-plugin-verbs@builtin", "enabled": True}])
         self.route = {"host": self.python("host", HOST), "model": "stand-in", "home": str(self.base / "home"), "config": str(self.base / "config"),
                       "data": str(self.base / "data"), "main": str(self.main), "companion": str(self.companion), "viewer": [launch],
-                      "browser": self.python("browser", BROWSER), "shield": None}
+                      "browser": self.python("browser", BROWSER), "shield": None, "shim": None}
         self.ledger, self.work = self.base / "ledger", self.base / "work"
         Ledger(self.ledger).init()
         self.numbers = acceptance.numbers() | FAST
@@ -323,6 +323,25 @@ class RefusedTests(AcceptanceCase):
             with self.subTest(name):
                 self.refused("something-changed", start)
             path.unlink() if before is None else path.write_text(before)
+
+    def test_the_shim_is_first_in_the_path_and_a_change_in_it_is_seen(self):
+        shim = self.base / "shim"
+        shim.mkdir()
+        stand_in = Path(self.program("security", "exit 0", shim))
+        path = lambda: acceptance.Route(self.route, self.work).environment()["PATH"]
+        self.assertEqual(path(), acceptance.PATH)
+        self.route["shim"] = str(shim)
+        self.assertEqual(path(), f"{shim}:{acceptance.PATH}")
+        self.assertEqual(shutil.which("security", path=path()), str(stand_in))
+        self.assertEqual(self.plan(), 0)
+        stand_in.write_text("#!/bin/sh\nexit 1\n")
+        self.refused("something-changed", lambda: self.command("start"))
+
+    def test_a_shim_that_is_not_an_absolute_directory_is_refused(self):
+        for value in ("shim", str(self.base / "absent")):
+            with self.subTest(value):
+                self.route["shim"] = value
+                self.refused("route-path", self.plan)
 
     def test_a_companion_with_the_checks_for_conflicts_is_refused(self):
         shutil.copytree(ROOT / "integrations/agent-braid-notify", self.companion, dirs_exist_ok=True)

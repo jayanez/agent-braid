@@ -62,7 +62,7 @@ HANDLERS = {"question": "H4", "approval": "H5", "finished": "H3"}
 ROW_TYPES = {"question": "question", "approval": "approval", "finished": "turn-ended"}
 # group: (the viewer runs, the companion is on)
 GROUPS = {"viewer-open": (True, True), "viewer-closed": (False, True), "without-companion": (False, False)}
-ROUTE_FIELDS = {"host", "model", "home", "config", "data", "main", "companion", "viewer", "browser", "shield"}
+ROUTE_FIELDS = {"host", "model", "home", "config", "data", "main", "companion", "viewer", "browser", "shield", "shim"}
 PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 
@@ -312,6 +312,8 @@ class Route:
         for name in ROUTE_FIELDS - {"model", "viewer"}:
             if fields[name] is not None and not os.path.isabs(fields[name]):
                 refuse("route-path")
+        if fields["shim"] is not None and not os.path.isdir(fields["shim"]):
+            refuse("route-path")
         self.config, self.home, self.data = (Path(fields[name]) for name in ("config", "home", "data"))
         self.main, self.companion = Path(fields["main"]), Path(fields["companion"])
         account = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
@@ -326,12 +328,15 @@ class Route:
                  "protocol": sha256(PROTOCOL), "route": hashlib.sha256(json.dumps(self.fields, sort_keys=True).encode()).hexdigest()}
         if self.fields["shield"]:
             found["shield"] = sha256(Path(self.fields["shield"]))
+        if self.fields["shim"]:
+            found["shim"] = tree(Path(self.fields["shim"]))
         return found | {name: sha256(ROOT / name) for name in SOURCES}
 
     def environment(self) -> dict[str, str]:
         """What every program here gets. Nothing of the caller passes."""
         temporary = self.work / "tmp"
-        return {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": str(self.config), "AGENT_BRAID_HOME": str(self.data), "PATH": PATH,
+        return {"HOME": str(self.home), "CLAUDE_CONFIG_DIR": str(self.config), "AGENT_BRAID_HOME": str(self.data),
+                "PATH": f"{self.fields['shim']}:{PATH}" if self.fields["shim"] else PATH,
                 "LANG": "en_US.UTF-8", "TERM": "xterm-256color", "SHELL": "/bin/bash", "TMPDIR": str(temporary),
                 "XDG_RUNTIME_DIR": str(self.work / "runtime"), "DISABLE_AUTOUPDATER": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
                 "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
