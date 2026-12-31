@@ -13,6 +13,11 @@ page itself does. No number and no check changed.
 and not through its port. The script did not change: it takes the hooks from `view env`, and asks the viewer through the port with the cookie and the view key, which
 every row now needs. The shield lets a socket file through. No number and no check changed.
 
+**Changed on 2026-12-31, before any session**, after an independent review refuted the protocol and the script: the prompt of the question and
+the way its dialog is seen, which line ends a turn, when the script refuses to start, when it stops without a retry, the automatic memory, the browser's
+time limit and the paths of `shim`. The product changed too: the event of a subagent no longer removes the `turn-ended` row of its session
+([amendment](amendment-inbox-20261224.md#row-lifecycle)). No registered number changed, and no check got easier. The text below says what holds now.
+
 **It opens no session by itself.** Before the first one: an independent agent has not refuted this protocol; the
 [route record](../../docs/development/plans/beta-measurement-routes-20261228.md) is in effect and the owner has answered its requests;
 and the progress record names the commit of this file.
@@ -32,7 +37,9 @@ turn. Each has a new registered repository with a branch of its own, and the bra
 repeat their situation five times in the same session, because one pair of times says nothing.
 
 The question holds a new random code, the **sentinel**. The prompt gives it in two halves, because the host keeps its own history of prompts and
-the search below must be able to find the whole code only where the question went.
+the search below must be able to find the whole code only where the question went. The prompt asks for the call of `AskUserQuestion` as the first action,
+with no text before it. The script takes the dialog as there when its second option (`2. No`) is on the screen, which neither the prompt nor the
+model's text has. A dialog seen before the time of the call in the transcript is a miss (`dialog-before-call` in `problems`), for the approval too.
 
 **Profile.** `claude-inbox` of the route record: own HOME, configuration and Agent Braid data, outside the home of the account, with the shield without
 Keychain. The two plugins are installed from the candidate, in the variant that has H3 to H6 (`--include-notices=inbox`); `plan` refuses a companion with other registrations. The script asks the host, without a
@@ -44,6 +51,17 @@ choice of the host it types nothing. It does not open the sign-in file.
 script starts, and whose tree is hashed like the shield. For `claude-inbox` it holds a stand-in script named `security`, as at the sign-in. The shield denies the
 exec of `/usr/bin/security`, so without the stand-in the host takes every Keychain call as a transient failure and does not write its credential file, for example
 when it renews its token. No session had run when this was added. No number and no check changed.
+A path with a `:` in it is refused.
+
+**Added on 2026-12-31, before any session:** automatic memory is off (`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`), as in the
+[probe of SPEC-094](../094-companion-notices/evidence/probe-20261224.md).
+
+**Preconditions of `start`** (2026-12-31, before any session). It refuses, and writes nothing, so that it can be tried again:
+
+- `load-too-high`: the load average of the last minute is above the number of CPUs. Above it the handler can exceed its 1.5 s deadline, and a row or a delay would be that of the computer.
+- `onboarding-not-completed`: `.claude.json` of the configuration does not have `hasCompletedOnboarding: true`. Only that key is looked at.
+
+The script takes the host as at its prompt when the mark `❯` is on the screen and no numbered option (`❯ 1.`) is: at a dialog the same mark points at an option.
 
 **Ledger.** Every session is reserved in `scripts/beta_session_ledger.py` with the purpose `inbox-test`, on the subscription route, before it starts.
 
@@ -82,7 +100,8 @@ when it renews its token. No session had run when this was added. No number and 
 All thirteen must hold. Nothing is rounded in favour of the product.
 
 1. **Three rows** (three checks): one row for each session, of the type `question`, `approval` or `turn-ended`, `pending`, with the right tool, and for the
-   question with its text. Each opened within `rowSeconds`.
+   question with its text. Each opened within `rowSeconds`. The last message of a turn is a line of the assistant that has a text: a line with only the model's thinking can carry
+   the same mark with an earlier time (2026-12-31).
 2. **No other row** after `holdSeconds`, a different session for each, the oldest first.
 3. **Each row changes by itself** (three checks): after the answer in the host, or after the end of the ended session, it is gone or `unconfirmed`
    within `changeSeconds`. Directly before the script answers or ends a session, a new answer of the viewer must still have the row of that session, `pending`.
@@ -91,7 +110,8 @@ All thirteen must hold. Nothing is rounded in favour of the product.
    The script asks the viewer only with GET, with the cookie and the view key of its own open link. The receipt has the time of each row (`afterSeconds`), to the `pollSeconds` between two looks; a row that did not change in time is `null` in
    `after`. What is not seen: a row that leaves for another reason in the moment between that last look and the answer. A time below zero means that the row changed after that last look and before the moment from which the time counts, for example because the host ran its hook before it wrote the answer.
 4. **It only notifies**: every answer says `executionAuthorization: false`, and no row has another state than `pending` and `unconfirmed`.
-5. **The page** of the viewer in a real browser with a new profile shows the text and does not have it in its title.
+5. **The page** of the viewer in a real browser with a new profile shows the text and does not have it in its title. A browser that does not end in 90 s
+   is `browser-timeout` in the receipt: the check does not hold, and the run goes on (2026-12-31).
 6. **No delay with the viewer closed** (three checks). For the question and the approval the time is from the call in the transcript to the dialog on the
    screen. For the ended turn it is from the last message to the moment when the host takes the next prompt, which is typed before and sent at once. The
    figure is the median of five with the companion minus the median of five without it. A host that waited for the handler would add at least the
@@ -113,6 +133,7 @@ All thirteen must hold. Nothing is rounded in favour of the product.
 | Case | What happens |
 |---|---|
 | **Void session**: every line of the transcript could be read, and none is a message of the model | its group has no data and runs again, once, with three new sessions. A second void session in that group, or one in another group after that, ends the acceptance, because twelve sessions are not enough any more |
+| A group is void and one of its sessions did not show its prompt (2026-12-31) | it stops with `no-prompt-shown` and is not run again. The receipt has the `problems` of every void group in `voidGroups` |
 | The model answered but did not bring the session into its situation, or a dialog was not seen | it counts as it ended: the check does not hold, and `problems` says why |
 | A line of a transcript cannot be read and there is no message of the model | the same: a miss, not a void session |
 | A file with a fixed hash changed, the ledger refuses, or the viewer does not start | it stops |
@@ -132,8 +153,11 @@ Hashes, numbers, times, booleans and closed codes. No path, identifier, prompt, 
 
 ## Known limits
 
+- The return key that follows a turn is sent when the script reads the last message in the transcript, so the time that the host takes to write that line
+  (about 0.1 s in the review's reading) is part of the lag. The script does not send it on a mark of the screen: the reply is on the screen while the turn
+  still runs, and no mark of the end of a turn was observed. The formula and the limits are unchanged (2026-12-31).
 - One host version, one computer, one run of each group.
-- The words that the script looks for on the screen ("Do you want to proceed", "I trust this folder", the sentinel) are in the program of version 2.1.358 or in the prompt. That they appear
+- The words that the script looks for on the screen ("Do you want to proceed", "I trust this folder", `2. No`) are those of the program of version 2.1.358 or of a choice that the prompt asks for. That they appear
   in this way in a session was not observed by this script. If they do not, the result is a negative or `not-carried-out`, and `problems` says `no-dialog` or `no-prompt-shown`.
 - The transcript format is not a stable interface of the host.
 - A profile that still asks for a colour theme at its first start gives void sessions. After the sign-in, look with the owner that the host starts at its prompt.

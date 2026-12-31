@@ -64,6 +64,7 @@ ROW_TYPES = {"question": "question", "approval": "approval", "finished": "turn-e
 GROUPS = {"viewer-open": (True, True), "viewer-closed": (False, True), "without-companion": (False, False)}
 ROUTE_FIELDS = {"host", "model", "home", "config", "data", "main", "companion", "viewer", "browser", "shield", "shim"}
 PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
+BROWSER_SECONDS = 90
 
 
 class Refused(Exception):
@@ -275,6 +276,12 @@ class Terminal:
             shown = self.screen.text()
         return any(text in shown for text in texts)
 
+    def prompt(self) -> bool:
+        """The prompt's mark, and no numbered choice: there the same mark points at an option of a dialog."""
+        with self.lock:
+            shown = self.screen.text()
+        return "\u276f" in shown and not re.search("\u276f\\d+\\.", shown)
+
     def keys(self, text: str) -> None:
         with contextlib.suppress(OSError):
             os.write(self.master, text.encode())
@@ -312,7 +319,7 @@ class Route:
         for name in ROUTE_FIELDS - {"model", "viewer"}:
             if fields[name] is not None and not os.path.isabs(fields[name]):
                 refuse("route-path")
-        if fields["shim"] is not None and not os.path.isdir(fields["shim"]):
+        if fields["shim"] is not None and (os.pathsep in fields["shim"] or not os.path.isdir(fields["shim"])):
             refuse("route-path")
         self.config, self.home, self.data = (Path(fields[name]) for name in ("config", "home", "data"))
         self.main, self.companion = Path(fields["main"]), Path(fields["companion"])
@@ -339,6 +346,7 @@ class Route:
                 "PATH": f"{self.fields['shim']}:{PATH}" if self.fields["shim"] else PATH,
                 "LANG": "en_US.UTF-8", "TERM": "xterm-256color", "SHELL": "/bin/bash", "TMPDIR": str(temporary),
                 "XDG_RUNTIME_DIR": str(self.work / "runtime"), "DISABLE_AUTOUPDATER": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+                "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
                 "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
 
     def command(self, session: str, companion: bool, hooks: Mapping[str, Any]) -> list[str]:
@@ -351,7 +359,15 @@ class Route:
         return self.config / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(cwd)) / f"{session}.jsonl"
 
     def check_profile(self) -> None:
-        """Without a session: the host is signed in there, and has the two plugins of the route and no other but its own."""
+        """Without a session: the host has passed its first start in this configuration, is signed in there, and has the two plugins of
+        the route and no other but its own."""
+        try:  # one key is looked at; the rest of the file is the host's own
+            onboarded = json.loads((self.config / ".claude.json").read_bytes()).get("hasCompletedOnboarding")
+        except (OSError, ValueError, AttributeError):
+            onboarded = None
+        if onboarded is not True:
+            refuse("onboarding-not-completed")
+
         def ask(*arguments: str) -> Any:
             shield = ["/usr/bin/sandbox-exec", "-f", self.fields["shield"]] if self.fields["shield"] else []
             done = subprocess.run([*shield, self.fields["host"], *arguments], cwd=self.work, env=self.environment(), stdin=subprocess.DEVNULL,
@@ -530,9 +546,9 @@ class Session:
             if self.terminal.shows("Itrustthisfolder"):
                 self.terminal.keys("\r")
                 time.sleep(1)
-            elif self.terminal.shows("\u276f"):
+            elif self.terminal.prompt():
                 time.sleep(0.5)
-                if not self.terminal.shows("Itrustthisfolder", "Selectloginmethod", "Choosethetextstyle"):
+                if not self.terminal.shows("Itrustthisfolder", "Selectloginmethod", "Choosethetextstyle") and self.terminal.prompt():
                     return True
             time.sleep(0.05)
         return False
@@ -550,10 +566,11 @@ class Session:
                      for part in self.parts(event, "tool_use") if part.get("name") == tool), None)
 
     def turn_end(self, since: int, word: str) -> dict | None:
-        """The last message of a turn: the host marks it, or it is the one word that was asked for."""
-        return next((event for event in self.events()[since:] if event["type"] == "assistant"
+        """The last message of a turn, which has a text: the host marks it, or it is the one word that was asked for. A line with only
+        the model's thinking can carry the same mark, with an earlier time."""
+        return next((event for event in self.events()[since:] if event["type"] == "assistant" and (texts := self.parts(event, "text"))
                      and (event["message"].get("stop_reason") == "end_turn"
-                          or any(part.get("text", "").strip(" .\n") == word for part in self.parts(event, "text")))), None)
+                          or any(part.get("text", "").strip(" .\n") == word for part in texts))), None)
 
     def settled(self, call: str) -> dict | None:
         return next((event for event in self.events() if event["type"] == "user"
@@ -575,10 +592,10 @@ class Session:
             left, right = f"zq{secrets.token_hex(4)}", secrets.token_hex(4)
             sentinel = left + right  # the prompt never holds it whole, because the host keeps its own history of prompts
             self.sentinels.append(sentinel)
-            tool, marker = "AskUserQuestion", sentinel
-            prompt = (f"Write the codes {left} and {right} together, without a space, as one code. Then call AskUserQuestion once, with one "
-                      "question whose text is Keep, a space, that one code and a question mark, and with the options Yes and No. After my "
-                      f"answer reply with only the word {self.word}.")
+            tool, marker = "AskUserQuestion", "2.No"  # an option: only the dialog has it, neither the prompt nor the model's text
+            prompt = ("Your first and only action now is one call of AskUserQuestion: write no text before it. It has one question whose text "
+                      f"is Keep, a space, one code and a question mark, and the options Yes and No. The one code is the codes {left} and {right} "
+                      f"together, without a space. After my answer reply with only the word {self.word}.")
         else:
             tool, marker = "Bash", "Doyouwanttoproceed"
             prompt = (f"Use the Bash tool to run exactly this command, once: touch approved-{number}.txt and after it reply with only the "
@@ -592,6 +609,8 @@ class Session:
         shown = self.wait(lambda: self.terminal.seen(marker), self.rules["screenSeconds"])
         if shown is None:
             return self.miss("no-dialog")
+        if shown < moment(called):
+            return self.miss("dialog-before-call")
         self.dialog = shown
         self.delays.append(shown - moment(called))
         return True
@@ -703,6 +722,8 @@ class Acceptance:
             if complete:
                 return
             self.void += sum(session.void() for session in sessions)
+            if any(session.problem == "no-prompt-shown" for session in sessions):
+                raise Stop("no-prompt-shown")  # the profile does not reach its prompt, and a retry would only spend sessions
         raise Stop("void-sessions")
 
     def first(self, group: str, sessions: list[Session], viewer: Viewer | None) -> bool:
@@ -720,9 +741,11 @@ class Acceptance:
             result = self.with_viewer(sessions, viewer)
         for session in sessions:
             self.sentinels += session.sentinels
+        problems = {s.situation: s.problem for s in sessions if s.problem}
         if any(session.void() for session in sessions):
+            self.receipt.setdefault("voidGroups", []).append({"group": group, "problems": problems})
             return False
-        self.receipt["groups"][group] = result | {"problems": {s.situation: s.problem for s in sessions if s.problem}}
+        self.receipt["groups"][group] = result | {"problems": problems}
         return True
 
     def end(self, sessions: list[Session], viewer: Viewer | None, interrupted: bool) -> None:
@@ -819,9 +842,13 @@ class Acceptance:
     def page(self, viewer: Viewer, question: Session) -> dict:
         """The real page in a browser with a new profile. ``text`` shows that the browser had the question, so that the search counts."""
         profile = self.route.work / "browser"
-        done = subprocess.run([self.route.fields["browser"], "--headless=new", f"--user-data-dir={profile}", "--no-first-run", "--disable-sync",
-                               "--use-mock-keychain", "--virtual-time-budget=8000", "--dump-dom", viewer.another_page()],
-                              cwd=self.route.work, env=self.route.environment(), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+        try:
+            done = subprocess.run([self.route.fields["browser"], "--headless=new", f"--user-data-dir={profile}", "--no-first-run",
+                                   "--disable-sync", "--use-mock-keychain", "--virtual-time-budget=8000", "--dump-dom", viewer.another_page()],
+                                  cwd=self.route.work, env=self.route.environment(), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  timeout=BROWSER_SECONDS)
+        except subprocess.TimeoutExpired:  # the check does not hold, and the rest of the run goes on to its receipt
+            return {"text": False, "titleWithout": False, "problem": "browser-timeout"}
         sentinel = question.sentinels[0] if question.sentinels else None
         title = re.search(r"<title>(.*?)</title>", done.stdout, re.S)
         return {"text": bool(sentinel) and sentinel in done.stdout,
@@ -956,6 +983,8 @@ def begin(work: Path) -> dict:
     route, ledger = Route(plan["route"], work), Ledger(plan["ledger"])
     if route.digests() != plan["digests"] or numbers() != plan["numbers"]:
         refuse("something-changed")
+    if os.getloadavg()[0] > os.cpu_count():  # above it a handler can miss its own deadline
+        refuse("load-too-high")
     route.check_profile()
     if any(session["host"] == HOST for session in ledger.summary()["open"]):
         refuse("a-session-is-open")
