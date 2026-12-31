@@ -27,7 +27,8 @@ numbered question that marked the option to trust, so no test could see it.
 
 What was observed afterwards on the same host, profile and shield, in folders of their own:
 
-- Four host starts without a prompt, to see the start screens. None sent a request to a model, and none is in the ledger. After the trust
+- Four host starts without a prompt, to see the start screens. None sent a request to a model. They were not booked when they were made; they were
+  booked later the same day as `probe` and settled `void` (`s0017` to `s0020`), so the times of those entries are those of the booking. After the trust
   question the host showed a one-time dialog about the automatic compaction, which the old rule took for the prompt. In one of these starts the
   return key of `/exit` confirmed its marked option (`Apply (all models)`), so the profile has it as answered. `settings.json` did not change.
 - Two sessions with a model, booked as `probe` (`s0015` completed, `s0016` settled as `failed`: the probe stopped itself at the approval dialog
@@ -45,7 +46,7 @@ The stand-in draws the observed forms. No registered number and no check changed
 
 **Budget.** The route record gives this acceptance 12 sessions, and the run used 3 of them. A new run needs 9 and starts at most 12
 (`mostSessions` counts one run, not the earlier one). The 9 that are left allow no void session; more than that, and whether the sentence about a
-second acceptance below covers a run that was `not-carried-out`, are decisions of the owner. The two `probe` sessions are not among the 12.
+second acceptance below covers a run that was `not-carried-out`, are decisions of the owner. The six `probe` entries (`s0015` to `s0020`) are not among the 12.
 
 **It opens no session by itself.** Before the first one: an independent agent has not refuted this protocol; the
 [route record](../../docs/development/plans/beta-measurement-routes-20261228.md) is in effect and the owner has answered its requests;

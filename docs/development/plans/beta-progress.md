@@ -5,7 +5,13 @@ Working record of the [plan of 2026-12-24](beta-plan-20261224.md), so that anoth
 request of the plan closes. Entries are made by the tech lead agent under the owner's delegation of 2026-12-24; they are not owner
 decisions, acceptance or evidence by themselves.
 
-**Last update:** 2026-12-31: you answered requests 2 and 3 of the [measurement route](beta-measurement-routes-20261228.md#7-requests-to-the-owner) with yes, in the words "OK adelante" to that two-part question: the terms for sessions that a program starts on the three hosts
+**Last update:** 2026-12-31: the first run of the inbox acceptance was `not-carried-out` (`no-prompt-shown`): 3 sessions started, 3 void, 0 of 13 checks. The host stopped at its
+question whether the folder is trusted, which marks the option to leave. The script is corrected, and two sessions booked as `probe` (`s0015` completed, `s0016` failed) showed the question and the approval dialog;
+the [protocol](../../../specs/061-activity-viewer/acceptance-protocol-inbox-20261229.md) has the note. Four host starts without a prompt, made while the cause was looked for, were booked late as `probe` and settled `void`
+(`s0017` to `s0020`). One thing is open: in one probe a prompt typed while a turn ran was answered in that turn, so the delay of the ended turn may not be measurable as written.
+**Sessions used now: Claude Code 20, Codex 0, OpenCode 0; none open; EUR 0. No new run until you answer.**
+
+**Before that,** 2026-12-31: you answered requests 2 and 3 of the [measurement route](beta-measurement-routes-20261228.md#7-requests-to-the-owner) with yes, in the words "OK adelante" to that two-part question: the terms for sessions that a program starts on the three hosts
 (up to 100 more on Claude Code, 89 on each of the others), and paid extra use off. The four isolated profiles are signed in (request 1). Without any model session the account checks passed: no connector and no account plugin is active on the three hosts
 (Claude Code shows only built-in plugins). For the two Claude Code profiles the sign-in needed a stand-in for the macOS `security` program, first in `PATH`, because with the keychain shield Claude Code otherwise writes no credential file
 (SHA-256 `3a419b59267084023e40efd8a5304e0a2cae7d0dd42a76d6a7b5f3834d150b82`). The measurement driver of SPEC-089 must use it too, and this is fixed before the first freeze.
@@ -30,7 +36,8 @@ pushed. It agreed, with corrections that are applied.
 
 ## For the owner
 
-**Next step, 2026-12-31: one first start of the inbox profile, without a prompt.** It is yours. After it the inbox acceptance runs `start`: 9 sessions, at most 12.
+**Next step, 2026-12-31: your answer before a new run of the inbox acceptance.** What to decide: the queued prompt above; the sessions, because 3 of the 12 of the route record are used and a new run needs 9 and starts at most 12;
+and whether a run that was `not-carried-out` counts as a first acceptance, after which a second one needs a merged change of the product.
 
 **Told on 2026-12-29: your local telemetry was deleted, and most of it is restored.** While an agent of this work checked exit statuses on
 2026-12-29, it ran `agent-braid telemetry purge` with only `AGENT_BRAID_HOME` pointed at a temporary directory. The telemetry store
@@ -147,7 +154,7 @@ they wait for a later alpha. If you meant that they go into this pilot in any ca
 
 | Counter | Value | Limit or total |
 |---|---|---|
-| Host sessions, Claude Code | 11 (10 of the host probe of SPEC-094, all completed; 1 preflight of T012, ended by the launcher) | 150 |
+| Host sessions, Claude Code | 20 (10 of the host probe of SPEC-094, all completed; 1 preflight of T012, ended by the launcher; 3 of the inbox acceptance, void; 6 probes of 2026-12-31: 1 completed, 1 failed, 4 booked late as void) | 150 |
 | Host sessions, Codex | 0 | 150 |
 | Host sessions, OpenCode | 0 | 150 |
 | Money | EUR 0 | EUR 40 |
