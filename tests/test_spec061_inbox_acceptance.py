@@ -391,6 +391,21 @@ class StepTests(unittest.TestCase):
                 session.turns()
                 self.assertEqual((session.problem, [round(delay, 1) for delay in session.delays]), expected)
 
+    def test_times_of_ended_turns_that_spread_more_than_the_limit_do_not_hold(self):
+        steady, one_late, two_late = [0.1] * 5, [0.1, 0.1, 0.1, 0.1, 6.0], [0.1, 0.1, 0.1, 1.6, 6.0]
+        early = [0.0, 0.0, 0.5, 0.5, 0.5]  # the same guard below the median
+        for with_it, without, noisy in ((steady, steady, False), (one_late, one_late, False), (two_late, steady, True),
+                                        (steady, two_late, True), (early, steady, True)):
+            with self.subTest((with_it, without)):
+                groups = {name: {"delays": {situation: list(times if situation == "finished" else steady)
+                                            for situation in acceptance.SITUATIONS}}
+                          for name, times in (("viewer-closed", with_it), ("without-companion", without))}
+                run = types.SimpleNamespace(rules={"rounds": 5, "delayShare": 0.5}, receipt={"groups": groups},
+                                            handler_seconds=lambda situation: 0.2)
+                found = acceptance.Acceptance.delay(run)["finished"]
+                self.assertEqual(found.get("problem"), "too-noisy" if noisy else None)
+                self.assertIs(found["notDelayed"], not noisy)
+
     def test_a_mark_that_points_at_a_numbered_option_is_not_the_prompt(self):
         for drawn, prompt in (("\u276f ", True), ("\u276f Try this", True), ("\u276f 1. Yes\r\n  2. No", False)):
             with self.subTest(drawn):

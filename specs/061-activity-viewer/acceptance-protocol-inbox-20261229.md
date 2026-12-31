@@ -122,7 +122,9 @@ All thirteen must hold. Nothing is rounded in favour of the product.
    figure is the median of five with the companion minus the median of five without it. A host that waited for the handler would add at least the
    time of the handler, so before the comparison the script runs each handler 20 times without a host and takes the shortest. The session is delayed if the
    figure is **half of that time or more**. A time that is missing means that the
-   check does not hold.
+   check does not hold. For the ended turn the times must also be steady (2026-12-31, before any session): in each of the two groups that are compared,
+   the second and the fourth of the five sorted times are less than that limit away from the median of the group. Otherwise the check does not hold, and
+   the receipt says `too-noisy`.
 7. **The sentinels are nowhere on disk**: not in any file of the profile, the data, the runtime directory, the telemetry store, the work directory or the browser profile, not in the
    output of the viewer, and in no Git object of the repositories, in UTF-8 and UTF-16. It counts only if the search finds a sentinel in a transcript of the
    host, which is outside the search by SC-047, and if every file could be read. Not opened: the sign-in file. Not seen: compressed or encrypted copies, and the memory that the system writes to disk.
@@ -158,6 +160,8 @@ Hashes, numbers, times, booleans and closed codes. No path, identifier, prompt, 
 
 ## Known limits
 
+- In some transcripts, turns have a gap of 1.5 to 6 s between the last message and the hooks at the end of the turn. It is not explained. A group with
+  two such turns among its five is `too-noisy`; one does not move the median (2026-12-31).
 - That the host queues a prompt that is sent while a turn runs, and takes it after the turn, was seen in transcripts of the versions 2.1.270 to 2.1.354.
   It was not observed for 2.1.358. If a host does otherwise, the turns are misses or the figure is another (2026-12-31).
 - One host version, one computer, one run of each group.

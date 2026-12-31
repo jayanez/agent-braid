@@ -896,6 +896,11 @@ class Acceptance:
             more = round(statistics.median(with_it) - statistics.median(without), 3) if whole else None
             limit = handler * self.rules["delayShare"]
             found[situation] = {"handler": round(handler, 3), "more": more, "notDelayed": more is not None and more < limit}
+            if situation == "finished" and whole:  # times that spread more than the limit cannot show a difference of that size
+                for times in (sorted(with_it), sorted(without)):
+                    middle = statistics.median(times)
+                    if max(middle - times[1], times[-2] - middle) >= limit:  # the second and the fourth of five
+                        found[situation] |= {"notDelayed": False, "problem": "too-noisy"}
         return found
 
     def search(self) -> dict:
