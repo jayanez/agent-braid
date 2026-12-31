@@ -488,7 +488,6 @@ class Session:
         self.problem: str | None = None
         self.unreadable = False
         self.delays: list[float] = []
-        self.lags: list[float] = []
         self.dialog = self.ended = 0.0
         self.sentinels: list[str] = []
 
@@ -566,17 +565,19 @@ class Session:
                      for part in self.parts(event, "tool_use") if part.get("name") == tool), None)
 
     def turn_end(self, since: int, word: str) -> dict | None:
-        """The last message of a turn, which has a text: the host marks it, or it is the one word that was asked for. A line with only
-        the model's thinking can carry the same mark, with an earlier time."""
+        """The last message of a turn, which has a text: the host marks it, or its last line is the one word that was asked for. A line
+        with only the model's thinking can carry the same mark, with an earlier time."""
         return next((event for event in self.events()[since:] if event["type"] == "assistant" and (texts := self.parts(event, "text"))
                      and (event["message"].get("stop_reason") == "end_turn"
-                          or any(part.get("text", "").strip(" .\n") == word for part in texts))), None)
+                          or any(part.get("text", "").strip(" .\n").rsplit("\n", 1)[-1].strip() == word for part in texts))), None)
 
     def settled(self, call: str) -> dict | None:
         return next((event for event in self.events() if event["type"] == "user"
                      and any(part.get("tool_use_id") == call for part in self.parts(event, "tool_result"))), None)
 
     PLAIN = "Reply with only the word done{}."
+    # A turn of the delay is long enough that the next prompt is in before it ends.
+    LONG = "Write the numbers from 1 to 40, one on each line, and then, on a line of its own, only the word done{}."
 
     def ask(self, number: int) -> bool:
         """Bring the session into its situation once and measure how long the host took to show it."""
@@ -644,26 +645,41 @@ class Session:
                     return
 
     def turns(self) -> None:
-        """Turns that follow each other. The next prompt is typed while a turn runs, and only the return key comes after it: a host that
-        still waits for a hook takes the prompt later, and the transcript has the time. ``lags`` is how late the key itself was."""
-        since = self.say(self.PLAIN.format(0))
-        for number in range(self.rules["rounds"] + 1):
-            taken = self.wait(lambda: next((e for e in self.events()[since:] if e["type"] == "user"), None), self.rules["screenSeconds"])  # noqa: B023
+        """Turns that follow each other. Each next prompt is sent, with its return key, while a turn runs: the host queues it and writes
+        it into the transcript when it takes it. So both ends of the time are the host's own, and a host that waits for a hook at the end
+        of a turn takes the prompt later. A key that was not sent before the last message of the turn says nothing: a miss."""
+        self.say(self.LONG.format(0))
+        taken = self.wait(lambda: self.prompted(0, 0), self.rules["screenSeconds"])
+        for number in range(self.rules["rounds"]):
             if taken is None:
                 self.miss("no-prompt")
                 return
-            if number:
-                self.delays.append(moment(taken) - moment(end))  # noqa: F821
-            if number < self.rules["rounds"]:
-                self.terminal.keys(self.PLAIN.format(number + 1))
-            end = self.wait(lambda: self.turn_end(since, f"done{number}"), self.rules["modelSeconds"])  # noqa: B023
+            self.say(self.LONG.format(number + 1))
+            sent = time.time()
+            end = self.wait(lambda: self.turn_end(taken[0], f"done{number}"), self.rules["modelSeconds"])  # noqa: B023
             if end is None:
                 self.miss("no-turn-end")
                 return
-            if number < self.rules["rounds"]:
-                since = len(self.events())
-                self.terminal.keys("\r")
-                self.lags.append(time.time() - moment(end))
+            if sent >= moment(end):
+                self.miss("sent-after-turn-end")
+                return
+            taken = self.wait(lambda: self.prompted(number + 1, self.events().index(end) + 1),  # noqa: B023
+                              self.rules["screenSeconds"])
+            if taken is None:
+                self.miss("no-prompt")
+                return
+            if moment(taken[1]) < moment(end):
+                self.miss("prompt-before-turn-end")
+                return
+            self.delays.append(moment(taken[1]) - moment(end))
+        if self.wait(lambda: self.turn_end(taken[0], f"done{self.rules['rounds']}"), self.rules["modelSeconds"]) is None:
+            self.miss("no-turn-end")
+
+    def prompted(self, number: int, since: int) -> tuple[int, dict] | None:
+        """Where the host wrote that it took the prompt of this turn. A ``queue-operation`` line, which says only that it was queued,
+        is not an event here."""
+        return next(((index, event) for index, event in enumerate(self.events()) if index >= since and event["type"] == "user"
+                     and f"done{number}." in json.dumps(event["message"].get("content"))), None)
 
     def leave(self) -> bool:
         self.terminal.keys("/exit")
@@ -736,7 +752,7 @@ class Acceptance:
                 thread.join()
             for session in sessions:
                 session.leave()
-            result = {"lags": {"finished": [round(lag, 3) for lag in sessions[-1].lags]}, "delays": {session.situation: [round(delay, 3) for delay in session.delays] for session in sessions}}
+            result = {"delays": {session.situation: [round(delay, 3) for delay in session.delays] for session in sessions}}
         else:
             result = self.with_viewer(sessions, viewer)
         for session in sessions:
@@ -880,9 +896,6 @@ class Acceptance:
             more = round(statistics.median(with_it) - statistics.median(without), 3) if whole else None
             limit = handler * self.rules["delayShare"]
             found[situation] = {"handler": round(handler, 3), "more": more, "notDelayed": more is not None and more < limit}
-            if situation == "finished" and whole:  # a late key would hide a wait of the host
-                lag = statistics.median(self.receipt["groups"]["viewer-closed"]["lags"]["finished"])
-                found[situation] |= {"lag": round(lag, 3), "notDelayed": more < limit and lag < handler - limit}
         return found
 
     def search(self) -> dict:

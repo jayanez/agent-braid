@@ -113,10 +113,15 @@ All thirteen must hold. Nothing is rounded in favour of the product.
 5. **The page** of the viewer in a real browser with a new profile shows the text and does not have it in its title. A browser that does not end in 90 s
    is `browser-timeout` in the receipt: the check does not hold, and the run goes on (2026-12-31).
 6. **No delay with the viewer closed** (three checks). For the question and the approval the time is from the call in the transcript to the dialog on the
-   screen. For the ended turn it is from the last message to the moment when the host takes the next prompt, which is typed before and sent at once. The
+   screen. For the ended turn it is from the last message to the moment when the host takes the next prompt. That prompt is sent, with its return key,
+   while the turn still runs (2026-12-31, before any session): the script sends it as soon as the host has taken the prompt before, and each of these
+   turns writes the numbers from 1 to 40, so that it does not end first. The host queues the prompt, and both times are those of its own transcript, so
+   the time that it takes to write a line is in neither. A turn counts only if the key was sent before the time of its last message; otherwise it is a
+   miss (`sent-after-turn-end`), and so is a prompt that the host took before that time (`prompt-before-turn-end`). A `queue-operation` line is not taken
+   as the taking of a prompt. The
    figure is the median of five with the companion minus the median of five without it. A host that waited for the handler would add at least the
    time of the handler, so before the comparison the script runs each handler 20 times without a host and takes the shortest. The session is delayed if the
-   figure is **half of that time or more**. For the ended turn the return key must also have come early enough to see such a wait. A time that is missing means that the
+   figure is **half of that time or more**. A time that is missing means that the
    check does not hold.
 7. **The sentinels are nowhere on disk**: not in any file of the profile, the data, the runtime directory, the telemetry store, the work directory or the browser profile, not in the
    output of the viewer, and in no Git object of the repositories, in UTF-8 and UTF-16. It counts only if the search finds a sentinel in a transcript of the
@@ -153,9 +158,8 @@ Hashes, numbers, times, booleans and closed codes. No path, identifier, prompt, 
 
 ## Known limits
 
-- The return key that follows a turn is sent when the script reads the last message in the transcript, so the time that the host takes to write that line
-  (about 0.1 s in the review's reading) is part of the lag. The script does not send it on a mark of the screen: the reply is on the screen while the turn
-  still runs, and no mark of the end of a turn was observed. The formula and the limits are unchanged (2026-12-31).
+- That the host queues a prompt that is sent while a turn runs, and takes it after the turn, was seen in transcripts of the versions 2.1.270 to 2.1.354.
+  It was not observed for 2.1.358. If a host does otherwise, the turns are misses or the figure is another (2026-12-31).
 - One host version, one computer, one run of each group.
 - The words that the script looks for on the screen ("Do you want to proceed", "I trust this folder", `2. No`) are those of the program of version 2.1.358 or of a choice that the prompt asks for. That they appear
   in this way in a session was not observed by this script. If they do not, the result is a negative or `not-carried-out`, and `problems` says `no-dialog` or `no-prompt-shown`.

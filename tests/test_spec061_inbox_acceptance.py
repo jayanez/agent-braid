@@ -16,6 +16,7 @@ import threading
 import time
 import types
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 from scripts import spec061_inbox_acceptance as acceptance
@@ -50,10 +51,13 @@ folder = os.path.join(config, "projects", re.sub(r"[^A-Za-z0-9]", "-", os.getcwd
 os.makedirs(folder, exist_ok=True)
 transcript = os.path.join(folder, session + ".jsonl")
 running = []
-def record(kind, content, **more):
+def write(kind, **line):
     now = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    time.sleep(0.12)  # the host writes a line this long after its time
     with open(transcript, "a") as stream:
-        stream.write(json.dumps({"type": kind, "timestamp": now, "message": {"content": content, **more}}) + "\n")
+        stream.write(json.dumps({"type": kind, "timestamp": now, **line}) + "\n")
+def record(kind, content, **more):
+    write(kind, message={"content": content, **more})
 def fire(event, subject=None, **fields):
     value = json.dumps({"hook_event_name": event, "session_id": session, "cwd": os.getcwd(), "transcript_path": transcript, **fields}).encode()
     for name, group, plugin in registered:
@@ -71,6 +75,19 @@ def show(text):
     sys.stdout.write(text); sys.stdout.flush()
 def key(seconds=None):
     return os.read(0, 1).decode("utf-8", "ignore") if select.select([0], [], [], seconds)[0] else None
+typed, queued = "", []
+def think(seconds):
+    """A turn that runs: what is typed with its return key is queued, and taken only after the turn."""
+    global typed
+    limit = time.monotonic() + seconds
+    while (left := limit - time.monotonic()) > 0:
+        pressed = key(left)
+        if pressed == "\r":
+            write("queue-operation", operation="enqueue", content=typed)
+            queued.append(typed)
+            typed = ""
+        elif pressed:
+            typed += pressed
 def enter(notice=None):
     pressed = key(0.4 if notice else None)
     if pressed is None:
@@ -91,6 +108,7 @@ def turn(prompt):
         name, given = "Bash", {"command": re.search(r"touch \S+", prompt)[0]}
     else:
         name = None
+        think(knobs.get("thinking", 1.5))
     if name:
         call = "toolu_" + word
         record("assistant", [{"type": "tool_use", "id": call, "name": name, "input": given}], stop_reason="tool_use")
@@ -120,13 +138,16 @@ if knobs.get("login"):
 show("\x1b[?1049h\x1b[HQuick safety check\r\n\u276f 1. Yes, I trust this\r\n folder")
 enter()
 show("\x1b[2J\x1b[H\u276f ")
-typed = ""
 while True:
-    pressed = key()
-    if pressed != "\r":
-        typed += pressed
-        continue
-    prompt, typed = typed, ""
+    if queued:
+        prompt = queued.pop(0)
+        write("queue-operation", operation="dequeue")
+    else:
+        pressed = key()
+        if pressed != "\r":
+            typed += pressed
+            continue
+        prompt, typed = typed, ""
     with open(os.path.join(config, "history.jsonl"), "a") as stream:
         stream.write(json.dumps({"display": prompt}) + "\n")
     if prompt == "/exit":
@@ -352,6 +373,23 @@ class StepTests(unittest.TestCase):
                 self.assertEqual(watched, ["2.No"])
                 self.assertNotIn(session.sentinels[0], typed[0])
                 self.assertNotIn("2.No", "".join(typed[0].split()))
+
+    def test_a_turn_counts_only_when_the_next_prompt_was_sent_before_its_end(self):
+        now = time.time()
+        stamp = lambda offset: datetime.fromtimestamp(now + offset, timezone.utc).isoformat()
+        for ends, taken, expected in ((60, 60.5, (None, [0.5])), (-60, 60.5, ("sent-after-turn-end", [])),
+                                      (60, 59.0, ("prompt-before-turn-end", []))):
+            with self.subTest(expected):
+                user = lambda number, offset: {"type": "user", "timestamp": stamp(offset),
+                                               "message": {"content": acceptance.Session.LONG.format(number)}}
+                said = lambda number, offset: self.line(stamp(offset), "end_turn", {"type": "text", "text": f"1\n40\ndone{number}"})
+                events = [user(0, ends - 1), said(0, ends), user(1, taken), said(1, taken + 1)]
+                session = self.session(events, delays=[], terminal=types.SimpleNamespace(
+                    keys=lambda text: None, process=types.SimpleNamespace(poll=lambda: None)),
+                    rules={"rounds": 1, "modelSeconds": 1, "screenSeconds": 1})
+                session.say = lambda prompt: 0
+                session.turns()
+                self.assertEqual((session.problem, [round(delay, 1) for delay in session.delays]), expected)
 
     def test_a_mark_that_points_at_a_numbered_option_is_not_the_prompt(self):
         for drawn, prompt in (("\u276f ", True), ("\u276f Try this", True), ("\u276f 1. Yes\r\n  2. No", False)):
