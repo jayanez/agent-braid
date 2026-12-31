@@ -277,10 +277,11 @@ class Terminal:
         return any(text in shown for text in texts)
 
     def prompt(self) -> bool:
-        """The prompt's mark, and no numbered choice: there the same mark points at an option of a dialog."""
+        """The prompt's mark, and neither a numbered choice nor a dialog that says that enter confirms it: there the same mark points at an
+        option."""
         with self.lock:
             shown = self.screen.text()
-        return "\u276f" in shown and not re.search("\u276f\\d+\\.", shown)
+        return "\u276f" in shown and not re.search("\u276f\\d+\\.", shown) and "entertoconfirm" not in shown.lower()
 
     def keys(self, text: str) -> None:
         with contextlib.suppress(OSError):
@@ -537,13 +538,14 @@ class Session:
 
     def ready(self) -> bool:
         """The prompt is there. The only thing that is answered before it is the question about the folder that this script made: at a
-        sign-in or at a first choice nothing is typed."""
+        sign-in or at a first choice nothing is typed. The host marks the option to leave at that question, so the mark is moved to the option
+        that trusts the folder before the return key."""
         limit = time.monotonic() + self.rules["readySeconds"]
         while time.monotonic() < limit and self.terminal.process.poll() is None:
             if self.terminal.shows("Selectloginmethod", "Choosethetextstyle"):
                 return False
             if self.terminal.shows("Itrustthisfolder"):
-                self.terminal.keys("\r")
+                self.terminal.keys("\r" if self.terminal.shows("\u276fYes,Itrustthisfolder") else "\x1b[B")  # down, until it is there
                 time.sleep(1)
             elif self.terminal.prompt():
                 time.sleep(0.5)
@@ -682,6 +684,9 @@ class Session:
                      and f"done{number}." in json.dumps(event["message"].get("content"))), None)
 
     def leave(self) -> bool:
+        """``/exit`` at the prompt. Elsewhere nothing is typed, because the return key would answer a dialog; the host is stopped."""
+        if not self.terminal.prompt():
+            return self.terminal.close(0)
         self.terminal.keys("/exit")
         time.sleep(0.2)
         self.terminal.keys("\r")
@@ -815,6 +820,8 @@ class Acceptance:
             since = time.time()
             if session.problem is None:
                 if session.situation == "finished":
+                    if not session.terminal.prompt():
+                        session.miss("no-prompt")  # it cannot be ended as a person ends it, so what follows says nothing
                     session.leave()
                     session.ended = session.terminal.ended
                 else:

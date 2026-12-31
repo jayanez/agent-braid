@@ -1,8 +1,10 @@
 # SPEC-061 SC-047: acceptance protocol of the pending-attention inbox
 
-Dated 2026-12-29. Written by a Claude Opus 5.6 agent, before any session of it. **Nothing here has run on a host.** It serves T094 of the
+Dated 2026-12-29. Written by a Claude Opus 5.6 agent, before any session of it. **The thirteen checks have no result yet:** the one run was
+`not-carried-out` (see the note of 2026-12-31 after the run). It serves T094 of the
 [inbox amendment](amendment-inbox-20261224.md#tasks). The script is `scripts/spec061_inbox_acceptance.py`. It was tested with a stand-in for the
-host only (`tests/test_spec061_inbox_acceptance.py`), so every statement about the real host below is a reading of the
+host only (`tests/test_spec061_inbox_acceptance.py`), so every statement about the real host below, unless a dated note says that it was
+observed, is a reading of the
 [probe of SPEC-094](../094-companion-notices/evidence/probe-20261224.md) or unknown.
 
 **Corrected on 2026-12-29, before any session**, after the [review of the question text](../../docs/development/plans/security-review-question-text-20261229.md):
@@ -17,6 +19,34 @@ every row now needs. The shield lets a socket file through. No number and no che
 the way its dialog is seen, which line ends a turn, when the script refuses to start, when it stops without a retry, the automatic memory, the browser's
 time limit and the paths of `shim`. The product changed too: the event of a subagent no longer removes the `turn-ended` row of its session
 ([amendment](amendment-inbox-20261224.md#row-lifecycle)). No registered number changed, and no check got easier. The text below says what holds now.
+
+**Changed on 2026-12-31, after the first run.** `start` ran once and ended `not-carried-out` with `no-prompt-shown`: three sessions of the
+first group (`s0012` to `s0014` of the ledger), all void, no message of a model, no check measured. The cause: the question of 2.1.358 whether
+a folder is trusted has no numbers and marks `No, exit`; the script sent the return key, so the host ended. The stand-in of the tests drew a
+numbered question that marked the option to trust, so no test could see it.
+
+What was observed afterwards on the same host, profile and shield, in folders of their own:
+
+- Four host starts without a prompt, to see the start screens. None sent a request to a model. They were not booked when they were made; they were
+  booked later the same day as `probe` and settled `void` (`s0017` to `s0020`), so the times of those entries are those of the booking. After the trust
+  question the host showed a one-time dialog about the automatic compaction, which the old rule took for the prompt. In one of these starts the
+  return key of `/exit` confirmed its marked option (`Apply (all models)`), so the profile has it as answered. `settings.json` did not change.
+- Two sessions with a model, booked as `probe` (`s0015` completed, `s0016` settled as `failed`: the probe stopped itself at the approval dialog
+  before it answered, and the command did not run). The question dialog has the numbered options `1. Yes`, `2. No`, `3. Type something else`.
+  The approval dialog asks `Do you want to proceed?` and has `1. Yes` to `4. No`. The two words that the script looks for are therefore there.
+- In `s0015`, a prompt typed 0.3 s after the one before it was queued and taken again at once (`enqueue` and `dequeue` 6 ms apart), written into
+  the transcript before the turn ended, and answered in the same message as that turn. It is one observation. **This is open:** if the host does
+  the same in a run, the delay of the ended turn is a miss (`prompt-before-turn-end` or `no-prompt`) that says nothing about the viewer. This
+  change does not touch how that delay is measured. It has to be decided before a new run.
+
+What changed in the script: at the trust question it moves the mark down to the option that trusts the folder and only then sends the return
+key; a screen that says `enter to confirm` is not the prompt; `/exit` is typed only at the prompt, and otherwise the host is stopped. If the
+session that ends its turn is not at its prompt when the script is to end it, that is a miss (`no-prompt`) and its row change does not hold.
+The stand-in draws the observed forms. No registered number and no check changed.
+
+**Budget.** The route record gives this acceptance 12 sessions, and the run used 3 of them. A new run needs 9 and starts at most 12
+(`mostSessions` counts one run, not the earlier one). The 9 that are left allow no void session; more than that, and whether the sentence about a
+second acceptance below covers a run that was `not-carried-out`, are decisions of the owner. The six `probe` entries (`s0015` to `s0020`) are not among the 12.
 
 **It opens no session by itself.** Before the first one: an independent agent has not refuted this protocol; the
 [route record](../../docs/development/plans/beta-measurement-routes-20261228.md) is in effect and the owner has answered its requests;
@@ -44,7 +74,8 @@ model's text has. A dialog seen before the time of the call in the transcript is
 **Profile.** `claude-inbox` of the route record: own HOME, configuration and Agent Braid data, outside the home of the account, with the shield without
 Keychain. The two plugins are installed from the candidate, in the variant that has H3 to H6 (`--include-notices=inbox`); `plan` refuses a companion with other registrations. The script asks the host, without a
 session, whether it is signed in and which plugins it has, and refuses to start with any plugin more or less, the built-in ones of the host excepted. It
-types only the return key at the question whether the folder that it made is trusted, the prompts, the answers and `/exit`. At a sign-in or a first
+types only the down arrow and the return key at the question whether the folder that it made is trusted (2026-12-31: the arrow, after the first
+run), the prompts, the answers and `/exit`. At a sign-in or a first
 choice of the host it types nothing. It does not open the sign-in file.
 
 **Added on 2026-12-31, before any session:** the route has a field `shim`: null, or an absolute directory that is put first in the `PATH` of every program that the
@@ -61,7 +92,8 @@ A path with a `:` in it is refused.
 - `load-too-high`: the load average of the last minute is above the number of CPUs. Above it the handler can exceed its 1.5 s deadline, and a row or a delay would be that of the computer.
 - `onboarding-not-completed`: `.claude.json` of the configuration does not have `hasCompletedOnboarding: true`. Only that key is looked at.
 
-The script takes the host as at its prompt when the mark `❯` is on the screen and no numbered option (`❯ 1.`) is: at a dialog the same mark points at an option.
+The script takes the host as at its prompt when the mark `❯` is on the screen and neither a numbered option (`❯ 1.`) nor the words
+`enter to confirm` are (2026-12-31: the words, after the first run): at a dialog the same mark points at an option.
 
 **Ledger.** Every session is reserved in `scripts/beta_session_ledger.py` with the purpose `inbox-test`, on the subscription route, before it starts.
 
@@ -116,7 +148,8 @@ All thirteen must hold. Nothing is rounded in favour of the product.
    screen. For the ended turn it is from the last message to the moment when the host takes the next prompt. That prompt is sent, with its return key,
    while the turn still runs (2026-12-31, before any session): the script sends it as soon as the host has taken the prompt before, and each of these
    turns writes the numbers from 1 to 40, so that it does not end first. The host queues the prompt, and both times are those of its own transcript, so
-   the time that it takes to write a line is in neither. A turn counts only if the key was sent before the time of its last message; otherwise it is a
+   the time that it takes to write a line is in neither (that 2.1.358 queues it in this way is
+   in doubt since the first run: see the note of 2026-12-31 above). A turn counts only if the key was sent before the time of its last message; otherwise it is a
    miss (`sent-after-turn-end`), and so is a prompt that the host took before that time (`prompt-before-turn-end`). A `queue-operation` line is not taken
    as the taking of a prompt. The
    figure is the median of five with the companion minus the median of five without it. A host that waited for the handler would add at least the
@@ -163,10 +196,12 @@ Hashes, numbers, times, booleans and closed codes. No path, identifier, prompt, 
 - In some transcripts, turns have a gap of 1.5 to 6 s between the last message and the hooks at the end of the turn. It is not explained. A group with
   two such turns among its five is `too-noisy`; one does not move the median (2026-12-31).
 - That the host queues a prompt that is sent while a turn runs, and takes it after the turn, was seen in transcripts of the versions 2.1.270 to 2.1.354.
-  It was not observed for 2.1.358. If a host does otherwise, the turns are misses or the figure is another (2026-12-31).
+  It was not observed for 2.1.358 when this was written. If a host does otherwise, the turns are misses or the figure is another (2026-12-31).
+  **The one observation on 2.1.358, after the first run, does otherwise** (see the note of 2026-12-31 above): open until it is decided.
 - One host version, one computer, one run of each group.
 - The words that the script looks for on the screen ("Do you want to proceed", "I trust this folder", `2. No`) are those of the program of version 2.1.358 or of a choice that the prompt asks for. That they appear
   in this way in a session was not observed by this script. If they do not, the result is a negative or `not-carried-out`, and `problems` says `no-dialog` or `no-prompt-shown`.
+  The `probe` sessions of 2026-12-31 showed `Do you want to proceed` and `2. No` on 2.1.358.
 - The transcript format is not a stable interface of the host.
 - A profile that still asks for a colour theme at its first start gives void sessions. After the sign-in, look with the owner that the host starts at its prompt.
 - A person who waits longer than a minute sees an `idle` row in the place of the `turn-ended` one. The script ends that session before it.

@@ -120,9 +120,14 @@ def turn(prompt):
         else:
             fire("PermissionRequest", name, tool_name=name, tool_input=given)
             dialog = "Do you want to\x1b[1Cproceed?"
-        show("\x1b[2J\x1b[H\u256d\u2500\u2500\u256e\r\n\u2502 " + dialog + "\r\n\u276f 1. Yes\r\n  2. No")
+        if name == "AskUserQuestion":  # the forms of the two dialogs, as observed on 2.1.358
+            options, keys = ["2. No", "3. Type something else"], "enter to select \u00b7 esc to cancel"
+        else:
+            options = ["2. Yes, and always allow access to this folder", "3. Yes, and switch to auto mode", "4. No"]
+            keys = "tab to amend \u00b7 esc to cancel"
+        show("\x1b[2J\x1b[H\u256d\u2500\u2500\u256e\r\n\u2502 " + dialog + "\r\n\u276f 1. Yes\r\n" + "".join(f"  {option}\r\n" for option in options) + keys)
         enter(notice=name == "Bash")
-        show("\x1b[2J\x1b[H")
+        show("\x1b[2J\x1b[H\u276f ")
         record("user", [{"type": "tool_result", "tool_use_id": call, "content": "ok"}])
         time.sleep(knobs.get("late", 0) if name == "AskUserQuestion" else 0)
         fire("PostToolUse", name, tool_name=name, tool_input=given, tool_use_id=call)
@@ -135,9 +140,35 @@ if knobs.get("login"):
     while key() != "\r":
         pass
     sys.exit()
-show("\x1b[?1049h\x1b[HQuick safety check\r\n\u276f 1. Yes, I trust this\r\n folder")
-enter()
+def trust():
+    """The folder question of 2.1.358: no numbers, the mark on the option to leave, and the first key is not taken."""
+    marked, taken, sequence = 0, False, ""
+    while True:
+        rows = "".join(("\u276f " if index == marked else "  ") + option + "\r\n" for index, option in enumerate(("No, exit", "Yes, I trust this folder")))
+        show("\x1b[?1049h\x1b[2J\x1b[H Trust this folder?\r\n\r\n" + rows + "\r\n enter to confirm \u00b7 esc to cancel")
+        pressed = key()
+        if pressed == "\x1b" or sequence:
+            sequence += pressed
+            if len(sequence) < 3:
+                continue
+            pressed, sequence = sequence, ""
+        if not taken:
+            taken = True
+        elif pressed == "\x1b[B":
+            marked = 1
+        elif pressed == "\r":
+            if marked:
+                return
+            show("\r\nClaude Code didn't start because this folder isn't trusted.\r\n")
+            sys.exit(1)
+trust()
 show("\x1b[2J\x1b[H\u276f ")
+if knobs.get("notice"):  # a one-time dialog of the host that the script does not know
+    open(os.path.join(config, "notice-shown"), "a").close()
+    show("\x1b[2J\x1b[HAutocompact now defaults to 400k tokens\r\n\u276f Apply (all models)\r\n  Keep 1M\r\n enter to confirm \u00b7 esc to close")
+    while key() != "\r":
+        pass
+    open(os.path.join(config, "notice-answered"), "a").close()
 while True:
     if queued:
         prompt = queued.pop(0)
@@ -334,6 +365,13 @@ class WholeRunTests(AcceptanceCase):
         self.assertEqual((receipt["stopped"], receipt["outcome"], receipt["sessions"]["started"]), ("no-prompt-shown", "not-carried-out", 3))
         self.assertEqual(receipt["voidGroups"], [{"group": "viewer-open", "problems": dict.fromkeys(acceptance.SITUATIONS, "no-prompt-shown")}])
 
+    def test_a_dialog_that_the_script_does_not_know_gets_no_key(self):
+        self.numbers["readySeconds"] = 10
+        _, receipt = self.run_all(notice=True)
+        self.assertEqual((receipt["stopped"], receipt["outcome"]), ("no-prompt-shown", "not-carried-out"))
+        self.assertTrue((self.base / "config/notice-shown").exists())
+        self.assertFalse((self.base / "config/notice-answered").exists())
+
 
 class StepTests(unittest.TestCase):
     """Single steps of the script, with no program."""
@@ -406,8 +444,10 @@ class StepTests(unittest.TestCase):
                 self.assertEqual(found.get("problem"), "too-noisy" if noisy else None)
                 self.assertIs(found["notDelayed"], not noisy)
 
-    def test_a_mark_that_points_at_a_numbered_option_is_not_the_prompt(self):
-        for drawn, prompt in (("\u276f ", True), ("\u276f Try this", True), ("\u276f 1. Yes\r\n  2. No", False)):
+    def test_a_mark_that_points_at_an_option_of_a_dialog_is_not_the_prompt(self):
+        for drawn, prompt in (("\u276f ", True), ("\u276f Try this", True), ("\u276f 1. Yes\r\n  2. No", False),
+                              ("\u276f No, exit\r\n  Yes, I trust this folder\r\n enter to confirm", False),
+                              ("\u276f Apply (all models)\r\n  Keep 1M\r\n Enter to confirm", False)):
             with self.subTest(drawn):
                 terminal = object.__new__(acceptance.Terminal)
                 terminal.screen, terminal.lock = acceptance.Screen(), threading.Lock()
